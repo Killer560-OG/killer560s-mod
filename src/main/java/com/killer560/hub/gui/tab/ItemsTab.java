@@ -51,6 +51,9 @@ public class ItemsTab extends FolderTab {
                 new AhFlipperTab(),
                 new AhPriceButtonsTab()
         ));
+        if (com.killer560.hub.gardenplotmenu.GardenPlotMenu.AVAILABLE) {
+            tabs.add(new GardenPlotMenuTab()); // Remove for 2.0, restore after (state file garden-plot-menu-1126)
+        }
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             // Container-click and coin-spending automation: cheat build only, exactly as in New's cheat block.
             tabs.add(new InventorySorterTab());

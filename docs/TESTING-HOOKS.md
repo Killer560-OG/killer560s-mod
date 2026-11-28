@@ -264,3 +264,4 @@ over from an earlier case is never counted in the next one.
 `ClearExecutor.testSearchEveryTrip(boolean)`: while on, no one-warp trip skips the planner (`etherDirectFast` declines),
 so every Auto Clear trip is searched. 62-argrim-1127-same-latesearch-* turn it on with testLateSearch: their arena's
 trips are all one straight warp, so without it no search ran and the late start was never reached (lane1127-1425).
+`gardenplotmenu/GardenPlotMenu.gardenForTest` (Boolean, null in play) stands in for "the island is the Garden" (testkit 1126-ui-gardenplotmenu); `cellOrigin(screen, row, col)` gives a cell's top left corner.

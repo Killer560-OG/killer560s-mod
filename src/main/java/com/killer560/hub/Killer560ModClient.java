@@ -335,6 +335,7 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.pathfinding.PathfindingFeature.register();
         com.killer560.hub.chocolatefactory.ChocolateFactoryHelper.register();
         com.killer560.hub.accadvisor.AccessoryAdvisor.register();
+        com.killer560.hub.gardenplotmenu.GardenPlotMenu.register(); // Remove for 2.0, restore after (state file garden-plot-menu-1126)
         com.killer560.hub.chestvalue.ChestValue.register();
         com.killer560.hub.craftcost.CraftCost.register();
         HudElementRegistry.register(new com.killer560.hub.witherdragons.WitherDragonsFeature.DragonTimersHudElement());

@@ -307,6 +307,7 @@ public final class ModPaths {
         t.put("slottext", "interface/slottext");
         t.put("compactorpreview", "interface/compactorpreview");
         t.put("accadvisor", "skyblock/accadvisor");
+        t.put("gardenplot", "skyblock/gardenplot");
         t.put("chestvalue", "skyblock/chestvalue");
         t.put("craftcost", "skyblock/craftcost");
         t.put("tooltipscroll", "interface/tooltipscroll");

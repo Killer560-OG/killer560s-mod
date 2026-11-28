@@ -586,6 +586,7 @@ public final class ProfileManager {
                 com.killer560.hub.slottext.SlotTextConfig::load,
                 com.killer560.hub.compactorpreview.CompactorPreviewConfig::load,
                 com.killer560.hub.accadvisor.AccessoryAdvisorConfig::load,
+                com.killer560.hub.gardenplotmenu.GardenPlotMenuConfig::load,
                 com.killer560.hub.chestvalue.ChestValueConfig::load,
                 com.killer560.hub.craftcost.CraftCostConfig::load,
                 com.killer560.hub.leapmenu.LeapMenuConfig::load,
