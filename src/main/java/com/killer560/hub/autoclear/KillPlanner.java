@@ -230,7 +230,7 @@ final class KillPlanner {
             return null;
         }
         int minStep = Math.min(job.inPlaceTicks, Math.min(job.casts ? CAST_KILL_AT : Integer.MAX_VALUE,
-                job.trip[1] + job.killTicks));
+                Math.min(Math.min(job.trip[4], job.trip[5]), Math.min(job.trip[6], job.trip[7])) + job.killTicks));
         Search s = new Search(job, stands, goal, Math.max(1, minStep));
         // Never slower than the old choice by construction: the search starts with the old choice's price less the
         // margin as its bound, so it keeps only a sequence that beats it (and none at all when nothing does).
@@ -360,7 +360,7 @@ final class KillPlanner {
             }
             long tb = 1L << t;
             BlockPos stand = BlockPos.of(s.stands[swap >= 0 ? swap : next]);
-            int trip = j.trip[Math.min(w, j.trip.length - 1)] + j.killTicks;
+            int trip = tripAt(j, w, pos, stand) + j.killTicks;
             if (j.casts) {
                 // The old hop goes first wherever its landing's blast reaches the block's whole group (hopKeepsPlan).
                 WeaponReach.Aim hop = WeaponReach.hyperionHop(j.level, j.player, pos, j.boxes[t]);
@@ -486,7 +486,7 @@ final class KillPlanner {
                     best = stand;
                 }
             }
-            int trip = j.trip[Math.min(bestW, j.trip.length - 1)];
+            int trip = tripAt(j, bestW, pos, best);
             Vec3 top = new Vec3(best.getX() + 0.5, best.getY() + 1.0, best.getZ() + 0.5);
             out.add(new Step[]{new Step(ETHER, 0f, 90f, pos, top, best, alive, 0L, trip + j.killTicks - 1, 0),
                     new Step(IN_PLACE, 0f, 90f, top, top, null, alive, k, 1, 0)});
@@ -703,6 +703,13 @@ final class KillPlanner {
         f = out.toArray(new Land[0]);
         FANS.put(key, f);
         return f;
+    }
+
+    /** The learned trip price for {@code warps} warps over the straight distance onto {@code stand} (Job.trip: 4 distance
+     *  bands per warp count, AutoClearFeature.tripCell). */
+    private static int tripAt(Job j, int warps, Vec3 from, BlockPos stand) {
+        double d = from.distanceTo(new Vec3(stand.getX() + 0.5, stand.getY() + 1.0, stand.getZ() + 0.5));
+        return j.trip[Math.min(warps, j.trip.length / 4 - 1) * 4 + AutoClearFeature.distBand(d)];
     }
 
     private static int warps(Vec3 from, BlockPos stand) {

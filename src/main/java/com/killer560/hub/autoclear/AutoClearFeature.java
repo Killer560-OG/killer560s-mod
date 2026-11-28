@@ -784,13 +784,18 @@ public final class AutoClearFeature {
     private static String tickKind = null;
     /** The estimate (ticks) the trip or walk about to start was chosen on, -1 when it was not priced. */
     private static int tripPrice = -1;
+    /** The tripCell that price came from (-1 none: a walk, an unpriced trip), and the open trip's. */
+    private static int tripPriceCell = -1;
+    private static int tripOpenCell = -1;
 
     private static void clockTick() {
         boolean moving = phase == Phase.TRAVEL || phase == Phase.WALK;
         if (RoomClock.running()) {
             if (moving && !RoomClock.tripOpen()) {
                 RoomClock.tripStarted(action, tripPrice, phase == Phase.WALK);
+                tripOpenCell = phase == Phase.WALK ? -1 : tripPriceCell;
                 tripPrice = -1;
+                tripPriceCell = -1;
             } else if (!moving && phase != Phase.RELEASE && RoomClock.tripOpen()) {
                 RoomClock.tripEnded(ClearExecutor.lastPathFailed());
             }
@@ -3741,7 +3746,9 @@ public final class AutoClearFeature {
         BlockPos priceSpot = tripSpot(client, player, target, box, cfg);
         int warps = priceSpot == null ? Math.max(1, (int) Math.ceil(Math.sqrt(box.distanceToSqr(feet)) / ClearExecutor.hopRange()))
                 : warpsTo(feet, priceSpot);
-        int etherTicks = tripTicks(warps);
+        double priceBlocks = priceSpot == null ? Math.sqrt(box.distanceToSqr(feet))
+                : feet.distanceTo(new Vec3(priceSpot.getX() + 0.5, priceSpot.getY() + 1.0, priceSpot.getZ() + 0.5));
+        int etherTicks = tripTicks(warps, priceBlocks);
         int hypeTicks = cachedHops > 0 ? 2 + USE_REPEAT_TICKS * (cachedHops - 1) : Integer.MAX_VALUE;
         if (weapon == AutoClearConfig.Weapon.HYPERION && killStand == null && hyperionBatWins(client, player, target, box, etherTicks,
                 canHop ? hypeTicks : Integer.MAX_VALUE)) {
@@ -3928,6 +3935,7 @@ public final class AutoClearFeature {
         }
         final BlockPos goal = spot;
         tripPrice = etherTicks;
+        tripPriceCell = tripCell(warps, priceBlocks);
         action = "etherwarp toward " + targetName + " (~" + etherTicks + " ticks vs hops "
                 + (cachedHops < 0 ? "none" : "~" + hypeTicks) + ")";
         startTrip(client, player, () -> {
@@ -4458,6 +4466,31 @@ public final class AutoClearFeature {
     /** Measured in-room etherwarp trips, by warps sent (1, 2, 3 or more): their mean ticks and how many. */
     private static final double[] tripMean = new double[4];
     private static final int[] tripSeen = new int[4];
+    /**
+     * The same trips by the warps they were PRICED at (warpsTo: 1, 2, 3+) and the straight distance (distBand). By the
+     * uses they sent, trips were priced 16-23% under what they took on the sim (1020-sim-ac-speed: a trip warpsTo calls
+     * two warps took 3.1 ticks at 12 blocks and 6.5 at 55, its path needing 2 or 4.5 uses) and 27% under on his 11-27
+     * Hypixel runs, and every hop-vs-trip, walk-vs-trip and room plan choice leaned on that price. Index tripCell;
+     * running means, the uses' mean until a cell has its first trip (hype-hops-1127 fix2: 1-2% under after).
+     */
+    private static final double[] tripMeanAt = new double[12];
+    private static final int[] tripSeenAt = new int[12];
+
+    /** Distance bands of a trip price: under 8, 16, 28 blocks, and more. */
+    static int distBand(double blocks) {
+        return blocks < 8 ? 0 : blocks < 16 ? 1 : blocks < 28 ? 2 : 3;
+    }
+
+    static int tripCell(int warps, double blocks) {
+        return (Math.max(1, Math.min(3, warps)) - 1) * 4 + distBand(blocks);
+    }
+
+    /** What a trip priced at {@code warps} warps over {@code blocks} straight takes: its cell's mean, else tripTicks. */
+    static int tripTicks(int warps, double blocks) {
+        int c = tripCell(warps, blocks);
+        return tripSeenAt[c] == 0 ? tripTicks(warps)
+                : (int) Math.round(tripMeanAt[c] + (warps > 3 ? ETHER_TICKS_PER_WARP * (warps - 3) : 0));
+    }
 
     /** The block a trip for {@code target} would go to (the room plan's block for it, else the nearest that reaches it),
      *  worked out once per plan key. */
@@ -4588,8 +4621,14 @@ public final class AutoClearFeature {
 
     /** RoomClock: an etherwarp trip of the clear ended after {@code ticks}, having sent {@code uses} warps. */
     static void noteTripCost(int ticks, int uses, boolean failed) {
+        int cell = tripOpenCell;
+        tripOpenCell = -1;
         if (failed || uses <= 0 || ticks <= 0) {
             return;
+        }
+        if (cell >= 0) {
+            tripMeanAt[cell] = tripSeenAt[cell] == 0 ? ticks : tripMeanAt[cell] * 0.7 + ticks * 0.3;
+            tripSeenAt[cell]++;
         }
         int w = Math.min(3, uses);
         // A running mean that leans on the last few (a lag spike or a server that sped up moves it within a few trips).
@@ -4773,7 +4812,7 @@ public final class AutoClearFeature {
             walkWarps = warpsTo(feet, spot);
         }
         int warps = walkWarps;
-        int etherTicks = tripTicks(warps);
+        int etherTicks = tripTicks(warps, straight);
         if (!key.equals(walkDecisionKey)) {
             walkDecisionKey = key;
             walkDecisionPlan = null;
@@ -6531,6 +6570,9 @@ public final class AutoClearFeature {
         return m;
     }
 
+    /** A distance inside each distBand, for the planner's trip table. */
+    private static final double[] BAND_BLOCKS = {4, 12, 22, 40};
+
     private static long stepKills(List<KillPlanner.Step> steps, int i) {
         KillPlanner.Step s = steps.get(i);
         return s.kind() == KillPlanner.ETHER && i + 1 < steps.size() ? steps.get(i + 1).kills() : s.kills();
@@ -6624,9 +6666,11 @@ public final class AutoClearFeature {
         askFeet = feet;
         askAlive = alive;
         askTick = now;
-        int[] trip = new int[8];
-        for (int w = 1; w < trip.length; w++) {
-            trip[w] = tripTicks(w);
+        int[] trip = new int[8 * 4];
+        for (int w = 1; w < 8; w++) {
+            for (int b = 0; b < 4; b++) {
+                trip[w * 4 + b] = tripTicks(w, BAND_BLOCKS[b]);
+            }
         }
         boolean casts = cfg.isHyperionHops() && hopsOffFor < 0
                 && ItemIdentity.findHotbarSlot(player, AutoClearConfig.Weapon.HYPERION.itemId()) >= 0;

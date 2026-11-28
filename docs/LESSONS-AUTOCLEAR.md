@@ -910,3 +910,17 @@ his hotbar slot back (never behind a use in one server tick), or his next right 
   position (its block click beside a teleport accept is RotationPlace). Testkit 1127-tl-secaura-tpjump (-use, -swap).
 - 47 Auto Clear trips etherwarped although their own estimate put hops lower ("~4 ticks vs hops ~2"); handed to
   autoclear-hype-hops-more-1127 (tickledger-1127-hops.py).
+
+## Trip prices by warps and distance; the plan hop that never won (hype-hops-1127 fix2, 2026-11-27)
+
+- A trip was learned under the uses it SENT and priced under the warps `warpsTo` PLANNED (1 when one line lands, else 2+),
+  so a planned-two trip whose path needed 4-5 uses (55 blocks) was priced 4.2 and took 6.5: 16-23% under on the sim, 27% on
+  Hypixel. Learning under the planned count alone (1127b) lumped 5-block and 55-block trips into one mean and made short
+  trips dear. `AutoClearFeature.tripCell(warps, distBand)` (bands under 8/16/28 blocks and more) learns each trip under the
+  cell it was priced in; the old choice, the walk-vs-trip choice and the planner's Job.trip (8 warps x 4 bands) read it.
+  Sim (second PC): trips 0-8% over (was 17-20% under), 1127-sim-ac-hypehops floor 635/585 against origin 644/641, 1020
+  six floors 3426/3539 against 3495/3581.
+- A room plan step that one Wither Impact dash plus the cast from its landing does instead of a trip (KillPlanner hop
+  swap after the search, mod 53309c366, not shipped) never fired on 7 sim floors: a dash and a cast cost a turn, a use and
+  a fall each (4-5 ticks), a one-warp trip and its cast 3-5. Offered inside the search (1127b/c) it made plans worse even
+  where none was taken. The dash that pays is the one whose own blast kills (KillPlanner.CAST, already there).
