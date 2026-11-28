@@ -539,6 +539,16 @@ public final class SimItems {
     /** How many server ticks apart two STARTs for one block still count as the same held press. */
     private static final int HELD_START_GAP_TICKS = 3;
 
+    /** Testkit hook (dev builds only): a Superboom within this many server ticks of the last one that went off is dropped,
+     *  as his 2026-11-26 Sarcophagus #2 BOOM was; 0 = off. */
+    private static volatile int testBoomGap;
+    private static long testLastBoomTick = Long.MIN_VALUE / 2;
+
+    public static void testBoomGap(int ticks) {
+        testBoomGap = ticks;
+        testLastBoomTick = Long.MIN_VALUE / 2;
+    }
+
     /**
      * Superboom, detonated on {@code target} hit on {@code face}, on the server thread - from a use packet, a
      * use-on-block packet or a START_DESTROY_BLOCK, whoever sent it.
@@ -549,6 +559,11 @@ public final class SimItems {
      */
     private static boolean superboom(ServerPlayer sp, BlockPos target, net.minecraft.core.Direction face) {
         if (target == null || face == null) return false;
+        if (com.killer560.hub.BuildVariant.DEV_TOOLS && testBoomGap > 0) {
+            long t = sp.level().getGameTime();
+            if (t - testLastBoomTick < testBoomGap) return false;
+            testLastBoomTick = t;
+        }
         if (com.killer560.hub.bosssim.BossFight.superboomGate((ServerLevel) sp.level(), target)) return true;
         Minecraft client = Minecraft.getInstance();
         BlockPos center = target.immutable();

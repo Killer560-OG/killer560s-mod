@@ -2487,7 +2487,8 @@ public final class RouteExecutor {
         breakerSent.clear();
         breakerSentAt.clear();
         breakerSentSeq.clear();
-        boomRetried = false;
+        boomRetries = 0;
+        boomCrackedResend = false;
         breakerObsidian.clear();
         obsidianDigPos = null;
         breakerReady = false;
@@ -5852,6 +5853,20 @@ public final class RouteExecutor {
                         nodeTag(node), stepTicks);
                 return;
             }
+            // A dig before his use_item or attack in one tick is GrimAC experimental PacketOrderI (type=place/use or attack,
+            // digging=true): his click goes first, the boom the tick after.
+            if (!AutoRoutesConfig.getInstance().isLegitMode() && (com.killer560.hub.util.ActionGate.hisUseGoesThisTick(client)
+                    || com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack))) {
+                BODY.giveBack(player); // his click carries his view, not the body turned for the boom (RotationPlace)
+                logHold("boomuse:" + traceIndex(node),"node {} BOOM: your right click goes out this tick - the boom goes after",
+                        nodeTag(node));
+                return;
+            }
+            if (boomCrackedResend && !crackedStandsInBlast(client)) { // a resend whose wall went while it waited (his own boom): nothing to dig, a dig at air flags (AirLiquidBreak)
+                step = Step.CONFIRM;
+                stepTicks = 0;
+                return;
+            }
             BlockHitResult hit = AutoRoutesConfig.getInstance().isLegitMode() ? blockInSight(client, player, node, 4.5)
                     : boomHitFromHere(client, player, node);
             if (hit == null) {
@@ -5928,6 +5943,7 @@ public final class RouteExecutor {
                 com.killer560.hub.compat.McCompat.swingAttack(player);
             }
             boomSentAt = execTicks;
+            boomCrackedResend = false;
             LOGGER.info("[AutoRoutes] Node #{} BOOM: START+ABORT dig sent at {} ({}) face {} from {} at tick {} - watching "
                             + "{} block(s) within {} for a change", route.indexOf(node) + 1, boomTarget.toShortString(),
                     client.level.getBlockState(boomTarget).getBlock().getName().getString(), hit.getDirection(),
@@ -5958,19 +5974,35 @@ public final class RouteExecutor {
                         boomTarget == null ? "?" : boomTarget.toShortString(), boomSettleTicks(), serverLagTicks());
                 RouteRunMemory.boomed(RouteRunMemory.boomKey(route, node));
                 finishAction();
-            } else if (stepTicks >= boomSettleTicks() + serverLagTicks() && !boomRetried
+            } else if (stepTicks >= boomSettleTicks() + serverLagTicks() && boomRetries == 0
                     && boomSentAt - lastLandingAt <= BOOM_LANDING_TICKS) {
                 // Sent on (or right after) a landing tick, now that no settle holds a node after a landing: if the server
                 // did not take it, "nothing changed" would read as "nothing left to blow" and the route would go on past a
                 // shut wall. So once, it goes again from here before that is believed. 38 of 92 booms changed nothing in
                 // his 2026-10-19 logs (earlier booms of a stack), so this is only for the landing-tick case.
-                boomRetried = true;
+                boomRetries++;
                 LOGGER.info("[AutoRoutes] Boom ({}): nothing changed {} tick(s) after a boom sent {} tick(s) after a landing - "
                         + "sending it once more before calling the wall open", nodeTag(node), stepTicks,
                         boomSentAt - lastLandingAt);
                 noteSecretGap("boom changed nothing - sent once more (it went on a landing tick)");
                 step = Step.AIM;
                 stepTicks = 0;
+            } else if (stepTicks >= boomSettleTicks() + serverLagTicks() && boomRetries < BOOM_MAX_RETRIES
+                    && crackedStandsInBlast(client)) {
+                // The blast area still holds the cracked brick a boom is for, so the server did not take this one (or took
+                // it as one too close behind another): that is not "nothing left to blow". It goes again once the gap
+                // since the last send has passed, instead of the route moving on and stalling at the node that needs the
+                // wall gone (his Sarcophagus #4 etherwarp, 7 s).
+                if (execTicks - boomSentAt >= BOOM_RETRY_GAP_TICKS) {
+                    boomRetries++;
+                    boomCrackedResend = true;
+                    LOGGER.info("[AutoRoutes] Boom ({}): nothing changed {} tick(s) after the click but cracked brick still "
+                            + "stands within {} of {} - sending it again ({} of {})", nodeTag(node), stepTicks,
+                            BOOM_WATCH_RADIUS, boomTarget.toShortString(), boomRetries, BOOM_MAX_RETRIES);
+                    noteSecretGap("boom changed nothing with its wall standing - sent again");
+                    step = Step.PREP; // the slot is checked again: the gap was long enough for his own hotbar swap
+                    stepTicks = 0;
+                }
             } else if (stepTicks >= boomSettleTicks() + serverLagTicks()) {
                 // Nothing within reach of the hit changed once the server had a round trip to answer: the crypt or
                 // wall is already open (the stack's earlier boom, or an earlier run), so there was nothing left to
@@ -5981,6 +6013,18 @@ public final class RouteExecutor {
                 finishAction();
             }
         }
+    }
+
+    /** Cracked brick, the wall a Superboom is for, still standing in the cube the boom watched (see {@link #tickBoom}). */
+    private static boolean crackedStandsInBlast(Minecraft client) {
+        for (BlockPos p : boomBefore.keySet()) {
+            BlockState s = client.level.getBlockState(p);
+            if (s.is(net.minecraft.world.level.block.Blocks.CRACKED_STONE_BRICKS)
+                    || s.is(net.minecraft.world.level.block.Blocks.INFESTED_CRACKED_STONE_BRICKS)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -6526,7 +6570,14 @@ public final class RouteExecutor {
      *  its one retry. */
     private static long lastLandingAt = Long.MIN_VALUE / 2;
     private static long boomSentAt = Long.MIN_VALUE / 2;
-    private static boolean boomRetried;
+    private static int boomRetries;
+    /** The pending PREP/AIM is the resend for cracked brick still standing (it may be gone by the time the dig goes). */
+    private static boolean boomCrackedResend;
+    /** A boom that changed nothing while cracked brick still stands in its blast is sent again (at most this often), no
+     *  sooner than this many ticks after the last send: his 2026-11-26 Sarcophagus #2 BOOM went 5 ticks after #1 and
+     *  changed nothing; 16 ticks is the smallest gap between two sends that both blew in that log. */
+    private static final int BOOM_MAX_RETRIES = 2;
+    private static final int BOOM_RETRY_GAP_TICKS = 16;
     /** A boom sent within this many ticks of a landing is sent once more if it changed nothing. */
     private static final int BOOM_LANDING_TICKS = 2;
 
