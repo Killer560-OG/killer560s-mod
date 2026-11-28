@@ -23,7 +23,8 @@
      "Auto Routes: a boom node whose blast changed nothing while cracked brick it is meant to break still stands is now sent again (at most twice, 16 ticks apart) instead of the route moving on and waiting at a later node for the wall",
      "Auto Clear no longer stands still about two seconds in a long room before it goes looking for mobs it cannot see yet: when part of the room was never in sight it starts moving after a quarter second.",
      "Auto Secret no longer leaves a room before its last chest when the route's last Dungeon Breaker node drops you onto it: it waits for the fall and takes the chest first.",
-     "Creeper Beams and the other puzzle autos no longer stall about half a second on a warp sent right after crouching: the warp now aims where it lands from both the standing and the crouched eye, or waits one tick."
+     "Creeper Beams and the other puzzle autos no longer stall about half a second on a warp sent right after crouching: the warp now aims where it lands from both the standing and the crouched eye, or waits one tick.",
+     "Auto Routes: after a secret click that meets a warp node's await, the warp's sneak goes out in the click's own tick, so the warp goes a tick sooner"
     ]
    }
   ]

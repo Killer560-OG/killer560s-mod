@@ -1892,6 +1892,15 @@ public final class RouteExecutor {
             // use cannot go before the second tick after it whatever goes in this one.
             logHold("orderE", "node {}: a {} already went out this server tick - acting next tick so no hotbar swap "
                     + "follows it (GrimAC PacketOrderE)", nodeTag(activeNode), com.killer560.hub.util.HotbarSelect.orderConflict());
+            if (sneakAheadOfMetAwait()) {
+                // tl1127-await-confirm: the block click that meets this node's await is already out, so its warp's sneak
+                // goes in this tick's input packet, behind the click (the server takes the click unsneaked, as a vanilla
+                // click then shift would be). Sent a tick later it was still "fresh" on the click-gap tick and the
+                // both-eyes rule held the use one more tick (his 11-27 runs: 42 of 124 click-met warps at click + 4).
+                wantSneak = true;
+                logHold("orderE-sneak", "node {}: its await is met by that click - the warp's sneak goes out in this "
+                        + "tick, behind it", nodeTag(activeNode));
+            }
             applyFallbackKeys(client);
             return;
         }
@@ -3207,6 +3216,16 @@ public final class RouteExecutor {
                 nodeTag(activeNode));
         earlySkipClickAt = Long.MIN_VALUE / 2;
         return true;
+    }
+
+    /** The active node waits on secrets, a block click went out this tick, the count now meets its await, and its
+     *  action is an etherwarp (a warp node, or the first of a saved path pair): its sneak may go in this tick. */
+    private static boolean sneakAheadOfMetAwait() {
+        RouteNode n = activeNode;
+        return n != null && n.awaitEnabled && !awaitPhaseDone && n.awaitCondition != RouteNode.AwaitCondition.DELAY
+                && (n.type == RouteNode.Type.ETHERWARP || n.type == RouteNode.Type.PATH && !n.pathHops.isEmpty())
+                && "use_item_on".equals(com.killer560.hub.util.HotbarSelect.orderConflict())
+                && AwaitEvents.secrets() + awaitRemembered.size() >= Math.max(1, n.awaitAmount);
     }
 
     private static void tickAwait(Minecraft client, LocalPlayer player, RouteNode node) {
