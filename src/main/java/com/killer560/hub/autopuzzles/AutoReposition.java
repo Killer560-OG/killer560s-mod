@@ -263,6 +263,19 @@ final class AutoReposition {
                     cancel(client);
                     return;
                 }
+                // A warp sent while the sneak is fresh is cast from his standing eye (1.62): aim where both eyes land on the
+                // spot, or wait one tick for the sneak to age (playtest-1127am: Creeper Beams' misses, each resent 6-11
+                // ticks later, all went the tick after the sneak; zpew-standeye-senders' rule, as in ClearExecutor).
+                if (com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh(2)) {
+                    float[] both = com.killer560.hub.util.RightClick.aimForBothEyes(client, player, null, player.position(),
+                            spot, 57.0, dir[0], dir[1]);
+                    if (both == null && com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh()) {
+                        return; // stay in USE: the sneak reaches the server this tick
+                    }
+                    if (both != null) {
+                        dir = both;
+                    }
+                }
                 camera.engage(player); // before the aim turns him, so the held view is where he was looking
                 if (!AutoPuzzleUtil.useItemRotated(client, player, dir[0], dir[1])) {
                     return; // gate held this tick back - stay in USE and warp on a later tick
