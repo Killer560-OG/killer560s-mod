@@ -1129,7 +1129,13 @@ public final class AutoClearFeature {
                         : knownMobs(client, layout, room);
                 // A mob known to be in the room (lost from view, or skipped from where he stood) is gone for at once;
                 // with none known the room is looked at a while first, as before.
-                int roamAfter = !known.isEmpty() ? ROAM_KNOWN_AFTER_TICKS : roamedAny ? ROAM_LOOK_TICKS : ROAM_AFTER_TICKS;
+                // A tile of the room never within sight this visit can hold mobs his client has not loaded: waiting shows
+                // nothing there, so the roam goes as soon as for a known mob (playtest-1127am: Quartz Knight and Mossy
+                // stood 43-47 ticks with the mobs 106-110 blocks off).
+                int[] roomTiles = layout.tiles(room);
+                boolean unseenTile = (roomSightMask & allTiles(roomTiles)) != allTiles(roomTiles);
+                int roamAfter = !known.isEmpty() || unseenTile ? ROAM_KNOWN_AFTER_TICKS
+                        : roamedAny ? ROAM_LOOK_TICKS : ROAM_AFTER_TICKS;
                 if (!roamDone && !doneWithoutMap && noMobTicks + 2 > roamAfter + lag) {
                     // The roam's trip goes within two ticks: its sneak goes down now, heard by its first warp.
                     primedWaitTicks += primeTrip() ? 1 : 0;
