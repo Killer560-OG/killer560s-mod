@@ -87,6 +87,8 @@ final class AutoIceFill {
     private static int recoveries = 0;
     /** True when a recovery could not finish; the auto stays off until he leaves the room. */
     private static boolean gaveUp = false;
+    private static boolean holdAfterSection;
+    private static int heldAfter;
     /** True while an Interactive Map walk this class started is still under way. */
     private static boolean mapWalkOurs = false;
     /** The last path point he was really standing on, for the "fell below the section" test. -1 when none. */
@@ -263,7 +265,10 @@ final class AutoIceFill {
         // This is the way ONTO the fill, not back after a break: a broken section is caught above and recovered
         // on its own, so "the first tile still ICE" here can no longer be the next section's while one is air.
         double floor = com.killer560.hub.livemap.DungeonLayout.simYOffset();
-        if (cfg.isEtherwarpReposition() && (player.getY() < 69.5 + floor || player.getY() > 72.5 + floor)) {
+        // Back after a stop between sections (holdAfterSection): straight onto the next section's first tile, not over
+        // the finished ones' packed ice again.
+        if (cfg.isEtherwarpReposition() && (player.getY() < 69.5 + floor || player.getY() > 72.5 + floor
+                || lastIndex < 0 && resumeSection(client) > 0)) {
             if (AutoPuzzleUtil.isMoving(player)) {
                 note("reposmoving", "off the ice band at y {} - waiting for him to stop moving before a reposition",
                         player.getY());
@@ -360,6 +365,20 @@ final class AutoIceFill {
         // first block to register for each section before it can move on to using the normal etherwarping tick
         // ratio"). The tile under it turns packed ice when the server has him on it; until then nothing hops on. No
         // clock: the hop goes the tick the tile reads packed, the delay already counted out meanwhile.
+        // Asked to stop between sections (the Quiz showed on the map, autopilot-quiz-after-icefill-section-1126): never
+        // mid-section; it stays on the finished section's last tile, once every tile of it has registered.
+        if (holdAfterSection && endsSection(lastIndex)) {
+            int done = sectionOf[lastIndex];
+            if (freshTiles(client, done) == 0 && heldAfter == 0) {
+                heldAfter = done + 1;
+                note("held" + lastIndex, "section {} of {} done - holding here, asked to stop between sections", done + 1,
+                        sectionStart.length);
+                // Let go as the finish tile does, so the camera's lease no longer holds Auto Secret for the Quiz trip.
+                CAMERA.release(client.player);
+                AutoPuzzleActivity.ended();
+            }
+            return;
+        }
         int section = sectionStartOf(lastIndex);
         if (section >= 0 && client.level.getBlockState(BlockPos.containing(path.get(lastIndex)).below())
                 .is(Blocks.ICE)) {
@@ -447,6 +466,33 @@ final class AutoIceFill {
         }
         sectionTiles = tiles;
         sectionStart = starts.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    /** Point {@code i} is a section's last tile and a later section follows (the next point is a stair or that section). */
+    private static boolean endsSection(int i) {
+        return i >= 0 && i + 1 < path.size() && sectionOf[i] + 1 < sectionStart.length && !MIDPOINTS.contains(path.get(i))
+                && (MIDPOINTS.contains(path.get(i + 1)) || sectionOf[i + 1] != sectionOf[i]);
+    }
+
+    /** The first section not begun when every one before it is finished (a fill stopped between sections), else -1. */
+    private static int resumeSection(Minecraft client) {
+        for (int s = 0; s < sectionTiles.size(); s++) {
+            int fresh = freshTiles(client, s);
+            if (fresh > 0) {
+                return fresh == sectionTiles.get(s).size() ? s : -1;
+            }
+        }
+        return -1;
+    }
+
+    /** Stop between sections (true) or carry on (false); Auto Secret asks it every tick of an Ice Fill. */
+    static void holdAfterSection(boolean on) {
+        holdAfterSection = on;
+    }
+
+    /** Sections finished when a stop asked for by {@link #holdAfterSection} took hold; 0 before. */
+    static int heldAfterSection() {
+        return heldAfter;
     }
 
     /** The section whose first tile is path point {@code index}, or -1. */
@@ -833,6 +879,8 @@ final class AutoIceFill {
         recoveryTicks = 0;
         recoveries = 0;
         gaveUp = false;
+        holdAfterSection = false;
+        heldAfter = 0;
         lastStood = -1;
         landWait = 0;
         hopLag = 0L;

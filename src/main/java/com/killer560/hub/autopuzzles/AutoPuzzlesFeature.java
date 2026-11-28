@@ -153,6 +153,16 @@ public final class AutoPuzzlesFeature {
         return AutoIceFill.isDone();
     }
 
+    /** Auto Ice Fill stops between sections while this is on (never mid-section); see {@link #iceFillHeldAfterSection}. */
+    public static void holdIceFillAfterSection(boolean on) {
+        AutoIceFill.holdAfterSection(on);
+    }
+
+    /** Sections Auto Ice Fill finished before it stopped for {@link #holdIceFillAfterSection}; 0 while still going. */
+    public static int iceFillHeldAfterSection() {
+        return AutoIceFill.heldAfterSection();
+    }
+
     /** Set by the Emergency Cancel Key: every puzzle auto resets on the next tick, as on a world change. */
     private static volatile boolean emergencyReset = false;
 

@@ -289,7 +289,7 @@ public final class SimTabList {
                 rows.add(" ???: [✦]");
                 continue;
             }
-            String shown = displayName(placed.name());
+            String shown = com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabPuzzleName(placed.name());
             if (SimRoomState.isFailed(placed.name())) {
                 rows.add(" " + shown + ": [✖] (" + self + ")");
             } else if (com.killer560.hub.roomsim.puzzles.SimPuzzles.isRoomComplete(placed.name())) {
@@ -299,10 +299,6 @@ public final class SimTabList {
             }
         }
         return rows;
-    }
-
-    private static String displayName(String roomName) {
-        return com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabPuzzleName(roomName);
     }
 
     /** Up to two decimals, trailing zeros dropped: 45.2, 100, 33.33. */

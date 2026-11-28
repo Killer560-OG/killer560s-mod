@@ -127,6 +127,8 @@ final class Autopilot {
         skipPlan = null;
         instaSaid.clear();
         quizWaitSaid = false;
+        laterWork = List.of();
+        laterRooms = List.of();
         current = null;
         currentFailed = false;
         actionsDone = 0;
@@ -175,6 +177,9 @@ final class Autopilot {
 
     /** Every room candidate of the last decision as a site: where a trip into it lands and where its work leaves him. */
     private static List<RoomTour.Site> lastSites = List.of();
+    /** The last decision's work it cannot pick yet (behind shut wither doors, Ice Fill held for the Quiz), for the plan. */
+    private static List<AutopilotPlanner.Candidate> laterWork = List.of();
+    private static List<Integer> laterRooms = List.of();
 
     static void onBloodDoorOpened() {
         bloodOpened = true;
@@ -317,6 +322,11 @@ final class Autopilot {
             LOGGER.info("{} | 300 reached - finishing", head);
             return finish(false, "300 score reached");
         }
+        Order puzzleWay = puzzleDoor(layout, rooms, dist, secreted);
+        if (puzzleWay != null) {
+            LOGGER.info("{} | pick DOOR cell {} (wither) - {}", head, puzzleWay.door(), puzzleWay.why());
+            return puzzleWay;
+        }
 
         // Solo 300 / Party Secrets: fastest to 300 / to the secret need, one visit per room, least travel; Clear Then
         // Secret / Secret Then Clear: that fixed order, each phase one visit per room (acplan-1121). Clear First: every
@@ -353,6 +363,14 @@ final class Autopilot {
                 clearedFirst = ic.pick().room();   // its secrets come next, as for any Solo clear
             }
             c = ic;
+        }
+        // Ice Fill stopped between two sections because the Quiz showed on the map: the Quiz is opened next
+        // (autopilot-quiz-after-icefill-section-1126); Ice Fill's other sections come once Oruo has begun.
+        AutopilotPlanner.Choice qc = AutoSecretFeature.iceFillYieldedToQuiz() ? AutopilotPlanner.puzzleFirst(c, cands, "Quiz",
+                "Quiz before Ice Fill: Ice Fill stopped between sections for it") : c;
+        if (qc != c) {
+            LOGGER.info("[Autopilot] {} {}: {}", qc.pick().kind(), qc.pick().room(), qc.why());
+            c = qc;
         }
         // Clear First with no mob room left on this side, or Party with no secret left on it: a wither door with that work
         // behind it goes before the other phase (acplan2-1121: it secreted, or cleared, while clears or routes waited
@@ -585,6 +603,54 @@ final class Autopilot {
     }
 
     /**
+     * A puzzle seen behind a shut wither door is opened for as soon as the team holds a wither key
+     * (autopilot-witherdoor-for-puzzle-1126, killer560 2026-11-26: "it can now see Icefill, yet it's not opening a wither
+     * door to go and actually do Icefill early"; his 8:55 PM F7 held the key from 20:55:44 and did the whole near side
+     * first, the door only at "Nothing left on this side" 20:57:34). The door has to be opened for the puzzle either way,
+     * so opening it now costs only the stop at it, and every room past it joins the plan instead of waiting for the end.
+     * The Quiz first; Ice Fill not while it waits for the Quiz; never under Blood First before the blood door opens; a door
+     * whose trip failed is left to the finish. Null when nothing applies.
+     */
+    static Order puzzleDoor(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
+                            Set<String> secreted) {
+        AutoSecretConfig cfg = AutoSecretConfig.getInstance();
+        if (!cfg.isDoPuzzles() || cfg.isBloodFirst() && !bloodOpened
+                || !WitherDoorOpener.haveKey(Minecraft.getInstance().player)) {
+            return null;
+        }
+        for (int pass = 0; pass < 2; pass++) {
+            for (RoomStatus.Room r : rooms) {
+                if (!r.isType("PUZZLE") || "Quiz".equals(r.name()) != (pass == 0) || dist.containsKey(r.room())
+                        || puzzleFinished(r) || !autoFor(r.name())
+                        || "Ice Fill".equals(r.name()) && iceFillWaitsForQuiz(rooms, true)) {
+                    continue;
+                }
+                Order o = doorToward(layout, r.room(), dist, "Puzzle " + r.name() + " behind it, a key held");
+                if (o != null && o.type() == Type.DOOR && !secreted.contains(AutoSecretFeature.doorName(o.door()))) {
+                    return o;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Room steps to {@code room} from here when every shut door on the way is a wither door; null otherwise. */
+    private static Integer stepsPastWitherDoors(DungeonLayout layout, int room) {
+        int here = layout.currentRoom();
+        List<DungeonMapPathfinder.RoomStep> path = here < 0 || room == here ? null
+                : DungeonMapPathfinder.findPath(layout, here, room, true);
+        if (path == null) {
+            return null;
+        }
+        for (DungeonMapPathfinder.RoomStep step : path) {
+            if (step.door() >= 0 && layout.isLocked(step.door()) && layout.doorType(step.door()) != DungeonLayout.DOOR_WITHER) {
+                return null;
+            }
+        }
+        return path.size();
+    }
+
+    /**
      * Auto Secret did something other than what the last decision picked (a Quiz step, a chest-rule come-back): that
      * action never ran, so it is dropped unlogged and unlearned rather than timed as if it had.
      */
@@ -651,7 +717,7 @@ final class Autopilot {
             ranked.add(k.describe());
         }
         LOGGER.info("{} | pick {} - {} | ranked: {}", head, p.describe(), c.why(), String.join("; ", ranked));
-        publishPlan(c);
+        publishPlan(layout, c);
         RoomStatus.Room room = null;
         for (RoomStatus.Room r : rooms) {
             if (keyOf(r).equals(p.room())) {
@@ -719,10 +785,22 @@ final class Autopilot {
      * The ranked candidates this decision weighed, for the Auto Routes Progress HUD ({@link com.killer560.hub.autoroutes.RunPlan}):
      * the pick first (candidates arrive best first); a dropped key is not a room so it is left out.
      */
-    private static void publishPlan(AutopilotPlanner.Choice c) {
+    private static void publishPlan(DungeonLayout layout, AutopilotPlanner.Choice c) {
         List<String> rooms = new ArrayList<>();
         List<String> tags = new ArrayList<>();
-        for (AutopilotPlanner.Candidate k : c.ranked()) {
+        // Then the work it cannot pick yet, behind shut wither doors (autopilot-tracker-alldoors-1126, killer560 2026-11-26:
+        // "it should show every room there, and then the plus X amount more, and the time for it overall"), with its time
+        // and the doors' (each stop and click, and a key still to find) in the total.
+        double eta = AutopilotPlanner.estimateSeconds(c, tourTravel());
+        for (AutopilotPlanner.Candidate k : laterWork) {
+            eta += k.gain() > 0 ? Math.max(0.0, k.seconds()) : 0.0;
+        }
+        if (!laterRooms.isEmpty() && Minecraft.getInstance().player != null) {
+            eta += AutoClearFeature.witherDoorSeconds(Minecraft.getInstance(), layout, laterRooms);
+        }
+        List<AutopilotPlanner.Candidate> all = new ArrayList<>(c.ranked());
+        all.addAll(laterWork);
+        for (AutopilotPlanner.Candidate k : all) {
             if (k.kind() == AutopilotPlanner.Kind.KEY) {
                 continue;
             }
@@ -735,7 +813,6 @@ final class Autopilot {
                 case KEY -> "Key";
             });
         }
-        double eta = AutopilotPlanner.estimateSeconds(c, tourTravel());
         com.killer560.hub.autoroutes.RunPlan.publish(com.killer560.hub.autoroutes.RunPlan.Source.AUTOPILOT, rooms, tags,
                 actionsDone, eta);
         LOGGER.info(String.format(Locale.US, "[Autopilot] estimated time to finish: %.1f s (%d action(s) left)", eta,
@@ -828,24 +905,33 @@ final class Autopilot {
         // Room Before Blood: Skip leaves the secrets of the room in front of the blood door out.
         int skipSecrets = AutoSecretFeature.skipPreBlood() ? AutoSecretFeature.preBloodRoom(layout, rooms) : -2;
         int useful = AutopilotScore.usefulSecrets(s);
+        List<AutopilotPlanner.Candidate> later = new ArrayList<>();
         for (RoomStatus.Room r : rooms) {
             Integer steps = dist.get(r.room());
+            List<AutopilotPlanner.Candidate> into = out;
             if (steps == null) {
-                continue;   // behind a closed door
+                // Behind a shut wither door: listed and timed for the plan (later), never picked from here.
+                steps = stepsPastWitherDoors(layout, r.room());
+                if (steps == null) {
+                    continue;   // no way on the map, or only through the blood door
+                }
+                into = later;
             }
-            Double real = realTravel.get(keyOf(r));
+            Double real = into == out ? realTravel.get(keyOf(r)) : null;
             double travel = real != null ? real : travelSeconds(layout, r, steps);
             boolean mate = teammateInside(r);
             int rushIndex = rush == null ? -1 : rush.indexOf(r.room());
             String key = keyOf(r);
-            travelByKey.put(key, travel);
+            if (into == out) {
+                travelByKey.put(key, travel);
+            }
             // Maze, Boulder and Trap rooms are fine since autopilot2: once the work there is over Auto Secret permits the
             // map to path back out (AutoClearUtils.permitLeave), so a trap route or a Boulder / Teleport Maze auto no
             // longer strands the run.
             if ("Unknown".equals(r.name())) {
                 if (!explored.contains(r.mainTile())) {
                     // Unidentified: going there identifies it; worth about half a room until it is known.
-                    out.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.EXPLORE, key,
+                    into.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.EXPLORE, key,
                             AutopilotScore.roomValue(s) * 0.5, travel, mate, -1));
                 }
                 continue;
@@ -853,7 +939,7 @@ final class Autopilot {
             if (r.isType("TRAP")) {
                 // Trap rooms only through Auto Trap (killer560, 2026-10-06: "it will use auto trap to do trap rooms"),
                 // and only with a route for the mode this run wants; otherwise left out, as before.
-                trapCandidate(out, r, key, travel, s, party, routes, secreted, mate, rushIndex);
+                trapCandidate(into, r, key, travel, s, party, routes, secreted, mate, rushIndex);
                 continue;
             }
             if (r.room() == skipSecrets && r.unfound() > 0) {
@@ -868,7 +954,7 @@ final class Autopilot {
                     for (com.killer560.hub.autoroutes.RouteNode n : route.nodes()) {
                         crypts += n.type() == com.killer560.hub.autoroutes.RouteNode.Type.CRYPT ? 1 : 0;
                     }
-                    out.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.SECRET, key,
+                    into.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.SECRET, key,
                             AutopilotScore.secretGain(s, r.unfound(), party) + AutopilotScore.cryptGain(s, crypts), secs,
                             mate, rushIndex));
                 }
@@ -883,21 +969,22 @@ final class Autopilot {
                     crypts += n.type() == com.killer560.hub.autoroutes.RouteNode.Type.CRYPT ? 1 : 0;
                 }
                 goBackNodes.put(key, gb.nodes().size());
-                out.add(AutopilotPlanner.goBack(key, AutopilotScore.secretGain(s, gb.missing(), party)
+                into.add(AutopilotPlanner.goBack(key, AutopilotScore.secretGain(s, gb.missing(), party)
                         + AutopilotScore.cryptGain(s, crypts), travel, gb.nodes().size(), routeSecondsPerNode, mate, rushIndex));
             }
             if (clears && !r.cleared() && !clearsDone.contains(r.name()) && AutoClearFeature.isMobRoom(layout, r.room())
                     && !com.killer560.hub.autoclear.ChestClearRule.clearedInItsEyes(layout, r.room())) {
-                out.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.CLEAR, key, AutopilotScore.roomValue(s),
+                into.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.CLEAR, key, AutopilotScore.roomValue(s),
                         travel + clearEstimate(r), mate, rushIndex));
             }
             // Blood First leaves every puzzle until the blood door is open (killer560, 2026-11-18: "if it is on blood rush
             // first that should ignore quiz until after blood rush same with things like ice fill"); crossing one is a path.
             if (cfg.isDoPuzzles() && !(cfg.isBloodFirst() && !bloodOpened) && r.isType("PUZZLE")
-                    && !puzzlesDone.contains(r.name()) && !puzzleFinished(r) && autoFor(r.name())
-                    && !("Ice Fill".equals(r.name()) && iceFillWaitsForQuiz(rooms, true))) {
-                out.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.PUZZLE, key, AutopilotScore.puzzleValue(s),
-                        travel + puzzleSeconds(r.name()), mate, -1));
+                    && !puzzlesDone.contains(r.name()) && !puzzleFinished(r) && autoFor(r.name())) {
+                // Ice Fill held for the Quiz is still listed and timed, as later work.
+                (into == out && "Ice Fill".equals(r.name()) && iceFillWaitsForQuiz(rooms, true) ? later : into)
+                        .add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.PUZZLE, key, AutopilotScore.puzzleValue(s),
+                                travel + puzzleSeconds(r.name()), mate, -1));
             }
         }
         // Keys on the ground (killer560, 2026-10-06: "add in key logic"). Keys are the team's, so any key picked up opens
@@ -939,6 +1026,14 @@ final class Autopilot {
             }
         }
         lastSites = weighted;
+        laterWork = later;
+        List<Integer> pastDoors = new ArrayList<>();
+        for (RoomStatus.Room r : rooms) {
+            if (!dist.containsKey(r.room()) && later.stream().anyMatch(k -> k.room().equals(keyOf(r)))) {
+                pastDoors.add(r.room());
+            }
+        }
+        laterRooms = pastDoors;
         return out;
     }
 

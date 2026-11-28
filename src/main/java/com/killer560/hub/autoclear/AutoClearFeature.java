@@ -1715,7 +1715,7 @@ public final class AutoClearFeature {
      * the turn and the click on the next tick, and {@link #DOOR_RETRY_TICKS} for the server's answer; for each door beyond the
      * team's keys a pickup - a lying key at the trip to it, a key not dropped yet at {@link #UNSEEN_KEY_BLOCKS}.
      */
-    private static double witherDoorSeconds(Minecraft client, DungeonLayout layout, List<Integer> rooms) {
+    public static double witherDoorSeconds(Minecraft client, DungeonLayout layout, List<Integer> rooms) {
         int from = layout.currentRoom();
         if (from < 0) {
             return 0.0;

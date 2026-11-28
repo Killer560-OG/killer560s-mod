@@ -147,6 +147,8 @@ public final class AutoSecretFeature {
     private static final Set<String> clearsDone = new HashSet<>();
     private static final Map<String, Integer> tripFailures = new HashMap<>();
     private static boolean iceFillTried;
+    /** Ice Fill stopped between sections for a Quiz that showed on the map (autopilot-quiz-after-icefill-section-1126). */
+    private static boolean iceFillYielded;
     private static String lastWaiting;
     /** This run's Blood First (Auto Secret alone; OFF under the Autopilot, which has its own), and whether it is over. */
     private static AutoSecretConfig.SecretBloodFirst bloodFirstMode = AutoSecretConfig.SecretBloodFirst.OFF;
@@ -366,6 +368,7 @@ public final class AutoSecretFeature {
         AutoClearFeature.clearStands();
         noPathTargets.clear();
         iceFillTried = false;
+        iceFillYielded = false;
         QuizPlan.reset();
         quizIdleTicks = 0;
         java.util.Arrays.fill(QUIZ_IDLE_BY_QUESTION, 0);
@@ -431,6 +434,7 @@ public final class AutoSecretFeature {
             ClearExecutor.setHold(false);
         }
         WitherDoorOpener.cancel();
+        AutoPuzzlesFeature.holdIceFillAfterSection(false);   // a stop asked for the Quiz trip ends with this run
         if (pilot) {
             Autopilot.onStopped();
             Autopilot.setHud("Stopped", reason);
@@ -468,6 +472,10 @@ public final class AutoSecretFeature {
             return;
         }
         watchCorrections(client);
+        // Before the puzzle hold: Auto Ice Fill's own run holds everything here, so asked after it this never ran.
+        if ((phase == Phase.ICE_FILL || phase == Phase.PUZZLE_WAIT && "Ice Fill".equals(target)) && iceFillYieldsToQuiz()) {
+            return;
+        }
         if (holdForPuzzle() || holdForMimic()) {
             return;
         }
@@ -1352,10 +1360,12 @@ public final class AutoSecretFeature {
             if (quizGapMobClear(layout, rooms, dist, quiz, left) || quizGapDoor(layout, rooms, dist, left)) {
                 return true;
             }
-            if (pick == null && quizGapLoose != null) {
-                LOGGER.info("[AutoSecret] Quiz: {} tick(s) until question {} opens; {} fits only without the spare - going"
-                        + " rather than standing at the Quiz", left, com.killer560.hub.puzzlesolvers.QuizState.nextQuestion(),
-                        quizGapLoose.name());
+            if (pick == null && quizGapLoose != null && (quizGapLooseTotal <= left
+                || left > quizTripBackTicks() + QUIZ_GAP_CLEAR_SPARE_TICKS)) {
+                LOGGER.info("[AutoSecret] Quiz: {} tick(s) until question {} opens; {} {} - going rather than standing at"
+                        + " the Quiz", left, com.killer560.hub.puzzlesolvers.QuizState.nextQuestion(), quizGapLoose.name(),
+                        quizGapLooseTotal <= left ? "fits only without the spare"
+                                : "is back " + Math.round(quizGapLooseTotal - left) + " tick(s) late");
                 if (goSecret(layout, quizGapLoose, dist, "-", "-")) {
                     return true;
                 }
@@ -1374,8 +1384,8 @@ public final class AutoSecretFeature {
             beginQuizWait();
             return true;
         }
-        LOGGER.info("[AutoSecret] Quiz: question {} opens in {} tick(s) - back to the Quiz",
-                com.killer560.hub.puzzlesolvers.QuizState.nextQuestion(), left);
+        LOGGER.info("[AutoSecret] Quiz: question {} opens in {} tick(s) - back to the Quiz (the trip back ~{}, work left {})",
+                com.killer560.hub.puzzlesolvers.QuizState.nextQuestion(), left, Math.round(quizTripBackTicks()), quizWorkLeft);
         return goToQuiz(layout, quiz);
     }
 
@@ -1444,7 +1454,7 @@ public final class AutoSecretFeature {
                                             long left) {
         Minecraft client = Minecraft.getInstance();
         int here = layout.currentRoom();
-        if (!fastestTotal() || client.player == null || here < 0 || here == quiz.room() || leaveWaitRoom != null) {
+        if (!fastestTotal() || client.player == null || here < 0 || here == quiz.room()) {
             return false;
         }
         RoomStatus.Room r = null;
@@ -1567,6 +1577,7 @@ public final class AutoSecretFeature {
         int pick = quizGapPick(totals, unfound, left, false);
         int loose = pick < 0 ? quizGapPick(totals, unfound, left, true) : -1;
         quizGapLoose = loose < 0 ? null : cands.get(loose);
+        quizGapLooseTotal = loose < 0 ? 0 : totals[loose];
         LOGGER.info("[AutoSecret] Quiz: {} tick(s) until question {} opens; round trips (there + route + back): {}-> {}",
                 left, com.killer560.hub.puzzlesolvers.QuizState.nextQuestion(), why, pick >= 0 ? cands.get(pick).name()
                         : loose >= 0 ? "none fits with the spare; " + cands.get(loose).name() + " if nothing else fills it"
@@ -1593,10 +1604,20 @@ public final class AutoSecretFeature {
         return null;
     }
 
-    /** Spare a Quiz-gap route needs when nothing else fills the countdown: half the usual, never late (1017 sim 11-22: an exact fit came back 22 late). */
+    /** Spare a Quiz-gap route needs when nothing else fills the countdown: half the usual (1017 sim 11-22: an exact fit came back 22 late). */
     static final int QUIZ_GAP_LOOSE_SPARE_TICKS = QUIZ_GAP_CLEAR_SPARE_TICKS / 2;
-    /** quizGapRoom's room that fits only with the smaller spare: taken when no clear or door fills the countdown either. */
+    /** quizGapRoom's room that fits only with the smaller spare, else the least late one: taken when no clear or door fills the countdown either. */
     private static RoomStatus.Room quizGapLoose;
+    /** {@link #quizGapLoose}'s round trip in ticks. */
+    private static double quizGapLooseTotal;
+
+    /** Ticks from where he stands to Auto Quiz's answer spot (0 when it is not known): going back sooner only means standing. */
+    private static double quizTripBackTicks() {
+        BlockPos spot = AutoPuzzlesFeature.quizAnswerSpot();
+        net.minecraft.client.player.LocalPlayer p = Minecraft.getInstance().player;
+        return spot == null || p == null ? 0 : AutoClearFeature.etherTicks(p.position(),
+                net.minecraft.world.phys.Vec3.atBottomCenterOf(spot.above())) + AutoClearFeature.ETHER_FIXED_TICKS;
+    }
 
     /**
      * Which round trip fills a Quiz countdown of {@code left} ticks: of those that fit with {@link #QUIZ_GAP_CLEAR_SPARE_TICKS}
@@ -1606,7 +1627,11 @@ public final class AutoSecretFeature {
      */
     static int quizGapPick(double[] totals, int[] unfound, long left, boolean loose) {
         int best = -1;
+        int shortest = -1;
         for (int i = 0; i < totals.length; i++) {
+            if (shortest < 0 || totals[i] < totals[shortest]) {
+                shortest = i;
+            }
             if (loose ? totals[i] + QUIZ_GAP_LOOSE_SPARE_TICKS > left : totals[i] + QUIZ_GAP_CLEAR_SPARE_TICKS > left) {
                 continue;
             }
@@ -1618,7 +1643,10 @@ public final class AutoSecretFeature {
                 best = i;
             }
         }
-        return best;
+        // quiz-early-1126 (killer560 11-23: "rather it get back a second late than a second early ... no time limit"):
+        // with none in time, the least late route beats standing at the Quiz (decideQuiz takes it only while the stand it
+        // saves is over a second: the countdown is longer than the trip back plus the 20-tick spare).
+        return best >= 0 || !loose ? best : shortest;
     }
 
     /** For the testkit (1122-logic-quizgap-pick): {@link #quizGapPick} with his countdowns. */
@@ -1638,12 +1666,12 @@ public final class AutoSecretFeature {
                                            RoomStatus.Room quiz, long left) {
         Minecraft client = Minecraft.getInstance();
         BlockPos spot = AutoPuzzlesFeature.quizAnswerSpot();
-        if (client.player == null || spot == null || leaveWaitRoom != null || !AutoClearFeature.isAvailable()
+        if (client.player == null || spot == null || !AutoClearFeature.isAvailable()
                 || !AutoSecretConfig.getInstance().isAutoClearRooms()) {
             return false;
         }
         net.minecraft.world.phys.Vec3 back = net.minecraft.world.phys.Vec3.atBottomCenterOf(spot.above());
-        if (left <= AutoClearFeature.etherTicks(client.player.position(), back) + AutoClearFeature.ETHER_FIXED_TICKS) {
+        if (left <= quizTripBackTicks()) {
             return false;   // the answer opens about as he would get there
         }
         RoomStatus.Room best = null;
@@ -1706,10 +1734,28 @@ public final class AutoSecretFeature {
                                        long left) {
         Minecraft client = Minecraft.getInstance();
         BlockPos spot = AutoPuzzlesFeature.quizAnswerSpot();
-        DoorPick pick = client.player == null || spot == null || !WitherDoorOpener.haveKey(client.player) ? null
-                : witherDoorPick(layout, rooms, dist, 0);
+        DoorPick pick = client.player == null || spot == null ? null : witherDoorPick(layout, rooms, dist, 0);
         if (pick == null) {
             return false;
+        }
+        if (!WitherDoorOpener.haveKey(client.player)) {
+            // No key, but one lies in reach (a countdown room clear just dropped it): pick it up now, so the next
+            // countdown can open the door instead of standing at the Quiz (quiz-tracker-combined-1127, return-pinned).
+            com.killer560.hub.doorkeys.DungeonKeys.Dropped k = lyingWitherKey(client, layout, dist);
+            if (k == null) {
+                return false;
+            }
+            net.minecraft.world.phys.Vec3 at = new net.minecraft.world.phys.Vec3(k.x(), k.y(), k.z());
+            double trip = AutoClearFeature.etherTicks(client.player.position(), at) + AutoClearFeature.etherTicks(at,
+                    net.minecraft.world.phys.Vec3.atBottomCenterOf(spot.above())) + 2 * AutoClearFeature.ETHER_FIXED_TICKS;
+            if (trip + QUIZ_GAP_CLEAR_SPARE_TICKS > left) {
+                return false;
+            }
+            LOGGER.info(String.format(Locale.US, "[AutoSecret] Quiz: %d tick(s) until question %d opens; picking up Wither Key"
+                    + " #%d meanwhile (for the door at cell %d, ~%.0f ticks there and back)", left,
+                    com.killer560.hub.puzzlesolvers.QuizState.nextQuestion(), k.id(), pick.cell(), trip));
+            goKey(k, "a Quiz countdown: the key for the wither door");
+            return true;
         }
         net.minecraft.world.phys.Vec3 door = net.minecraft.world.phys.Vec3.atBottomCenterOf(
                 DungeonMapPathfinder.getDoorPos(layout, layout.currentRoom(), pick.cell()));
@@ -1961,7 +2007,13 @@ public final class AutoSecretFeature {
                 secretOrder.add(s.room());
             }
         }
-        publishPlan(secretOrder, dist);   // the Progress HUD shows the tour order it will actually take
+        // The Progress HUD shows the tour order it will actually take, then the rooms behind shut doors and the held room
+        // in front of blood (autopilot-tracker-alldoors-1126: every room still planned, timed with the doors).
+        List<RoomStatus.Room> after = new ArrayList<>(blocked);
+        if (heldPreBlood != null) {
+            after.add(heldPreBlood);
+        }
+        publishPlan(secretOrder, after, layout, dist);
         for (Stop s : order) {
             if (s.clear()) {
                 goClear(layout, s.room(), dist, "clear stop (its turn on the tour, Fastest Total): ");
@@ -1980,9 +2032,11 @@ public final class AutoSecretFeature {
     /**
      * The rooms it will secret, in the order it will try them, for the Auto Routes Progress HUD
      * ({@link com.killer560.hub.autoroutes.RunPlan}): the open rooms {@link #decideSecrets} just sorted, minus any with no
-     * recorded route (it skips those). Rooms done = those it has finished that have a route.
+     * recorded route (it skips those), then {@code after} (behind a shut door, or held to the last) with the wither doors'
+     * time added. Rooms done = those it has finished that have a route.
      */
-    private static void publishPlan(List<RoomStatus.Room> open, Map<Integer, Integer> dist) {
+    private static void publishPlan(List<RoomStatus.Room> open, List<RoomStatus.Room> after, DungeonLayout layout,
+                                    Map<Integer, Integer> dist) {
         List<String> names = new ArrayList<>();
         // The time it all takes (killer560, 2026-10-18: "an estimated time till completion that counts down"): in tour
         // order, the etherwarp trip from where he is (then from room to room) as Autopilot and Auto Clear price one, and
@@ -1991,10 +2045,16 @@ public final class AutoSecretFeature {
         Minecraft client = Minecraft.getInstance();
         net.minecraft.world.phys.Vec3 at = client.player == null ? null : client.player.position();
         double hop = com.killer560.hub.livemap.autoclear.ClearExecutor.hopRange();
-        for (RoomStatus.Room r : open) {
+        List<Integer> behind = new ArrayList<>();
+        List<RoomStatus.Room> all = new ArrayList<>(open);
+        all.addAll(after);
+        for (RoomStatus.Room r : all) {
             Route route = RouteStore.getInstance().forRoom(r.name());
             if (route != null && route.startNode() != null) {
                 names.add(r.name());
+                if (!dist.containsKey(r.room())) {
+                    behind.add(r.room());
+                }
                 net.minecraft.core.BlockPos c = com.killer560.hub.livemap.DungeonLayout.cellCenter(r.mainTile());
                 net.minecraft.world.phys.Vec3 centre = new net.minecraft.world.phys.Vec3(c.getX() + 0.5, c.getY(), c.getZ() + 0.5);
                 if (at != null) {
@@ -2007,6 +2067,7 @@ public final class AutoSecretFeature {
                 at = centre;
             }
         }
+        eta += com.killer560.hub.autoclear.AutoClearFeature.witherDoorSeconds(client, layout, behind);
         int done = 0;
         for (String s : secreted) {
             if (RouteStore.getInstance().forRoom(s) != null) {
@@ -4082,6 +4143,42 @@ public final class AutoSecretFeature {
         status = "Ice Fill (Auto Ice Fill)";
         setPhase(Phase.ICE_FILL);
     }
+
+    /** The Quiz goes next: Ice Fill stopped between sections for it and the Quiz is not begun yet. */
+    static boolean iceFillYieldedToQuiz() {
+        return iceFillYielded && !com.killer560.hub.puzzlesolvers.QuizState.started()
+                && !com.killer560.hub.puzzlesolvers.QuizState.done();
+    }
+
+    /**
+     * The Quiz showed on the map during Ice Fill (killer560, 2026-11-26): Auto Ice Fill finishes the section it is on, then
+     * this leaves for the Quiz and Ice Fill is taken up again after it (its rest fits the Quiz's question waits). Asked every
+     * 5 ticks; true when it left.
+     */
+    private static boolean iceFillYieldsToQuiz() {
+        if (++iceFillAskTicks % 5 != 0) {
+            return false;
+        }
+        boolean quiz = Autopilot.iceFillWaitsForQuiz(RoomStatus.rooms(), pilot);
+        AutoPuzzlesFeature.holdIceFillAfterSection(quiz);
+        int held = AutoPuzzlesFeature.iceFillHeldAfterSection();
+        if (!quiz || held == 0) {
+            return false;
+        }
+        LOGGER.info("[AutoSecret] Ice Fill: section {} done and the Quiz is on the map - opening the Quiz first, the rest"
+                + " of Ice Fill after", held);
+        note(ModChat.text("Ice Fill section " + held + " done - "), ModChat.value("Quiz"), ModChat.dim(" first, then the rest"));
+        iceFillTried = false;
+        iceFillYielded = true;
+        puzzlesDone.remove("Ice Fill");
+        Autopilot.dropCurrent("Ice Fill stopped between sections for the Quiz");
+        permitLeaveHere();
+        setPhase(Phase.DECIDE);
+        return true;
+    }
+
+    /** Ticks {@link #iceFillYieldsToQuiz} was asked: its own clock, as phaseTicks stands still while Ice Fill works. */
+    private static int iceFillAskTicks;
 
     private static void tickIceFill() {
         boolean done = AutoPuzzlesFeature.isIceFillDone() || roomCleared("Ice Fill");

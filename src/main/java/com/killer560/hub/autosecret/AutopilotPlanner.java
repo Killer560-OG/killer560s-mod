@@ -858,6 +858,19 @@ public final class AutopilotPlanner {
         return c;
     }
 
+    /** {@code c} with the PUZZLE candidate for {@code room} taken first ({@code why}); {@code c} when it is no candidate. */
+    public static Choice puzzleFirst(Choice c, List<Candidate> all, String room, String why) {
+        if (c == null || c.pick().kind() == Kind.PUZZLE && c.pick().room().equals(room)) {
+            return c;
+        }
+        for (Candidate k : all) {
+            if (k.kind() == Kind.PUZZLE && k.room().equals(room) && !k.teammateInside()) {
+                return new Choice(k, why + " (was: " + c.pick().describe() + ")", c.ranked(), fronted(c.tour(), k));
+            }
+        }
+        return c;
+    }
+
     /** The tour it now takes: {@code first}, then the rest in the order planned (empty stays empty: picked by rate). */
     private static List<Candidate> fronted(List<Candidate> tour, Candidate first) {
         if (tour.isEmpty()) {

@@ -245,6 +245,10 @@ COLLECT_SUBMITS (families: thru-fill, depth-fill, block-fill, waypoint-fill, thr
 depth-line, and waypoint-depth: Secret Waypoints' depth-tested fill); `setForced(null, null)` stops it. Testkit
 1103-esp-depth-<family> puts water behind, in front of and around it; 1104-zfight-* draws it on a white cube's own faces.
 
+## Hidden room (`livemap/RoomStatus.hiddenForTest`)
+
+Set the public static `hiddenForTest` to a room name (for example "Quiz") and `RoomStatus.rooms()` reports that room as "Unknown" with no type and no secrets, as the map shows a room it has not identified yet; set it back to null to reveal it. Used by testkit `1126-sim-ap-quiz-mid-icefill` to make the Quiz appear while Ice Fill is under way. Nothing in the mod sets it.
+
 ## Remove-for-2.0 gate (testjar-no-mining-foraging-1126, killer560 2026-11-26)
 `util/RemoveFor20.ACTIVE` is `!BuildVariant.TESTING`. Mining (miningqol, powdermining, mining, mineshaft) and Foraging (foraging) are gated on it in every testing jar: no category or card (`MenuCategories`), no registers (`Killer560ModClient`, three blocks), hooks in other packages and the packages' own mixin handlers are no-ops. Config files stay on disk and still load. The gate points are listed in killer560s-mod-logs/testjar-no-mining-foraging-1126-state.md; testkit 1126-ui-testjar-no-mining-foraging asserts absence on a testing jar and presence on a normal jar.
 

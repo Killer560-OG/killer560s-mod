@@ -39,6 +39,9 @@ public final class RoomStatus {
         }
     }
 
+    /** Testkit only (docs/TESTING-HOOKS.md): a room of this name reads as not identified yet until set back to null. */
+    public static volatile String hiddenForTest;
+
     /** Every room the live map has grouped, identified or not. */
     public static List<Room> rooms() {
         List<Room> out = new ArrayList<>();
@@ -48,6 +51,11 @@ public final class RoomStatus {
             String name = g.entry != null && g.entry.name != null ? g.entry.name : "Unknown";
             String type = g.entry != null && g.entry.type != null ? g.entry.type.toUpperCase(java.util.Locale.ROOT) : "";
             int secrets = g.entry != null ? g.entry.secrets : 0;
+            if (hiddenForTest != null && hiddenForTest.equals(name)) {
+                name = "Unknown";
+                type = "";
+                secrets = 0;
+            }
             int state = MapPainter.visibleState(g);
             int found = g.entry != null && secrets > 0 ? MapPainter.foundSecretsCount(g) : 0;
             // The arrays are the group's own, shared: no caller writes to them (they only iterate), and a new group is

@@ -107,12 +107,27 @@ public final class AutoRoutesProgressHud {
         return RouteStore.getInstance().forRoom(frame.roomName()) != null ? frame.roomName() : null;
     }
 
+    private static RunPlan.Snapshot cachedPlan;
+    private static long cachedKey;
+    private static List<Line> cachedLines = List.of();
+
     /** What the HUD shows right now (for the testkit, the box and the draw): empty when there is nothing to show. */
     static List<Line> lines() {
         AutoRoutesConfig cfg = AutoRoutesConfig.getInstance();
         RunPlan.Snapshot plan = RunPlan.active();
         if (plan != null) {
-            return planLines(plan, cfg.getProgressHudRooms(), RouteRunMemory::progressOf);
+            // Rebuilt only when the plan, the shown seconds or the first room's progress change, not every frame.
+            int up = cfg.getProgressHudRooms();
+            double left = plan.secondsLeft(System.currentTimeMillis());
+            int[] p = plan.rooms().isEmpty() ? null : RouteRunMemory.progressOf(plan.rooms().get(0));
+            long key = ((Double.isNaN(left) ? -1L : (long) Math.ceil(Math.max(0.0, left))) << 32) | (long) (up & 0xFF) << 24
+                    | (p == null ? 0xFFFFFFL : (long) (p[0] & 0xFFF) << 12 | p[1] & 0xFFF);
+            if (plan != cachedPlan || key != cachedKey) {
+                cachedPlan = plan;
+                cachedKey = key;
+                cachedLines = planLines(plan, up, RouteRunMemory::progressOf);
+            }
+            return cachedLines;
         }
         String room = currentRouteRoom();
         if (room != null) {
