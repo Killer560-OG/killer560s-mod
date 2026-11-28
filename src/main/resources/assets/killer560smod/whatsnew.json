@@ -21,7 +21,8 @@
      "New Garden Plot Menu (Items, off by default): with your inventory open in the Garden, a 5x5 grid of your plots with the Barn in the middle sits beside it, and a click on a plot teleports you there.",
      "Dungeons Autopilot: the Progress HUD lists every room and puzzle still planned, those behind shut wither doors too, and counts the doors in its time left; when the Quiz shows on the map during Ice Fill it finishes the section it is on, opens the Quiz, then comes back for the rest of Ice Fill; a known puzzle behind a wither door is opened early when a key is held; it no longer goes back to the Quiz long before the next question opens: right after a room's route it can still clear a room meanwhile, and when no room's route fits the wait it does the one that comes back least late instead of standing at the Quiz; in a Quiz countdown with no key held it picks up a Wither Key lying in reach, so a later countdown can open a wither door",
      "Auto Routes: a boom node whose blast changed nothing while cracked brick it is meant to break still stands is now sent again (at most twice, 16 ticks apart) instead of the route moving on and waiting at a later node for the wall",
-     "Auto Clear no longer stands still about two seconds in a long room before it goes looking for mobs it cannot see yet: when part of the room was never in sight it starts moving after a quarter second."
+     "Auto Clear no longer stands still about two seconds in a long room before it goes looking for mobs it cannot see yet: when part of the room was never in sight it starts moving after a quarter second.",
+     "Auto Secret no longer leaves a room before its last chest when the route's last Dungeon Breaker node drops you onto it: it waits for the fall and takes the chest first."
     ]
    }
   ]

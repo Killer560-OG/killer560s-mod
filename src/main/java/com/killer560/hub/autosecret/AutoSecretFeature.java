@@ -708,6 +708,12 @@ public final class AutoSecretFeature {
         if (aura != null || all) {
             return aura;
         }
+        // Still falling at the route's end (playtest-1127am, his Cages 11-27 10:43:48: the last Dungeon Breaker node broke
+        // the floor and dropped him onto the room's last chest, which was out of reach the tick the route ended): waited
+        // until he lands, while an uncounted chest or item secret is near his feet; the aura's scan above then holds it.
+        if (fallingOntoSecret(client.player)) {
+            return "you (still falling onto a secret)";
+        }
         // A secret chest in Secret Aura's reach that has not appeared yet: it spawns in once he has been near it a moment,
         // as a secret bat does (killer560, 2026-10-18), so at a route's end it can still be air while the aura has
         // nothing to see. Waited for as long as it takes to appear (ITEM_APPEAR_TICKS); once there, the aura's own scan
@@ -750,6 +756,35 @@ public final class AutoSecretFeature {
             }
         }
         return null;
+    }
+
+    /** Blocks from his feet a secret may be for a fall to be waited out: a broken floor drops him a few blocks. */
+    private static final double FALL_SECRET_RANGE = 6.0;
+
+    /** Falling (moving down in the air, or nothing under his feet; not in water) with a chest or item secret of this room near his feet. */
+    private static boolean fallingOntoSecret(net.minecraft.client.player.LocalPlayer p) {
+        if (p.isInWater() || p.getAbilities().flying) {
+            return false;
+        }
+        // The tick the last Dungeon Breaker node broke the block under him he still reads as on the ground and has no
+        // fall speed yet (the route ends in that tick): nothing under his feet counts as falling too.
+        boolean falling = p.onGround() ? p.level().noCollision(p, p.getBoundingBox().move(0, -0.06, 0))
+                : p.getDeltaMovement().y < 0;
+        if (!falling) {
+            return false;
+        }
+        net.minecraft.world.phys.Vec3 feet = p.position();
+        double r = FALL_SECRET_RANGE * FALL_SECRET_RANGE;
+        for (net.minecraft.core.BlockPos at : com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomChestSecrets()) {
+            if (com.killer560.hub.util.BlockHits.boxDistanceSq(feet, at) <= r) return true;
+        }
+        for (net.minecraft.core.BlockPos at : com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomItemSecrets()) {
+            if (com.killer560.hub.util.BlockHits.boxDistanceSq(feet, at) <= r
+                    && !com.killer560.hub.autoroutes.RouteRunMemory.gotNear("item", net.minecraft.world.phys.Vec3.atCenterOf(at), 2.5)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
