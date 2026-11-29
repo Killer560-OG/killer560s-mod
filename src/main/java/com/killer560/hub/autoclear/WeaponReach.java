@@ -130,15 +130,7 @@ public final class WeaponReach {
      * 6-8 ticks). The highest ground under his box corners within 24 blocks; 99 with none.
      */
     static int fallTicks(Level level, Player player, Vec3 at) {
-        double top = Double.NEGATIVE_INFINITY;
-        for (int c = 0; c < 4; c++) {
-            Vec3 from = at.add((c & 1) == 0 ? -0.29 : 0.29, 0.01, (c & 2) == 0 ? -0.29 : 0.29);
-            BlockHitResult hit = level.clip(new ClipContext(from, from.add(0, -24, 0), ClipContext.Block.COLLIDER,
-                    ClipContext.Fluid.NONE, player));
-            if (hit.getType() == HitResult.Type.BLOCK) {
-                top = Math.max(top, hit.getLocation().y);
-            }
-        }
+        double top = groundUnder(level, player, at);
         if (top == Double.NEGATIVE_INFINITY) {
             return 99;
         }
@@ -149,6 +141,20 @@ public final class WeaponReach {
             fallen -= v;
         }
         return t;
+    }
+
+    /** The top of the highest ground under his box corners within 24 blocks of {@code at}; -infinity with none. */
+    static double groundUnder(Level level, Player player, Vec3 at) {
+        double top = Double.NEGATIVE_INFINITY;
+        for (int c = 0; c < 4; c++) {
+            Vec3 from = at.add((c & 1) == 0 ? -0.29 : 0.29, 0.01, (c & 2) == 0 ? -0.29 : 0.29);
+            BlockHitResult hit = level.clip(new ClipContext(from, from.add(0, -24, 0), ClipContext.Block.COLLIDER,
+                    ClipContext.Fluid.NONE, player));
+            if (hit.getType() == HitResult.Type.BLOCK) {
+                top = Math.max(top, hit.getLocation().y);
+            }
+        }
+        return top;
     }
 
     static final float[] FAN_PITCHES = {0f, 12f, 25f, 40f, 55f, 70f};
@@ -204,18 +210,42 @@ public final class WeaponReach {
 
     /** Hops a greedy chain of {@link #hyperionHop}s needs to get the mob in range, or -1 past {@code maxHops}. */
     public static int hyperionHopsNeeded(Level level, Player player, Vec3 feet, AABB mob, int maxHops) {
+        return hyperionHopChain(level, player, feet, mob, maxHops)[0];
+    }
+
+    /**
+     * {hops, fall ticks} of that chain. A hop that ends in the air short of the mob is followed by a fall: the next hop
+     * waits for the ground (his 11-27 run: a hop "toward it" in Dragon ended 6 blocks up and stood 13 ticks falling, one
+     * in Pipes ended over the pit and fell 30, each priced "2 hop(s) ~6 ticks" against a 5-tick trip). So the next hop
+     * is taken from where the fall leaves him standing and the fall's ticks are part of the chain's price; with no
+     * ground in 24 blocks under such a landing there is no chain (-1). The last hop's blast goes off where it lands,
+     * so a fall after it is not counted.
+     */
+    public static int[] hyperionHopChain(Level level, Player player, Vec3 feet, AABB mob, int maxHops) {
         Vec3 at = feet;
+        int fall = 0;
         for (int hops = 0; hops <= maxHops; hops++) {
             if (hyperionHits(at, mob)) {
-                return hops;
+                return new int[]{hops, fall};
             }
             Aim next = hyperionHop(level, player, at, mob);
             if (next == null || next.expectFeet() == null) {
-                return -1;
+                break;
             }
             at = next.expectFeet();
+            if (!hyperionHits(at, mob)) {
+                double top = groundUnder(level, player, at);
+                if (top == Double.NEGATIVE_INFINITY) {
+                    break;
+                }
+                fall += fallTicks(level, player, at);
+                at = new Vec3(at.x, top, at.z);
+                if (hyperionHits(at, mob)) {
+                    return hops + 2 <= maxHops ? new int[]{hops + 2, fall} : new int[]{-1, 0};   // a cast in place after the fall
+                }
+            }
         }
-        return -1;
+        return new int[]{-1, 0};
     }
 
     /**

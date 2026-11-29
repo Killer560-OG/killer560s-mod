@@ -371,6 +371,8 @@ public final class AutoClearFeature {
     private static long planKey = Long.MIN_VALUE;
     private static WeaponReach.Aim cachedAttack = null;
     private static int cachedHops = -1;
+    /** Ticks falling between the hops of that chain (WeaponReach.hyperionHopChain), part of its price. */
+    private static int cachedHopFall = 0;
     /** The best single Wither Impact for the target (hyperionBest), worked out once per plan key; null = none reaches it. */
     private static WeaponReach.Cast cachedCast = null;
     private static boolean cachedCastDone = false;
@@ -3887,7 +3889,9 @@ public final class AutoClearFeature {
             // Coming down onto a block, counted from where he will stand: from the air the dash lands elsewhere, so a hop
             // was chosen, waited 3 ticks to land, and the trip went then anyway (4 a run on 1020-sim-ac-speed).
             Vec3 from = canHop ? settledFeet(player, feet) : feet;
-            cachedHops = canHop ? WeaponReach.hyperionHopsNeeded(client.level, player, from, box, MAX_HOPS) : -1;
+            int[] chain = canHop ? WeaponReach.hyperionHopChain(client.level, player, from, box, MAX_HOPS) : null;
+            cachedHops = chain == null ? -1 : chain[0];
+            cachedHopFall = chain == null ? 0 : chain[1];
             if (from != feet && cachedHops != WeaponReach.hyperionHopsNeeded(client.level, player, feet, box, MAX_HOPS)) {
                 settledHopCounts++;   // the count from the air would have been another
             }
@@ -3900,7 +3904,7 @@ public final class AutoClearFeature {
         double priceBlocks = priceSpot == null ? Math.sqrt(box.distanceToSqr(feet))
                 : feet.distanceTo(new Vec3(priceSpot.getX() + 0.5, priceSpot.getY() + 1.0, priceSpot.getZ() + 0.5));
         int etherTicks = tripTicks(warps, priceBlocks);
-        int hypeTicks = cachedHops > 0 ? 2 + USE_REPEAT_TICKS * (cachedHops - 1) : Integer.MAX_VALUE;
+        int hypeTicks = cachedHops > 0 ? 2 + USE_REPEAT_TICKS * (cachedHops - 1) + cachedHopFall : Integer.MAX_VALUE;
         if (weapon == AutoClearConfig.Weapon.HYPERION && killStand == null && hyperionBatWins(client, player, target, box, etherTicks,
                 canHop ? hypeTicks : Integer.MAX_VALUE)) {
             holdingBatFlight = cachedBatTicks;
