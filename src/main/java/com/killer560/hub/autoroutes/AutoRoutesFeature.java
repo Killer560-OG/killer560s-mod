@@ -1253,9 +1253,16 @@ public final class AutoRoutesFeature {
         // Only while GrimAC covers the bank: spent after a teleport's answers went early (a chain's confirms), the burst
         // draws TimerLimit until the still ticks have backed it again.
         int max = com.killer560.hub.zpew.ZeroPingEtherwarp.chainMax();
-        if (!AutoRoutesConfig.getInstance().isChargedChain() || max < 2) {
+        if (!AutoRoutesConfig.getInstance().isChargedChain()) {
             return;
         }
+        if (max < 2) {
+            if (RouteExecutor.chargedChainReady()) {
+                com.killer560.hub.zpew.ZeroPingEtherwarp.chainWentSingle(com.killer560.hub.zpew.ZpewSource.AUTO_ROUTES);
+            }
+            return;
+        }
+        int bank0 = com.killer560.hub.blink.BlinkCharge.banked();
         int fired = 0;
         int spent = 0;
         int idle = 0;
@@ -1265,6 +1272,7 @@ public final class AutoRoutesFeature {
             if (!com.killer560.hub.blink.BlinkCharge.splitTick(() -> RouteExecutor.tick(client))) {
                 if (spent == 0) {
                     com.killer560.hub.zpew.ZeroPingEtherwarp.splitFellBack("the Auto Routes chain");
+                    com.killer560.hub.zpew.ZeroPingEtherwarp.chainWentSingle(com.killer560.hub.zpew.ZpewSource.AUTO_ROUTES);
                 }
                 break;
             }
@@ -1281,6 +1289,7 @@ public final class AutoRoutesFeature {
             LOGGER.info("[AutoRoutes] Charged Chain: {} warp(s) fired in one tick from Blink's bank ({} banked tick(s) spent, "
                             + "{} left; {} chained this burst)", fired, spent, com.killer560.hub.blink.BlinkCharge.banked(),
                     RouteExecutor.zeroPingChained() - chained0);
+            if (fired > 1) com.killer560.hub.zpew.ZeroPingEtherwarp.chainSent(com.killer560.hub.zpew.ZpewSource.AUTO_ROUTES, fired, bank0);
         }
     }
 

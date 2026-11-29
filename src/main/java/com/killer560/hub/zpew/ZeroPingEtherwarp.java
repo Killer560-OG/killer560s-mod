@@ -427,6 +427,40 @@ public final class ZeroPingEtherwarp {
                 + "a covered bank, " + what + " went without it (one warp per tick, or Burst)."));
     }
 
+    private static ZpewSource singleSource;
+    private static String singleWhy;
+    private static long singleTick = Long.MIN_VALUE / 2;
+    /** Chain log lines written (testkit). */
+    public static long chainSentLines;
+    public static long chainSingleLines;
+    public static String lastChainSingleWhy;
+
+    /** Multi Warps sent a chain in one tick: one log line (never chat, never behind Blink's Debug Log). */
+    public static void chainSent(ZpewSource source, int warps, int bankBefore) {
+        chainSentLines++;
+        singleSource = null;
+        com.killer560.hub.util.ModChat.log("ZPEW", com.killer560.hub.util.ModChat.text("Multi Warps: " + source.label()
+                + " chain, " + warps + " warp(s) sent in one tick (Blink Charge bank " + bankBefore + " -> "
+                + com.killer560.hub.blink.BlinkCharge.banked() + ")"));
+    }
+
+    /**
+     * A chain was wanted but has no covered Blink Charge bank, so it goes one warp a tick: one log line with the reason per
+     * chain (again only after 2 s without one, or when the source or the reason changes). Called every tick the chain waits.
+     */
+    public static void chainWentSingle(ZpewSource source) {
+        String why = com.killer560.hub.blink.BlinkCharge.noBankReason();
+        boolean news = source != singleSource || !why.equals(singleWhy) || clientTick - singleTick > 40;
+        singleTick = clientTick;
+        if (!news) return;
+        singleSource = source;
+        singleWhy = why;
+        lastChainSingleWhy = why;
+        chainSingleLines++;
+        com.killer560.hub.util.ModChat.log("ZPEW", com.killer560.hub.util.ModChat.text("Multi Warps: " + source.label()
+                + " chain went one warp a tick: " + why));
+    }
+
     /** One warp's whole tick ({@code first} sends its use): {@code BlinkCharge.splitTick} in Tick Split, else a banked tick. */
     public static boolean warpTick(Runnable first) {
         return ZeroPingEtherwarpConfig.getInstance().effectiveTickSplit() ? com.killer560.hub.blink.BlinkCharge.splitTick(first)

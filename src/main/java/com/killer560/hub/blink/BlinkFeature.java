@@ -248,6 +248,29 @@ public final class BlinkFeature {
             // pressed mid-jump began only on landing (testkit 1025-blink-jump: 2.4 of 6.9 blocks held).
             tickSpawnWait(client);
         }
+        // Multi Warps' Auto Charge is its own consent (mw-autocharge-noblink-1129, killer560 2026-11-29: this gate returned
+        // before BlinkCharge.tick with the Blink card off, so Auto Charge never ran and every chain went one warp a tick):
+        // with the card off only ITS charge ticks, no Hold and no keys.
+        boolean autoOnly = com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && !cfg.isEnabled() && listener != null
+                && (BlinkCharge.autoCharging()
+                || com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().wantsAutoCharge());
+        if (autoOnly) {
+            wanted = false;
+            if (keyWasDown) {
+                holdLatched = true;
+            }
+            keyWasDown = false;
+            if (holding) {
+                release("switched off");
+            }
+            if (BlinkCharge.isActive() && !BlinkCharge.autoCharging()) {
+                BlinkCharge.reset("switched off"); // his key's or a feature's charge ends with the card, as ever
+            }
+            if (client.player != null && client.level != null) {
+                BlinkCharge.tick(client, SkyblockGate.allows(), listener, false);
+            }
+            return;
+        }
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || !cfg.isEnabled() || listener == null) {
             // Blink switched off, or no connection: the only ends besides his own release (killer560 2026-10-27).
             wanted = false;
@@ -307,7 +330,7 @@ public final class BlinkFeature {
                 start(listener.getConnection(), wantedBy);
             }
         }
-        BlinkCharge.tick(client, SkyblockGate.allows(), listener);
+        BlinkCharge.tick(client, SkyblockGate.allows(), listener, true);
     }
 
     /** The Hold key: held, a hold; up, the release. A limit release waits for the key to come up. */

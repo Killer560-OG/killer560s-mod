@@ -111,7 +111,9 @@ final class BlinkHud extends BasicHud {
     @Override
     public boolean isEnabledInSettings() {
         BlinkConfig cfg = BlinkConfig.getInstance();
-        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && cfg.isEnabled() && cfg.isShowHud();
+        // With the Blink card off, Auto Charge's charge still shows its bank when his Show HUD setting is on.
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && cfg.isShowHud()
+                && (cfg.isEnabled() || BlinkCharge.autoCharging());
     }
 
     /** The Text style's line, rebuilt only when what it says changes. */

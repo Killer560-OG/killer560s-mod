@@ -2263,6 +2263,11 @@ public final class ClearExecutor {
         int fired = 0;
         int idle = 0;
         int bank0 = com.killer560.hub.blink.BlinkCharge.banked();
+        if ((bank0 < 1 || !com.killer560.hub.blink.BlinkCharge.isActive() || !com.killer560.hub.blink.BlinkCharge.shotCovered())
+                && nodes.size() > 1 && nodes.get(0) instanceof ClearNode.EtherNode && nodes.get(1) instanceof ClearNode.EtherNode) {
+            // Two warps in a row and no covered bank: they go one a tick, and the log says why (once per chain).
+            com.killer560.hub.zpew.ZeroPingEtherwarp.chainWentSingle(hopSource());
+        }
         while (nodes != null && !nodes.isEmpty() && issued.size() - confirmed < BURST_LEAD && spent < max && max > 1) {
             int uses = com.killer560.hub.util.RightClick.itemUsesSent();
             if (!com.killer560.hub.blink.BlinkCharge.splitTick(() -> spentHop(client))) {
@@ -2287,6 +2292,7 @@ public final class ClearExecutor {
             chargedChainWarps += fired;
             LOGGER.info("[Path] Charged Chain: {} warp(s) sent in one tick ({} -> {} banked), {} left",
                     fired, bank0, com.killer560.hub.blink.BlinkCharge.banked(), nodes == null ? 0 : nodes.size());
+            if (fired > 1) com.killer560.hub.zpew.ZeroPingEtherwarp.chainSent(hopSource(), fired, bank0);
         }
         return false;
     }

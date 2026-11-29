@@ -1462,14 +1462,15 @@ public final class BlinkCharge {
     /**
      * Blink's START_CLIENT_TICK. Reads the Charge key (Toggle: a press starts charging, the next fires the bank, a press with
      * nothing banked or a shot already waiting switches Charge off; Hold: charging while the key is down, letting go fires
-     * and ends it) and runs what is due. {@code allowed} is the Skyblock gate.
+     * and ends it) and runs what is due. {@code allowed} is the Skyblock gate; {@code keys} is false with the Blink card
+     * off (only Auto Charge's charge runs then: the Charge key is not read, so it neither takes over, fires nor ends it).
      */
-    static void tick(Minecraft client, boolean allowed, ClientPacketListener listener) {
+    static void tick(Minecraft client, boolean allowed, ClientPacketListener listener, boolean keys) {
         pumpDeferredBlocks();
         BlinkConfig cfg = BlinkConfig.getInstance();
-        boolean down = chargeKeyDown(client, cfg);
+        boolean down = keys && chargeKeyDown(client, cfg);
         boolean pressed = down && !keyWasDown;
-        boolean letGo = !down && keyWasDown;
+        boolean letGo = keys && !down && keyWasDown;
         keyWasDown = down;
         if (ticksSinceShot < Integer.MAX_VALUE) {
             ticksSinceShot++;
@@ -1686,10 +1687,32 @@ public final class BlinkCharge {
             turnOn(listener.getConnection());
             autoOn = true;
             BlinkLog.event("charge started by Multi Warps' Auto Charge (bank up to %d tick(s))", cap());
+            ModChat.log("ZPEW", ModChat.text("Multi Warps: Auto Charge started Blink Charge (bank up to " + cap()
+                    + " ticks" + (BlinkConfig.getInstance().isEnabled() ? ")" : ", Blink card off)")));
         }
     }
 
-    /** Auto Charge's charge is on (testkit). */
+    /** Why a Multi Warps chain has no covered bank to spend right now, in plain words for the log. Constants only. */
+    public static String noBankReason() {
+        if (!active) {
+            com.killer560.hub.zpew.ZeroPingEtherwarpConfig z = com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance();
+            if (!z.isAutoCharge()) {
+                return BlinkConfig.getInstance().isEnabled() ? "Blink Charge is not charging and Auto Charge is off"
+                        : "the Blink card is off and Auto Charge is off";
+            }
+            if (autoRefused) {
+                return "Auto Charge was switched off by your Charge key until you leave the dungeon";
+            }
+            return z.wantsAutoCharge() ? "Auto Charge has not started (a feature or a Blink hold is driving)"
+                    : "Auto Charge is on but this is not a dungeon";
+        }
+        if (banked <= 0) {
+            return "no bank yet (it fills while you stand still)";
+        }
+        return shotCovered() ? "the bank ran out" : "the bank is not covered yet (about a second standing still after a teleport)";
+    }
+
+    /** Auto Charge's charge is on (testkit; the Charge HUD with the Blink card off). */
     public static boolean autoCharging() {
         return active && autoOn;
     }
