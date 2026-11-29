@@ -427,6 +427,7 @@ public final class SlotTextFeature {
         ABBREVIATIONS.put("big_brain", "BB");
         ABBREVIATIONS.put("blast_protection", "BP");
         ABBREVIATIONS.put("blessing", "BL");
+        ABBREVIATIONS.put("butcher", "BUT");
         ABBREVIATIONS.put("caster", "CA");
         ABBREVIATIONS.put("cayenne", "CY");
         ABBREVIATIONS.put("champion", "CHM");
@@ -474,6 +475,7 @@ public final class SlotTextFeature {
         ABBREVIATIONS.put("lethality", "LE");
         ABBREVIATIONS.put("life_steal", "LS");
         ABBREVIATIONS.put("looting", "LO");
+        ABBREVIATIONS.put("looting_new", "LO");
         ABBREVIATIONS.put("luck", "LU");
         ABBREVIATIONS.put("luck_of_the_sea", "LTS");
         ABBREVIATIONS.put("lure", "LR");

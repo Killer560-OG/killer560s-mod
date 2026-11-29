@@ -172,6 +172,7 @@ public final class EnchantColorsFeature {
         m.put("dragon_hunter", "gravity");
         m.put("pristine", "prismatic");
         m.put("magmarizer", "pyroclasm");
+        m.put("looting_new", "looting");
         m.put("triple_strike", "triple-strike");
         m.put("turbo_cactus", "turbo-cacti");
         m.put("turbo_coco", "turbo-cocoa");

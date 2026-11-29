@@ -167,13 +167,13 @@ public final class SimItemLore {
         }),
         Map.entry("ASPECT_OF_THE_VOID", new String[]{
             "§5Aspect of the Void",
-            "§6Ability: Instant Transmission  §e§lRIGHT CLICK",
+            "§6Ability: Instant Transmission §e§lRIGHT CLICK",
             "§7Teleport §a12 blocks §7ahead of you",
             "§7and gain §a+50§f ✦ Speed §7for 3",
             "§7seconds.",
             "§8Mana Cost: 50",
             "",
-            "§6Ability: Etherwarp  §e§lSNEAK RIGHT CLICK",
+            "§6Ability: Etherwarp §e§lSNEAK RIGHT CLICK",
             "§7Teleport to the block you are",
             "§7looking at, up to §a61 blocks §7away.",
             "§8Mana Cost: 10",
@@ -182,7 +182,7 @@ public final class SimItemLore {
         }),
         Map.entry("HYPERION", new String[]{
             "§6Hyperion",
-            "§6Ability: Wither Impact  §e§lRIGHT CLICK",
+            "§6Ability: Wither Impact §e§lRIGHT CLICK",
             "§7Teleport §a10 blocks §7ahead of you.",
             "§7Then implode dealing §c10,000 §7damage",
             "§7to nearby enemies.",
@@ -192,7 +192,7 @@ public final class SimItemLore {
         }),
         Map.entry("BAT_WAND", new String[]{
             "§6Spirit Sceptre",
-            "§6Ability: Bat Swarm  §e§lRIGHT CLICK",
+            "§6Ability: Bat Swarm §e§lRIGHT CLICK",
             "§7Shoots a swarm of §a10 §7bats, each",
             "§7dealing §c3,000 §7damage.",
             "§8Mana Cost: 50",
@@ -237,7 +237,7 @@ public final class SimItemLore {
         }),
         Map.entry("ARCHITECT_FIRST_DRAFT", new String[]{
             "§5Architect's First Draft",
-            "§6Ability: Solve  §e§lRIGHT CLICK",
+            "§6Ability: Solve §e§lRIGHT CLICK",
             "§7Instantly completes the puzzle in",
             "§7the room you are standing in.",
             "§8Consumed on use",
@@ -247,7 +247,7 @@ public final class SimItemLore {
         // simitems-1105: Hypixel's own lore lines (the wiki's item pages, 2026-11-05), rarity line last.
         Map.entry("BONZO_STAFF", new String[]{
             "§9Bonzo's Staff",
-            "§6Ability: Showtime  §e§lRIGHT CLICK",
+            "§6Ability: Showtime §e§lRIGHT CLICK",
             "§7Shoots balloons that create a large",
             "§7explosion on impact, dealing up to",
             "§c1,000 §7damage.",
@@ -257,7 +257,7 @@ public final class SimItemLore {
         }),
         Map.entry("JERRY_STAFF", new String[]{
             "§5Jerry-chine Gun",
-            "§6Ability: Rapid-fire  §e§lRIGHT CLICK",
+            "§6Ability: Rapid-fire §e§lRIGHT CLICK",
             "§7Shoots a Jerry bullet, dealing §c500",
             "§7damage on impact and knocking you",
             "§7back. Each shot costs §b+30 §7mana more",
@@ -271,7 +271,7 @@ public final class SimItemLore {
             "§9Spring Boots",
             "§9Feather Falling XX",
             "",
-            "§6Ability: To the moon!  §e§lSNEAK",
+            "§6Ability: To the moon! §e§lSNEAK",
             "§7Charge your jump by sneaking. The",
             "§7longer you sneak, the higher you",
             "§7will jump.",
@@ -280,7 +280,7 @@ public final class SimItemLore {
         }),
         Map.entry("TACTICAL_INSERTION", new String[]{
             "§9Tactical Insertion",
-            "§6Ability: Insert  §e§lRIGHT CLICK",
+            "§6Ability: Insert §e§lRIGHT CLICK",
             "§7Place a beacon. Use it again to",
             "§7teleport back to it.",
             "",
@@ -341,7 +341,7 @@ public final class SimItemLore {
         // The wiki's ability text and cooldowns (siminfleap-1116); line breaks and colors are estimates (docs/SIM.md).
         Map.entry("SPIRIT_LEAP", new String[]{
             "§9Spirit Leap",
-            "§6Ability: Spirit Leap  §e§lRIGHT CLICK",
+            "§6Ability: Spirit Leap §e§lRIGHT CLICK",
             "§7Allows you to teleport to any",
             "§7teammate! Grants §a1 §7second of",
             "§7immunity after teleporting,",
@@ -353,7 +353,7 @@ public final class SimItemLore {
         }),
         Map.entry("INFINITE_SPIRIT_LEAP", new String[]{
             "§5InfiniLeap™",
-            "§6Ability: Spirit Leap  §e§lRIGHT CLICK",
+            "§6Ability: Spirit Leap §e§lRIGHT CLICK",
             "§7Allows you to teleport to any",
             "§7teammate! Grants §a1 §7second of",
             "§7immunity after teleporting,",

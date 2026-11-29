@@ -401,7 +401,8 @@ public final class ItemValueCalc {
             parts.add(new Part("Enrichment (recent sale)", Math.max(0, sale - counted)));
             return;
         }
-        add(parts, "Enrichment (craft cost)", PriceData.unitPrice("TALISMAN_ENRICHMENT_" + upper));
+        double one = PriceData.unitPrice("ACCESSORY_ENRICHMENT");
+        add(parts, "Enrichment (craft cost)", one > 0 ? one : PriceData.unitPrice("TALISMAN_ENRICHMENT_" + upper));
     }
 
     /** Median price of the sales within {@link #SALE_MAX_AGE_MS} of {@code now}, or 0 when there are none. Public for the tests. */

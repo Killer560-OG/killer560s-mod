@@ -20,7 +20,8 @@
      "Auto Routes: a node waiting on a secret no longer sits out Secret Aura's Click Cooldown before its first click, so each awaited secret is clicked 1 to 2 ticks sooner; a secret bat killed before the route began now counts for its await instead of holding the route.",
      "Auto Secret: when no way out of a room is found it plans again the moment a block near you changes (a lever door opening) instead of waiting half a second twice, and a trip that fails while a secret is still being taken no longer counts against the room it was for.",
      "Etherwarp tab: Multi Warps Auto Charge now works with the Blink card off (its own switch is all it needs, nothing else of Blink turns on), so Auto Routes, Interactive Map and Dungeons Autopilot warp chains go out in one tick without you touching Blink; the log now says each chain sent in one tick and why a chain went one warp a tick, and the Multi Warps tooltips say plainly what needs the Blink Charge bank.",
-     "Insta Clear Warning: new Block Insta Clear Doors option (off by default) holds back your click on a shut wither door while the room behind it would be insta cleared, until a mob is loaded in that room or someone has stood 15 ticks in front of the door; fairy and blood doors and the automations are never held."
+     "Insta Clear Warning: new Block Insta Clear Doors option (off by default) holds back your click on a shut wither door while the room behind it would be insta cleared, until a mob is loaded in that room or someone has stood 15 ticks in front of the door; fairy and blood doors and the automations are never held.",
+     "The Accessory Advisor opens on both Accessory Bag titles, enriched accessories are priced with the new single Enrichment item, Looting VII (looting_new) and the new Butcher enchant show correctly in Luck Detector, Enchant Colors, Slot Text and Missing Enchants, and the sim's item ability lines use the one-space format of the 0.27.3 update."
     ]
    }
   ]

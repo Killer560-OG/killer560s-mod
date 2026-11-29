@@ -61,7 +61,7 @@ import java.util.regex.Pattern;
 public final class AccessoryAdvisor {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-accadvisor");
-    private static final Pattern TITLE = Pattern.compile("^\\((\\d{1,2})/(\\d{1,2})\\) Accessory Bag$");
+    private static final Pattern TITLE = Pattern.compile("^(?:\\((\\d{1,2})/(\\d{1,2})\\) Accessory Bag|Accessory Bag \\((\\d{1,2})/(\\d{1,2})\\))$");
     static final String MISC_URL = "https://raw.githubusercontent.com/NotEnoughUpdates/NotEnoughUpdates-REPO/master/constants/misc.json";
     private static final int MAX_PROFILES = 6;
     private static final long FAMILY_RETRY_MS = 60_000L;
@@ -210,14 +210,15 @@ public final class AccessoryAdvisor {
         }
     }
 
-    /** Page and page count of an Accessory Bag title "(1/6) Accessory Bag" (patch 0.27.3), or null for any other menu: the
+    /** Page and page count of an Accessory Bag title "(1/6) Accessory Bag" (patch 0.27.3; the old "Accessory Bag (1/2)" too), or null for any other menu: the
      *  Rift's own bag is titled plain "Accessory Bag" and must not overwrite a page of the main bag. */
     public static int[] page(String title) {
         Matcher m = TITLE.matcher(title);
         if (!m.matches()) {
             return null;
         }
-        return new int[]{Integer.parseInt(m.group(1)), Math.max(1, Integer.parseInt(m.group(2)))};
+        boolean old = m.group(1) == null;
+        return new int[]{Integer.parseInt(m.group(old ? 3 : 1)), Math.max(1, Integer.parseInt(m.group(old ? 4 : 2)))};
     }
 
     private static void onScreenInit(Minecraft client, Screen screen, int width, int height) {

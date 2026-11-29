@@ -278,10 +278,14 @@ final class LuckKills {
         LuckDetector.onMobKill(activity, looting, why);
     }
 
-    /** The Looting level in a Skyblock item's data ({@code enchantments.looting}), 0 for none. */
+    /** The Looting level in a Skyblock item's data ({@code enchantments.looting} or {@code looting_new}), 0 for none. */
     static int looting(ItemStack held) {
         CompoundTag tag = ItemNbt.view(held);
-        return tag == null ? 0 : Math.max(0, Math.min(10, tag.getCompoundOrEmpty("enchantments").getIntOr("looting", 0)));
+        if (tag == null) {
+            return 0;
+        }
+        CompoundTag e = tag.getCompoundOrEmpty("enchantments");
+        return Math.max(0, Math.min(10, Math.max(e.getIntOr("looting", 0), e.getIntOr("looting_new", 0))));
     }
 
     private static void refreshName(Minecraft mc, Entity e, Tracked t) {
