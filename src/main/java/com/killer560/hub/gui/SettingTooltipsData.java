@@ -87,6 +87,7 @@ final class SettingTooltipsData {
         d.put("blood rush helper/fill opacity", "How solid the boxes' faces are. The next spot of yours is filled in more.");
         d.put("blood rush helper/through walls", "Cheat build: draws the boxes and numbers through walls.");
         d.put("blood rush helper/whole rush path", "Cheat build: every room on the rush path from the scanned dungeon at once (Entrance to Blood), including rooms your dungeon map does not show yet.");
+        d.put("block insta clear doors", "Holds back your click on a shut wither door while the room behind it would be insta cleared (it counts as cleared and its key never drops): until a mob is loaded in that room or someone has stood 15 ticks in front of the door. Never blocks a fairy or blood door or the automations.");
         d.put("requeue same floor", "Sends /joininstance for the floor you are on once the 30 s creation cooldown and Auto Requeue's Requeue Delay have passed. Once a run.");
         d.put("party message", "Sends the text below to party chat. Leave it empty for the default line.");
         d.put("gyrokinetic wand overlay", "While you hold the Gyrokinetic Wand, draws the 10-block ring its ability pulls mobs from, where you are looking (up to 24 blocks away).");

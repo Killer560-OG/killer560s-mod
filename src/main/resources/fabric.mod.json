@@ -131,6 +131,7 @@
     "killer560smod-diorite.mixins.json",
     "killer560smod-foraging.mixins.json",
     "killer560smod-dungeonqol.mixins.json",
+    "killer560smod-instaclearwarning.mixins.json",
     "killer560smod-privacy.mixins.json"
   ],
   "depends": {

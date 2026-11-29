@@ -208,7 +208,7 @@ public final class KeyRooms {
     }
 
     /** The two room cells a door cell joins ({@code -1} for a side off the grid). */
-    private static int[] sideCells(int door) {
+    public static int[] sideCells(int door) {
         int x = door % DungeonLayout.GRID;
         int z = door / DungeonLayout.GRID;
         boolean alongX = x % 2 != 0;

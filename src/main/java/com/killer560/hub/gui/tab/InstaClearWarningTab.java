@@ -36,6 +36,8 @@ public class InstaClearWarningTab extends BaseTab {
         widgets.add(onOffButton("Requeue Same Floor", cfg::isRequeue, cfg::setRequeue, cfg::save,
                 null, colBX, y, colW, 18));
         y += 20;
+        widgets.add(onOffButton("Block Insta Clear Doors", cfg::isBlockDoors, cfg::setBlockDoors, cfg::save,
+                null, colBX, y, colW, 18));
         widgets.add(onOffButton("Sound", cfg::isSound, cfg::setSound, cfg::save,
                 null, contentX, y, colW, 18));
         y += 20;

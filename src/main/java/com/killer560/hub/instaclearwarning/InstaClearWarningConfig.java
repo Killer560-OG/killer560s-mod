@@ -8,7 +8,7 @@ import java.nio.file.Path;
 
 /**
  * Insta Clear Warning settings ({@link InstaClearWarningFeature}): the switch (off), HUD Popup (on), Party Message (on)
- * with its text, and Requeue Same Floor (off).
+ * with its text, Requeue Same Floor (off) and Block Insta Clear Doors (off, {@link BlockInstaClear}).
  */
 public final class InstaClearWarningConfig {
 
@@ -27,6 +27,7 @@ public final class InstaClearWarningConfig {
     private boolean sound = true;
     private String message = DEFAULT_MESSAGE;
     private boolean requeue = false;
+    private boolean blockDoors = false;
 
     private InstaClearWarningConfig() {
     }
@@ -48,6 +49,7 @@ public final class InstaClearWarningConfig {
             cfg.sound = ConfigJson.getBool(obj, "sound", cfg.hudPopup);
             cfg.setMessage(ConfigJson.getString(obj, "message", DEFAULT_MESSAGE));
             cfg.requeue = ConfigJson.getBool(obj, "requeue", false);
+            cfg.blockDoors = ConfigJson.getBool(obj, "blockDoors", false);
         }
         instance = cfg;
     }
@@ -60,6 +62,7 @@ public final class InstaClearWarningConfig {
         obj.addProperty("sound", sound);
         obj.addProperty("message", message);
         obj.addProperty("requeue", requeue);
+        obj.addProperty("blockDoors", blockDoors);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -107,6 +110,14 @@ public final class InstaClearWarningConfig {
     public void setMessage(String value) {
         String v = value == null ? "" : value;
         message = v.isBlank() ? DEFAULT_MESSAGE : (v.length() > MAX_MESSAGE ? v.substring(0, MAX_MESSAGE) : v);
+    }
+
+    public boolean isBlockDoors() {
+        return blockDoors;
+    }
+
+    public void setBlockDoors(boolean value) {
+        blockDoors = value;
     }
 
     public boolean isRequeue() {
