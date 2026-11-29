@@ -71,6 +71,10 @@ public final class EnderNodes {
     public static final IslandConfig CFG = IslandConfig.of("endernodes", "settings")
             .flag("boxes", false)
             .num("color", 0, Integer.MIN_VALUE, Integer.MAX_VALUE)
+            .num("style", 0, 0, 2)
+            .num("fillOpacity", 35, 5, 100)
+            .num("tracerColor", 0, Integer.MIN_VALUE, Integer.MAX_VALUE)
+            .num("pathColor", 0, Integer.MIN_VALUE, Integer.MAX_VALUE)
             .flag("debug", false)
             .flag("throughWalls", false)
             .flag("tracers", false)
@@ -104,7 +108,12 @@ public final class EnderNodes {
     private static AABB[] boxes = NO_BOXES;
     private static float[] rgba = NO_RGBA;
     private static Vec3[] tracers = NO_TRACERS;
-    private static float[] lineRgba = {1f, 1f, 1f, 1f};
+    private static float[] tracerRgba = {1f, 1f, 1f, 1f}, pathRgba = tracerRgba;
+    /** Box Style: 0 Outline, 1 Fill, 2 Fill + Outline. */
+    private static int style, tracerArgb, pathArgb, lastStyle;
+    private static float fillAlpha, lastFillAlpha;
+    private static int fillFrames, outlineFrames;
+    private static float[] lastBoxRgba = NO_RGBA, lastTracerRgba = NO_RGBA, lastPathRgba = NO_RGBA;
     /** Settings as read at the last tick (the render pass and the packet hook never read the config). */
     private static boolean active, showBoxes, walls, debug;
     private static int argb;
@@ -115,11 +124,11 @@ public final class EnderNodes {
     private static boolean lastWalls;
     private static final Vec3[] HEAD = new Vec3[2];
     private static final McRender.Geometry PATH = (pose, buffer) -> {
-        float[] c = lineRgba;
+        float[] c = lastPathRgba;
         BoxVerts.lineStrip(pose, buffer, EnderNodePath.path, c[0], c[1], c[2], 1f, 3f);
     };
     private static final McRender.Geometry TRACER = (pose, buffer) -> {
-        float[] c = lineRgba;
+        float[] c = lastTracerRgba;
         for (Vec3 t : tracers) {
             HEAD[1] = t;
             BoxVerts.lineStrip(pose, buffer, HEAD, c[0], c[1], c[2], 1f, 2f);
@@ -141,16 +150,29 @@ public final class EnderNodes {
                 boxFrames++;
                 lastBoxes = b.length;
                 lastWalls = walls;
-                WorldRenderUtils.renderOutlineBoxes(context, b, rgba, b.length, 2f, walls);
+                float[] colors = rgba;
+                lastBoxRgba = colors;
+                lastStyle = style;
+                lastFillAlpha = fillAlpha;
+                if (style != 0) {
+                    fillFrames++;
+                    WorldRenderUtils.renderFilledBoxes(context, b, colors, b.length, fillAlpha, walls);
+                }
+                if (style != 1) {
+                    outlineFrames++;
+                    WorldRenderUtils.renderOutlineBoxes(context, b, colors, b.length, 2f, walls);
+                }
             }
             if (t.length > 0) {
                 tracerFrames++;
                 lastTracers = t.length;
+                lastTracerRgba = tracerRgba;
                 HEAD[0] = WorldRenderUtils.tracerOrigin(context);
                 McRender.inCameraSpace(context, walls ? WorldRenderUtils.throughWallsLines() : EspTypes.LINES, TRACER);
             }
             if (BuildVariant.CHEAT_FEATURES_ENABLED && EnderNodePath.path.length > 1) {
                 EnderNodePath.frames++;
+                lastPathRgba = pathRgba;
                 McRender.inCameraSpace(context, walls ? WorldRenderUtils.throughWallsLines() : EspTypes.LINES, PATH);
             }
         }));
@@ -297,11 +319,24 @@ public final class EnderNodes {
         showBoxes = CFG.on("boxes");
         debug = CFG.on("debug");
         walls = BuildVariant.CHEAT_FEATURES_ENABLED && CFG.on("throughWalls");
-        int set = CFG.num("color");
-        int color = set == 0 ? ThemeAccent.accent(AMBER) : set;
+        int color = color("color");
         if (color != argb) {
             argb = color;
             rebuild();
+        }
+        style = CFG.num("style");
+        fillAlpha = CFG.num("fillOpacity") / 100f;
+        if (BuildVariant.CHEAT_FEATURES_ENABLED) {
+            int line = color("tracerColor");
+            if (line != tracerArgb) {
+                tracerArgb = line;
+                tracerRgba = BoxVerts.rgba(line, 1f);
+            }
+            line = color("pathColor");
+            if (line != pathArgb) {
+                pathArgb = line;
+                pathRgba = BoxVerts.rgba(line, 1f);
+            }
         }
         long now = mc.level.getGameTime();
         if (now % SWEEP == 0 && !NODES.isEmpty()) {
@@ -364,7 +399,6 @@ public final class EnderNodes {
                 i++;
             }
         }
-        lineRgba = c;
         boxes = out;
         rgba = colors;
         version++;
@@ -454,6 +488,49 @@ public final class EnderNodes {
 
     public static int lastTracers() {
         return lastTracers;
+    }
+
+    /** The color a color row draws with: its own once set, else the Box Color, which follows the menu theme. */
+    public static int color(String key) {
+        int set = CFG.num(key);
+        if (set == 0 && !key.equals("color")) {
+            set = CFG.num("color");
+        }
+        return set == 0 ? ThemeAccent.accent(AMBER) : set;
+    }
+
+    /** Frames a filled / an outlined box pass was submitted in, and the style and fill alpha of the last box frame. */
+    public static int fillFrames() {
+        return fillFrames;
+    }
+
+    public static int outlineFrames() {
+        return outlineFrames;
+    }
+
+    public static int lastStyle() {
+        return lastStyle;
+    }
+
+    public static float lastFillAlpha() {
+        return lastFillAlpha;
+    }
+
+    /** The red, green and blue (0-1) the last box / tracer / path frame drew with; empty before the first one. */
+    public static float[] lastBoxRgb() {
+        return rgb(lastBoxRgba);
+    }
+
+    public static float[] lastTracerRgb() {
+        return rgb(lastTracerRgba);
+    }
+
+    public static float[] lastPathRgb() {
+        return rgb(lastPathRgba);
+    }
+
+    private static float[] rgb(float[] c) {
+        return c.length < 3 ? NO_RGBA : new float[]{c[0], c[1], c[2]};
     }
 
     public static boolean lastThroughWalls() {

@@ -5,6 +5,8 @@ import com.killer560.hub.endernodes.EnderNodes;
 /** Ender Nodes settings: see {@link EnderNodes}. Every part has its own switch, all off by default. */
 public class EnderNodesTab extends IslandFeatureTab {
 
+    private static final String[] STYLES = {"Outline", "Fill", "Fill + Outline"};
+
     public EnderNodesTab() {
         super("Ender Nodes", EnderNodes.CFG, false, "Marks Ender Nodes in The End.");
     }
@@ -12,14 +14,18 @@ public class EnderNodesTab extends IslandFeatureTab {
     @Override
     protected void rows(Rows r) {
         r.toggle("Highlight Boxes", "boxes");
-        r.color("Box Color", "color", 0);
+        r.cycle("Box Style", "style", STYLES.length, i -> STYLES[i]);
+        r.slider("Fill Opacity", "fillOpacity", "%");
+        r.autoColor("Box Color", "color", () -> EnderNodes.color("color"));
         r.toggle("Debug Messages", "debug");
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             r.header("Cheat", true);
             r.toggle("Through Walls", "throughWalls");
             r.toggle("Tracer Lines", "tracers");
             r.slider("Tracer Count", "tracerCount", v -> v == 1 ? "1 node" : v + " nodes");
+            r.autoColor("Tracer Color", "tracerColor", () -> EnderNodes.color("tracerColor"));
             r.toggle("Path Line", "path");
+            r.autoColor("Path Color", "pathColor", () -> EnderNodes.color("pathColor"));
         }
     }
 }
