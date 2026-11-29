@@ -63,8 +63,8 @@ public final class CraftCost {
     }
 
     /** The built panel: rows plus the size, fixed until the recipe or the prices change. */
-    record Layout(List<Row> rows, int width, int height, int binX, Map<String, Long> needs) {
-        static final Layout EMPTY = new Layout(List.of(), 0, 0, 0, Map.of());
+    record Layout(List<Row> rows, int width, int height, int binX, Map<String, Long> needs, Map<String, Long> copy) {
+        static final Layout EMPTY = new Layout(List.of(), 0, 0, 0, Map.of(), Map.of());
     }
 
     /** The hovered Supercraft item's lore: N crafts and each ingredient's total need by plain name. */
@@ -74,11 +74,15 @@ public final class CraftCost {
     /** The Supercraft item's slot: as the logger recorded it in the real recipe menu, 11-26. */
     private static final int SUPER_SLOT = 32;
     private static final String RESET = "@reset";
+    /** Instant Buy row command prefix: "@ib <amount> <command>". */
+    private static final String IB = "@ib ";
     /** Crafts the panel counts: 1, the amount carried from a clicked parent ingredient, or the Supercraft amount he set. */
     private static int amount = 1;
     private static String amountKey = "";
     private static String clickedId;
     private static long clickedNeed, clickedAt;
+    /** The number last copied to the clipboard by an ingredient click (the N-craft amount when a Supercraft amount is set). */
+    private static String copied = "";
     /** The last Supercraft N seen per result item id; a different N than last time is an amount he set. Bounded. */
     private static final Map<String, Integer> LAST_N = new LinkedHashMap<>() {
         @Override
@@ -185,11 +189,9 @@ public final class CraftCost {
         for (int i : FRAME) {
             sig = sig * 31 + System.identityHashCode(menu.slots.get(i).getItem());
         }
-        Slot hov = ((com.killer560.hub.slotbinds.mixin.AbstractContainerScreenAccessor) screen).killer560smod$getHoveredSlot();
-        ItemStack sup = hov != null && hov.hasItem() && isSupercraft(hov.getItem()) ? hov.getItem() : null;
-        ItemLore supLore = sup == null ? null : sup.get(DataComponents.LORE);
+        // The Supercraft item is read from its slot (set amount shows without hovering); rebuilt only when that stack or its lore changes.
         ItemStack superItem = menu.slots.get(SUPER_SLOT).getItem();
-        String key = sig + "/" + System.identityHashCode(superItem) + "/" + System.identityHashCode(sup) + "/" + System.identityHashCode(supLore) + "/" + menu.slots.get(25).getItem().getCount() + "/" + CraftCostConfig.version() + "/"
+        String key = sig + "/" + System.identityHashCode(superItem) + "/" + System.identityHashCode(superItem.get(DataComponents.LORE)) + "/" + menu.slots.get(25).getItem().getCount() + "/" + CraftCostConfig.version() + "/"
                 + PriceData.generation() + "/" + System.identityHashCode(menu);
         if (!key.equals(builtKey)) {
             builtKey = key;
@@ -199,8 +201,8 @@ public final class CraftCost {
                 grid.add(menu.slots.get(i).getItem());
             }
             ItemStack res = result < 0 ? ItemStack.EMPTY : menu.slots.get(result).getItem();
-            layout = result < 0 ? Layout.EMPTY : build(grid, client.font, sup == null ? null : parse(sup),
-                    amountFor(menu, id(res), res.getCount(), isSupercraft(superItem) ? parse(superItem) : null));
+            Multi set = isSupercraft(superItem) ? parse(superItem) : null;
+            layout = result < 0 ? Layout.EMPTY : build(grid, client.font, set, amountFor(menu, id(res), res.getCount(), set), res);
         }
         if (layout.rows().isEmpty()) {
             return;
@@ -227,6 +229,11 @@ public final class CraftCost {
             clickedId = id;
             clickedNeed = layout.needs().getOrDefault(id, 0L);
             clickedAt = System.currentTimeMillis();
+            Long cp = layout.copy().get(id);
+            if (cp != null) {
+                copied = String.valueOf(cp);
+                Minecraft.getInstance().keyboardHandler.setClipboard(copied);
+            }
         }
     }
 
@@ -284,6 +291,13 @@ public final class CraftCost {
             ClickSounds.playSlotClick();
             return true;
         }
+        if (cmd.startsWith(IB)) {
+            // Instant Buy: the Bazaar page of the item the recipe makes, and the amount of it on the clipboard.
+            String[] p = cmd.substring(IB.length()).split(" ", 2);
+            copied = p[0];
+            Minecraft.getInstance().keyboardHandler.setClipboard(copied);
+            return ServerCommands.toServer(p[1]);
+        }
         return ServerCommands.toServer(cmd);
     }
 
@@ -319,7 +333,7 @@ public final class CraftCost {
     }
 
     /** The grid's ingredients merged by item id with their buy order and instant buy costs; empty when the grid has none. */
-    static Layout build(List<ItemStack> grid, Font font, Multi multi, int amt) {
+    static Layout build(List<ItemStack> grid, Font font, Multi multi, int amt, ItemStack res) {
         computes++;
         record Acc(String name, int[] count) {
         }
@@ -386,7 +400,10 @@ public final class CraftCost {
         rows.sort((x, y) -> Double.compare(y.total(), x.total()));
         rows.forEach(r -> all.add(r.cells()));
         if (anyBazaar) {
-            all.add(new String[]{"", "§7Instant Buy", "§6" + coins(instant) + (multi == null ? "" : " §e(" + coins(instant2) + ")") + plus, "", null});
+            String outId = id(res);
+            boolean outBz = outId != null && (PriceData.bazaarSell(outId) != null || PriceData.bazaarBuy(outId) != null);
+            all.add(new String[]{"", "§7Instant Buy", "§6" + coins(instant) + (multi == null ? "" : " §e(" + coins(instant2) + ")") + plus, "",
+                    outBz ? IB + (long) (multi == null ? amt : multi.n()) * Math.max(1, res.getCount()) + " bz " + res.getHoverName().getString() : null});
         }
         if (amt > 1) {
             all.add(new String[]{"", "§fReset to This Recipe", "", "", RESET});
@@ -410,8 +427,12 @@ public final class CraftCost {
             y += LINE;
         }
         Map<String, Long> needs = new LinkedHashMap<>();
-        merged.forEach((id, a) -> needs.put(id, (long) a.count[0]));
-        return new Layout(List.copyOf(out), width, y + PAD - 1, binX, needs);
+        Map<String, Long> copy = new LinkedHashMap<>();
+        merged.forEach((id, a) -> {
+            needs.put(id, (long) a.count[0]);
+            copy.put(id, multi == null ? a.count[0] : multi.need().getOrDefault(a.name, (long) a.count[0] / amt * multi.n()));
+        });
+        return new Layout(List.copyOf(out), width, y + PAD - 1, binX, needs, copy);
     }
 
     private static String coins(double v) {
@@ -470,6 +491,10 @@ public final class CraftCost {
 
     public static boolean clickForTest(double x, double y) {
         return onClick(x, y);
+    }
+
+    public static String copiedForTest() {
+        return copied;
     }
 
     public static int computesForTest() {
