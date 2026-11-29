@@ -202,7 +202,7 @@ public final class SimLiveMobs {
                 // A spot walled in behind a lever (Redstone Crypt) or sealed off is one Hypixel never spawns a mob at and Auto
                 // Clear cannot reach ("no etherwarp path", a key it cannot pick up): keep only spots a mob can walk to from the
                 // room's first tile, learned or seeded.
-                Set<Long> reach = reachable(level, layout, room, standable(level, e.getValue().get(0)));
+                Set<Long> reach = reachable(level, layout, room, walkStart(level, layout, room, e.getValue()));
                 if (boxes != null) {
                     for (int[] bx : boxes) {
                         BlockPos feet = spotIn(level, frame, bx, reach);
@@ -329,6 +329,35 @@ public final class SimLiveMobs {
             if (solid(level, feet.below()) && !solid(level, feet) && !solid(level, feet.above())
                     && level.getFluidState(feet).isEmpty()) {
                 return feet;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Where the walk check of {@code room} starts: the first tile center a mob can stand at, else the standable cell
+     * nearest a tile center. With no start there is no check at all, which is how Supertall (its first tile's center is
+     * inside a pillar) got a Zombie in its shaft behind the first lever's gate, a mob nothing reaches (11-27).
+     */
+    private static BlockPos walkStart(ServerLevel level, DungeonLayout layout, int room, List<BlockPos> centers) {
+        for (BlockPos c : centers) {
+            BlockPos feet = standable(level, c);
+            if (feet != null) return feet;
+        }
+        for (BlockPos c : centers) {
+            for (int r = 1; r <= 11; r++) {
+                for (int dx = -r; dx <= r; dx++) {
+                    for (int dz = -r; dz <= r; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) != r
+                                || layout.roomAtWorld(c.getX() + dx + 0.5, c.getZ() + dz + 0.5) != room) continue;
+                        BlockPos feet = standable(level, c.offset(dx, 0, dz));
+                        if (feet != null) {
+                            LOGGER.info("[Sim] live mobs: no tile center of {} can be stood on - its walk check starts at {}",
+                                    layout.name(room), feet.toShortString());
+                            return feet;
+                        }
+                    }
+                }
             }
         }
         return null;
