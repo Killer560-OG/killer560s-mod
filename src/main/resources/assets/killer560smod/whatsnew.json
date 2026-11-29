@@ -7,7 +7,8 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Ender Nodes: Highlight Boxes now has a Box Style (Outline, Fill or Fill + Outline) with a Fill Opacity slider, and the tracer lines and the path line each got their own color. Every color follows the Box Color and the menu theme until you pick one; right click a color to go back to Auto."
+     "Ender Nodes: Highlight Boxes now has a Box Style (Outline, Fill or Fill + Outline) with a Fill Opacity slider, and the tracer lines and the path line each got their own color. Every color follows the Box Color and the menu theme until you pick one; right click a color to go back to Auto.",
+     "Auto Ice Fill under the Dungeons Autopilot: the first hop no longer waits about 5 ticks after arriving, the reward chests are started on the tick the fill is done, and the Autopilot moves on without waiting for the map to show the puzzle as done."
     ]
    }
   ]

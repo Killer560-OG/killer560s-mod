@@ -4220,6 +4220,9 @@ public final class AutoSecretFeature {
         if (done) {
             LOGGER.info("[AutoSecret] Ice Fill done after {} tick(s)", phaseTicks);
             note(ModChat.good("Ice Fill done"));
+            // Done on Auto Ice Fill's own signal, before the map shows its check: without this the Autopilot picked the
+            // puzzle again and stood at it for the check (3 ticks in his 11-27 run, as long as the map takes).
+            puzzlesDone.add("Ice Fill");
             permitLeaveHere();   // done on its own signal, as a solved puzzle: the next decision now, not after a settle
             setPhase(Phase.DECIDE);
             return;

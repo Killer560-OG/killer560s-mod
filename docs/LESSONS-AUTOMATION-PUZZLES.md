@@ -322,6 +322,14 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   (icefillbugs-1118), so it is bound by the round trip (about 2.5 ticks a hop at his ping); the ~30 ticks of the ten
   "held back by the action gate" hops are the late-landing denials acpuzzles-1121's waiver renewal removes. The Quiz
   waited behind Ice Fill because Auto Clear's route finished Ice Fill first: that is the Auto Clear core, not a puzzle auto.
+- Ice Fill's hand-offs under the Autopilot (reledger-fixes-d-1128, his 11-27 11:18 PM run, 229 ticks in Ice Fill). 204
+  of them are the hop-to-landing round trips (hops are sent only after the last landing; chaining them is his decision,
+  branch icefill-chain-1127pm). The rest that was ours: hop 0 waited 6 ticks behind `ActionGate`'s teleport settle, because
+  the map trip that brought him to the start is a position jump (hop 0, and only hop 0, now names itself with
+  `ActionGate.expectSelfTeleport(PUZZLE_WORLD, 1)`, as every later hop's own landing already was); the reward chest step
+  started the tick after "done" (now the same tick); and Auto Secret did not add "Ice Fill" to `puzzlesDone`, so the
+  Autopilot picked the puzzle again and stood 3 ticks in PUZZLE_WAIT until the map showed its check. Still server time:
+  4-5 ticks per reward chest for the window answer. Testkit 1128-sim-icefill-handoff reads the ticks off the log lines.
 - Testkit 1118-same-icefill-move sent 0 hops whenever it ran right after the other same-tick Ice Fill cases (on the
   pre-waiver origin jar too, acpuzzles2-1121): each lap's tp starts ActionGate's 6-tick teleport settle and the case's hook
   retries only from the tile's middle, which the held walk leaves in one tick. A test that drives a feature from an exact

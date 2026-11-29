@@ -232,6 +232,10 @@ final class AutoIceFill {
             REPOSITION.cancel(client);
             AutoReposition.releaseSneak(client);
             CAMERA.release(client.player);
+            // The chest step begins in this tick (its body turn; the click goes the next): it began a tick later, with
+            // nothing sent meanwhile (reledger-1127pm, his run tick 6641 to 6642).
+            CHEST.start();
+            CHEST.tick(client);
             return;
         }
         if (gaveUp) {
@@ -404,6 +408,12 @@ final class AutoIceFill {
         if (ticks + 1 >= cfg.getIceFillDelayTicks()) {
             Vec3 current = path.get(lastIndex);
             Vec3 next = path.get(lastIndex + 1);
+            // The first hop follows the trip that brought him here, and is aimed this tick from the point he stands on:
+            // the gate's 6-tick teleport settle after that landing held hop 0 from tick 6429 to 6435 of his 11-27 run
+            // (reledger-1127pm). Later hops keep the settle after any teleport that is not their own landing.
+            if (lastIndex == 0) {
+                com.killer560.hub.util.ActionGate.expectSelfTeleport(com.killer560.hub.util.ActionGate.Actor.PUZZLE_WORLD, 1);
+            }
             float[] dir = sendHop(client, player, current, next);
             if (dir == null) {
                 note("gate" + lastIndex, "hop {} held back by the action gate this tick", lastIndex);
