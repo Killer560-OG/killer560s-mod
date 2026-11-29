@@ -31,6 +31,7 @@ public abstract class MiningBlockUpdateMixin {
                 com.killer560.hub.miningqol.CommissionProgress.onBlockChanged(packet.getPos());
             }
             com.killer560.hub.playerstats.PlayerStatsFeature.onBlockChanged(packet.getPos());
+            com.killer560.hub.endernodes.EnderNodes.onBlockChanged(packet.getPos());
         } catch (RuntimeException e) {
             killer560smod$mining$threw("blockUpdate", e);
         }

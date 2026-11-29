@@ -266,6 +266,7 @@ public final class ModPaths {
         t.put("playerstats", "social/playerstats");
         t.put("profileviewer", "social/profileviewer");
         t.put("emotes", "social/emotes");
+        t.put("endernodes", "skyblock/endernodes");
         t.put("automeow", "social/automeow");
         t.put("cringe", "social/cringe");
         t.put("translate", "social/translate");

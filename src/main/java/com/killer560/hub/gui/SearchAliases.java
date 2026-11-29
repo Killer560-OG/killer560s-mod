@@ -15,6 +15,11 @@ public final class SearchAliases {
     // Map.ofEntries, not Map.of: Map.of stops at ten pairs, and the list reached ten on 2026-10-19.
     private static final Map<String, String> ALIASES = Map.ofEntries(
             Map.entry("picture", "gif player"),
+            Map.entry("end node", "ender nodes"),
+            Map.entry("node esp", "ender nodes"),
+            Map.entry("ender nodes esp", "ender nodes"),
+            Map.entry("node tracer", "ender nodes"),
+            Map.entry("glowing block", "ender nodes"),
             Map.entry("plot teleport", "garden plot menu"),
             Map.entry("plottp", "garden plot menu"),
             Map.entry("png", "gif player"),

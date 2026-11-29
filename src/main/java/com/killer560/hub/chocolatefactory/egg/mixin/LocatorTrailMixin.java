@@ -46,5 +46,10 @@ public abstract class LocatorTrailMixin {
         } catch (RuntimeException e) {
             // Same.
         }
+        try {
+            com.killer560.hub.endernodes.EnderNodes.onParticlePacket(packet);
+        } catch (RuntimeException e) {
+            // Same.
+        }
     }
 }

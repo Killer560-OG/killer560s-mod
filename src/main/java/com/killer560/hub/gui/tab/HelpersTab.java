@@ -27,6 +27,8 @@ public class HelpersTab extends FolderTab {
                 new LegitGfsTab(),
                 // The legit, helper (killer560, 2026-10-11); Auto Chocolate Factory stays in the cheat block.
                 new ChocolateFactoryTab(),
+                // Ender Nodes (The End): in Misc, not Mining (killer560, 2026-11-28).
+                new EnderNodesTab(),
                 // The Kick Duration: the wait to rejoin SkyBlock after a kick (killer560, 2026-11-03).
                 new KickRejoinTab()
         ));

@@ -1,0 +1,480 @@
+package com.killer560.hub.endernodes;
+
+import com.killer560.hub.BuildVariant;
+import com.killer560.hub.compat.McPackets;
+import com.killer560.hub.compat.McRender;
+import com.killer560.hub.gui.ThemeAccent;
+import com.killer560.hub.islands.IslandConfig;
+import com.killer560.hub.pathfinding.IslandDetector;
+import com.killer560.hub.util.BoxVerts;
+import com.killer560.hub.util.ClientChunks;
+import com.killer560.hub.util.EspTypes;
+import com.killer560.hub.util.FeatureBits;
+import com.killer560.hub.util.FeatureGuard;
+import com.killer560.hub.util.ModChat;
+import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.WorldRenderUtils;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectIterator;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+
+import java.util.Arrays;
+import java.util.Locale;
+
+/**
+ * Ender Nodes (The End, endernode-1128; killer560 11-28: "add ender node esp ... make an option for normal mode or cheat
+ * which is esp. add tracer lines ... make it all toggleable"). An Ender Node is an ordinary block the server marks with
+ * portal and witch particles a quarter block off each open face. Every such particle packet is mapped to the block and
+ * face it floats off ({@link #OFF_NEAR} / {@link #OFF_FAR} past a block boundary on exactly one axis); a block is a node
+ * once ONE face has collected {@link #MIN_PORTAL} portal and {@link #MIN_WITCH} witch particles. A node goes when its block
+ * changes (mined), when its particles have stopped for {@link #SILENT_TTL} ticks with the player within
+ * {@link #SILENT_RANGE} blocks, on a world change and on leaving The End. Nodes farther away are kept (their particles do
+ * not reach the player). The map is bounded ({@link #MAX_NODES}).
+ * <p>
+ * The particle signature is taken from public descriptions and NOT yet confirmed on the server: every constant below is
+ * here to be adjusted, and each node found or dropped logs one INFO line (logger killer560smod-endernodes, "[EnderNodes]");
+ * the first {@link #MAX_SAMPLES} portal/witch packets per world that fit no face are logged too. Debug Messages repeats
+ * those lines in chat (a release jar logs no INFO).
+ * <p>
+ * Draws only: Highlight Boxes in both builds; Through Walls, Tracer Lines (crosshair to the nearest N nodes) and Path
+ * Line ({@link EnderNodePath}) in the cheat build. Sends nothing, moves nothing. Everything is off by default and only runs in The End.
+ */
+public final class EnderNodes {
+
+    private static final Logger LOG = ModLog.get("killer560smod-endernodes");
+    private static final int AMBER = 0xFFFFAA00;
+
+    /** How far off a face the server puts a node's particle: the fraction of the coordinate just past the boundary. */
+    static final double OFF_NEAR = 0.25, OFF_FAR = 0.75, EPS = 0.005;
+    /** Particles of each kind ONE face needs before its block is a node. */
+    static final int MIN_PORTAL = 5, MIN_WITCH = 5;
+    static final int MAX_NODES = 512;
+    /** A block that never became a node is forgotten this long after its last particle (ticks). */
+    static final long CANDIDATE_TTL = 200;
+    /** A node whose particles stopped this long (ticks) while the player is within SILENT_RANGE blocks is gone. */
+    static final long SILENT_TTL = 60;
+    static final double SILENT_RANGE = 8;
+    private static final int SWEEP = 20, AIM = 5, MAX_SAMPLES = 12;
+    public static final int MAX_TRACERS = 8;
+
+    public static final IslandConfig CFG = IslandConfig.of("endernodes", "settings")
+            .flag("boxes", false)
+            .num("color", 0, Integer.MIN_VALUE, Integer.MAX_VALUE)
+            .flag("debug", false)
+            .flag("throughWalls", false)
+            .flag("tracers", false)
+            .num("tracerCount", 3, 1, MAX_TRACERS)
+            .flag("path", false);
+
+    /** One marked block: particles per face (Direction ordinal) and when it was first and last marked. */
+    private static final class Node {
+        final long pos;
+        final long first;
+        final BlockState state;
+        final int[] portal = new int[6];
+        final int[] witch = new int[6];
+        long last;
+        boolean confirmed;
+
+        Node(long pos, long now, BlockState state) {
+            this.pos = pos;
+            this.first = now;
+            this.state = state;
+        }
+    }
+
+    /** Main thread only. */
+    private static final Long2ObjectOpenHashMap<Node> NODES = new Long2ObjectOpenHashMap<>();
+    private static final BlockPos.MutableBlockPos CURSOR = new BlockPos.MutableBlockPos();
+    private static final AABB[] NO_BOXES = new AABB[0];
+    private static final Vec3[] NO_TRACERS = new Vec3[0];
+    private static final float[] NO_RGBA = new float[0];
+    /** What the render pass draws; each array is replaced, never changed, so a frame's late callback keeps its own. */
+    private static AABB[] boxes = NO_BOXES;
+    private static float[] rgba = NO_RGBA;
+    private static Vec3[] tracers = NO_TRACERS;
+    private static float[] lineRgba = {1f, 1f, 1f, 1f};
+    /** Settings as read at the last tick (the render pass and the packet hook never read the config). */
+    private static boolean active, showBoxes, walls, debug;
+    private static int argb;
+    private static int version, aimedVersion = -1, pathVersion = -1;
+    private static int samples;
+    private static int level;
+    private static int boxFrames, tracerFrames, lastBoxes, lastTracers;
+    private static boolean lastWalls;
+    private static final Vec3[] HEAD = new Vec3[2];
+    private static final McRender.Geometry PATH = (pose, buffer) -> {
+        float[] c = lineRgba;
+        BoxVerts.lineStrip(pose, buffer, EnderNodePath.path, c[0], c[1], c[2], 1f, 3f);
+    };
+    private static final McRender.Geometry TRACER = (pose, buffer) -> {
+        float[] c = lineRgba;
+        for (Vec3 t : tracers) {
+            HEAD[1] = t;
+            BoxVerts.lineStrip(pose, buffer, HEAD, c[0], c[1], c[2], 1f, 2f);
+        }
+    };
+
+    private EnderNodes() {
+    }
+
+    public static void register() {
+        int bit = FeatureBits.register("Ender Nodes", CFG::isEnabledRaw);
+        WorldRenderUtils.initThroughWalls();
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("EnderNodes.tick", bit, EnderNodes::tick));
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(EnderNodes::clear));
+        LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(FeatureGuard.afterFeatures(bit, context -> {
+            AABB[] b = boxes;
+            Vec3[] t = tracers;
+            if (showBoxes && b.length > 0) {
+                boxFrames++;
+                lastBoxes = b.length;
+                lastWalls = walls;
+                WorldRenderUtils.renderOutlineBoxes(context, b, rgba, b.length, 2f, walls);
+            }
+            if (t.length > 0) {
+                tracerFrames++;
+                lastTracers = t.length;
+                HEAD[0] = WorldRenderUtils.tracerOrigin(context);
+                McRender.inCameraSpace(context, walls ? WorldRenderUtils.throughWallsLines() : EspTypes.LINES, TRACER);
+            }
+            if (BuildVariant.CHEAT_FEATURES_ENABLED && EnderNodePath.path.length > 1) {
+                EnderNodePath.frames++;
+                McRender.inCameraSpace(context, walls ? WorldRenderUtils.throughWallsLines() : EspTypes.LINES, PATH);
+            }
+        }));
+    }
+
+    /** True in The End (the testkit sets the tab list's area). */
+    static boolean inEnd() {
+        return "THE_END".equals(IslandDetector.graphIsland());
+    }
+
+    private static boolean near(double fraction, double want) {
+        return Math.abs(fraction - want) < EPS;
+    }
+
+    /** From the level-particles packet hook (main thread). */
+    public static void onParticlePacket(ClientboundLevelParticlesPacket packet) {
+        if (!active) {
+            return;
+        }
+        ParticleType<?> type = McPackets.particle(packet).getType();
+        boolean portal = type == ParticleTypes.PORTAL;
+        if (!portal && type != ParticleTypes.WITCH) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return;
+        }
+        double x = McPackets.particleX(packet), y = McPackets.particleY(packet), z = McPackets.particleZ(packet);
+        int bx = (int) Math.floor(x), by = (int) Math.floor(y), bz = (int) Math.floor(z);
+        double fx = x - bx, fy = y - by, fz = z - bz;
+        int face; // Direction ordinal: down, up, north, south, west, east
+        if (near(fy, OFF_NEAR)) {
+            by--;
+            face = 1;
+        } else if (near(fy, OFF_FAR)) {
+            by++;
+            face = 0;
+        } else if (near(fx, OFF_NEAR)) {
+            bx--;
+            face = 5;
+        } else if (near(fx, OFF_FAR)) {
+            bx++;
+            face = 4;
+        } else if (near(fz, OFF_NEAR)) {
+            bz--;
+            face = 3;
+        } else if (near(fz, OFF_FAR)) {
+            bz++;
+            face = 2;
+        } else {
+            sample(portal, x, y, z, packet, "fits no face");
+            return;
+        }
+        long key = BlockPos.asLong(bx, by, bz);
+        long now = mc.level.getGameTime();
+        Node n = NODES.get(key);
+        if (n == null) {
+            BlockState state = mc.level.getBlockState(CURSOR.set(bx, by, bz));
+            if (state.isAir()) {
+                sample(portal, x, y, z, packet, "no block behind it");
+                return;
+            }
+            if (NODES.size() >= MAX_NODES) {
+                return;
+            }
+            n = new Node(key, now, state);
+            NODES.put(key, n);
+        }
+        n.last = now;
+        (portal ? n.portal : n.witch)[face]++;
+        if (!n.confirmed && n.portal[face] >= MIN_PORTAL && n.witch[face] >= MIN_WITCH) {
+            n.confirmed = true;
+            say(String.format(Locale.ROOT, "node found at %d %d %d block=%s face=%d portal=%s witch=%s after %d ticks, %.1f blocks away",
+                    bx, by, bz, n.state.getBlock().getName().getString(), face, Arrays.toString(n.portal),
+                    Arrays.toString(n.witch), now - n.first, distance(mc, key)));
+            rebuild();
+        }
+    }
+
+    /** From the block-update packet hook (main thread): a marked block that changed is no node any more. */
+    public static void onBlockChanged(BlockPos pos) {
+        if (NODES.isEmpty()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        Node n = NODES.get(pos.asLong());
+        if (n != null && mc.level != null && mc.level.getBlockState(pos) != n.state) {
+            NODES.remove(n.pos);
+            gone(mc, n, "its block changed (mined)");
+        }
+    }
+
+    private static void gone(Minecraft mc, Node n, String why) {
+        if (!n.confirmed) {
+            return;
+        }
+        say(String.format(Locale.ROOT, "node gone at %d %d %d: %s, last particle %d ticks ago, %.1f blocks away",
+                BlockPos.getX(n.pos), BlockPos.getY(n.pos), BlockPos.getZ(n.pos), why,
+                mc.level.getGameTime() - n.last, distance(mc, n.pos)));
+        rebuild();
+    }
+
+    private static double distance(Minecraft mc, long pos) {
+        return mc.player == null ? -1 : Math.sqrt(mc.player.distanceToSqr(BlockPos.getX(pos) + 0.5, BlockPos.getY(pos) + 0.5,
+                BlockPos.getZ(pos) + 0.5));
+    }
+
+    /** The first few portal/witch packets of a world that marked nothing, for adjusting the constants. */
+    private static void sample(boolean portal, double x, double y, double z, ClientboundLevelParticlesPacket packet, String why) {
+        if (samples >= MAX_SAMPLES) {
+            return;
+        }
+        samples++;
+        say(String.format(Locale.ROOT, "unmatched %s particle at %.3f %.3f %.3f count=%d spread=%.2f/%.2f/%.2f speed=%.2f: %s",
+                portal ? "portal" : "witch", x, y, z, McPackets.particleCount(packet), McPackets.particleXDist(packet),
+                McPackets.particleYDist(packet), McPackets.particleZDist(packet), McPackets.particleMaxSpeed(packet), why));
+    }
+
+    private static void say(String line) {
+        LOG.info("[EnderNodes] {}", line);
+        if (debug) {
+            ModChat.send("Ender Nodes", ModChat.text(line));
+        }
+    }
+
+    private static void tick(Minecraft mc) {
+        int world = System.identityHashCode(mc.level); // no reference kept: this tick stops while the switch is off
+        if (world != level) { // a new world (lobby change, respawn into another one): its blocks are not these nodes
+            level = world;
+            if (!NODES.isEmpty()) {
+                clear();
+            }
+        }
+        boolean here = mc.level != null && mc.player != null && CFG.isEnabled() && inEnd();
+        if (!here) {
+            if (active || !NODES.isEmpty() || boxes.length > 0) {
+                active = false;
+                clear();
+            }
+            return;
+        }
+        active = true;
+        showBoxes = CFG.on("boxes");
+        debug = CFG.on("debug");
+        walls = BuildVariant.CHEAT_FEATURES_ENABLED && CFG.on("throughWalls");
+        int set = CFG.num("color");
+        int color = set == 0 ? ThemeAccent.accent(AMBER) : set;
+        if (color != argb) {
+            argb = color;
+            rebuild();
+        }
+        long now = mc.level.getGameTime();
+        if (now % SWEEP == 0 && !NODES.isEmpty()) {
+            sweep(mc, now);
+        }
+        if (BuildVariant.CHEAT_FEATURES_ENABLED && CFG.on("tracers") && boxes.length > 0) {
+            if (now % AIM == 0 || aimedVersion != version) {
+                aim(mc, CFG.num("tracerCount"));
+            }
+        } else if (tracers.length > 0) {
+            tracers = NO_TRACERS;
+        }
+        if (BuildVariant.CHEAT_FEATURES_ENABLED) {
+            if (CFG.on("path")) {
+                EnderNodePath.tick(mc, now, boxes, pathVersion != version);
+                pathVersion = version;
+            } else {
+                EnderNodePath.drop();
+            }
+        }
+    }
+
+    /** Once a second: drops blocks that changed, candidates that went quiet and nodes whose particles stopped nearby. */
+    private static void sweep(Minecraft mc, long now) {
+        ObjectIterator<Node> it = NODES.values().iterator();
+        while (it.hasNext()) {
+            Node n = it.next();
+            int x = BlockPos.getX(n.pos), y = BlockPos.getY(n.pos), z = BlockPos.getZ(n.pos);
+            String why = null;
+            if (ClientChunks.isLoadedAt(mc.level, x, z) && mc.level.getBlockState(CURSOR.set(x, y, z)) != n.state) {
+                why = "its block changed (mined)";
+            } else if (!n.confirmed) {
+                why = now - n.last > CANDIDATE_TTL ? "" : null;
+            } else if (now - n.last > SILENT_TTL
+                    && mc.player.distanceToSqr(x + 0.5, y + 0.5, z + 0.5) < SILENT_RANGE * SILENT_RANGE) {
+                why = "its particles stopped";
+            }
+            if (why != null) {
+                it.remove();
+                gone(mc, n, why);
+            }
+        }
+    }
+
+    /** The boxes of the nodes and their colors, built again only when a node comes or goes or the color changes. */
+    private static void rebuild() {
+        int count = 0;
+        for (Node n : NODES.values()) {
+            count += n.confirmed ? 1 : 0;
+        }
+        AABB[] out = count == 0 ? NO_BOXES : new AABB[count];
+        float[] colors = count == 0 ? NO_RGBA : new float[count * 4];
+        float[] c = BoxVerts.rgba(argb, 1f);
+        int i = 0;
+        for (Node n : NODES.values()) {
+            if (n.confirmed) {
+                int x = BlockPos.getX(n.pos), y = BlockPos.getY(n.pos), z = BlockPos.getZ(n.pos);
+                out[i] = new AABB(x - 0.002, y - 0.002, z - 0.002, x + 1.002, y + 1.002, z + 1.002);
+                System.arraycopy(c, 0, colors, i * 4, 4);
+                i++;
+            }
+        }
+        lineRgba = c;
+        boxes = out;
+        rgba = colors;
+        version++;
+        if (count == 0) {
+            tracers = NO_TRACERS;
+        }
+    }
+
+    /** The tracer targets: the centers of the {@code max} nodes nearest the player; a new array only when they change. */
+    private static void aim(Minecraft mc, int max) {
+        aimedVersion = version;
+        AABB[] b = boxes;
+        int n = Math.min(Math.clamp(max, 1, MAX_TRACERS), b.length);
+        Vec3[] old = tracers;
+        Vec3[] out = null;
+        double floor = -1;
+        for (int k = 0; k < n; k++) {
+            AABB best = null;
+            double bestD = Double.MAX_VALUE;
+            for (AABB box : b) {
+                double d = mc.player.distanceToSqr(box.minX + 0.502, box.minY + 0.502, box.minZ + 0.502);
+                if (d > floor && d < bestD) {
+                    bestD = d;
+                    best = box;
+                }
+            }
+            if (best == null) {
+                n = k;
+                break;
+            }
+            floor = bestD;
+            double x = best.minX + 0.502, y = best.minY + 0.502, z = best.minZ + 0.502;
+            if (out == null && (old.length <= k || old[k].x != x || old[k].y != y || old[k].z != z)) {
+                out = Arrays.copyOf(old, n);
+            }
+            if (out != null) {
+                out[k] = new Vec3(x, y, z);
+            }
+        }
+        if (out != null) {
+            tracers = out.length == n ? out : Arrays.copyOf(out, n);
+        } else if (old.length != n) {
+            tracers = Arrays.copyOf(old, n);
+        }
+    }
+
+    /** Forgets everything (world change, leaving The End, switch off). */
+    public static void clear() {
+        NODES.clear();
+        samples = 0;
+        EnderNodePath.drop();
+        tracers = NO_TRACERS;
+        rebuild();
+    }
+
+    // Read by the testkit (docs/TESTING-HOOKS.md).
+
+    /** Confirmed nodes, as block positions ({@link BlockPos#asLong}). */
+    public static long[] nodePositions() {
+        long[] out = new long[boxes.length];
+        int i = 0;
+        for (Node n : NODES.values()) {
+            if (n.confirmed) {
+                out[i++] = n.pos;
+            }
+        }
+        return out;
+    }
+
+    /** Marked blocks, confirmed or not. */
+    public static int trackedCount() {
+        return NODES.size();
+    }
+
+    /** Frames the boxes / the tracers were submitted in, and what the last such frame drew. */
+    public static int boxFrames() {
+        return boxFrames;
+    }
+
+    public static int tracerFrames() {
+        return tracerFrames;
+    }
+
+    public static int lastBoxes() {
+        return lastBoxes;
+    }
+
+    public static int lastTracers() {
+        return lastTracers;
+    }
+
+    public static boolean lastThroughWalls() {
+        return lastWalls;
+    }
+
+    public static Vec3[] tracerPoints() {
+        return tracers;
+    }
+
+    /** The Path Line: its corner points (player end first; empty when there is no way), frames it was drawn in and
+     *  searches started. */
+    public static Vec3[] pathPoints() {
+        return EnderNodePath.path;
+    }
+
+    public static int pathFrames() {
+        return EnderNodePath.frames;
+    }
+
+    public static int pathSearches() {
+        return EnderNodePath.searches;
+    }
+}

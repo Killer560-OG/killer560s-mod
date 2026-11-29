@@ -3266,6 +3266,14 @@ final class SettingTooltipsData {
         d.put("agatha contest overlay/show final result", "Keeps the last numbers on screen for a few seconds after the contest ends.");
         d.put("invisibug highlight/remembered spots", "Marks every spot an Invisibug was found at before with a flat circle where they spawn, so you can walk to one that is too far away for its particles to reach you. Sightings a few blocks apart are one spot, its circle grown to cover them. Bugs come back to the same spots; the spots are shared by every instance.");
         d.put("invisibug highlight/tracer line", "Draws a line from your crosshair to the nearest Invisibug that has been found. When none is found, the line leads you to the nearest remembered spot you have not checked yet, then on through the next two; a spot counts as checked once you have been within 16 blocks of it, and the round starts over after the last one.");
+        d.put("ender nodes", "In The End, finds Ender Nodes by the purple particles the server puts on their open faces and marks them. A node is dropped when it is mined or its particles stop, and everything is forgotten when you change lobby or leave The End. Every part below has its own switch, all off until you turn them on. Draws only: it sends nothing and never moves you.");
+        d.put("ender nodes/highlight boxes", "Outlines every Ender Node that has been found with a box.");
+        d.put("ender nodes/box color", "The color of the boxes and tracer lines. It follows the menu theme until you pick one.");
+        d.put("ender nodes/debug messages", "Prints a chat line for every node found or dropped and for the first few purple particles that did not fit a node, to report when nodes are missed or marked wrongly. Only you see it.");
+        d.put("ender nodes/through walls", "Cheat build. Draws the boxes and tracer lines through blocks, so nodes behind walls and under the ground show.");
+        d.put("ender nodes/tracer lines", "Cheat build. Draws a line from your crosshair to the nearest nodes that have been found.");
+        d.put("ender nodes/path line", "Cheat build. Draws a walkable way along the ground from you to the nearest found node: around walls, up single steps and down short drops. It is worked out again as you move or the blocks on it change, and shows nothing when no way on foot exists or the node is more than about 50 blocks away. It only draws: you do the walking.");
+        d.put("ender nodes/tracer count", "How many of the nearest nodes get a tracer line.");
         d.put("beeheemoth highlight", "Draws a box on the Beeheemoth while it is in plain sight on Galatea. It is found by its name tag, so how well the box fits the mob is an estimate.");
         d.put("beeheemoth highlight/highlight", "Shows the box. Off keeps the feature on but draws nothing.");
         d.put("beeheemoth highlight/color", "The box color. Left alone it follows the menu theme.");
