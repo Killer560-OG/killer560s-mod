@@ -220,15 +220,8 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         if (mode == SimMenuNav.Page.CYCLE && capturing != 0) {
-            // Escape cancels, Backspace/Delete clears, anything else binds (every key row, 2026-11-02).
-            int stored = com.killer560.hub.compat.McInput.key(event);
-            if (stored == com.killer560.hub.util.Keys.ESCAPE) {
-                capturing = 0;
-                rebuildWidgets();
-            } else {
-                applyCapture(stored == com.killer560.hub.util.Keys.BACKSPACE || stored == com.killer560.hub.util.Keys.DELETE
-                        ? com.killer560.hub.util.KeyUtil.NONE : stored);
-            }
+            // Escape, Backspace and Delete clear the bind, anything else binds (every key row).
+            applyCapture(com.killer560.hub.util.KeyUtil.captured(com.killer560.hub.compat.McInput.key(event)));
             return true;
         }
         return super.keyPressed(event);

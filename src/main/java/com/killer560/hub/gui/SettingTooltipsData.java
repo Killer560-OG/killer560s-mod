@@ -30,7 +30,7 @@ final class SettingTooltipsData {
         }
         d.put("replay intro", "Shows the first-launch tour again: how to open the mod, picking a theme, Auto Update and the menus.");
         // Every module's last row (ModuleKeybinds, killer560 2026-11-01).
-        d.put("toggle keybind", "A key that turns this feature on and off in game, as its switch does. None by default. Click, then press a key or mouse button; Escape cancels, Backspace clears it.");
+        d.put("toggle keybind", "A key that turns this feature on and off in game, as its switch does. None by default. Click, then press a key or mouse button; Escape or Backspace clears it.");
         d.put("secret clicked", "Draws a red box on a chest you clicked that was locked (and, with Box On Every Secret, a short gold box on each secret you collect).");
         d.put("box on every secret", "Also draws a gold box for 7 seconds on each secret you collect. Off: a taken secret shows nothing once taken.");
         d.put("locked chest sound", "Plays an anvil sound when the chest you clicked was locked.");
@@ -2883,7 +2883,7 @@ final class SettingTooltipsData {
         d.put("auto simon says/auto simon says", "Cheat build: Auto Simon Says as a whole - off, Trigger Bot, Auto Start, Auto Solve and Auto Restart all stay idle, whatever their own switches say.");
         d.put("freeze state/freeze state", "!! NEVER ON HYPIXEL - INSTANT BAN !! Freeze State as a whole - off, its keys do nothing, and a freeze in progress resumes.");
         d.put("auto mask/mode", "Keybind: swaps only when you press the Swap Key. Full Auto: swaps on its own once the mask you wear (or Phoenix) procs.");
-        d.put("auto mask/swap key", "Keybind mode: press to put on a mask when you wear none, or swap to your other mask when you do (Phoenix where Swap Order puts it first). Skips anything on cooldown. Click, then press a key or mouse button; Escape cancels, Backspace clears it.");
+        d.put("auto mask/swap key", "Keybind mode: press to put on a mask when you wear none, or swap to your other mask when you do (Phoenix where Swap Order puts it first). Skips anything on cooldown. Click, then press a key or mouse button; Escape or Backspace clears it.");
         d.put("auto mask/swap order", "What a swap goes to next. Mask First: your other mask, then Phoenix. Phoenix First: summon Phoenix through the pet menu or rod, then the masks.");
         d.put("auto mask/swap to spirit", "Auto Mask may swap to Spirit Mask. Off: it is skipped in both modes, wherever it sits in Swap Order. Does not change the HUD timer switch on Mask Invincibility.");
         d.put("auto mask/swap to bonzo", "Auto Mask may swap to Bonzo's Mask. Off: it is skipped in both modes, wherever it sits in Swap Order. Does not change the HUD timer switch on Mask Invincibility.");
@@ -2919,13 +2919,13 @@ final class SettingTooltipsData {
         d.put("storage overlay/columns", "How many storage panels sit side by side.");
         d.put("thorn triggerbot", "Cheat build: in the F4/M4 Thorn fight, holds right click while you hold the Tribal Spear, so its throw keeps Thorn stunned.");
         d.put("thorn (f4)/only when aimed at thorn", "Holds only while your crosshair is on Thorn with no block in the way. Bats and other mobs in between do not stop it.");
-        d.put("triggerbot toggle keybind", "A key that turns Thorn Triggerbot on and off in game, as its switch does. None by default. Click, then press a key or mouse button; Escape cancels, Backspace or Delete clears it.");
+        d.put("triggerbot toggle keybind", "A key that turns Thorn Triggerbot on and off in game, as its switch does. None by default. Click, then press a key or mouse button; Escape, Backspace or Delete clears it.");
         d.put("scanner toggle keybind", "A key that turns the Structure Scanner on and off in game, as its switch does. None by default. Click, then press a key; Backspace clears it.");
         d.put("auto sell/any npc sell menu", "Sells in any Hypixel NPC shop you can sell into (told by the shop's sell slot), not only menus whose title matches the sell pattern like Trades.");
         d.put("auto sell/keep 50% skeleton master chestplates", "Never sells a Skeleton Master Chestplate that rolled the maximum quality (50 of 50, the Item Quality line in its tooltip), even with it on the sell list. Lower rolls sell as usual. On by default.");
         d.put("auto sell/add defaults", "Adds the dungeon junk list (Oak Sign, Lever, the dungeon armor sets, Earthen Blade, Silent Death, Training Weights, Healing VIII Splash Potion and more) to the sell list. Items already on it stay once; the never-sell list still wins.");
         d.put("mask keybinds", "While you have the /stats menu open, a key equips Spirit Mask or Bonzo's Mask: one click in that menu per press, so each press swaps to the other mask. Only a mask on its proc cooldown is refused, with its time left in chat.");
-        d.put("mask keybinds/equip mask key", "The key that equips a mask while the /stats menu is open. Escape cancels, Backspace or Delete clears it.");
+        d.put("mask keybinds/equip mask key", "The key that equips a mask while the /stats menu is open. Escape, Backspace or Delete clears it.");
         d.put("mask keybinds/order", "Which mask it tries first: Spirit First or Bonzo First. If that one is on cooldown it equips the other. Left or right click switches.");
         d.put("mask keybinds/dungeons only", "The key only works in dungeons.");
         d.put("mask keybinds/boss only", "The key only works in a boss fight.");

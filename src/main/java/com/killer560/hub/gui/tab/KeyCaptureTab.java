@@ -8,7 +8,7 @@ import com.killer560.hub.util.KeyUtil;
  *
  *  <p>While a row listens, ModScreen does the same for every row (killer560, 2026-11-02: "most of the set keybinds
  *  things wont let me set mouse buttons to it ... fix that for all areas"): any mouse button binds that button
- *  ({@link #onMouseCaptured}), Escape cancels and keeps the old bind ({@link #cancelKeyCapture}), Backspace or Delete
+ *  ({@link #onMouseCaptured}), Escape clears it like Backspace (2026-11-29, {@link KeyUtil#captured}), Backspace or Delete
  *  clears it ({@code onKeyCaptured(KeyUtil.NONE)}), and any other key binds that key. */
 public interface KeyCaptureTab {
 

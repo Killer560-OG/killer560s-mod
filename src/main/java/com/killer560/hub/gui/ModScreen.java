@@ -1318,15 +1318,8 @@ public class ModScreen extends Screen {
         MenuAnim.input();
         KeyCaptureTab listening = findListeningKeyCaptureTab();
         if (listening != null) {
-            // One rule for every key row (2026-11-02): Escape cancels, Backspace/Delete clears, anything else binds.
-            int stored = com.killer560.hub.compat.McInput.key(keyEvent);
-            if (stored == com.killer560.hub.util.Keys.ESCAPE) {
-                listening.cancelKeyCapture();
-            } else if (stored == com.killer560.hub.util.Keys.BACKSPACE || stored == com.killer560.hub.util.Keys.DELETE) {
-                listening.onKeyCaptured(com.killer560.hub.util.KeyUtil.NONE);
-            } else {
-                listening.onKeyCaptured(stored);
-            }
+            // One rule for every key row: Escape, Backspace and Delete clear the bind (Escape 2026-11-29), anything else binds.
+            listening.onKeyCaptured(com.killer560.hub.util.KeyUtil.captured(com.killer560.hub.compat.McInput.key(keyEvent)));
             rebuild();
             return true;
         }

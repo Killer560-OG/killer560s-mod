@@ -189,7 +189,7 @@ public final class ModuleKeybinds {
     }
 
     /** The row for the tab {@code tabId} at the bottom of its drawer (or, for a folded-in feature's id, wherever its
-     *  host tab puts it): a click waits for a key or mouse button (Escape cancels, Backspace clears). */
+     *  host tab puts it): a click waits for a key or mouse button (Escape or Backspace clears). */
     public static SettingsButtonWidget row(String tabId, int x, int y, int w) {
         return SettingsButtonWidget.builder(rowText(tabId), btn -> {
             capturingId = tabId;
@@ -222,7 +222,7 @@ public final class ModuleKeybinds {
 
         @Override
         public void onKeyCaptured(int keyCode) {
-            apply(keyCode == com.killer560.hub.util.Keys.ESCAPE ? KeyUtil.NONE : keyCode);
+            apply(KeyUtil.captured(keyCode));
         }
 
         @Override

@@ -21,6 +21,12 @@ public final class KeyUtil {
     private KeyUtil() {
     }
 
+    /** The bind a key row stores for the pressed STORED code while it listens: Escape, Backspace and Delete clear the
+     *  bind ({@link #NONE}), any other key binds itself (killer560, 2026-11-29: Escape unbinds). */
+    public static int captured(int stored) {
+        return stored == Keys.ESCAPE || stored == Keys.BACKSPACE || stored == Keys.DELETE ? NONE : stored;
+    }
+
     /** True for stored keyboard codes (GLFW range {@code GLFW_KEY_SPACE..GLFW_KEY_LAST}). */
     public static boolean isValidKey(int code) { return code >= Keys.FIRST && code <= Keys.LAST; }
 
