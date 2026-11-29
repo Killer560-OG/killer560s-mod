@@ -5020,7 +5020,32 @@ public final class RouteExecutor {
         return false;
     }
 
+    /** Ticks in a row a route use waited for his attack; at {@link #WALK_ALIGN_YIELD_MAX} it goes anyway. */
+    private static int useAttackYields;
+
+    /**
+     * His attack goes out in this tick's handleKeybinds, after a use or block click sent now: an attack after a use in
+     * one server tick is experimental GrimAC PacketOrderI (type=attack, rightClicking=true), and the other order is
+     * PacketOrderJ. His click goes first with his own item and view, the route's use the tick after (the warp's and the
+     * boom's rule); a tick is lost only when he attacks in that very tick. True = send nothing this tick.
+     */
+    private static boolean useYieldsToHisAttack(Minecraft client, LocalPlayer player, RouteNode node) {
+        if (!com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)
+                || useAttackYields >= WALK_ALIGN_YIELD_MAX) {
+            useAttackYields = 0;
+            return false;
+        }
+        useAttackYields++;
+        BODY.giveBack(player);
+        logHold("useattack:" + traceIndex(node), "node {}: your attack goes out this tick - the use goes after",
+                nodeTag(node));
+        return true;
+    }
+
     private static void tickUseItem(Minecraft client, LocalPlayer player, RouteNode node) {
+        if (step != Step.CONFIRM && useYieldsToHisAttack(client, player, node)) {
+            return; // before PREP's hotbar swap too: his attack is made with his own item
+        }
         if (step == Step.PREP) {
             if (node.item == null) {
                 // No item: "click the aimed block by hand" - a chest, a lever, a skull. An empty slot if there is one,
@@ -5650,7 +5675,7 @@ public final class RouteExecutor {
         }
         float error = (float) Math.hypot(dYaw, pitch - player.getXRot());
         if (stepTicks - batLastUse >= BAT_USE_GAP && (!legit || error <= BAT_AIM_TOLERANCE)
-                && !useWaitsForHeldClose(activeNode, "sceptre use")) {
+                && !useWaitsForHeldClose(activeNode, "sceptre use") && !useYieldsToHisAttack(client, player, activeNode)) {
             batLastUse = stepTicks;
             lastSceptreYaw = yaw;
             lastSceptrePitch = pitch;
