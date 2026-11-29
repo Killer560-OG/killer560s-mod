@@ -2487,7 +2487,9 @@ public final class ClearExecutor {
         if (ticksSinceProgress++ == 0) {
             progressLag = ServerLag.mark();
         }
-        boolean offStart = issued.isEmpty() && waitReason != null && waitReason.startsWith("not on");
+        // Not on the path's first spot, or (rlf1127-swallow) every warp sent has landed and he stands on no spot of the
+        // path: no landing is on its way that could put him on one, so a wait of STALL_TICKS only stands there.
+        boolean offStart = confirmed >= issued.size() && waitReason != null && waitReason.startsWith("not on");
         if (offStart && ticksSinceProgress > OFF_START_TICKS && client.player.onGround()) {
             offPath(waitReason, null);
             return false;
@@ -2712,6 +2714,48 @@ public final class ClearExecutor {
         generation++;
     }
 
+    /**
+     * A queue's first warp is cast from where he stands when it goes, along the look it was planned with from a spot a few
+     * hundredths off (a landing 0.05 up, he has settled since). That look can meet ANOTHER block from here: his 26.3 log
+     * 11-27 23:20:22, the trip out of Slime planned from y 87.05 inside a chest's block went from 87.00, its ray clipped the
+     * chest's own block, the warp put him on the chest, was counted as landed, and the queue sat "not on any spot of the
+     * path" for {@link #STALL_TICKS}. Nothing is sent for such a hop: the goal is planned again from here, quietly, as a
+     * held hop with no ray is ({@link #replanHeldHop}, the same cap).
+     */
+    private static boolean firstHopOffPlan(ClearNode.EtherNode first, double[] at) {
+        double dx = at[0] - first.pos.x;
+        double dy = at[1] - first.pos.y;
+        double dz = at[2] - first.pos.z;
+        if (dx * dx + dy * dy + dz * dz < 1.0E-6 || goalTo == null || heldReplans >= MAX_HELD_REPLANS) {
+            return false;
+        }
+        double eye = TeleportUtils.eyeHeight(true);
+        TeleportUtils.RaycastResult planned = TeleportUtils.getEtherPos(
+                new Vec3(first.pos.x, first.pos.y + eye, first.pos.z), first.yaw, first.pitch, first.range());
+        if (!planned.succeeded() || planned.pos() == null) {
+            return false;
+        }
+        TeleportUtils.RaycastResult real = TeleportUtils.getEtherPos(new Vec3(at[0], at[1] + eye, at[2]), first.yaw,
+                first.pitch, first.range());
+        if (real.succeeded() && planned.pos().equals(real.pos())) {
+            return false;
+        }
+        heldReplans++;
+        firstHopReplans++;
+        LOGGER.info("[Path] Warp: the first warp was planned onto {} from {}, and from where he stands ({}) its look {} - "
+                        + "nothing sent, planning the goal again from here ({}/{})", planned.pos().toShortString(), fmt(first.pos),
+                fmt(new Vec3(at[0], at[1], at[2])), real.succeeded() && real.pos() != null
+                        ? "lands on " + real.pos().toShortString() : "lands on nothing", heldReplans, MAX_HELD_REPLANS);
+        return planGoalAgain();
+    }
+
+    /** First warps held back because their look met another block from where he stood - read by the testkit. */
+    private static int firstHopReplans;
+
+    public static int firstHopReplans() {
+        return firstHopReplans;
+    }
+
     private static void handleQueue(double[] playerPos, List<ClearNode> clearNodes) {
         ClearNode node = null;
         for (ClearNode n : clearNodes) {
@@ -2734,6 +2778,9 @@ public final class ClearExecutor {
         active = true;
         activeNode = node;
         if (node instanceof ClearNode.HypeNode && hypeDelay > 0) {
+            return;
+        }
+        if (issued.isEmpty() && node instanceof ClearNode.EtherNode first && firstHopOffPlan(first, playerPos)) {
             return;
         }
         double bx = playerPos[0];

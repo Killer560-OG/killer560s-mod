@@ -910,6 +910,7 @@ his hotbar slot back (never behind a use in one server tick), or his next right 
   position (its block click beside a teleport accept is RotationPlace). Testkit 1127-tl-secaura-tpjump (-use, -swap).
 - 47 Auto Clear trips etherwarped although their own estimate put hops lower ("~4 ticks vs hops ~2"); handed to
   autoclear-hype-hops-more-1127 (tickledger-1127-hops.py).
+- First warp cast from a lower spot than it was planned from (rlf1127-swallow, 11-28; his 11-27 run, 30 dead ticks): a trip planned on the landing tick stands 0.05 over the block, and by the time its first warp goes he has settled. `ClearNode.doTeleport` casts the planned look from where he stands, and from 0.05 lower the ray clipped the chest in his own feet block, so the client itself issued a warp onto the chest, the server agreed, `checkLandings` counted it answered and the queue sat "not on any spot of the path" for STALL_TICKS. `ClearExecutor.firstHopOffPlan` now compares the two casts before a queue's first etherwarp and plans the goal again from where he stands when they differ (nothing sent), and the 5-tick off-start rule also holds once every sent warp has landed. A "1 of 1 answered" line is not proof the landing was the planned one. Testkit 1127-sim-pathopt-firsthop-clip.
 
 ## Trip prices by warps and distance; the plan hop that never won (hype-hops-1127 fix2, 2026-11-27)
 
