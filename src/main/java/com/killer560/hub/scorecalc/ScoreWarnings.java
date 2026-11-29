@@ -65,6 +65,37 @@ public final class ScoreWarnings {
         return score >= 300 ? PORTAL_GREEN : score >= 270 ? PORTAL_YELLOW : PORTAL_RED;
     }
 
+    /** Up to 200 nether portal blocks in the loaded chunks within 12 chunks of the player, sections asked by palette first. */
+    private static void scanPortal(net.minecraft.client.multiplayer.ClientLevel level, net.minecraft.world.level.ChunkPos at,
+                                   java.util.List<net.minecraft.core.BlockPos> out) {
+        for (int cx = at.x() - 12; cx <= at.x() + 12 && out.size() < 200; cx++) {
+            for (int cz = at.z() - 12; cz <= at.z() + 12 && out.size() < 200; cz++) {
+                if (!com.killer560.hub.util.ClientChunks.isLoaded(level, cx, cz)) {
+                    continue;
+                }
+                var chunk = level.getChunk(cx, cz);
+                var sections = chunk.getSections();
+                for (int i = 0; i < sections.length; i++) {
+                    var section = sections[i];
+                    if (section == null || section.hasOnlyAir()
+                            || !section.maybeHas(st -> st.is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL))) {
+                        continue;
+                    }
+                    int baseY = chunk.getSectionYFromSectionIndex(i) << 4;
+                    for (int x = 0; x < 16; x++) {
+                        for (int z = 0; z < 16; z++) {
+                            for (int y = 0; y < 16; y++) {
+                                if (section.getBlockState(x, y, z).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) {
+                                    out.add(new net.minecraft.core.BlockPos((cx << 4) + x, baseY + y, (cz << 4) + z));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private static void updatePortal(ScoreCalculatorConfig cfg, ScoreCalculator.Result result) {
         if (!cfg.isPreBossWarning() || !cfg.isPreBossPortalColor() || watcherDoneTick < 0) {
             portalColor = 0;
@@ -75,18 +106,18 @@ public final class ScoreWarnings {
         portalColor = portalColorFor(portalScore);
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
-        net.minecraft.core.BlockPos at = mc.player.blockPosition();
+        // The portal never moves: keep the blocks found so far while they still read as portal (or their chunk is out of
+        // view), and look for it again only while none is known. The old scan sat 24 blocks around the player, so a player
+        // farther from the Watcher's portal than that (or one who ran off) got no tint at all.
         java.util.List<net.minecraft.core.BlockPos> found = new ArrayList<>();
-        net.minecraft.core.BlockPos.MutableBlockPos p = new net.minecraft.core.BlockPos.MutableBlockPos();
-        for (int dx = -24; dx <= 24 && found.size() < 200; dx++) {
-            for (int dz = -24; dz <= 24 && found.size() < 200; dz++) {
-                for (int dy = -8; dy <= 12; dy++) {
-                    p.set(at.getX() + dx, at.getY() + dy, at.getZ() + dz);
-                    if (mc.level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) {
-                        found.add(p.immutable());
-                    }
-                }
+        for (net.minecraft.core.BlockPos q : portalBlocks) {
+            if (!com.killer560.hub.util.ClientChunks.isLoaded(mc.level, q.getX() >> 4, q.getZ() >> 4)
+                    || mc.level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) {
+                found.add(q);
             }
+        }
+        if (found.isEmpty()) {
+            scanPortal(mc.level, mc.player.chunkPosition(), found);
         }
         portalBlocks = java.util.List.copyOf(found);
         // Hide Portal Particles: the found blocks' box plus 2 blocks (portal particles drift a block or so), built once here.
