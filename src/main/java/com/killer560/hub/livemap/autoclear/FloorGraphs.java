@@ -58,15 +58,42 @@ public final class FloorGraphs {
     }
 
     /**
-     * One warm-up step of about {@code budgetNanos}: the quick graph until it is warm, then the full one. Returns true
-     * while either has more to do.
+     * One warm-up step of about {@code budgetNanos}: the quick graph until it is warm and has worked out what closed
+     * doors still cut off ({@link WarpGraph#warmAhead}), then the full one the same way. Returns true while either has
+     * more to do.
      */
     public boolean warm(EtherSearch.Grid grid, Supplier<EtherSearch.Grid> grids, ExecutorService workers, int threads,
                         double sx, double sy, double sz, long budgetNanos, java.util.function.BooleanSupplier yieldTo) {
-        if (quick != null && quick.warm(grid, grids, workers, threads, sx, sy, sz, budgetNanos, yieldTo)) {
+        aheadHeld = false;
+        if (quick != null && (quick.warm(grid, grids, workers, threads, sx, sy, sz, budgetNanos, yieldTo)
+                || ahead(quick, grid, grids, workers, threads, budgetNanos, yieldTo))) {
             return true;
         }
-        return full.warm(grid, grids, workers, threads, sx, sy, sz, budgetNanos, yieldTo);
+        return full.warm(grid, grids, workers, threads, sx, sy, sz, budgetNanos, yieldTo)
+                || ahead(full, grid, grids, workers, threads, budgetNanos, yieldTo) || aheadHeld;
+    }
+
+    /** What the ahead passes give way to besides a waiting trip: the trip cache's own searches (147: its phase 2 took
+     *  4.1-4.6 s behind them where it had taken 0.8-1.8 s). Null: only what {@link #warm} is given. */
+    public java.util.function.BooleanSupplier aheadYield;
+    /** The last {@link #warm} left an ahead pass waiting on {@link #aheadYield}: more to do, but not now. */
+    public boolean aheadHeld;
+
+    private boolean ahead(WarpGraph g, EtherSearch.Grid grid, Supplier<EtherSearch.Grid> grids, ExecutorService workers,
+                          int threads, long budgetNanos, java.util.function.BooleanSupplier yieldTo) {
+        if (g.aheadDone()) {
+            return false;
+        }
+        if (aheadYield != null && aheadYield.getAsBoolean()) {
+            aheadHeld = true;
+            return false;
+        }
+        return g.warmAhead(grid, grids, workers, threads, budgetNanos, aheadYield == null ? yieldTo : aheadYield);
+    }
+
+    /** True when the background warm-up has nothing left: both graphs warm and both ahead passes ended. */
+    public boolean idle() {
+        return warmDone() && full.aheadDone() && (quick == null || quick.aheadDone());
     }
 
     /** True when neither graph has anything left to work out. */
@@ -84,6 +111,10 @@ public final class FloorGraphs {
     public boolean provedNoWay;
     /** The last full-graph search ran out of its budget. */
     public boolean timedOut;
+    /** What the last {@link #plan} spent before it searched: applying block changes, and finishing each graph's re-warm. */
+    public long nanosChanges;
+    public long nanosQuickFinish;
+    public long nanosFullFinish;
 
     /**
      * A click: the fewest warps to {@code goal} (a tile's region or one block); when a tile reaches nothing,
@@ -102,10 +133,14 @@ public final class FloorGraphs {
         provedNoWay = false;
         timedOut = false;
         floorKnown = false;
+        nanosQuickFinish = 0;
+        nanosFullFinish = 0;
+        long c0 = System.nanoTime();
         // Changes reported since the last warm-up slice first: until they are applied warmDone() still says true, and a
         // click right after a door opened searched with fields that no longer hold (found 2026-10-05 by FloorBench
         // -Dearlygate: the click right after a sealed entrance opened ran out of time and went room by room).
         full.applyChanges(grid);
+        nanosChanges = System.nanoTime() - c0;
         if (full.warmDone() || quick == null) {
             // Once the floor has been warm it stays mostly known: only a never-warm floor gets the short cold budget.
             boolean warm = full.warmDone() || full.warmedOnce();
@@ -116,8 +151,10 @@ public final class FloorGraphs {
         // The full graph is not warm. The quick graph is brought up to date first: tens of milliseconds after a door
         // (its re-check and fields), about half a second on a floor it has never seen.
         if (!quick.warmDone()) {
+            long q0 = System.nanoTime();
             quick.finishWarm(grid, grids, workers, threads, start.x, start.y, start.z,
                     Math.max(1, Math.min(QUICK_FINISH_NANOS, t0 + timeout - System.nanoTime())));
+            nanosQuickFinish = System.nanoTime() - q0;
         }
         // "Has been warm" is not "knows the floor": the full graph's last warm can have covered only the sealed
         // entrance (the sim before the run starts) or the few hundred landings loaded before the floor's chunks
@@ -130,7 +167,9 @@ public final class FloorGraphs {
             // near them, so finishing is tens of milliseconds - do it now rather than search without the exact
             // heuristic (his 2026-10-04 log: 39-40 warps there).
             if (full.warmedOnce()) {
+                long f0 = System.nanoTime();
                 full.finishWarm(grid, grids, workers, threads, start.x, start.y, start.z, FINISH_WARM_NANOS);
+                nanosFullFinish = System.nanoTime() - f0;
             }
             boolean warm = full.warmDone() || full.warmedOnce();
             usedName = warm ? "full" : "full, not warm";

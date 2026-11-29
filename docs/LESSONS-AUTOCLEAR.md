@@ -977,6 +977,26 @@ his hotbar slot back (never behind a use in one server tick), or his next right 
 - A starred mob still loaded on his client but with no star tag it can read (Hypixel drops tag stands nearer than the mobs: a Redstone Warrior zombie 28 blocks off) stayed in `seenMobs` as not lost, so `knownMobs` left it out and the room looked 40 ticks before a blind roam (Redstone Warrior 41, Mage 43/56, Atlas, Ritual, Withermancer, Layers). It is now a known mob at its current position (`TAGLESS`), gone to after 2 ticks, once a visit. Testkit 1127-sim-ac-tagless.
 - A Blood Rush spawn spot was spent only by a seen mob within 3 blocks or by standing by it, so empty spots in plain entity range held the leave at the last death ("a mob of the room is still known", 7 rooms) and drew roams in rooms already done (6). A spot within 40 blocks with no living mob within 3 for 8 ticks is now spent (`timeEmptySpot`); while timed it is not a roam target and holds the leave only until then. Testkit 1127-sim-ac-spotspent.
 - The rest of the ledger's "before the first action" ticks were not Auto Clear's: Auto Secret's last-secret waits labeled AUTO_CLEAR (~46), way-out search holds (~75), the Entrance gate (~54, forced), the server not having sent a room's mobs after the landing (~40, forced), and 21 one-tick rows that are only Auto Clear ticking at START and Auto Secret at END of the client tick.
+- A trip that stands on its path search (rlfe-searchtime-1128, then rlfe-searchtime-door-warm): the floor graph only
+  held what warps reach, so an opened door added a whole region (sim: 2,784 to 3,248 and 3,423 to 6,326 landings) and
+  the first trip through it finished that region's warm-up inside the click (FloorGraphs.plan, 88 to 600 ms, 46-50
+  standing ticks a blood rush on the second PC; planner queue and block-change reading are under 2 ms). A short search
+  of the graph as it stands before that finish did not help: a 12 ms try ran out of time on exactly those trips
+  (56-66 ticks, two attempts, not shipped). Fix: do the work before the door opens. `WarpGraph.warmAhead` is a second
+  breadth-first pass, in the background warm-up only and only once the reach pass is complete, from the landings at
+  both ends of every doorway the grid can hold (`setAheadSeeds`, 3 blocks either side of each seam): it works out the
+  TRUE edges of what a closed door still cuts off, and the door's block change then joins the two with the re-check it
+  always did (a re-checked edge into a node the reach pass has not taken is pushed, so the pass walks on into it and
+  `startCovered` stays right). Two things found on the way: with the Interactive Map off the background warm-up never
+  ran at all, so Auto Clear and Auto Secret paid every warm-up inside a search (tickWarm now runs for them too); and a
+  join that only adds edges to EXISTING nodes pushed nothing, so the first version left the far side unwalked and a
+  failed search there ran again without the fields (384 ms). Second PC, three runs each: 46, 50, 50 standing ticks
+  (longest 14-15, searched trips 2,145-2,268 ms) to 20, 23, 25 (longest 7, 789-907 ms); run length 1188-1248
+  to 1095-1222. What is left is one 3-warp trip the warm full graph plans "near" after six fragile-hop replans
+  (317-385 ms, `planFirm`), not a warm-up. Testkit 1128-sim-ac-searchwait counts the standing ticks.
+  The ahead passes also give way to the trip cache's batches (`FloorGraphs.aheadYield`, `TripCache.jobWaiting`): run
+  in 250 ms tasks like the reach pass they held 147-sim-map-precompute's phase 2 to 4.1-4.6 s after the gate opened
+  (0.8-1.8 s before, 0.6-1.1 s with the yield). New background planner work is measured against 147's phase times.
 - A hop chain's price must include the falls between its hops (reledger-fixes-b-1128, his 11-27 11:18 PM run: Pipes 30
   ticks and Dragon 13 "landing" between two hops priced "2 hop(s) ~6 ticks vs etherwarp ~5"). `WeaponReach.hyperionHopChain`
   walks the chain from where each fall leaves him standing (`groundUnder`), adds `fallTicks` for every hop but the last,

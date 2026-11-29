@@ -594,6 +594,7 @@ public final class WarpGraph {
         if (clearAll) {
             clearAll = false;
             any = true;
+            aheadDirty = true;
             changes.clear();
             for (int i = 0; i < count; i++) {
                 if (eTo[i] != null) {
@@ -619,6 +620,7 @@ public final class WarpGraph {
                 boxes.add(c);
                 continue;
             }
+            aheadDirty = true;
             long col = columnKey(c[0], c[2]);
             if (c[1] == Integer.MIN_VALUE) {
                 dropped += dropAll(byColumn.remove(col));
@@ -638,6 +640,7 @@ public final class WarpGraph {
         }
         if (any) {
             changeEpoch++;
+            aheadDirty |= dropped > 0;
         }
         if (dropped > 0) {
             warmComplete = false;
@@ -657,14 +660,15 @@ public final class WarpGraph {
             fieldsValid = false;
             fieldBuild = null;
         }
-        if (newSinceWarm.n > 0) {
+        for (int k = 0; k < newSinceWarm.n; k++) {
             if (warmSeeded) {
-                for (int k = 0; k < newSinceWarm.n; k++) {
-                    warmPush(newSinceWarm.a[k]);
-                }
+                reach.push(newSinceWarm.a[k]);
             }
-            newSinceWarm.n = 0;
+            if (aheadSeeds != null) {
+                ahead.push(newSinceWarm.a[k]);   // a re-check behind a closed door found it: no reach pass gets there
+            }
         }
+        newSinceWarm.n = 0;
         return dropped;
     }
 
@@ -676,6 +680,9 @@ public final class WarpGraph {
     public long revalidateRays;
     /** How long the last applyChanges' re-checks took, nanoseconds. */
     public long nanosRevalidate;
+    /** Running totals of {@link #nanosRevalidate} and {@link #revalidated}, for a caller's before/after. */
+    public long revalNanosTotal;
+    public long revalNodesTotal;
 
     /** A changed block box (inclusive block coordinates) widened by this much: an aim's cone and float error. */
     private static final double BOX_REACH = 1.4;
@@ -857,6 +864,11 @@ public final class WarpGraph {
             int[] to = new int[n];
             for (int k = 0; k < n; k++) {
                 to[k] = node(r.pos[k]);
+                if (to[k] < countBefore && reach.took(u) && !reach.took(to[k])) {
+                    // A door opened onto what the ahead pass worked out: the reach pass walks on into it (known edges
+                    // are passed over; what the ahead pass had not got to yet is worked out as before).
+                    newSinceWarm.add(to[k]);
+                }
             }
             eTo[u] = to;
             eYaw[u] = r.yaw;
@@ -872,6 +884,8 @@ public final class WarpGraph {
             edgesChangedSinceWarm = true;
         }
         nanosRevalidate = System.nanoTime() - t0;
+        revalNanosTotal += nanosRevalidate;
+        revalNodesTotal += revalidated;
         return 0;
     }
 
@@ -1459,6 +1473,7 @@ public final class WarpGraph {
 
     private boolean stepFieldsNow(long end) {
         if (fieldBuild == null) {
+            aheadGrew = false;   // this build covers what the ahead pass added
             nanosFields = 0;
             fieldsValid = false;
             if (count == 0) {
@@ -2050,7 +2065,7 @@ public final class WarpGraph {
             int t = find(startPos[k]);
             if (t < 0 || t >= fieldNodes) {
                 newer++;
-            } else if (t >= warmQueued.length || !warmQueued[t] || eTo[t] == null) {
+            } else if (!reach.took(t) || eTo[t] == null) {
                 unwalked++;
             }
         }
@@ -2063,7 +2078,7 @@ public final class WarpGraph {
         }
         for (int k = 0; k < startN; k++) {
             int t = find(startPos[k]);
-            if (t < 0 || t >= fieldNodes || t >= warmQueued.length || !warmQueued[t] || eTo[t] == null) {
+            if (t < 0 || t >= fieldNodes || !reach.took(t) || eTo[t] == null) {
                 return false;
             }
         }
@@ -2780,10 +2795,47 @@ public final class WarpGraph {
     /** For the path {@link #reconstruct} returned last: the node each hop lands on, or -1 for an exact goal block. */
     private final ArrayList<Integer> lastLands = new ArrayList<>();
 
-    private boolean[] warmQueued = new boolean[1024];
-    private int[] warmQueue = new int[1024];
-    private int warmHead;
-    private int warmTail;
+    /** One breadth-first pass over the nodes: its queue and which nodes it has taken. */
+    private static final class Pass {
+        boolean[] queued = new boolean[1024];
+        int[] queue = new int[1024];
+        int head;
+        int tail;
+
+        void restart() {
+            head = 0;
+            tail = 0;
+            Arrays.fill(queued, false);
+        }
+
+        boolean took(int v) {
+            return v < queued.length && queued[v];
+        }
+
+        void push(int v) {
+            if (queued.length <= v) {
+                queued = Arrays.copyOf(queued, Math.max(v + 1, queued.length * 2));
+            }
+            if (queued[v]) {
+                return;
+            }
+            queued[v] = true;
+            if (tail == queue.length) {
+                queue = Arrays.copyOf(queue, queue.length * 2);
+            }
+            queue[tail++] = v;
+        }
+    }
+
+    /** The warm-up pass from where he stands: everything his warps reach. */
+    private final Pass reach = new Pass();
+    /** The pass from {@link #setAheadSeeds}: what a closed door still cuts off, worked out before it opens. */
+    private final Pass ahead = new Pass();
+    private int[] aheadSeeds;
+    /** The seeds are read again: set, a chunk column or section arrived or went, or everything was cleared. */
+    private boolean aheadDirty;
+    /** The ahead pass gave a node its edges since the fields were built. */
+    private boolean aheadGrew;
     private boolean warmComplete;
     private boolean warmSeeded;
     /** Nodes that lost their edges to a change since warming last completed. */
@@ -2842,30 +2894,51 @@ public final class WarpGraph {
             // Seed (again) from where he is. Anything already known is passed over cheaply, and anything a change
             // dropped since is found again.
             warmSeeded = true;
-            warmHead = 0;
-            warmTail = 0;
-            Arrays.fill(warmQueued, false);
+            reach.restart();
             ensureRepsAround(sx, sz);
             owner.expandFrom(sx, sy, sz, EMPTY, false);
             for (int k = 0; k < owner.outN; k++) {
-                warmPush(node(owner.outPos[k]));
+                reach.push(node(owner.outPos[k]));
             }
         }
+        if (drain(reach, grids, workers, threads, end)) {
+            return true;
+        }
+        warmSeeded = false;
+        // Something dropped while this pass ran (behind the queue head): go round again.
+        if (droppedSinceWarm > 0) {
+            droppedSinceWarm = 0;
+            for (int i = 0; i < count; i++) {
+                if (reach.took(i) && eTo[i] == null) {
+                    return true;
+                }
+            }
+        }
+        droppedSinceWarm = 0;
+        // Every reachable node has its edges: the fields next, a step at a time (warmComplete once they are published).
+        return !stepFields(end);
+    }
+
+    /**
+     * Gives every node on {@code p}'s queue its edges, breadth first, until the queue is empty (false) or the slice is
+     * over (true: more next call).
+     */
+    private boolean drain(Pass p, Supplier<EtherSearch.Grid> grids, ExecutorService workers, int threads, long end) {
         boolean parallel = workers != null && threads > 1 && grids != null;
         List<Integer> batch = new ArrayList<>();
-        BooleanSupplier stop = yieldTo;
-        while (warmHead != warmTail) {
+        BooleanSupplier stop = warmStop;
+        while (p.head != p.tail) {
             if (past(end)) {
                 return true;
             }
             // Take the next nodes off the queue; the known ones just pass their neighbors on.
             batch.clear();
             int want = parallel ? BATCH_PER_WORKER * threads : 1;
-            while (warmHead != warmTail && batch.size() < want) {
-                int u = warmQueue[warmHead++];
+            while (p.head != p.tail && batch.size() < want) {
+                int u = p.queue[p.head++];
                 if (eTo[u] != null) {
                     for (int v : eTo[u]) {
-                        warmPush(v);
+                        p.push(v);
                     }
                 } else {
                     batch.add(u);
@@ -2877,7 +2950,7 @@ public final class WarpGraph {
             if (!parallel) {
                 for (int u : batch) {
                     for (int v : edges(u)) {
-                        warmPush(v);
+                        p.push(v);
                     }
                 }
                 continue;
@@ -2934,8 +3007,8 @@ public final class WarpGraph {
                 // Worked out against blocks that have since changed: do them again.
                 warmDiscarded += results.size();
                 for (int u : batch) {
-                    warmQueued[u] = false;
-                    warmPush(u);
+                    p.queued[u] = false;
+                    p.push(u);
                 }
                 continue;
             }
@@ -2946,32 +3019,87 @@ public final class WarpGraph {
                 }
                 if (eTo[u] == null) {
                     integrate(u, r);
+                    warmIntegrated++;
                 }
                 for (int v : eTo[u]) {
-                    warmPush(v);
+                    p.push(v);
                 }
             }
             for (int u : batch) {
                 if (eTo[u] == null) {   // cut off at the slice's end: next slice
-                    warmQueued[u] = false;
-                    warmPush(u);
+                    p.queued[u] = false;
+                    p.push(u);
                 }
             }
         }
-        warmSeeded = false;
-        // Something dropped while this pass ran (behind the queue head): go round again.
-        if (droppedSinceWarm > 0) {
-            droppedSinceWarm = 0;
-            for (int i = 0; i < count; i++) {
-                if (i < warmQueued.length && warmQueued[i] && eTo[i] == null) {
-                    return true;
-                }
-            }
-        }
-        droppedSinceWarm = 0;
-        // Every reachable node has its edges: the fields next, a step at a time (warmComplete once they are published).
-        return !stepFields(end);
+        return false;
     }
+
+    /**
+     * Where the ahead pass starts: x, z pairs of columns (the doorway ends either side of every seam a door can stand
+     * on) whose landings from {@code y0} to {@code y1} are its first nodes. Owning thread. Null: no ahead pass.
+     */
+    public void setAheadSeeds(int[] xz, int y0, int y1) {
+        aheadSeeds = xz;
+        aheadY0 = y0;
+        aheadY1 = y1;
+        aheadDirty = true;
+    }
+
+    private int aheadY0;
+    private int aheadY1;
+
+    /** True when {@link #warmAhead} has nothing to do. */
+    public boolean aheadDone() {
+        return aheadSeeds == null || (!aheadDirty && ahead.head == ahead.tail && !aheadGrew);
+    }
+
+    /**
+     * One slice of the ahead pass, once the reach pass is complete: the edges of everything the seeds reach, which a
+     * closed wither or blood door (or the entrance before the run) still cuts off from where he stands. Those edges
+     * are true of the world as it is; nothing reaches them until the door goes, and then its block change joins them
+     * with a re-check of the aims near it instead of the first trip through working the whole region out
+     * (rlfe-searchtime-door-warm: 88-600 ms inside that trip's click). When the pass ends having grown the graph the
+     * fields are built again (the next {@link #warm} calls), so they cover it. Returns true while there is more.
+     */
+    public boolean warmAhead(EtherSearch.Grid grid, Supplier<EtherSearch.Grid> grids, ExecutorService workers,
+                             int threads, long budgetNanos, BooleanSupplier yieldTo) {
+        warmStop = yieldTo;
+        owner.inner = grid;
+        applyChanges();
+        if (aheadSeeds == null || !warmComplete) {
+            return false;
+        }
+        if (aheadDirty) {
+            aheadDirty = false;
+            ahead.restart();
+            for (int i = 0; i + 1 < aheadSeeds.length; i += 2) {
+                for (int y = aheadY0; y <= aheadY1; y++) {
+                    if (owner.landing(aheadSeeds[i], y, aheadSeeds[i + 1])) {
+                        ahead.push(node(EtherSearch.pack(aheadSeeds[i], y, aheadSeeds[i + 1])));
+                    }
+                }
+            }
+        }
+        long cold = expandedCold;
+        long done = warmIntegrated;
+        boolean more = drain(ahead, grids, workers, threads, System.nanoTime() + budgetNanos);
+        aheadGrew |= expandedCold != cold || warmIntegrated != done;
+        if (!more && aheadGrew && warmComplete) {
+            aheadGrew = false;
+            aheadNodes = count;
+            warmSeeded = true;   // nothing new from where he stands: only the fields
+            warmComplete = false;
+            fieldsValid = false;
+            return true;
+        }
+        return more;
+    }
+
+    /** Nodes the graph had when the ahead pass last ended having grown it, for the log. */
+    public int aheadNodes;
+    /** Worker expansions stored by a pass. */
+    private long warmIntegrated;
 
     private boolean warmedOnce;
 
@@ -3025,20 +3153,6 @@ public final class WarpGraph {
     /** True when every node reachable from where warming started has its edges and nothing changed since. */
     public boolean warmDone() {
         return warmComplete;
-    }
-
-    private void warmPush(int v) {
-        if (warmQueued.length <= v) {
-            warmQueued = Arrays.copyOf(warmQueued, Math.max(v + 1, warmQueued.length * 2));
-        }
-        if (warmQueued[v]) {
-            return;
-        }
-        warmQueued[v] = true;
-        if (warmTail == warmQueue.length) {
-            warmQueue = Arrays.copyOf(warmQueue, warmQueue.length * 2);
-        }
-        warmQueue[warmTail++] = v;
     }
 
     /** The owner's search over this graph's grid, for checking a path hop by hop. */

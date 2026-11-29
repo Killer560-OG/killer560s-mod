@@ -66,10 +66,12 @@ public final class ClearExecutor {
         externalPlans.incrementAndGet();
         try {
             PLANNER.submit(() -> {
+                long t0 = System.nanoTime();
                 try {
                     task.run();
                 } finally {
                     externalPlans.decrementAndGet();
+                    plannerRan("another feature's plan", t0, task.getClass().getSimpleName());
                 }
             });
         } catch (RuntimeException e) {
@@ -84,7 +86,26 @@ public final class ClearExecutor {
      * itself must give way to {@link #tripSearchWaiting}.
      */
     static void onPlannerBackground(Runnable task) {
-        PLANNER.submit(task);
+        PLANNER.submit(() -> {
+            long t0 = System.nanoTime();
+            try {
+                task.run();
+            } finally {
+                plannerRan("trip cache", t0, "");
+            }
+        });
+    }
+
+    /** The last thing the planner thread ran before a trip search (planner thread only): what, when, and a detail. */
+    private static String ranWhat = "";
+    private static long ranFrom;
+    private static long ranTo;
+
+    /** Planner thread: {@code what} ran from {@code from} to now - said by a trip search that had to queue behind it. */
+    static void plannerRan(String what, long from, String detail) {
+        ranWhat = detail.isEmpty() ? what : what + " (" + detail + ")";
+        ranFrom = from;
+        ranTo = System.nanoTime();
     }
 
     private static List<ClearNode> nodes = null;
@@ -603,6 +624,13 @@ public final class ClearExecutor {
         searchFuture = PLANNER.submit(() -> {
             long start = System.currentTimeMillis();
             long queuedNanos = System.nanoTime() - pressAt;
+            if (queuedNanos > 5_000_000L) {
+                // One line a wait, so the ledger can name what a trip stood behind (rlfe-searchtime-1128).
+                LOGGER.info("[Path] the search to {} waited {} ms for the planner thread; it last ran {} for {} ms, ending"
+                                + " {} ms before this search began", to.toShortString(),
+                        String.format(java.util.Locale.ROOT, "%.1f", queuedNanos / 1e6), ranWhat.isEmpty() ? "nothing known"
+                                : ranWhat, (ranTo - ranFrom) / 1_000_000L, (System.nanoTime() - ranTo) / 1_000_000L);
+            }
             List<EtherwarpPathfinder.Node> path = null;
             EtherwarpPathfinder.lastRefusal = null;
             try {
@@ -2129,7 +2157,11 @@ public final class ClearExecutor {
             cancel();
         }
         // Keep the floor-wide etherwarp graph warm while he is in a dungeon, so a click only has to search it.
-        if (cfg.isInteractiveMapEnabled() && client.level != null && DungeonLayout.current().roomCount() > 0) {
+        // Auto Clear and a running Auto Secret plan the same trips with the map itself off (rlfe-searchtime-door-warm:
+        // every warm-up then ran inside a trip's own search, 46-49 standing ticks a blood rush).
+        if ((cfg.isInteractiveMapEnabled() || com.killer560.hub.autosecret.AutoSecretFeature.isRunning()
+                || com.killer560.hub.autoclear.AutoClearConfig.getInstance().isEnabled())
+                && client.level != null && DungeonLayout.current().roomCount() > 0) {
             EtherwarpPathfinder.tickWarm(PLANNER, () -> pathPending || tripQueued || externalPlans.get() > 0, hopRange());
         }
         // Before this tick's hop: the body is given back once the path has no hop left to send.

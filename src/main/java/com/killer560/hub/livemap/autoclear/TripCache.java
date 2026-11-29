@@ -483,6 +483,12 @@ public final class TripCache {
     private static int wantsBuiltTick = -1000;
     private static boolean wantsDirty = true;
     private static volatile boolean jobInFlight;
+
+    /** A batch of the cache's searches is queued or running on the planner thread (the floor graphs' ahead passes give
+     *  way to it). */
+    static boolean jobWaiting() {
+        return jobInFlight;
+    }
     private static volatile int generation;
     private static Object lastLevel;
     private static volatile double lastRange = -1;

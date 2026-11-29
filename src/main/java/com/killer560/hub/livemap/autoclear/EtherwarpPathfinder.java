@@ -677,12 +677,13 @@ public final class EtherwarpPathfinder {
         // One line a click, so the cost can be read off his log rather than guessed at.
         LOGGER.info("[Path] {} warp(s) ({}{}), total {} ms on the {} graph: start {} ms, aim set {} ms ({} node(s)),"
                         + " backward labels {} ms ({} node(s)); {} node(s) worked out now, {} known, {} edge(s), {}"
-                        + " ray(s); exact heuristic {}; graph {} node(s), warm-up {}; {} section(s) filled{}",
+                        + " ray(s); exact heuristic {}; graph {} node(s), warm-up {}; {} section(s) filled{}; before the"
+                        + " search: block changes {} ms, quick graph {} ms, re-warm {} ms",
                 path.size(), kind, graph.endedNear ? ", near: the block itself cannot be reached" : "",
                 ms(end - t0), graphs.usedName, ms(graph.nanosStart), ms(graph.nanosAimSet), graph.goalSetSize,
                 ms(graph.nanosLabels), graph.labelled, graph.expandedCold, graph.expandedWarm, graph.edgesScanned,
                 graph.rays, graph.usedFields ? "yes" : "no", graph.nodeCount(), warm ? "done" : "still running",
-                grid.filled, landing);
+                grid.filled, landing, ms(graphs.nanosChanges), ms(graphs.nanosQuickFinish), ms(graphs.nanosFullFinish));
         return toNodes(path);
     }
 
@@ -1190,6 +1191,23 @@ public final class EtherwarpPathfinder {
             quick.setTiles(tiles);
             quick.setFine(EtherwarpPathfinder::doorLineColumn);
             quick.partialFrom = FloorGraphs.QUICK_PARTIAL_FROM;
+            // Where a door can stand (the 11 x 11 grid's cells between two rooms): the doorway's two ends, three blocks
+            // either side of the seam. The ahead pass starts from their landings, so a closed door's far side is worked
+            // out before it opens.
+            int[] seeds = new int[2 * 2 * DungeonLayout.GRID * (DungeonLayout.GRID / 2 + 1)];
+            int n = 0;
+            for (int gz = 0; gz < DungeonLayout.GRID; gz++) {
+                for (int gx = (gz + 1) % 2; gx < DungeonLayout.GRID; gx += 2) {
+                    BlockPos c = DungeonLayout.cellCenter(gx, gz);
+                    for (int d = -3; d <= 3; d += 6) {
+                        seeds[n++] = c.getX() + (gx % 2 == 1 ? d : 0);
+                        seeds[n++] = c.getZ() + (gx % 2 == 1 ? 0 : d);
+                    }
+                }
+            }
+            seeds = java.util.Arrays.copyOf(seeds, n);
+            made.setAheadSeeds(seeds, floor - 3, floor + 3);
+            quick.setAheadSeeds(seeds, floor - 3, floor + 3);
             graph = new FloorGraphs(made, quick);
             graphTiles = tiles;
             graphLevel = level;
@@ -1296,7 +1314,7 @@ public final class EtherwarpPathfinder {
             return;
         }
         FloorGraphs g = graph;
-        if (g != null && graphLevel == level && graphRange == range && g.warmDone()
+        if (g != null && graphLevel == level && graphRange == range && g.idle()
                 && !LevelEtherGrid.hasPendingChanges()) {
             return;
         }
@@ -1304,19 +1322,34 @@ public final class EtherwarpPathfinder {
         warmInFlight = true;
         planner.submit(() -> {
             try {
+                long g0 = System.nanoTime();
                 FloorGraphs gr = graphFor(level, range);
                 long t0 = System.nanoTime();
+                long reval0 = gr.full.revalNanosTotal + gr.quick.revalNanosTotal;
+                long nodes0 = gr.full.revalNodesTotal + gr.quick.revalNodesTotal;
                 boolean wasDone = gr.full.warmDone();
                 boolean quickWasDone = gr.quick.warmDone();
+                int aheadWas = gr.quick.aheadNodes + gr.full.aheadNodes;
                 boolean more = true;
-                while (more && !clickWaiting.getAsBoolean() && System.nanoTime() - t0 < WARM_TASK_NANOS) {
+                gr.aheadYield = () -> clickWaiting.getAsBoolean() || TripCache.jobWaiting();
+                while (more && !clickWaiting.getAsBoolean() && !(gr.aheadHeld && gr.warmDone())
+                        && System.nanoTime() - t0 < WARM_TASK_NANOS) {
                     more = gr.warm(new LevelEtherGrid(level), () -> new LevelEtherGrid(level), workers(),
                             workerCount, p.x, p.y, p.z, WARM_SLICE_NANOS, clickWaiting);
                 }
                 warmNanos += System.nanoTime() - t0;
+                if (clickWaiting.getAsBoolean()) {
+                    ClearExecutor.plannerRan("warm-up", g0, "reading changed sections " + ms(t0 - g0) + " ms, re-checking "
+                            + (gr.full.revalNodesTotal + gr.quick.revalNodesTotal - nodes0) + " node(s) "
+                            + ms(gr.full.revalNanosTotal + gr.quick.revalNanosTotal - reval0) + " ms");
+                }
                 if (!quickWasDone && gr.quick.warmDone() && !gr.full.warmDone()) {
                     LOGGER.info("[Path] quick floor graph warm: {} node(s), {} ms of planner time on {} thread(s)",
                             gr.quick.nodeCount(), ms(warmNanos), workerCount);
+                }
+                if (gr.quick.aheadNodes + gr.full.aheadNodes != aheadWas) {
+                    LOGGER.info("[Path] floor graphs worked out ahead of the closed doors: quick {} node(s), full {} node(s)",
+                            gr.quick.aheadNodes, gr.full.aheadNodes);
                 }
                 if (gr.full.warmDone() && !wasDone) {
                     LOGGER.info("[Path] floor graph warm: {} node(s), {} ms of planner time on {} thread(s), fields {} ms",
