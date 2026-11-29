@@ -32,7 +32,8 @@
      "Auto Clear and the Dungeons Autopilot no longer stand still for a second and a half when a trip's first etherwarp would strike a block right beside you (such as a chest you stand in) and land on it: the trip is planned again from where you stand before anything is sent.",
      "Auto Clear no longer looks around for 2 seconds when a starred mob it saw is still there but its star tag went away at range: it goes to that mob at once. Empty mob spawn spots in plain view range are no longer gone to, and no longer keep it in a room after its last mob died.",
      "Ender Nodes (new, in Misc, off by default): in The End, finds Ender Nodes by their purple particles and outlines them with Highlight Boxes. The cheat build adds Through Walls, Tracer Lines to the nearest nodes and a Path Line that draws a walkable way to the nearest one. Every part has its own switch, and Debug Messages helps report nodes it misses.",
-     "Auto Clear no longer keeps holding a Wither Impact hop the server refused with \"There are blocks in the way!\": the hop ends that tick and the mob is reached by etherwarp instead."
+     "Auto Clear no longer keeps holding a Wither Impact hop the server refused with \"There are blocks in the way!\": the hop ends that tick and the mob is reached by etherwarp instead.",
+     "Profile Viewer and Auction House: InfiniBoom TNT and about 85 other items that Hypixel now sends as paper with a vanilla look (Personal Compactors and Deletors, vinyls, power scrolls, banners) show their real item instead of a blank sheet of paper, and prismarine, sea lanterns, slime and melon blocks, rabbit items, mutton, armor stands, horse armor, name tags, wood fences and doors no longer show as barriers; spawn eggs show the right mob."
     ]
    }
   ]

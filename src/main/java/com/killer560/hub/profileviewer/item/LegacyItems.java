@@ -7,7 +7,9 @@ import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
+import com.mojang.serialization.Dynamic;
 import com.killer560.hub.packdisabler.ItemLooks;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -15,10 +17,12 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.datafix.fixes.ItemIdFix;
-import net.minecraft.util.datafix.fixes.ItemStackTheFlatteningFix;
+import net.minecraft.util.datafix.DataFixers;
+import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -45,26 +49,37 @@ import java.util.concurrent.ConcurrentHashMap;
  * The approach mirrors meowdding item-data-fixer's {@code LegacyDataFixer} (what skyblock-pv uses):
  * resolve the 1.8 numeric id + Damage to a modern item, then map the handful of legacy tag fields
  * Skyblock actually uses onto data components (name, lore, skull texture, leather color, glint,
- * ExtraAttributes as custom_data). Instead of hand-copying its 1000-line id table, the id resolution uses
- * vanilla's own DataFixer tables ({@link ItemIdFix#getItem} and
- * {@link ItemStackTheFlatteningFix#updateItem}) plus the few post-1.13 renames.
+ * ExtraAttributes as custom_data). Instead of hand-copying its 1000-line id table, the id resolution runs
+ * vanilla's own DataFixer chain from 1.8 to this version ({@link #upgrade}), so every rename since is covered.
+ * <p>
+ * Since Hypixel's item-model packs a blob entry also carries {@code components."minecraft:item_model"} beside the
+ * 1.8 id, and that id is often just paper (InfiniBoom TNT is paper drawn with {@code minecraft:tnt}): see
+ * {@link #applyModel}.
  */
 public final class LegacyItems {
 
-    private static final Map<String, String> POST_FLATTEN_RENAMES = Map.ofEntries(
-            Map.entry("minecraft:cactus_green", "minecraft:green_dye"),
-            Map.entry("minecraft:rose_red", "minecraft:red_dye"),
-            Map.entry("minecraft:dandelion_yellow", "minecraft:yellow_dye"),
-            Map.entry("minecraft:sign", "minecraft:oak_sign"),
-            Map.entry("minecraft:grass", "minecraft:short_grass"),
-            Map.entry("minecraft:grass_path", "minecraft:dirt_path"),
-            Map.entry("minecraft:scute", "minecraft:turtle_scute"),
-            Map.entry("minecraft:zombie_pigman_spawn_egg", "minecraft:zombified_piglin_spawn_egg"),
-            Map.entry("minecraft:spawn_egg", "minecraft:pig_spawn_egg"),
-            Map.entry("minecraft:stone_slab", "minecraft:smooth_stone_slab"),
-            Map.entry("minecraft:fireworks", "minecraft:firework_rocket"),
-            Map.entry("minecraft:firework_charge", "minecraft:firework_star")
-    );
+    /** The data version vanilla assumes for item data that names none: 1.8's numeric ids and damage values. */
+    private static final int LEGACY_DATA_VERSION = 99;
+    private static final int MAX_ITEM_CACHE = 4096;
+    /** "id.damage" -> the modern item ({@link Items#AIR} = none), so the DataFixer runs once per kind of item. */
+    private static final Map<String, Item> ITEM_CACHE = new ConcurrentHashMap<>();
+
+    /** The numeric ids 1.8 added. Vanilla's numeric id table ends with 1.7 (1.8 worlds save items by name), but
+     *  Hypixel's blobs are numeric throughout, so these go through the fixer by their 1.8 name instead. */
+    private static final Map<Integer, String> IDS_1_8 = Map.ofEntries(
+            Map.entry(165, "slime"), Map.entry(166, "barrier"), Map.entry(167, "iron_trapdoor"), Map.entry(168, "prismarine"),
+            Map.entry(169, "sea_lantern"), Map.entry(179, "red_sandstone"), Map.entry(180, "red_sandstone_stairs"),
+            Map.entry(182, "stone_slab2"), Map.entry(183, "spruce_fence_gate"), Map.entry(184, "birch_fence_gate"),
+            Map.entry(185, "jungle_fence_gate"), Map.entry(186, "dark_oak_fence_gate"), Map.entry(187, "acacia_fence_gate"),
+            Map.entry(188, "spruce_fence"), Map.entry(189, "birch_fence"), Map.entry(190, "jungle_fence"),
+            Map.entry(191, "dark_oak_fence"), Map.entry(192, "acacia_fence"), Map.entry(409, "prismarine_shard"),
+            Map.entry(410, "prismarine_crystals"), Map.entry(411, "rabbit"), Map.entry(412, "cooked_rabbit"),
+            Map.entry(413, "rabbit_stew"), Map.entry(414, "rabbit_foot"), Map.entry(415, "rabbit_hide"),
+            Map.entry(416, "armor_stand"), Map.entry(417, "iron_horse_armor"), Map.entry(418, "golden_horse_armor"),
+            Map.entry(419, "diamond_horse_armor"), Map.entry(420, "lead"), Map.entry(421, "name_tag"),
+            Map.entry(422, "command_block_minecart"), Map.entry(423, "mutton"), Map.entry(424, "cooked_mutton"),
+            Map.entry(425, "banner"), Map.entry(427, "spruce_door"), Map.entry(428, "birch_door"),
+            Map.entry(429, "jungle_door"), Map.entry(430, "acacia_door"), Map.entry(431, "dark_oak_door"));
 
     private static final Map<String, ResolvableProfile> PROFILE_CACHE = new ConcurrentHashMap<>();
     private static final TooltipDisplay HIDE_VANILLA_LINES;
@@ -129,7 +144,8 @@ public final class LegacyItems {
             ItemStack stack = new ItemStack(item, count);
             CompoundTag extra = tag.getCompoundOrEmpty("tag");
             applyTag(stack, extra);
-            return rescue(stack);
+            return rescue(applyModel(stack, tag.getCompoundOrEmpty("components")
+                    .getStringOr("minecraft:item_model", extra.getStringOr("ItemModel", ""))));
         } catch (Exception e) {
             return new ItemStack(Items.BARRIER);
         }
@@ -148,6 +164,23 @@ public final class LegacyItems {
         Map<String, Integer> out = FALLBACKS.get();
         FALLBACKS.remove();
         return out == null ? Map.of() : out;
+    }
+
+    /**
+     * The look Hypixel names for the item ({@code components."minecraft:item_model"}; {@code tag.ItemModel} in older
+     * blobs). A vanilla model is the item it names, whatever the 1.8 base was (paper, a head, a spawn egg), unless this
+     * version has no such item. One of Hypixel's own renders as missing-texture without its pack, so it becomes the
+     * item's pre-pack look from the shared table (the answer Pack Disabler and the Bazaar give), else stays the base.
+     */
+    private static ItemStack applyModel(ItemStack stack, String model) {
+        Identifier id = model.isEmpty() ? null : Identifier.tryParse(model);
+        if (id == null) return stack;
+        if (!"minecraft".equals(id.getNamespace())) {
+            ItemLooks.applyLook(stack, skyblockId(stack));
+            return stack;
+        }
+        Item named = BuiltInRegistries.ITEM.getOptional(id).orElse(Items.AIR);
+        return named == Items.AIR || stack.is(named) ? stack : stack.transmuteCopy(named, stack.getCount());
     }
 
     private static boolean unresolved(ItemStack stack) {
@@ -172,7 +205,7 @@ public final class LegacyItems {
             } catch (Exception ignored) {
                 // no catalog: the look-alike below
             }
-            if (look == null || look.getItem() == Items.PAPER && look.get(DataComponents.ITEM_MODEL) == null) {
+            if (look == null || unresolved(look)) {
                 ItemStack alike = ItemIcons.forId(id);
                 look = alike.getItem() == Items.PAPER ? null : alike;
             }
@@ -199,38 +232,59 @@ public final class LegacyItems {
     }
 
     private static Item resolveItem(CompoundTag tag) {
-        String legacyName;
+        int damage = tag.getShortOr("Damage", (short) 0);
         Optional<String> stringId = tag.getString("id");
         if (stringId.isPresent()) {
-            legacyName = stringId.get();
-        } else {
-            int numeric = tag.getShort("id").map(Short::intValue).orElseGet(() -> tag.getIntOr("id", 0));
-            if (numeric == 0) return Items.AIR;
-            legacyName = ItemIdFix.getItem(numeric);
+            Item item = legacyItem(stringId.get(), damage);
+            return item == null ? Items.BARRIER : item;
         }
-        if (legacyName == null) return Items.BARRIER;
-        if (!legacyName.contains(":")) {
-            legacyName = "minecraft:" + legacyName;
-        }
-        int damage = tag.getShortOr("Damage", (short) 0);
-        Item item = legacyItem(legacyName, damage);
+        int numeric = tag.getShort("id").map(Short::intValue).orElseGet(() -> tag.getIntOr("id", 0));
+        if (numeric == 0) return Items.AIR;
+        String added = IDS_1_8.get(numeric);
+        Item item = added != null ? upgrade("minecraft:" + added, 0, damage) : upgrade(null, numeric, damage);
         return item == null ? Items.BARRIER : item;
     }
 
-    /** A 1.8 item name ({@code minecraft:dye}) and damage value (3) -> the modern item (cocoa beans), through
-     *  vanilla's own flattening fix plus the post-1.13 renames; null if nothing in this version's registry. */
+    /** A 1.8 item name ({@code minecraft:dye}) and damage value (3) -> the modern item (cocoa beans); null if nothing
+     *  in this version's registry. */
     public static Item legacyItem(String legacyName, int damage) {
         if (legacyName == null || legacyName.isBlank()) return null;
-        if (!legacyName.contains(":")) {
-            legacyName = "minecraft:" + legacyName;
+        return upgrade(legacyName.contains(":") ? legacyName : "minecraft:" + legacyName, 0, damage);
+    }
+
+    /**
+     * A 1.8 item (its name, else its numeric id) and damage value -> the modern item, through vanilla's own DataFixer
+     * chain: the same upgrade a 1.8 world's items get, so the numeric id table, the flattening (dye 3 = cocoa beans,
+     * spawn egg 50 = creeper spawn egg) and every later rename (melon_block = melon, snow = snow_block, sign = oak_sign)
+     * are vanilla's, not a copy that falls behind. Cached per id and damage; null when this version has no such item.
+     */
+    private static Item upgrade(String name, int numeric, int damage) {
+        String key = (name != null ? name : Integer.toString(numeric)) + '.' + damage;
+        Item item = ITEM_CACHE.get(key);
+        if (item == null) {
+            item = Items.AIR;
+            try {
+                CompoundTag in = new CompoundTag();
+                if (name != null) {
+                    in.putString("id", name);
+                } else {
+                    in.putShort("id", (short) numeric);
+                }
+                in.putByte("Count", (byte) 1);
+                in.putShort("Damage", (short) damage);
+                Tag out = DataFixers.getDataFixer().update(References.ITEM_STACK, new Dynamic<>(NbtOps.INSTANCE, in),
+                        LEGACY_DATA_VERSION, SharedConstants.getCurrentVersion().dataVersion().version()).getValue();
+                Identifier id = out instanceof CompoundTag fixed ? Identifier.tryParse(fixed.getStringOr("id", "")) : null;
+                item = id == null ? Items.AIR : BuiltInRegistries.ITEM.getOptional(id).orElse(Items.AIR);
+            } catch (Exception ignored) {
+                // an id the fixer cannot read: no such item
+            }
+            if (ITEM_CACHE.size() >= MAX_ITEM_CACHE) {
+                ITEM_CACHE.clear();
+            }
+            ITEM_CACHE.put(key, item);
         }
-        String flattened = ItemStackTheFlatteningFix.updateItem(legacyName, damage);
-        String name = flattened != null ? flattened : legacyName;
-        name = POST_FLATTEN_RENAMES.getOrDefault(name, name);
-        Identifier id = Identifier.tryParse(name);
-        if (id == null) return null;
-        Optional<Item> item = BuiltInRegistries.ITEM.getOptional(id);
-        return item.isPresent() && item.get() != Items.AIR ? item.get() : null;
+        return item == Items.AIR ? null : item;
     }
 
     private static void applyTag(ItemStack stack, CompoundTag tag) {
@@ -263,18 +317,6 @@ public final class LegacyItems {
         });
 
         tag.getCompound("ExtraAttributes").ifPresent(extra -> stack.set(DataComponents.CUSTOM_DATA, CustomData.of(extra.copy())));
-
-        tag.getString("ItemModel").ifPresent(model -> {
-            Identifier modelId = Identifier.tryParse(model);
-            // Only vanilla models: a Hypixel pack model id renders as missing-texture when the pack
-            // isn't loaded (e.g. viewing from singleplayer). A Hypixel model is replaced by the item's pre-pack look
-            // from the shared table (the same answer Pack Disabler and the Bazaar give) instead of its paper base.
-            if (modelId != null && "minecraft".equals(modelId.getNamespace())) {
-                stack.set(DataComponents.ITEM_MODEL, modelId);
-            } else if (modelId != null) {
-                ItemLooks.applyLook(stack, skyblockId(stack));
-            }
-        });
 
         stack.set(DataComponents.TOOLTIP_DISPLAY, HIDE_VANILLA_LINES);
     }

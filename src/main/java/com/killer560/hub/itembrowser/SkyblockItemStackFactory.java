@@ -150,6 +150,13 @@ public final class SkyblockItemStackFactory {
             return stack;
         }
 
+        // A vanilla item_model (InfiniBoom TNT: material PAPER, model minecraft:tnt) IS the item to draw, pack or no pack.
+        Identifier vanillaModel = entry.itemModel() == null ? null : Identifier.tryParse(entry.itemModel());
+        Item named = vanillaModel != null && "minecraft".equals(vanillaModel.getNamespace())
+                ? BuiltInRegistries.ITEM.getOptional(vanillaModel).orElse(Items.AIR) : Items.AIR;
+        if (named != Items.AIR) {
+            return new ItemStack(named);
+        }
         Item base = resolveMaterialItem(entry.material());
         ItemStack stack = new ItemStack(base);
 
