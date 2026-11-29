@@ -34,7 +34,8 @@
      "Ender Nodes (new, in Misc, off by default): in The End, finds Ender Nodes by their purple particles and outlines them with Highlight Boxes. The cheat build adds Through Walls, Tracer Lines to the nearest nodes and a Path Line that draws a walkable way to the nearest one. Every part has its own switch, and Debug Messages helps report nodes it misses.",
      "Auto Clear no longer keeps holding a Wither Impact hop the server refused with \"There are blocks in the way!\": the hop ends that tick and the mob is reached by etherwarp instead.",
      "Profile Viewer and Auction House: InfiniBoom TNT and about 85 other items that Hypixel now sends as paper with a vanilla look (Personal Compactors and Deletors, vinyls, power scrolls, banners) show their real item instead of a blank sheet of paper, and prismarine, sea lanterns, slime and melon blocks, rabbit items, mutton, armor stands, horse armor, name tags, wood fences and doors no longer show as barriers; spawn eggs show the right mob.",
-     "Auto Routes: a Dungeon Breaker dig no longer draws an anticheat flag when your own right click lands in the same tick (falling through a breaker column with right click held drew one each dig); the dig now goes right ahead of the tick's movement packet, behind your click, in the same tick as before, and no longer waits a tick for your right click."
+     "Auto Routes: a Dungeon Breaker dig no longer draws an anticheat flag when your own right click lands in the same tick (falling through a breaker column with right click held drew one each dig); the dig now goes right ahead of the tick's movement packet, behind your click, in the same tick as before, and no longer waits a tick for your right click.",
+     "Auto Routes: a crypt node behind a Superboom that opened nothing no longer holds its weapon for the whole Crypt Attack Time when no crypt mob is near; it moves on at once."
     ]
    }
   ]

@@ -5268,6 +5268,20 @@ public final class RouteExecutor {
             finishAction();
             return;
         }
+        if (step == Step.PREP && !bat && boomEmptyAt != null) {
+            boolean here = boomEmptyAt.equals(player.blockPosition());
+            boomEmptyAt = null;
+            if (here && CryptMobs.near(client, player, CRYPT_SEEK_RANGE).isEmpty()) {
+                // The boom(s) fired from this block changed nothing and no crypt mob is alive in reach: holding use for
+                // the whole Crypt Attack Time kills nothing (his Pipes node, 32-35 ticks each of 3 runs).
+                LOGGER.info("[AutoRoutes] Node #{} CRYPT: the boom before it opened nothing and no crypt mob is within {} "
+                        + "blocks - nothing to kill, moving on", route.indexOf(node) + 1, (int) CRYPT_SEEK_RANGE);
+                RouteRunMemory.markGivenUp(route.roomName(), RouteRunMemory.nodeKey(route, node));
+                AutoRoutesFeature.chatBad("Crypt node: the boom opened no crypt - moving on.");
+                finishAction();
+                return;
+            }
+        }
         if (step == Step.PREP) {
             int slot = ItemIdentity.findHotbarSlot(player, weapon.itemId());
             if (slot < 0) {
@@ -5838,6 +5852,8 @@ public final class RouteExecutor {
             // round trip (and, on a landing tick, a second one) to read "nothing changed" (his Mod Only Test 2026-10-20
             // 09:56:46 and 09:56:51: Slime's stack run twice more, 14-15 ticks for #6 each time).
             logActed(node, " (it blew its wall earlier this run - nothing left to blow, moving on)");
+            boomOpenedAt = player.blockPosition();
+            boomEmptyAt = null;
             step = Step.CONFIRM;
             stepTicks = 0;
             finishAction();
@@ -5992,6 +6008,8 @@ public final class RouteExecutor {
                         nodeTag(node), changedCount, boomBefore.size(),
                         boomTarget == null ? "?" : boomTarget.toShortString(), boomSettleTicks(), serverLagTicks());
                 RouteRunMemory.boomed(RouteRunMemory.boomKey(route, node));
+                boomOpenedAt = player.blockPosition();
+                boomEmptyAt = null;
                 finishAction();
             } else if (stepTicks >= boomSettleTicks() + serverLagTicks() && boomRetries == 0
                     && boomSentAt - lastLandingAt <= BOOM_LANDING_TICKS) {
@@ -6029,6 +6047,7 @@ public final class RouteExecutor {
                 // (killer560, 2026-10-06). A route that really needed the wall gone fails at its next node instead.
                 LOGGER.info("[AutoRoutes] Boom: nothing changed within {} tick(s) of the click - nothing left to blow, "
                         + "moving on", stepTicks);
+                boomEmptyAt = player.blockPosition().equals(boomOpenedAt) ? null : player.blockPosition();
                 finishAction();
             }
         }
@@ -6596,6 +6615,11 @@ public final class RouteExecutor {
      *  changed nothing; 16 ticks is the smallest gap between two sends that both blew in that log. */
     private static final int BOOM_MAX_RETRIES = 2;
     private static final int BOOM_RETRY_GAP_TICKS = 16;
+    /** Where the last boom ended having changed no block, unless a boom from this same block opened something (a stack's
+     *  earlier boom, or one remembered from earlier this run); a crypt node there with no crypt mob in sight has nothing
+     *  to kill. Pipes' crypt boom opens nothing in one room rotation, 3 runs of 3 (reledger-1127pm item 8). */
+    private static BlockPos boomEmptyAt;
+    private static BlockPos boomOpenedAt;
     /** A boom sent within this many ticks of a landing is sent once more if it changed nothing. */
     private static final int BOOM_LANDING_TICKS = 2;
 
