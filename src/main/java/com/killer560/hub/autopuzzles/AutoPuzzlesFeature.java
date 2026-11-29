@@ -88,6 +88,19 @@ public final class AutoPuzzlesFeature {
     private record Owner(String label, boolean on) {
     }
 
+    /** Whether {@code roomName} is a puzzle room whose auto (and the master switch) is on. */
+    static boolean autoOn(String roomName) {
+        Owner o = ownerOf(roomName);
+        return o != null && o.on() && AutoPuzzlesConfig.getInstance().isAutoPuzzlesMasterEnabled();
+    }
+
+    /** Every puzzle auto starts over on the next tick, as on a world change (Auto Restart Failed Puzzles). */
+    static void rearm() {
+        restartReset = true;
+    }
+
+    private static boolean restartReset = false;
+
     /** The auto that owns {@code roomName}, or null for a room with none. */
     private static Owner ownerOf(String roomName) {
         if (roomName == null) {
@@ -223,10 +236,18 @@ public final class AutoPuzzlesFeature {
         AutoPuzzleUtil.turnTick(client); // first, always: a body turned for a click is given back the tick after
         AutoPuzzleActivity.tick(client);
         if (client.level != lastLevel || emergencyReset) {
+            PuzzleRestart.cancel();
+        }
+        if (client.level != lastLevel || emergencyReset || restartReset) {
             LOGGER.info("[AutoPuzzles] dispatcher: {} - every puzzle auto reset, solvers must be seen"
                     + " empty again tick={}", emergencyReset ? "the Emergency Cancel Key"
+                    : restartReset && client.level == lastLevel ? "a failed puzzle is being restarted"
                     : client.level == null ? "world changed (no world)" : "world changed (new world)", nowTick());
+            // A restart is in his own world with his body in it: each auto's camera is given back under his view, not let
+            // go where the body happens to point (the view jumped to the aim of the last shot, 93-solve-lowerblaze-restart).
+            FreeCam.dropsRelease(restartReset && !emergencyReset && client.level == lastLevel ? client.player : null);
             emergencyReset = false;
+            restartReset = false;
             dispatchLogged = null;
             lastLevel = client.level;
             resetQuiz();
@@ -242,6 +263,7 @@ public final class AutoPuzzlesFeature {
             AutoTicTacToe.levelChanged();
             AutoTeleportMaze.levelChanged(client);
             AutoIceFill.levelChanged(client);
+            FreeCam.dropsRelease(null);
         }
         // Latches: once set they stay set until the next world, so the solver is only asked while they are not.
         if (!quizSolverClearedThisLevel && QuizSolverFeature.getCorrectAnswerPos() == null) {
@@ -263,6 +285,7 @@ public final class AutoPuzzlesFeature {
         RoomEntry room = inDungeon && !inBoss ? LiveMapFeature.currentRoomEntry() : null;
         String roomName = room != null ? room.name : null;
         noteDispatch(inDungeon, inBoss, roomName);
+        PuzzleRestart.tick(client, roomName);
         tickQuiz(client, QUIZ_ROOM.equals(roomName));
         AutoWeirdos.tick(client, WEIRDOS_ROOM.equals(roomName));
         // The reference puzzle autos (each gates on its own toggle + room name and never acts on pre-world solver data).

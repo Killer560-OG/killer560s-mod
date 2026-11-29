@@ -20,7 +20,7 @@ public class ArchitectDraftTab extends BaseTab {
     @Override
     public java.util.List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(
             java.util.List<net.minecraft.client.gui.components.AbstractWidget> built) {
-        return switchRows(built, "Click Message On Puzzle Fail", "Auto Get From Sack");
+        return switchRows(built, "Click Message On Puzzle Fail", "Auto Get From Sack", "Auto Restart Failed Puzzles");
     }
 
     @Override
@@ -35,6 +35,9 @@ public class ArchitectDraftTab extends BaseTab {
             w.add(SectionHeaders.row(contentX, y, contentWidth, "Cheat Build - Automation", true));
             y += 16;
             w.add(onOffButton("Auto Get From Sack", cfg::isAutoGetRaw, cfg::setAutoGet, cfg::save,
+                    null, contentX, y, contentWidth, 20));
+            y += 24;
+            w.add(onOffButton("Auto Restart Failed Puzzles", cfg::isAutoRestartRaw, cfg::setAutoRestart, cfg::save,
                     null, contentX, y, contentWidth, 20));
         }
         return w;

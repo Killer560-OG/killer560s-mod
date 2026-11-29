@@ -4244,6 +4244,15 @@ public final class AutoSecretFeature {
         boolean autoDone = !"Quiz".equalsIgnoreCase(target)
                 && com.killer560.hub.autopuzzles.AutoPuzzleActivity.endedSince(target, puzzleSince);
         if (autoDone) {
+            if (com.killer560.hub.autopuzzles.AutoPuzzleActivity.failedByHim(target)) {
+                // The puzzle failed and its auto handed back: not a done action (2026-11-27: "done PUZZLE Lower Blaze
+                // in 2.4 s" for a failed room).
+                LOGGER.info("[AutoSecret] puzzle {}: failed - leaving, not done, after {} tick(s)", target, phaseTicks);
+                Autopilot.noteFailed();
+                permitLeaveHere();
+                setPhase(Phase.DECIDE);
+                return;
+            }
             LOGGER.info("[AutoSecret] puzzle {}: its auto ended its last step - leaving without waiting for the map's"
                     + " check, after {} tick(s)", target, phaseTicks);
             permitLeaveHere();

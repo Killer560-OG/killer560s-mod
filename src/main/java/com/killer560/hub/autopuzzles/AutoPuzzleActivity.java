@@ -40,6 +40,7 @@ public final class AutoPuzzleActivity {
             lastMark = Integer.MIN_VALUE / 2;
             solvedRooms.clear();
             endedRooms.clear();
+            failedRooms.clear();
         }
     }
 
@@ -57,6 +58,15 @@ public final class AutoPuzzleActivity {
     /** ChatObserver listener (registered by AutoPuzzlesFeature): files the line under the room he stands in. */
     static void onChat(net.minecraft.network.chat.Component message) {
         String text = com.killer560.hub.util.ChatObserver.strip(message);
+        String failer = com.killer560.hub.architect.ArchitectDraftFeature.failer(text);
+        if (failer != null) {
+            Minecraft mc = Minecraft.getInstance();
+            com.killer560.hub.roomdatabase.RoomEntry in = com.killer560.hub.livemap.LiveMapFeature.currentRoomEntry();
+            if (mc.player != null && failer.equalsIgnoreCase(mc.player.getGameProfile().name()) && in != null) {
+                puzzleFailed(mc, in.name);
+            }
+            return;
+        }
         if (text == null || !text.startsWith("PUZZLE SOLVED! ")) {
             return;
         }
@@ -70,10 +80,40 @@ public final class AutoPuzzleActivity {
         com.killer560.hub.roomdatabase.RoomEntry room = com.killer560.hub.livemap.LiveMapFeature.currentRoomEntry();
         if (room != null && room.name != null) {
             solvedRooms.put(room.name, ticks);
+            failedRooms.remove(room.name);
             LOGGER.info("[AutoPuzzles] Activity: Hypixel says he solved '{}' (tick {})", room.name, ticks);
         } else {
             LOGGER.info("[AutoPuzzles] Activity: his PUZZLE SOLVED line came with no room under him - not filed");
         }
+    }
+
+    /** Rooms whose puzzle HE failed this world and that have not been reset since. */
+    private static final java.util.Set<String> failedRooms = new java.util.HashSet<>();
+
+    /** He failed the puzzle of {@code room} (Hypixel's fail line naming him, or the sim saying so): the room is not
+     *  done, whatever its auto was about to call it, and Auto Restart Failed Puzzles may take it from here. */
+    private static void puzzleFailed(Minecraft client, String room) {
+        if (room == null || !failedRooms.add(room)) {
+            return;
+        }
+        LOGGER.info("[AutoPuzzles] Activity: he failed the puzzle in '{}' (tick {})", room, ticks);
+        PuzzleRestart.begin(client, room);
+    }
+
+    /** The sim's fail (it sends no chat line), from any thread. */
+    public static void simFailed(String room) {
+        Minecraft client = Minecraft.getInstance();
+        client.execute(() -> puzzleFailed(client, room));
+    }
+
+    /** Whether he failed {@code room}'s puzzle this world with no reset or solve since. */
+    public static boolean failedByHim(String room) {
+        return room != null && failedRooms.contains(room);
+    }
+
+    /** The failed puzzle of {@code room} was reset (an Architect's First Draft used). */
+    static void resetDone(String room) {
+        failedRooms.remove(room);
     }
 
     /** Whether Hypixel's "PUZZLE SOLVED!" line for him came while he stood in {@code room}, this world. */

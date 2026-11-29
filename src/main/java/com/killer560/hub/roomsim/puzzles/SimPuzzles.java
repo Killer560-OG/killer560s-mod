@@ -219,6 +219,8 @@ public final class SimPuzzles {
     public static void reportFail(String puzzleName, String roomName) {
         if (roomName != null) {
             com.killer560.hub.roomsim.SimRoomState.markFailed(roomName);
+            // Hypixel's fail line names the player; the sim has one player and no line, so it says so directly.
+            com.killer560.hub.autopuzzles.AutoPuzzleActivity.simFailed(roomName);
         }
         com.killer560.hub.roomsim.SimArchitect.onPuzzleFail(puzzleName);
     }
@@ -282,6 +284,11 @@ public final class SimPuzzles {
         int n = 0;
         for (String key : keys) {
             if (key.equals("boulder") && !BUILT_BOULDER.getAsBoolean()) continue;
+            if (key.equals("blaze") && SimBlazePuzzle.restartFailed()
+                    || key.equals("tictactoe") && SimTicTacToePuzzle.restartFailed()) {
+                n++;
+                continue;
+            }
             if (reset(key)) {
                 n++;
             }

@@ -202,6 +202,52 @@ public final class SimBlazePuzzle {
         }
     }
 
+    /** Test hook: how many labels, from the next blaze due, are still held back, and the server tick they go up. */
+    private static int lateLabels = 0;
+    private static int lateDue = 0;
+
+    /**
+     * Test hook (docs/TESTING-HOOKS.md): sends the chain's labels again as Hypixel sends a room's blazes after a
+     * teleport in - every label dropped, then all but the {@code lateCount} blazes due first put up at once and those
+     * {@code lateTicks} server ticks later. The solver reads labels, so it lists a part of the room first.
+     */
+    public static void stageLabelsForTest(int lateCount, int lateTicks) {
+        MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+        if (server == null) return;
+        server.execute(() -> {
+            ServerLevel level = server.overworld();
+            dropAllLabels(level);
+            List<UUID> ids = spawnedIds;
+            lateLabels = Math.min(lateCount, ids.size() - nextRequired);
+            lateDue = server.getTickCount() + lateTicks;
+            relabel(level, ids, nextRequired + lateLabels, ids.size());
+        });
+    }
+
+    /** Test hook (docs/TESTING-HOOKS.md): kills the blaze due last, as a shot out of order does - the room fails. */
+    public static void killLastDueForTest() {
+        MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+        if (server == null) return;
+        server.execute(() -> {
+            List<UUID> ids = spawnedIds;
+            ServerLevel level = server.overworld();
+            if (!ids.isEmpty() && level.getEntity(ids.get(ids.size() - 1))
+                    instanceof net.minecraft.world.entity.LivingEntity blaze) {
+                blaze.hurtServer(level, level.damageSources().generic(), 1000f);
+            }
+        });
+    }
+
+    private static void relabel(ServerLevel level, List<UUID> ids, int from, int to) {
+        for (int i = from; i < to && i < ids.size(); i++) {
+            Entity blaze = level.getEntity(ids.get(i));
+            Float hp = HP.get(ids.get(i));
+            if (blaze != null && hp != null && blaze.isAlive()) {
+                attachLabel(level, blaze, hp);
+            }
+        }
+    }
+
     /** Takes a blaze's label away - called the tick its blaze is found dead, so the solver stops counting it. */
     private static void dropLabel(ServerLevel level, UUID blazeId) {
         UUID tagId = LABEL_STANDS.remove(blazeId);
@@ -425,6 +471,7 @@ public final class SimBlazePuzzle {
         spacing = chosenSpacing;
         final BlockPos[] placed = layoutAround(level, floorTop, headroomAbove(level, floorTop, 60));
         despawnCurrent(Minecraft.getInstance());
+        failedInRoom = false;
         storedOrigin = found;
         boundOrigin = found;
         lowestFirst = higher;
@@ -523,6 +570,7 @@ public final class SimBlazePuzzle {
         storedOrigin = null;
         boundOrigin = null;
         boundRoom = null;
+        failedInRoom = false;
     }
 
     public static void reset() {
@@ -530,6 +578,20 @@ public final class SimBlazePuzzle {
         if (!SimState.canAct(client)) return;
         despawnCurrent(client);
         boundOrigin = null;
+        failedInRoom = false;
+    }
+
+    /** A room's chain was failed and taken away, and no reset has brought a new one yet. */
+    private static volatile boolean failedInRoom = false;
+
+    /** An Architect's First Draft on a failed blaze room: a fresh chain of ten in the same kill order.
+     *  @return false when no failed room chain is waiting (the caller's plain reset applies) */
+    public static boolean restartFailed() {
+        BlockPos origin = storedOrigin;
+        if (!failedInRoom || origin == null) return false;
+        failedInRoom = false;
+        rebuild(Minecraft.getInstance(), origin);
+        return true;
     }
 
     private static void despawnCurrent(Minecraft client) {
@@ -544,6 +606,7 @@ public final class SimBlazePuzzle {
         // is in the map by then" would take the new labels with the old.
         List<UUID> tags = List.copyOf(LABEL_STANDS.values());
         LABEL_STANDS.clear();
+        lateLabels = 0;
         if (ids.isEmpty() && tags.isEmpty()) return;
         server.execute(() -> {
             ServerLevel level = server.overworld();
@@ -585,6 +648,10 @@ public final class SimBlazePuzzle {
         // and rebuild a second time, despawning the chain the first one just made.
         if (ids != spawnedIds) return;
         ServerLevel level = server.overworld();
+        if (lateLabels > 0 && server.getTickCount() >= lateDue) {
+            relabel(level, ids, nextRequired, nextRequired + lateLabels);
+            lateLabels = 0;
+        }
         if (putBackMissing(level, ids)) {
             return; // the chain's ids changed; the next tick reads the new list
         }
@@ -739,13 +806,17 @@ public final class SimBlazePuzzle {
         dropAllLabels(level);
         com.killer560.hub.util.ModLog.get("killer560smod-roomsim").info(
                 "Sim blaze puzzle: out-of-order kill in {} - rebuilding the chain", boundRoom);
+        boolean inRoom = boundRoom != null;
         client.execute(() -> com.killer560.hub.util.ModChat.send("Sim", com.killer560.hub.util.ModChat.bad(
-                "Blaze killed out of order - new chain.")));
+                inRoom ? "Blaze killed out of order." : "Blaze killed out of order - new chain.")));
         spawnedIds = List.of();
         nextRequired = 0;
         complete = false;
         BlockPos origin = storedOrigin;
-        if (origin != null) {
+        // In a dungeon room the fail stands, as on Hypixel: the blazes are gone until an Architect's First Draft resets
+        // the room (restartFailed). Only the standalone practice arena starts a new chain by itself.
+        failedInRoom = inRoom;
+        if (origin != null && !inRoom) {
             // rebuild(), not build(): build() would reset the arena to the Lower Blaze half of the rule, so a
             // failed Higher Blaze would silently start drilling the opposite order.
             client.execute(() -> rebuild(client, origin));

@@ -360,6 +360,21 @@ public final class SimTicTacToePuzzle {
         }
     }
 
+    /**
+     * An Architect's First Draft on a failed board in a captured room: a fresh game on the same board, as the
+     * server gives. {@link #reset} would unbind the board and leave the room with nothing to play.
+     *
+     * @return false for a standalone arena (the caller resets it the old way)
+     */
+    static boolean restartFailed() {
+        if (boundAnchor == null) {
+            return false;
+        }
+        pendingReply = null;
+        restartBound();
+        return true;
+    }
+
     /** The room's own button, as it was at bind time, so a restart can put nine of them back. */
     private static volatile BlockState buttonState = null;
 

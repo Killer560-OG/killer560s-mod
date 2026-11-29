@@ -60,6 +60,25 @@ public final class BlazeSolverFeature {
     private BlazeSolverFeature() {
     }
 
+    /** A fresh Lower / Higher Blaze room holds this many blazes: a list this long is the whole room. */
+    private static final int FULL_ROOM = 10;
+    /** A shorter list counts as whole once no listed blaze has been on the client for fewer ticks than this (plus any
+     *  server stall): after a teleport into the room Hypixel sends its blazes over several ticks (killer560's run of
+     *  2026-11-27: 6 listed, 10 a scan later, and the "first" of the 6 was really 5th). */
+    private static final int SETTLE_TICKS = 10;
+    private static boolean settled = false;
+    /** The newest listed blaze's entity id and the server-lag mark taken when it was first listed. */
+    private static int newestId = Integer.MIN_VALUE;
+    private static long newestLag = 0L;
+
+    /**
+     * Whether the kill order can be acted on: the room's full ten are listed, or nothing new has arrived for
+     * {@link #SETTLE_TICKS} ticks (a room entered again mid-solve). False while the list may still be growing.
+     */
+    public static boolean isListSettled() {
+        return settled;
+    }
+
     /** Kill order (index 0 = next), alive blazes only - a copy, for AutoPuzzles. Empty outside Lower/Higher Blaze. */
     public static List<Entity> getOrderedBlazes() {
         List<Entity> copy = new ArrayList<>(orderedBlazes);
@@ -90,6 +109,7 @@ public final class BlazeSolverFeature {
                         + " - kill order cleared");
             }
             orderedBlazes = new ArrayList<>();
+            settled = false;
             lastRoomEntry = null;
             return;
         }
@@ -97,6 +117,7 @@ public final class BlazeSolverFeature {
         if (current != lastRoomEntry) {
             lastRoomEntry = current;
             orderedBlazes = new ArrayList<>();
+            settled = false;
         }
         String roomName = current != null ? current.name : null;
         boolean isLower = "Lower Blaze".equals(roomName);
@@ -112,7 +133,8 @@ public final class BlazeSolverFeature {
                     + " max HP first");
         }
         tickCounter++;
-        if (tickCounter % 5 != 0) return;
+        // Every tick while a listed room may still be growing, so the autos wait no longer than the list needs.
+        if (tickCounter % 5 != 0 && (settled || orderedBlazes.isEmpty())) return;
         rescan(client, isLower);
     }
 
@@ -136,6 +158,16 @@ public final class BlazeSolverFeature {
             found.add((Entity) h[0]);
         }
         boolean cleared = found.isEmpty() && !orderedBlazes.isEmpty();
+        Entity newest = null;
+        for (Entity e : found) {
+            if (newest == null || e.tickCount < newest.tickCount) newest = e;
+        }
+        if (newest != null && newest.getId() != newestId) {
+            newestId = newest.getId();
+            newestLag = com.killer560.hub.util.ServerLag.mark();
+        }
+        settled = found.size() >= FULL_ROOM || newest != null
+                && newest.tickCount >= SETTLE_TICKS + com.killer560.hub.util.ServerLag.ticksSince(newestLag);
         orderedBlazes = found;
         logScan(found);
         if (cleared) com.killer560.hub.scorecalc.ScoreCalculatorFeature.onBlazeCleared();

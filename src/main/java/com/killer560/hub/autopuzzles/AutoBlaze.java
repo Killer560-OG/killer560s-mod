@@ -262,6 +262,21 @@ final class AutoBlaze {
                         + "(tick {}), not waiting for the kill", finalReleaseTick, ticks);
             }
         }
+        if (blazes.isEmpty() && AutoPuzzleActivity.failedByHim(roomName)) {
+            // He failed the room (Hypixel takes the blazes away): an empty list is not "done". A restart under way
+            // brings ten new blazes; with none coming, hand back at once, as not done.
+            if (!endedSent && !PuzzleRestart.pending(roomName)) {
+                endedSent = true;
+                lastBlazeCount = 0;
+                LOGGER.info("[AutoPuzzles] Blaze: the puzzle failed and no restart is coming - handing back, the room"
+                        + " is not done (visit tick {})", ticks);
+                REPOSITION.cancel(client);
+                AutoReposition.releaseSneak(client);
+                CAMERA.release(player);
+                AutoPuzzleActivity.ended();
+            }
+            return;
+        }
         if (blazes.isEmpty()) {
             if (lastBlazeCount > 0) {
                 if (++emptyTicks == 1) {
@@ -274,7 +289,10 @@ final class AutoBlaze {
                 // were listed, so a room whose blazes all fell to our volleys is done at once.
                 // killer560, 2026-10-19: the 23:06 run waited 30 ticks on a last blaze whose volley the client never saw an
                 // arrow of, so the struck test is dropped: the target being gone with the list empty is the kill.
-                boolean ourKill = currentTarget != null && currentTarget.isRemoved();
+                // Only when that target was the one blaze left: a list that drops several at once is the room's stands
+                // being sent again or a failed chain going, never our kill (2026-11-27: "done" one tick after a shot at
+                // the first of six, with ten alive).
+                boolean ourKill = lastBlazeCount == 1 && currentTarget != null && currentTarget.isRemoved();
                 if (!ourKill
                         && emptyTicks < DONE_TICKS + com.killer560.hub.util.ServerLag.ticksSince(emptyLag)) {
                     // The list also goes empty for a moment when a failed chain's stands are replaced, so the room
@@ -390,6 +408,12 @@ final class AutoBlaze {
             }
         }
 
+        if (!BlazeSolverFeature.isListSettled()) {
+            // The room's blazes are still arriving (a teleport entry): the first of a partial list is not the first of
+            // the room, and a shot at it fails the puzzle.
+            say("waiting: " + blazes.size() + " blaze(s) listed and the list may still be growing");
+            return;
+        }
         Entity blaze = blazes.get(0);
         List<BlazeHitbox> hitboxes = hitboxes(blazes, blaze);
         if (blaze != loggedTarget) {
@@ -1311,7 +1335,7 @@ final class AutoBlaze {
         }
         int idx = LiveMapFeature.currentRoomIndex();
         int[] bounds = idx < 0 ? null : LiveMapFeature.roomWorldBounds(idx);
-        if (bounds == null) {
+        if (bounds == null || PuzzleRestart.takeKeepView()) {
             CAMERA.engage(player);
             return;
         }

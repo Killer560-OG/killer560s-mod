@@ -18,6 +18,8 @@ public final class ArchitectDraftConfig {
     private boolean clickMessage = false;
     /** Cheat build only: when the fail line names YOU, get it from the sack straight away. */
     private boolean autoGet = false;
+    /** Cheat build only: after YOUR fail in a room an auto puzzle is on for, use the draft and let the auto solve it again. */
+    private boolean autoRestart = false;
 
     private ArchitectDraftConfig() {
     }
@@ -35,6 +37,7 @@ public final class ArchitectDraftConfig {
         if (o != null) {
             cfg.clickMessage = ConfigJson.getBool(o, "clickMessage", false);
             cfg.autoGet = ConfigJson.getBool(o, "autoGet", false);
+            cfg.autoRestart = ConfigJson.getBool(o, "autoRestart", false);
         }
         instance = cfg;
     }
@@ -43,6 +46,7 @@ public final class ArchitectDraftConfig {
         JsonObject o = new JsonObject();
         o.addProperty("clickMessage", clickMessage);
         o.addProperty("autoGet", autoGet);
+        o.addProperty("autoRestart", autoRestart);
         ConfigJson.write(CONFIG_PATH, o);
     }
 
@@ -68,5 +72,17 @@ public final class ArchitectDraftConfig {
 
     public void setAutoGet(boolean v) {
         autoGet = v;
+    }
+
+    public boolean isAutoRestart() {
+        return autoRestart && com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && com.killer560.hub.util.SkyblockGate.allows();
+    }
+
+    public boolean isAutoRestartRaw() {
+        return autoRestart;
+    }
+
+    public void setAutoRestart(boolean v) {
+        autoRestart = v;
     }
 }

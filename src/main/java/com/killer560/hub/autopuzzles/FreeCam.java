@@ -35,6 +35,14 @@ final class FreeCam {
     /** Puzzle free cameras engaged right now, mod-wide (see {@link #anyEngaged}). */
     private static int engagedCount;
 
+    /** Set around a reset in the SAME world (a failed puzzle's restart): {@link #drop} is a {@link #release} for him. */
+    private static LocalPlayer sameWorld;
+
+    /** {@code player}: every drop until {@code null} is passed gives the camera back under his view instead. */
+    static void dropsRelease(LocalPlayer player) {
+        sameWorld = player;
+    }
+
     FreeCam(String tag) {
         this.tag = tag;
     }
@@ -136,6 +144,10 @@ final class FreeCam {
 
     /** A world change: let go without touching a body that may belong to the new world. */
     void drop() {
+        if (sameWorld != null) {
+            release(sameWorld);
+            return;
+        }
         if (engaged) {
             engaged = false;
             engagedCount = Math.max(0, engagedCount - 1);

@@ -44,7 +44,9 @@ public final class ArchitectDraftFeature {
             // Name is whoever chose wrong, matched as a pattern (not hardcoded to "Killer560" - any player can fail it).
             Pattern.compile("^\\[STATUE] Oruo the Omniscient: (?:\\[[^\\]]+\\] )?([A-Za-z0-9_]{1,16}) chose the wrong answer!")
     );
-    private static final String COMMAND = "gfs architect_first_draft 1";
+    /** The sack item and count Auto Get asks for ({@code /gfs} arguments). */
+    public static final String SACK_ARGS = "architect_first_draft 1";
+    private static final String COMMAND = "gfs " + SACK_ARGS;
     private static final long COOLDOWN_MS = 3000;
     private static long lastMs;
 
@@ -55,21 +57,27 @@ public final class ArchitectDraftFeature {
         ChatObserver.subscribe(ArchitectDraftFeature::onChat);
     }
 
+    /** Who failed a puzzle, when {@code plain} (a stripped chat line) is one of Hypixel's fail lines; else null. */
+    public static String failer(String plain) {
+        String trimmed = plain == null ? "" : plain.trim();
+        if (!trimmed.startsWith("PUZZLE FAIL! ") && !trimmed.startsWith("[STATUE] ")) {
+            return null;
+        }
+        for (Pattern pattern : FAIL_PATTERNS) {
+            Matcher m = pattern.matcher(trimmed);
+            if (m.find()) {
+                return m.group(1);
+            }
+        }
+        return null;
+    }
+
     private static void onChat(Component message) {
         ArchitectDraftConfig cfg = ArchitectDraftConfig.getInstance();
         if (!cfg.isClickMessage() && !cfg.isAutoGet()) {
             return;
         }
-        String text = ChatObserver.strip(message);
-        String trimmed = text == null ? "" : text.trim();
-        String failer = null;
-        for (Pattern pattern : FAIL_PATTERNS) {
-            Matcher m = pattern.matcher(trimmed);
-            if (m.find()) {
-                failer = m.group(1);
-                break;
-            }
-        }
+        String failer = failer(ChatObserver.strip(message));
         if (failer == null) {
             return;
         }
