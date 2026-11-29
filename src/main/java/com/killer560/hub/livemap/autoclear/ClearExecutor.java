@@ -298,6 +298,14 @@ public final class ClearExecutor {
         return lastPathFailed;
     }
 
+    /** Searches that handed back no plan, ever: a caller that started a trip sees its plan fail the tick it does,
+     *  busy or not in between (Auto Secret, rlfc-noway: a search answered inside one tick never showed as busy). */
+    private static int failSeq;
+
+    public static int failSeq() {
+        return failSeq;
+    }
+
     /** Server position packets that put him somewhere a running path did not plan (a correction), ever. Only goes
      *  up, so a caller compares it with the value it last saw - Auto Secret reports each one. */
     private static int serverCorrections = 0;
@@ -731,6 +739,7 @@ public final class ClearExecutor {
                     // Says why (la-warpmiss-1126: four bare "Failed after 1ms" on a Pressure Plates ledge, 2026-11-25).
                     // Auto Secret says its own failure once, so here it is only logged while it runs.
                     lastPathFailed = true;
+                    failSeq++;
                     lastFailReason = refused;
                     goalTo = null;
                     goalComplete = null;
@@ -766,6 +775,7 @@ public final class ClearExecutor {
                     LOGGER.info("[Path] refused a plan of {} warp(s) to {}: it ends near it on {}, which the caller refuses",
                             list.size(), to.toShortString(), near.toShortString());
                     lastPathFailed = true;
+                    failSeq++;
                     goalTo = null;
                     goalComplete = null;
                     return;

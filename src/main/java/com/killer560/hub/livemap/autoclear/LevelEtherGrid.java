@@ -403,8 +403,27 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
                 || block instanceof BannerBlock;
     }
 
+    /** Block changes within 32 blocks of a watched spot (client thread): Auto Secret, standing where no warp leads out,
+     *  plans again the tick one comes (a lever's door dropping) instead of after a fixed wait. null = nobody asks. */
+    private static BlockPos watch;
+    private static int watchHits;
+    private static final double WATCH_RANGE_SQ = 32 * 32;
+
+    /** Watches {@code at} (null: stop) and returns the count so far. */
+    public static int watch(BlockPos at) {
+        watch = at;
+        return watchHits;
+    }
+
+    public static int watchHits() {
+        return watchHits;
+    }
+
     /** A block changed: forget its section. Called on the client thread after vanilla has applied it. */
     public static void invalidate(BlockPos pos) {
+        if (watch != null && watch.distSqr(pos) <= WATCH_RANGE_SQ) {
+            watchHits++;
+        }
         markDirty(sectionKey(pos.getX() >> 4, pos.getY() >> 4, pos.getZ() >> 4));
         if (mirrorOn && FRESH_COLUMNS.add(columnKey(pos.getX() >> 4, pos.getZ() >> 4))) {
             // The server only sends block changes for a chunk it has sent him, so his copy is current - and the
@@ -420,6 +439,9 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
 
     /** A chunk was resent or forgotten: forget every section of the column. */
     public static void invalidateColumn(int chunkX, int chunkZ) {
+        if (watch != null && Math.abs((chunkX << 4) + 8 - watch.getX()) <= 40 && Math.abs((chunkZ << 4) + 8 - watch.getZ()) <= 40) {
+            watchHits++;
+        }
         if (mirrorOn && FRESH_COLUMNS.add(columnKey(chunkX, chunkZ))) {
             columnSwitched(chunkX, chunkZ);
         }

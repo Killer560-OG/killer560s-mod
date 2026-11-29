@@ -94,6 +94,7 @@ public final class AutoSecretFeature {
     private static int targetRoomId = -1;
     private static int phaseTicks;
     private static boolean busySeen;
+    private static int failSeqAtStart;
     private static int arrivalSeqAtStart;
     private static int routeActions;
     private static int routeIdleTicks;
@@ -363,6 +364,7 @@ public final class AutoSecretFeature {
         clearsDone.clear();
         tripFailures.clear();
         noPathFrom = null;
+        noWayOver();
         lastArrival = null;
         recoverFrom = null;
         AutoClearFeature.clearStands();
@@ -493,7 +495,7 @@ public final class AutoSecretFeature {
             case PUZZLE_WAIT -> tickPuzzleWait();
             case QUIZ -> tickQuiz();
             case SETTLE -> {
-                if (phaseTicks >= SETTLE_TICKS || Autopilot.finishHoldOver(client)) {
+                if (phaseTicks >= SETTLE_TICKS || Autopilot.finishHoldOver(client) || wayMayHaveOpened(client)) {
                     setPhase(Phase.DECIDE);
                 }
             }
@@ -3810,6 +3812,7 @@ public final class AutoSecretFeature {
         trip = t;
         tripQuizStarted = com.killer560.hub.puzzlesolvers.QuizState.started();
         busySeen = false;
+        failSeqAtStart = ClearExecutor.failSeq();
         arrivalSeqAtStart = ClearExecutor.arrivalSeq();
         // Ends on the server's confirmed landing (tickTravel asks finishArrivalEarly), not after the ~9-tick settle.
         ClearExecutor.endOnLanding();
@@ -3859,8 +3862,10 @@ public final class AutoSecretFeature {
             tripFailed("the trip took over " + TRAVEL_TIMEOUT_TICKS / 20 + " s");
             return;
         }
-        if (!busySeen && phaseTicks < 10) {
-            return; // the search is handed to the planner thread; give it a few ticks to show up as busy
+        if (!busySeen && phaseTicks < 10 && ClearExecutor.failSeq() == failSeqAtStart) {
+            // The search is handed to the planner thread; give it a few ticks to show up as busy. One that already
+            // answered "no plan" is not waited for (rlfc-noway: his Dome top, 11-27, 10 dead ticks a failed plan, twice).
+            return;
         }
         boolean arrived = ClearExecutor.arrivalSeq() != arrivalSeqAtStart;
         if (!arrived && (trip == Trip.START_NODE || trip == Trip.WALK_NODE) && ClearExecutor.lastPathFailed()) {
@@ -3912,6 +3917,7 @@ public final class AutoSecretFeature {
         Minecraft mc = Minecraft.getInstance();
         // A recovery warp lands on the way out, not at the target: its failures still count, or two no-chain blocks that
         // each recover to the other retry the same unreachable room forever (argrim-origin-fails-1125).
+        noWayOver();
         if (t != Trip.RECOVER) {
             tripFailures.remove(target);
             if (mc.player != null) {
@@ -3962,8 +3968,29 @@ public final class AutoSecretFeature {
      * ended, once per block, and everything is planned again from there.
      */
     private static void tripFailed(String why) {
-        tripFailed0(why);
         Minecraft mc = Minecraft.getInstance();
+        boolean noWay = NO_PATH.equals(why) && !goalSealed(why) && mc.player != null;
+        // A secret in reach is still being taken (the last-node wait): his Dome lever, 11-27, drops the only door out of
+        // the route's last node. A plan that found no way before it registered says nothing about the room it went to.
+        boolean counted = !(noWay && leaveWaitRoom != null && trip != Trip.WALK_NODE);
+        tripFailed0(why, counted);
+        if (noWay && phase == Phase.SETTLE) {
+            BlockPos at = mc.player.blockPosition();
+            if (!at.equals(noWayAt)) {
+                noWayAt = at;
+                noWayRetries = 0;
+                noWayTargets.clear();
+            }
+            if (counted) {
+                noWayTargets.add(String.valueOf(target));
+            }
+            noWayHits = com.killer560.hub.livemap.autoclear.LevelEtherGrid.watch(at);
+            noWayLeaveWait = leaveWaitRoom != null;
+            settleNoWay = true;
+        }
+        if (!counted) {
+            return;
+        }
         if (!NO_PATH.equals(why) || goalSealed(why) || mc.player == null
                 || mc.player.blockPosition().equals(recoverFrom)) {
             return;
@@ -3988,6 +4015,56 @@ public final class AutoSecretFeature {
         }
     }
 
+    /** The block he stood on when a trip found no way out ({@link #wayMayHaveOpened}), and what was counted from it. */
+    private static BlockPos noWayAt;
+    private static final Set<String> noWayTargets = new HashSet<>();
+    private static int noWayHits;
+    private static int noWayRetries;
+    private static boolean noWayLeaveWait;
+    /** This SETTLE follows a trip that found no way from where he stands. */
+    private static boolean settleNoWay;
+    /** Early retries a block may have: a spot whose surroundings never stop changing falls back to the fixed settle. */
+    private static final int MAX_NO_WAY_RETRIES = 6;
+
+    /**
+     * The settle after a trip that found no way out ends on the real signal instead of its 10 ticks (rlfc-noway; his Dome
+     * top, 11-27 11:19 PM: two failed trips, two full settles, 47 ticks, while the lever's door was dropping): a block
+     * changed within 32 blocks of him, a chunk came, or the last-node wait the failure fell in is over. What failed from
+     * this block failed in the world as it was, so its count and the Autopilot's "not from here" list are dropped.
+     */
+    private static boolean wayMayHaveOpened(Minecraft client) {
+        if (!settleNoWay || noWayAt == null || client.player == null || !noWayAt.equals(client.player.blockPosition())) {
+            return false;
+        }
+        int hits = com.killer560.hub.livemap.autoclear.LevelEtherGrid.watchHits();
+        boolean changed = hits != noWayHits;
+        boolean waitOver = noWayLeaveWait && leaveWaitRoom == null;
+        if (!changed && !waitOver || noWayRetries >= MAX_NO_WAY_RETRIES) {
+            return false;
+        }
+        noWayRetries++;
+        noWayHits = hits;
+        noWayLeaveWait = false;
+        noWayTargets.forEach(tripFailures::remove);
+        noWayTargets.clear();
+        noPathFrom = null;
+        noPathTargets.clear();
+        recoverFrom = null;
+        LOGGER.info("[AutoSecret] no way out of {} a moment ago, and {} - planning again now ({} tick(s) into the settle,"
+                + " early retry {}/{})", noWayAt.toShortString(), changed ? "a block near him changed"
+                : "the last-node wait is over", phaseTicks, noWayRetries, MAX_NO_WAY_RETRIES);
+        return true;
+    }
+
+    /** He got somewhere, or the run is over: nothing is watched any more. */
+    private static void noWayOver() {
+        if (noWayAt != null) {
+            noWayAt = null;
+            noWayTargets.clear();
+            com.killer560.hub.livemap.autoclear.LevelEtherGrid.watch(null);
+        }
+    }
+
     /**
      * The planner refused the trip's goal itself: no etherwarp leads back out of it (strand-cages-1126, a start node in
      * Cages' iron-bar cage). Where he stands is not the trouble and no retry changes it, so the target is left out at once.
@@ -3998,7 +4075,7 @@ public final class AutoSecretFeature {
     }
 
     /** A trip that did not get there. Two more tries from wherever he is, then that room is left out this run. */
-    private static void tripFailed0(String why) {
+    private static void tripFailed0(String why, boolean counted) {
         if (pilot) {
             Autopilot.noteFailed();
         }
@@ -4013,7 +4090,7 @@ public final class AutoSecretFeature {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (pilot && target != null && mc.player != null && NO_PATH.equals(why) && !goalSealed(why)) {
+        if (counted && pilot && target != null && mc.player != null && NO_PATH.equals(why) && !goalSealed(why)) {
             // The planner found no warp chain out of the spot he stands on: from here every retry of it fails the same way
             // (his 11-22 F7, 20:09:25-33: Hall three times in 2 s, then New Trap, Three Weirdos - all from one block in
             // Dome). The Autopilot plans around it until he stands somewhere else (Autopilot.candidates).
@@ -4024,9 +4101,10 @@ public final class AutoSecretFeature {
             }
             noPathTargets.add(target);
         }
-        int n = tripFailures.merge(String.valueOf(target), 1, Integer::sum);
+        int n = counted ? tripFailures.merge(String.valueOf(target), 1, Integer::sum) : 0;
         boolean giveUp = n > MAX_TRIP_FAILURES || goalSealed(why);
-        LOGGER.info("[AutoSecret] trip to {} failed ({}){}", target, why, giveUp ? " - leaving it out" : " - trying again");
+        LOGGER.info("[AutoSecret] trip to {} failed ({}){}", target, why, giveUp ? " - leaving it out" : counted
+                ? " - trying again" : " - not counted: a secret here is still being taken and may open the way");
         if (giveUp) { // a retry is logged above, not said (killer560, 2026-10-16: start/stop lines only)
             String because = NO_PATH.equals(why) && ClearExecutor.lastFailReason() != null
                     ? why + ": " + ClearExecutor.lastFailReason() : why;
@@ -4355,6 +4433,7 @@ public final class AutoSecretFeature {
         if (p == Phase.SETTLE) {
             permitLeaveHere();
         }
+        settleNoWay = false;
         phase = p;
         phaseTicks = 0;
     }
