@@ -25,7 +25,8 @@
      "Auto Secret no longer leaves a room before its last chest when the route's last Dungeon Breaker node drops you onto it: it waits for the fall and takes the chest first.",
      "Creeper Beams and the other puzzle autos no longer stall about half a second on a warp sent right after crouching: the warp now aims where it lands from both the standing and the crouched eye, or waits one tick.",
      "Auto Routes: after a secret click that meets a warp node's await, the warp's sneak goes out in the click's own tick, so the warp goes a tick sooner",
-     "Auto Clear: etherwarp trips are priced by their warps and how far they go, learned from what such trips really took, so its choices between a trip, a hop, a walk and a room plan no longer lean on trips priced a fifth under their real time"
+     "Auto Clear: etherwarp trips are priced by their warps and how far they go, learned from what such trips really took, so its choices between a trip, a hop, a walk and a room plan no longer lean on trips priced a fifth under their real time",
+     "Auto Terminals Melody: the edge skip is back. With Lookahead set, a proper click on the first or last column also clicks the following rows in the next ticks, so a board whose target repeats finishes in one pane stay; the dungeon sim's Melody takes it the same way"
     ]
    }
   ]

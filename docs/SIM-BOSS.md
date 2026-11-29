@@ -142,7 +142,10 @@ completed!" / "...doesn't seem to be responsive at the moment." for another sect
 toggles; a done lever says "Someone has already activated this lever!". `BossTerminals` - real chest menus (`Menu.clicked`
 never moves an item), six types, kept per terminal across reopens, at most 5 counted clicks in 10 ticks, Numbers 10 and
 Melody 3 lanes in a 6-row window (Hypixel's 2026-10-06 update); the system property `killer560.bosssim.terminal=<TYPE>`
-forces a type (testkit). `BossDevices` - Simon Says (4 rounds, as Hypixel's since its 2026-10-06 update: his
+forces a type (testkit), and `killer560.bosssim.melodyTargets=1,1,1` a Melody's target per row. A Melody row
+clicked on its target makes the next row active at the click and the board shows it at the pane's next step, so the
+edge burst is taken when a target repeats (`-Dkiller560.bosssim.melodyModel=strict`: nothing before the step);
+targets may repeat (docs/LESSONS-AUTOMATION-PUZZLES.md, melody-edge-skip-1128). `BossDevices` - Simon Says (4 rounds, as Hypixel's since its 2026-10-06 update: his
 own log has "SS 4/4" 12 times and no 5th round, and "[SimonSays] Device has 4 rounds (new layout) on proxy.hypixel.net"; first show 4 after the start press, lamps 8 apart, the
 start button resets a running device, a wrong press stops it), Lights (20 levers, a lamp lit by its lever or a
 neighbour's), Arrows (frames on one of `ArrowAlignFeature.solutions()`; as on Hypixel two more frames hold wool, lime where the path starts and red where it ends: an end is an empty cell an arrow points into, a start the empty cell behind an arrow no other points into, else a free neighbor; rotation 1/5 = -z/+z and 3/7 = down/up, the one mapping that keeps all nine layouts on the wall; the wool frames never turn), Target (9 targets, lit only while someone is on

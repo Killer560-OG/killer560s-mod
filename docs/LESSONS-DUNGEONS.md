@@ -410,7 +410,7 @@ scoring, terminals, and the Interactive Map's planner as the features call it. P
 - Melody "missing a lot of clicks" (melody-1111, killer560 2026-11-11, his config Lookahead 2 + EDGES, ping 31-88 ms): every
   LIVE click in his log hit. All 8 "was missed" lines were lookahead clicks, and in every one the row's real target (its
   later live click) was another column: Hypixel draws a new random target per row, so the lookahead is a 1-in-5 gamble per
-  row (0 of 8 won that day). The real loss was the stale lookahead bit: a lookahead click for row 3 sent while the server was
+  row (0 of 8 won that day - a biased count, see melody-edge-skip-1128 in LESSONS-AUTOMATION-PUZZLES.md). The real loss was the stale lookahead bit: a lookahead click for row 3 sent while the server was
   still on row 1 kept the row "clicked" until the pane was seen MOVING there, so when row 3's pane arrived ON its target the
   live click was held a whole bounce (about 3 s, 21:44:54 and 21:51:23). Hypixel takes only the current row's button, so a
   lookahead click sent more than a round trip + 100 ms (`MELODY_ROW_SLACK_MS`) before its row first showed reached the

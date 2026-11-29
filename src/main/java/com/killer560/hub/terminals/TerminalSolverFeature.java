@@ -302,13 +302,18 @@ public final class TerminalSolverFeature {
      *  A lookahead click's row counts as seen only from its first frame on that row, since a fresh row's pane may start
      *  anywhere. */
     private static int melodyRowsClicked;
-    /** Per clicked row: the pane's column when the row was clicked (live or lookahead: both only on a row seen active). */
+    /** Per clicked row: the pane's column when the row was clicked (live or lookahead; a burst's early click goes before its row shows). */
     private static final int[] melodyClickedColumn = new int[8];
     /** How long after a live click that finished a row the next row first showed (client ms; Hypixel adds ~400 ms to the
      *  trip, the sim none), 0 until seen; logged, and read by the testkit. */
     private static long melodyRowShowDelayMs;
     private static long melodyLiveClickAtMs;
     private static int melodyLiveClickRow = -1;
+    /** Rows clicked EARLY by a burst (before the board showed them active) whose result is not known yet, and when. */
+    private static int melodyEarlyRows;
+    private static final long[] melodyEarlyAtMs = new long[8];
+    /** Early burst clicks sent, and those the board then showed as taken. Read by the testkit. */
+    static int melodyEarlyFired, melodyEarlyTaken;
     /** The slot the moving pane was last seen in. */
     private static int melodyPaneSlot = -1;
     /** When the Melody board was last scanned (every frame while it is open). */
@@ -336,7 +341,7 @@ public final class TerminalSolverFeature {
     static int melodyLookaheadQueued;
     private static long lastMelodyClickAtMs;
     // Lookahead clicks queued by #tickMelodyAutoClick (see TerminalSolverConfig#getMelodyLookaheadClicks)
-    // - each fires on the first frame its row shows active with the pane on its target, re-validated against the
+    // - one a tick while the pane is still on the burst's column (early, before its row shows), re-validated against the
     // terminal still being open (a terminal closing/changing mid-burst must not fire a stray click into whatever
     // screen replaced it).
     private record ScheduledMelodyClick(int row) {
@@ -785,6 +790,11 @@ public final class TerminalSolverFeature {
         lastMelodyClickedRow = -1;
         melodyRowsClicked = 0;
         melodyLiveClickRow = -1;
+        if (melodyEarlyRows != 0) {
+            LOGGER.info("[Melody] burst result: the board closed {} ms after the last early click (rows bitmask {}): taken if"
+                    + " the terminal completed", System.currentTimeMillis() - lastMelodyClickAtMs, melodyEarlyRows);
+            melodyEarlyRows = 0;
+        }
         java.util.Arrays.fill(melodyClickedColumn, -1);
         melodyPaneSlot = -1;
         melodyLastScanMs = 0;
@@ -1496,21 +1506,43 @@ public final class TerminalSolverFeature {
             melodyHeld(buttonRow, "the pane's row has no button; buttons:", melodyButtons.length);
             return;
         }
-        if (melodyLiveClickRow >= 0 && buttonRow == melodyLiveClickRow + 1) {
+        if (melodyLiveClickRow >= 0 && buttonRow > melodyLiveClickRow) {
             long shown = scanAt - melodyLiveClickAtMs;
             if (shown > 0 && shown < 3000) {
                 melodyRowShowDelayMs = shown;
                 LOGGER.info("[Melody] row {} showed {} ms after the click that finished row {} (ping {} ms)", buttonRow, shown,
-                        buttonRow - 1, com.killer560.hub.util.PingTracker.automationMs());
+                        melodyLiveClickRow, com.killer560.hub.util.PingTracker.automationMs());
             }
             melodyLiveClickRow = -1;
+        }
+        if (melodyEarlyRows != 0) {
+            // The board now shows a row past an early click's row: the server took that click.
+            for (int row = 0; row < buttonRow && row < melodyButtons.length; row++) {
+                if ((melodyEarlyRows & (1 << row)) != 0) {
+                    melodyEarlyRows &= ~(1 << row);
+                    melodyEarlyTaken++;
+                    LOGGER.info("[Melody] burst result: the early click on row {} was TAKEN (row {} is active {} ms after it,"
+                            + " pane at column {}, target {})", row, buttonRow, scanAt - melodyEarlyAtMs[row],
+                            melodyCurrentColumn, melodyCorrectColumn);
+                }
+            }
         }
         if (limeSlot != null && buttonRow < melodyClickedColumn.length && (melodyRowsClicked & (1 << buttonRow)) != 0
                 && melodyClickedColumn[buttonRow] != melodyCurrentColumn) {
             // The pane is still on this row and has moved since the click: the server never took it (the click landed
             // after the pane moved on, or was lost). The row is due again.
-            LOGGER.info("[Melody] row {} click with the pane at column {} was missed (pane now at {}, target {}) - due again",
-                    buttonRow, melodyClickedColumn[buttonRow], melodyCurrentColumn, melodyCorrectColumn);
+            if ((melodyEarlyRows & (1 << buttonRow)) != 0) {
+                LOGGER.info("[Melody] burst result: the early click on row {} at column {} was NOT taken (the row is active"
+                        + " {} ms after it, pane now at column {}, its target is {}) - due again", buttonRow,
+                        melodyClickedColumn[buttonRow], scanAt - melodyEarlyAtMs[buttonRow], melodyCurrentColumn,
+                        melodyCorrectColumn);
+            } else {
+                LOGGER.info("[Melody] row {} click with the pane at column {} was missed (pane now at {}, target {}) - due again",
+                        buttonRow, melodyClickedColumn[buttonRow], melodyCurrentColumn, melodyCorrectColumn);
+            }
+            // Early clicks on the rows after it went to rows the server never reached: those rows are due again too.
+            melodyRowsClicked &= ((1 << buttonRow) - 1) | ~melodyEarlyRows;
+            melodyEarlyRows = 0;
             melodyRowsClicked &= ~(1 << buttonRow);
             // Its burst gambled on this click: drop it. Left queued, the next row's entry kept the Stream Safe hand on
             // that row's button every frame, so this row's live match never found the hand ready (testkit 292, 1126c:
@@ -1618,7 +1650,17 @@ public final class TerminalSolverFeature {
      *  bursting every remaining row down to the last one. */
     private static void queueMelodyLookaheadClicks(int matchedRow, int matchedColumn) {
         int extraRows = melodyLookaheadRows(matchedRow, matchedColumn, melodyButtons.length - 1);
-        if (extraRows <= 0) return;
+        if (extraRows <= 0) {
+            if (matchedRow < melodyButtons.length - 1) {
+                TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
+                LOGGER.info("[Melody] no burst after row {}: {}", matchedRow,
+                        cfg.getMelodySkipMode() == TerminalSolverConfig.MelodySkipMode.ALL || isMelodyEdgeSlot(matchedColumn)
+                                ? "Lookahead is 0" : "Skip Mode is Edges and column " + matchedColumn + " is not an edge");
+            }
+            return;
+        }
+        LOGGER.info("[Melody] burst after row {} at column {}: {} more row(s) follow, one a tick, while the pane is still there",
+                matchedRow, matchedColumn, extraRows);
         melodyLookaheadQueued += extraRows;
         for (int i = 1; i <= extraRows; i++) {
             scheduledMelodyClicks.add(new ScheduledMelodyClick(matchedRow + i));
@@ -1692,10 +1734,12 @@ public final class TerminalSolverFeature {
         return column == MELODY_FIRST_TRACK_COLUMN || column == MELODY_LAST_TRACK_COLUMN;
     }
 
-    /** Fires the next lookahead row once THIS frame's scan shows it active with the pane on its target, and only then
-     *  (melody-edges-missed-1126, his Hypixel logs 11-23..25): a click before its row is active is not taken (Hypixel
-     *  0 of 16; the boss sim freezes the pane for it), and this used to run before the frame's scan, so a row that had just
-     *  changed was judged by the old row's target and got a wrong click. {@code shownRow} is the row the board shows now. */
+    /** Fires the burst's next row, one click a tick, while the pane is still seen on the column the burst started on and a
+     *  click sent now still reaches it there. A row the board does not show active yet is clicked EARLY (the edge skip,
+     *  melody-edge-skip-1128): Hypixel starts the next row at the click and only draws it at the pane's next step, so an
+     *  early click is taken when that row's target is the same column (his logs 11-10..19 and his own play; the three
+     *  first-column rows of 11-28 took 8.25 s without it). A row already shown is clicked only with the pane on ITS target.
+     *  Runs after the frame's scan; {@code shownRow} is the row the board shows now. */
     private static void fireDueMelodyLookaheadClicks(ContainerScreen screen, int shownRow) {
         long now = System.currentTimeMillis();
         while (!scheduledMelodyClicks.isEmpty()) {
@@ -1707,7 +1751,9 @@ public final class TerminalSolverFeature {
                 continue;
             }
             FakeCursor.aimQuick(screen, melodyButtons[due.row()]);
-            if (due.row() > shownRow || !FakeCursor.ready(melodyButtons[due.row()])) break; // not active yet: wait for it
+            boolean early = due.row() > shownRow;
+            // An early click only follows a click on the row before it; the hand must be on the button either way.
+            if (early && (melodyRowsClicked & (1 << (due.row() - 1))) == 0 || !FakeCursor.ready(melodyButtons[due.row()])) break;
             if (melodyTooLate(now) || melodyCurrentColumn == null || !melodyCurrentColumn.equals(melodyCorrectColumn)) {
                 // The gamble only wins while the server's pane is still on the target column (and the column is the one
                 // the client sees now: a pane already seen stepping off it has lost the gamble, 2026-11-02 loop 3): a lookahead click that
@@ -1736,8 +1782,14 @@ public final class TerminalSolverFeature {
                 melodyClickedColumn[due.row()] = melodyCurrentColumn;
             }
             melodyLookaheadFired++;
-            LOGGER.info("[Melody] lookahead click row {} (target column {}), pane there {} ms of a {} ms step", due.row(),
-                    melodyCorrectColumn, melodyPaneAge(now), melodyStepMs());
+            if (early && due.row() < melodyEarlyAtMs.length) {
+                melodyEarlyRows |= 1 << due.row();
+                melodyEarlyAtMs[due.row()] = now;
+                melodyEarlyFired++;
+            }
+            LOGGER.info("[Melody] lookahead click row {} (target column {}), pane there {} ms of a {} ms step, slot {}, ping {} ms, {}",
+                    due.row(), melodyCorrectColumn, melodyPaneAge(now), melodyStepMs(), melodyButtons[due.row()],
+                    com.killer560.hub.util.PingTracker.automationMs(), early ? "EARLY (row not shown yet)" : "row shown");
             if (sendTerminalClick(screen, melodyButtons[due.row()], 0, ContainerInput.CLONE)) {
                 noteAutoClick(melodyButtons[due.row()], now);
             }

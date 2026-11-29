@@ -114,7 +114,9 @@ public final class BossTerminals {
         int melodyRow;
         int melodyLime = 1;
         int melodyDir = 1;
-        int melodyTarget = 1 + RNG.nextInt(5);
+        int melodyTarget = melodyTargetFor(0);
+        /** Strict model only: the active row was clicked on its target and the next row starts at the pane's next step. */
+        boolean melodyRowPending;
         int melodyLastStep;
         int melodyFrozen;
         int clicks;
@@ -402,7 +404,34 @@ public final class BossTerminals {
         m.broadcastChanges();
     }
 
-    /** Every open Melody steps its green pane every 10 ticks, bouncing between columns 1 and 5. */
+    /** A Melody row's target column (1-5). Any column, the last row's included: Hypixel repeats targets (his 11-28 board was
+     *  the first column three times). The harness property {@code killer560.bosssim.melodyTargets} ("1,1,1") sets them. */
+    private static int melodyTargetFor(int row) {
+        String forced = System.getProperty("killer560.bosssim.melodyTargets");
+        if (forced != null) {
+            String[] parts = forced.split(",");
+            try {
+                int column = Integer.parseInt(parts[Math.min(row, parts.length - 1)].trim());
+                if (column >= 1 && column <= 5) {
+                    return column;
+                }
+            } catch (NumberFormatException ignored) {
+                // a bad value falls back to a random target
+            }
+        }
+        return 1 + RNG.nextInt(5);
+    }
+
+    /** The harness property {@code killer560.bosssim.melodyModel=strict} gives the Melody that takes no click for a row before
+     *  the pane's next step (and holds the pane two steps for a wrong click). The default takes the edge burst: a row clicked
+     *  on its target makes the next row the active one AT the click, and the board only shows it at the pane's next step. */
+    private static boolean melodyStrict() {
+        return "strict".equals(System.getProperty("killer560.bosssim.melodyModel"));
+    }
+
+    /** Every open Melody steps its green pane every 10 ticks, bouncing between columns 1 and 5, and the board is drawn
+     *  HERE: a next row always shows with the pane one column on (his Hypixel logs 11-23..28: every next row showed at
+     *  the pane's step, 307-572 ms after the click, never sooner). */
     static void tick(MinecraftServer server) {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (p.containerMenu instanceof Menu m && m.term.type == Type.MELODY) {
@@ -411,6 +440,11 @@ public final class BossTerminals {
                     continue;
                 }
                 t.melodyLastStep = 0;
+                if (t.melodyRowPending) {
+                    t.melodyRowPending = false;
+                    t.melodyRow++;
+                    t.melodyTarget = melodyTargetFor(t.melodyRow);
+                }
                 if (t.melodyFrozen > 0) {
                     t.melodyFrozen--;
                 } else {
@@ -511,17 +545,26 @@ public final class BossTerminals {
                 if (slot % 9 != 7 || slot / 9 < 1 || slot / 9 > t.grid.length) {
                     return;
                 }
-                if (slot != (t.melodyRow + 1) * 9 + 7 || t.melodyLime != t.melodyTarget) {
-                    t.melodyFrozen = 2;
+                boolean strict = melodyStrict();
+                if (strict && t.melodyRowPending) {
                     return;
                 }
-                t.melodyRow++;
-                int last = t.melodyTarget;
-                do {
-                    t.melodyTarget = 1 + RNG.nextInt(5);
-                } while (t.melodyTarget == last);
-                if (t.melodyRow < t.grid.length) {
-                    redrawMelody(m);
+                if (slot != (t.melodyRow + 1) * 9 + 7 || t.melodyLime != t.melodyTarget) {
+                    if (strict) {
+                        t.melodyFrozen = 2;
+                    }
+                    return;
+                }
+                if (strict && t.melodyRow + 1 < t.grid.length) {
+                    t.melodyRowPending = true; // the next row starts at the pane's next step (tick)
+                } else {
+                    // The next row is the active one from this click on (a click on its button in the same pane stay is
+                    // taken when its target is this column again); tick() draws it at the pane's next step. The last
+                    // row finishes the terminal at the click.
+                    t.melodyRow++;
+                    if (t.melodyRow < t.grid.length) {
+                        t.melodyTarget = melodyTargetFor(t.melodyRow);
+                    }
                 }
             }
         }
