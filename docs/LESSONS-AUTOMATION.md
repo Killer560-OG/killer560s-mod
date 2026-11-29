@@ -122,6 +122,17 @@ Key rooms, and Blink, Inventory Walk, Zero Ping Etherwarp and Zero Ping Chain (t
   before the tick's pick, never a `use_item_on`) flagged on origin only by the test's own bare use; `Act.USE_CLICK`
   (pressed at END, sent at START LATE as vanilla's `startUseItem` on the tick's own pick) is his real click.
   62-argrim-1122-same-plan-use: origin and acoptimal-next-1124 flag, the fix is clean on both configs.
+- **His right click after a breaker dig (newtrap-sametick-fix-1127).** GrimAC 2.3.74 PacketOrderI (experimental,
+  decompiled from common-2.3.74.jar): inside one server tick a `use_item` / `use_item_on` flags `digging=true` after a
+  START on a block vanilla would not break at once (`BlockBreakSpeed` damage < 1, so every Dungeon Breaker block), after
+  a STOP at once and after an ABORT too; only the tick packet (movement, or `client_tick_end` with none before it) clears
+  it, so a STOP or ABORT after the START only adds a reason. An attack, interact or release after ANY dig packet in the
+  tick flags as well. Auto Routes' breaker dug at START_CLIENT_TICK and his right click went in handleKeybinds after
+  it: 3 PacketOrderI per fall with right click held. `RouteExecutor.sendBreak` now sends every breaker START and its
+  swing at the head of `sendPosition` (`BeforeMove.atMove`), behind his click and in the same server tick (no tick
+  added, so the fall's lead is unchanged); his left click still makes it wait a tick (his own dig is MultiBreak). Not
+  moved yet: the boom tap (START + ABORT at START), obsidian's START, Breaker Aura (it waits a tick for his click).
+  Testkit 62-argrim-1127-breakerfall-same-* / same0-* assert his use shares the dig's server tick and never follows it.
 - **His hand during a body-turning aura (grimgapB-1105).** GrimAC judges his attack by the look of the NEXT movement
   packet, so an attack of his while Breaker Aura (BreakerAim) or a TurnFirst aura (Secret Aura...) has the body turned is
   Hitboxes on the entity under his crosshair. Both now give the body back in the tick his attack click is queued

@@ -6184,12 +6184,11 @@ public final class RouteExecutor {
         return age >= 0 && age < DIG_SETTLE_TICKS;
     }
 
-    /** His right click or left click goes out after us in this tick's handleKeybinds: a dig before his use_item or
-     *  attack in one server tick is experimental GrimAC PacketOrderI ({@code digging=true}), so the dig waits a tick, as
-     *  Breaker Aura's does (62-argrim-1126-spendsame-attack, 62-argrim-1127-staledig-same-use). */
+    /** His left click goes out in this tick's handleKeybinds: on a block it is his own dig, a second block in one server
+     *  tick (GrimAC MultiBreak), so the dig waits a tick, as Breaker Aura's does (62-argrim-1126-spendsame-attack). His
+     *  right click needs no wait: every dig goes at the head of the movement packet, after his use (sendBreak). */
     private static boolean hisClickGoesThisTick(Minecraft client) {
-        return com.killer560.hub.util.ActionGate.hisUseGoesThisTick(client)
-                || com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack);
+        return com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack);
     }
 
     /** A queued block whose dig is already on its way (the linger's, a tick or two ago): the node waits for it in CONFIRM
@@ -6360,8 +6359,8 @@ public final class RouteExecutor {
                 return;
             }
             if (hisClickGoesThisTick(client)) {
-                logHold("breakeruse:" + traceIndex(node), "node {} DUNGEON_BREAKER: his click goes this tick - the dig"
-                        + " goes next tick (GrimAC PacketOrderI)", nodeTag(node));
+                logHold("breakeruse:" + traceIndex(node), "node {} DUNGEON_BREAKER: his left click goes this tick - the"
+                        + " dig goes next tick (GrimAC MultiBreak)", nodeTag(node));
                 return;
             }
             if (AutoRoutesConfig.getInstance().breakBurst()) {
@@ -6443,7 +6442,7 @@ public final class RouteExecutor {
                 }
                 breakerQueue.remove(0);
                 sendBreak(client, player, pos);
-                com.killer560.hub.compat.McCompat.swingAttack(player);
+                swingAfterDig(player);
                 breakerChargesLeft--;
                 sentNow++;
                 if (!nodeActed) {
@@ -6694,13 +6693,13 @@ public final class RouteExecutor {
                             + "again", pos.toShortString(), client.level.getBlockState(pos).getBlock().getName().getString(),
                     execTicks - breakerSentAt.get(pos), wait);
             sendBreak(client, player, pos);
-            com.killer560.hub.compat.McCompat.swingAttack(player);
+            swingAfterDig(player);
             breakerSentAt.put(pos, execTicks);
             breakerRedigs++;
             sent++;
         }
         if (burst && sent > 0) {
-            com.killer560.hub.compat.McCompat.swingAttack(player);
+            swingAfterDig(player);
         } else if (burstTurn != null) {
             turnBodyToward(player, Vec3.atCenterOf(burstTurn));
             return true;
@@ -6956,7 +6955,6 @@ public final class RouteExecutor {
         }
         select(client, player, slot);
         int sentNow = 0;
-        boolean lingerQueued = false;
         boolean burst = AutoRoutesConfig.getInstance().breakBurst();
         BlockPos lingerTurn = null;
         for (BlockPos pos : inReach) {
@@ -6990,36 +6988,19 @@ public final class RouteExecutor {
                 turnBodyToward(player, Vec3.atCenterOf(pos));
                 return;
             }
-            boolean atMove = false;
             if (com.killer560.hub.dungeonbreaker.ObsidianDig.isObsidian(client.level.getBlockState(pos))) {
                 // Obsidian is dug alone and held until the server breaks it - never re-STARTed on a timer, which
                 // restarts the server's dig.
                 Direction face = com.killer560.hub.util.BlockHits.surfaceOrCentre(client.level, pos, eye).getDirection();
                 LOGGER.info("[AutoRoutes] Breaker linger: obsidian dig starts at {} face {} ({} tick(s) after the node)",
                         pos.toShortString(), face, lingerTicks);
-                if (atMove) {
-                    lingerQueued = true;
-                    com.killer560.hub.util.BeforeMove.queue(() -> {
-                        OBSIDIAN.start(client, player, pos, face, obsidianAim(player));
-                        com.killer560.hub.compat.McCompat.swingAttack(player);
-                    });
-                } else {
-                    OBSIDIAN.start(client, player, pos, face, obsidianAim(player));
-                }
+                OBSIDIAN.start(client, player, pos, face, obsidianAim(player));
                 lingerSentAt.put(pos, lingerTicks);
                 lingerBroken++;
                 sentNow++;
                 break;
             }
-            if (atMove) {
-                lingerQueued = true;
-                com.killer560.hub.util.BeforeMove.queue(() -> {
-                    sendBreak(client, player, pos);
-                    com.killer560.hub.compat.McCompat.swingAttack(player);
-                });
-            } else {
-                sendBreak(client, player, pos);
-            }
+            sendBreak(client, player, pos);
             lingerSentAt.put(pos, lingerTicks);
             lingerBroken++;
             sentNow++;
@@ -7036,9 +7017,7 @@ public final class RouteExecutor {
             turnBodyToward(player, Vec3.atCenterOf(lingerTurn));
             return;
         }
-        if (!lingerQueued) {
-            com.killer560.hub.compat.McCompat.swingAttack(player);
-        }
+        swingAfterDig(player);
         LOGGER.info("[AutoRoutes] Breaker linger: {} block(s) broken {} tick(s) after the node, eye y {}", sentNow,
                 lingerTicks, String.format(java.util.Locale.US, "%.2f", eye.y));
     }
@@ -7055,7 +7034,6 @@ public final class RouteExecutor {
         int sentNow = 0;
         boolean turned = false;
         BlockPos pendingTurn = null;
-        boolean atMove = false;
         List<BlockPos> burst = new ArrayList<>();
         java.util.Iterator<BlockPos> it = breakerQueue.iterator();
         while (it.hasNext()) {
@@ -7105,17 +7083,10 @@ public final class RouteExecutor {
             breakerSentAt.put(pos.immutable(), execTicks);
         }
         if (sentNow > 0) {
-            Runnable send = () -> {
-                for (BlockPos p : burst) {
-                    sendBreak(client, player, p);
-                }
-                com.killer560.hub.compat.McCompat.swingAttack(player);
-            };
-            if (atMove) {
-                com.killer560.hub.util.BeforeMove.queue(send);
-            } else {
-                send.run();
+            for (BlockPos p : burst) {
+                sendBreak(client, player, p);
             }
+            swingAfterDig(player);
             LOGGER.info("[AutoRoutes] Breaker: {} block(s) on one tick (burst multi break)", sentNow);
         }
         if (pendingTurn != null && !breakerQueue.isEmpty() && breakerChargesLeft > 0) {
@@ -7185,6 +7156,31 @@ public final class RouteExecutor {
         LOGGER.info("[AutoRoutes] Breaker dig sent: START_DESTROY_BLOCK {} ({}) face {} at tick {}, {} charge(s) left",
                 pos.toShortString(), client.level.getBlockState(pos).getBlock().getName().getString(), face, execTicks,
                 breakerChargesLeft);
+        // At the head of this tick's movement packet (util/BeforeMove), never at START_CLIENT_TICK: GrimAC's experimental
+        // PacketOrderI flags a use_item or a block click that follows, in one server tick, a START on a block vanilla
+        // would not break at once (a STOP or an ABORT makes it worse; only the movement packet clears it), and his right
+        // click goes in handleKeybinds, after START_CLIENT_TICK (newtrap-sametick-fix-1127). Sent behind it, the dig keeps
+        // its server tick and nothing of his follows it, as no vanilla dig is followed by a use.
+        BlockPos at = pos.immutable();
+        int held = player.getInventory().getSelectedSlot();
+        com.killer560.hub.util.DigWindow.reserve(at);
+        com.killer560.hub.util.BeforeMove.atMove(() -> startDig(client, player, at, face, held));
+    }
+
+    /** The swing that goes with {@link #sendBreak}'s digs, behind them at the movement packet's head. */
+    private static void swingAfterDig(LocalPlayer player) {
+        com.killer560.hub.util.BeforeMove.atMove(() -> com.killer560.hub.compat.McCompat.swingAttack(player));
+    }
+
+    /** {@link #sendBreak}'s packet. Not sent when his hotbar key moved off the breaker since (his use in that tick
+     *  carried his own slot to the server; selecting back after it is GrimAC PacketOrderE): the block is dug again. */
+    private static void startDig(Minecraft client, LocalPlayer player, BlockPos pos, Direction face, int held) {
+        if (player.getInventory().getSelectedSlot() != held || client.player != player) {
+            lastDugAt.remove(pos);
+            LOGGER.info("[AutoRoutes] Breaker dig at {} not sent: his hotbar moved off the breaker this tick",
+                    pos.toShortString());
+            return;
+        }
         if (client.gameMode instanceof MultiPlayerGameModeInvoker invoker) {
             invoker.killer560smod$invokeStartPrediction(client.level, sequence -> {
                 breakerSentSeq.put(pos.immutable(), sequence);

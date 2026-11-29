@@ -96,14 +96,33 @@ public final class BeforeMove {
         if (!Minecraft.getInstance().isSameThread()) return;
         List<Runnable> now = new ArrayList<>(QUEUE);
         QUEUE.clear();
-        for (Runnable r : now) {
-            try {
-                r.run();
-            } catch (RuntimeException e) {
-                ModLog.get("killer560smod-autoroutes").error("[BeforeMove] a queued send threw", e);
+        flushing = true;
+        try {
+            for (Runnable r : now) {
+                try {
+                    r.run();
+                } catch (RuntimeException e) {
+                    ModLog.get("killer560smod-autoroutes").error("[BeforeMove] a queued send threw", e);
+                }
             }
+        } finally {
+            flushing = false;
         }
         DigWindow.clearPending(); // a queued dig that was refused never went
+    }
+
+    private static boolean flushing;
+
+    /** True while the queue is being sent: a send made now is already at the movement packet's head. */
+    public static boolean flushing() { return flushing; }
+
+    /** {@code send} now when the queue is being sent, else queued for the head of this tick's {@code sendPosition}. */
+    public static void atMove(Runnable send) {
+        if (flushing) {
+            send.run();
+        } else {
+            QUEUE.add(send);
+        }
     }
 
     /** Sends that went at a movement packet's head / late at the next tick's start (only go up) - read by the testkit. */
