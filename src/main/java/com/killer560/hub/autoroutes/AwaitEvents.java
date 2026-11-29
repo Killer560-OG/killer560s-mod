@@ -281,8 +281,13 @@ public final class AwaitEvents {
             // that has just begun: a body still falling after the run memory was cleared died in the run before.
             if (com.killer560.hub.secrets.DungeonState.isInDungeon()) {
                 for (Entity e : client.level.entitiesForRendering()) {
-                    if (e instanceof Bat dying && dying.isDeadOrDying() && dying.deathTime <= 2 && isSecretBat(dying)) {
-                        RouteRunMemory.batDied(dying.getId(), dying.position());
+                    if (e instanceof Bat dying && dying.isDeadOrDying() && dying.deathTime <= 2 && isSecretBat(dying)
+                            && RouteRunMemory.batDied(dying.getId(), dying.position())
+                            && !RouteRunMemory.has("bat " + dying.getId())) {
+                        // Also a secret no await can get any more (ar-confirm-1129, his Water 2026-11-29: Auto Clear's
+                        // Implosion killed the bat, then the route's "await 2" stood at 1/2 for 51 ticks, both visits).
+                        RouteRunMemory.gotSecret("bat " + dying.getId(), dying.position(),
+                                "secret bat killed at " + dying.blockPosition().toShortString() + " before the route");
                     }
                 }
             }

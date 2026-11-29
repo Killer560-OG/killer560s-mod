@@ -5145,6 +5145,16 @@ public final class RouteExecutor {
         return AwaitEvents.secrets() + awaitRemembered.size() < Math.max(1, node.awaitAmount);
     }
 
+    /**
+     * ar-confirm-1129: a node of the running route (obvious mode) stands on a secret await Secret Aura may click for now.
+     * The aura's first click on a block then skips its in-range Click Cooldown, a fixed wait nothing answers: in his 16
+     * runs of 2026-11-29, 330 of 436 await clicks went 3-4 ticks after the landing, 2 of them that wait. The cooldown
+     * between two clicks, the body turn and the warp's click gap stay. Legit mode keeps the wait.
+     */
+    public static boolean awaitsSecretClick() {
+        return running && !AutoRoutesConfig.getInstance().isLegitMode() && secretAuraMayClick();
+    }
+
     /** The etherwarp item's slot while a Dungeon Breaker use pairs the stored block click for one tick, else -1. */
     private static int warpSpentFromSlot = -1;
 

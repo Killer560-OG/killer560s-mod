@@ -354,6 +354,8 @@ public final class SecretAuraFeature {
         double bestDist = Double.MAX_VALUE;
         Set<Long> seenNow = SEEN_NOW;
         seenNow.clear();
+        // A route node standing on its await for this very click (ar-confirm-1129): no in-range wait before the first click.
+        boolean routeWaits = com.killer560.hub.autoroutes.RouteExecutor.awaitsSecretClick();
         // Ask each chunk section under the cube whether it can hold anything classify() answers for, the way Secret
         // Waypoints' lever scan does: a section that cannot is skipped block by block, in the same order as before, so
         // the pick (and its tie-break) is unchanged while ~1,300 block reads a tick become a few palette checks.
@@ -401,7 +403,7 @@ public final class SecretAuraFeature {
             }
             seenNow.add(key);
             long first = firstSeenMs.computeIfAbsent(key, k -> now);
-            if (now - first < cfg.getAuraCooldownMs()) {
+            if (!routeWaits && now - first < cfg.getAuraCooldownMs()) {
                 logCand(key, "inRangeWaitingClickDelay", kind, pos, distSq, "inRangeMs=" + (now - first)
                         + " needMs=" + cfg.getAuraCooldownMs());
                 continue;
