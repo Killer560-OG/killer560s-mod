@@ -73,12 +73,11 @@ final class Autopilot {
     }
 
     // ---- learned over every run of this session (estimates are logged beside what really happened, for calibrating on Hypixel) ----
-    /** Seconds an Auto Clear of one room takes, travel excluded. Starting guess; then a running average kept across runs
+    /** Seconds an Auto Clear of one room takes, travel excluded. Starting figure; then a running average kept across runs
      * (acplan-1121: a reset every run priced the first Quiz gap at the guess). */
-    private static final double CLEAR_SECONDS_START = 5.0;
-    /** Seconds a route takes per node, travel excluded. */
-    private static final double ROUTE_SECONDS_PER_NODE_START = 0.45;
-    private static final double LEARN = 0.4;
+    private static final double CLEAR_SECONDS_START = AutopilotEstimates.CLEAR_SECONDS_START;
+    /** Seconds a route takes per node, travel and its fixed second excluded ({@link AutopilotEstimates#learnRoute}). */
+    private static final double ROUTE_SECONDS_PER_NODE_START = AutopilotEstimates.ROUTE_SECONDS_PER_NODE_START;
     /** A clear's time follows its mob count (1 s for a room with none left, 6-7 s for ten starred mobs; ap-clearest-1122), so the
      * clear estimate is a running mean: weight 1/(n+2) while few clears are known, never under this (a rate of 0.4 only remembered
      * the last two or three rooms and swung the estimate between 1.5 s and 6.9 s). */
@@ -831,12 +830,13 @@ final class Autopilot {
         boolean failed = currentFailed;
         currentFailed = false;
         double took = (System.currentTimeMillis() - currentStartMs) / 1000.0;
-        double work = Math.max(0.5, took - currentTravel);
+        double work = Math.max(AutopilotEstimates.WORK_FLOOR, took - currentTravel);
         // A failed trip is not a done action (ap-tripfail-done-1122: "done PUZZLE Three Weirdos" was logged for a trip that
         // never got there; the puzzle was solved 20 s later).
         LOGGER.info(String.format(Locale.US, "[Autopilot] %s %s %s %s %.1f s (estimated %.1f s, travel ~%.1f s)%s",
                 failed ? "trip failed:" : "done", current.kind(), current.room(), failed ? "after" : "in", took,
-                current.seconds(), currentTravel, failed ? " - not done, not learned from" : ""));
+                current.seconds(), currentTravel, failed ? " - not done, not learned from"
+                        : String.format(Locale.US, " | estimate x%.2f of real", current.seconds() / Math.max(0.1, took))));
         if (failed) {
             current = null;
             return;
@@ -847,7 +847,11 @@ final class Autopilot {
             clearEndedMs = clearHoldsKey ? System.currentTimeMillis() : 0;
             finishHoldUntilMs = clearMayDropKey ? System.currentTimeMillis() + FINISH_KEY_WAIT_MS : 0;
         } else if (current.kind() == AutopilotPlanner.Kind.SECRET && currentNodes > 0) {
-            routeSecondsPerNode = routeSecondsPerNode * (1 - LEARN) + (work / currentNodes) * LEARN;
+            routeSecondsPerNode = AutopilotEstimates.learnRoute(work, currentNodes);
+        }
+        // A route's own factor only from a whole run of it (no node count: a trap route, or one left early).
+        if (current.kind() != AutopilotPlanner.Kind.SECRET || currentNodes > 0) {
+            AutopilotEstimates.learn(AutopilotEstimates.key(current), took, current.seconds(), currentTravel);
         }
         current = null;
     }
@@ -887,6 +891,7 @@ final class Autopilot {
                                                                AutopilotScore.State s, boolean party) {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
         List<AutopilotPlanner.Candidate> out = new ArrayList<>();
+        Map<String, Double> travelAll = new java.util.HashMap<>();
         travelByKey.clear();
         goBackNodes.clear();
         trapModes.clear();
@@ -922,6 +927,7 @@ final class Autopilot {
             boolean mate = teammateInside(r);
             int rushIndex = rush == null ? -1 : rush.indexOf(r.room());
             String key = keyOf(r);
+            travelAll.put(key, travel);
             if (into == out) {
                 travelByKey.put(key, travel);
             }
@@ -984,7 +990,7 @@ final class Autopilot {
                 // Ice Fill held for the Quiz is still listed and timed, as later work.
                 (into == out && "Ice Fill".equals(r.name()) && iceFillWaitsForQuiz(rooms, true) ? later : into)
                         .add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.PUZZLE, key, AutopilotScore.puzzleValue(s),
-                                travel + puzzleSeconds(r.name()), mate, -1));
+                                travel + AutopilotEstimates.puzzleSeconds(r.name()), mate, -1));
             }
         }
         // Keys on the ground (killer560, 2026-10-06: "add in key logic"). Keys are the team's, so any key picked up opens
@@ -1009,6 +1015,10 @@ final class Autopilot {
             out.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.KEY, key,
                     AutopilotScore.roomValue(s) * (none ? 2.0 : 0.5), secs, false, -1));
         }
+        // Every estimate's work corrected by what his own finished actions of that room and kind took (ac-estimate-1129):
+        // here, so the pick, the tour, the plan's time and the "done" line all read the same number.
+        out.replaceAll(c -> AutopilotEstimates.corrected(c, travelAll.getOrDefault(c.room(), 0.0)));
+        later.replaceAll(c -> AutopilotEstimates.corrected(c, travelAll.getOrDefault(c.room(), 0.0)));
         // A trip that found no warp chain out of the block he stands on is left out while anything else is still worth
         // trying from it (AutoSecretFeature.tripFailed): his 11-22 F7 gave up Hall after three tries from one block.
         if (out.stream().anyMatch(c -> !AutoSecretFeature.noPathFromHere(c.room()))) {
@@ -1242,7 +1252,7 @@ final class Autopilot {
                 }
                 continue;
             }
-            double save = (clearEstimate(r) - INSTA_FLIP_SECONDS) * INSTA_ODDS;
+            double save = (c.seconds() - travelByKey.getOrDefault(c.room(), 0.0) - INSTA_FLIP_SECONDS) * INSTA_ODDS;
             if (save > 0) {
                 out.put(c.room(), save);
             }
@@ -1375,7 +1385,8 @@ final class Autopilot {
 
     private static boolean quizWaitSaid;
 
-    /** Estimated seconds for each Auto Puzzles auto, standing in the room (unmeasured guesses - logged beside the real time). */
+    /** The longest each Auto Puzzles auto is given credit for, standing in the room: only the base of
+     *  {@link #puzzleTimeoutSeconds} now; the estimate is {@link AutopilotEstimates#puzzleSeconds}. */
     static double puzzleSeconds(String name) {
         return switch (name.toLowerCase(Locale.ROOT)) {
             case "ice fill" -> 12;

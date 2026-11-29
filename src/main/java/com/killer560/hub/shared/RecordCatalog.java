@@ -346,6 +346,11 @@ public final class RecordCatalog {
         }
     });
 
+    /** Dungeons Autopilot estimate corrections (ac-estimate-1129): per "KIND:room" {"s": the last real / estimated work
+     *  ratios, "n": actions counted}. */
+    public static final Kind AUTOPILOT_COSTS = new Kind("killer560smod-autopilot-costs.json", null, "autopilot-costs.json",
+            Scope.GLOBAL, ROOM_COSTS.policy());
+
     /** Death Patterns (deathpatterns-1124): the player's own dungeon runs ({@code runs}: startedAtMs, floor) and deaths
      *  ({@code deaths}: at, run, floor, where, cause, cls, sec), newest first and bounded. */
     public static final Kind DEATH_PATTERNS = new Kind("killer560smod-death-patterns.json", null, "death-patterns.json",
@@ -376,7 +381,7 @@ public final class RecordCatalog {
 
     public static final List<Kind> ALL = List.of(CROESUS_LOG, CROESUS_RUNS, RNG_ITEM_LOG, EXPERIMENTS, BAZAAR_FLIP,
             NPC_SOLD, RUN_HISTORY, BEST_FRIENDS, EGG_TRACKER, LUCK, CARRY, SIM_MOB_LOOKS, CARNIVAL, ACCOUNT_ACTIVITY, GUILD_LIST, BOARD_BESTS,
-            SIM_DEVICE_PRACTICE, ROOM_COSTS, DEATH_PATTERNS, SIM_ROOM_DRILLS, INVISIBUG_SPOTS);
+            SIM_DEVICE_PRACTICE, ROOM_COSTS, AUTOPILOT_COSTS, DEATH_PATTERNS, SIM_ROOM_DRILLS, INVISIBUG_SPOTS);
 
     /** Sorts the array {@code key} of {@code root} by a field (numbers, or ISO timestamps as strings); returns it. */
     static JsonArray sortBy(JsonObject root, String key, String field, boolean descending) {

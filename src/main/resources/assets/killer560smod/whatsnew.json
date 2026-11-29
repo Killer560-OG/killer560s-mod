@@ -13,7 +13,8 @@
      "Dungeon Map: a room the map already draws whole before its last tiles are scanned (at the start of a run) now has its name centered on the whole room right away, instead of on the scanned part until the scan catches up. The leap menu map fills such rooms in too.",
      "Dungeon Map: a room is no longer named twice before a run starts. A party member's report of a room the map already draws no longer adds a second, dimmed tile with its own small name.",
      "Auto Clear no longer hops toward a mob across a drop it would have to fall down first: the fall between two hops is now counted, so the etherwarp is taken when it is faster.",
-     "Pressing Escape while a keybind is waiting for a key now sets that keybind to none (shown as Not Set) instead of leaving it as it was, in every menu key row, and the menu stays open."
+     "Pressing Escape while a keybind is waiting for a key now sets that keybind to none (shown as Not Set) instead of leaving it as it was, in every menu key row, and the menu stays open.",
+     "Dungeons Autopilot: the estimated times now track what your own actions really take. Clears, routes and each puzzle start from measured times instead of old guesses (they ran about 1.8x too long, Boulder almost 5x), a route's time per node is no longer thrown off by one slow short route, and every room and puzzle learns its own correction from your finished actions, kept across sessions. The planner picks rooms with the same corrected times it shows."
     ]
    }
   ]
