@@ -459,6 +459,11 @@ public final class AutoBeams {
         return b.asLong() + String.format(java.util.Locale.ROOT, "|%.1f|%.1f", yaw, pitch);
     }
 
+    /** Whether {@code plain} (stripped, trimmed) is Hypixel's refusal of a teleport, whole line: Auto Clear's hops read it too. */
+    public static boolean isBlocksInTheWay(String plain) {
+        return BLOCKS_IN_THE_WAY.matcher(plain).matches();
+    }
+
     /** Hypixel's refusal of an Instant Transmission (or etherwarp) of ours, anchored so no player's chat line matches. */
     private static void onChat(net.minecraft.network.chat.Component message) {
         try {
@@ -466,7 +471,7 @@ public final class AutoBeams {
                 return;
             }
             String plain = com.killer560.hub.util.ChatObserver.strip(message).trim();
-            if (!BLOCKS_IN_THE_WAY.matcher(plain).matches()) {
+            if (!isBlocksInTheWay(plain)) {
                 return;
             }
             Minecraft client = Minecraft.getInstance();

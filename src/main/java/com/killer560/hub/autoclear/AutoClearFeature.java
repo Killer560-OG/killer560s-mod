@@ -410,6 +410,34 @@ public final class AutoClearFeature {
         // Escape, the chat key and the Emergency Cancel Key stop it too (killer560, 2026-11-01); a click no longer does.
         com.killer560.hub.macrostop.MacroStop.register("Auto Clear", com.killer560.hub.macrostop.MacroStop.Kind.MOVEMENT, () -> running, why -> stop("you pressed " + why));
         // Started and stopped by Dungeons Autopilot (its one switch and keybind, apmenu-1121).
+        com.killer560.hub.util.ChatObserver.subscribe(AutoClearFeature::onChat);
+    }
+
+    /**
+     * Hypixel refused the Hyperion hop in flight ("There are blocks in the way!", Auto Beams' matcher): the Implosion went
+     * off, the teleport will not come. Only while a hop is held, and from its second tick on when a use went out just
+     * before it, so the answer to the cast before (a tick or two late) does not end a fresh hop.
+     */
+    private static void onChat(net.minecraft.network.chat.Component message) {
+        if (!running || phase != Phase.HOP || hopTicks < hopRefusalFrom || hopRefused) {
+            return;
+        }
+        if (com.killer560.hub.autopuzzles.AutoBeams.isBlocksInTheWay(com.killer560.hub.util.ChatObserver.strip(message).trim())) {
+            hopRefused = true;
+        }
+    }
+
+    /** A hop's refusal is its own from this tick of the hop on (the use, then a server round trip). */
+    static final int HOP_REFUSAL_MIN_TICKS = 2;
+    /** A use sent this many ticks before a hop can still be answered during it. */
+    static final int HOP_STALE_ANSWER_TICKS = 6;
+    private static boolean hopRefused = false;
+    private static int hopRefusalFrom = 0;
+    /** Hops the server refused and Auto Clear ended on that line. For the testkit. */
+    private static int hopsRefused = 0;
+
+    public static int hopsRefused() {
+        return hopsRefused;
     }
 
     // =========================================================================================== public API (Auto Secret)
@@ -800,8 +828,21 @@ public final class AutoClearFeature {
                 RoomClock.tripEnded(ClearExecutor.lastPathFailed());
             }
         }
-        RoomClock.tick(clockBucket(), moving);
+        String bucket = clockBucket();
+        RoomClock.tick(bucket, moving);
+        // A hold reason in the log whenever it idles with an action chosen (rlf1127-hopblock: 17 ticks had none).
+        if (phase == Phase.IDLE && bucket.equals(idleBucket)) {
+            if (++idleTicks == 3 || idleTicks % 20 == 0) {
+                LOGGER.info("[AutoClear] hold: idle {} tick(s) on '{}' - {}", idleTicks, action, bucket);
+            }
+        } else {
+            idleBucket = phase == Phase.IDLE ? bucket : null;
+            idleTicks = phase == Phase.IDLE ? 1 : 0;
+        }
     }
+
+    private static String idleBucket = null;
+    private static int idleTicks = 0;
 
     private static String clockBucket() {
         switch (phase) {
@@ -872,8 +913,20 @@ public final class AutoClearFeature {
             if (++hopTicks == 1) {
                 hopLag = com.killer560.hub.util.ServerLag.mark();
             }
+            Entity hopTarget = targetId < 0 || client.level == null ? null : client.level.getEntity(targetId);
+            boolean targetDead = targetId >= 0 && (hopTarget == null || !hopTarget.isAlive());
             if (hopLanded) {
                 releaseUse(client);
+                phase = Phase.IDLE;
+                planKey = Long.MIN_VALUE;
+            } else if (hopRefused) {
+                // rlf1127-hopblock (his 11-27 log, Double Diamond 23:19:34): the server said "There are blocks in the way!"
+                // four times and the target died to the first Implosion, yet the use stayed held to HOP_TIMEOUT_TICKS.
+                releaseUse(client);
+                hopsRefused++;
+                hopsOffFor = targetDead ? hopsOffFor : targetId;
+                LOGGER.info("[AutoClear] the Hyperion hop toward {} ended after {} tick(s): the server refused it (blocks in "
+                        + "the way){}", targetName, hopTicks, targetDead ? ", its target is dead" : " - etherwarping to it instead");
                 phase = Phase.IDLE;
                 planKey = Long.MIN_VALUE;
             } else if (hopTicks > HOP_TIMEOUT_TICKS + com.killer560.hub.util.ServerLag.ticksSince(hopLag)) {
@@ -6063,13 +6116,17 @@ public final class AutoClearFeature {
 
     /** Starts one Hyperion cast along {@code hop}, held until its landing is seen (Phase.HOP). */
     private static void castHop(Minecraft client, LocalPlayer player, Vec3 feet, WeaponReach.Aim hop, boolean across) {
+        long pressBefore = lastPressTick;
         if (aimAndHold(client, player, AutoClearConfig.Weapon.HYPERION.itemId(), "Hyperion", hop, Phase.HOP)) {
+            // a use sent just before this cast may still be answered: its refusal is not this hop's
+            hopRefusalFrom = ClearExecutor.clientTick() - pressBefore <= HOP_STALE_ANSWER_TICKS ? HOP_REFUSAL_MIN_TICKS : 0;
             linkTicks = 0;
             linkFall = hop.expectFeet() == null ? 0 : Math.min(20, WeaponReach.fallTicks(client.level, player, hop.expectFeet()));
             hopTicks = 0;
             hopStart = feet;
             hopLook = TeleportUtils.getLook(hop.yaw(), hop.pitch());
             hopLanded = false;
+            hopRefused = false;
             if (across) {
                 acrossCasts++;
             } else {

@@ -31,7 +31,8 @@
      "Craft Cost: the N-craft amounts now stay on the panel without hovering Supercraft, clicking an ingredient copies the amount you need, and clicking the Instant Buy row opens the Bazaar page of the item the recipe makes and copies the amount it makes to the clipboard.",
      "Auto Clear and the Dungeons Autopilot no longer stand still for a second and a half when a trip's first etherwarp would strike a block right beside you (such as a chest you stand in) and land on it: the trip is planned again from where you stand before anything is sent.",
      "Auto Clear no longer looks around for 2 seconds when a starred mob it saw is still there but its star tag went away at range: it goes to that mob at once. Empty mob spawn spots in plain view range are no longer gone to, and no longer keep it in a room after its last mob died.",
-     "Ender Nodes (new, in Misc, off by default): in The End, finds Ender Nodes by their purple particles and outlines them with Highlight Boxes. The cheat build adds Through Walls, Tracer Lines to the nearest nodes and a Path Line that draws a walkable way to the nearest one. Every part has its own switch, and Debug Messages helps report nodes it misses."
+     "Ender Nodes (new, in Misc, off by default): in The End, finds Ender Nodes by their purple particles and outlines them with Highlight Boxes. The cheat build adds Through Walls, Tracer Lines to the nearest nodes and a Path Line that draws a walkable way to the nearest one. Every part has its own switch, and Debug Messages helps report nodes it misses.",
+     "Auto Clear no longer keeps holding a Wither Impact hop the server refused with \"There are blocks in the way!\": the hop ends that tick and the mob is reached by etherwarp instead."
     ]
    }
   ]

@@ -474,6 +474,13 @@ public final class SimAbilities {
     private static volatile double dashShortBlocks;
     private static volatile int dropAirWarps;
 
+    /** Testkit knob: the next {@code n} Wither Impact dashes are refused (the blast still goes off where he stands). */
+    private static volatile int refuseWitherDashes;
+
+    public static void setTestRefuseWitherDashes(int n) {
+        refuseWitherDashes = n;
+    }
+
     public static void setTestDashShort(double blocks, int airWarpsToDrop) {
         dashShortBlocks = blocks;
         dropAirWarps = airWarpsToDrop;
@@ -526,7 +533,11 @@ public final class SimAbilities {
         // opens (Auto Routes' Kill Mimic does exactly that). Before 2026-10-05 the sim skipped the blast whenever
         // nothing along the look fitted, so a downward hype did nothing at all.
         // killer560 (2026-11-09): in the boss fight the Hyperion does not teleport, it still blasts where he stands.
-        if (!com.killer560.hub.bosssim.BossFight.running()) dash(sp, WITHER_IMPACT_RANGE);
+        // A dash that goes nowhere says so, as Hypixel does (his 11-27 run: four such lines on one held hop).
+        if (!com.killer560.hub.bosssim.BossFight.running() && (refuseWitherDashes > 0 && refuseWitherDashes-- > 0
+                || !dash(sp, WITHER_IMPACT_RANGE))) {
+            sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("There are blocks in the way!"));
+        }
         witherBlast(sp);
         return true;
     }
