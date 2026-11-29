@@ -9,7 +9,8 @@
     "items": [
      "Ender Nodes: Highlight Boxes now has a Box Style (Outline, Fill or Fill + Outline) with a Fill Opacity slider, and the tracer lines and the path line each got their own color. Every color follows the Box Color and the menu theme until you pick one; right click a color to go back to Auto.",
      "Auto Ice Fill under the Dungeons Autopilot: the first hop no longer waits about 5 ticks after arriving, the reward chests are started on the tick the fill is done, and the Autopilot moves on without waiting for the map to show the puzzle as done.",
-     "Dungeon sim: live mobs are no longer placed in a walled-in part of a room that nothing can reach (the shaft behind Supertall's first lever), which made Auto Clear give the room up with a mob still alive."
+     "Dungeon sim: live mobs are no longer placed in a walled-in part of a room that nothing can reach (the shaft behind Supertall's first lever), which made Auto Clear give the room up with a mob still alive.",
+     "Dungeon Map: a room the map already draws whole before its last tiles are scanned (at the start of a run) now has its name centered on the whole room right away, instead of on the scanned part until the scan catches up. The leap menu map fills such rooms in too."
     ]
    }
   ]

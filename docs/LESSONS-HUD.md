@@ -104,6 +104,14 @@ rendering); the mod menu is [LESSONS-MENU.md](LESSONS-MENU.md).
   "dont show those question mark rooms", "just have it as the same color as the rest of pipes") inferred rooms and doors take
   the room's/door's own color, the full-floor "?" rule is gone, and Predictive Rooms leaves its unsure tiles blank (testkit
   1105-logic-mapq-*). Hypixel's own unopened "?" rooms and the Special Room Guess strips stay.
+- **A name goes by everything that paints its room, not by the room group alone** (map-names-1128). Before a run starts
+  the world scan fills the floor in over about ten seconds; `MapInference` paints a room's missing tiles from its database
+  shape at once, but `MapPainter.drawnLabelBox` centered the name on `group.tiles`, so Skull (one tile of two), Deathmite
+  (two of three) and Atlas (top row of its square) were named off-center on rooms already drawn whole (his 11-28 8:18:32 PM
+  shot; map-names-prestart-1126 read the same thing as "the scan is slow" and rebuilt shape completion beside the existing
+  one). The label box now adds the tiles `MapInference.current()` gives the group, and the leap menu map draws the
+  inference too. To read such a screenshot, match it against the log's `[MapInference]` line of that second as well as
+  `Map cells:` (testkit 1128-logic-map-names-inferred replays that floor).
 - A marker outline drawn as one-unit side strips per row is not an outline: the back edge had none and the tip rows were
   all edge, so only 69% of the old map arrow's edge was dark and the green arrow vanished on the green Entrance (testkit 395).
   Draw a solid outline shape one unit bigger UNDER the fill (`MapPainter.outlinedTriangle`): 100%, 15.3:1.

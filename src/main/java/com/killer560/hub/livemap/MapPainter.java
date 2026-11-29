@@ -1544,17 +1544,43 @@ public final class MapPainter {
         return set.stream().mapToInt(Integer::intValue).toArray();
     }
 
-    /** {@link #labelBox} over the room's tiles the map actually paints (all of them when it paints none), so the text
-     *  never lands on a tile of the room that is not drawn. */
+    /**
+     * {@link #labelBox} over the room's tiles the map actually paints (all of them when it paints none), so the text
+     * never lands on a tile of the room that is not drawn. That includes the tiles {@link MapInference} paints as this
+     * room: the world scan fills a floor in over about ten seconds, the inference draws a room's missing tiles from its
+     * database shape at once, and the name sat on the scanned part of a room that was already drawn whole (killer560,
+     * 2026-11-28 8:18:32 PM, before the start: Skull on one tile of two, Deathmite on two of three, Atlas on the top
+     * row of its square).
+     */
     private static float[] drawnLabelBox(LiveMapFeature.RoomGroup group) {
         int n = 0;
-        int[] shown = new int[group.tiles.length];
+        int[] shown = new int[group.tiles.length + 3]; // a shape is at most four tiles, one of them seen
         for (int t : group.tiles) {
             if (cellRevealed(t)) {
                 shown[n++] = t;
             }
         }
+        int[] inferred = MapInference.current().cell();
+        int gid = group.tiles.length == 0 || inferred.length == 0 || !isRevealed(group) ? -1
+                : LiveMapFeature.groupIdAt(group.tiles[0]);
+        int g = LiveMapFeature.GRID;
+        for (int t = 0; gid >= 0 && t < inferred.length && n < shown.length; t += 2) {
+            if (inferred[t] == gid && (t / g) % 2 == 0) {
+                shown[n++] = t;
+            }
+        }
         return labelBox(n == 0 ? group.tiles : java.util.Arrays.copyOf(shown, n));
+    }
+
+    /** Test hook (testkit 1128-logic-map-names-inferred): where the live map writes the name of the room called
+     *  {@code name} ({@link #labelBox} format), or null when no room group has that name. */
+    public static float[] testGroupLabelBox(String name) {
+        for (LiveMapFeature.RoomGroup g : LiveMapFeature.groupsView()) {
+            if (g.entry != null && name.equals(g.entry.name)) {
+                return drawnLabelBox(g);
+            }
+        }
+        return null;
     }
 
     /**
