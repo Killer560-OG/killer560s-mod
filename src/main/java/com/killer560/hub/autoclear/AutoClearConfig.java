@@ -35,10 +35,13 @@ public final class AutoClearConfig {
 
     /** What attacks the starred mobs - the Auto Routes crypt node's Crypt Weapon pattern. */
     public enum Weapon {
-        HYPERION, SPIRIT_SCEPTRE;
+        HYPERION, SPIRIT_SCEPTRE,
+        /** Whichever of the two is better for each mob, from what is in the hotbar ({@link WeaponChoice}; killer560,
+         *  2026-11-29). The kill paths never see this value: {@code AutoClearFeature.weaponNow} is one of the other two. */
+        BOTH;
 
         public String label() {
-            return this == HYPERION ? "Hyperion" : "Spirit Sceptre";
+            return this == HYPERION ? "Hyperion" : this == BOTH ? "Both" : "Spirit Sceptre";
         }
 
         /** Skyblock id for {@code ItemIdentity.findHotbarSlot}; any wither blade matches HYPERION (its family). */

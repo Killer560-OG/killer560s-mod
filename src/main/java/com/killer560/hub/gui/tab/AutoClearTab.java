@@ -99,9 +99,9 @@ public class AutoClearTab extends BaseTab {
         y[0] += ROW;
 
         header(w, contentX, y, contentWidth, "Clearing");
-        // One-Tap Warp is about Spirit Sceptre bats: shown only with that weapon (its value is kept meanwhile; with the
-        // Hyperion no bat flies, so it does nothing). The weapon cycler rebuilds the tab so the row comes and goes.
-        boolean sceptre = clear.getWeapon() == AutoClearConfig.Weapon.SPIRIT_SCEPTRE;
+        // One-Tap Warp is about Spirit Sceptre bats: shown only with that weapon or Both (its value is kept meanwhile).
+        // The weapon cycler rebuilds the tab so the row comes and goes.
+        boolean sceptre = clear.getWeapon() != AutoClearConfig.Weapon.HYPERION;
         w.add(SettingsButtonWidget.cycleEnum(() -> value("Clear Weapon", clear.getWeapon().label()), clear::getWeapon,
                 clear::setWeapon, () -> {
                     clear.save();

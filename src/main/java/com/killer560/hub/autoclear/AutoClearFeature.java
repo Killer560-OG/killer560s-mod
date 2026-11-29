@@ -139,6 +139,55 @@ public final class AutoClearFeature {
     private static Vec3 hopLook = null;
     private static boolean hopLanded = false;
     private static int hopsOffFor = -1;
+    /** The weapon the room is planned and stood for: the Clear Weapon setting, or with Both the one {@link WeaponChoice#base}
+     *  names from the hotbar. Never BOTH. Set at the start and looked at again every {@link #WEAPON_CHECK_TICKS}. */
+    private static AutoClearConfig.Weapon weaponNow = AutoClearConfig.Weapon.HYPERION;
+    /** Clear Weapon Both with both weapons in the hotbar: a bat or the Hyperion's move per mob ({@link WeaponChoice#batWins}). */
+    private static boolean choosing = false;
+    private static long weaponTick = Long.MIN_VALUE;
+    static final int WEAPON_CHECK_TICKS = 20;
+    /** Bats Both chose over a Hyperion move / Hyperion moves it kept with a bat in reach, ever - for the testkit. */
+    private static int bothBats = 0;
+    private static int bothHyperion = 0;
+
+    public static int bothBats() {
+        return bothBats;
+    }
+
+    public static int bothHyperion() {
+        return bothHyperion;
+    }
+
+    /** For the testkit: the weapon the kill paths run on now, and whether Both is choosing per mob. */
+    public static String weaponNow() {
+        return weaponNow + (choosing ? " choosing" : "");
+    }
+
+    private static void resolveWeapon(LocalPlayer player, boolean now) {
+        AutoClearConfig.Weapon set = AutoClearConfig.getInstance().getWeapon();
+        if (set != AutoClearConfig.Weapon.BOTH) {
+            weaponNow = set;
+            choosing = false;
+            return;
+        }
+        long tick = ClearExecutor.clientTick();
+        if (!now && tick - weaponTick < WEAPON_CHECK_TICKS || useHeld) {
+            return;   // never under a held use: the weapon in hand finishes its mob
+        }
+        weaponTick = tick;
+        boolean hype = hotbarSlot(player, AutoClearConfig.Weapon.HYPERION.itemId()) >= 0;
+        boolean sceptre = sceptreSlot(player) >= 0;
+        AutoClearConfig.Weapon base = WeaponChoice.base(set, hype, sceptre);
+        boolean ch = WeaponChoice.chooses(set, hype, sceptre);
+        if (base != weaponNow || ch != choosing) {
+            LOGGER.info("[AutoClear] Clear Weapon Both: {} ({})", base.label(), ch ? "a bat instead where it is cheaper"
+                    : hype || sceptre ? "the only one of the two in the hotbar" : "neither is in the hotbar");
+            weaponNow = base;
+            choosing = ch;
+            coverKey = null;   // stand blocks are by the weapon's reach
+            planKey = Long.MIN_VALUE;
+        }
+    }
     private static boolean travelStarted = false;
     private static int slotBefore = -1;
     private static final Set<String> skippedRooms = new HashSet<>();
@@ -660,6 +709,11 @@ public final class AutoClearFeature {
             wasDown[i] = keys[i].isDown();
         }
         AutoClearConfig cfg = AutoClearConfig.getInstance();
+        weaponNow = AutoClearConfig.Weapon.HYPERION;
+        choosing = false;
+        if (client.player != null) {
+            resolveWeapon(client.player, true);
+        }
         say(ModChat.good("Started"), ModChat.dim(" - " + what + ", "), ModChat.value(cfg.getWeapon().label()));
         LOGGER.info("[AutoClear] started: {} weapon={} hops={}", what, cfg.getWeapon(), cfg.isHyperionHops());
     }
@@ -961,7 +1015,7 @@ public final class AutoClearFeature {
      */
     private static void aimForLanding(Minecraft client, LocalPlayer player) {
         if (targetId < 0 || keyTrip || quizTrip || roamTrip || doorTarget >= 0
-                || AutoClearConfig.getInstance().getWeapon() != AutoClearConfig.Weapon.HYPERION
+                || weaponNow != AutoClearConfig.Weapon.HYPERION
                 || com.killer560.hub.util.HotbarSelect.swapWouldFlag() || hisUseClicksQueued(client) > 0
                 || !ClearExecutor.landingOnly(player)) {
             // His right click goes out this tick with his own item and look: a turn now flew his click straight down
@@ -1326,15 +1380,16 @@ public final class AutoClearFeature {
         midasCheckOpened(client);
         roomMobs = mobs;
         noteSpawnSpots(client, layout, room, mobs);
-        planRepositions(client, player, mobs, cfg.getWeapon(), layout, room);
-        killStep = cfg.getWeapon() == AutoClearConfig.Weapon.HYPERION ? killStepNow(client, player, cfg) : null;
+        resolveWeapon(player, false);
+        planRepositions(client, player, mobs, weaponNow, layout, room);
+        killStep = weaponNow == AutoClearConfig.Weapon.HYPERION ? killStepNow(client, player, cfg) : null;
         if (killStep == null && phase == Phase.IDLE && waitingForKeptPlan()) {
             return;   // the plan from where the server put him comes in a tick or two (leavePlan)
         }
         Entity target = killStep != null ? killTarget(client, player) : null;
         if (target == null) {
             killStep = null;
-            target = pickTarget(player, mobs, cfg.getWeapon());
+            target = pickTarget(player, mobs, weaponNow);
         }
         if (target.getId() != targetId) {
             targetId = target.getId();
@@ -3363,7 +3418,7 @@ public final class AutoClearFeature {
         // Mobs known to be there before spawn spots that only might hold one; nearest first in each.
         byDistance.sort(java.util.Comparator.<Known>comparingInt(k -> k.lostId() == SPAWN_SPOT ? 1 : 0)
                 .thenComparingDouble(k -> k.pos().distanceToSqr(feet)));
-        AutoClearConfig.Weapon weapon = AutoClearConfig.getInstance().getWeapon();
+        AutoClearConfig.Weapon weapon = weaponNow;
         for (Known k : byDistance) {
             Vec3 p = k.pos();
             AABB box = new AABB(p.x - 0.3, p.y, p.z - 0.3, p.x + 0.3, p.y + 1.95, p.z + 0.3);
@@ -3752,7 +3807,7 @@ public final class AutoClearFeature {
     }
 
     private static void attack(Minecraft client, LocalPlayer player, Entity target, AutoClearConfig cfg) {
-        AutoClearConfig.Weapon weapon = cfg.getWeapon();
+        AutoClearConfig.Weapon weapon = weaponNow;
         Vec3 feet = player.position();
         AABB box = target.getBoundingBox();
         long key = BlockPos.containing(feet).asLong() * 31 + target.blockPosition().asLong() * 17 + target.getId();
@@ -3905,14 +3960,19 @@ public final class AutoClearFeature {
                 : feet.distanceTo(new Vec3(priceSpot.getX() + 0.5, priceSpot.getY() + 1.0, priceSpot.getZ() + 0.5));
         int etherTicks = tripTicks(warps, priceBlocks);
         int hypeTicks = cachedHops > 0 ? 2 + USE_REPEAT_TICKS * (cachedHops - 1) + cachedHopFall : Integer.MAX_VALUE;
-        if (weapon == AutoClearConfig.Weapon.HYPERION && killStand == null && hyperionBatWins(client, player, target, box, etherTicks,
-                canHop ? hypeTicks : Integer.MAX_VALUE)) {
+        // Clear Weapon Both also weighs the bat against a room plan's trip that is for this one mob alone.
+        boolean planForOne = choosing && killStand != null && Long.bitCount(killTargets) == 1;
+        int batEther = planForOne ? tripTicks(warpsTo(feet, killStand), feet.distanceTo(new Vec3(killStand.getX() + 0.5,
+                killStand.getY() + 1.0, killStand.getZ() + 0.5))) : etherTicks;
+        if (weapon == AutoClearConfig.Weapon.HYPERION && (killStand == null || planForOne)
+                && hyperionBatWins(client, player, target, box, batEther, canHop && killStand == null ? hypeTicks : Integer.MAX_VALUE,
+                planForOne ? 1 : coverCountFor(target))) {
             holdingBatFlight = cachedBatTicks;
             if (waitForBatInFlight(client)) {
                 return;
             }
             action = "Guided Bat -> " + targetName + " (~" + cachedBatTicks + " ticks vs etherwarp ~"
-                    + (etherTicks + HYPERION_KILL_TICKS) + (canHop && cachedHops > 0 ? ", hops ~" + hypeTicks : "") + ")";
+                    + (batEther + HYPERION_KILL_TICKS) + (canHop && cachedHops > 0 ? ", hops ~" + hypeTicks : "") + ")";
             com.killer560.hub.autoclear.BatLog.expectTarget(targetId);
             aimAndHold(client, player, AutoClearConfig.Weapon.SPIRIT_SCEPTRE.itemId(),
                     AutoClearConfig.Weapon.SPIRIT_SCEPTRE.label(), cachedBat, Phase.ATTACK);
@@ -3995,13 +4055,13 @@ public final class AutoClearFeature {
             }
         }
         BlockPos planned = killStand != null ? killStand : coverSpotFor(target);
-        BlockPos spot = planned != null ? planned : WeaponReach.standSpot(client.level, player, box, cfg.getWeapon());
+        BlockPos spot = planned != null ? planned : WeaponReach.standSpot(client.level, player, box, weaponNow);
         if (killStand == null && planned != null && BlockPos.containing(feet).below().equals(planned)) {
             // The room's plan is rebuilt at most every COVER_REPLAN_TICKS while a mob walks, so on the tick he lands on
             // the planned block it can still name that block for a mob that has walked out of its reach. Skipping the mob
             // there cost Balcony 8 s on 2026-10-19 (22:14:39-46: skipped, 46 ticks idle, two roams, back to this block).
             // A block that reaches it NOW goes first; only with none is the mob skipped as before.
-            BlockPos fresh = WeaponReach.standSpot(client.level, player, box, cfg.getWeapon());
+            BlockPos fresh = WeaponReach.standSpot(client.level, player, box, weaponNow);
             coverIds = null;   // the plan is stale: rebuilt on the next decision
             if (fresh != null && !fresh.equals(planned)) {
                 LOGGER.info("[AutoClear] {} walked out of reach of the planned block {} - etherwarping to {} instead of"
@@ -4013,7 +4073,7 @@ public final class AutoClearFeature {
         if (spot == null) {
             skippedMobs.add(targetId);
             ModChat.log(CHAT, ModChat.bad("Skipping "), ModChat.value(targetName),
-                    ModChat.dim(" - no block to stand on within " + cfg.getWeapon().label() + " reach of it"));
+                    ModChat.dim(" - no block to stand on within " + weaponNow.label() + " reach of it"));
             targetId = -1;
             return;
         }
@@ -4031,7 +4091,7 @@ public final class AutoClearFeature {
         }
         java.util.function.Predicate<Vec3> inReach = weapon == AutoClearConfig.Weapon.SPIRIT_SCEPTRE
                 ? feetAt -> WeaponReach.sceptreReachesFrom(client.level, feetAt, box, usefulBatRange())
-                : feetAt -> reaches(cfg.getWeapon(), feetAt, box);
+                : feetAt -> reaches(weaponNow, feetAt, box);
         boolean noLand = noLandStands.contains(spot);
         if (walkInsteadOfTrip(client, player, spot, inReach, targetName + " at " + target.blockPosition().toShortString(),
                 false, noLand)) {
@@ -4657,7 +4717,7 @@ public final class AutoClearFeature {
             cachedTripSpotDone = true;
             BlockPos planned = coverSpotFor(target);
             cachedTripSpot = planned != null ? preferOneWarp(client, player.position(), planned)
-                    : WeaponReach.standSpot(client.level, player, box, cfg.getWeapon());
+                    : WeaponReach.standSpot(client.level, player, box, weaponNow);
         }
         return cachedTripSpot;
     }
@@ -4801,14 +4861,20 @@ public final class AutoClearFeature {
      *  out yet, -1 none: no sceptre in the hotbar or no bat from here reaches). */
     private static WeaponReach.Aim cachedBat = null;
     private static int cachedBatTicks = -2;
+    /** {@link #hyperionBatWins}' answer for the current plan key. */
+    private static boolean cachedBatWins = false;
     /** Sceptre weapon: whether etherwarping onto the mob's block and firing down beats the bat from here (null: not
      *  worked out for this plan key). */
     private static Boolean cachedPreferEther = null;
 
     /** The hotbar slot of a Spirit Sceptre (any star level), quietly: -1 when there is none. */
     private static int sceptreSlot(LocalPlayer player) {
+        return hotbarSlot(player, AutoClearConfig.Weapon.SPIRIT_SCEPTRE.itemId());
+    }
+
+    private static int hotbarSlot(LocalPlayer player, String itemId) {
         for (int slot = 0; slot <= 8; slot++) {
-            if (ItemIdentity.matches(player.getInventory().getItem(slot), AutoClearConfig.Weapon.SPIRIT_SCEPTRE.itemId())) {
+            if (ItemIdentity.matches(player.getInventory().getItem(slot), itemId)) {
                 return slot;
             }
         }
@@ -4823,20 +4889,46 @@ public final class AutoClearFeature {
      * Strictly cheaper only, so a tie keeps the Hyperion. Worked out once per plan key.
      */
     private static boolean hyperionBatWins(Minecraft client, LocalPlayer player, Entity target, AABB box, int etherTicks,
-                                           int hypeTicks) {
+                                           int hypeTicks, int group) {
         if (cachedBatTicks == -2) {
             int slot = sceptreSlot(player);
             cachedBat = slot < 0 ? null : leadAim(client, player, target, box);
-            cachedBatTicks = cachedBat == null ? -1
-                    : WeaponReach.batTicks(client.level, player, player.getEyePosition(), cachedBat)
-                    + (player.getInventory().getSelectedSlot() == slot ? 0 : 1);
+            cachedBatWins = false;
+            cachedBatTicks = -1;
             if (cachedBat != null) {
-                boolean wins = cachedBatTicks < etherTicks + HYPERION_KILL_TICKS && cachedBatTicks < hypeTicks;
-                LOGGER.info("[AutoClear] cost for {} at {}: bat from here ~{} ticks ({} b/t), etherwarp ~{} ticks, hops {}"
-                                + " - {}", targetName, target.blockPosition().toShortString(), cachedBatTicks,
-                        WeaponReach.BAT_BLOCKS_PER_TICK, etherTicks + HYPERION_KILL_TICKS,
-                        hypeTicks == Integer.MAX_VALUE ? "none" : "~" + hypeTicks,
-                        wins ? "the Spirit Sceptre" : "the Hyperion");
+                int flight = WeaponReach.batTicks(client.level, player, player.getEyePosition(), cachedBat);
+                boolean inHand = player.getInventory().getSelectedSlot() == slot;
+                // Both prices a bat trusted to kill alone as the Sceptre's own path does (sceptreSlowerThanEther): what
+                // of its flight the next mob's work does not cover.
+                Seen seen = choosing ? seenMobs.get(target.getId()) : null;
+                boolean trusted = choosing && AutoClearConfig.getInstance().getOneTap() == AutoClearConfig.OneTap.AT_ONCE
+                        && oneTapCall(target.getId(), seen == null ? -1 : seen.health()).sure();
+                cachedBatTicks = WeaponChoice.batCost(flight, WeaponReach.BAT_LAUNCH_TICKS, inHand, trusted,
+                        trusted && othersLeft(client, target), tripTicks(1) + AFTER_TRIP_TICKS);
+                cachedBatWins = WeaponChoice.batWins(choosing, cachedBatTicks, etherTicks + HYPERION_KILL_TICKS, hypeTicks,
+                        group, hopsOffFor == target.getId());
+                if (choosing) {
+                    if (cachedBatWins) {
+                        bothBats++;
+                    } else {
+                        bothHyperion++;
+                    }
+                    LOGGER.info("[AutoClear] Both for {} at {}: {} - bat ~{} ticks (flight {}{}{}), Hyperion ~{} (trip and cast ~{},"
+                                    + " hops {}), {} mob(s) at its block{}", targetName, target.blockPosition().toShortString(),
+                            cachedBatWins ? "the Spirit Sceptre" : "the Hyperion", cachedBatTicks, flight,
+                            inHand ? "" : ", swap 1", trusted ? ", trusted to kill alone" : "",
+                            Math.min(etherTicks + HYPERION_KILL_TICKS, hypeTicks), etherTicks + HYPERION_KILL_TICKS,
+                            hypeTicks == Integer.MAX_VALUE ? "none" : "~" + hypeTicks, group,
+                            hopsOffFor == target.getId() ? ", its hop was refused" : "");
+                }
+                boolean wins = cachedBatWins;
+                if (!choosing) {
+                    LOGGER.info("[AutoClear] cost for {} at {}: bat from here ~{} ticks ({} b/t), etherwarp ~{} ticks, hops {}"
+                                    + " - {}", targetName, target.blockPosition().toShortString(), cachedBatTicks,
+                            WeaponReach.BAT_BLOCKS_PER_TICK, etherTicks + HYPERION_KILL_TICKS,
+                            hypeTicks == Integer.MAX_VALUE ? "none" : "~" + hypeTicks,
+                            wins ? "the Spirit Sceptre" : "the Hyperion");
+                }
                 com.killer560.hub.autoclear.BatLog.LOGGER.info(String.format(Locale.US, "[Bat] decision for %s id %d at %s (Hyperion weapon): %s - bat"
                                 + " from here ~%d ticks (swap %d, launch %d, %.1f blocks at %.2f b/t) vs etherwarp ~%d, hops %s",
                         targetName, target.getId(), target.blockPosition().toShortString(),
@@ -4846,7 +4938,7 @@ public final class AutoClearFeature {
                         etherTicks + HYPERION_KILL_TICKS, hypeTicks == Integer.MAX_VALUE ? "none" : "~" + hypeTicks));
             }
         }
-        return cachedBat != null && cachedBatTicks < etherTicks + HYPERION_KILL_TICKS && cachedBatTicks < hypeTicks;
+        return cachedBat != null && cachedBatWins;
     }
 
     /**
@@ -5142,7 +5234,7 @@ public final class AutoClearFeature {
         if (lastSeen != null) {
             Vec3 p = lastSeen.pos();
             AABB box = new AABB(p.x - 0.3, p.y, p.z - 0.3, p.x + 0.3, p.y + 1.95, p.z + 0.3);
-            BlockPos stand = WeaponReach.standSpot(client.level, player, box, AutoClearConfig.getInstance().getWeapon());
+            BlockPos stand = WeaponReach.standSpot(client.level, player, box, weaponNow);
             if (stand == null) {
                 stand = TeleportUtils.nearestEtherwarpable(BlockPos.containing(p));
             }
@@ -5802,7 +5894,7 @@ public final class AutoClearFeature {
      * under a held use of a weapon whose aim is not straight down (a repeat of it would leave from the crouched eye).
      */
     private static boolean primeTrip() {
-        return (!useHeld || AutoClearConfig.getInstance().getWeapon() == AutoClearConfig.Weapon.HYPERION && phase == Phase.ATTACK)
+        return (!useHeld || weaponNow == AutoClearConfig.Weapon.HYPERION && phase == Phase.ATTACK)
                 && !com.killer560.hub.cheatutils.SecretAuraFeature.clickDue(Minecraft.getInstance()) && ClearExecutor.primeSneak();
     }
 
@@ -6021,7 +6113,7 @@ public final class AutoClearFeature {
         // acclears-1126 (his 11-26 Wizard clear, 01:01:42 and :44): an etherwarp onto a carpet lands him 1.05 above its
         // block, and a Hyperion cast in place (pitch 90) while he still falls is taken down to the floor by the Wither
         // Impact itself: (-120.50, 69.82) -> 69.00, two "corrections" a clear that replanned for nothing.
-        if (phase == Phase.ATTACK && AutoClearConfig.getInstance().getWeapon() == AutoClearConfig.Weapon.HYPERION
+        if (phase == Phase.ATTACK && weaponNow == AutoClearConfig.Weapon.HYPERION
                 && castOwnTeleport(castFrom, castLook, at, ClearExecutor.clientTick() - lastPressTick)) {
             castTeleports++;
             LOGGER.info("[AutoClear] position packet {} -> {} {} tick(s) after the cast: the Wither Impact's own teleport"
@@ -6581,7 +6673,7 @@ public final class AutoClearFeature {
             return null;
         }
         List<Entity> list = mobs.size() > 63 ? mobs.subList(0, 63) : mobs;
-        AutoClearConfig.Weapon weapon = AutoClearConfig.getInstance().getWeapon();
+        AutoClearConfig.Weapon weapon = weaponNow;
         boolean all = true;
         for (Entity e : list) {
             all &= reaches(weapon, from, e.getBoundingBox());
@@ -6912,7 +7004,7 @@ public final class AutoClearFeature {
 
     /** {@link #askPlan} for where a cast of the old choice lands, its blast's targets dead. */
     private static void askAfterCast(Minecraft client, LocalPlayer player, AutoClearConfig cfg, Vec3 land) {
-        if (cfg.getWeapon() != AutoClearConfig.Weapon.HYPERION || land == null) {
+        if (weaponNow != AutoClearConfig.Weapon.HYPERION || land == null) {
             return;
         }
         long alive = aliveTargets(player);
