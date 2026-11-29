@@ -127,11 +127,12 @@ public final class PredictedRoomsPainter {
         return java.util.Arrays.stream(tiles).anyMatch(NAMED_TILES::contains);
     }
 
-    /** Whether the map already names the room on any of these tiles. */
-    static boolean alreadyNamed(int[] tiles) {
+    /** Whether the map already names the room on any of these tiles, a tile Map Inference completed its room onto
+     *  included (map-names-1129: such a tile is drawn as the room and its name is centered on the whole of it). */
+    public static boolean alreadyNamed(int[] tiles) {
         List<LiveMapFeature.RoomGroup> groups = LiveMapFeature.groupsView();
         for (int t : tiles) {
-            int gid = LiveMapFeature.groupIdAt(t);
+            int gid = MapPainter.drawnGroupAt(t);
             if (gid < 0 || gid >= groups.size()) {
                 continue;
             }

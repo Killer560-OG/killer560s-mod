@@ -934,7 +934,7 @@ public final class MapPainter {
      *  why a multi-tile room only ever gets one box here. */
     static void drawReportedRoom(GuiGraphicsExtractor graphics, PartyMapIntel.ReportedRoom room, LiveMapConfig cfg,
                                  float ox, float oy, float ppu) {
-        if (outsideFloor(room.idx())) {
+        if (outsideFloor(room.idx()) || drawnGroupAt(room.idx()) >= 0) {
             return;
         }
         int gx = room.col();
@@ -949,6 +949,45 @@ public final class MapPainter {
             int m = Math.max(3, Math.round(4 * ppu));
             graphics.fill(x0, y0, Math.min(x1, x0 + m), Math.min(y1, y0 + m), REPORTED_MARK_COLOR);
         }
+    }
+
+    /** The room group the map draws on this tile: its own scanned one, else the one {@link MapInference} completed
+     *  onto it; negative for none. */
+    static int drawnGroupAt(int idx) {
+        int gid = LiveMapFeature.groupIdAt(idx);
+        int[] inferred = MapInference.current().cell();
+        return gid >= 0 || idx < 0 || idx >= inferred.length ? gid : inferred[idx];
+    }
+
+    /**
+     * Whether the map itself already writes this reported room's name: it draws a room on the report's tile, or one of
+     * its own rooms carries the name. A report is one tile of the room, often not the one the scan saw first, so the
+     * far tile of a room the map had already completed got a second box and a second, small "Cathedral ?/8" under the
+     * real name (killer560, 2026-11-29 12:40:51 AM: "why does the map look goofy", Cathedral and Crypt named twice).
+     */
+    static boolean reportedNamedByMap(PartyMapIntel.ReportedRoom room) {
+        if (drawnGroupAt(room.idx()) >= 0) {
+            return true;
+        }
+        String name = room.entry() != null ? room.entry().name : room.reportedName();
+        for (LiveMapFeature.RoomGroup g : LiveMapFeature.groupsView()) {
+            if (g.entry != null && g.entry.name != null && g.entry.name.equals(name) && isRevealed(g)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Test hooks (testkit 1129-logic-map-names-onename): a teammate's report of {@code name} on a tile (null forgets
+     *  it), and what the map draws for the report there: "none", "box" or "box+name". */
+    public static void testReport(int idx, String name) {
+        PartyMapIntel.testPut(idx, name);
+    }
+
+    public static String testReportedDrawn(int idx) {
+        PartyMapIntel.ReportedRoom room = PartyMapIntel.reportedRoomAt(idx);
+        return room == null || drawnGroupAt(idx) >= 0 ? "none"
+                : reportedNamedByMap(room) ? "box" : "box+name";
     }
 
     /** Same {@code found/total} shape {@link #secretsText} draws for a local room, for a reported one -
@@ -973,7 +1012,7 @@ public final class MapPainter {
      *  {@code roomLabels} style so it does not visually contradict the local rooms around it. */
     static void drawReportedLabel(GuiGraphicsExtractor graphics, Font font, int style, LiveMapConfig cfg,
                                   PartyMapIntel.ReportedRoom room, float ox, float oy, float ppu) {
-        if (style == 0 || style == 1 || outsideFloor(room.idx())) {
+        if (style == 0 || style == 1 || outsideFloor(room.idx()) || reportedNamedByMap(room)) {
             return; // style 1 (checkmarks) has nothing to draw here - a reported room has no scan state
         }
         RoomEntry entry = room.entry();

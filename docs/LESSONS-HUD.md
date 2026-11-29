@@ -104,6 +104,13 @@ rendering); the mod menu is [LESSONS-MENU.md](LESSONS-MENU.md).
   "dont show those question mark rooms", "just have it as the same color as the rest of pipes") inferred rooms and doors take
   the room's/door's own color, the full-floor "?" rule is gone, and Predictive Rooms leaves its unsure tiles blank (testkit
   1105-logic-mapq-*). Hypixel's own unopened "?" rooms and the Special Room Guess strips stay.
+- **Every painter that names a tile asks `MapPainter.drawnGroupAt` first** (map-names-1129). Three painters write names
+  (`MapPainter.labels`, `drawReportedLabel` for party reports, `PredictedRoomsPainter`), and the last two only knew the
+  scanned room groups: a report is ONE tile of its room (his own report came back anchored on the far tile), so a tile
+  `MapInference` had already painted as Cathedral or Crypt got a dimmed box with an orange corner and a second, small
+  "Cathedral ?/8" / "Crypt ?/5" (his 11-29 12:40:51 AM shot, "why does the map look goofy"). A reported room is not
+  drawn on a tile the map draws, its name is dropped when one of the map's own rooms carries it, and
+  `PredictedRoomsPainter.alreadyNamed` counts inferred tiles. Testkit 1129-logic-map-names-onename (his floor).
 - **A name goes by everything that paints its room, not by the room group alone** (map-names-1128). Before a run starts
   the world scan fills the floor in over about ten seconds; `MapInference` paints a room's missing tiles from its database
   shape at once, but `MapPainter.drawnLabelBox` centered the name on `group.tiles`, so Skull (one tile of two), Deathmite

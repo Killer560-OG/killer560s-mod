@@ -204,6 +204,15 @@ final class PartyMapIntel {
         return Math.round(row / 2f) * 2 * DungeonLayout.GRID + Math.round(col / 2f) * 2;
     }
 
+    /** Test hook ({@link MapPainter#testReport}). */
+    static void testPut(int idx, String name) {
+        if (name == null) {
+            ROOMS.remove(idx);
+        } else {
+            ROOMS.put(idx, new ReportedRoom(idx, name, resolveEntry(name), "test"));
+        }
+    }
+
     private static RoomEntry resolveEntry(String name) {
         try {
             return name == null || name.isBlank() ? null : RoomDatabase.lookupByName(name);
