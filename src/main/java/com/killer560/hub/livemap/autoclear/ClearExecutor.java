@@ -2386,6 +2386,58 @@ public final class ClearExecutor {
         return true;
     }
 
+    /** Uses sent from a trip's last landing before the server answered it ({@link #useAhead}), ever - for the testkit. */
+    private static int usesAhead = 0;
+
+    public static int usesAhead() {
+        return usesAhead;
+    }
+
+    /**
+     * The landing a fast trip's last warp is still in flight to, while it is as certain as the landing every hop of the
+     * trip was chained from (ac-cast-ahead-1128): every warp went out on an earlier tick, none waits to be sent again,
+     * no use went out this tick, fewer than {@link #MAX_LEAD} are unanswered and no block click is unpaired (the use
+     * would be taken as its second half). Else null. Only an AIM may be worked out from it: he is never moved there.
+     */
+    public static Vec3 landingAhead() {
+        if (!goalFastArrival || syncDelay != 1 || pendingInteract != null || eatenHop != null
+                || (nodes != null && !nodes.isEmpty()) || issued.isEmpty() || confirmed >= issued.size()
+                || issued.size() - confirmed >= MAX_LEAD || lastIssueTick >= clientTicks
+                || com.killer560.hub.util.RightClick.itemUsesSent() != itemUsesAtTickStart
+                || com.killer560.hub.util.RightClick.unpaired()) {
+            return null;
+        }
+        return issued.get(issued.size() - 1);
+    }
+
+    /**
+     * One bare use of the item in hand along {@code yaw}/{@code pitch} while {@link #landingAhead} holds, for what the
+     * caller does on that landing (Auto Clear's Wither Impact in place): the server, which answers in order, takes it
+     * from the landing a round trip before this client stands there. Sent as a hop is (START, ahead of the movement
+     * packet that reports the look the caller's body already turned to), never on a tick his own click goes out. A
+     * landing that turns out wrong is judged by {@link #checkLandings} as always: reported, planned again from where
+     * the server put him.
+     * @return true when the use went out
+     */
+    public static boolean useAhead(Minecraft client, LocalPlayer player, float yaw, float pitch) {
+        if (landingAhead() == null || client.level == null
+                || !(client.gameMode instanceof MultiPlayerGameModeInvoker invoker)
+                || com.killer560.hub.util.ActionGate.hisAttackOrSwapQueued(client)
+                || com.killer560.hub.autoclear.AutoClearFeature.hisUseClicksQueued(client) > 0) {
+            return false;
+        }
+        int usesBefore = com.killer560.hub.util.RightClick.usesSent();
+        try {
+            invoker.killer560smod$invokeEnsureHasSentCarriedItem();
+            invoker.killer560smod$invokeStartPrediction(client.level,
+                    sequence -> new ServerboundUseItemPacket(InteractionHand.MAIN_HAND, sequence, yaw, Mth.clamp(pitch, -90f, 90f)));
+        } finally {
+            ownUses += com.killer560.hub.util.RightClick.usesSent() - usesBefore;
+        }
+        usesAhead++;
+        return true;
+    }
+
     /** {@link #clientTick} of the last trip {@link #finishArrivalEarly} ended, for the testkit. */
     private static long lastFastArrivalTick = -1;
 

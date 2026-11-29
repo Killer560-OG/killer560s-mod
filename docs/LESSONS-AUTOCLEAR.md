@@ -928,6 +928,51 @@ his hotbar slot back (never behind a use in one server tick), or his next right 
   where none was taken. The dash that pays is the one whose own blast kills (KillPlanner.CAST, already there).
 - A give-up with a mob alive after "no trip lands" skips is not proof of a planner bug (acgiveup-supertall-1127, 2026-11-28): in Supertall the skips were TRUE, the sim had placed the mob in a walled-in shaft (docs/LESSONS-SIM.md, walk check). A second round and replans only stretched the give-up from ~355 to ~1,700 ticks. Before changing a verdict, flood-fill air from the room's doorway to the mob (1127-sim-ac-giveup-sealed does) and fix the placement if it is cut off. Spirit Sceptre's item id is `BAT_WAND`; Auto Clear does not know "SPIRIT_SCEPTRE". Auto Clear does not flip room levers to reach a mob behind a lever gate (not built; his decision).
 - A crypt node behind a boom that opened nothing has nothing to kill (reledger-1127pm item 8). His Pipes node #10 BOOM (click on the block under him, pitch 78) is decided by the room's rotation in 7 runs of 7 (11-15 to 11-27): look yaw -137.98 blew blocks and the crypt kill came in 11-22 ticks (4 of 4); look yaw 132.02 changed nothing and node #11 CRYPT held use 32-35 ticks for 0 kills (3 of 3). Booms #7 and #9 of the same route work in both rotations. Why the blast differs is not known, so the aim is unchanged; `RouteExecutor.tickCrypt` now ends at once when every boom fired from that block this visit changed nothing (`boomEmptyAt`; a stack's earlier boom that opened something, or one remembered as blown this run, keeps the old behavior) and `CryptMobs.near` is empty. Testkit 96-ar-1128-cryptnokill.
+
+## The cast after a trip goes ahead of the landing (ac-cast-ahead-1128, 2026-11-28)
+
+- The ledger's "2-3 ticks after a trip" (his 11-27 run: 99 ticks over 37 Auto Clear trips) was never between a trip's own
+  warps: `ClearExecutor` already sends those one a tick from predicted landings (111 of 142 pairs 1 tick). It was the
+  Wither Impact in place after the LAST warp, which waited for that warp's landing answer. `AutoClearFeature.castAhead`
+  now sends it the tick after the last warp's use, from the predicted landing (`ClearExecutor.landingAhead()`, the last
+  issued landing while it is still unanswered; `useAhead` is a bare use_item at pitch 90 through startPrediction, so
+  nothing is aimed from where the player is not and nothing moves him). Only when the blast reaches the target from that
+  landing, once per landing, never with his own click, attack or hotbar key queued. No switch: the trip's warps never
+  had one either.
+- A wrong landing needs no new code: `checkLandings` -> `offPath` reports it (`ServerCorrections.report`) and plans again
+  from where the server put him; the early cast is simply spent there. Testkit 1128-sim-ac-castahead-blocked puts a stone
+  on the last warp's line on the server (UseItemCallback, early phase) after the cast went: 3 trials, 2 with a cast on the
+  wrong landing, none with a second correction.
+- Second PC, same floor: origin 53 trips at 2 ticks (52) or 3 (1) from last warp to cast, room ticks 394; fix 55 trips all
+  at 1 tick, room ticks 365; six floors of 1020-sim-ac-speed 2134 ticks against 2381, every floor faster.
+- The RotationPlace x2 the use row drew (62-argrim-1128-same-castahead-use, both GrimAC configs) was NOT the early cast
+  sharing a tick with his click, and `hisUseClicksQueued` was never wrong. Read the wire by tick, not the log by second:
+  hop at tick A+1, turn down + early cast at A+2 (no click queued), his block click at A+3 on his CAMERA's block while
+  the body was still held at pitch 90 for the landing, and that tick sent no movement packet with another look, so no
+  look the server heard struck the block (post-flying, one flag per hand half). The hold is `aimForLanding`'s
+  (achype4-1117), so the hole was in origin too: origin c6fbc69ec drew the same RotationPlace x2 on this row in one of
+  three runs (default GrimAC; his click at "server look 90.00/90.00" right after a kill). There the turn comes about a
+  tick before the answer, so the meeting is rare; with the cast ahead the turn goes the tick after the last warp, so
+  under a 150 ms connection the look stays down for ticks and his click meets it almost every run. Fix: `aimForLanding` gives the look back
+  (`BODY.giveBack`, counter `turnsHandedBack`) on a tick his use click is queued while the look is held down; his click
+  goes on his own view, that tick's movement packet reports it, and the next free tick turns down again. Rule: any look
+  held over several ticks for something that has not happened yet must be handed back for his queued block click.
+- The first jar's other failure (62-argrim-1127-same-lastcast-* "never held the sneak": the early cast replaced the cast
+  that primed the next trip's sneak) is fixed by `primeWarpAfterCast(land)` in `castAhead`.
+- A same-tick row whose collision depends on chance (his click every third tick against a hold of a few ticks) proved
+  the fix in under half its runs: the use row now also clicks in the tick after every cast ahead
+  (`SameTick.forceWhen`) and fails unless `turnsHandedBack` moved.
+- After the merge of origin/26.3 c6fbc69ec, second PC: all eight 62-argrim-1128-*castahead* rows and the
+  62-argrim-1127-same-lastcast-attack/swap/tp/second rows pass with no GrimAC line on default and experimental; six
+  floors of 1020-sim-ac-speed QUIET 2097 ticks against origin's 2377 (91 rooms cleared in both).
+  62-argrim-1127-same-lastcast-openclick passes on experimental and fails on default "the sneak was primed under his
+  open container" (its own counter, no GrimAC line) on this branch AND on origin c6fbc69ec (primed 2): not from the
+  cast ahead, open as its own fix.
+- Not built: starting the next Autopilot route ahead of the landing (the other 55 ticks of that ledger item); it needs
+  `RouteExecutor` to accept a start from `zpFeet` on a trip's last landing.
+- Two pc2-simrun submissions at once for the SAME new testkit commit poisoned that PC's Gradle build cache
+  (`compileGametestJava FROM-CACHE` with 459 of 622 classes: every run died in 30 s with ClassNotFoundException and no
+  summary). Submit one at a time; the way out was a new testkit commit (a new cache key), not deleting the checkout.
 ## Where the 11-27 "looking" and "before the first action" ticks went (tl1127-roam-looking, his 11-27 session)
 - A starred mob still loaded on his client but with no star tag it can read (Hypixel drops tag stands nearer than the mobs: a Redstone Warrior zombie 28 blocks off) stayed in `seenMobs` as not lost, so `knownMobs` left it out and the room looked 40 ticks before a blind roam (Redstone Warrior 41, Mage 43/56, Atlas, Ritual, Withermancer, Layers). It is now a known mob at its current position (`TAGLESS`), gone to after 2 ticks, once a visit. Testkit 1127-sim-ac-tagless.
 - A Blood Rush spawn spot was spent only by a seen mob within 3 blocks or by standing by it, so empty spots in plain entity range held the leave at the last death ("a mob of the room is still known", 7 rooms) and drew roams in rooms already done (6). A spot within 40 blocks with no living mob within 3 for 8 ticks is now spent (`timeEmptySpot`); while timed it is not a roam target and holds the leave only until then. Testkit 1127-sim-ac-spotspent.

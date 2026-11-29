@@ -965,6 +965,15 @@ public final class AutoClearFeature {
             // His right click goes out this tick with his own item and look: a turn now flew his click straight down
             // unheard, and a swap in the same tick met GrimAC's resync of a refused block click while the landing was in
             // flight, which wrote the item the server thread still held (the AOTV) into the Hyperion's slot (acnohype-1125).
+            if (bodyWanted && BODY.isHeld() && hisUseClicksQueued(client) > 0) {
+                // The body already looks down for this landing (turned a tick or more ago) and his click goes on his
+                // camera's block: clicked with the body still down, no look the server hears strikes that block (GrimAC
+                // RotationPlace, 62-argrim-1128-same-castahead-use). His view back for his click's tick, so its movement
+                // packet reports the look he clicked on; the next free tick turns down again.
+                BODY.giveBack(player);
+                bodyWanted = false;
+                turnsHandedBack++;
+            }
             return;
         }
         int slot = ItemIdentity.findHotbarSlot(player, AutoClearConfig.Weapon.HYPERION.itemId());
@@ -977,7 +986,59 @@ public final class AutoClearFeature {
             BODY.turn(player, player.getYRot(), 90f);
             LOGGER.info("[AutoClear] Hyperion ready for the landing");
         }
+        castAhead(client, player);
     }
+
+    /** Wither Impacts sent on a trip's last landing before the server answered it, ever - for the testkit. */
+    private static int castsAhead = 0;
+    /** The landing the last such cast went on: one a landing, however long its answer takes. */
+    private static Vec3 castAheadOn = null;
+    private static final Vec3 DOWN = new Vec3(0, -1, 0);
+
+    public static int castsAhead() {
+        return castsAhead;
+    }
+
+    /** Ticks the look held down for a landing was given back for his own right click, ever - for the testkit. */
+    private static int turnsHandedBack = 0;
+
+    public static int turnsHandedBack() {
+        return turnsHandedBack;
+    }
+
+    /**
+     * The cast in place a mob trip ends with goes out ahead of the last landing's answer (ac-cast-ahead-1128; his 11-27
+     * run stood 2 to 3 ticks after each of 37 trips for that answer, about 99 ticks): the server, which answers in
+     * order, has him on the landing when the use reaches it, so the Wither Impact goes off there a round trip sooner.
+     * Only while that landing is as certain as the trip's own chained hops ({@link ClearExecutor#landingAhead}) and
+     * its blast reaches the target from there; once a landing; never on a tick his own click or hotbar key goes out.
+     * Straight down, so he is moved nowhere, and a landing that turns out wrong costs one cast where the server has
+     * him: the trip reports it and plans again as before.
+     */
+    private static void castAhead(Minecraft client, LocalPlayer player) {
+        Vec3 land = ClearExecutor.landingAhead();
+        long now = ClearExecutor.clientTick();
+        Entity target = land == null || land == castAheadOn || client.level == null ? null : client.level.getEntity(targetId);
+        if (target == null || !target.isAlive() || now - lastPressTick < FAST_REPEAT_TICKS
+                || !WeaponReach.hyperionHits(land, target.getBoundingBox())
+                || !ItemIdentity.matches(player.getMainHandItem(), AutoClearConfig.Weapon.HYPERION.itemId())
+                || !ClearExecutor.useAhead(client, player, player.getYRot(), 90f)) {
+            return;
+        }
+        castAheadOn = land;
+        castAheadTick = now;
+        lastPressTick = now;
+        castFrom = land;
+        castLook = DOWN;
+        castsAhead++;
+        tickKind = "firing";
+        LOGGER.info("[AutoClear] Wither Impact in place sent ahead of the landing {} ({} in its blast from there)",
+                fmt(land), targetName);
+        primeWarpAfterCast(land);   // as the cast on the landing tick did: the sneak for the trip that follows it
+    }
+
+    /** The client tick of the last cast ahead: a packet of its own, not a press of the use key. */
+    private static long castAheadTick = Long.MIN_VALUE / 2;
 
     /**
      * The end of a trip (an Interactive Map trip, or a walk standing in for one): a key or roam trip's bookkeeping, a
@@ -5780,7 +5841,8 @@ public final class AutoClearFeature {
     public static int hisUseClicksQueued(Minecraft client) {
         int queued = client.options.keyUse instanceof com.killer560.hub.zpew.mixin.ZpewKeyMappingAccessor k
                 ? k.killer560smod$getClickCount() : 0;
-        return queued - (lastPressTick == ClearExecutor.clientTick() ? 1 : 0);
+        long now = ClearExecutor.clientTick();
+        return queued - (lastPressTick == now && castAheadTick != now ? 1 : 0);
     }
 
     /**
