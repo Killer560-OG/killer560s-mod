@@ -769,11 +769,11 @@ public final class AutoClearFeature {
         } catch (RuntimeException e) {
             LOGGER.warn("[AutoClear] watching the room's mobs failed", e);
         }
-        if (McCompat.screen(client) != null || com.killer560.hub.autoroutes.RouteExecutor.isRunning()) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client) || com.killer560.hub.autoroutes.RouteExecutor.isRunning()) {
             // A screen (chat, a chest) or an Auto Routes route: wait, holding nothing.
             releaseUse(client);
-            abandonWalk(McCompat.screen(client) != null ? "a screen opened" : "Auto Routes started");
-            action = McCompat.screen(client) != null ? "waiting (a screen is open)" : "waiting (Auto Routes is running)";
+            abandonWalk(com.killer560.hub.util.ModScreens.blocksAutomation(client) ? "a screen opened" : "Auto Routes started");
+            action = com.killer560.hub.util.ModScreens.blocksAutomation(client) ? "waiting (a screen is open)" : "waiting (Auto Routes is running)";
             RoomClock.tick("waiting", false);
             if (com.killer560.hub.autoroutes.RouteExecutor.isRunning()) {
                 // The route's own warps are its business (it judges their landings itself), not corrections of ours.

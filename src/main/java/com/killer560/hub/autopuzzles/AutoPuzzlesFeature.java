@@ -352,8 +352,8 @@ public final class AutoPuzzlesFeature {
             quizPendingSinceMs = now;
             quizWaitLogged = false;
         }
-        if (now - quizPendingSinceMs < cfg.getQuizDelayMs() || McCompat.screen(client) != null) {
-            String why = McCompat.screen(client) != null ? "a screen is open" : "Answer Delay (" + cfg.getQuizDelayMs()
+        if (now - quizPendingSinceMs < cfg.getQuizDelayMs() || com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
+            String why = com.killer560.hub.util.ModScreens.blocksAutomation(client) ? "a screen is open" : "Answer Delay (" + cfg.getQuizDelayMs()
                     + " ms)";
             if (!why.equals(quizBlockerLogged)) {
                 quizBlockerLogged = why;

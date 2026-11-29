@@ -570,7 +570,7 @@ public final class LeapManager {
             pending = null;
         }
         // The reference TickEvent.Server: run a queued leap once no screen/container/task (or Return To swap) is open
-        if (pending != null && active == null && returnTo < 0 && McCompat.screen(client) == null
+        if (pending != null && active == null && returnTo < 0 && com.killer560.hub.util.ModScreens.automationMayRun(client)
                 && player.containerMenu == player.inventoryMenu) {
             Request req = pending;
             pending = null;
@@ -642,7 +642,7 @@ public final class LeapManager {
             returnTo = -1;
             return;
         }
-        if (McCompat.screen(client) == null && player.containerMenu == player.inventoryMenu
+        if (com.killer560.hub.util.ModScreens.automationMayRun(client) && player.containerMenu == player.inventoryMenu
                 && ActionGate.tryAct(ActionGate.Actor.LEAP_HOTBAR)) {
             int slot = returnTo;
             returnTo = -1;
@@ -650,7 +650,7 @@ public final class LeapManager {
             logStep("return " + (slot + 1));
             return;
         }
-        if (++returnWaitTicks > GATE_TIMEOUT_TICKS && McCompat.screen(client) == null) {
+        if (++returnWaitTicks > GATE_TIMEOUT_TICKS && com.killer560.hub.util.ModScreens.automationMayRun(client)) {
             ModChat.send("Fast Leap", ModChat.bad("Could not swap back to hotbar slot " + (returnTo + 1)));
             returnTo = -1;
         }
@@ -680,7 +680,7 @@ public final class LeapManager {
         boolean menuOpen = isExactLeapMenu(McCompat.screen(client));
         if (active == null && pending == null && menuOpen) {
             doLeap(client, req, true);
-        } else if (McCompat.screen(client) != null || active != null) {
+        } else if (com.killer560.hub.util.ModScreens.blocksAutomation(client) || active != null) {
             pending = req;
             ModChat.send("Fast Leap", ModChat.text("Queued leap to "), ModChat.value(req.target.display()));
         } else {

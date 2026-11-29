@@ -754,6 +754,15 @@ Key rooms, and Blink, Inventory Walk, Zero Ping Etherwarp and Zero Ping Chain (t
   has no "Total Multiplier" line (his 2026-10-18 log): the reader needed it, so no upgrade was a candidate and the helper
   highlighted nothing. A missing line means 1x when "per second" is there (`ChocolateFactoryMenu.read`).
 
+## Automation under the mod's own screens (automation-in-mod-screens-1126)
+
+- killer560, 2026-11-26: "make sure that everything related to automation keeps working in our custom menus ... for every single feature". An automation gate asks `util/ModScreens.automationMayRun(mc)` / `blocksAutomation(mc)`, never `McCompat.screen(mc) == null` / `!= null`: the mod's own screens (a Screen under `com.killer560.hub` that is not a container screen) are client-only, so automation runs under them as with no screen; chat, the pause menu, the inventory and server containers still hold it. Membership is the package because the ~70 screens share no base class. Testkit 1126-logic-modscreens-gates fails on a raw screen test in an automation package unless it is in its ALLOWED list.
+- A raw screen test stays only where it reads the PLAYER's own input (takeover keys, his binds, his clicks): under any screen vanilla has released every KeyMapping (`setScreen` -> `KeyMapping.releaseAll`) and sends keys and clicks to the screen, so his typing in a mod text box never reaches the world, and a takeover check must not read the released keys as "he let go".
+- `Minecraft.tick` skips `handleKeybinds` under ANY screen, so a feature that drives the use key (Auto Clear's pressed and held uses, Thorn Triggerbot, a crypt node) sent nothing under a mod screen. `autoroutes/mixin/HeldUsePickMixin` steps the use key by vanilla's rules there (queued presses, the held repeat at rightClickDelay 0, releasing an item in use once the key is up). The attack key is not stepped: nothing automatic drives it.
+- `KeyboardInput.tick` runs under every screen, so the movement mixins (Auto Routes, AP3, Auto Walk) were never the problem; the per-feature screen gates were. ActionGate's 3-tick screen settle no longer fires for opening or closing a mod screen.
+- A mod screen must override `isPauseScreen` to false unless it only shows before a world exists: the default pauses the singleplayer sim under it (1126-logic-modscreens-all checks every Screen class in the jar).
+- Features that open a SERVER menu (Fast Leap's auto and queued leaps, Auto Mask's swap) fire under the mod's screens too, and the menu they open takes the mod screen's place (killer560, 2026-11-26: "no they should close the menus"); LeapManager shows the leap menu instead of hiding it then. Queue Leap and the swap key stay on his own right click and key. Route editors (AutoRoutesEditScreen, Ap3EditScreen) still hold their own feature, so a half-edited node never fires.
+
 ## Testing automation
 
 - Idle automation cost is invisible to 95-perf-features, which never switches automation on (`PerfBench.NEVER_ON`):

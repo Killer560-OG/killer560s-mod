@@ -193,7 +193,7 @@ final class AutoTeleportMaze {
         // is its doorway (AutoClearUtils' relative 15,68,-2), which the live map can file under the corridor or the
         // room next door rather than the maze.
         if (cfg.isAutoTeleportMazeEnabled() && finishStage == FinishStage.NONE && visited.isEmpty()
-                && McCompat.screen(client) == null && client.player != null) {
+                && com.killer560.hub.util.ModScreens.automationMayRun(client) && client.player != null) {
             tickStartWalk(client, client.player);
         } else if (startWalking) {
             LOGGER.info("[AutoPuzzles] TeleportMaze: start-pad walk stopped: enabled={} finishStage={} screen={}"
@@ -262,7 +262,7 @@ final class AutoTeleportMaze {
             rememberView(client);
             return;
         }
-        if (McCompat.screen(client) != null) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             if (walking || pendingTicks > 0) {
                 LOGGER.info("[AutoPuzzles] TeleportMaze: a screen opened ({}) - walk stopped, pending hop dropped:"
                                 + " walking={} pendingTicks={} elapsedTicks={}", McCompat.screen(client).getClass().getSimpleName(),
@@ -614,7 +614,7 @@ final class AutoTeleportMaze {
                 chestConfirmed(client, confirmed);
             }
         }
-        if (McCompat.screen(client) != null) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             logHeld("finishScreen", "finish stage " + finishStage + " waits - a screen is open ("
                     + McCompat.screen(client).getClass().getSimpleName() + ")");
             return;

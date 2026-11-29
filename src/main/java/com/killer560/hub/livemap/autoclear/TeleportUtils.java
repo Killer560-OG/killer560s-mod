@@ -764,6 +764,10 @@ public final class TeleportUtils {
         if (level == null) {
             return true;
         }
+        // Chunks around it not here yet (a door rooms away): unloaded reads as air, so no ray lands - not a pocket.
+        if (!com.killer560.hub.util.ClientChunks.allLoaded(level, land.getX() - 16, land.getZ() - 16, land.getX() + 16, land.getZ() + 16)) {
+            return true;
+        }
         double range = ClearExecutor.hopRange();
         double x = land.getX() + 0.5;
         double y = com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.standYOn(level, land) + sneakEye();

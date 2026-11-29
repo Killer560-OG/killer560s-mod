@@ -137,7 +137,7 @@ public final class BloodCampWalk {
         if (his) {
             yieldUntil = ticks + YIELD_TICKS;
         }
-        if (p == null || !wanted || ticks < yieldUntil || com.killer560.hub.compat.McCompat.screen(client) != null) {
+        if (p == null || !wanted || ticks < yieldUntil || com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             release(k, phys);
             tapLeft = 0;
             lastPos = null;

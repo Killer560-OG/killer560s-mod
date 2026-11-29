@@ -186,13 +186,13 @@ final class AutoIceFill {
             return;
         }
         if (!GUARD.solverOn(IceFillSolverConfig.getInstance().isEnabled()) || raw.isEmpty() || !GUARD.fresh()
-                || McCompat.screen(client) != null) {
+                || com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             // Pure reads only, to name which of the four held it (the guard calls above have already run).
             if (!IceFillSolverConfig.getInstance().isEnabled()) {
                 note("g-solver", "waiting: Ice Fill Solver is off");
             } else if (raw.isEmpty()) {
                 note("g-empty", "waiting: the solver has no path yet");
-            } else if (McCompat.screen(client) != null) {
+            } else if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
                 note("g-screen", "waiting: a screen is open");
             } else {
                 note("g-guard", "waiting: the guard holds it (solver data predates this world, or it is not trusted yet)");

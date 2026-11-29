@@ -244,10 +244,11 @@ public final class MaskSwapper {
         if (wanted == null || stage != Stage.IDLE) return false;
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) return false;
-        if (McCompat.screen(client) != null) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             // A terminal or any other Hypixel menu is already up: /stats would stack a second container on
-            // top of it and the rod cast would be an interaction the server can see is impossible. Since
-            // 2026-10-16 any screen refuses (chat, the inventory, the mod's menu): nothing starts under one.
+            // top of it and the rod cast would be an interaction the server can see is impossible. Chat and the
+            // inventory refuse too (2026-10-16). One of the mod's own screens does not (killer560, 2026-11-26: "no they
+            // should close the menus"): the swap starts and the menu it opens closes his.
             LOGGER.info("[MaskSwap] {} asked for {} - refused, a screen is open.", who, wanted.label());
             return false;
         }
@@ -294,10 +295,10 @@ public final class MaskSwapper {
         }
         long now = System.currentTimeMillis();
         // Nothing fires under a screen except in the menu this swap opened itself (killer560, 2026-10-16): a command,
-        // a hotbar switch or a rod cast waits while chat, the inventory or any other screen is up. The wait does not
+        // a hotbar switch or a rod cast waits while chat, the inventory or any screen but the mod's own is up. The wait does not
         // count toward the timeout (which would mark the target missing); a screen kept open past SCREEN_WAIT_MS
         // cancels the swap without marking anything.
-        if (McCompat.screen(client) != null && sendsOutsideAMenu(stage)) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client) && sendsOutsideAMenu(stage)) {
             if (blockedSinceMs == 0L) {
                 blockedSinceMs = now;
             } else if (now - blockedSinceMs > SCREEN_WAIT_MS) {

@@ -112,7 +112,7 @@ public final class RelicHelpersFeature {
         } else {
             stopLook("Relic Look off");
         }
-        if (cfg.isTriggerEnabled() && McCompat.screen(client) == null) {
+        if (cfg.isTriggerEnabled() && com.killer560.hub.util.ModScreens.automationMayRun(client)) {
             tickTrigger(client, player, cfg, held);
         }
     }

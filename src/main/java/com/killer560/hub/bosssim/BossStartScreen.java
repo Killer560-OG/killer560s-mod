@@ -195,4 +195,10 @@ public final class BossStartScreen extends Screen {
         }
         super.extractRenderState(g, mouseX, mouseY, partialTick);
     }
+
+    /** Client-only: never pause the singleplayer sim under it (automation-in-mod-screens-1126). */
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
 }

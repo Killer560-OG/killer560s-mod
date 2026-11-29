@@ -171,7 +171,7 @@ public final class GoldorTriggerbotFeature {
         // "aimed at Goldor" is a stale reading of where you were looking. The gate refuses container
         // screens by itself; this is the stricter half the gate deliberately leaves to the feature.
         return !CheatUtils.isOnDungeonServer(client)
-                || McCompat.screen(client) != null
+                || com.killer560.hub.util.ModScreens.blocksAutomation(client)
                 || player.isDeadOrDying()
                 || !WitherEspFeature.isWitherBossActive(client)
                 || !classAllowed(cfg);

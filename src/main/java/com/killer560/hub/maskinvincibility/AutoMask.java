@@ -153,7 +153,7 @@ public final class AutoMask {
     }
 
     private static void tryPending(Minecraft client) {
-        if (client.player == null || McCompat.screen(client) != null || MaskSwapper.isBusy()) {
+        if (client.player == null || com.killer560.hub.util.ModScreens.blocksAutomation(client) || MaskSwapper.isBusy()) {
             return; // kept; started on the first tick nothing is in the way
         }
         MaskSwapper.Target target = pick();

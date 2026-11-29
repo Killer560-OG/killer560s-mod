@@ -112,7 +112,7 @@ public final class TerminalAuraFeature {
         }
         // Any open screen means a terminal (or anything else) is already up - clicking another one
         // underneath it would queue a second GUI on top of the one being solved.
-        if (McCompat.screen(client) != null || player.isDeadOrDying()) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client) || player.isDeadOrDying()) {
             unanswered = 0;
             logGate(player.isDeadOrDying() ? "dead" : "a screen is open");
             return;
@@ -226,9 +226,9 @@ public final class TerminalAuraFeature {
     /** The click a body turn was made for, one tick later; retried for a few ticks if the ActionGate is busy. */
     private static void clickPending(Minecraft client, LocalPlayer player) {
         ArmorStand stand = pendingStand;
-        if (McCompat.screen(client) != null || ++pendingTicks > 5) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client) || ++pendingTicks > 5) {
             LOGGER.info("[TerminalAura] pending click on {} dropped: {} (pendingTicks={}) tick={}", TerminalStands.describe(stand),
-                    McCompat.screen(client) != null ? "a screen opened" : "ActionGate busy for 5 ticks", pendingTicks,
+                    com.killer560.hub.util.ModScreens.blocksAutomation(client) ? "a screen opened" : "ActionGate busy for 5 ticks", pendingTicks,
                     ActionGate.currentTick());
             pendingStand = null;
             return;
@@ -284,7 +284,7 @@ public final class TerminalAuraFeature {
      * {@link ActionGate}: the caller (AP3's tick start) already has this tick's interaction.
      */
     public static boolean clickNow(Minecraft client, Player player, ArmorStand stand, double range) {
-        if (client.gameMode == null || McCompat.screen(client) != null) return false;
+        if (client.gameMode == null || com.killer560.hub.util.ModScreens.blocksAutomation(client)) return false;
         Vec3 hit = hitFromEye(player, stand, range);
         if (hit == null) {
             LOGGER.info("[TerminalAura] AP3 term click refused: {} gone or out of range {}", TerminalStands.describe(stand),

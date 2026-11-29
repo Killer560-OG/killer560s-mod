@@ -491,7 +491,9 @@ public final class ActionGate {
             Screen prev = prevScreen.get();
             prevScreen = new WeakReference<>(screen);
             long until = tick + SCREEN_SETTLE_TICKS;
-            if (until > screenSettleUntilTick && !(screen instanceof NoSettleScreen) && !(prev instanceof NoSettleScreen)) {
+            // Opening or closing one of the mod's own screens changes nothing the server sees: no settle for it.
+            boolean clientOnly = (screen == null || ModScreens.isModScreen(screen)) && (prev == null || ModScreens.isModScreen(prev));
+            if (until > screenSettleUntilTick && !clientOnly && !(screen instanceof NoSettleScreen) && !(prev instanceof NoSettleScreen)) {
                 screenSettleUntilTick = until;
             }
         }

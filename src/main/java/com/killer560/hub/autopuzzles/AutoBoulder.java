@@ -333,7 +333,7 @@ public final class AutoBoulder {
                 && com.killer560.hub.util.ChestWindows.since(stageWindows)) {
             sawContainer = true;
         }
-        if (McCompat.screen(client) != null) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             if (stage == Stage.AWAIT_AURA || stage == Stage.TO_CHEST) {
                 sawContainer = true;
             }

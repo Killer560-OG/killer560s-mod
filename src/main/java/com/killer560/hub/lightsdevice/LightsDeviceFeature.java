@@ -319,7 +319,7 @@ public final class LightsDeviceFeature {
 
     /** True when the Triggerbot flicked this tick. */
     private static boolean triggerTick(Minecraft client, LightsDeviceConfig cfg, boolean s2Open) {
-        if (McCompat.screen(client) != null) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             // Any screen: with a menu up the mouse is not steering the crosshair, so "looking at" is stale.
             pendingPos = null;
             return false;

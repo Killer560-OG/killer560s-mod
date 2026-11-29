@@ -261,7 +261,7 @@ public final class SecretAuraFeature {
             // Runs even while a screen is open: a chest's GUI opening right after our click means it worked
             // (its lid open-ness can already be back to 0 by the time the GUI is closed again).
             if (lastClickKey != null && now - lastClickMs < 2000) {
-                if (McCompat.screen(client) != null) {
+                if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
                     markDone(lastClickKey, "screen opened after click");
                     lastClickKey = null;
                 } else if (com.killer560.hub.util.ChestWindows.since(lastClickWindows)

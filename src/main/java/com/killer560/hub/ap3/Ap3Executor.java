@@ -836,7 +836,8 @@ public final class Ap3Executor {
             return;
         }
         boolean busy = isRunning();
-        boolean screenOpen = McCompat.screen(client) != null;
+        // A mod screen is no screen (util/ModScreens), except AP3's own route editor: a node half edited there must not run.
+        boolean screenOpen = com.killer560.hub.util.ModScreens.blocksAutomation(client) || McCompat.screen(client) instanceof Ap3EditScreen;
         if (busy) {
             if (screenOpen && !screenAllowed() && !gateOnlyWaiting()) {
                 stop("a screen opened");
@@ -1995,7 +1996,7 @@ public final class Ap3Executor {
 
     /** Something is aiming or turning him, or a screen is open: a USE waits for the normal path. */
     private static boolean aimBusy(Minecraft client) {
-        if (actNode != null || aiming || McCompat.screen(client) != null) {
+        if (actNode != null || aiming || com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             return true;
         }
         if (activeNode == null) {
@@ -2164,7 +2165,7 @@ public final class Ap3Executor {
             return;
         }
         LocalPlayer player = client.player;
-        if (player == null || client.level == null || client.gameMode == null || McCompat.screen(client) != null) {
+        if (player == null || client.level == null || client.gameMode == null || com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             return; // finishUse times it out
         }
         // A turned click waits one more tick: the turn was made at END, after that tick's movement packet, so the
@@ -2581,7 +2582,7 @@ public final class Ap3Executor {
     // ---- close gate: "only fires on left click, or after a terminal closes" ------------------------------------
 
     private static void tickGate(Minecraft client) {
-        if (McCompat.screen(client) != null) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             gateSawScreen = true;
         } else if (gateSawScreen) {
             releaseGate("the screen closed");
@@ -5381,7 +5382,7 @@ public final class Ap3Executor {
             return horizontalSpeed(player) <= Ap3AlignMath.ZERO_VELOCITY && player.onGround() ? "he has stopped"
                     : "AP3 has nothing more to drive";
         }
-        if (McCompat.screen(client) != null) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             return "a screen is open";
         }
         if (actNode != null) {
@@ -6042,7 +6043,7 @@ public final class Ap3Executor {
             clearMovement(); // a momentum-keeping charge waiting for Blink to bank: brake, the walk resumes after
             return;
         }
-        if (McCompat.screen(Minecraft.getInstance()) != null && !(termAuraScreenOpen() && termAuraByFeature)) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(Minecraft.getInstance()) && !(termAuraScreenOpen() && termAuraByFeature)) {
             // (A terminal Terminal Aura opened beside the walk is not the route's: the walk goes on under it, since an
             // aura never changes his movement - killer560 2026-11-16.)
             // A screen the node asked for is open (a TERMINAL's GUI, a close gate, the leap menu): the run is kept

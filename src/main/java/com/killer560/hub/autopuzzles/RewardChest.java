@@ -3,7 +3,6 @@ package com.killer560.hub.autopuzzles;
 import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
 import com.killer560.hub.util.ModLog;
-import com.killer560.hub.compat.McCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -213,7 +212,7 @@ final class RewardChest {
         sinceClick++;
         AutoPuzzleActivity.note(tag);
         if (clickedAwaitingScreen && target != null && com.killer560.hub.util.ChestWindows.since(windowMark)) {
-            done(target, McCompat.screen(client) != null ? "its window opened" : "its window arrived (not shown)");
+            done(target, com.killer560.hub.util.ModScreens.blocksAutomation(client) ? "its window opened" : "its window arrived (not shown)");
             return;
         }
         if (ownWindow > 0) {
@@ -223,7 +222,7 @@ final class RewardChest {
             if (closed) {
                 LOGGER.info("[AutoPuzzles] {}: closed the chest window it opened", tag);
             }
-            ownWindow = closed || McCompat.screen(client) != null ? 0 : ownWindow - 1;
+            ownWindow = closed || com.killer560.hub.util.ModScreens.blocksAutomation(client) ? 0 : ownWindow - 1; // its window, not a mod screen
             if (ownWindow > 0) {
                 return; // its window has not come up yet
             }
@@ -235,7 +234,7 @@ final class RewardChest {
                 return;
             }
         }
-        if (McCompat.screen(client) != null) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             // Any other screen (the Interactive Map, chat, a menu) is not the chest's window: only a chest window that
             // arrived after the click (above) or its lid says it opened. acslow3-1115: his map screen ended the step as
             // "opened" while the chest was still locked.

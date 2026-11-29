@@ -120,7 +120,6 @@ public final class AutoRoutesConfig {
     /** killer560, 2026-10-05: "I wanted the auto routes to have a toggle to work while my im is open. Not running but
      *  while the map itself is open." ON: the Interactive Map's SCREEN counts as no screen (nodes fire, a route keeps
      *  running); its own warps still stop routes as before. Off by default. */
-    private boolean runWhileMapOpen = false;
     /** Replan For My Range (killer560, 2026-10-26): saved path warps longer than this player's etherwarp reaches are
      *  planned again for his range. Off: everyone flies the saved warps as planned (planned with Transmission Tuners). */
     private boolean replanForRange = false;
@@ -251,7 +250,6 @@ public final class AutoRoutesConfig {
                 }
                 cfg.replanForRange = ConfigJson.getBool(o, "replanForRange", cfg.replanForRange);
                 cfg.startFromStartNodeOnly = ConfigJson.getBool(o, "startFromStartNodeOnly", cfg.startFromStartNodeOnly);
-                cfg.runWhileMapOpen = ConfigJson.getBool(o, "runWhileMapOpen", cfg.runWhileMapOpen);
                 cfg.killMimic = ConfigJson.getEnum(o, "killMimic", KillMimic.class, cfg.killMimic);
                 cfg.masterOneTry = ConfigJson.getBool(o, "masterOneTry", cfg.masterOneTry);
                 cfg.masterSkipKills = ConfigJson.getBool(o, "masterSkipKills", cfg.masterSkipKills);
@@ -310,7 +308,6 @@ public final class AutoRoutesConfig {
         o.addProperty("legitMode", legitMode);
         o.addProperty("replanForRange", replanForRange);
         o.addProperty("startFromStartNodeOnly", startFromStartNodeOnly);
-        o.addProperty("runWhileMapOpen", runWhileMapOpen);
         o.addProperty("killMimic", killMimic.name());
         o.addProperty("masterOneTry", masterOneTry);
         o.addProperty("masterSkipKills", masterSkipKills);
@@ -392,8 +389,6 @@ public final class AutoRoutesConfig {
     public boolean isStartFromStartNodeOnly() { return isLegitMode() || startFromStartNodeOnly; }
     public boolean isStartFromStartNodeOnlyRaw() { return startFromStartNodeOnly; }
     public void setStartFromStartNodeOnly(boolean v) { startFromStartNodeOnly = v; }
-    public boolean isRunWhileMapOpen() { return runWhileMapOpen; }
-    public void setRunWhileMapOpen(boolean v) { runWhileMapOpen = v; }
     public boolean isMasterOneTry() { return masterOneTry; }
     public void setMasterOneTry(boolean v) { masterOneTry = v; }
     public boolean isMasterSkipKills() { return masterSkipKills; }

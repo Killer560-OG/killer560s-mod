@@ -70,7 +70,7 @@ public final class TerminalTriggerbotFeature {
         }
         LocalPlayer player = client.player;
         if (player == null || client.level == null || client.gameMode == null) return;
-        if (McCompat.screen(client) != null || player.isDeadOrDying()
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client) || player.isDeadOrDying()
                 || !Floor7Tracker.inF7Boss() || !Floor7Tracker.inPhase(Floor7Tracker.Phase.P3)) {
             // A screen being open is the normal case right after a successful click - drop the pending
             // trigger rather than firing it at whatever is behind the terminal you just opened.

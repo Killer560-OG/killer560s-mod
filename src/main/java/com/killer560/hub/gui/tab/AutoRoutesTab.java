@@ -54,7 +54,6 @@ import com.killer560.hub.compat.McCompat;
  * <pre>
  *   Auto Routes: ON
  *   Mode | Start From Start Node Only
- *   Run While Map Open
  *   Open Routes Folder | Reload Routes
  *   Render Style:  Style | Show Node Numbers,  Thickness | Height,  Breaker Block Display | Breaker Block Style
  *   Recording:     Start | Stop,  Start Key | Stop Key
@@ -163,8 +162,6 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
         startOnly.active = !cfg.isLegitMode();
         w.add(startOnly);
         y[0] += 24;
-        // killer560, 2026-10-05: work while the Interactive Map is open (not while it is warping you).
-        toggleCell(w, contentX, y[0], half, "Run While Map Open", cfg::isRunWhileMapOpen, cfg::setRunWhileMapOpen, null);
         // killer560, 2026-10-05: after he clicks a trapped chest, kill the mimic - Off / Hyperion / Spirit Sceptre.
         w.add(SettingsButtonWidget.cycleEnum(() -> killMimicText(cfg), cfg::getKillMimic, cfg::setKillMimic, cfg::save).bounds(contentX + half + GAP, y[0], right, 20).build());
         y[0] += 24;

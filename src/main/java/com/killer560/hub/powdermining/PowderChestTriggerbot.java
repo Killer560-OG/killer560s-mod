@@ -69,7 +69,7 @@ public final class PowderChestTriggerbot {
         ticks++;
         LocalPlayer player = client.player;
         if (player == null || client.gameMode == null || !PowderMiningConfig.getInstance().isChestTriggerbot()
-                || TreasureChests.chests().isEmpty() || com.killer560.hub.compat.McCompat.screen(client) != null
+                || TreasureChests.chests().isEmpty() || com.killer560.hub.util.ModScreens.blocksAutomation(client)
                 || !(client.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
             return;
         }

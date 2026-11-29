@@ -178,7 +178,7 @@ public final class AutoM5Feature {
             next(Phase.FIGHT);
             return;
         }
-        if (invuln > CHANNEL_TICKS || McCompat.screen(client) != null) {
+        if (invuln > CHANNEL_TICKS || com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             return;
         }
         if (++stepTicks > STEP_BUDGET_TICKS) {
@@ -251,7 +251,7 @@ public final class AutoM5Feature {
             Vec3 point = cfg.isM5AimHead() ? livid.getEyePosition() : livid.getBoundingBox().getCenter();
             AIM.tick(client, livid, point, false);
         }
-        if (!cfg.isM5Kill() || invuln > 0 || ticks < nextHitTick || McCompat.screen(client) != null
+        if (!cfg.isM5Kill() || invuln > 0 || ticks < nextHitTick || com.killer560.hub.util.ModScreens.blocksAutomation(client)
                 || !(client.hitResult instanceof EntityHitResult hit) || hit.getEntity() != livid) {
             return;
         }

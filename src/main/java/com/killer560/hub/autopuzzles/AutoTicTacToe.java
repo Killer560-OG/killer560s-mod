@@ -162,7 +162,7 @@ final class AutoTicTacToe {
                 CAMERA.release(client.player);
             }
         }
-        if (!roomSpotAttempted && cr != null && McCompat.screen(client) == null && !ClearExecutor.isBusy()) {
+        if (!roomSpotAttempted && cr != null && com.killer560.hub.util.ModScreens.automationMayRun(client) && !ClearExecutor.isBusy()) {
             // RIGHT IN FRONT OF THE BOARD (killer560, 2026-10-15: "It should just etherwarp right infront of the board
             // by default"): the standable block, nearest the Interactive Map's spot for this room, from which every
             // square is in reach - one etherwarp of the auto's own when there is a line onto it, else the Interactive
@@ -229,11 +229,11 @@ final class AutoTicTacToe {
         }
         LocalPlayer player = client.player;
         long now = System.currentTimeMillis();
-        if (McCompat.screen(client) != null || player.isShiftKeyDown()) {
-            hold((McCompat.screen(client) != null ? "a screen is open" : "sneaking") + " - move " + AutoPuzzleUtil.fmt(best)
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client) || player.isShiftKeyDown()) {
+            hold((com.killer560.hub.util.ModScreens.blocksAutomation(client) ? "a screen is open" : "sneaking") + " - move " + AutoPuzzleUtil.fmt(best)
                     + " waits");
             if (approaching) {
-                stopApproach(client, McCompat.screen(client) != null ? "a screen opened" : "sneaking");
+                stopApproach(client, com.killer560.hub.util.ModScreens.blocksAutomation(client) ? "a screen opened" : "sneaking");
             }
             return;
         }
@@ -496,7 +496,7 @@ final class AutoTicTacToe {
 
     private static void tickChest(Minecraft client, LocalPlayer player, int[] cr) {
         AutoPuzzleActivity.note("Tic Tac Toe");
-        if (McCompat.screen(client) != null) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             if (chestStage == ChestStage.AURA) {
                 advanceChest(ChestStage.WALK_BACK, "the chest's window opened");
             } else if (chestStage == ChestStage.WALK_BACK && com.killer560.hub.util.ChestWindows.closeOwn(client)) {

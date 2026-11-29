@@ -5367,8 +5367,8 @@ public final class RouteExecutor {
             // runs later in this same tick and turns a held use key into startUseItem whenever its rightClickDelay is
             // 0 - so the first use goes on the firing tick and then one every 4 ticks, packet for packet what a held
             // right click sends (javap, 26.1.2 and 26.2: keyUse.isDown && rightClickDelay == 0 && !isUsingItem).
-            // Under the Interactive Map (Run While Map Open) handleKeybinds does not run; HeldUsePickMixin takes
-            // that step instead (heldUseUnderScreen).
+            // Under one of the mod's own screens (the Interactive Map, the settings menu) handleKeybinds does not run;
+            // HeldUsePickMixin takes that step instead.
             batUseBase = AwaitEvents.weaponUses();
             holdUse(client, player, node);
             logActed(node, " (" + weapon.label() + ", holding use until " + goal + (bat ? " bat kill(s))"
@@ -5769,19 +5769,6 @@ public final class RouteExecutor {
                 player));
     }
 
-    /**
-     * Whether vanilla's held-use step has to be run by hand this tick: a crypt node holds the use key while a screen the
-     * route runs under is open - the Interactive Map with Run While Map Open ({@link AutoRoutesFeature#screenBlocks} false).
-     * {@code Minecraft.tick} skips {@code handleKeybinds} under any screen (javap 26.1.2 and 26.2), so the held key
-     * would send nothing there; {@code mixin/HeldUsePickMixin} then calls {@code startUseItem} by vanilla's own rule
-     * (key down, {@code rightClickDelay == 0}, not using an item) right after the tick's pick - a use every 4 ticks, as
-     * with no screen (killer560, 2026-10-07: "the crypt node is not working while I have the interactive map menu open",
-     * testkit 96-ar-405-crypt-mapopen). Any other screen holds the route and sends nothing, as vanilla would.
-     */
-    public static boolean heldUseUnderScreen(Minecraft client) {
-        return useHeld && running && client.player != null && McCompat.screen(client) != null
-                && !AutoRoutesFeature.screenBlocks(client);
-    }
 
     private static void restoreCryptSlot(Minecraft client, LocalPlayer player) {
         if (cryptSlotBefore >= 0 && cryptSlotBefore <= 8) {

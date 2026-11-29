@@ -183,7 +183,7 @@ public final class AutoBeams {
         if (!GUARD.fresh()) {
             return; // AutoGuard logs this one itself
         }
-        if (McCompat.screen(client) != null) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             say("waiting: a screen is open");
             return;
         }

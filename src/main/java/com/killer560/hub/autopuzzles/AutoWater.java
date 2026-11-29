@@ -159,7 +159,7 @@ final class AutoWater {
         wasInRoom = true;
         CAMERA.keep(client.player);
         int[] cr = LiveMapFeature.currentRoomClayAndRotation();
-        if (!startAreaAttempted && cr != null && McCompat.screen(client) == null) {
+        if (!startAreaAttempted && cr != null && com.killer560.hub.util.ModScreens.automationMayRun(client)) {
             // Pure navigation, no solver data involved - tried once per room visit regardless of the solver/GUARD
             // state below, same as walking OUT of Boulder/Teleport Maze doesn't wait on their solvers either.
             BlockPos start = START_SPOT_RELATIVE == null ? null
@@ -208,7 +208,7 @@ final class AutoWater {
             CHEST.tick(client);
             return;
         }
-        if (cr == null || McCompat.screen(client) != null) {
+        if (cr == null || com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             waitFor(cr == null ? "the room's rotation is not known yet" : "a screen is open");
             return;
         }

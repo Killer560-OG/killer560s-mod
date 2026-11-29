@@ -48,7 +48,7 @@ public final class AutoSuperboomFeature {
     private static void tick(Minecraft client) {
         LocalPlayer player = client.player;
         if (player == null || client.level == null || !AutoSuperboomConfig.getInstance().isEnabled()
-                || !DungeonState.isInDungeon() || McCompat.screen(client) != null) {
+                || !DungeonState.isInDungeon() || com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             restoreSlot = -1;
             return;
         }

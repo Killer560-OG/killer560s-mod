@@ -60,7 +60,6 @@ public final class AutoRoutesFeature {
     private static boolean editMode;
     /** The DUNGEON_BREAKER node {@code /ar edit db} right-clicks add blocks to (chosen when edit mode turns on). */
     private static RouteNode editBreakerNode;
-    private static boolean mapWasOpen;
     private static boolean hidden;
     /** Interlock 4: set by any map / Blood Rush teleport, cleared once the START node arms or the room changes. */
     private static boolean mapArrivalGuard;
@@ -1083,31 +1082,8 @@ public final class AutoRoutesFeature {
         AwaitEvents.tick(client);
         MimicKiller.tick(client);
 
-        // Interlock 1: Interactive Map open -> hidden and inert - unless Run While Map Open is on, when the map's
-        // screen is no screen at all (its warps are still interlock 5 below).
-        boolean mapOpen = McCompat.screen(client) instanceof InteractiveMapScreen && !cfg.isRunWhileMapOpen();
-        if (mapOpen) {
-            gate("Interactive Map open");
-            if (!mapWasOpen && RouteExecutor.isRunning()) {
-                RouteExecutor.stop("Interactive Map opened");
-            }
-            mapWasOpen = true;
-            hidden = true;
-            addedToFire = null;
-            return;
-        }
-        if (mapWasOpen) {
-            // Interlock 3 + 4: closing the map re-arms from the START node only, and only the START node.
-            LOGGER.info("[AutoRoutes] Interactive Map closed: start-only hold on, latch cleared, tick={}", AwaitEvents.now());
-            mapWasOpen = false;
-            mapArrivalGuard = true;
-            // The map is only closed by its key, so in Repress mode the whole warp can happen while it is
-            // still open - and the room change then arrived with arrivedByTeleport false, which cleared the
-            // very guard it should have kept. You cannot walk with a screen open, so any room change seen
-            // across a map-open span is a teleport (2026-09-16 review).
-            arrivedByTeleport = true;
-            latchedNode = null;
-        }
+        // The Interactive Map is one of the mod's own screens, so routes run under it like under no screen (killer560,
+        // 2026-11-26; it was Interlock 1 + 3, behind the old Run While Map Open switch). Its warps are interlock 5 below.
         hidden = false;
 
         // A start-node trip whose last landing the server has just confirmed ends now, so the node can arm this tick.
@@ -1309,13 +1285,13 @@ public final class AutoRoutesFeature {
     }
 
     /**
-     * Whether the open screen holds Auto Routes back. Every screen does, except the Interactive Map's own while Run
-     * While Map Open is on (killer560, 2026-10-05) - chests, inventories, chat and the node editor still pause it.
+     * Whether the open screen holds Auto Routes back: every screen but the mod's own ({@code util/ModScreens}, killer560
+     * 2026-11-26). Chests, inventories and chat still pause it, and so does its own node editor: a node half edited there
+     * must not fire under it.
      */
     public static boolean screenBlocks(Minecraft client) {
-        net.minecraft.client.gui.screens.Screen screen = McCompat.screen(client);
-        return screen != null
-                && !(screen instanceof InteractiveMapScreen && AutoRoutesConfig.getInstance().isRunWhileMapOpen());
+        return com.killer560.hub.util.ModScreens.blocksAutomation(client)
+                || McCompat.screen(client) instanceof AutoRoutesEditScreen;
     }
 
     /** Breaker nodes re-fired during the current stand on their tile (cleared when he steps off every node). */
@@ -1717,7 +1693,6 @@ public final class AutoRoutesFeature {
         teleportSettleTicks = 0;
         latchedNode = null;
         lastRoom = null;
-        mapWasOpen = false;
         mapArrivalGuard = false;
         externalTeleport = false;
         renderFailed = false;

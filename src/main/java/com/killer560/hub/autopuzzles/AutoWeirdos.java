@@ -268,7 +268,7 @@ final class AutoWeirdos {
                                 + WeirdosSolverFeature.getHeardCount() + " of 3 weirdos have spoken (talk to NPCs is off)");
                 return;
             }
-            if (McCompat.screen(client) != null) {
+            if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
                 stopWalking(client, "a screen opened");
                 waitFor("a screen is open - not talking");
                 return;
@@ -731,7 +731,7 @@ final class AutoWeirdos {
             LOGGER.info("[AutoPuzzles] Weirdos: chose the solver's correct chest {} ({} wrong chest(s) known, {} of 3"
                     + " talked to)", AutoPuzzleUtil.fmt(chest), WeirdosSolverFeature.getWrongChestCount(), talked.size());
         }
-        if (McCompat.screen(client) != null) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             stopWalking(client, "a screen opened");
             return;
         }

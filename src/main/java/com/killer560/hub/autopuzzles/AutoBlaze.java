@@ -353,7 +353,7 @@ final class AutoBlaze {
         if (!GUARD.fresh()) {
             return; // AutoGuard logs this one itself
         }
-        if (McCompat.screen(client) != null) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             say("waiting: a screen is open");
             return;
         }
@@ -1354,7 +1354,7 @@ final class AutoBlaze {
         // the air), and a lapsed lease drops the camera onto a body turned at the chest (93-solve-lowerblaze's camera
         // check, 2026-10-15).
         SECRET_CAM.keep(player);
-        if (McCompat.screen(client) != null) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             held("secretscreen", "secret trip (" + secretStage + ") waits - a screen is open");
             return;
         }

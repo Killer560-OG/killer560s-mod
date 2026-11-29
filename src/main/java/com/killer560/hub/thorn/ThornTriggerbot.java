@@ -38,7 +38,7 @@ public final class ThornTriggerbot {
     static void tick(Minecraft client, boolean active) {
         if (!BuildVariant.CHEAT_FEATURES_ENABLED) return;
         LocalPlayer player = client.player;
-        boolean want = active && player != null && client.level != null && McCompat.screen(client) == null
+        boolean want = active && player != null && client.level != null && com.killer560.hub.util.ModScreens.automationMayRun(client)
                 && ThornConfig.getInstance().isTriggerbotEnabled() && !player.isDeadOrDying()
                 && TRIBAL_SPEAR_ID.equals(ItemIdentity.skyblockId(player.getMainHandItem()))
                 && (!ThornConfig.getInstance().isTriggerbotAimed() || aimedAtThorn(client, player));

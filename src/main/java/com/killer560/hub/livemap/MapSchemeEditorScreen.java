@@ -217,4 +217,10 @@ public class MapSchemeEditorScreen extends Screen implements MenuThemedScreen {
     public void onClose() {
         McCompat.setScreen(this.minecraft, parent);
     }
+
+    /** Client-only: never pause the singleplayer sim under it (automation-in-mod-screens-1126). */
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
 }

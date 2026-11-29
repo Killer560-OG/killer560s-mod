@@ -103,7 +103,7 @@ public final class PigeonDrillSwap {
         if (pendingTicks <= 0) return;
         LocalPlayer player = client.player;
         if (player == null || !MiningQolConfig.getInstance().isPigeonDrill()
-                || com.killer560.hub.compat.McCompat.screen(client) != null) {
+                || com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             pendingTicks = 0; // the menu is already up (a vanilla client cannot change its slot) or the setting went off
             return;
         }
@@ -136,7 +136,7 @@ public final class PigeonDrillSwap {
     private static void verify(Minecraft client) {
         LocalPlayer player = client.player;
         verifyTicks = 0;
-        if (player == null || com.killer560.hub.compat.McCompat.screen(client) != null) return;
+        if (player == null || com.killer560.hub.util.ModScreens.blocksAutomation(client)) return;
         int held = player.getInventory().getSelectedSlot();
         if (held == verifySlot) {
             ModChat.log("Pigeon Drill", Component.literal("Swapped to " + stripped(player.getInventory().getItem(verifySlot)) + ".")

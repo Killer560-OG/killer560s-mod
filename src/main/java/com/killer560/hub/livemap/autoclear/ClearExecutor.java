@@ -1546,7 +1546,7 @@ public final class ClearExecutor {
      * without {@code inHand} (the gate hold) the sneak only.
      */
     private static void primeFirstWarp(Minecraft client, List<ClearNode> current, boolean inHand) {
-        boolean screen = com.killer560.hub.compat.McCompat.screen(client) != null;
+        boolean screen = com.killer560.hub.util.ModScreens.blocksAutomation(client);
         // Never under a container, and hands off while Kill Mimic fights the mimic of a chest just opened: the hold swapped
         // the AOTV back and turned the body to the first warp, so every sceptre use went out as an AOTV use at the warp's
         // pitch and the mimic never died (fullclear-1016 run 010, Cage).
@@ -2092,7 +2092,7 @@ public final class ClearExecutor {
      * @return false under his open screen or the tick after it (nothing primed)
      */
     public static boolean primeSneak() {
-        if (com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance()) != null || screenTick >= clientTicks - 1) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(Minecraft.getInstance()) || screenTick >= clientTicks - 1) {
             return false;   // never under his open container, nor the tick after (primeFirstWarp's rule: a swap or sneak beside his click there)
         }
         castPrimedTick = clientTicks;

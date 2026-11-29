@@ -2,7 +2,6 @@ package com.killer560.hub.autopuzzles;
 
 import com.killer560.hub.architect.ArchitectDraftConfig;
 import com.killer560.hub.architect.ArchitectDraftFeature;
-import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.SackCommands;
@@ -189,7 +188,7 @@ public final class PuzzleRestart {
                 int slot = hotbarDraft(inv);
                 if (slot < 0) {
                     to(Stage.FETCH);
-                } else if (McCompat.screen(client) != null) {
+                } else if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
                     if (waited > FETCH_TICKS) {
                         giveUp("a screen stayed open");
                     }

@@ -123,7 +123,7 @@ final class AutoIcePath {
             CHEST.tick(client);
             return;
         }
-        if (McCompat.screen(client) != null) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             say("waiting: a screen is open");
             return;
         }

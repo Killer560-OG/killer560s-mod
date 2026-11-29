@@ -64,7 +64,7 @@ public final class LeftClickEtherwarp {
     public static void register() {
         ClientTickEvents.START_CLIENT_TICK.register(client -> {
             clientTick++;
-            if (pendingTicks >= 0 && (McCompat.screen(client) != null || client.player == null)) {
+            if (pendingTicks >= 0 && (com.killer560.hub.util.ModScreens.blocksAutomation(client) || client.player == null)) {
                 drop(client.player == null ? "no player" : "a screen opened before the sneak reached the server");
             }
         });

@@ -309,7 +309,7 @@ public final class AutoI4Feature {
         if (!I4SensorsFeature.isOnDungeonServer(client)) {
             return "not on hypixel.net/p3sim.net";
         }
-        if (McCompat.screen(client) != null) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             return "a screen is open";
         }
         if (!I4SensorsFeature.isOnDevice(player.position())) {
@@ -715,7 +715,7 @@ public final class AutoI4Feature {
         // Clicking only once the device has started, holding the bow, with no menu open.
         // His attack or hotbar key goes out later this tick, and vanilla never sends either after a use in one tick
         // (experimental GrimAC PacketOrderI): the shot waits a tick.
-        if (sessionBaseCps <= 0 || McCompat.screen(client) != null || !player.getMainHandItem().is(Items.BOW)
+        if (sessionBaseCps <= 0 || com.killer560.hub.util.ModScreens.blocksAutomation(client) || !player.getMainHandItem().is(Items.BOW)
                 || now < nextClickAtMs || com.killer560.hub.util.ActionGate.hisAttackOrSwapQueued(client)) {
             return;
         }
