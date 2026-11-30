@@ -95,7 +95,8 @@ final class SolverEspRows {
                     new ColorRow("Solver Other Blazes Color", 1.0f, 1.0f, 1.0f)},
             SolverEspConfig.Solver.TIC_TAC_TOE, new ColorRow[]{new ColorRow("Solver Best Move Color", 0.33f, 1.0f, 0.33f),
                     new ColorRow("Solver Predicted Move Color", 1.0f, 1.0f, 0.33f)},
-            SolverEspConfig.Solver.BEAMS, new ColorRow[]{new ColorRow("Solver Misaligned Pair Color", 1.0f, 0.15f, 0.15f)});
+            SolverEspConfig.Solver.BEAMS, new ColorRow[]{new ColorRow("Solver Misaligned Pair Color", 1.0f, 0.15f, 0.15f)},
+            SolverEspConfig.Solver.P4_PLATFORM, new ColorRow[]{new ColorRow("Solver Highlight Color", 0xFF33FFFF)});
 
     /** The Through Walls row alone, at {@code y}. */
     static void throughWallsRow(List<AbstractWidget> widgets, SolverEspConfig.Solver solver, int x, int width, int y) {

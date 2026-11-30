@@ -1,6 +1,7 @@
 package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.p4platform.P4PlatformHighlightConfig;
+import com.killer560.hub.puzzlesolvers.SolverEspConfig;
 import net.minecraft.client.gui.components.AbstractWidget;
 
 import java.util.ArrayList;
@@ -27,17 +28,8 @@ public class P4PlatformHighlightTab extends BaseTab {
         }
         y += 26;
 
-        widgets.add(onOffButton("Filled Box", cfg::isFilled, cfg::setFilled, cfg::save,
-                null, contentX, y, contentWidth, 18));
-        y += 22;
-        widgets.add(swatchRow(contentX, y, contentWidth, "Color", 0xFF000000 | cfg.getColor(), 0xFF33FFFF,
-                c -> {
-                    cfg.setColor(c);
-                    cfg.save();
-                }));
-
-        // No shared Solver Highlight section here (killer560, 2026-10-18): the 3x3 highlight is the only thing this tab draws,
-        // and its own switch and Filled Box are the rows above.
+        // The same highlight rows as the solvers (p4style-1129): highlight switch, through walls, style, color, line width.
+        SolverEspRows.append(widgets, SolverEspConfig.Solver.P4_PLATFORM, contentX, contentWidth, y, true);
 
         return widgets;
     }

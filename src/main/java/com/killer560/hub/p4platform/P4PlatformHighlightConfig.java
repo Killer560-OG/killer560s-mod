@@ -4,6 +4,7 @@ import com.killer560.hub.util.ModPaths;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
+import com.killer560.hub.puzzlesolvers.SolverEspConfig;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -20,8 +21,6 @@ public final class P4PlatformHighlightConfig {
     private static P4PlatformHighlightConfig instance;
 
     private boolean enabled = false;
-    private boolean filled = true;
-    private int color = 0x33FFFF;
 
     private P4PlatformHighlightConfig() {
     }
@@ -49,9 +48,18 @@ public final class P4PlatformHighlightConfig {
             JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
             P4PlatformHighlightConfig cfg = new P4PlatformHighlightConfig();
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
-            cfg.filled = ConfigJson.getBool(obj, "filled", true);
-            cfg.color = ConfigJson.getInt(obj, "color", cfg.color) & 0xFFFFFF;
             instance = cfg;
+            // p4style-1129: Filled Box and Color moved into the shared solver highlight rows (SolverEspConfig); carry an old file's values over once.
+            if (obj.has("filled") || obj.has("color")) {
+                SolverEspConfig se = SolverEspConfig.getInstance();
+                se.setWaypointStyle(SolverEspConfig.Solver.P4_PLATFORM, ConfigJson.getBool(obj, "filled", true)
+                        ? SolverEspConfig.WaypointStyle.FULL : SolverEspConfig.WaypointStyle.OUTLINE);
+                if (obj.has("color")) {
+                    se.setColor(SolverEspConfig.Solver.P4_PLATFORM, 0, ConfigJson.getInt(obj, "color", 0x33FFFF) & 0xFFFFFF);
+                }
+                se.save();
+                cfg.save();
+            }
         } catch (Exception e) {
             instance = new P4PlatformHighlightConfig();
         }
@@ -60,8 +68,6 @@ public final class P4PlatformHighlightConfig {
     public void save() {
         JsonObject obj = new JsonObject();
         obj.addProperty("enabled", enabled);
-        obj.addProperty("filled", filled);
-        obj.addProperty("color", color);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -74,13 +80,4 @@ public final class P4PlatformHighlightConfig {
         this.enabled = enabled;
         com.killer560.hub.util.FeatureBits.changed();
     }
-
-    public boolean isFilled() { return filled; }
-
-    public void setFilled(boolean filled) { this.filled = filled; }
-
-    /** RGB of the highlight; the default is the cyan it always drew. */
-    public int getColor() { return color; }
-
-    public void setColor(int argb) { color = argb & 0xFFFFFF; }
 }

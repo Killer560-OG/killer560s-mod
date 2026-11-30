@@ -1395,7 +1395,6 @@ final class SettingTooltipsData {
         d.put("ultimate key", "Key or mouse button that uses your class Ultimate.");
         d.put("p4 platform highlight", "F7/M7 only: boxes the platform you mine through to reach Necron.");
         d.put("p4 platform highlight/color", "Color of the platform box and its fill.");
-        d.put("filled box", "Fills the platform highlight with translucent cyan; OFF draws only the outline.");
         d.put("command keybinds", "Keys that run common Skyblock menu commands for you.");
         d.put("pets", "Key that runs /pets. Backspace clears the bind.");
         d.put("storage", "Key that runs /storage. Backspace clears the bind.");
