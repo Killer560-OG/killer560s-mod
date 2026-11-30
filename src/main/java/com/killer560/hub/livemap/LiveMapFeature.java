@@ -92,6 +92,9 @@ public final class LiveMapFeature {
     private static final Tile[] grid = new Tile[GRID * GRID];
     /** Cells the world scan read in a loaded chunk and found nothing in: a slot with no room, a gap with no door. */
     private static final boolean[] seenEmpty = new boolean[GRID * GRID];
+    /** Cells whose chunk the server just sent ({@link #onChunkArrived}), read on the next tick without the 250 ms wait. */
+    private static final boolean[] arrivedCell = new boolean[GRID * GRID];
+    private static boolean anyArrived;
     /** Per-tile core-hash match (even cells only). Room-level identity lives on {@link RoomGroup#entry}. */
     private static final RoomEntry[] roomEntryGrid = new RoomEntry[GRID * GRID];
     /** Rotation/corner, stored on the tile whose corner (or, for bounding-box hits, the group's main tile)
@@ -264,6 +267,8 @@ public final class LiveMapFeature {
         simRoomExtent = null;
         java.util.Arrays.fill(grid, Tile.UNKNOWN);
         java.util.Arrays.fill(seenEmpty, false);
+        java.util.Arrays.fill(arrivedCell, false);
+        anyArrived = false;
         java.util.Arrays.fill(roomEntryGrid, null);
         java.util.Arrays.fill(rotationGrid, -1);
         java.util.Arrays.fill(loggedNoRotation, false);
@@ -378,11 +383,15 @@ public final class LiveMapFeature {
             }
         }
         if (!scanning) {
+            anyArrived = false;
             return;
         }
         RoomDatabase.ensureLoading();
         long now = System.currentTimeMillis();
         if (now - lastScanAtMs < 250) {
+            if (anyArrived) {
+                scanArrived(client);
+            }
             return;
         }
         lastScanAtMs = now;
@@ -493,64 +502,113 @@ public final class LiveMapFeature {
         int[] rooms = MapPainter.currentFloorRooms();
         int maxX = rooms[0] * 2 - 1;
         int maxZ = rooms[1] * 2 - 1;
+        if (anyArrived) {
+            anyArrived = false;
+            java.util.Arrays.fill(arrivedCell, false);   // this pass reads every cell anyway
+        }
         // Logging only: every cell this pass classified for the first time, one line per pass.
         StringBuilder classified = null;
         for (int x = 0; x < maxX; x++) {
             for (int z = 0; z < maxZ; z++) {
-                int idx = x + z * GRID;
-                int wx = START_X + x * HALF_ROOM;
-                int wz = START_Z + z * HALF_ROOM;
-
-                boolean rowEven = z % 2 == 0;
-                boolean colEven = x % 2 == 0;
-
-                // Room identity can still be filled in after the tile itself was already marked (e.g. the
-                // database finished loading after this cell was first scanned), so this re-checks even on
-                // an already-known ROOM tile - unless another tile of the same room already identified it.
-                if (grid[idx] == Tile.ROOM && rowEven && colEven && roomEntryGrid[idx] == null
-                        && RoomDatabase.isReady() && !cachedGroupHasEntry(idx)
-                        && ChunkCacheManager.isLoadedOrCached(client.level, new BlockPos(wx, 70, wz))) {
-                    identifyTile(client, idx, wx, wz);
-                }
-                if (grid[idx] != Tile.UNKNOWN) {
-                    continue;
-                }
-
-                BlockPos probe = new BlockPos(wx, 70, wz);
-                if (!ChunkCacheManager.isLoadedOrCached(client.level, probe)) {
-                    continue;
-                }
-                int roofHeight = getHighestY(client, wx, wz);
-                if (roofHeight <= 0) {
-                    if (!seenEmpty[idx]) {
-                        seenEmpty[idx] = true; // a loaded column with nothing in it: no room, or a wall gap (MapInference)
-                        mapVersion++;
-                    }
-                    continue;
-                }
-
-                groupsDirty = true;
-                if (rowEven && colEven) {
-                    grid[idx] = Tile.ROOM;
-                    identifyTile(client, idx, wx, wz);
-                } else if (doorGap(roofHeight, entranceGate(client, wx, wz))) {
-                    // acclears-1126: some Entrances' roof overhangs their doorway (roof 98 at 01:08 and 01:18 on 11-26),
-                    // and the gap read as a connector, so before the map the Entrance had no door and Dungeons Autopilot
-                    // decided "nothing left it can reach" at the start. The gate's own blocks say it is the door.
-                    grid[idx] = classifyDoor(client, wx, wz);
-                } else {
-                    // Connector between two tiles of one larger room (or a 2x2 room's center) - the filled
-                    // wall gap. Joins the neighboring tiles into one room in rebuildGroups().
-                    grid[idx] = Tile.ROOM;
-                }
-                if (classified == null) {
-                    classified = new StringBuilder();
-                }
-                classified.append(' ').append(x).append(',').append(z).append('=')
-                        .append(rowEven && colEven ? "tile" : grid[idx] == Tile.ROOM ? "connector" : grid[idx].name())
-                        .append("(roof ").append(roofHeight).append(')');
+                classified = scanCell(client, x, z, classified);
             }
         }
+        finishScan(client, classified);
+    }
+
+    /**
+     * The server just sent chunk {@code cx, cz} (from {@code ChunkCacheManager.onChunkReceived}, client thread, every
+     * world). Each chunk holds at most one grid cell's probe column (cells are 16 blocks apart), so this marks that cell
+     * and the next tick reads it alone instead of waiting up to 250 ms for the full pass (mapscan-trap-1129: Hypixel
+     * sends some chunks late, and the room then waits for the scan on top of the chunk).
+     */
+    public static void onChunkArrived(int cx, int cz) {
+        int x = cx - (START_X >> 4);
+        int z = cz - (START_Z >> 4);
+        if (x >= 0 && x < GRID && z >= 0 && z < GRID) {
+            arrivedCell[x + z * GRID] = true;
+            anyArrived = true;
+        }
+    }
+
+    /** Reads only the cells whose chunk just arrived (see {@link #onChunkArrived}). */
+    private static void scanArrived(Minecraft client) {
+        anyArrived = false;
+        if (client.level == null) {
+            return;
+        }
+        int[] rooms = MapPainter.currentFloorRooms();
+        int maxX = rooms[0] * 2 - 1;
+        int maxZ = rooms[1] * 2 - 1;
+        StringBuilder classified = null;
+        for (int idx = 0; idx < arrivedCell.length; idx++) {
+            if (arrivedCell[idx]) {
+                arrivedCell[idx] = false;
+                if (idx % GRID < maxX && idx / GRID < maxZ) {
+                    classified = scanCell(client, idx % GRID, idx / GRID, classified);
+                }
+            }
+        }
+        finishScan(client, classified);
+    }
+
+    /** Classifies (and, for a room tile, identifies) one grid cell; returns the log line so far. */
+    private static StringBuilder scanCell(Minecraft client, int x, int z, StringBuilder classified) {
+        int idx = x + z * GRID;
+        int wx = START_X + x * HALF_ROOM;
+        int wz = START_Z + z * HALF_ROOM;
+
+        boolean rowEven = z % 2 == 0;
+        boolean colEven = x % 2 == 0;
+
+        // Room identity can still be filled in after the tile itself was already marked (e.g. the
+        // database finished loading after this cell was first scanned), so this re-checks even on
+        // an already-known ROOM tile - unless another tile of the same room already identified it.
+        if (grid[idx] == Tile.ROOM && rowEven && colEven && roomEntryGrid[idx] == null
+                && RoomDatabase.isReady() && !cachedGroupHasEntry(idx)
+                && ChunkCacheManager.isLoadedOrCached(client.level, new BlockPos(wx, 70, wz))) {
+            identifyTile(client, idx, wx, wz);
+        }
+        if (grid[idx] != Tile.UNKNOWN) {
+            return classified;
+        }
+
+        BlockPos probe = new BlockPos(wx, 70, wz);
+        if (!ChunkCacheManager.isLoadedOrCached(client.level, probe)) {
+            return classified;
+        }
+        int roofHeight = getHighestY(client, wx, wz);
+        if (roofHeight <= 0) {
+            if (!seenEmpty[idx]) {
+                seenEmpty[idx] = true; // a loaded column with nothing in it: no room, or a wall gap (MapInference)
+                mapVersion++;
+            }
+            return classified;
+        }
+
+        groupsDirty = true;
+        if (rowEven && colEven) {
+            grid[idx] = Tile.ROOM;
+            identifyTile(client, idx, wx, wz);
+        } else if (doorGap(roofHeight, entranceGate(client, wx, wz))) {
+            // acclears-1126: some Entrances' roof overhangs their doorway (roof 98 at 01:08 and 01:18 on 11-26),
+            // and the gap read as a connector, so before the map the Entrance had no door and Dungeons Autopilot
+            // decided "nothing left it can reach" at the start. The gate's own blocks say it is the door.
+            grid[idx] = classifyDoor(client, wx, wz);
+        } else {
+            // Connector between two tiles of one larger room (or a 2x2 room's center) - the filled
+            // wall gap. Joins the neighboring tiles into one room in rebuildGroups().
+            grid[idx] = Tile.ROOM;
+        }
+        if (classified == null) {
+            classified = new StringBuilder();
+        }
+        return classified.append(' ').append(x).append(',').append(z).append('=')
+                .append(rowEven && colEven ? "tile" : grid[idx] == Tile.ROOM ? "connector" : grid[idx].name())
+                .append("(roof ").append(roofHeight).append(')');
+    }
+
+    private static void finishScan(Minecraft client, StringBuilder classified) {
         if (classified != null) {
             LOGGER.info("[MapScan] world scan classified:{}", classified);
         }

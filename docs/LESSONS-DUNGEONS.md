@@ -27,6 +27,14 @@ scoring, terminals, and the Interactive Map's planner as the features call it. P
   (4..5, 5) of the 6x6 footprint; scanning all 121 cells read its roof as two ROOM tiles, which widened the map's
   fit to 6x6 (his "doesn't rescale for other floors") and kept the boss latch off until he was deep in the arena.
   `scan()` and `insideGridFootprint` now use `MapPainter.currentFloorRooms()`.
+- A room left "?" while its neighbors are identified is Hypixel's chunk, not the scan (mapscan-trap-1129, his 17:31 F7 on
+  11-29: Old Trap at 10,0, two chunks from the Entrance, identified 19 s in). The scan reads every unknown cell whether
+  the map shows it or not; the logger mod's packet counts showed the first ring of chunks arriving at 17:31:21-23 and the
+  column still empty, and the room read on the same pass as the re-send at 17:31:40 when he came back within the server's
+  7-chunk view range. Traps are not special (80 trap rooms in his logs since 11-20 came with their neighbors; 1 of 1518
+  tiles near the Entrance was late). Since then a cell is also read on the tick its chunk arrives
+  (`LiveMapFeature.onChunkArrived`, testkit 1129-hx-mapscan-chunkarrival), and the logger writes an `in chunk x,z filled=N`
+  line per dungeon-grid chunk so the next one shows whether its first copy was empty.
 - The dungeon map item's start corner is fixed per floor; measuring it from the first 16-pixel run of color 30 (as
   the reference does for F4+) read (16,5) on two of his M5 runs (2026-10-08 log) and shifted the whole map for the run.
   `DungeonMapScanner.knownCorner` holds every floor; the run is only a size check and the fallback for an unknown floor.

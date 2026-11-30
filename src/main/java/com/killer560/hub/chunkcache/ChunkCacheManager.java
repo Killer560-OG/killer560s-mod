@@ -272,6 +272,7 @@ public final class ChunkCacheManager {
 
     /** {@code ClientChunkCache.replaceWithPacketData} returned: this object is now the newest copy of that chunk. */
     public static void onChunkReceived(ChunkCacheStore store, int x, int z, LevelChunk chunk) {
+        com.killer560.hub.livemap.LiveMapFeature.onChunkArrived(x, z);   // with the cache on or off
         if (!active || store == null || chunk == null) {
             return;
         }
