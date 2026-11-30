@@ -816,6 +816,18 @@ public final class AutoRoutesFeature {
         return true;
     }
 
+    /**
+     * He stands in the ring of the start node of the room he is in, where it arms (Auto Secret's arrival check,
+     * ap-startnode-arm-1129: a start-node trip that ended off it waited 40 ticks for an arm that could not come).
+     */
+    public static boolean inStartNodeRing() {
+        LocalPlayer p = Minecraft.getInstance().player;
+        RouteCoords.Frame frame = p == null ? null : RouteCoords.Frame.current();
+        Route route = frame == null ? null : RouteStore.getInstance().forRoom(frame.roomName());
+        RouteNode start = route == null ? null : route.startNode();
+        return start != null && start.containsIn(frame, AutoRoutesConfig.getInstance().getHeight(), p.getBoundingBox());
+    }
+
     /** The block a warp onto {@code node} aims at: the one under it, or the nearest etherwarpable one; null if none. */
     private static BlockPos nodeGoal(RouteCoords.Frame frame, RouteNode node) {
         Vec3 real = RouteCoords.toReal(frame, node.relativePos());

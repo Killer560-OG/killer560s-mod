@@ -140,7 +140,15 @@ there); Auto Routes is in [LESSONS-ROUTES.md](LESSONS-ROUTES.md); the sim's side
   start-node warp asks for the block itself, the planner logs "the block itself cannot be reached" and flies its NEAR
   landing (up to ~5 blocks off), and the node arms only inside its ring. Seen in testkit 147 when its stand was under a sim
   chest that had not spawned yet (2026-10-26); a recorded route's start, etherwarped onto, does not hit it. Not changed in
-  the mod: walking from a near landing onto the node would be a new behavior for him to decide.
+  the mod: walking from a near landing onto the node would be a new behavior for him to decide. Since ap-startnode-arm-1129
+  the skip comes at once ("landed off its start node - skipped", `AutoRoutesFeature.inStartNodeRing`), not after 40 ticks.
+- **A start-node chain that stops bare in the room is not an arrival** (ap-startnode-arm-1129, his Well 11-29 21:53:01): a
+  hop whose ray failed from the chain's planned spot ("Failed from ...") ends in `ClearExecutor.cancel()` with
+  `lastPathFailed` false and no arrival callback, and the room check called it arrived: 40 ticks, "did not arm", a go-back,
+  5.4 s. Auto Secret now judges a START_NODE trip by the start node's ring: off it after a chain with no landing is a failed
+  trip, tried again from where he stands. The runorder audit's "go-back / start node not armed" sum also counts go-backs
+  after an item-secret await let go (his Quartz Knight and Archway that day); those are not start-node faults.
+  Testkit 1130-sim-ap-startnode-short / -off.
 - **Deciding the next trip inside the wait overwrote the wait's own count.** `onRouteDone` calls `decide`, which sets
   `routeStartClock`/`routeFoundAtStart` for the NEXT room, and the wait then counted the room it was leaving from that
   room's found count ("every secret counted after 1 tick" with the room still 4/5). The wait keeps the leaving room's own

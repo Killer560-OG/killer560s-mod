@@ -4130,7 +4130,8 @@ public final class AutoSecretFeature {
             // answered "no plan" is not waited for (rlfc-noway: his Dome top, 11-27, 10 dead ticks a failed plan, twice).
             return;
         }
-        boolean arrived = ClearExecutor.arrivalSeq() != arrivalSeqAtStart;
+        boolean landed = ClearExecutor.arrivalSeq() != arrivalSeqAtStart;
+        boolean arrived = landed;
         if (!arrived && (trip == Trip.START_NODE || trip == Trip.WALK_NODE) && ClearExecutor.lastPathFailed()) {
             // In the node's room is not on the node: a go-to with no warp chain onto it is a failed trip, not an arrival
             // that then waits 40 ticks for a start node he is not on (la-warpmiss-1126, his Pressure Plates ledge,
@@ -4150,6 +4151,17 @@ public final class AutoSecretFeature {
                     : trip == Trip.INSTA_INTO ? instaLanding != null && client.player != null
                     && client.player.blockPosition().below().distSqr(instaLanding) <= 4
                     : here >= 0 && here == roomIdOf(layout, trip == Trip.INSTA_FROM ? instaFrom : target);
+        }
+        if (trip == Trip.START_NODE && !AutoRoutesFeature.inStartNodeRing()) {
+            // Off the start node it never arms, so nothing waits 40 ticks for it (ap-startnode-arm-1129). A chain that
+            // stopped short is tried again from here (his Well 11-29 21:53:01: a hop could not be aimed, the chain ended
+            // bare in the room, "did not arm - skipped" 2 s later); a landing the planner chose off it is left at once.
+            if (landed) {
+                startNodeSkipped("landed off its start node");
+            } else {
+                tripFailed("the warp ended short of the start node");
+            }
+            return;
         }
         if (trip != Trip.START_NODE && trip != Trip.WALK_NODE) {
             ClearExecutor.setExternalOwner(false);
@@ -4439,12 +4451,16 @@ public final class AutoSecretFeature {
             return;
         }
         if (phaseTicks > ARM_TIMEOUT_TICKS) {
-            permitLeaveHere();
-            secreted.add(target);
-            LOGGER.info("[AutoSecret] {}: landed, but its start node did not arm - skipped", target);
-            say(ModChat.bad("The start node of "), ModChat.value(target), ModChat.dim(" did not arm - skipped"));
-            setPhase(Phase.DECIDE);
+            startNodeSkipped("landed, but its start node did not arm");
         }
+    }
+
+    private static void startNodeSkipped(String why) {
+        permitLeaveHere();
+        secreted.add(target);
+        LOGGER.info("[AutoSecret] {}: {} - skipped", target, why);
+        say(ModChat.bad("The start node of "), ModChat.value(target), ModChat.dim(" did not arm - skipped"));
+        setPhase(Phase.DECIDE);
     }
 
     /** Ticks Secret Aura may hold an await node's secret for want of a look before the route is left (ap-solo293-1122). */
