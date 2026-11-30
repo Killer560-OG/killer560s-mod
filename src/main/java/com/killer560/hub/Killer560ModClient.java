@@ -125,6 +125,7 @@ public class Killer560ModClient implements ClientModInitializer {
         //
         // It used to live in DungeonExtrasFeature.register(), which runs a hundred lines below several of
         // those actors.
+        com.killer560.hub.util.ScreenRestore.init();
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.criticalStart("ActionGate.onClientTick",
                 com.killer560.hub.util.ActionGate::onClientTick));
 

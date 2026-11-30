@@ -472,10 +472,10 @@ public final class LeapManager {
         if (a.preOpened || !a.usedItem || (a.menu != null && !a.hidden)) {
             return false;
         }
-        // nothing else on screen (Queue Leap's own menu aside): replacing e.g. chat/pause would close it, so let vanilla
-        // show the menu there
+        // nothing but his own mod screen open (the menu stays headless over it); chat or pause would be closed by
+        // replacing them, so vanilla shows the menu there
         Screen shown = McCompat.screen(client);
-        if ((shown != null && !(a.request.queued && shown instanceof QueueLeapScreen))
+        if ((shown != null && !com.killer560.hub.util.ModScreens.isModScreen(shown))
                 || !(screen instanceof AbstractContainerScreen<?> container)) {
             return false;
         }

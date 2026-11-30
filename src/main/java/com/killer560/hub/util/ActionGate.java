@@ -369,6 +369,8 @@ public final class ActionGate {
     private static long spacingNanos = 0L;
     private static long lastWorldTick = Long.MIN_VALUE / 4;
     private static long lastScreenTick = Long.MIN_VALUE / 4;
+    /** The tick any automation last took the gate (a world, screen, hotbar or command action): see {@link #automationActedWithin}. */
+    private static long lastClaimTick = Long.MIN_VALUE / 4;
     private static Actor lastWorldActor = null;
     private static Actor lastScreenActor = null;
     private static long settleUntilTick = Long.MIN_VALUE;
@@ -419,6 +421,9 @@ public final class ActionGate {
     // jitter that used to sit on top bought a little irregularity and cost about six actions a second, which
     // is what made Breaker Aura feel slower than the clients he compares it against.
     public static boolean isEnabled() { return true; }
+
+    /** True when automation took the gate within the last {@code ticks} ticks (a menu opening now is probably its own). */
+    public static boolean automationActedWithin(int ticks) { return tick - lastClaimTick <= ticks; }
 
     /** The client tick count, advanced at the start of every client tick ({@link #onClientTick}). */
     public static long currentTick() { return tick; }
@@ -616,6 +621,7 @@ public final class ActionGate {
     }
 
     private static void claimIfFree(Actor actor) {
+        lastClaimTick = tick;
         if (armed && claimedTick != tick) {
             claimedTick = tick;
             claimant = actor;
@@ -731,6 +737,7 @@ public final class ActionGate {
         if (armed && shouldYield(actor)) return deny(actor, "yielding one tick to a higher-priority action");
         claimedTick = tick;
         claimant = actor;
+        lastClaimTick = tick;
         lastActionNanos = now;
         spacingNanos = rollSpacing();
         YIELD_STREAK[actor.ordinal()] = 0;
@@ -788,6 +795,7 @@ public final class ActionGate {
         spacingNanos = rollSpacing();
         lastWorldTick = Long.MIN_VALUE / 4;
         lastScreenTick = Long.MIN_VALUE / 4;
+        lastClaimTick = Long.MIN_VALUE / 4;
         lastWorldActor = null;
         lastScreenActor = null;
         teleportSettleUntilTick = Long.MIN_VALUE;

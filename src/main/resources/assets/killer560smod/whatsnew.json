@@ -21,7 +21,8 @@
      "Dungeons Autopilot walks out of a fence post's block it cannot etherwarp from and plans again once he stands still; a room whose trip fails before it starts is retried as that room, so a mob room it meant to clear is no longer dropped before blood; Auto Clear counts a room's starred mob standing anywhere in a neighbor already done on the map (a solved Ice Fill) and looks from more spots before giving up on a room",
      "Auto Clear and Mob ESP no longer show or hunt the miniboss of Layers, Waterfall, Small Waterfall, Wizard, Balcony, Pit, Chambers, Atlas, Duncan, Perch, Golden Oasis, Long Hall and Mirror, because Hypixel clears those rooms with it alive; a miniboss that walks in from another room still counts.",
      "Auto Clear: a warp trip now gives your hotbar slot back after its hops, so your right clicks during a warp no longer go out with the Aspect of the Void in hand.",
-     "Wither Dragons settings: the Dragon Timers and King Relic Timer HUD text sections now sit above the cheat-only Auto Debuff section."
+     "Wither Dragons settings: the Dragon Timers and King Relic Timer HUD text sections now sit above the cheat-only Auto Debuff section.",
+     "Automation no longer closes the Interactive Map or the settings menu you have open: a Spirit Leap menu stays hidden over it, and a mask, pet or chest window that opens over it hands it back when it closes (closing such a window yourself with Escape or your inventory key still leaves it closed)."
     ]
    }
   ]
