@@ -1131,6 +1131,7 @@ public final class RouteExecutor {
             RouteRunMemory.routeCompleted(route.roomName());
         }
         LOGGER.info("[AutoRoutes] Route \"{}\" complete", route.roomName());
+        RouteTimes.completed(route, execTicks);
         stop(null); // logged above, never said (killer560, 2026-10-16: "remove the auto routes ... complete lines")
     }
 
@@ -2395,6 +2396,7 @@ public final class RouteExecutor {
                     fmt(RouteCoords.toReal(frame, node.relativePos())), traceAwait(node), stackQueue.size(), forceSneak,
                     execTicks);
         }
+        RouteTimes.began(route, node, execTicks);
         lastHoldKey = null; // a new node: its first wait logs at once
         activeNode = node;
         step = Step.PREP;

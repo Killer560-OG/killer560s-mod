@@ -2155,7 +2155,7 @@ public final class AutoSecretFeature {
                     int steps = names.size() == 1 ? dist.getOrDefault(r.room(), 1) : 1;
                     eta += com.killer560.hub.autoroutes.RunPlan.tripSeconds(Math.sqrt(dx * dx + dz * dz), hop, steps);
                 }
-                eta += 1.0 + Autopilot.routeSecondsPerNode() * route.nodes().size();
+                eta += com.killer560.hub.autoroutes.RouteTimes.seconds(route);
                 at = centre;
             }
         }
@@ -2814,7 +2814,7 @@ public final class AutoSecretFeature {
 
     /** Ticks a route takes, travel excluded, at Dungeon Autopilot's learned seconds a node (kept across runs). */
     static double routeWorkTicks(Route route) {
-        return 20.0 * (1.0 + Autopilot.routeSecondsPerNode() * (route == null ? 0 : route.nodes().size()));
+        return 20.0 * com.killer560.hub.autoroutes.RouteTimes.seconds(route);
     }
 
     /** One {@link RoomTour.Site} per room with a route: its start node block in, its route's end out, its secrets. */
@@ -3535,7 +3535,7 @@ public final class AutoSecretFeature {
                 continue;
             }
             double rate = AutopilotPlanner.goBack(r.name(), gb.missing(), Autopilot.travelSeconds(layout, r, dist.get(r.room())),
-                    gb.nodes().size(), Autopilot.routeSecondsPerNode(), false, -1).rate();
+                    AutopilotEstimates.goBackWork(r.name(), gb.nodes()), false, -1).rate();
             if (rate > bestRate) {
                 best = r;
                 bestRate = rate;

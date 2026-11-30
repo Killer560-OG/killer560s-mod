@@ -15,7 +15,9 @@ import java.util.Map;
 
 /**
  * A bounded store of measured numbers by key in the shared store: per key the last {@code keep} samples and a count
- * ({"s": [...], "n": count}), read as a median. {@link RoomCosts} (clear seconds per room) and the Dungeons Autopilot's
+ * ({"s": [...], "n": count}, and "h": the tag they were measured under, if any), read as a median or a mean. A sample under
+ * another tag than the key's starts the key over (ap-adaptive-estimates-1129: a route's factors are tagged with the route's
+ * content, so an edited route starts fresh). {@link RoomCosts} (clear seconds per room) and the Dungeons Autopilot's
  * estimate corrections ({@code AutopilotEstimates}) are each one of these. The disk is read on first use and written
  * after each sample, both on {@link SharedWriter}, never on the tick.
  */
@@ -26,7 +28,8 @@ public final class CostSamples {
     private final int maxKeys;
     private final Map<String, List<Double>> samples = new HashMap<>();
     private final Map<String, Integer> count = new HashMap<>();
-    /** key -> {median, samples held}; rebuilt on each change. */
+    private final Map<String, String> tags = new HashMap<>();
+    /** key -> {median, samples held, mean}; rebuilt on each change. */
     private volatile Map<String, double[]> medians = Map.of();
     private boolean loadStarted = false;
 
@@ -36,10 +39,18 @@ public final class CostSamples {
         this.maxKeys = maxKeys;
     }
 
-    /** {@code key}'s {median, samples held}, or null when it has none. */
+    /** {@code key}'s {median, samples held, mean}, or null when it has none. */
     public double[] median(String key) {
         ensureLoaded();
         return key == null ? null : medians.get(key);
+    }
+
+    /** The tag {@code key}'s samples were measured under, or null (untagged, or no samples). */
+    public String tag(String key) {
+        ensureLoaded();
+        synchronized (samples) {
+            return tags.get(key);
+        }
     }
 
     /** How many samples {@code key} has ever been given (0 unknown). */
@@ -51,11 +62,25 @@ public final class CostSamples {
 
     /** One more sample for {@code key}: kept, and the record saved off this thread. */
     public void add(String key, double value) {
+        add(key, null, value);
+    }
+
+    /** One more sample for {@code key} measured under {@code tag}: a key holding another tag's samples starts over. */
+    public void add(String key, String tag, double value) {
         ensureLoaded();
         JsonObject snapshot;
         synchronized (samples) {
             if (!samples.containsKey(key) && samples.size() >= maxKeys) {
                 return;
+            }
+            if (!java.util.Objects.equals(tags.get(key), tag)) {
+                samples.remove(key);
+                count.remove(key);
+                if (tag == null) {
+                    tags.remove(key);
+                } else {
+                    tags.put(key, tag);
+                }
             }
             List<Double> s = samples.computeIfAbsent(key, k -> new ArrayList<>());
             s.add(value);
@@ -75,10 +100,25 @@ public final class CostSamples {
         synchronized (samples) {
             samples.clear();
             count.clear();
+            tags.clear();
             medians = Map.of();
             loadStarted = true;
         }
         merge(SharedRecords.load(SharedRecords.file(kind)));
+    }
+
+    /** Testkit: forgets every sample, in memory and in the store's file. */
+    public void clearForTest() {
+        SharedWriter.drain(5000);
+        synchronized (samples) {
+            samples.clear();
+            count.clear();
+            tags.clear();
+            medians = Map.of();
+            loadStarted = true;
+        }
+        SharedWriter.submit(() -> SharedRecords.save(SharedRecords.file(kind), new JsonObject()));
+        SharedWriter.drain(5000);
     }
 
     private void ensureLoaded() {
@@ -109,6 +149,9 @@ public final class CostSamples {
                     }
                 }
                 samples.put(e.getKey(), s);
+                if (o.has("h") && o.get("h").isJsonPrimitive()) {
+                    tags.put(e.getKey(), o.get("h").getAsString());
+                }
                 count.put(e.getKey(), o.has("n") ? o.get("n").getAsInt() : s.size());
             }
             rebuild();
@@ -119,7 +162,11 @@ public final class CostSamples {
         Map<String, double[]> m = new HashMap<>();
         for (Map.Entry<String, List<Double>> e : samples.entrySet()) {
             if (!e.getValue().isEmpty()) {
-                m.put(e.getKey(), new double[]{median(e.getValue()), e.getValue().size()});
+                double sum = 0;
+                for (double d : e.getValue()) {
+                    sum += d;
+                }
+                m.put(e.getKey(), new double[]{median(e.getValue()), e.getValue().size(), sum / e.getValue().size()});
             }
         }
         medians = m;
@@ -142,6 +189,9 @@ public final class CostSamples {
             }
             r.add("s", a);
             r.addProperty("n", count.getOrDefault(e.getKey(), a.size()));
+            if (tags.containsKey(e.getKey())) {
+                r.addProperty("h", tags.get(e.getKey()));
+            }
             o.add(e.getKey(), r);
         }
         return o;

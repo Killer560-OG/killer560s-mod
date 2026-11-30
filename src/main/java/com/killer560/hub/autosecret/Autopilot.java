@@ -76,8 +76,6 @@ final class Autopilot {
     /** Seconds an Auto Clear of one room takes, travel excluded. Starting figure; then a running average kept across runs
      * (acplan-1121: a reset every run priced the first Quiz gap at the guess). */
     private static final double CLEAR_SECONDS_START = AutopilotEstimates.CLEAR_SECONDS_START;
-    /** Seconds a route takes per node, travel and its fixed second excluded ({@link AutopilotEstimates#learnRoute}). */
-    private static final double ROUTE_SECONDS_PER_NODE_START = AutopilotEstimates.ROUTE_SECONDS_PER_NODE_START;
     /** A clear's time follows its mob count (1 s for a room with none left, 6-7 s for ten starred mobs; ap-clearest-1122), so the
      * clear estimate is a running mean: weight 1/(n+2) while few clears are known, never under this (a rate of 0.4 only remembered
      * the last two or three rooms and swung the estimate between 1.5 s and 6.9 s). */
@@ -85,7 +83,6 @@ final class Autopilot {
 
     private static double clearSeconds = CLEAR_SECONDS_START;
     private static int clearsLearned;
-    private static double routeSecondsPerNode = ROUTE_SECONDS_PER_NODE_START;
     private static boolean bloodOpened;
     private static final Set<Integer> explored = new HashSet<>();
     private static final Set<String> teammateOverride = new HashSet<>();
@@ -158,10 +155,6 @@ final class Autopilot {
     /** @return what the last decide still wants behind a closed wither door (0 = nothing) */
     static int wantsBehindDoor() {
         return wantsBehindDoor;
-    }
-
-    static double routeSecondsPerNode() {
-        return routeSecondsPerNode;
     }
 
     /** The last decision's rooms as {@link RoomTour.Site}s (by candidate key), less {@code except}. */
@@ -278,9 +271,9 @@ final class Autopilot {
         lastDist = dist;
         List<AutopilotPlanner.Candidate> cands = candidates(layout, rooms, dist, secreted, clearsDone, puzzlesDone, s, party);
         String head = String.format(Locale.US, "[Autopilot] decide (%s%s): %s, useful secrets %d, room %.2f, secret %.2f,"
-                        + " clear ~%.1fs, route ~%.2fs/node", party ? "PARTY" : "SOLO", cfg.isBloodFirst() ? "+BLOOD_FIRST" : "",
+                        + " clear ~%.1fs", party ? "PARTY" : "SOLO", cfg.isBloodFirst() ? "+BLOOD_FIRST" : "",
                 hudScore, AutopilotScore.usefulSecrets(s), AutopilotScore.roomValue(s), AutopilotScore.secretValue(s),
-                clearSeconds, routeSecondsPerNode);
+                clearSeconds);
 
         if (cfg.isBloodFirst() && !bloodOpened) {
             AutopilotPlanner.Choice rush = AutopilotPlanner.chooseBloodFirst(cands);
@@ -725,6 +718,7 @@ final class Autopilot {
             }
         }
         current = p;
+        AutopilotEstimates.began(p);
         // Only a room holding a shut door's key drops one at its last death; any other clear has nothing to wait for.
         // A Blood First rush room counts too: a quick clear ends before the map shows the door its key opens (guardOf is
         // still null then), and the key came 0.3-0.6 s after the clear while another room was already planned.
@@ -855,12 +849,11 @@ final class Autopilot {
             clearSeconds = learnClear(clearSeconds, clearsLearned++, work);
             clearEndedMs = clearHoldsKey ? System.currentTimeMillis() : 0;
             finishHoldUntilMs = clearMayDropKey ? System.currentTimeMillis() + FINISH_KEY_WAIT_MS : 0;
-        } else if (current.kind() == AutopilotPlanner.Kind.SECRET && currentNodes > 0) {
-            routeSecondsPerNode = AutopilotEstimates.learnRoute(work, currentNodes);
         }
-        // A route's own factor only from a whole run of it (no node count: a trap route, or one left early).
+        // A route's own factor only from a whole run of it (no node count: a trap route, or one left early); its node
+        // kinds learn in RouteTimes as the route runs.
         if (current.kind() != AutopilotPlanner.Kind.SECRET || currentNodes > 0) {
-            AutopilotEstimates.learn(AutopilotEstimates.key(current), took, current.seconds(), currentTravel);
+            AutopilotEstimates.learnStarted(AutopilotEstimates.key(current), took, current.seconds(), currentTravel);
         }
         current = null;
     }
@@ -966,7 +959,7 @@ final class Autopilot {
             if (r.isType("TRAP")) {
                 // Trap rooms only through Auto Trap (killer560, 2026-10-06: "it will use auto trap to do trap rooms"),
                 // and only with a route for the mode this run wants; otherwise left out, as before.
-                trapCandidate(into, r, key, travel, s, party, routes, secreted, mate, rushIndex);
+                trapCandidate(into, r, key, travel, s, party, routes, secreted, mate, rushIndex, offStart(layout, r));
                 continue;
             }
             if (r.room() == skipSecrets && r.unfound() > 0) {
@@ -976,7 +969,7 @@ final class Autopilot {
                     && !r.isType("BLOOD") && !r.isType("ENTRANCE")) {
                 Route route = RouteStore.getInstance().forRoom(r.name());
                 if (route != null && route.startNode() != null) {
-                    double secs = travel + 1.0 + routeSecondsPerNode * route.nodes().size();
+                    double secs = travel + AutopilotEstimates.routeWork(key, route, offStart(layout, r));
                     int crypts = 0;
                     for (com.killer560.hub.autoroutes.RouteNode n : route.nodes()) {
                         crypts += n.type() == com.killer560.hub.autoroutes.RouteNode.Type.CRYPT ? 1 : 0;
@@ -997,7 +990,8 @@ final class Autopilot {
                 }
                 goBackNodes.put(key, gb.nodes().size());
                 into.add(AutopilotPlanner.goBack(key, AutopilotScore.secretGain(s, gb.missing(), party)
-                        + AutopilotScore.cryptGain(s, crypts), travel, gb.nodes().size(), routeSecondsPerNode, mate, rushIndex));
+                        + AutopilotScore.cryptGain(s, crypts), travel, AutopilotEstimates.goBackWork(r.name(), gb.nodes()),
+                        mate, rushIndex));
             }
             if (clears && !r.cleared() && !clearsDone.contains(r.name()) && AutoClearFeature.isMobRoom(layout, r.room())
                     && !com.killer560.hub.autoclear.ChestClearRule.clearedInItsEyes(layout, r.room())) {
@@ -1174,7 +1168,7 @@ final class Autopilot {
      */
     private static void trapCandidate(List<AutopilotPlanner.Candidate> out, RoomStatus.Room r, String key, double travel,
                                       AutopilotScore.State s, boolean party, boolean routes, Set<String> secreted,
-                                      boolean mate, int rushIndex) {
+                                      boolean mate, int rushIndex, double offStart) {
         if (!routes || secreted.contains(r.name()) || !com.killer560.hub.autotrap.AutoTrap.isEnabled()) {
             return;
         }
@@ -1206,7 +1200,19 @@ final class Autopilot {
             trapRoomPart.put(key, AutopilotScore.roomValue(s));
         }
         out.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.SECRET, key, gain,
-                travel + 1.0 + routeSecondsPerNode * e.route().nodes().size(), mate, rushIndex));
+                travel + AutopilotEstimates.routeWork(key, e.route(), offStart), mate, rushIndex));
+    }
+
+    /** Blocks from him to the start node of {@code r}'s route while he is inside {@code r} (2 with no route), else -1. */
+    private static double offStart(DungeonLayout layout, RoomStatus.Room r) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || layout.currentRoom() != r.room()) {
+            return -1;
+        }
+        com.killer560.hub.autoroutes.AutoRoutesFeature.RoomRoute rr =
+                com.killer560.hub.autoroutes.AutoRoutesFeature.roomRoute(layout, r.room());
+        BlockPos g = rr == null ? null : rr.goal();
+        return g == null ? 2.0 : mc.player.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(g.above()));
     }
 
     // ---- Room Order, Allow Insta Clearing, Skip Unnecessary Secrets' floor plan (autopilot-menu-1126) ----

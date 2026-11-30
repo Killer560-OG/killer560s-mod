@@ -58,10 +58,9 @@ public final class AutopilotPlanner {
      * missed (priced as a fresh route's nodes are), and is worth only the secrets still missing ({@code gain}). So an
      * expensive one for a single secret loses to cheaper score elsewhere, and a cheap one is taken in its turn.
      */
-    public static Candidate goBack(String room, double gain, double travel, int missedNodes, double secondsPerNode,
-                                   boolean teammateInside, int rushIndex) {
-        return new Candidate(Kind.SECRET, room, gain, travel + 1.0 + secondsPerNode * missedNodes, teammateInside, rushIndex,
-                true);
+    public static Candidate goBack(String room, double gain, double travel, double work, boolean teammateInside,
+                                   int rushIndex) {
+        return new Candidate(Kind.SECRET, room, gain, travel + work, teammateInside, rushIndex, true);
     }
 
     /** {@code all} without go-backs: once the secret score needed is covered, going back is never worth a trip. */
