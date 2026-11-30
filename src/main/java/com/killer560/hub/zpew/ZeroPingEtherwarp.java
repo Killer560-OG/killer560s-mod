@@ -96,6 +96,15 @@ public final class ZeroPingEtherwarp {
         return sneakFresh(1);
     }
 
+    /** Runs {@code send} (packets that unshift and reshift inside one tick) without the sneak counting as new. */
+    public static void keepSneakAge(Runnable send) {
+        long t = sneakSentTick;
+        boolean s = shiftSent;
+        send.run();
+        sneakSentTick = t;
+        shiftSent = s;
+    }
+
     /** The sneak went out within {@code ticks} client ticks. */
     public static boolean sneakFresh(int ticks) {
         return clientTick - sneakSentTick <= ticks;

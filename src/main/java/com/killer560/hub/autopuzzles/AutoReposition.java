@@ -32,6 +32,9 @@ final class AutoReposition {
     /** The owning auto's free camera, taken before the warp's aim turns him (see {@link FreeCam}). */
     private final FreeCam camera;
     private Stage stage = Stage.IDLE;
+    /** Water's lever warps keep the sneak down through the landing: the lever click that follows goes between an unshift
+     *  and a reshift packet, so the server's eye never stands up and the next warp needs no sneak-age wait. */
+    boolean keepSneak;
     private BlockPos spot;
     private boolean bow;
     private boolean awaitStand;
@@ -312,7 +315,9 @@ final class AutoReposition {
                             // Sneak stays held; the bow goes back in hand now, so the shot can go next tick.
                             AutoPuzzleUtil.swapTo(client, player, AutoPuzzleUtil::isShortbow);
                         } else {
-                            releaseSneak(client); // heard in this tick's input packet; the caller waits out isShiftKeyDown
+                            if (!keepSneak) {
+                                releaseSneak(client); // heard in this tick's input packet; the caller waits out isShiftKeyDown
+                            }
                         }
                         stage = Stage.IDLE;
                         return;

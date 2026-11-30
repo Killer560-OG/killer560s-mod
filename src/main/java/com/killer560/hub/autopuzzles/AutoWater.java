@@ -230,6 +230,9 @@ final class AutoWater {
             }
             // Landed this tick: carry on below - the body turns to the next lever now, so the click can go next tick.
         }
+        if (REPOSITION.keepSneak && player.getPose() == net.minecraft.world.entity.Pose.CROUCHING) {
+            player.setPose(net.minecraft.world.entity.Pose.STANDING); // the held sneak: reach and aim checks read the standing eye the click is judged from
+        }
         if (player.getY() != 59.0 + com.killer560.hub.livemap.DungeonLayout.simYOffset()) {
             waitFor(String.format(java.util.Locale.US, "not on the lever floor (feet y %.2f, the floor is %d)",
                     player.getY(), 59 + com.killer560.hub.livemap.DungeonLayout.simYOffset()));
@@ -240,6 +243,7 @@ final class AutoWater {
             if (WaterSolverFeature.getCountedClicks() > 0) {
                 // The reference chest: all clicks done - warp to the chest spot and let go of sneak.
                 BlockPos chestSpot = PuzzleCoords.real(15, 58, 22, cr);
+                REPOSITION.keepSneak = false; // the chest click is a plain unsneaked one
                 // A warp onto the chest spot that cannot start (no line onto it) used to return here every tick for
                 // good - the auto sat on the lever floor saying nothing. The chest step gets him into reach itself.
                 if (reposition && !AutoPuzzleUtil.at(player, chestSpot)
@@ -283,7 +287,7 @@ final class AutoWater {
         // refused reachable blocks. Caught 2026-09-29 on Auto Water Board, which opened the water and
         // then stalled on every other lever at a measured 5.08-5.2 to center.
         double distSq = com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(), next.pos());
-        String blocker = player.isShiftKeyDown() ? "sneaking"
+        String blocker = player.isShiftKeyDown() && !REPOSITION.keepSneak ? "sneaking"
                 : distSq > REACH_SQ ? String.format(java.util.Locale.US, "out of reach (%.2f blocks)", Math.sqrt(distSq)) : null;
         if (blocker != null) {
             waitFor("not clicking " + AutoPuzzleUtil.fmt(next.pos()) + " - " + blocker);
@@ -308,7 +312,7 @@ final class AutoWater {
             return; // gate held this tick back (or the body was turned to it) - the lever stays due, nothing marked
         }
         int countedBefore = WaterSolverFeature.getCountedClicks();
-        if (!AutoPuzzleUtil.interactBlock(client, next.pos())) {
+        if (!clickBetweenSneaks(client, player, next.pos())) {
             LOGGER.warn("[AutoPuzzles] Water: no clickable shape at {} - stopping for this room", next.pos());
             stoppedThisRoom = true;
             return;
@@ -340,6 +344,7 @@ final class AutoWater {
             prepare(client, player, cr, after, reposition);
         } else {
             BlockPos chestSpot = PuzzleCoords.real(15, 58, 22, cr);
+            REPOSITION.keepSneak = false;
             if (reposition && !AutoPuzzleUtil.at(player, chestSpot)) {
                 boolean started = REPOSITION.start(client, chestSpot, false, false, false);
                 LOGGER.info("[AutoPuzzles] Water: last lever clicked - warp to the chest spot {} {}",
@@ -376,6 +381,7 @@ final class AutoWater {
                 return true;
             }
             if (!AutoPuzzleUtil.at(player, spot)) {
+                REPOSITION.keepSneak = true;
                 boolean started = REPOSITION.start(client, spot, false, false, false);
                 if (started) {
                     LOGGER.info("[AutoPuzzles] Water: lever {} out of reach from {} - warping onto {}{} tick={}",
@@ -527,11 +533,42 @@ final class AutoWater {
         return false;
     }
 
+
+    /**
+     * The lever click, with a sneak the last warp left down: an unshift packet before it and the sneak again right after,
+     * all in this tick, so the server takes the click unsneaked (a sneaking click with an item is an item use) yet its
+     * eye stays crouched and the next warp can go the tick after, aimed from the crouched eye.
+     */
+    private static boolean clickBetweenSneaks(Minecraft client, LocalPlayer player, BlockPos pos) {
+        var in = player.getLastSentInput();
+        if (!in.shift() || client.getConnection() == null) {
+            return AutoPuzzleUtil.interactBlock(client, pos);
+        }
+        var up = new net.minecraft.world.entity.player.Input(in.forward(), in.backward(), in.left(), in.right(), in.jump(),
+                false, in.sprint());
+        var conn = client.getConnection();
+        com.killer560.hub.zpew.ZeroPingEtherwarp.keepSneakAge(() -> conn.send(
+                new net.minecraft.network.protocol.game.ServerboundPlayerInputPacket(up)));
+        var keys = player.input.keyPresses; // the click runs unsneaked here too, as it does at the server
+        player.input.keyPresses = up;
+        boolean ok;
+        try {
+            ok = AutoPuzzleUtil.interactBlock(client, pos);
+        } finally {
+            player.input.keyPresses = keys;
+        }
+        com.killer560.hub.zpew.ZeroPingEtherwarp.keepSneakAge(() -> conn.send(
+                new net.minecraft.network.protocol.game.ServerboundPlayerInputPacket(in)));
+        LOGGER.info("[AutoPuzzles] Water: lever click sent between an unshift and a reshift packet tick={}", nowTick());
+        return ok;
+    }
+
     private static void reset(Minecraft client) {
         recoverySeen = WaterSolverFeature.recoverySerial();
         recoveryTries = 0;
         loggedWait = null;
         REPOSITION.cancel(client);
+        REPOSITION.keepSneak = false;
         AutoReposition.releaseSneak(client);
         CAMERA.release(client.player);
         atChest = false;
