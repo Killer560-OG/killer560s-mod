@@ -134,6 +134,9 @@ public class WitherDragonsTab extends BaseTab {
             y[0] += 26;
         }
 
+        y[0] = hudTextRows(w, "wither_dragon_timers", "Dragon Timers ", true, contentX, contentWidth);
+        y[0] = hudTextRows(w, "king_relic_timer", "King Relic Timer ", true, contentX, contentWidth);
+
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && (cfg.isEnabled() || isSearchScan())) {
             // Auto Debuff lives here rather than in its own tab because everything it needs - the split, the
             // spawn timers, the priority dragon - is this feature's data. Cheat build only, so it is the LAST section,
@@ -157,8 +160,6 @@ public class WitherDragonsTab extends BaseTab {
             y[0] += 26;
         }
 
-        hudTextRows(w, "wither_dragon_timers", "Dragon Timers ", true, contentX, contentWidth);
-        hudTextRows(w, "king_relic_timer", "King Relic Timer ", true, contentX, contentWidth);
         return w;
     }
 
