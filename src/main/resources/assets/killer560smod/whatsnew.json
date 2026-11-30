@@ -28,7 +28,8 @@
      "Multi Warps: the Multi Warp Mode and Auto Charge tooltips and the log line for a chain that went one warp a tick now say plainly that Burst mode does not multi-warp an Auto Routes, Interactive Map or Dungeons Autopilot chain (each warp turns to its own look), so chains need Blink Charge's bank in both modes: switch Auto Charge on with Blink off.",
      "Blood Camp Aura (cheat build) looks more human: before the kill timer the look only stays near the mob instead of locking on it, giants are aimed at body height instead of the head, the aim no longer sits dead on a mob while you walk, big turns are one eased flick, the look goes back to the middle of the spawns after a kill and moves around a little while waiting. New Miss Percent slider (off by default) for the Aura and the Trigger Bot: that share of kills gets one click a little too early on purpose before the real one.",
      "Dungeon Map: a room is now identified on the tick its chunk arrives, instead of at the next map scan pass up to a quarter second later.",
-     "Dungeon Breaker charges are now tracked while you dig (they come back 2 every third of a second and each dig in a run costs 1), so the click guard, Breaker Aura, Auto Routes breaker nodes and the Breaker Charges HUD no longer read a count that only updates after a delay."
+     "Dungeon Breaker charges are now tracked while you dig (they come back 2 every third of a second and each dig in a run costs 1), so the click guard, Breaker Aura, Auto Routes breaker nodes and the Breaker Charges HUD no longer read a count that only updates after a delay.",
+     "Dungeons Autopilot insta clears rooms on its way from the start of a run (the first decision waits up to 3 s for the dungeon map), warps onto the Quiz answer spot when Oruo has not begun 1 s after it arrived off it, and in Solo stops a route or clear the tick the score reaches 300 and goes to the finish"
     ]
    }
   ]

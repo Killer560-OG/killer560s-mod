@@ -1016,6 +1016,22 @@ his hotbar slot back (never behind a use in one server tick), or his next right 
   and gives no chain when a hop ends over nothing within 24 blocks; `hypeTicks` adds that fall. The last hop's fall is
   free: the blast goes at arrival. Testkit 1128-sim-ac-hop-fall (a 6-deep pit between him and the mob).
 
+## Insta clears need the map read first; the Quiz answer spot; 300 mid-step (ac-instaclear-quiz-1129, his 11-29 F7 runs)
+
+- An insta clear is credited only to a room the dungeon map still shows as undiscovered (`Autopilot.unshown`, from
+  `LiveMapFeature.mapStateAt`, -1 before the map is calibrated). In three of his six 11-29 Autopilot starts the first
+  decision ran before "Dungeon map calibrated", so no room read as unshown and the 17:05 Quiz First trip went through Pit
+  (26 stars, PASS_THROUGH) without insta clearing it; the 17:08 start, map read first, picked "insta clear Default first".
+  `Autopilot.waitForMap` now holds the first decision until `LiveMapFeature.hasRoomStates()` (at most 60 decide calls,
+  ~3 s; only with Allow Insta Clearing on). Sim: `SimKeyRoom.holdMapForTest`. Testkit 1129-sim-instacost-quiz-mapwait.
+- Walking into the Quiz does not always start Oruo on Hypixel: at 17:05 the trip (answer spot unknown at the decision, so
+  `pathToRoom`) ended 2.5 blocks inside the room's edge and Oruo began only 218 ticks later after he moved; the retry
+  ("0 room(s) away") waited again in place. `tickQuiz` now warps onto `AutoPuzzlesFeature.quizAnswerSpot()` after 20
+  ticks off it with Oruo not begun (twice at most). Testkit 1129-sim-acquiz-offspot (the sim's walk-in area shrunk).
+- Solo's 300 check ran only at decisions, so a route or clear that crossed 300 ran to its end (17:09 Cathedral route
+  283 -> 303, up to ~6.6 s). `AutoSecretFeature.finishAt300` checks every tick during ROUTE, AWAIT_ROUTE, AUTO_CLEAR and
+  a trip to a room step, stops it (RouteExecutor.stop / AutoClearFeature.cancel / ClearExecutor.cancel) and decides the
+  finish the same tick. Testkit 1129-sim-autopilot-300-midstep.
 ## Partial room visits lose; Tic Tac Toe's reply is the one puzzle gap worth leaving for (ac-partial-rooms-1129, 2026-11-29)
 
 Splitting a room (kill part, do a side room, come back) was measured on his 11-29 1 AM and 3 PM F7 runs: of 99 multi-cell

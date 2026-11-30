@@ -95,6 +95,17 @@ public final class SimKeyRoom {
         }
     }
 
+    /** For tests (instaquiz-1129): the sim's map is held back, as Hypixel's map item is read a few ticks into the run. */
+    private static volatile boolean mapHeld;
+
+    public static void holdMapForTest(boolean held) {
+        mapHeld = held;
+    }
+
+    public static boolean mapHeldForTest() {
+        return mapHeld;
+    }
+
     private static final Map<String, Armed> ARMED = new ConcurrentHashMap<>();
     private static Vec3 lastPos;
     private static boolean registered;

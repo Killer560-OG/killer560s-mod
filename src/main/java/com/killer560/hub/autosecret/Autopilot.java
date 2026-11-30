@@ -125,6 +125,7 @@ final class Autopilot {
         clearedFirst = null;
         skipPlan = null;
         instaSaid.clear();
+        mapWaitCalls = 0;
         quizWaitSaid = false;
         laterWork = List.of();
         laterRooms = List.of();
@@ -1209,6 +1210,40 @@ final class Autopilot {
     static final double INSTA_ODDS = 0.85;
     /** Seconds from that landing to the room reading cleared (median of the 42 etherwarp insta clears there, 537 ms). */
     static final double INSTA_FLIP_SECONDS = 0.55;
+    /** Decision calls held so far for the dungeon map to be read ({@link #waitForMap}). */
+    private static int mapWaitCalls;
+    /** At most this many held decision calls (one or two a tick) before deciding without the map. */
+    private static final int MAP_WAIT_CALLS = 60;
+
+    /**
+     * Allow Insta Clearing reads which rooms the map has not shown ({@link #unshown}), and the map item comes with Mort's
+     * first line at the run's start and is read a few ticks later (instaquiz-1129, his 11-29 F7s: in 3 of 5 starts the
+     * first decision came before "Dungeon map calibrated", so no room was credited an insta clear and Quiz First warped
+     * through Pit, 23-29 starred mobs, killed by hand later). True while that first decision should wait for the map;
+     * the first warp waits for the Entrance gate anyway.
+     */
+    static boolean waitForMap() {
+        if (!AutoSecretConfig.getInstance().isInstaClear() || mapRead() || mapWaitCalls >= MAP_WAIT_CALLS) {
+            if (mapWaitCalls > 0 && mapWaitCalls < Integer.MAX_VALUE) {
+                LOGGER.info("[Autopilot] {} after {} held decision(s) - deciding now", mapRead()
+                        ? "the dungeon map is read" : "no dungeon map read", mapWaitCalls);
+                mapWaitCalls = Integer.MAX_VALUE;
+            }
+            return false;
+        }
+        if (mapWaitCalls++ == 0) {
+            LOGGER.info("[Autopilot] waiting for the dungeon map before the first decision (insta clears are read off it)");
+        }
+        setHud("Waiting for the map", "insta clears are read off the dungeon map");
+        return true;
+    }
+
+    /** The map can say which rooms are not shown yet: the map item is read, or (sim) the sim's map is not held back. */
+    static boolean mapRead() {
+        return com.killer560.hub.roomsim.SimState.isActive() ? !com.killer560.hub.roomsim.SimKeyRoom.mapHeldForTest()
+                : com.killer560.hub.livemap.LiveMapFeature.hasRoomStates();
+    }
+
     private static final Set<String> instaSaid = new HashSet<>();
     /** Skip Unnecessary Secrets: the rooms whose secrets the floor plan takes (null: no plan yet). */
     private static Set<String> skipPlan;

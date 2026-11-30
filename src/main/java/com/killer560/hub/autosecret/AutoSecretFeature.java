@@ -375,6 +375,7 @@ public final class AutoSecretFeature {
         tttGapRoom = null;
         tttGapWeighed = -1L;
         quizIdleTicks = 0;
+        quizSpotHops = 0;
         java.util.Arrays.fill(QUIZ_IDLE_BY_QUESTION, 0);
         lastWaiting = null;
         leaveWaitRoom = null;
@@ -487,6 +488,7 @@ public final class AutoSecretFeature {
         if (keyTarget != null && (phase == Phase.TRAVEL || phase == Phase.KEY_WAIT) && keyGone(client)) {
             return;
         }
+        finishAt300();
         Phase entry = phase;
         switch (phase) {
             case DECIDE -> decide(client);
@@ -526,6 +528,43 @@ public final class AutoSecretFeature {
             decide(client);
         }
     }
+
+    /**
+     * Solo's 300 check on every tick of a room's step, not only at decisions (killer560 2026-11-29: "it keeps finishing rooms
+     * when it has 300 score instead of stopping mid auto route to clear rooms to finish the run"; his 17:09 F7 ran Cathedral's
+     * route on from 283 to its end at 303): the tick the Score Calculator reads 300 the route, clear or trip to one stops
+     * and the decision this tick is the finish. Party is not done at 300 (as {@link Autopilot#decide}).
+     */
+    private static void finishAt300() {
+        if (!pilot || AutoSecretConfig.getInstance().getRunMode() == AutoSecretConfig.RunMode.PARTY
+                || !(phase == Phase.ROUTE || phase == Phase.AWAIT_ROUTE || phase == Phase.AUTO_CLEAR
+                || phase == Phase.TRAVEL && trip != null && STEP_TRIPS.contains(trip))) {
+            return;
+        }
+        com.killer560.hub.scorecalc.ScoreCalculator.Result r = com.killer560.hub.scorecalc.ScoreCalculatorFeature.currentResult();
+        if (r == null || r.total() < 300) {
+            return;
+        }
+        LOGGER.info("[AutoSecret] 300 score reached ({}) during {} {} in {} - stopping it for the finish", r.total(),
+                phase, phase == Phase.TRAVEL ? trip : "", target);
+        if (RouteExecutor.isRunning()) {
+            RouteExecutor.stop("Auto Secret: 300 score reached");
+        }
+        if (phase == Phase.AUTO_CLEAR && AutoClearFeature.isBusy()) {
+            AutoClearFeature.cancel();
+        }
+        if (phase == Phase.TRAVEL) {
+            if (ClearExecutor.isBusy()) {
+                ClearExecutor.cancel();
+            }
+            ClearExecutor.setExternalOwner(false);
+        }
+        setPhase(Phase.DECIDE);
+    }
+
+    /** Trips to a room's own work, which 300 makes pointless (never the blood door, a key or the Quiz). */
+    private static final java.util.Set<Trip> STEP_TRIPS = java.util.EnumSet.of(Trip.START_NODE, Trip.WALK_NODE, Trip.CLEAR,
+            Trip.EXPLORE, Trip.INSTA_FROM, Trip.INSTA_INTO);
 
     /** Decisions made in the END handler that ended the step before, or at the START after it, ever - for the testkit. */
     private static int sameTickDecides = 0;
@@ -1843,6 +1882,10 @@ public final class AutoSecretFeature {
     private static final int QUIZ_RECHECK_SOONEST = 10;
     /** Without Oruo's first line this long after walking in (his logs: 0-1 s), the start is tried again. */
     private static final int QUIZ_START_WAIT_TICKS = 5 * 20;
+    /** Oruo began 0-1 s after he walked in (his logs): this long off the answer spot without him, it warps onto it. */
+    private static final int QUIZ_SPOT_GRACE_TICKS = 20;
+    private static final int MAX_QUIZ_SPOT_HOPS = 2;
+    private static int quizSpotHops;
 
     private static void beginQuizWait() {
         target = "Quiz";
@@ -1891,6 +1934,20 @@ public final class AutoSecretFeature {
                 || phaseTicks >= QUIZ_RECHECK_SOONEST && RoomTour.finished() != quizWaitSearches)) {
             setPhase(Phase.DECIDE);
             return;
+        }
+        if (!quizWaitStarted && phaseTicks >= QUIZ_SPOT_GRACE_TICKS && quizSpotHops < MAX_QUIZ_SPOT_HOPS && !atQuizSpot()
+                && AutoPuzzlesFeature.quizAnswerSpot() != null) {
+            // In the room but off the answer spot, and Oruo silent (his 11-29 17:05 F7: the walk-in went before the spot was
+            // known, stopped 2.5 blocks inside the room's edge, Oruo never began, and the retry only waited again there):
+            // onto the spot, in the room's middle, which is a fresh walk-in and where the answers are pressed anyway.
+            RoomStatus.Room quiz = roomNamed("Quiz");
+            if (quiz != null) {
+                quizSpotHops++;
+                LOGGER.info("[AutoSecret] Quiz: Oruo has not begun after {} tick(s) here, off the answer spot - warping onto it",
+                        phaseTicks);
+                goToQuiz(DungeonLayout.capture(), quiz);
+                return;
+            }
         }
         if (!quizWaitStarted && phaseTicks > QUIZ_START_WAIT_TICKS + com.killer560.hub.util.ServerLag.ticksSince(quizWaitLag)) {
             LOGGER.info("[AutoSecret] Quiz: Oruo has not begun in {} s here - trying again", QUIZ_START_WAIT_TICKS / 20);
@@ -2957,6 +3014,10 @@ public final class AutoSecretFeature {
         }
         // Quiz First runs the Autopilot too (killer560, 2026-10-20 F6: Dungeon Autopilot ranked the Quiz like any puzzle
         // and never went, its way being behind wither doors): the Quiz and the way to it come before anything it ranks.
+        if (Autopilot.waitForMap()) {
+            status = "Waiting for the dungeon map";
+            return;   // still DECIDE: asked again next tick
+        }
         Autopilot.closeAction();
         if (Autopilot.awaitKeyAfterClear(layout, dist)) {
             Autopilot.setHud("Waiting for the key", "Blood First: the room's key is dropping");
