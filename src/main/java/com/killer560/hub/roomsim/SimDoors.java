@@ -65,11 +65,10 @@ public final class SimDoors {
     private static final String WITHER_KEY_ID = "WITHER_KEY";
 
     /**
-     * How long the door stays as BARRIER before the blocks are removed. killer560's spec only says "shortly
-     * there after" - we have no measured Hypixel timing for this, so 1 second (20 server ticks) is a chosen
-     * placeholder, not a fact. Change this constant if he reports the real feel is off.
+     * How long the door stays as BARRIER before the blocks are removed: 13-14 ticks on Hypixel for wither, blood and
+     * normal doors alike (his 11-29 logger sessions, 20 doors; 20 was a placeholder until then).
      */
-    private static final int OPEN_DELAY_TICKS = 20;
+    private static final int OPEN_DELAY_TICKS = 14;
 
     /** Every door this sim session knows about. */
     /** Secret chests a doorway carve has removed. Reported by the sim's build so this cannot go unnoticed. */

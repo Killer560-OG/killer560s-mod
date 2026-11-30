@@ -75,7 +75,7 @@ public abstract class LiveMapPacketListenerMixin {
     @Inject(method = "handleBlockUpdate", at = @At("RETURN"), require = 0)
     private void killer560smod$etherGridBlock(ClientboundBlockUpdatePacket packet, CallbackInfo ci) {
         try {
-            LevelEtherGrid.invalidate(packet.getPos());
+            LevelEtherGrid.invalidate(packet.getPos(), packet.getBlockState());
         } catch (RuntimeException e) {
             killer560smod$liveMap$hookThrew("blockUpdate", e);
         }

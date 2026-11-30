@@ -500,7 +500,8 @@ public final class AutoSecretFeature {
             case PUZZLE_WAIT -> tickPuzzleWait();
             case QUIZ -> tickQuiz();
             case SETTLE -> {
-                if (phaseTicks >= SETTLE_TICKS || Autopilot.finishHoldOver(client) || wayMayHaveOpened(client)) {
+                if (!gateHold(client)
+                        && (phaseTicks >= SETTLE_TICKS || Autopilot.finishHoldOver(client) || wayMayHaveOpened(client))) {
                     setPhase(Phase.DECIDE);
                 }
             }
@@ -4234,7 +4235,10 @@ public final class AutoSecretFeature {
         boolean noWay = NO_PATH.equals(why) && !goalSealed(why) && mc.player != null;
         // A secret in reach is still being taken (the last-node wait): his Dome lever, 11-27, drops the only door out of
         // the route's last node. A plan that found no way before it registered says nothing about the room it went to.
-        boolean counted = !(noWay && leaveWaitRoom != null && trip != Trip.WALK_NODE);
+        // Nor one planned while a gate near him is in its barrier phase (his Dome door, 11-29: the oak door turns to
+        // barrier 3 ticks after the lever and to air 25 later): that gate is the way out, and it is opening.
+        boolean gate = noWay && com.killer560.hub.livemap.autoclear.LevelEtherGrid.gateDropping(mc.player.blockPosition());
+        boolean counted = !(noWay && (leaveWaitRoom != null || gate) && trip != Trip.WALK_NODE);
         tripFailed0(why, counted);
         if (noWay && phase == Phase.SETTLE) {
             BlockPos at = mc.player.blockPosition();
@@ -4318,6 +4322,27 @@ public final class AutoSecretFeature {
         return true;
     }
 
+    /**
+     * A no-way settle waits while a gate near him is still barrier (domeledge-1129): planning again before it opens only
+     * fails again, and each failed plan sent the Autopilot to its next pick (a clear handed to Auto Clear burned its 4
+     * tries in 11 ticks and stopped). The gate's blocks going to air end the hold; {@code wayMayHaveOpened} then plans.
+     */
+    private static boolean gateHold(Minecraft client) {
+        if (!settleNoWay || noWayAt == null || client.player == null || !noWayAt.equals(client.player.blockPosition())
+                || !com.killer560.hub.livemap.autoclear.LevelEtherGrid.gateDropping(noWayAt)) {
+            gateHoldLogged = false;
+            return false;
+        }
+        if (!gateHoldLogged) {
+            gateHoldLogged = true;
+            LOGGER.info("[AutoSecret] no way out of {}, and a gate near him is opening (barrier) - waiting for it ({} tick(s)"
+                    + " into the settle)", noWayAt.toShortString(), phaseTicks);
+        }
+        return true;
+    }
+
+    private static boolean gateHoldLogged;
+
     /** He got somewhere, or the run is over: nothing is watched any more. */
     private static void noWayOver() {
         if (noWayAt != null) {
@@ -4366,7 +4391,7 @@ public final class AutoSecretFeature {
         int n = counted ? tripFailures.merge(String.valueOf(target), 1, Integer::sum) : 0;
         boolean giveUp = n > MAX_TRIP_FAILURES || goalSealed(why);
         LOGGER.info("[AutoSecret] trip to {} failed ({}){}", target, why, giveUp ? " - leaving it out" : counted
-                ? " - trying again" : " - not counted: a secret here is still being taken and may open the way");
+                ? " - trying again" : " - not counted: a secret here is still being taken, or a gate is opening, and may open the way");
         if (giveUp) { // a retry is logged above, not said (killer560, 2026-10-16: start/stop lines only)
             String because = NO_PATH.equals(why) && ClearExecutor.lastFailReason() != null
                     ? why + ": " + ClearExecutor.lastFailReason() : why;

@@ -419,8 +419,37 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         return watchHits;
     }
 
+    /**
+     * Gate blocks in their barrier phase (client thread): on Hypixel a lever's gate turns to BARRIER the moment the
+     * lever registers and to air 25 ticks later, a door's 14 (his 11-29 logger sessions). Block position -> the client
+     * tick it turned; bounded, and each entry is gone when its block opens or {@link #GATE_TICKS} pass.
+     */
+    private static final java.util.Map<Long, Long> GATE = new java.util.HashMap<>();
+    private static final int GATE_TICKS = 40;
+    private static final int GATE_MAX = 512;
+
+    /** Whether a gate within 32 blocks of {@code near} is in its barrier phase: the way it shuts is about to open. */
+    public static boolean gateDropping(BlockPos near) {
+        long now = ClearExecutor.clientTick();
+        GATE.values().removeIf(t -> now - t > GATE_TICKS);
+        for (long p : GATE.keySet()) {
+            if (BlockPos.of(p).distSqr(near) <= WATCH_RANGE_SQ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** A block changed: forget its section. Called on the client thread after vanilla has applied it. */
-    public static void invalidate(BlockPos pos) {
+    public static void invalidate(BlockPos pos, BlockState state) {
+        if (state.is(net.minecraft.world.level.block.Blocks.BARRIER)) {
+            if (GATE.size() >= GATE_MAX) {
+                GATE.clear();
+            }
+            GATE.put(pos.asLong(), ClearExecutor.clientTick());
+        } else if (!GATE.isEmpty()) {
+            GATE.remove(pos.asLong());
+        }
         if (watch != null && watch.distSqr(pos) <= WATCH_RANGE_SQ) {
             watchHits++;
         }
@@ -434,7 +463,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
 
     /** A batch of block changes in one section. Kept out of the mixin so the mixin holds no lambda. */
     public static void invalidate(net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket packet) {
-        packet.runUpdates((pos, state) -> invalidate(pos));
+        packet.runUpdates(LevelEtherGrid::invalidate);
     }
 
     /** A chunk was resent or forgotten: forget every section of the column. */

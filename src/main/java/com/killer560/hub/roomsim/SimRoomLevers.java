@@ -3,6 +3,7 @@ package com.killer560.hub.roomsim;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -210,6 +211,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * floor is armed. That is for gates that share their box with their frame (Grass Ruin's andesite corners) or with
  * something that must stay.
  *
+ * <p>A gate opens as on Hypixel (his 11-29 logger session: 21 lever gates, Dome's oak door, Red Blue's bars, Museum's
+ * panel and more): its blocks turn to BARRIER the moment the lever registers (with falling blocks drawn over them) and
+ * to air {@link #GATE_BARRIER_TICKS} server ticks later, so for that long the way is still shut.
+ *
  * <p>Opening is one-way and once only, like the real thing - flicking the lever back does not put the blocks
  * back, because on Hypixel it does not either. A fresh floor rearms everything.
  */
@@ -373,6 +378,10 @@ public final class SimRoomLevers {
 
     /** Lever world position to the blocks it clears, for the floor currently standing. */
     private static final Map<BlockPos, List<BlockPos>> ARMED = new ConcurrentHashMap<>();
+    /** Server ticks a gate stays BARRIER: 25 on Hypixel for every lever gate in his 11-29 logs (24-26 for 21 gates). */
+    static final int GATE_BARRIER_TICKS = 25;
+    /** Gates in their barrier phase, server thread only: blocks and the ticks left. Emptied with the floor. */
+    private static final List<Object[]> DROPPING = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Which room each armed lever belongs to, for the chat line. */
     private static final Map<BlockPos, String> ROOM_OF = new ConcurrentHashMap<>();
 
@@ -380,6 +389,23 @@ public final class SimRoomLevers {
     }
 
     public static void register() {
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (DROPPING.isEmpty()) return;
+            ServerLevel level = server.overworld();
+            DROPPING.removeIf(g -> {
+                int left = (Integer) g[1] - 1;
+                g[1] = left;
+                if (left > 0) return false;
+                @SuppressWarnings("unchecked")
+                List<BlockPos> blocks = (List<BlockPos>) g[0];
+                for (BlockPos pos : blocks) {
+                    if (level.getBlockState(pos).is(Blocks.BARRIER)) {
+                        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+                    }
+                }
+                return true;
+            });
+        });
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             Minecraft client = Minecraft.getInstance();
             // level.isClientSide(): this event fires on both sides in singleplayer, and without the check a
@@ -409,6 +435,7 @@ public final class SimRoomLevers {
      */
     public static int armFloor(ServerLevel level) {
         ARMED.clear();
+        DROPPING.clear();
         ROOM_OF.clear();
         if (level == null) return 0;
         int armed = 0;
@@ -626,8 +653,9 @@ public final class SimRoomLevers {
             for (BlockPos pos : blocks) {
                 // setBlockAndUpdate, not the bulk flags: this is a few dozen blocks at a moment he is looking
                 // at them, and the neighbors around a removed frame (stairs, bars, torches) have to settle.
-                level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+                level.setBlockAndUpdate(pos, Blocks.BARRIER.defaultBlockState());
             }
+            DROPPING.add(new Object[]{blocks, GATE_BARRIER_TICKS});
         });
         ModChat.log("Sim", ModChat.good(room == null ? "Opened" : room), // Hypixel says nothing here (2026-10-16)
                 ModChat.text(" - the lever takes the way through down."));
@@ -636,6 +664,7 @@ public final class SimRoomLevers {
     /** Drops the floor's levers without touching the world, for leaving the sim. */
     public static void forget() {
         ARMED.clear();
+        DROPPING.clear();
         ROOM_OF.clear();
     }
 

@@ -11,7 +11,8 @@
      "Croesus: runs you claimed days ago no longer read \"not looked at\" after new runs push them onto page 2 behind a page 1 of new runs only",
      "Dungeons Autopilot: route time estimates now follow the route itself, priced from its own steps with costs learned from every route you run, so an edited route gets its new estimate at once and the warp to its start is counted",
      "Dungeons Autopilot (Solo): a secret route now stops the moment the run has the secrets 300 score needs, so runs end at 300-301 instead of 303-306",
-     "Screenshot Editor: rename the screenshot file from a name box, the top bar is symbol buttons with hover names, crop is always on by dragging the edge and corner handles (no Crop button), and Rotate left and Rotate right turn the picture with its edits."
+     "Screenshot Editor: rename the screenshot file from a name box, the top bar is symbol buttons with hover names, crop is always on by dragging the edge and corner handles (no Crop button), and Rotate left and Rotate right turn the picture with its edits.",
+     "Autopilot: standing where a lever's gate is the only way out (the Dome's top), it now waits for the gate to open and warps out the tick it does, instead of planning into it every few ticks and handing a clear to Auto Clear that gave up; the dungeon sim's lever gates stay barrier for 25 ticks and its doors 14 before they open, as on Hypixel"
     ]
    }
   ]
