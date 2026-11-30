@@ -7,7 +7,8 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Auto Blood Camp: Move Around now walks out of a Boomer's lit TNT (it goes off 3 seconds after the mob dies and one-shots anyone within 5 blocks) and never steps back toward one; new Best Weapon and Kill Silverfish switches (both off); the Aura no longer flips between two mobs while you walk past them; the dungeon sim's blood camp has Boomers."
+     "Auto Blood Camp: Move Around now walks out of a Boomer's lit TNT (it goes off 3 seconds after the mob dies and one-shots anyone within 5 blocks) and never steps back toward one; new Best Weapon and Kill Silverfish switches (both off); the Aura no longer flips between two mobs while you walk past them; the dungeon sim's blood camp has Boomers.",
+     "Croesus: runs you claimed days ago no longer read \"not looked at\" after new runs push them onto page 2 behind a page 1 of new runs only"
     ]
    }
   ]

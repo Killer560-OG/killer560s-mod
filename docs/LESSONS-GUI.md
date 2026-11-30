@@ -209,6 +209,7 @@ mod menu (rows, sliders, tooltips, themes, animation) and the painted main menu 
   at wrong places (five runs saved at one place) and gave fake "needs key" / "not looked at" after every restart
   (croesusreload-1119). Learn only from a complete page (a slot after the last head is filled); half pages may only draw.
   A head's "Opened Chest: X" also vetoes a run remembered as claimed from another chest (testkit 1119-menu-croesus-reload-*).
+- **A run moved by inferred joins is placed as of that read, and a page of new runs only bounds the joins.** Croesus moved the runs that front joins pushed off page 1 but kept their old sighting, so the next page 2 read refused page 1's runs behind them (crossOk wants the voters seen no earlier), and once page 1 held new runs only, frontJoins gave only a lower bound and nothing moved: his claimed runs read "not looked at" for good (croesus-unseen-1129). A moved run is stamped seen; a run its own page's full read no longer shows may cross later onto the one head naming its party, claimed chest and expiry, mutually unique and in list order (testkit 1129-menu-croesus-pushed-page).
 - **A clicked slot is empty until the server answers.** A left click moves the item onto the cursor client-side, so a frame
   later the page looked one run short and the next same-party run took the clicked run's place (889). Croesus keeps the
   previous read while the cursor carries something.

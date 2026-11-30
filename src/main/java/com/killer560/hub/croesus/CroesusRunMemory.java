@@ -87,6 +87,8 @@ final class CroesusRunMemory {
         String claimType;
         boolean claimKeyed;
         long claimAtMs;
+        /** When a full read of the page this run was last placed on found no head it could be (this session only). */
+        long goneAtMs;
 
         Run(String id, String sig, long expiresAt, long tolMs, int order) {
             this.id = id;
@@ -261,6 +263,27 @@ final class CroesusRunMemory {
                 && e.expiresAt() - e.tolMs() - READ_SLACK_MS > r.seenAtMs + RUN_LIFETIME_MS;
     }
 
+    /**
+     * {@code e} is surely {@code r} pushed here from an earlier page: a read of r's page since it was seen found no head
+     * it could be, so it moved later, and this head names r's party, the chest r claimed (without a key) and r's expiry.
+     * A head that says only "No chests opened yet!" is no proof: every run he never opened of that party looks so.
+     */
+    private static boolean pushedOn(Run r, Entry e, long now, int pageFirst, int per) {
+        return fromEarlierPage(r, e, pageFirst) && r.goneAtMs > r.seenAtMs && r.claimType != null && !r.claimKeyed
+                && r.claimType.equals(e.opened()) && inWindow(r, e) && !contradicts(r, e, now)
+                && reachable(r, e, now, pageFirst, per);
+    }
+
+    /** Every run already placed stays on its own side of {@code r} in the list: runs only join at the front. */
+    private static boolean inOrder(Run r, Entry e, Run[] out, List<Entry> entries) {
+        for (int k = 0; k < out.length; k++) {
+            if (out[k] != null && (out[k].order < r.order) != (entries.get(k).order() < e.order())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static boolean inWindow(Run r, Entry e) {
         return r.sig.equals(e.sig()) && Math.abs(r.expiresAt - e.expiresAt()) <= r.tolMs + e.tolMs() + READ_SLACK_MS;
     }
@@ -404,6 +427,29 @@ final class CroesusRunMemory {
                         e.order(), e.sig(), fit.size());
             }
         }
+        // 2b. A run its own page no longer shows was pushed onto a later page by more new runs than that page could count
+        // (a whole page of them: frontJoins sees only a lower bound). It takes the one head here that is surely it
+        // ({@link #pushedOn}): no other such run fits that head, no other head fits that run, and every run already placed
+        // keeps its side of it in the list. Before, his claimed runs read "not looked at" for good (croesus-unseen-1129).
+        for (int i = lead; i < entries.size(); i++) {
+            Entry e = entries.get(i);
+            Run only = null;
+            int n = 0;
+            for (Run r : RUNS) {
+                if (out[i] == null && !used.contains(r) && pushedOn(r, e, now, pageFirst, per)) {
+                    only = r;
+                    n++;
+                }
+            }
+            int heads = 0;
+            for (int j = lead; n == 1 && j < entries.size(); j++) {
+                heads += out[j] == null && pushedOn(only, entries.get(j), now, pageFirst, per) ? 1 : 0;
+            }
+            if (heads == 1 && inOrder(only, e, out, entries)) {
+                out[i] = only;
+                used.add(only);
+            }
+        }
         if (!commit) {
             return out;
         }
@@ -432,8 +478,15 @@ final class CroesusRunMemory {
             for (Run r : RUNS) {
                 if (!used.contains(r) && r.order >= per - fj[1] && r.order < per) {
                     r.order += fj[1];
+                    r.seenAtMs = now; // placed as of now: left at its old sighting, page 2's crossOk refused page 1's runs
                     changed = true;
                 }
+            }
+        }
+        for (Run r : RUNS) {
+            if (!used.contains(r) && r.seenAtMs < now && onPage(r.order, pageFirst, per)
+                    && entries.stream().noneMatch(e -> inWindow(r, e) && !contradicts(r, e, now))) {
+                r.goneAtMs = now;
             }
         }
         if (changed) {
