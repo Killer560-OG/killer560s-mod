@@ -176,6 +176,7 @@ public final class MobEspFeature {
             lastLevel = client.level;
             standToMob.clear();
             KNOWN_STARRED.clear();
+            MINI_HOME.clear();
             PREDICTED_FELS.clear();
             STARRED_ROOMS.clear();
             MIMIC_CHESTS_SPENT.clear();
@@ -314,7 +315,7 @@ public final class MobEspFeature {
                 String name = starredName(stand);
                 if (name == null) continue;
                 Entity mob = resolveMob(client, stand, name);
-                if (mob != null && GhostMobs.hidden(mob)) continue;
+                if (mob != null && (GhostMobs.hidden(mob) || ignoredMiniboss(client, mob))) continue;
                 if (mob != null) {
                     rememberStarred(mob);
                 }
@@ -565,6 +566,9 @@ public final class MobEspFeature {
                 if (name != null) {
                     mob = resolveMob(client, stand, name);
                     tag = name;
+                    if (mob != null && ignoredMiniboss(client, mob)) {
+                        mob = null;
+                    }
                 }
             } else if (entity instanceof Player p && isMiniboss(client, p)) {
                 mob = p;
@@ -617,7 +621,38 @@ public final class MobEspFeature {
     }
 
     private static boolean isMiniboss(Minecraft client, Player p) {
-        return p != client.player && p.getUUID().version() == 2 && MINIBOSS_NAMES.contains(p.getName().getString());
+        return p != client.player && p.getUUID().version() == 2 && MINIBOSS_NAMES.contains(p.getName().getString())
+                && !ignoresMinibossIn(homeRoom(p));
+    }
+
+    /** A miniboss (by name, any of the five) of an ignored room, however it was found: through its star stand or on its own. */
+    private static boolean ignoredMiniboss(Minecraft client, Entity e) {
+        return e instanceof Player p && p != client.player && p.getUUID().version() == 2
+                && MINIBOSS_NAMES.contains(p.getName().getString()) && ignoresMinibossIn(homeRoom(p));
+    }
+
+    /** Miniboss entity id -> the room it was first seen in (its own: it spawns there). Cleared with the level. */
+    private static final Map<Integer, String> MINI_HOME = new java.util.HashMap<>();
+
+    /** The room this miniboss belongs to: where it was first seen, so one that walks into another room keeps its own. */
+    private static String homeRoom(Player p) {
+        String home = MINI_HOME.get(p.getId());
+        if (home == null && (home = com.killer560.hub.livemap.LiveMapFeature.roomNameAt(p.getX(), p.getZ())) != null) {
+            MINI_HOME.put(p.getId(), home);
+        }
+        return home;
+    }
+
+    /** Rooms whose miniboss is never a starred mob: not shown, never a clear target (killer560 2026-11-29: "layers has one
+     *  that should be ignored same for waterfall ... include wizard as well ... i will list more"). Add names here. Hypixel clears these rooms with the miniboss
+     *  alive (killer560 11-29: "in those listed rooms you do not need the mini boss to be killed for the room to be cleared
+     *  that is why I am adding it"), so Auto Clear ends the room at its last other starred death and waits for the map's check as usual. */
+    private static final Set<String> MINIBOSS_IGNORED_ROOMS = Set.of("Layers", "Waterfall", "Wizard", "Balcony", "Pit", "Chambers", "Atlas", "Duncan", "Perch", "Golden Oasis",
+            "Small Waterfall", "Long Hall", "Mirror");
+
+    /** Whether {@code room}'s miniboss is left alone (always on, no setting). */
+    private static boolean ignoresMinibossIn(String room) {
+        return room != null && MINIBOSS_IGNORED_ROOMS.contains(room);
     }
 
     /** Maps a starred name-tag stand to its real mob (see this class's doc), caching a successful match. */
