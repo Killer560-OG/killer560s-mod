@@ -39,6 +39,17 @@ public final class QuizSolverFeature {
     /** Logging only: last room state logged ("none" outside the Quiz room), so lines are written on CHANGE. */
     private static final SolverLog LOG = new SolverLog(LOGGER, "[QuizSolver]");
 
+    /** Answers learned from questions the bundled table could not answer (question line to the option text the player
+     *  clicked when Oruo called it correct); they win over the bundled table. File killer560smod-quizsolver-learned.txt,
+     *  one "question TAB answer" per line, never carried by a profile. */
+    private static final Map<String, String> LEARNED = loadLearned();
+    private static final int MAX_LEARNED = 200;
+    /** The question being asked, the three option texts, the option last clicked and whether no option matched. */
+    private static String question;
+    private static final String[] optionText = new String[3];
+    private static int clickedOption = -1;
+    private static boolean noAnswer;
+
     private static String letterOf(int index) { return index == 0 ? "a" : index == 1 ? "b" : index == 2 ? "c" : "?"; }
 
     private QuizSolverFeature() {
@@ -63,6 +74,50 @@ public final class QuizSolverFeature {
         }.getType(), Map.of(), "killer560smod-puzzlesolvers", "[QuizSolver]",
                 "answers resource missing - no question will ever be recognized", "answers");
     }
+
+    private static java.nio.file.Path learnedFile() {
+        return com.killer560.hub.util.ModPaths.config("killer560smod-quizsolver-learned.txt");
+    }
+
+    private static Map<String, String> loadLearned() {
+        Map<String, String> map = new java.util.LinkedHashMap<>();
+        try {
+            java.nio.file.Path file = learnedFile();
+            if (java.nio.file.Files.isRegularFile(file)) {
+                for (String line : java.nio.file.Files.readAllLines(file)) {
+                    int tab = line.indexOf('\t');
+                    if (tab > 0 && map.size() < MAX_LEARNED) map.put(line.substring(0, tab), line.substring(tab + 1));
+                }
+            }
+        } catch (Exception e) {
+            LOGGER.warn("[QuizSolver] learned answers could not be read: {}", e.toString());
+        }
+        return map;
+    }
+
+    /** Oruo called the question correct and the table had no matching option: keep the option that was clicked. */
+    private static void learnFromClick() {
+        if (!noAnswer || question == null || clickedOption < 0 || optionText[clickedOption] == null) return;
+        LEARNED.put(question, optionText[clickedOption]);
+        if (LEARNED.size() > MAX_LEARNED) {
+            var it = LEARNED.keySet().iterator();
+            it.next();
+            it.remove();
+        }
+        LOGGER.info("[QuizSolver] learned: \"{}\" -> \"{}\"", question, optionText[clickedOption]);
+        String text = LEARNED.entrySet().stream().map(e -> e.getKey() + "\t" + e.getValue())
+                .collect(java.util.stream.Collectors.joining("\n", "", "\n"));
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                java.nio.file.Files.writeString(com.killer560.hub.util.ModPaths.forWrite(learnedFile()), text);
+            } catch (Exception e) {
+                LOGGER.warn("[QuizSolver] learned answers could not be saved: {}", e.toString());
+            }
+        });
+    }
+
+    /** True when all three options are shown and none matches a known answer: the player answers this one. */
+    public static boolean noKnownAnswer() { return noAnswer; }
 
     private static void onTick() {
         // Boss check: the reference e42d3316 "reset when entering boss" (2026-09-14 port).
@@ -145,6 +200,7 @@ public final class QuizSolverFeature {
         }
 
         if (msg.startsWith("[STATUE] Oruo the Omniscient: ") && msg.endsWith("correctly!")) {
+            learnFromClick();
             if (msg.contains("answered the final question")) {
                 LOGGER.info("[QuizSolver] final question answered - solver reset, puzzle done");
                 reset();
@@ -152,16 +208,15 @@ public final class QuizSolverFeature {
             }
             if (msg.contains("answered Question #")) {
                 LOGGER.info("[QuizSolver] question answered - highlight and answers cleared until the next question");
-                for (TriviaOption option : options) {
-                    option.correct = false;
-                }
                 // The next question's answers aren't known yet - don't match its options against the old answers.
-                triviaAnswers = null;
-                warnedThisQuestion = false;
+                clearForNewQuestion();
             }
         }
 
         String trimmed = msg.trim();
+        int slot = startsWithAnswerLetter(trimmed) ? "\u24d0\u24d1\u24d2".indexOf(Character.toLowerCase(trimmed.charAt(0))) : -1;
+        if (slot >= 0) optionText[slot] = trimmed.substring(1).trim();
+        if (question == null && slot < 0 && msg.startsWith("          ") && QuizState.inProgress()) question = trimmed;
         if (startsWithAnswerLetter(trimmed) && triviaAnswers != null
                 && triviaAnswers.stream().anyMatch(trimmed::endsWith)) {
             char letter = Character.toLowerCase(trimmed.charAt(0));
@@ -183,6 +238,12 @@ public final class QuizSolverFeature {
         } else if (startsWithAnswerLetter(trimmed)) {
             LOGGER.info("[QuizSolver] option line \"{}\" is not correct (answers known={})", trimmed, triviaAnswers != null);
         }
+        if (slot == 2 && !options[0].correct && !options[1].correct && !options[2].correct && !noAnswer) {
+            noAnswer = true;
+            LOGGER.info("[QuizSolver] no option matches a known answer for \"{}\" (answers known={})", question, triviaAnswers != null);
+            com.killer560.hub.util.ModChat.send("Quiz Solver", com.killer560.hub.util.ModChat.bad("No known answer"),
+                    com.killer560.hub.util.ModChat.dim(" - answer this one yourself, the solver learns it if it is right."));
+        }
 
         if (trimmed.equals("What SkyBlock year is it?")) {
             long skyblockYear = ((System.currentTimeMillis() / 1000L) - 1560276000L) / 446400L + 1;
@@ -195,6 +256,12 @@ public final class QuizSolverFeature {
         // line always starts with its channel, rank or "name: " prefix, so requiring the question at the very
         // start keeps anyone quoting a question from overwriting the answers. startsWith rather than equals:
         // some keys are only the first line of a question Hypixel wraps ("...who sells stained").
+        String learned = LEARNED.get(trimmed);
+        if (learned != null) {
+            triviaAnswers = List.of(learned);
+            LOGGER.info("[QuizSolver] question recognized from a learned answer: \"{}\" -> {}", trimmed, learned);
+            return;
+        }
         for (Map.Entry<String, List<String>> entry : ANSWERS.entrySet()) {
             if (trimmed.startsWith(entry.getKey())) {
                 triviaAnswers = entry.getValue();
@@ -306,6 +373,10 @@ public final class QuizSolverFeature {
         }
         triviaAnswers = null;
         warnedThisQuestion = false;
+        question = null;
+        noAnswer = false;
+        clickedOption = -1;
+        java.util.Arrays.fill(optionText, null);
     }
 
 
@@ -320,6 +391,11 @@ public final class QuizSolverFeature {
      */
     public static boolean shouldBlockClick(BlockPos pos, boolean sneaking) {
         QuizSolverConfig cfg = QuizSolverConfig.getInstance();
+        if (pos != null && noAnswer) {
+            for (int i = 0; i < options.length; i++) {
+                if (options[i].blockPos != null && options[i].blockPos.distManhattan(pos) <= 1) clickedOption = i;
+            }
+        }
         if (pos == null || !cfg.isBlockWrongAnswers() || !cfg.isEnabled() || triviaAnswers == null) return false;
         int correct = -1;
         int clicked = -1;
@@ -426,9 +502,7 @@ public final class QuizSolverFeature {
     private static void reset() {
         for (TriviaOption option : options) {
             option.blockPos = null;
-            option.correct = false;
         }
-        triviaAnswers = null;
-        warnedThisQuestion = false;
+        clearForNewQuestion();
     }
 }

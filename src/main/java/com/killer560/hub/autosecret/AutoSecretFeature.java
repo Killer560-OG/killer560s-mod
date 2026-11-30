@@ -1419,6 +1419,11 @@ public final class AutoSecretFeature {
         if (!QuizPlan.wanted() || QuizPlan.gaveUp() || com.killer560.hub.puzzlesolvers.QuizState.done()) {
             return false;
         }
+        if (com.killer560.hub.puzzlesolvers.QuizSolverFeature.noKnownAnswer()) {
+            QuizPlan.giveUp("no known answer");
+            LOGGER.info("[AutoSecret] Quiz: no known answer for this question - left to the player");
+            return false;
+        }
         RoomStatus.Room quiz = null;
         for (RoomStatus.Room r : rooms) {
             if ("Quiz".equals(r.name()) && !r.cleared() && !r.failed() && dist.containsKey(r.room())) {
