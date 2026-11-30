@@ -1,6 +1,7 @@
 package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.ahflip.AhFlipConfig;
+import com.killer560.hub.ahflip.AhPriceButtons;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
@@ -32,6 +33,13 @@ public class AhPriceButtonsTab extends BaseTab {
             cfg.save();
             btn.setMessage(undercutText(cfg));
         }).bounds(contentX, y, contentWidth, 18).build());
+        y += 24;
+        // Auto copy: LBIN, Average and Estimated Value are exclusive (the config turns the others off); My Last Price stacks.
+        for (AhPriceButtons.Kind k : AhPriceButtons.Kind.values()) {
+            w.add(onOffButton("Auto " + k.label, () -> cfg.isAutoCopy(k), on -> cfg.setAutoCopy(k, on), cfg::save,
+                    requestRebuild, contentX, y, contentWidth, 20));
+            y += 26;
+        }
         return w;
     }
 

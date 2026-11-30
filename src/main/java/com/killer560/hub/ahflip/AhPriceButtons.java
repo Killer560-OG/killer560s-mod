@@ -92,11 +92,19 @@ public final class AhPriceButtons {
     private static Kind flashKind;
     private static long flashAt;
     private static long lastCopied = -1;
+    private static int copies;
     private static String lastCopiedKind = "";
 
     /** The vanilla panel's buttons of the last frame drawn: {x, y, w, h} per kind, in screen coordinates. */
     private static final int[][] RECTS = new int[Kind.values().length][];
     private static Screen rectsFor;
+    /** The auto-copy toggles left of each button, same layout as {@link #RECTS}. */
+    private static final int[][] TOGGLES = new int[Kind.values().length][];
+    private static final int TOGGLE_W = 14;
+
+    /** The item (and toggle set) the auto copy last copied for; EMPTY until one has been copied on this screen. */
+    private static ItemStack autoDone = ItemStack.EMPTY;
+    private static int autoSig;
 
     private AhPriceButtons() {
     }
@@ -244,6 +252,7 @@ public final class AhPriceButtons {
         String digits = Long.toString(q.coins());
         Minecraft.getInstance().keyboardHandler.setClipboard(digits);
         lastCopied = q.coins();
+        copies++;
         lastCopiedKind = q.kind().name();
         flashKind = q.kind();
         flashAt = System.currentTimeMillis();
@@ -269,10 +278,48 @@ public final class AhPriceButtons {
     private static final int BUTTON_BORDER_OFF = 0xFF4A3A2A;
     private static final int BUTTON_H = 16;
 
+    /**
+     * Auto copy (killer560, 2026-11-30): with a toggle on, the listed item is copied once as soon as the menu shows it and
+     * again whenever it changes. My Last Price, when on and known for that exact item, wins over the other three; a grayed
+     * price copies nothing (and is tried again, the quotes being cached half a second). Clipboard only, like the buttons.
+     */
+    static void autoCopyTick(AbstractContainerScreen<?> screen) {
+        AhFlipConfig cfg = AhFlipConfig.getInstance();
+        int sig = 0;
+        for (Kind k : Kind.values()) {
+            sig |= cfg.isAutoCopy(k) ? 1 << k.ordinal() : 0;
+        }
+        if (sig == 0) {
+            return;
+        }
+        ItemStack item = listedItem(screen);
+        if (item.isEmpty()) {
+            autoDone = ItemStack.EMPTY;
+            return;
+        }
+        if (!cfg.isPriceButtonsEnabled() || McCompat.screen(Minecraft.getInstance()) != screen
+                || (sig == autoSig && ItemStack.matches(item, autoDone))) {
+            return;
+        }
+        List<Quote> qs = quotes(item);
+        Quote pick = cfg.isAutoCopy(Kind.LAST) && qs.get(Kind.LAST.ordinal()).available() ? qs.get(Kind.LAST.ordinal()) : null;
+        for (Kind k : Kind.values()) {
+            if (pick == null && k != Kind.LAST && cfg.isAutoCopy(k)) {
+                pick = qs.get(k.ordinal());
+            }
+        }
+        if (copy(pick)) {
+            autoDone = item.copy();
+            autoSig = sig;
+        }
+    }
+
     private static void onScreenInit(Minecraft client, Screen screen, int width, int height) {
         if (!(screen instanceof AbstractContainerScreen<?> cs) || !isCreateBinTitle(BazaarFlipMenus.titleOf(cs))) {
             return;
         }
+        autoDone = ItemStack.EMPTY;
+        ScreenEvents.afterTick(screen).register(s -> autoCopyTick(cs));
         com.killer560.hub.gui.BelowTooltip.register(screen, (s, g, mx, my, delta) -> {
             try {
                 drawVanilla(cs, g, mx, my);
@@ -286,6 +333,15 @@ public final class AhPriceButtons {
             }
             Kind[] kinds = Kind.values();
             for (int i = 0; i < kinds.length; i++) {
+                int[] t = TOGGLES[i];
+                if (t != null && event.x() >= t[0] && event.x() < t[0] + t[2] && event.y() >= t[1] && event.y() < t[1] + t[3]) {
+                    AhFlipConfig c = AhFlipConfig.getInstance();
+                    c.setAutoCopy(kinds[i], !c.isAutoCopy(kinds[i]));
+                    c.save();
+                    client.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance
+                            .forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0f));
+                    return false;
+                }
                 int[] r = RECTS[i];
                 if (r != null && event.x() >= r[0] && event.x() < r[0] + r[2] && event.y() >= r[1] && event.y() < r[1] + r[3]) {
                     Quote q = quotes(listedItem(cs)).get(i);
@@ -307,18 +363,20 @@ public final class AhPriceButtons {
 
     private static void drawVanilla(AbstractContainerScreen<?> screen, GuiGraphicsExtractor g, int mx, int my) {
         java.util.Arrays.fill(RECTS, null);
+        java.util.Arrays.fill(TOGGLES, null);
         rectsFor = null;
         if (!visible(screen)) {
             return;
         }
         List<Quote> qs = quotes(listedItem(screen));
+        AhFlipConfig cfg = AhFlipConfig.getInstance();
         Font font = Minecraft.getInstance().font;
         int bw = font.width("AH Price Buttons");
         for (Kind k : Kind.values()) {
             bw = Math.max(bw, font.width(k.label));
         }
         bw += 12;
-        int panelW = bw + 8;
+        int panelW = bw + 8 + TOGGLE_W + 2;
         int panelH = 4 + 10 + qs.size() * (BUTTON_H + 3) + 2;
         AbstractContainerScreenAccessor geo = (AbstractContainerScreenAccessor) screen;
         int leftPos = geo.killer560smod$getLeftPos();
@@ -335,7 +393,8 @@ public final class AhPriceButtons {
         g.outline(x, y, panelW, panelH, ThemeAccent.dim(PANEL_BORDER));
         g.text(font, "AH Price Buttons", x + 4, y + 4, ThemeAccent.onDark(ThemeAccent.accent(0xFFCC6600)), true);
         int by = y + 15;
-        int bx = x + 4;
+        int tx = x + 4;
+        int bx = tx + TOGGLE_W + 2;
         List<Component> tip = null;
         for (int i = 0; i < qs.size(); i++) {
             Quote q = qs.get(i);
@@ -349,12 +408,32 @@ public final class AhPriceButtons {
             if (hover) {
                 tip = q.tip();
             }
+            boolean auto = cfg.isAutoCopy(q.kind());
+            boolean tHover = mx >= tx && mx < tx + TOGGLE_W && my >= by && my < by + BUTTON_H;
+            g.fill(tx, by, tx + TOGGLE_W, by + BUTTON_H, tHover ? BUTTON_BG_HOVER : BUTTON_BG);
+            g.outline(tx, by, TOGGLE_W, BUTTON_H, auto ? ThemeAccent.accent(BUTTON_BORDER) : BUTTON_BORDER_OFF);
+            if (auto) {
+                g.fill(tx + 3, by + 4, tx + TOGGLE_W - 3, by + BUTTON_H - 4, ThemeAccent.accent(BUTTON_BORDER));
+            }
+            TOGGLES[i] = new int[]{tx, by, TOGGLE_W, BUTTON_H};
+            if (tHover) {
+                tip = autoTip(q.kind(), auto);
+            }
             by += BUTTON_H + 3;
         }
         rectsFor = screen;
         if (tip != null) {
             g.setTooltipForNextFrame(font, tip, Optional.empty(), mx, my);
         }
+    }
+
+    private static List<Component> autoTip(Kind k, boolean on) {
+        boolean last = k == Kind.LAST;
+        return List.of(Component.literal("§6Auto copy " + k.label.substring(5) + ": " + (on ? "§aON" : "§cOFF")),
+                Component.literal("§7When the menu shows an item, copy this price at once."),
+                Component.literal(last ? "§7On together with another: your last price for the same exact item wins."
+                        : "§7Only one of Copy LBIN, Average and Estimated Value can be on."),
+                Component.literal("§eClick to turn " + (on ? "off" : "on") + "."));
     }
 
     /** Testkit: the last value copied (-1: none) and which button copied it. */
@@ -391,15 +470,41 @@ public final class AhPriceButtons {
             if (r != null) {
                 out.add(kinds[i].name() + " " + r[0] + " " + r[1] + " " + r[2] + " " + r[3]);
             }
+            int[] t = TOGGLES[i];
+            if (t != null) {
+                out.add("T_" + kinds[i].name() + " " + t[0] + " " + t[1] + " " + t[2] + " " + t[3]);
+            }
         }
         return out;
     }
 
+    /** Testkit: how many copies went out, and the auto-copy toggles that are on ("LBIN,LAST"). */
+    public static int copiesForTest() {
+        return copies;
+    }
+
+    public static String autoStateForTest() {
+        StringBuilder sb = new StringBuilder();
+        for (Kind k : Kind.values()) {
+            if (AhFlipConfig.getInstance().isAutoCopy(k)) {
+                sb.append(sb.length() > 0 ? "," : "").append(k.name());
+            }
+        }
+        return sb.toString();
+    }
+
     public static void resetForTest() {
+        for (Kind k : Kind.values()) {
+            AhFlipConfig.getInstance().setAutoCopy(k, false);
+        }
+        AhFlipConfig.getInstance().save();
+        copies = 0;
         lastCopied = -1;
         lastCopiedKind = "";
         flashKind = null;
         quotedAt = 0;
         quoted = List.of();
+        autoDone = ItemStack.EMPTY;
+        autoSig = 0;
     }
 }

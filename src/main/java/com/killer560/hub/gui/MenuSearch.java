@@ -62,6 +62,7 @@ public final class MenuSearch {
             {"timer", "countdown", "clock", "split", "stopwatch"},
             {"chat", "message", "msg"},
             {"auction", "ah"},
+            {"auto copy", "autocopy", "copy price"},
             {"accessory", "accessories", "talisman", "talismans", "mp", "magical power"},
             {"bazaar", "bz"},
             {"teleport", "tp", "warp"},

@@ -22,7 +22,8 @@
      "Auto Clear and Mob ESP no longer show or hunt the miniboss of Layers, Waterfall, Small Waterfall, Wizard, Balcony, Pit, Chambers, Atlas, Duncan, Perch, Golden Oasis, Long Hall and Mirror, because Hypixel clears those rooms with it alive; a miniboss that walks in from another room still counts.",
      "Auto Clear: a warp trip now gives your hotbar slot back after its hops, so your right clicks during a warp no longer go out with the Aspect of the Void in hand.",
      "Wither Dragons settings: the Dragon Timers and King Relic Timer HUD text sections now sit above the cheat-only Auto Debuff section.",
-     "Automation no longer closes the Interactive Map or the settings menu you have open: a Spirit Leap menu stays hidden over it, and a mask, pet or chest window that opens over it hands it back when it closes (closing such a window yourself with Escape or your inventory key still leaves it closed)."
+     "Automation no longer closes the Interactive Map or the settings menu you have open: a Spirit Leap menu stays hidden over it, and a mask, pet or chest window that opens over it hands it back when it closes (closing such a window yourself with Escape or your inventory key still leaves it closed).",
+     "AH Price Buttons now has an auto copy toggle to the left of each button (all off by default): with Copy LBIN, Copy Average or Copy Estimated Value toggled on (only one at a time), that price is copied to your clipboard as soon as Create BIN Auction shows the item and again when the item changes; Copy My Last Price can be on with any of them and overrides it for the exact same item you listed in the last 6 hours."
     ]
    }
   ]

@@ -57,6 +57,8 @@ public final class AhFlipConfig {
     private long copierUndercut = 1L;
     /** Auto Relist (cheat build) lists at the price you listed the same item at a moment ago over the lowest BIN. */
     private boolean copierOwnPrice = true;
+    /** Auto copy per AhPriceButtons.Kind (LBIN, Average, Value exclusive; Last on top of any), all off by default. */
+    private final boolean[] autoCopy = new boolean[AhPriceButtons.Kind.values().length];
 
     private boolean flipperEnabled = false;
     private RunMode runMode = RunMode.BACKGROUND;
@@ -89,6 +91,9 @@ public final class AhFlipConfig {
             cfg.priceButtonsEnabled = ConfigJson.getBool(o, "priceButtonsEnabled", cfg.priceButtonsEnabled);
             cfg.copierUndercut = Math.max(0, Math.min(1_000_000L, ConfigJson.getLong(o, "copierUndercut", cfg.copierUndercut)));
             cfg.copierOwnPrice = ConfigJson.getBool(o, "copierOwnPrice", cfg.copierOwnPrice);
+            for (AhPriceButtons.Kind k : AhPriceButtons.Kind.values()) { // setAutoCopy keeps the last of the first three
+                cfg.setAutoCopy(k, ConfigJson.getBool(o, "autoCopy-" + k.id, false));
+            }
             cfg.flipperEnabled = ConfigJson.getBool(o, "flipperEnabled", cfg.flipperEnabled);
             cfg.runMode = ConfigJson.getEnum(o, "runMode", RunMode.class, cfg.runMode);
             cfg.minProfitPercent = clamp(ConfigJson.getInt(o, "minProfitPercent", cfg.minProfitPercent), 1, 1000);
@@ -108,6 +113,9 @@ public final class AhFlipConfig {
         o.addProperty("priceButtonsEnabled", priceButtonsEnabled);
         o.addProperty("copierUndercut", copierUndercut);
         o.addProperty("copierOwnPrice", copierOwnPrice);
+        for (AhPriceButtons.Kind k : AhPriceButtons.Kind.values()) {
+            o.addProperty("autoCopy-" + k.id, autoCopy[k.ordinal()]);
+        }
         o.addProperty("flipperEnabled", flipperEnabled);
         o.addProperty("runMode", runMode.name());
         o.addProperty("minProfitPercent", minProfitPercent);
@@ -161,6 +169,22 @@ public final class AhFlipConfig {
 
     public void setPriceButtonsEnabled(boolean on) {
         this.priceButtonsEnabled = on;
+    }
+
+    public boolean isAutoCopy(AhPriceButtons.Kind k) {
+        return autoCopy[k.ordinal()];
+    }
+
+    /** Turning LBIN, Average or Value on turns the other two off; My Last Price is independent. */
+    public void setAutoCopy(AhPriceButtons.Kind k, boolean on) {
+        if (on && k != AhPriceButtons.Kind.LAST) {
+            for (AhPriceButtons.Kind o : AhPriceButtons.Kind.values()) {
+                if (o != AhPriceButtons.Kind.LAST) {
+                    autoCopy[o.ordinal()] = false;
+                }
+            }
+        }
+        autoCopy[k.ordinal()] = on;
     }
 
     public long getCopierUndercut() {
