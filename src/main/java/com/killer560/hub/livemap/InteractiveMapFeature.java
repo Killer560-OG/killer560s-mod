@@ -22,7 +22,7 @@ import java.util.Set;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Interactive Map - port of the {@code InteractiveMap} module (plus other implementations map UX): keybinds, the HUD peek,
+ * Interactive Map - port of the {@code InteractiveMap} module (plus other implementations map UX): keybinds,
  * clicking the HUD map from chat, per-room "cleared by" tracking and the player marker list the
  * {@link InteractiveMapScreen} draws. Teleport pathing ({@code livemap.autoclear}) and Auto Blood Rush are cheat-gated.
  */
@@ -34,7 +34,6 @@ public final class InteractiveMapFeature {
     private static boolean startWasDown = false;
     private static boolean lockedWasDown = false;
     private static boolean goSecretWasDown = false;
-    private static boolean peeking = false;
 
     /** Per-room (group main tile) last map state, for cleared-by tracking. */
     private static final Map<Integer, Integer> lastRoomState = new HashMap<>();
@@ -55,10 +54,6 @@ public final class InteractiveMapFeature {
         LiveMapConfig cfg = LiveMapConfig.getInstance();
         boolean hasWindow = client.getWindow() != null && client.player != null;
         boolean inClear = DungeonState.isInDungeon() && !LiveMapFeature.isInBoss();
-
-        // HUD peek: held key enlarges the HUD map.
-        peeking = hasWindow && cfg.isEnabled() && cfg.getPeekKeyCode() != com.killer560.hub.util.KeyUtil.NONE && McCompat.screen(client) == null
-                && com.killer560.hub.util.KeyUtil.isKeyDown(client.getWindow(), cfg.getPeekKeyCode());
 
         // The reference open key: press opens (only from no screen); Release closes on release, Repress closes on the next press.
         // killer560: "I should be able to set keybinds to mouse buttons as well" - isBindDown polls either a
@@ -444,10 +439,6 @@ public final class InteractiveMapFeature {
     /** A path started from the map draws no waypoint boxes or lines in the world (killer560, 2026-11-18). */
     private static void quietPath() {
         ClearExecutor.quietNextPath();
-    }
-
-    static boolean isPeeking() {
-        return peeking;
     }
 
     private static void trackClears(Minecraft client) {

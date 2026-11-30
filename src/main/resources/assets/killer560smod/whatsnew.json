@@ -23,7 +23,8 @@
      "Insta Clear Warning: new Block Insta Clear Doors option (off by default) holds back your click on a shut wither door while the room behind it would be insta cleared, until a mob is loaded in that room or someone has stood 15 ticks in front of the door; fairy and blood doors and the automations are never held.",
      "The Accessory Advisor opens on both Accessory Bag titles, enriched accessories are priced with the new single Enrichment item, Looting VII (looting_new) and the new Butcher enchant show correctly in Luck Detector, Enchant Colors, Slot Text and Missing Enchants, and the sim's item ability lines use the one-space format of the 0.27.3 update.",
      "Auto Clear: Clear Weapon has a new value, Both. With a Hyperion and a Spirit Sceptre in the hotbar it clears with the Hyperion and sends a bat instead at a mob standing alone when the bat is at least 2 ticks faster, or faster at all after a refused hop; with only one of the two in the hotbar it uses that one.",
-     "Score Warning's portal tint now finds the Watcher's portal wherever it is in view, not only within 24 blocks of you, and keeps it while it is out of view."
+     "Score Warning's portal tint now finds the Watcher's portal wherever it is in view, not only within 24 blocks of you, and keeps it while it is out of view.",
+     "Dungeon Map: the HUD peek (hold a key to enlarge the small map) is removed, with its Peek Key and Peek Scale settings."
     ]
    }
   ]

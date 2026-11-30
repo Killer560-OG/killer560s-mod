@@ -55,8 +55,6 @@ public final class LiveMapConfig {
      *  ONE setting for both maps: the Dungeon Map HUD and the Interactive Map both read this, and both settings
      *  tabs' "Room Labels" buttons write it (2026-10-05; the Interactive Map had its own copy until then). */
     private int roomLabels = 1;
-    private int peekKeyCode = -1;
-    private float peekScale = 2.0f;
 
     // ---- shared map appearance (HUD + interactive map) ----
     // Defaults are the real dungeon map's own colors, decoded from Hypixel's MapColor bytes by the
@@ -229,8 +227,6 @@ public final class LiveMapConfig {
             // of those, so an existing config keeps roughly the map size it had.
             cfg.setRoomPx(ConfigJson.getInt(obj, "roomPx", ConfigJson.getInt(obj, "cellSize", 8) * 2));
             cfg.setRoomLabels(ConfigJson.getInt(obj, "roomLabels", 1));
-            cfg.peekKeyCode = ConfigJson.getInt(obj, "peekKeyCode", -1);
-            cfg.setPeekScale(ConfigJson.getFloat(obj, "peekScale", 2f));
 
             cfg.setDarkenUnopened(ConfigJson.getFloat(obj, "darkenUnopened", DEFAULT_DARKEN_UNOPENED));
             // Migration, once (2026-10-19): a file saved with an OLD default (0.4, then 0.15, then 0.05) never picks up
@@ -338,8 +334,6 @@ public final class LiveMapConfig {
             obj.addProperty("playerHeadMarkers", playerHeads);
             obj.addProperty("roomPx", roomPx);
             obj.addProperty("roomLabels", roomLabels);
-            obj.addProperty("peekKeyCode", peekKeyCode);
-            obj.addProperty("peekScale", peekScale);
 
             obj.addProperty("darkenUnopened", darkenUnopened);
             obj.addProperty("darkenUnopenedDefault1019", true);
@@ -472,22 +466,6 @@ public final class LiveMapConfig {
 
     public void setRoomLabels(int roomLabels) {
         this.roomLabels = roomLabels < 0 || roomLabels >= ROOM_LABEL_NAMES.length ? 1 : roomLabels;
-    }
-
-    public int getPeekKeyCode() {
-        return peekKeyCode;
-    }
-
-    public void setPeekKeyCode(int peekKeyCode) {
-        this.peekKeyCode = peekKeyCode;
-    }
-
-    public float getPeekScale() {
-        return peekScale;
-    }
-
-    public void setPeekScale(float peekScale) {
-        this.peekScale = clamp(peekScale, 1.25f, 4f);
     }
 
     public boolean isColourByType() {

@@ -1836,8 +1836,6 @@ final class SettingTooltipsData {
         d.put("names holding leap", "While you hold a Spirit Leap or Infinileap, every teammate's name shows under their marker on the Dungeon Map; off, no names.");
         d.put("player names", "When to show teammates' names by their markers: never, while holding a leap item, or always.");
         d.put("player marker size", "Size of the player arrows and heads on both maps, 0.5x to 3x.");
-        d.put("peek key", "Hold this key to enlarge the small HUD map.");
-        d.put("peek scale", "How much bigger the HUD map gets while peeking, 1.25x to 4x.");
         // killer560, 2026-09-27: "the entire portion of interactive map is the teleport pathing" - no separate
         // "Teleport Pathing" toggle any more (its settings just sit under Interactive Map's own Automation
         // header now), and "Path Threads" is gone too - see EtherwarpPathfinder.threadsFor's own doc.

@@ -40,11 +40,7 @@ import com.killer560.hub.compat.McCompat;
  * </ul>
  * A row that has no partner is drawn the full width, so its switch sits on the right edge with every other row's.
  */
-public class LiveMapTab extends BaseTab implements KeyCaptureTab {
-
-    private enum KeyTarget { PEEK }
-
-    private KeyTarget capturing = null;
+public class LiveMapTab extends BaseTab {
 
     public LiveMapTab() {
         super("Dungeon Map");
@@ -101,9 +97,6 @@ public class LiveMapTab extends BaseTab implements KeyCaptureTab {
                     cfg, contentX, y, colW));
             widgets.add(toggle("Mark Reported Rooms", cfg::isMarkReportedRooms, cfg::setMarkReportedRooms, cfg, colB, y,
                     colW));
-            y += 20;
-            widgets.add(keyButton("Peek Key", KeyTarget.PEEK, cfg.getPeekKeyCode(), contentX, y, colW));
-            widgets.add(slider("Peek Scale", cfg::getPeekScale, v -> cfg.setPeekScale((float) v), 1.25, 4, "x", cfg, colB, y, colW));
             y += 24;
         }
 
@@ -305,39 +298,5 @@ public class LiveMapTab extends BaseTab implements KeyCaptureTab {
                         cfg.save();
                     }));
                 }).bounds(x, y, w, 18).build();
-    }
-
-    private AbstractWidget keyButton(String label, KeyTarget target, int code, int x, int y, int w) {
-        Component text = capturing == target ? Component.literal(label + ": Press any key...") : keyText(label, code);
-        return SettingsButtonWidget.builder(text, btn -> {
-                    capturing = target;
-                    btn.setMessage(Component.literal(label + ": Press any key..."));
-                }).bounds(x, y, w, 18).build();
-    }
-
-    static Component keyText(String label, int code) {
-        String name = com.killer560.hub.util.KeyUtil.bindDisplayName(code);
-        return Component.literal(label + ": §b" + name);
-    }
-
-    @Override
-    public boolean isListeningForKey() {
-        return capturing != null;
-    }
-
-    @Override
-    public void cancelKeyCapture() {
-        capturing = null;
-    }
-
-    @Override
-    public void onKeyCaptured(int keyCode) {
-        LiveMapConfig cfg = LiveMapConfig.getInstance();
-        int code = keyCode == com.killer560.hub.util.Keys.ESCAPE ? -1 : keyCode;
-        if (capturing == KeyTarget.PEEK) {
-            cfg.setPeekKeyCode(code);
-        }
-        capturing = null;
-        cfg.save();
     }
 }

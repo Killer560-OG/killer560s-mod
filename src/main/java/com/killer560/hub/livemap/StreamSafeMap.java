@@ -116,7 +116,7 @@ public final class StreamSafeMap {
         }
     }
 
-    /** The pose the map square is really drawn at (after the HUD peek's enlarge and shift). */
+    /** The pose the map square is really drawn at. */
     static void hudPose(GuiGraphicsExtractor graphics) {
         if (!overlayPass && drawnFrame == frame) {
             DRAWN_POSE.set(graphics.pose());

@@ -1816,20 +1816,6 @@ public final class LiveMapFeature {
             // Stream Safe: this draw is the normal map unless it is the capture-excluded overlay's (StreamSafeMap).
             StreamSafeMap.hudBegin(this, graphics, mapPx());
 
-            // HUD peek: while the peek key is held, draw enlarged, shifted so it stays on screen.
-            float peek = InteractiveMapFeature.isPeeking() ? cfg.getPeekScale() : 1f;
-            boolean peeking = peek > 1f;
-            if (peeking) {
-                int[] pos = com.killer560.hub.hud.HudElementRegistry.resolvePosition(this);
-                float hudScale = com.killer560.hub.hud.HudElementRegistry.resolveScale(this);
-                float drawnW = width() * hudScale * peek;
-                float drawnH = height() * hudScale * peek;
-                float shiftX = Math.min(0, graphics.guiWidth() - (pos[0] + drawnW)) - Math.min(0, pos[0]);
-                float shiftY = Math.min(0, graphics.guiHeight() - (pos[1] + drawnH)) - Math.min(0, pos[1]);
-                graphics.pose().pushMatrix();
-                graphics.pose().translate(shiftX / hudScale, shiftY / hudScale);
-                graphics.pose().scale(peek, peek);
-            }
             try {
                 StreamSafeMap.hudPose(graphics);
                 HudSeen.markDrawn(id());
@@ -1855,9 +1841,6 @@ public final class LiveMapFeature {
                 }
             } finally {
                 StreamSafeMap.hudEnd();
-                if (peeking) {
-                    graphics.pose().popMatrix();
-                }
             }
         }
 
