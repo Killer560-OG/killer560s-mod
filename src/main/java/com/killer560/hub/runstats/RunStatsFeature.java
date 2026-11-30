@@ -41,14 +41,6 @@ public final class RunStatsFeature {
     private static int pendingTicks = -1;
     private static int pollTick = 0;
     private static int secretTick = 0;
-    /** Ticks to the next end read of the finished run's secrets, or -1; the run is kept across the world change. */
-    private static int lateTicks = -1;
-    private static int lateRounds = 0;
-    private static SecretRun lateRun;
-    /** One read per 30 s (the backend's 429 window) for up to 6 minutes: the API lags a run by minutes. */
-    private static final int LATE_EVERY = 600;
-    private static final int LATE_MAX = 12;
-
     private RunStatsFeature() {
     }
 
@@ -104,15 +96,6 @@ public final class RunStatsFeature {
                 RunStatsTracker.pollRooms(client);
             }
         }
-        if (lateTicks >= 0 && --lateTicks <= 0) {
-            if (lateRun.pending() && ++lateRounds <= LATE_MAX) {
-                lateTicks = LATE_EVERY;
-                RunStatsTracker.captureSecrets(lateRun);
-            } else {
-                lateTicks = -1;
-                printSecrets(client, lateRun);
-            }
-        }
         if (pendingTicks < 0 || pendingTicks-- > 0) return;
         pendingTicks = -1;
         printSummary(client, cfg);
@@ -127,21 +110,8 @@ public final class RunStatsFeature {
         for (PlayerRunStats row : rows) {
             client.player.sendSystemMessage(rowComponent(row, cfg));
         }
-        lateRun = RunStatsTracker.secretRun();
-        if (lateRun.pending()) {
-            lateTicks = LATE_EVERY;
-            lateRounds = 0;
-        }
         if (cfg.isAnnounceToParty()) {
             com.killer560.hub.util.OutgoingChat.command("pc " + partyLine(rows, cfg));
-        }
-    }
-
-    /** The late per-player secrets line, once the counts caught up (or the wait ran out). */
-    private static void printSecrets(Minecraft client, SecretRun run) {
-        String line = run.line();
-        if (!line.isEmpty() && client.player != null) {
-            ModChat.send(FEATURE, ModChat.text("Secrets: "), ModChat.value(line));
         }
     }
 

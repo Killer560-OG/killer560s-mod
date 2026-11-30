@@ -99,7 +99,7 @@ public final class RunStatsTracker {
     }
 
     /** Reads the end total of everyone whose number has not moved yet (cache bypassed). */
-    public static void captureSecrets(SecretRun run) {
+    private static void captureSecrets(SecretRun run) {
         if (!RunStatsConfig.getInstance().isFetchSecrets()) return;
         for (String name : run.endTargets()) fetchSecrets(run, name, false);
     }

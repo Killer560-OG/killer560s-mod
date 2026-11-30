@@ -136,11 +136,6 @@ public final class SecretRun {
 
     private boolean done() { return reconciled() || hopeless(); }
 
-    /** Worth reading again: something is still short of the team total and it can still change. */
-    public synchronized boolean pending() {
-        return ended && !start.isEmpty() && !done();
-    }
-
     /** Secrets for {@code name}: the player's own count is exact; others only once reconciled; -1 = unknown. */
     public synchronized int secrets(String name) {
         String k = key(name);
@@ -149,16 +144,5 @@ public final class SecretRun {
         Long after = end.get(k);
         if (before == null || after == null || !reconciled()) return -1;
         return (int) Math.min(Integer.MAX_VALUE, Math.max(0, after - before));
-    }
-
-    /** "Name 12 | Other ?" for the late chat line, empty when nothing is known. */
-    public synchronized String line() {
-        StringBuilder sb = new StringBuilder();
-        for (String name : display.values()) {
-            int n = secrets(name);
-            if (!sb.isEmpty()) sb.append(" | ");
-            sb.append(name).append(' ').append(n < 0 ? "?" : String.valueOf(n));
-        }
-        return own < 0 && !reconciled() ? "" : sb.toString();
     }
 }

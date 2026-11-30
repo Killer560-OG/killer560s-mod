@@ -16,7 +16,8 @@
      "Auto Routes: a bat node no longer waits and gives up on a secret bat that was already taken: a bat removed by the server right after your hit counts as the kill, and a bat counted earlier in the run that is gone is skipped",
      "Water Board Solver times its levers on server ticks, so a lag stall no longer fails the board; a board that still fails is reset (levers back, water drained, solved again), and Auto Water Board does that itself up to twice before it stops for the room.",
      "Quiz Solver: a question with no known answer now says so and Auto Secret leaves it to you, and the solver learns the answer you click when Oruo calls it correct; the old unique-minions answer is removed.",
-     "Auto Water Board: a lever warp now goes the tick after the lever click even from far spots, because the click is sent between an unshift and a reshift and the sneak stays down."
+     "Auto Water Board: a lever warp now goes the tick after the lever click even from far spots, because the click is sent between an unshift and a reshift and the sneak stays down.",
+     "Run Stats no longer prints the late Secrets line and no longer keeps reading the secret counts for up to 6 minutes after a run."
     ]
    }
   ]
