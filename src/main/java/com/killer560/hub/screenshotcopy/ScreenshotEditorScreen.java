@@ -53,7 +53,7 @@ public class ScreenshotEditorScreen extends Screen {
 
     private enum Out { COPY, SAVE, SAVE_COPY }
 
-    private final Path file;
+    private volatile Path file;
     private volatile Picture src;
     private volatile String loadError;
     private boolean started;
@@ -92,8 +92,9 @@ public class ScreenshotEditorScreen extends Screen {
     private int draftN;
     private int[] crop;
     private int cropDrag = -1;
-    private int cropGrabX;
-    private int cropGrabY;
+    private int fw;
+    private int fh;
+    private CommitEditBox nameBox;
     private CommitEditBox textBox;
     private int textX;
     private int textY;
@@ -119,11 +120,11 @@ public class ScreenshotEditorScreen extends Screen {
     }
 
     public int imageWidth() {
-        return src == null ? 0 : src.w();
+        return fw;
     }
 
     public int imageHeight() {
-        return src == null ? 0 : src.h();
+        return fh;
     }
 
     public int opCount() {
@@ -204,11 +205,6 @@ public class ScreenshotEditorScreen extends Screen {
     }
 
     public void selectTool(Kind k) {
-        if (k == Kind.CROP && appliedCrop != null) {
-            crop = new int[]{appliedCrop[0], appliedCrop[1], appliedCrop[0] + appliedCrop[2], appliedCrop[1] + appliedCrop[3]};
-        } else if (k == Kind.CROP) {
-            crop = null;
-        }
         if (k != tool) {
             panX = 0;
             panY = 0;
@@ -228,23 +224,24 @@ public class ScreenshotEditorScreen extends Screen {
         tips.clear();
         toolButtons.clear();
         List<AbstractWidget> top = new ArrayList<>();
-        tool(top, Kind.CROP, "Crop", "Drag a rectangle over the part to keep, adjust it by its handles, then press Apply Crop.");
-        tool(top, Kind.PEN, "Pen", "Draw freehand.");
-        tool(top, Kind.LINE, "Line", "Drag from one point to another for a straight line.");
-        tool(top, Kind.ARROW, "Arrow", "Drag from the tail to where the arrow points.");
-        tool(top, Kind.RECT, "Box", "Drag a rectangle outline.");
-        tool(top, Kind.MARKER, "Marker", "Drag a see-through highlight over text or an area.");
-        tool(top, Kind.TEXT, "Text", "Click where the text goes, type it and press Enter. The size buttons set how big.");
-        tool(top, Kind.PIXELATE, "Pixelate", "Drag over names or chat to hide them behind blocks. The size buttons set how coarse.");
+        tool(top, Kind.PEN, "\u270E", "Pen: draw freehand.");
+        tool(top, Kind.LINE, "\u2571", "Line: drag from one point to another for a straight line.");
+        tool(top, Kind.ARROW, "\u279A", "Arrow: drag from the tail to where the arrow points.");
+        tool(top, Kind.RECT, "\u25AD", "Box: drag a rectangle outline.");
+        tool(top, Kind.MARKER, "\u25AC", "Marker: drag a see-through highlight over text or an area.");
+        tool(top, Kind.TEXT, "T", "Text: click where the text goes, type it and press Enter. The size buttons set how big.");
+        tool(top, Kind.PIXELATE, "\u25A6", "Pixelate: drag over names or chat to hide them behind blocks. The size buttons set how coarse.");
+        String[] sizeGlyphs = {"\u00B7", "\u2022", "\u25CF"};
         String[] sizeNames = {"Thin", "Medium", "Thick"};
         for (int i = 0; i < 3; i++) {
             int n = i;
-            sizeButtons[i] = button(top, sizeNames[i], b -> size = n, "Line width, text size and pixelate block size: " + sizeNames[i].toLowerCase() + ".");
+            sizeButtons[i] = button(top, sizeGlyphs[i], b -> size = n, sizeNames[i] + ": line width, text size and pixelate block size.");
         }
-        button(top, "Undo", b -> undo(), "Takes back the last edit. Ctrl+Z does the same.");
-        button(top, "Redo", b -> redo(), "Puts back the edit you took back. Ctrl+Y does the same.");
-        button(top, "Apply Crop", b -> applyCrop(false), "Keeps only the rectangle you dragged. Undo takes it back.");
-        button(top, "Reset Crop", b -> applyCrop(true), "Shows and saves the whole picture again.");
+        button(top, "\u21B6", b -> undo(), "Undo: takes back the last edit. Ctrl+Z does the same.");
+        button(top, "\u21B7", b -> redo(), "Redo: puts back the edit you took back. Ctrl+Y does the same.");
+        button(top, "\u21BA", b -> rotate(false), "Rotate left: turns the picture a quarter turn counterclockwise, edits and crop with it. Undo takes it back.");
+        button(top, "\u21BB", b -> rotate(true), "Rotate right: turns the picture a quarter turn clockwise, edits and crop with it. Undo takes it back.");
+        button(top, "\u25A3", b -> resetCrop(), "Reset crop: shows and saves the whole picture again. Crop by dragging the handles on the picture's edges.");
         int topBottom = place(top, 4, true) ;
 
         List<AbstractWidget> bottom = new ArrayList<>();
@@ -257,6 +254,15 @@ public class ScreenshotEditorScreen extends Screen {
             bottom.add(w);
             addRenderableWidget(w);
         }
+        String typed = nameBox == null ? stem() : nameBox.getValue();
+        nameBox = new CommitEditBox(font, 0, 0, 150, 16, Component.literal("Name"));
+        nameBox.setMaxLength(120);
+        nameBox.setValue(typed);
+        bottom.add(nameBox);
+        addRenderableWidget(nameBox);
+        tips.put(nameBox, "File name: type a new name for this screenshot and press Set or Enter.");
+        nameBox.onEnter(this::rename);
+        button(bottom, "Set", b -> rename(), "Renames this screenshot's file to the name in the box (the .png stays). Enter does the same.");
         button(bottom, "Copy", b -> copyToClipboard(), "Copies the edited picture to the clipboard.");
         button(bottom, "Save", b -> saveOver(), "Saves the edits over this screenshot's file.");
         button(bottom, "Save As Copy", b -> saveAsCopy(), "Saves the edits as a new file beside this one (name-edited.png). The original stays as it is.");
@@ -281,9 +287,14 @@ public class ScreenshotEditorScreen extends Screen {
         toolButtons.put(kind, button(row, label, b -> selectTool(kind), tip));
     }
 
+    private String stem() {
+        String n = file.getFileName().toString();
+        return n.substring(0, n.lastIndexOf('.'));
+    }
+
     private AbstractWidget button(List<AbstractWidget> row, String label, SettingsButtonWidget.OnPress press, String tip) {
         AbstractWidget w = SettingsButtonWidget.builder(Component.literal(label), press)
-                .bounds(0, 0, font.width(label) + 12, 16).build();
+                .bounds(0, 0, label.length() <= 2 ? 20 : font.width(label) + 12, 16).build();
         tips.put(w, tip);
         row.add(w);
         return addRenderableWidget(w);
@@ -312,6 +323,8 @@ public class ScreenshotEditorScreen extends Screen {
             Minecraft.getInstance().execute(() -> {
                 if (!closed) {
                     src = p;
+                    fw = p.w();
+                    fh = p.h();
                     requestRender();
                 }
             });
@@ -341,8 +354,9 @@ public class ScreenshotEditorScreen extends Screen {
                 return;
             }
             try {
-                NativeImage img = new NativeImage(p.w(), p.h(), false);
-                GifTextureUtil.writeFrame(img, ScreenshotEdit.render(p.argb(), p.w(), p.h(), snap));
+                Picture r = ScreenshotEdit.render(p.argb(), p.w(), p.h(), snap);
+                NativeImage img = new NativeImage(r.w(), r.h(), false);
+                GifTextureUtil.writeFrame(img, r.argb());
                 Minecraft.getInstance().execute(() -> show(gen, img));
             } catch (RuntimeException e) {
                 LOGGER.warn("Screenshot editor: preview failed", e);
@@ -354,6 +368,11 @@ public class ScreenshotEditorScreen extends Screen {
         if (closed || gen != renderGen) {
             img.close();
             return;
+        }
+        if (tex != null && (tex.getPixels().getWidth() != img.getWidth() || tex.getPixels().getHeight() != img.getHeight())) {
+            Minecraft.getInstance().getTextureManager().release(texId); // a rotated picture has another size: new texture
+            tex = null;
+            LIVE_TEXTURES.decrementAndGet();
         }
         if (tex == null) {
             texId = Identifier.fromNamespaceAndPath("killer560smod", "screenshotedit/" + SERIAL.incrementAndGet());
@@ -374,7 +393,10 @@ public class ScreenshotEditorScreen extends Screen {
     private void changed(boolean render) {
         version++;
         confirmClose = false;
-        appliedCrop = ScreenshotEdit.cropOf(ops, imageWidth(), imageHeight());
+        int[] d = ScreenshotEdit.dims(ops, src.w(), src.h());
+        fw = d[0];
+        fh = d[1];
+        appliedCrop = ScreenshotEdit.cropOf(ops, src.w(), src.h());
         if (render) {
             requestRender();
         }
@@ -410,8 +432,9 @@ public class ScreenshotEditorScreen extends Screen {
             String result;
             Path written = null;
             try {
-                Picture out = ScreenshotEdit.crop(ScreenshotEdit.render(p.argb(), p.w(), p.h(), snap), p.w(), p.h(),
-                        ScreenshotEdit.cropOf(snap, p.w(), p.h()));
+                Picture r = ScreenshotEdit.render(p.argb(), p.w(), p.h(), snap);
+                Picture out = ScreenshotEdit.crop(r.argb(), r.w(), r.h(), ScreenshotEdit.cropOf(snap, p.w(), p.h()));
+                Path file = this.file;
                 switch (kind) {
                     case SAVE -> {
                         ScreenshotEdit.write(out, file);
@@ -459,17 +482,14 @@ public class ScreenshotEditorScreen extends Screen {
 
     // ---- view math -------------------------------------------------------------------------------------------------------
 
-    /** The part of the picture on screen: all of it while cropping, else the applied crop, else all of it. */
+    /** The picture on screen: always all of it (the crop is shown dimmed inside, with its handles on the edges). */
     private int[] region() {
-        if (tool != Kind.CROP && appliedCrop != null) {
-            return appliedCrop;
-        }
-        return new int[]{0, 0, Math.max(1, imageWidth()), Math.max(1, imageHeight())};
+        return new int[]{0, 0, Math.max(1, fw), Math.max(1, fh)};
     }
 
     private double scale() {
         int[] r = region();
-        return Math.min((double) vw / r[2], (double) vh / r[3]) * zoom;
+        return Math.min((double) (vw - 16) / r[2], (double) (vh - 16) / r[3]) * zoom;
     }
 
     private double toImageX(double mx) {
@@ -537,25 +557,30 @@ public class ScreenshotEditorScreen extends Screen {
     }
 
     private void drawPicture(GuiGraphicsExtractor g) {
-        int[] r = region();
         double s = scale();
-        double[] at = toScreen(r[0], r[1]);
-        int w = imageWidth();
-        int h = imageHeight();
+        double[] at = toScreen(0, 0);
         g.enableScissor(vx, vy, vx + vw, vy + vh);
-        GifTextureUtil.blit(g, tex, (int) Math.round(at[0]), (int) Math.round(at[1]), (int) Math.round(r[2] * s), (int) Math.round(r[3] * s),
-                r[0] / (float) w, (r[0] + r[2]) / (float) w, r[1] / (float) h, (r[1] + r[3]) / (float) h);
-        if (tool == Kind.CROP && crop != null) {
-            drawCrop(g);
-        } else if (draftN >= 2) {
+        GifTextureUtil.blit(g, tex, (int) Math.round(at[0]), (int) Math.round(at[1]), (int) Math.round(fw * s), (int) Math.round(fh * s), 0f, 1f, 0f, 1f);
+        drawCrop(g);
+        if (draftN >= 2) {
             drawDraft(g, s);
         }
         g.disableScissor();
     }
 
+    /** The crop in force, or the one being dragged, as {x0, y0, x1, y1} in picture pixels (the whole picture when none). */
+    private int[] cropRect() {
+        if (cropDrag >= 0 && crop != null) {
+            return crop;
+        }
+        return appliedCrop == null ? new int[]{0, 0, fw, fh}
+                : new int[]{appliedCrop[0], appliedCrop[1], appliedCrop[0] + appliedCrop[2], appliedCrop[1] + appliedCrop[3]};
+    }
+
     private void drawCrop(GuiGraphicsExtractor g) {
-        double[] a = toScreen(crop[0], crop[1]);
-        double[] b = toScreen(crop[2], crop[3]);
+        int[] cr = cropRect();
+        double[] a = toScreen(cr[0], cr[1]);
+        double[] b = toScreen(cr[2], cr[3]);
         int x0 = (int) Math.round(a[0]);
         int y0 = (int) Math.round(a[1]);
         int x1 = (int) Math.round(b[0]);
@@ -670,8 +695,18 @@ public class ScreenshotEditorScreen extends Screen {
         int x = px(mx);
         int y = py(my);
         draftN = 0;
+        int[] cr = cropRect();
+        double[] a = toScreen(cr[0], cr[1]);
+        double[] b = toScreen(cr[2], cr[3]);
+        for (int i = 0; i < 8; i++) {
+            int[] c = handle(i, (int) Math.round(a[0]), (int) Math.round(a[1]), (int) Math.round(b[0]), (int) Math.round(b[1]));
+            if (Math.abs(mx - c[0]) <= 6 && Math.abs(my - c[1]) <= 6) {
+                cropDrag = i;
+                crop = cr.clone();
+                return;
+            }
+        }
         switch (tool) {
-            case CROP -> beginCrop(mx, my, x, y);
             case TEXT -> openText(mx, my, x, y);
             case PEN -> push(x, y);
             default -> {
@@ -721,9 +756,11 @@ public class ScreenshotEditorScreen extends Screen {
         panning = false;
         if (cropDrag >= 0) {
             cropDrag = -1;
-            if (crop != null && (crop[2] - crop[0] < 4 || crop[3] - crop[1] < 4)) {
-                crop = null;
+            int[] cur = cropRect();
+            if (crop != null && crop[2] - crop[0] >= 4 && crop[3] - crop[1] >= 4 && !java.util.Arrays.equals(crop, cur)) {
+                addOp(new Op(Kind.CROP, 0, 0, crop, null));
             }
+            crop = null;
         } else if (draftN >= 2) {
             finishDraft();
         }
@@ -780,43 +817,7 @@ public class ScreenshotEditorScreen extends Screen {
 
     // ---- crop --------------------------------------------------------------------------------------------------------------
 
-    private void beginCrop(double mx, double my, int x, int y) {
-        cropDrag = -1;
-        if (crop != null) {
-            double[] a = toScreen(crop[0], crop[1]);
-            double[] b = toScreen(crop[2], crop[3]);
-            for (int i = 0; i < 8; i++) {
-                int[] c = handle(i, (int) a[0], (int) a[1], (int) b[0], (int) b[1]);
-                if (Math.abs(mx - c[0]) <= 6 && Math.abs(my - c[1]) <= 6) {
-                    cropDrag = i;
-                    return;
-                }
-            }
-            if (x > crop[0] && x < crop[2] && y > crop[1] && y < crop[3]) {
-                cropDrag = 8;
-                cropGrabX = x;
-                cropGrabY = y;
-                return;
-            }
-        }
-        crop = new int[]{x, y, x, y};
-        cropDrag = 2;
-    }
-
     private void dragCrop(int x, int y) {
-        int w = imageWidth();
-        int h = imageHeight();
-        if (cropDrag == 8) {
-            int dx = Math.max(-crop[0], Math.min(w - crop[2], x - cropGrabX));
-            int dy = Math.max(-crop[1], Math.min(h - crop[3], y - cropGrabY));
-            crop[0] += dx;
-            crop[2] += dx;
-            crop[1] += dy;
-            crop[3] += dy;
-            cropGrabX += dx;
-            cropGrabY += dy;
-            return;
-        }
         // corners 0 TL, 1 TR, 2 BR, 3 BL; edges 4 top, 5 right, 6 bottom, 7 left: the dragged side(s) follow the mouse and
         // may cross the opposite side, which then swaps
         boolean left = cropDrag == 0 || cropDrag == 3 || cropDrag == 7;
@@ -873,18 +874,61 @@ public class ScreenshotEditorScreen extends Screen {
         };
     }
 
-    /** Apply Crop (or Reset Crop: the whole picture again) as one undoable edit. */
-    public void applyCrop(boolean reset) {
-        if (reset) {
-            crop = null;
+    /** Reset Crop: the whole picture again, as one undoable edit (nothing when it is already whole). */
+    public void resetCrop() {
+        if (appliedCrop != null) {
             addOp(new Op(Kind.CROP, 0, 0, new int[0], null));
+        }
+    }
+
+    /** A quarter turn of the picture with everything on it, as one undoable edit. */
+    public void rotate(boolean right) {
+        commitText();
+        addOp(new Op(Kind.ROTATE, 0, right ? 1 : 0, new int[0], null));
+        panX = 0;
+        panY = 0;
+    }
+
+    // ---- rename ------------------------------------------------------------------------------------------------------------
+
+    /** Renames the screenshot's file to the name in the box (the extension stays); the editor then works on the new name. */
+    public void rename() {
+        String stem = nameBox.getValue().trim();
+        Path from = file;
+        if (busy || stem.equals(stem())) {
             return;
         }
-        if (crop == null || crop[2] - crop[0] < 4 || crop[3] - crop[1] < 4) {
-            say("Drag a rectangle with the Crop tool first");
+        String bad = ScreenshotEdit.badName(stem);
+        if (bad != null) {
+            say(bad);
             return;
         }
-        addOp(new Op(Kind.CROP, 0, 0, crop.clone(), null));
+        busy = true;
+        Thread t = new Thread(() -> {
+            String result;
+            Path to = null;
+            try {
+                to = ScreenshotEdit.rename(from, stem);
+                result = "Renamed to " + to.getFileName();
+            } catch (IOException | RuntimeException e) {
+                LOGGER.warn("Screenshot editor: rename of {} failed", from, e);
+                result = e.getMessage() == null ? "Could not rename" : e.getMessage();
+            }
+            String text = result;
+            Path done = to;
+            Minecraft.getInstance().execute(() -> {
+                busy = false;
+                if (done != null) {
+                    file = done;
+                    if (lastSaved != null && lastSaved.equals(from)) {
+                        lastSaved = done;
+                    }
+                }
+                say(text);
+            });
+        }, "killer560smod-screenshot-rename");
+        t.setDaemon(true);
+        t.start();
     }
 
     // ---- text --------------------------------------------------------------------------------------------------------------

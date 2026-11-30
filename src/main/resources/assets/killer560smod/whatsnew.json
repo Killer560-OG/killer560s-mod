@@ -10,7 +10,8 @@
      "Auto Blood Camp: Move Around now walks out of a Boomer's lit TNT (it goes off 3 seconds after the mob dies and one-shots anyone within 5 blocks) and never steps back toward one; new Best Weapon and Kill Silverfish switches (both off); the Aura no longer flips between two mobs while you walk past them; the dungeon sim's blood camp has Boomers.",
      "Croesus: runs you claimed days ago no longer read \"not looked at\" after new runs push them onto page 2 behind a page 1 of new runs only",
      "Dungeons Autopilot: route time estimates now follow the route itself, priced from its own steps with costs learned from every route you run, so an edited route gets its new estimate at once and the warp to its start is counted",
-     "Dungeons Autopilot (Solo): a secret route now stops the moment the run has the secrets 300 score needs, so runs end at 300-301 instead of 303-306"
+     "Dungeons Autopilot (Solo): a secret route now stops the moment the run has the secrets 300 score needs, so runs end at 300-301 instead of 303-306",
+     "Screenshot Editor: rename the screenshot file from a name box, the top bar is symbol buttons with hover names, crop is always on by dragging the edge and corner handles (no Crop button), and Rotate left and Rotate right turn the picture with its edits."
     ]
    }
   ]
@@ -120,7 +121,7 @@
      "Dungeons Autopilot no longer warps onto a spot it cannot warp back out of (the block inside the Cages room's iron-bar cage): room landings pick the next nearest spot, a trip onto such a block is refused, and the target is skipped instead of the run stopping with nothing left it can reach.",
      "Auto Routes: as you fall through blocks a breaker node left standing, they are now broken nearest first, so the block you are about to land on goes first instead of last",
      "Dungeons Autopilot blood door check fixed in the test (no mod change).",
-     "Screenshot Copy: click the screenshot or copied line in chat to open the new Screenshot Editor: crop, pen, line, arrow, box, marker, text, pixelate, undo and redo, then Copy, Save or Save As Copy at full size.",
+     "Screenshot Copy: click the screenshot or copied line in chat to open the new Screenshot Editor: pen, line, arrow, box, marker, text, pixelate, undo and redo, rotate left and right, drag the edge handles to crop at any time, rename the file, then Copy, Save or Save As Copy at full size.",
      "Auto Routes no longer shows the nodes of the last run's room in the Entrance for a second when a new dungeon run starts.",
      "Auto Trap routes in the Trap rooms no longer stall on a slow PC: a walk re-plan that ran out of time now gets more time on the next try.",
      "Dungeons Autopilot no longer goes to the Ice Fill room (and waits there) when the Ice Fill Solver is off.",

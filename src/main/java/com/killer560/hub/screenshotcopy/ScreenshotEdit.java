@@ -24,11 +24,12 @@ import java.util.List;
  *  saved is full size and exactly what the preview showed. */
 public final class ScreenshotEdit {
 
-    public enum Kind { CROP, PEN, LINE, ARROW, RECT, MARKER, TEXT, PIXELATE }
+    public enum Kind { CROP, ROTATE, PEN, LINE, ARROW, RECT, MARKER, TEXT, PIXELATE }
 
     /** One edit. {@code pts} is x,y pairs in picture pixels (PEN: the whole stroke; LINE, ARROW, RECT, MARKER, PIXELATE,
      *  CROP: two corners; TEXT: the top-left corner). {@code size} is a step 0..2, turned into pixels by {@link #px}.
-     *  A CROP with no points puts the whole picture back. */
+     *  A CROP with no points puts the whole picture back. ROTATE turns the picture and everything drawn so far a quarter turn
+     *  (size 1 clockwise, 0 counterclockwise); every later point is in the turned picture's own pixels. */
     public record Op(Kind kind, int color, int size, int[] pts, String text) {
     }
 
@@ -49,39 +50,90 @@ public final class ScreenshotEdit {
         return unit(w, h) << Math.max(0, Math.min(2, size));
     }
 
-    /** The newest CROP in {@code ops} as {x, y, w, h} clamped to the picture, or null when the whole picture stays. */
-    public static int[] cropOf(List<Op> ops, int w, int h) {
-        for (int i = ops.size() - 1; i >= 0; i--) {
-            Op op = ops.get(i);
-            if (op.kind() == Kind.CROP) {
-                if (op.pts().length < 4) {
-                    return null;
+    /** Walks the edits: {fullWidth, fullHeight, hasCrop, x, y, w, h}. A CROP is clamped to the picture as it was when made and
+     *  a later ROTATE turns it with the picture. */
+    private static int[] walk(List<Op> ops, int w, int h) {
+        int cw = w;
+        int ch = h;
+        int[] c = null;
+        for (Op op : ops) {
+            if (op.kind() == Kind.ROTATE) {
+                boolean right = op.size() == 1;
+                if (c != null) {
+                    c = right ? new int[]{ch - c[1] - c[3], c[0], c[3], c[2]} : new int[]{c[1], cw - c[0] - c[2], c[3], c[2]};
                 }
-                int x0 = clamp(Math.min(op.pts()[0], op.pts()[2]), 0, w - 1);
-                int y0 = clamp(Math.min(op.pts()[1], op.pts()[3]), 0, h - 1);
-                int x1 = clamp(Math.max(op.pts()[0], op.pts()[2]), x0 + 1, w);
-                int y1 = clamp(Math.max(op.pts()[1], op.pts()[3]), y0 + 1, h);
-                return new int[]{x0, y0, x1 - x0, y1 - y0};
+                int t = cw;
+                cw = ch;
+                ch = t;
+            } else if (op.kind() == Kind.CROP) {
+                if (op.pts().length < 4) {
+                    c = null;
+                    continue;
+                }
+                int x0 = clamp(Math.min(op.pts()[0], op.pts()[2]), 0, cw - 1);
+                int y0 = clamp(Math.min(op.pts()[1], op.pts()[3]), 0, ch - 1);
+                int x1 = clamp(Math.max(op.pts()[0], op.pts()[2]), x0 + 1, cw);
+                int y1 = clamp(Math.max(op.pts()[1], op.pts()[3]), y0 + 1, ch);
+                c = new int[]{x0, y0, x1 - x0, y1 - y0};
             }
         }
-        return null;
+        return new int[]{cw, ch, c == null ? 0 : 1, c == null ? 0 : c[0], c == null ? 0 : c[1], c == null ? 0 : c[2], c == null ? 0 : c[3]};
+    }
+
+    /** The newest crop as {x, y, w, h} in the turned picture, or null when the whole picture stays. */
+    public static int[] cropOf(List<Op> ops, int w, int h) {
+        int[] r = walk(ops, w, h);
+        return r[2] == 0 ? null : new int[]{r[3], r[4], r[5], r[6]};
+    }
+
+    /** The picture's {width, height} after every ROTATE in {@code ops}. */
+    public static int[] dims(List<Op> ops, int w, int h) {
+        int[] r = walk(ops, w, h);
+        return new int[]{r[0], r[1]};
+    }
+
+    /** {@code px} (w x h) turned a quarter turn: clockwise when {@code right}, the result is h x w. */
+    private static int[] turn(int[] px, int w, int h, boolean right) {
+        int[] out = new int[px.length];
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                out[right ? x * h + (h - 1 - y) : (w - 1 - x) * h + y] = px[y * w + x];
+            }
+        }
+        return out;
     }
 
     private static int clamp(int v, int lo, int hi) {
         return Math.max(lo, Math.min(hi, v));
     }
 
-    /** {@code src} with every operation drawn on, same size, a new array ({@code src} is not touched). CROP is not applied
-     *  here, see {@link #crop}. */
-    public static int[] render(int[] src, int w, int h, List<Op> ops) {
-        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        int[] px = ((DataBufferInt) img.getRaster().getDataBuffer()).getData();
-        System.arraycopy(src, 0, px, 0, src.length);
-        Graphics2D g = img.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+    /** {@code src} with every operation drawn on and every ROTATE applied (so {@code dims} gives its size), a new picture
+     *  ({@code src} is not touched). CROP is not applied here, see {@link #crop}. */
+    public static Picture render(int[] src, int w, int h, List<Op> ops) {
+        int[] px = src.clone();
+        BufferedImage img = null;
+        Graphics2D g = null;
         for (Op op : ops) {
+            if (op.kind() == Kind.ROTATE) {
+                px = turn(px, w, h, op.size() == 1);
+                int t = w;
+                w = h;
+                h = t;
+                if (g != null) {
+                    g.dispose();
+                }
+                img = null;
+                continue;
+            }
+            if (img == null) {
+                img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+                System.arraycopy(px, 0, ((DataBufferInt) img.getRaster().getDataBuffer()).getData(), 0, px.length);
+                px = ((DataBufferInt) img.getRaster().getDataBuffer()).getData();
+                g = img.createGraphics();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            }
             int t = px(op.size(), w, h);
             int[] p = op.pts();
             g.setColor(new java.awt.Color(op.color(), true));
@@ -111,12 +163,14 @@ public final class ScreenshotEdit {
                 }
                 case TEXT -> text(g, op, t);
                 case PIXELATE -> pixelate(px, w, h, p, t * 2);
-                case CROP -> {
+                case CROP, ROTATE -> {
                 }
             }
         }
-        g.dispose();
-        return px;
+        if (g != null) {
+            g.dispose();
+        }
+        return new Picture(px, w, h);
     }
 
     private static void arrow(Graphics2D g, int[] p, int t) {
@@ -249,8 +303,50 @@ public final class ScreenshotEdit {
         return Minecraft.getInstance().gameDirectory.toPath().resolve(Screenshot.SCREENSHOT_DIR);
     }
 
+    /** Names the editor renamed (old to new), so a chat link made before the rename still opens the file; newest 32. */
+    private static final java.util.Map<String, String> RENAMED = new java.util.LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<String, String> e) {
+            return size() > 32;
+        }
+    };
+
+    /** The reason {@code stem} cannot be a screenshot's name, or null when it can. */
+    public static String badName(String stem) {
+        if (stem.isBlank() || stem.length() > 120) {
+            return "Type a name of 1 to 120 characters.";
+        }
+        if (stem.chars().anyMatch(c -> c < 32 || "\\/:*?\"<>|".indexOf(c) >= 0) || stem.startsWith(".") || stem.endsWith(".") || stem.endsWith(" ")) {
+            return "A name cannot have \\ / : * ? \" < > | in it, or start or end with a dot or space.";
+        }
+        return null;
+    }
+
+    /** Renames {@code file} to {@code stem} plus its own extension; returns the new path. Blocking: call off the render thread. */
+    public static Path rename(Path file, String stem) throws IOException {
+        String old = file.getFileName().toString();
+        String ext = old.substring(old.lastIndexOf('.'));
+        Path to = file.resolveSibling(stem + ext);
+        if (to.getFileName().toString().equals(old)) {
+            return file;
+        }
+        if (Files.exists(to) && !to.getFileName().toString().equalsIgnoreCase(old)) {
+            throw new IOException("A file called " + to.getFileName() + " already exists.");
+        }
+        Files.move(file, to);
+        synchronized (RENAMED) {
+            RENAMED.put(old, to.getFileName().toString());
+        }
+        return to;
+    }
+
     /** A screenshot's file name (no folder, no ".."), as a real file in the screenshots folder, or null. */
     public static Path resolve(String name) {
+        synchronized (RENAMED) {
+            for (int i = 0; i < 4 && name != null && RENAMED.containsKey(name); i++) {
+                name = RENAMED.get(name);
+            }
+        }
         if (name == null || name.isBlank() || name.contains("/") || name.contains("\\") || name.contains("..")
                 || name.contains(":") || !name.toLowerCase(java.util.Locale.ROOT).endsWith(".png")) {
             return null;
