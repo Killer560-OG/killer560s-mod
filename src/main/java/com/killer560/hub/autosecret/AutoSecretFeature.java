@@ -754,9 +754,17 @@ public final class AutoSecretFeature {
     private static long leaveWaitLag;
     private static String leaveTakingSaid;
     /** An item secret is due when his body is this close to its block (the sim's spawn range, killer560's number). */
-    private static final double ITEM_DUE_RANGE = 3.0;
+    public static final double ITEM_DUE_RANGE = 3.0;
     /** Ticks an item secret by his feet is waited for before it has appeared (it appears after 5 in range). */
-    private static final int ITEM_APPEAR_TICKS = 15;
+    public static final int ITEM_APPEAR_TICKS = 15;
+
+    /** Squared distance from his body box to a block (0 when they touch). */
+    public static double bodyDistanceSq(net.minecraft.world.phys.AABB body, net.minecraft.core.BlockPos at) {
+        double dx = Math.max(0, Math.max(at.getX() - body.maxX, body.minX - (at.getX() + 1)));
+        double dy = Math.max(0, Math.max(at.getY() - body.maxY, body.minY - (at.getY() + 1)));
+        double dz = Math.max(0, Math.max(at.getZ() - body.maxZ, body.minZ - (at.getZ() + 1)));
+        return dx * dx + dy * dy + dz * dz;
+    }
 
     /**
      * killer560, 2026-10-15: "it will leave a room before a secret is grabbed and registered". What, at the end of
@@ -815,11 +823,8 @@ public final class AutoSecretFeature {
         net.minecraft.world.phys.AABB body = client.player.getBoundingBox();
         for (net.minecraft.core.BlockPos at : com.killer560.hub.secretwaypoints.SecretWaypointsFeature
                 .currentRoomItemSecrets()) {
-            double dx = Math.max(0, Math.max(at.getX() - body.maxX, body.minX - (at.getX() + 1)));
-            double dy = Math.max(0, Math.max(at.getY() - body.maxY, body.minY - (at.getY() + 1)));
-            double dz = Math.max(0, Math.max(at.getZ() - body.maxZ, body.minZ - (at.getZ() + 1)));
             net.minecraft.world.phys.Vec3 centre = net.minecraft.world.phys.Vec3.atCenterOf(at);
-            if (dx * dx + dy * dy + dz * dz > ITEM_DUE_RANGE * ITEM_DUE_RANGE
+            if (bodyDistanceSq(body, at) > ITEM_DUE_RANGE * ITEM_DUE_RANGE
                     || com.killer560.hub.autoroutes.RouteRunMemory.gotNear("item", centre, 2.5)) {
                 continue;
             }

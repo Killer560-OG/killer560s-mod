@@ -3239,6 +3239,7 @@ public final class RouteExecutor {
             awaitStartMs = System.currentTimeMillis();
             awaitLogSecond = 0;
             awaitGaveUpBase = com.killer560.hub.cheatutils.SecretAuraFeature.gaveUpCount();
+            awaitItemSpots = null;
             step = Step.CONFIRM;
             LOGGER.info("[AutoRoutes] secret wait start: node #{} {} waits for {} {} (window {} so far, {} remembered{}) - "
                             + "counts your chest/lever/skull clicks, your item pickups, a secret bat appearing within {} "
@@ -3317,13 +3318,18 @@ public final class RouteExecutor {
     static final int REFUSED_CLICKS_LET_GO = 3;
     /** Ticks an await Auto Secret drives waits with nothing in reach that could count before it lets go (see below). */
     static final int NOTHING_IN_REACH_LET_GO_TICKS = 40;
-    /** Blocks round him an item on the ground could still be picked up from by the route's next steps. */
+    /** Blocks round him an item secret of the room's database is taken as this await's. */
     private static final double AWAIT_ITEM_RANGE = 6.0;
     /** For the testkit: treat the route as driven by Auto Secret (a sim arena has no dungeon for it to run in). */
     private static boolean autoSecretDrivesForTest;
+    /** For the testkit: the room database's item secrets (an arena has none); null reads the real ones. */
+    private static List<BlockPos> itemSecretsForTest;
     /** When the nothing-in-reach let-go last looked (it looks at most every 10 ticks). */
     private static long nothingInReachCheckMs;
+    /** The room's item secrets near this await's stand not taken this run, read once per await (null: not read yet). */
+    private static List<BlockPos> awaitItemSpots;
     public static void autoSecretDrivesForTest(boolean on) { autoSecretDrivesForTest = on; }
+    public static void itemSecretsForTest(List<BlockPos> spots) { itemSecretsForTest = spots; }
 
     /**
      * An await only he can meet, while Auto Secret drives and he is not going to: Deathmite #3 (his 11-15 log, 15:24:26-38)
@@ -3335,27 +3341,98 @@ public final class RouteExecutor {
     private static boolean nothingInReachLetGo(Minecraft client, LocalPlayer player, RouteNode node, int have, long waitedMs) {
         long ticks = waitedMs / 50L;
         long now = System.currentTimeMillis();
-        if (ticks < NOTHING_IN_REACH_LET_GO_TICKS || now - nothingInReachCheckMs < 500L
-                || !(autoSecretDrivesForTest || com.killer560.hub.autosecret.AutoSecretFeature.isRunning())) {
+        if (!(autoSecretDrivesForTest || com.killer560.hub.autosecret.AutoSecretFeature.isRunning())) {
+            return false;
+        }
+        String item = itemLetGo(client, player, ticks);
+        if (item == null && (ticks < NOTHING_IN_REACH_LET_GO_TICKS || now - nothingInReachCheckMs < 500L)) {
             return false;
         }
         nothingInReachCheckMs = now;
         if (com.killer560.hub.cheatutils.SecretAuraFeature.takingInReach(client, false) != null) {
             return false;
         }
-        AABB around = player.getBoundingBox().inflate(AWAIT_ITEM_RANGE);
-        if (!client.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around).isEmpty()
-                || !client.level.getEntitiesOfClass(net.minecraft.world.entity.ambient.Bat.class,
+        // An item counts only while it can still be picked up from here: in his pickup reach, or still falling or sliding.
+        // One lying still out of reach never will while the await holds him (his 11-29 Archway #9: the item 2 blocks below
+        // the stand, 52 and 133 ticks until his left click).
+        AABB reach = pickupReach(player);
+        for (net.minecraft.world.entity.item.ItemEntity e : client.level.getEntitiesOfClass(
+                net.minecraft.world.entity.item.ItemEntity.class, player.getBoundingBox().inflate(AWAIT_ITEM_RANGE))) {
+            if (e.getBoundingBox().intersects(reach) || itemMoving(e)) {
+                return false;
+            }
+        }
+        if (!client.level.getEntitiesOfClass(net.minecraft.world.entity.ambient.Bat.class,
                 player.getBoundingBox().inflate(AwaitEvents.BAT_SPAWN_RANGE)).isEmpty()) {
             return false;
         }
         int index = route.indexOf(node) + 1;
         LOGGER.info("[AutoRoutes] Node #{} {}: await let go at {}/{} secrets after {} tick(s) - Auto Secret drives and "
-                        + "nothing in reach could count (no secret Secret Aura would take, no item within {}, no bat within "
-                        + "{}) - the secret is left uncollected", index, node.type, have, Math.max(1, node.awaitAmount),
-                ticks, AWAIT_ITEM_RANGE, AwaitEvents.BAT_SPAWN_RANGE);
+                        + "{} (no secret Secret Aura would take, no item in your pickup reach, no bat within {}) - the secret "
+                        + "is left uncollected", index, node.type, have, Math.max(1, node.awaitAmount), ticks,
+                item != null ? item : "nothing in reach could count", AwaitEvents.BAT_SPAWN_RANGE);
         secretLeftThisRun = true;
         return true;
+    }
+
+    /** Vanilla's pickup box round his body (the server takes an item it touches), a quarter block wider to be safe. */
+    private static AABB pickupReach(LocalPlayer player) {
+        return player.getBoundingBox().inflate(1.25, 0.75, 1.25);
+    }
+
+    private static boolean itemMoving(net.minecraft.world.entity.item.ItemEntity e) {
+        return !e.onGround() && !e.isNoGravity() || e.getDeltaMovement().horizontalDistanceSqr() > 1.0E-4;
+    }
+
+    /**
+     * Why an await Auto Secret drives can let go now for the room's item secret it stands by, or null (ap-item-await-1130,
+     * his 11-29 Autopilot runs). Quartz Knight #14 stood 1.5 blocks from its item for 40 ticks and the item never
+     * appeared (Hypixel spawned it only on the go-back: entity id 224795, issued at 15:18:06); an item appears within 5
+     * ticks of him coming near it, so past {@link com.killer560.hub.autosecret.AutoSecretFeature#ITEM_APPEAR_TICKS} it is
+     * not coming. Archway #9's item lay 2 blocks below the stand, out of pickup reach: nothing changes by waiting, so it
+     * goes at once. Never while he is in the air. The caller still checks that nothing else could count.
+     */
+    private static String itemLetGo(Minecraft client, LocalPlayer player, long ticks) {
+        if (awaitItemSpots == null) {
+            awaitItemSpots = new ArrayList<>();
+            for (BlockPos at : itemSecretsForTest != null ? itemSecretsForTest
+                    : com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomItemSecrets()) {
+                if (com.killer560.hub.autosecret.AutoSecretFeature.bodyDistanceSq(player.getBoundingBox(), at)
+                        <= AWAIT_ITEM_RANGE * AWAIT_ITEM_RANGE && !RouteRunMemory.gotNear("item", Vec3.atCenterOf(at), 2.5)) {
+                    awaitItemSpots.add(at);
+                }
+            }
+        }
+        if (awaitItemSpots.isEmpty() || !player.onGround()) {
+            return null;
+        }
+        AABB reach = pickupReach(player);
+        String why = null;
+        for (BlockPos at : awaitItemSpots) {
+            List<net.minecraft.world.entity.item.ItemEntity> lying = client.level.getEntitiesOfClass(
+                    net.minecraft.world.entity.item.ItemEntity.class, new AABB(at).inflate(2.0));
+            if (lying.isEmpty()) {
+                if (com.killer560.hub.autosecret.AutoSecretFeature.bodyDistanceSq(player.getBoundingBox(), at)
+                        > com.killer560.hub.autosecret.AutoSecretFeature.ITEM_DUE_RANGE
+                        * com.killer560.hub.autosecret.AutoSecretFeature.ITEM_DUE_RANGE) {
+                    continue; // too far for it to appear for him here
+                }
+                if (ticks < com.killer560.hub.autosecret.AutoSecretFeature.ITEM_APPEAR_TICKS) {
+                    return null; // it may still appear
+                }
+                why = "the item secret at " + at.toShortString() + " never appeared in " + ticks + " tick(s) by it";
+                continue;
+            }
+            for (net.minecraft.world.entity.item.ItemEntity e : lying) {
+                if (e.getBoundingBox().intersects(reach) || itemMoving(e)) {
+                    return null; // being taken, or still on its way
+                }
+                why = String.format(Locale.US, "the item at %.1f, %.1f, %.1f lies out of your pickup reach from this stand "
+                        + "(%.1f below your feet, %.1f across)", e.getX(), e.getY(), e.getZ(), player.getY() - e.getY(),
+                        Math.sqrt(e.position().subtract(player.position()).horizontalDistanceSqr()));
+            }
+        }
+        return why;
     }
 
     /**
