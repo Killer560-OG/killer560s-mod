@@ -458,8 +458,19 @@ public final class ZeroPingEtherwarp {
         lastChainSingleWhy = why;
         chainSingleLines++;
         com.killer560.hub.util.ModChat.log("ZPEW", com.killer560.hub.util.ModChat.text("Multi Warps: " + source.label()
-                + " chain went one warp a tick: " + why));
+                + " chain went one warp a tick: " + why
+                + (ZeroPingEtherwarpConfig.getInstance().effectiveTickSplit() ? "" : BURST_CHAIN)));
     }
+
+    /**
+     * Why Burst does not multi-warp a chain (burst-noblink-1129, killer560 2026-11-29: "burst isnt working to multiwarp me if
+     * i have blink off"): each chain warp has its own look, and GrimAC 2.3.74 BadPacketsJ flags a second use_item whose look
+     * differs from the one before it with no movement packet between (javap); a movement packet per look without the bank
+     * is Timer (mwnoblink-1110, on the wire). So a chain spends Blink Charge's bank in both modes.
+     */
+    private static final String BURST_CHAIN = ". Burst mode does not change this: Burst sends only your own warps at one look"
+            + " without a bank, and a chain turns to a new look for every warp, which needs Blink Charge's bank in both modes"
+            + " (switch Auto Charge on)";
 
     /** One warp's whole tick ({@code first} sends its use): {@code BlinkCharge.splitTick} in Tick Split, else a banked tick. */
     public static boolean warpTick(Runnable first) {

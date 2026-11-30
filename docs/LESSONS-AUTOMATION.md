@@ -1275,6 +1275,7 @@ GrimAC covers, and nothing past it: Multi Warp Mode Tick Split puts each Warps P
 falls back to Burst for the rest (`ZeroPingEtherwarp.splitShort`); the Auto Routes and Interactive Map chains and Aimed Warps
 spend the bank the same way in both modes. Owner, 2026-11-11: nothing that flags ships ("why would you push it if it
 flags?"), so the first version's unbanked ticks were removed.
+Burst cannot carry a chain either (burst-noblink-1129, owner 2026-11-29 "burst isnt working to multiwarp me if i have blink off"): GrimAC 2.3.74 `BadPacketsJ` (javap) remembers the last use_item look and flags a use_item with a different yaw or pitch before the next flying packet, so chain warps at different looks in one tick need a tick packet each, which is Timer without the bank (mwnoblink-1110 measured that on the wire). Auto Charge running in Burst mode is therefore right; the one-warp-a-tick log line and the Multi Warp Mode tooltip now say so.
 Why no tick past the bank can be clean (GrimAC 2.3.74 `Timer`, javap of ac_grim_grimac_common): every tick packet adds 50 ms
 to `timerBalanceRealTime`, a packet whose balance passes `System.nanoTime()` is flagged AND cancelled, and the balance is
 only ever raised to `lastMovementPlayerClock - drift` (drift 120 ms). So the slack is at most 120 ms plus his ping, about two
