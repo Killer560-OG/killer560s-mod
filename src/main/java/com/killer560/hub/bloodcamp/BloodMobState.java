@@ -47,6 +47,10 @@ final class BloodMobState {
     float aimJitterX;
     float aimJitterY;
     float aimJitterZ;
+    /** Miss Percent, Trigger Bot: rolled once per trip, the ticks its early click goes ahead (0 = none), and sent. */
+    boolean missRolled;
+    int missEarly;
+    boolean missSent;
 
     BloodMobState(Vec3 startVec, long startedAtTick, boolean firstSpawn) {
         restart(startVec, startedAtTick, firstSpawn);
@@ -82,6 +86,9 @@ final class BloodMobState {
         this.mobId = -1;
         this.tagWindowAt = Long.MIN_VALUE;
         this.gaveUp = false;
+        this.missRolled = false;
+        this.missEarly = 0;
+        this.missSent = false;
         java.util.concurrent.ThreadLocalRandom r = java.util.concurrent.ThreadLocalRandom.current();
         this.aimJitterX = (r.nextFloat() * 2f - 1f) * 0.12f;
         this.aimJitterY = (r.nextFloat() * 2f - 1f) * 0.06f;

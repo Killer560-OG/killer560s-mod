@@ -25,7 +25,8 @@
      "Auto Clear: Clear Weapon has a new value, Both. With a Hyperion and a Spirit Sceptre in the hotbar it clears with the Hyperion and sends a bat instead at a mob standing alone when the bat is at least 2 ticks faster, or faster at all after a refused hop; with only one of the two in the hotbar it uses that one.",
      "Score Warning's portal tint now finds the Watcher's portal wherever it is in view, not only within 24 blocks of you, and keeps it while it is out of view.",
      "Dungeon Map: the HUD peek (hold a key to enlarge the small map) is removed, with its Peek Key and Peek Scale settings.",
-     "Multi Warps: the Multi Warp Mode and Auto Charge tooltips and the log line for a chain that went one warp a tick now say plainly that Burst mode does not multi-warp an Auto Routes, Interactive Map or Dungeons Autopilot chain (each warp turns to its own look), so chains need Blink Charge's bank in both modes: switch Auto Charge on with Blink off."
+     "Multi Warps: the Multi Warp Mode and Auto Charge tooltips and the log line for a chain that went one warp a tick now say plainly that Burst mode does not multi-warp an Auto Routes, Interactive Map or Dungeons Autopilot chain (each warp turns to its own look), so chains need Blink Charge's bank in both modes: switch Auto Charge on with Blink off.",
+     "Blood Camp Aura (cheat build) looks more human: before the kill timer the look only stays near the mob instead of locking on it, giants are aimed at body height instead of the head, the aim no longer sits dead on a mob while you walk, big turns are one eased flick, the look goes back to the middle of the spawns after a kill and moves around a little while waiting. New Miss Percent slider (off by default) for the Aura and the Trigger Bot: that share of kills gets one click a little too early on purpose before the real one."
     ]
    }
   ]

@@ -500,6 +500,11 @@ public final class BloodCampFeature {
             boolean firstPath = data.endVector == null;
             data.endVector = data.startVec.add(total.normalize().scale(spawnScale));
             if (firstPath) {
+                midX += data.endVector.x;
+                midY += data.endVector.y;
+                midZ += data.endVector.z;
+                midN++;
+                middle = null;
                 LOGGER.info("[BloodCamp] landing predicted: stand #{} {} remaining={} ticks tick={}", entity.getId(),
                         data.brief(), String.format(Locale.ROOT, "%.1f", remainingTicks(data, nowTick)), nowTick);
             } else {
@@ -616,7 +621,8 @@ public final class BloodCampFeature {
                     return false;
                 }
                 BloodMobState data = entry.getValue();
-                if (data.endVector != null && !(data.mobId >= 0 && BLOOD_IDS.contains(data.mobId))
+                // A mob already tagged for this stand (even one that has since died) was seen: its spot is not kept for the next mob.
+                if (data.endVector != null && data.mobId < 0
                         && remainingTicks(data, now) > -RETRY_STALE_TICKS) {
                     LANDED.put(entry.getKey().getId(), new Landed(data, now));
                     LOGGER.info("[BloodCamp] stand #{} removed before its mob was seen: its landing spot is kept for the"
@@ -690,6 +696,14 @@ public final class BloodCampFeature {
             watcherEntityId = null;
             BloodCampMoveTimer.worldChanged();
             AIM.reset(null);
+            BloodCampGaze.reset();
+            midX = midY = midZ = 0;
+            midN = 0;
+            middle = null;
+            missKey = null;
+            missMobId = -1;
+            missAsideSince = -1;
+            missPlanned = false;
             reportedYaw = Float.NaN;
             reportedPitch = Float.NaN;
             // a new level's game time can be behind the old one's; never let that hold a sound off
@@ -864,6 +878,16 @@ public final class BloodCampFeature {
                 : auraTrip == null ? null : aimPoint(client, auraTrip.getValue());
         Object auraKey = auraFloor != null ? (Object) ("mob" + auraFloor.getId())
                 : auraTrip == null ? null : auraTrip.getKey().getId();
+        if (auraKey != null && auraKey.equals(missKey) && missPlanned && cfg.getMissPercent() > 0 && !missSent && !missClickedSince && cfg.isAuraRotate()
+                && BloodCampMoveTimer.killTimerAllows(effectiveTriggerOffsetTicks(cfg))
+                && !com.killer560.hub.util.ActionGate.containerScreenOpen(client)) {
+            Entity ready = auraFloor != null ? auraFloor
+                    : neverMiss || remainingTicks(auraTrip.getValue(), now) < clickBelowAura ? nearestMob(client, auraTrip.getValue().endVector) : null;
+            Vec3 aside = missAside(client, ready, now);
+            auraPoint = aside != null ? aside : auraPoint;
+        } else {
+            missAsideSince = -1;
+        }
         if (!java.util.Objects.equals(auraKey, lastAuraKeyLogged)) {
             lastAuraKeyLogged = auraKey;
             if (auraKey == null) {
@@ -884,8 +908,26 @@ public final class BloodCampFeature {
         lastAuraFloorTarget = auraFloor == null ? -1 : auraFloor.getId();
         // No Rotate (killer560, 2026-11-18): no humanized turn at all; the body is turned by TURN right before the click.
         boolean noRotate = cfg.isAuraEnabled() && !cfg.isAuraRotate();
-        AIM.setSlowness(BloodCampConfig.lookSlowness(cfg.getAuraLookSpeed()));
-        AIM.tick(client, noRotate ? null : auraKey, noRotate ? null : auraPoint, cfg.isAuraEnabled() && cfg.isAuraRotate() && cfg.isAuraFreecam());
+        // Where the eyes are (bloodcamp-move-1129): a target that cannot be clicked yet is followed loosely, and with no
+        // target they rest, go back to the middle of the landing spots, follow the Watcher or look around (BloodCampGaze).
+        double slowness = BloodCampConfig.lookSlowness(cfg.getAuraLookSpeed());
+        double ticksToClick = auraFloor != null ? killIn
+                : auraTrip == null ? 0.0 : Math.max(killIn, remainingTicks(auraTrip.getValue(), now) - clickBelowAura);
+        boolean rotating = cfg.isAuraEnabled() && cfg.isAuraRotate();
+        lastTicksToClick = ticksToClick;
+        if (rotating) {
+            Entity w = watcherEntityId == null ? null : client.level.getEntity(watcherEntityId);
+            boolean idleLook = !cfg.isAuraFreecam() && inRoom && w != null && BloodCampMoveTimer.greetingSeen()
+                    && !BloodCampMoveTimer.isSpawningDone();
+            BloodCampGaze.pick(client.player, now, auraKey, auraPoint, ticksToClick,
+                    8.0 + BloodCampAim.maxTurnTicks(8f, 4f) * slowness, idleLook,
+                    w == null || !inRoom ? null : w.getEyePosition(), landingMiddle());
+        } else {
+            BloodCampGaze.reset();
+        }
+        AIM.setSlowness(slowness);
+        AIM.tick(client, rotating ? BloodCampGaze.key : null, rotating ? BloodCampGaze.point : null,
+                rotating && cfg.isAuraFreecam(), rotating && BloodCampGaze.loose);
 
         // ---- Attack speed (killer560, 2026-10-15: "limit it to only be able to attack as fast as their attack speed
         // allows them to. For triggerbot do the same."): no click from Blood Camp - Trigger Bot, its retries or the Aura -
@@ -1121,6 +1163,65 @@ public final class BloodCampFeature {
             fillerNow = true;
         }
 
+        // ---- Miss Percent: the early click of a kill rolled to miss (see auraMissDue). Nothing below changes at 0.
+        int missPercent = cfg.getMissPercent();
+        if (missPercent > 0 && triggerTarget == null && auraMob == null && triggerFloor == null && !fillerNow && inRoom
+                && !com.killer560.hub.util.ActionGate.containerScreenOpen(client)) {
+            BloodMobState early = null;
+            boolean due = false;
+            if (cfg.isAuraEnabled()) {
+                Entity mob = auraFloor != null ? auraFloor
+                        : auraTrip == null ? null : nearestMob(client, auraTrip.getValue().endVector);
+                due = !noRotate && auraMissDue(client, missPercent, lastAuraKeyLogged, mob,
+                        auraTrip == null ? null : auraTrip.getValue().endVector, lastTicksToClick, now);
+            } else if (triggerBotUsable) {
+                for (Map.Entry<ArmorStand, BloodMobState> entry : bloodMobs.entrySet()) {
+                    BloodMobState data = entry.getValue();
+                    if (data.clicks > 0 || data.missSent || !liveTrip(entry.getKey(), data, now)) {
+                        continue;
+                    }
+                    double wait = Math.max(killIn, remainingTicks(data, now) - clickBelow);
+                    if (wait > 10.0) {
+                        continue;
+                    }
+                    if (!data.missRolled) {
+                        data.missRolled = true;
+                        missRolls++;
+                        if (HUMAN.rollMiss(missPercent)) {
+                            missPlans++;
+                            data.missEarly = 2 + java.util.concurrent.ThreadLocalRandom.current().nextInt(3);
+                        }
+                    }
+                    if (data.missEarly > 0 && wait >= 1.5 && wait <= data.missEarly && nearestMob(client, data.endVector) == null
+                            && aimedAtRoughly(client, aimBox(data.endVector)) && lookTarget(client, reach) == null) {
+                        early = data;
+                        due = true;
+                        break;
+                    }
+                }
+            }
+            if (due && lineOfFireClear(client, null)
+                    && com.killer560.hub.util.ActionGate.tryAct(com.killer560.hub.util.ActionGate.Actor.BLOOD_CAMP)) {
+                Click kind = click(client, null);
+                HUMAN.clicked(now);
+                missClicks++;
+                missOwed = true;
+                if (early != null) {
+                    early.missSent = true;
+                } else {
+                    missSent = true;
+                }
+                ALL_CLICKS.addLast(now);
+                while (ALL_CLICKS.size() > 64) {
+                    ALL_CLICKS.removeFirst();
+                }
+                lastTrigger = "early miss " + kind.name().toLowerCase(Locale.ROOT);
+                LOGGER.info("[BloodCamp] Miss Percent: early {} on purpose ({}), the kill follows tick={}", kind,
+                        early != null ? "Trigger Bot, " + early.missEarly + " ticks early" : "Aura, look still turning in", now);
+                return;
+            }
+        }
+
         // Mod-wide one-interaction-per-tick gate, after the target is chosen and before anything is marked: a
         // denial leaves the mob as it was, so it is simply clicked on the next tick it allows.
         // killer560, 2026-10-15: "range only blood mobs, because if you do any mob, you could end up hitting mobs
@@ -1177,6 +1278,14 @@ public final class BloodCampFeature {
         }
         if (anyTarget) {
             lastRefusalKey = null; // the next refusal after a click is logged at once
+            missClickedSince = true;
+            if (auraMob != null) {
+                missMobId = auraMob.getId();
+            }
+            if (missOwed) {
+                missOwed = false;
+                missKills++; // the registering click after an early miss
+            }
             lastClickTick = now;
             lastClickClock = com.killer560.hub.util.PerTickServerClock.now();
             lastClickClockTrusted = com.killer560.hub.util.PerTickServerClock.trusted();
@@ -2010,11 +2119,24 @@ public final class BloodCampFeature {
     static Vec3 aimPoint(Entity mob, int seed) {
         AABB b = mob.getBoundingBox();
         java.util.Random r = new java.util.Random(seed * 31L + 7L);
-        double w = b.getXsize();
-        return new Vec3(b.getCenter().x + (r.nextDouble() * 2 - 1) * 0.12 * w,
-                b.minY + b.getYsize() * (AIM_HEIGHT_FRACTION + (r.nextDouble() * 2 - 1) * 0.06),
-                b.getCenter().z + (r.nextDouble() * 2 - 1) * 0.12 * w);
+        double w = b.getYsize() > TALL_MOB_HEIGHT ? 0.6 : b.getXsize(); // (a giant: a normal mob's width of offset)
+        double jx = (r.nextDouble() * 2 - 1) * 0.12;
+        double jy = (r.nextDouble() * 2 - 1) * 0.06;
+        double jz = (r.nextDouble() * 2 - 1) * 0.12;
+        return new Vec3(b.getCenter().x + jx * w, b.minY + aimHeight(b.getYsize(), jy), b.getCenter().z + jz * w);
     }
+
+    /**
+     * How far above a mob's feet the Aura aims: its upper chest, but on a giant about the eye height of a normal mob
+     * (killer560, 2026-11-29: "for killing the giant dont aim at his head aim about eye height of a normal mob on him";
+     * his 11-29 camp aimed 8.5 blocks up a giant, the look tilted 30 degrees up from 13 blocks away).
+     */
+    static double aimHeight(double mobHeight, double jitter) {
+        return mobHeight > TALL_MOB_HEIGHT ? NORMAL_EYE_HEIGHT + jitter * 2 : mobHeight * (AIM_HEIGHT_FRACTION + jitter);
+    }
+
+    static final double TALL_MOB_HEIGHT = 3.0;
+    static final double NORMAL_EYE_HEIGHT = 1.62;
 
     /**
      * Whether he can see any of {@code box}: a ray from his eye to its center, its upper part or its top meets no block
@@ -2128,7 +2250,141 @@ public final class BloodCampFeature {
     }
 
     /** The one Aura turn controller (per-frame smooth, his mouse wins - see {@link BloodCampAim}). */
-    private static final BloodCampAim AIM = new BloodCampAim();
+    private static final BloodCampAim AIM = new BloodCampAim().humanMove();
+
+    /** The middle of every landing spot predicted in this level: where the next mobs will come out (BloodCampGaze). */
+    private static double midX;
+    private static double midY;
+    private static double midZ;
+    private static int midN;
+    private static Vec3 middle;
+    private static double lastTicksToClick;
+
+    static Vec3 landingMiddle() {
+        if (middle == null && midN > 0) {
+            middle = new Vec3(midX / midN, midY / midN + AIM_HEIGHT_EMPTY, midZ / midN);
+        }
+        return middle;
+    }
+
+    // ---- Miss Percent (killer560, 2026-11-29: "add in a miss percent where it will hit just slightly early from the mob on
+    // purpus and then have to correct and kill it. same as an option for triggerbot where it will intentionally miss
+    // early"). On that share of kills one real click goes out early and hits nothing; the kill's own click is not moved.
+    //  - Aura: 2-4 ticks (rolled) before the mob may be clicked, a swing that attacks nothing; or, when it may be clicked
+    //    already and the look is still turning in, while its line passes 0.15 to 0.15 + missBlocks (0.3-1.0, rolled)
+    //    blocks beside the mob - never on it.
+    //  - Trigger Bot (Aura off): 2-4 ticks (rolled) before a trip's own click, while his look is in its spawn box and no
+    //    mob stands there yet.
+    // One roll per kill (HumanClicks.rollMiss), through ActionGate like every click, counted as a between-hits click.
+    private static Object missKey;
+    /** The mob the current kill's target stood on (or is): the Aura moving onto that same mob is the same kill. */
+    private static int missMobId = -1;
+    private static boolean missPlanned;
+    /** The tick the look went beside a ready mob for its owed early miss (-1: not beside); which side, rolled per kill. */
+    private static long missAsideSince = -1;
+    private static boolean missLeft;
+    private static boolean missSent;
+    private static boolean missClickedSince;
+    private static double missBlocks;
+    private static int missEarly;
+    private static int missRolls;
+    private static int missPlans;
+    private static int missClicks;
+    private static int missKills;
+    private static boolean missOwed;
+
+    /** Testkit: kills rolled, misses planned, early clicks sent, and kills that followed an early click. */
+    public static int[] missStats() {
+        return new int[]{missRolls, missPlans, missClicks, missKills};
+    }
+
+    public static void resetMissStats() {
+        missRolls = 0;
+        missPlans = 0;
+        missClicks = 0;
+        missKills = 0;
+        missOwed = false;
+        HUMAN.resetMisses();
+    }
+
+    /** The Aura's early miss, if one is due this tick: true when its click should go now. */
+    private static boolean auraMissDue(Minecraft client, int percent, Object auraKey, Entity mob, Vec3 end, double ticksToClick,
+                                       long now) {
+        if (auraKey == null) {
+            return false;
+        }
+        if (!auraKey.equals(missKey)) {
+            // A trip handing over to the mob that landed on it is the same kill: one roll. So is the Aura moving onto the
+            // mob this kill already clicked (hit confirmed by its hurt flash a tick before it dies).
+            boolean handover = missKey instanceof Integer && auraKey instanceof String && !missClickedSince
+                    || auraKey.equals("mob" + missMobId);
+            missKey = auraKey;
+            missMobId = mob != null ? mob.getId() : -1;
+            if (!handover) {
+                missClickedSince = false;
+                missSent = false;
+                missPlanned = HUMAN.rollMiss(percent);
+                missRolls++;
+                if (missPlanned) {
+                    missPlans++;
+                    missBlocks = 0.3 + 0.7 * java.util.concurrent.ThreadLocalRandom.current().nextDouble();
+                    missEarly = 2 + java.util.concurrent.ThreadLocalRandom.current().nextInt(3);
+                    missLeft = java.util.concurrent.ThreadLocalRandom.current().nextBoolean();
+                    LOGGER.info("[BloodCamp] Miss Percent {}: this kill gets an early miss, {} ticks early or up to {} blocks beside it (target {}) tick={}",
+                            percent, missEarly, String.format(Locale.ROOT, "%.2f", 0.15 + missBlocks), auraKey, now);
+                }
+            }
+        }
+        if (mob != null) {
+            missMobId = mob.getId();
+        }
+        boolean aside = missAsideSince >= 0;
+        if (!missPlanned || missSent || !aside && ticksToClick > missEarly || !ALL_CLICKS.isEmpty() && now - ALL_CLICKS.peekLast() < 2) {
+            return false;
+        }
+        if (!aside && ticksToClick > 0.0) {
+            return ticksToClick >= 1.5; // early in time: the kill's own click is at least two ticks behind it
+        }
+        if (!aside && !AIM.inFlight()) {
+            return false;
+        }
+        AABB box = mob != null ? mob.getBoundingBox() : end != null ? aimBox(end) : null;
+        if (box == null) {
+            return false;
+        }
+        Vec3 eye = client.player.getEyePosition();
+        Vec3 far = eye.add(Vec3.directionFromRotation(client.player.getXRot(), client.player.getYRot()).scale(AIM_RANGE));
+        return !box.inflate(0.15).clip(eye, far).isPresent() && !box.inflate(0.15).contains(eye)
+                && box.inflate(0.15 + missBlocks).clip(eye, far).isPresent();
+    }
+    /**
+     * Where the look goes while an early miss is still owed and its mob can already be clicked (Never Miss clicks the tick
+     * the mob stands there, before the early-in-time window, and a look already on the spot never turns in past it): just
+     * beside the mob, half way through the miss band of auraMissDue, so the miss goes as the line passes there and the
+     * look then comes back for the kill. Null when there is no such mob; after 10 ticks beside it the miss is dropped.
+     */
+    private static Vec3 missAside(Minecraft client, Entity mob, long now) {
+        if (mob == null) {
+            missAsideSince = -1;
+            return null;
+        }
+        if (missAsideSince < 0) {
+            missAsideSince = now;
+        } else if (now - missAsideSince > 10) {
+            missSent = true;
+            missAsideSince = -1;
+            LOGGER.info("[BloodCamp] Miss Percent: the early miss beside the mob never lined up in 10 ticks, the kill goes on tick={}", now);
+            return null;
+        }
+        AABB box = mob.getBoundingBox();
+        Vec3 c = box.getCenter();
+        Vec3 eye = client.player.getEyePosition();
+        Vec3 side = new Vec3(c.z - eye.z, 0.0, eye.x - c.x).normalize();
+        double d = 0.15 + missBlocks / 2.0;
+        double off = Math.abs(side.x) * (box.getXsize() / 2.0 + d) + Math.abs(side.z) * (box.getZsize() / 2.0 + d);
+        return c.add(side.scale(missLeft ? off : -off));
+    }
+
     private static final com.killer560.hub.util.TurnFirst TURN = new com.killer560.hub.util.TurnFirst();
     /** The body's rotation the last movement packet reported (read at END_CLIENT_TICK, after it was sent). */
     private static float reportedYaw = Float.NaN;
@@ -2412,8 +2668,10 @@ public final class BloodCampFeature {
             AABB b = mob.getBoundingBox();
             double w = b.getXsize();
             double h = b.getYsize();
-            return new Vec3(b.getCenter().x + data.aimJitterX * w, b.minY + h * (AIM_HEIGHT_FRACTION + data.aimJitterY),
-                    b.getCenter().z + data.aimJitterZ * w);
+            // (a giant's box is 3.6 wide: the sideways offset keeps a normal mob's size on it)
+            double jw = h > TALL_MOB_HEIGHT ? 0.6 : w;
+            return new Vec3(b.getCenter().x + data.aimJitterX * jw, b.minY + aimHeight(h, data.aimJitterY),
+                    b.getCenter().z + data.aimJitterZ * jw);
         }
         Vec3 end = data.endVector;
         return new Vec3(end.x + data.aimJitterX, end.y + AIM_HEIGHT_EMPTY + data.aimJitterY * 2, end.z + data.aimJitterZ);

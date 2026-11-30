@@ -137,6 +137,22 @@ public class AutoBloodCampTab extends BaseTab {
         // killer560, 2026-10-18: "For this menu make a small separator for the attack speed related stuff." Everything
         // about WHEN a click goes - Auto Detect Lag, Trigger Offset, Never Miss - under one small header. Cheat-only
         // tab, so the red SectionHeaders style.
+        if (cfg.getTriggerBotRaw() || cfg.getAuraRaw() || scanningForSearch) {
+            widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18,
+                    Component.literal("Miss Percent: " + cfg.getMissPercent() + "%"), cfg.getMissPercent() / 100.0) {
+                @Override
+                protected void updateMessage() {
+                    setMessage(Component.literal("Miss Percent: " + cfg.getMissPercent() + "%"));
+                }
+
+                @Override
+                protected void applyValue() {
+                    cfg.setMissPercent((int) Math.round(this.value * 100));
+                    saveOnRelease(() -> cfg.save());
+                }
+            });
+            y += 20;
+        }
         boolean timing = cfg.getTriggerBotRaw() || cfg.getAuraRaw() || scanningForSearch;
         if (timing) {
             y += 2;

@@ -63,6 +63,64 @@ public final class BloodCampAim {
 
     public void setSlowness(double v) { slowness = Math.max(0.3, Math.min(4.0, v)); }
 
+    // ---- Blood Camp's walking camps (killer560, 2026-11-29, bloodcamp-move-1129; off for Auto M5) --------------------
+    // "sometimes it locks dead on it while rotating looking like kill aura", "the 180 flicks look kind of off", "before
+    // the kill timer it doesnt need to exactly follow them". Measured in his 11-29 camps: the planned error was relative
+    // to the target's angle from his CURRENT eye, so his own walking was cancelled exactly (zero lag), a mob passing a
+    // block away was followed 110 degrees in one tick, and turns over 100 degrees took 10-19 ticks at a 12-18 degree
+    // plateau. With {@link #human} on:
+    //  - the angle is taken from an eye that trails his by EYE_LAG_TAU ticks, and a resting aim wanders by a share of the
+    //    mob's width while he or the mob moves (never dead on for long while walking);
+    //  - no tick turns more than the cap, and no tick more than YAW_ACCEL / PITCH_ACCEL faster than the one before;
+    //  - a turn of FLICK_DEGREES or more is a flick: quick rise, long tail, 9-14 ticks for 180 degrees, mostly short of
+    //    the target by 3-9%, a 1-3 tick pause, then the correction; its sideways arc is up to 6 degrees of pitch;
+    //  - a LOOSE target (nothing to click yet) is followed slowly with a wander of a few degrees.
+    static final float FLICK_DEGREES = 90f;
+    static final float FLICK_YAW_CAP = 40f;
+    static final float FLICK_PITCH_CAP = 20f;
+    static final float YAW_ACCEL = 15f;
+    static final float PITCH_ACCEL = 9.5f;
+    static final double EYE_LAG_TAU = 0.6;
+    static final double MOVING_FOLLOW_TAU = 2.5;
+    static final double LOOSE_FOLLOW_TAU = 7.0;
+    private static final float LOOSE_RETARGET_DEGREES = 18f;
+    private boolean human;
+    private boolean loose;
+    private boolean flick;
+    private double tp;
+    private double pitchK = 1.0;
+    private float tickYawMoved;
+    private float tickPitchMoved;
+    private float prevTickYawMoved;
+    private float prevTickPitchMoved;
+    private Vec3 lagEye;
+    private double lagEyeT;
+    private Vec3 lastTickPos;
+    private Vec3 lastTickPoint;
+    private boolean moving;
+    private float movingAmp;
+    private float looseAmpYaw;
+    private float looseAmpPitch;
+    private double loosePeriodYaw = 60;
+    private double loosePeriodPitch = 45;
+    private double looseT0;
+    private float errYaw;
+    private float errPitch;
+    /** Testkit: flicks planned, and the last one's planned length in ticks (primary movement, pause, correction). */
+    int flicks;
+    double lastFlickTicks;
+
+    /** Blood Camp's instance: the walking-camp model above. */
+    BloodCampAim humanMove() {
+        human = true;
+        return this;
+    }
+
+    /** Whether an approach (or its correction) is still in flight. */
+    boolean inFlight() {
+        return point != null && planned && lastT < t2;
+    }
+
     private Object key;
     private Vec3 point;
     private boolean freecam;
@@ -120,11 +178,57 @@ public final class BloodCampAim {
 
     /** Every client tick (START), whatever the aura is doing. {@code point} null = nothing to aim at. */
     public void tick(Minecraft client, Object newKey, Vec3 newPoint, boolean freecamMode) {
+        tick(client, newKey, newPoint, freecamMode, false);
+    }
+
+    /** {@code looseNow}: nothing to click on this target yet, so it is only followed loosely ({@link #human} only). */
+    void tick(Minecraft client, Object newKey, Vec3 newPoint, boolean freecamMode, boolean looseNow) {
         LocalPlayer player = client.player;
         ticks++;
         if (player == null) {
             reset(null);
             return;
+        }
+        prevTickYawMoved = tickYawMoved;
+        prevTickPitchMoved = tickPitchMoved;
+        tickYawMoved = 0f;
+        tickPitchMoved = 0f;
+        if (human) {
+            Vec3 pos = player.position();
+            boolean was = moving;
+            moving = lastTickPos != null && (pos.distanceToSqr(lastTickPos) > 9e-4
+                    || newPoint != null && lastTickPoint != null && newPoint.distanceToSqr(lastTickPoint) > 9e-4);
+            lastTickPos = pos;
+            lastTickPoint = newPoint;
+            // The wander while moving: a fifth of a mob's half width seen from here, never under a quarter of a degree.
+            float want = 0f;
+            if (moving && newPoint != null) {
+                double dist = Math.max(0.5, newPoint.distanceTo(player.getEyePosition()));
+                want = Mth.clamp((float) (0.22 * Math.toDegrees(Math.atan(0.3 / dist))), 0.25f, 1.0f);
+            }
+            movingAmp += Mth.clamp(want - movingAmp, -0.08f, 0.08f);
+            if (was != moving && !moving) {
+                lagEye = null; // standing again: the eye is his own
+            }
+            boolean wasLoose = loose;
+            loose = looseNow && newPoint != null;
+            if (loose != wasLoose) {
+                looseT0 = ticks;
+                if (loose) {
+                    ThreadLocalRandom r = ThreadLocalRandom.current();
+                    looseAmpYaw = 3f + 3f * r.nextFloat();
+                    looseAmpPitch = 1.5f + 1.5f * r.nextFloat();
+                    loosePeriodYaw = 43 + r.nextDouble() * 47;
+                    loosePeriodPitch = 31 + r.nextDouble() * 40;
+                } else if (planned && key != null && key.equals(newKey)) {
+                    // Time to click: the hand comes in from wherever the wander left it.
+                    planned = false;
+                    reactionEnd = ticks + ThreadLocalRandom.current().nextInt(2);
+                    pickedAtTick = ticks;
+                    fromIdle = false;
+                    wroteThisApproach = false;
+                }
+            }
         }
         float bodyYaw = player.getYRot();
         float bodyPitch = player.getXRot();
@@ -199,7 +303,7 @@ public final class BloodCampAim {
         }
 
         boolean newTarget = key == null || !key.equals(newKey);
-        boolean straightOn = key != null; // going from one mob to the next, no idle in between
+        boolean straightOn = key != null && !(key instanceof BloodCampGaze.Idle); // going from one mob to the next, no idle in between
         key = newKey;
         point = newPoint;
         if (newTarget) {
@@ -216,7 +320,7 @@ public final class BloodCampAim {
         } else if (planned && now(client) >= t2) {
             float[] tgt = angles(player.getEyePosition(), point);
             float off = Math.max(Math.abs(Mth.wrapDegrees(bodyYaw - tgt[0])), Math.abs(bodyPitch - tgt[1]));
-            if (off > RETARGET_DEGREES) {
+            if (off > (loose ? LOOSE_RETARGET_DEGREES : RETARGET_DEGREES)) {
                 BloodCampFeature.LOGGER.info("[BloodCampAim] target {} moved {} deg while resting: fresh short approach",
                         key, fmt(off));
                 planned = false;
@@ -272,6 +376,13 @@ public final class BloodCampAim {
         followPoint = null;
         lastAppliedYaw = Float.NaN;
         lastAppliedPitch = Float.NaN;
+        lagEye = null;
+        lastTickPos = null;
+        lastTickPoint = null;
+        moving = false;
+        movingAmp = 0f;
+        loose = false;
+        flick = false;
     }
 
     private double now(Minecraft client) {
@@ -433,7 +544,7 @@ public final class BloodCampAim {
         }
         double dt = Math.max(0.0, t - followT);
         followT = t;
-        double a = 1.0 - Math.exp(-dt / FOLLOW_TAU_TICKS);
+        double a = 1.0 - Math.exp(-dt / (loose ? LOOSE_FOLLOW_TAU : human && moving ? MOVING_FOLLOW_TAU : FOLLOW_TAU_TICKS));
         followPoint = followPoint.add(target.subtract(followPoint).scale(a));
         return followPoint;
     }
@@ -441,19 +552,33 @@ public final class BloodCampAim {
     /** Rolls one approach from where the body is now to {@code target}. */
     private void plan(LocalPlayer player, Vec3 target, double t, boolean quick) {
         ThreadLocalRandom r = ThreadLocalRandom.current();
-        float[] tgt = angles(player.getEyePosition(), target);
+        float[] tgt = angles(lagEye != null ? lagEye : player.getEyePosition(), target);
         e0Yaw = Mth.wrapDegrees(player.getYRot() - tgt[0]);
         e0Pitch = player.getXRot() - tgt[1];
         float d = (float) Math.hypot(e0Yaw, e0Pitch);
-        double fitts = (2.5 + 1.6 * (Math.log(1.0 + d / 2.5) / Math.log(2.0))) * (0.85 + 0.3 * r.nextDouble()) * slowness;
-        // Stretch so the bell's peak (1.875 x average speed) stays under the per-tick caps, with a margin.
-        double minYaw = 1.875 * Math.abs(e0Yaw) / (YAW_CAP * 0.85);
-        double minPitch = 1.875 * Math.abs(e0Pitch) / (PITCH_CAP * 0.85);
-        double dur = Math.max(quick ? 3.0 : 4.0, Math.max(fitts, Math.max(minYaw, minPitch)));
+        flick = human && !quick && Math.abs(e0Yaw) >= FLICK_DEGREES;
+        double dur;
+        if (flick) {
+            // A flick is quicker than Fitts' law says for a turn this big, and its length varies more.
+            double base = (5.0 + d / 30.0) * (0.85 + 0.4 * r.nextDouble()) * slowness;
+            double minYaw = 1.81 * Math.abs(e0Yaw) / (FLICK_YAW_CAP * 0.9);
+            double minPitch = 1.81 * Math.abs(e0Pitch) / (FLICK_PITCH_CAP * 0.9);
+            dur = Math.max(base, Math.max(minYaw, minPitch));
+            pitchK = 0.85 * (0.8 + 0.45 * r.nextDouble());
+        } else {
+            double fitts = (2.5 + 1.6 * (Math.log(1.0 + d / 2.5) / Math.log(2.0))) * (0.85 + 0.3 * r.nextDouble()) * slowness;
+            // Stretch so the bell's peak (1.875 x average speed) stays under the per-tick caps, with a margin.
+            double minYaw = 1.875 * Math.abs(e0Yaw) / (YAW_CAP * 0.85);
+            double minPitch = 1.875 * Math.abs(e0Pitch) / (PITCH_CAP * 0.85);
+            dur = Math.max(quick ? 3.0 : 4.0, Math.max(fitts, Math.max(minYaw, minPitch)));
+            pitchK = 1.0;
+        }
         float roll = r.nextFloat();
         float endFrac;
         if (d < 1.5f || quick) {
             endFrac = 0f;
+        } else if (flick) {
+            endFrac = roll < 0.7f ? 0.03f + 0.06f * r.nextFloat() : roll < 0.92f ? -(0.02f + 0.03f * r.nextFloat()) : 0f;
         } else if (roll < 0.6f) {
             endFrac = 0.02f + 0.04f * r.nextFloat();   // stops a little short
         } else if (roll < 0.9f) {
@@ -464,14 +589,17 @@ public final class BloodCampAim {
         endYaw = e0Yaw * endFrac;
         endPitch = e0Pitch * endFrac;
         float endMag = (float) Math.hypot(endYaw, endPitch);
-        if (endMag > 4f) {
-            endYaw *= 4f / endMag;
-            endPitch *= 4f / endMag;
+        float endCap = flick ? 12f : 4f;
+        if (endMag > endCap) {
+            endYaw *= endCap / endMag;
+            endPitch *= endCap / endMag;
         }
-        arc = d < 2f ? 0f : (float) ((r.nextBoolean() ? 1 : -1) * Math.min(3.0, d * (0.015 + 0.035 * r.nextDouble())));
+        arc = d < 2f ? 0f : (float) ((r.nextBoolean() ? 1 : -1) * (flick ? Math.min(6.0, d * (0.02 + 0.02 * r.nextDouble()))
+                : Math.min(3.0, d * (0.015 + 0.035 * r.nextDouble()))));
         t0 = t;
         t1 = t + dur;
-        t2 = endFrac == 0f ? t1 : t1 + 2 + r.nextInt(3);
+        tp = flick && endFrac != 0f ? t1 + 1 + r.nextInt(3) : t1;
+        t2 = endFrac == 0f ? t1 : tp + (flick ? 3 : 2) + r.nextInt(3);
         tremorPhaseA = r.nextDouble() * Math.PI * 2;
         tremorPhaseB = r.nextDouble() * Math.PI * 2;
         tremorPeriodA = 13 + r.nextDouble() * 10;
@@ -479,51 +607,89 @@ public final class BloodCampAim {
         tremorAmp = 0.06f + 0.1f * r.nextFloat();
         planned = true;
         approaches++;
+        if (flick) {
+            flicks++;
+            lastFlickTicks = t2 - t0;
+        }
         BloodCampFeature.LOGGER.info("[BloodCampAim] approach #{}{}: error yaw={} pitch={} dist={} deg, duration={} ticks, "
-                        + "end={} ({}), arc={} target={}", approaches, quick ? " (hand-back)" : "", fmt(e0Yaw), fmt(e0Pitch),
-                fmt(d), String.format(java.util.Locale.ROOT, "%.1f", dur), String.format(java.util.Locale.ROOT, "%.3f", endFrac),
+                        + "end={} ({}), arc={} target={}", approaches, quick ? " (hand-back)" : flick ? " (flick)" : "", fmt(e0Yaw),
+                fmt(e0Pitch), fmt(d), String.format(java.util.Locale.ROOT, "%.1f", dur),
+                String.format(java.util.Locale.ROOT, "%.3f", endFrac),
                 endFrac > 0 ? "short" : endFrac < 0 ? "past" : "exact", fmt(arc), fmtVec(target));
         if (!quick && fromIdle) {
             lastReactionTicks = (int) (ticks - pickedAtTick); // a turn started from rest (the testkit reads it)
         }
     }
 
-    /** The planned error from the target at time {@code t}: {yaw, pitch}. */
-    private float[] error(double t) {
+    /** The planned error from the target at time {@code t}, into {@link #errYaw} / {@link #errPitch}. */
+    private void error(double t) {
         if (t <= t0) {
-            return new float[]{e0Yaw, e0Pitch};
+            errYaw = e0Yaw;
+            errPitch = e0Pitch;
+            return;
         }
         if (t < t1) {
             double tau = (t - t0) / (t1 - t0);
-            float s = (float) minJerk(tau);
+            // A flick peaks early and tails off (tau^0.85); its pitch runs on its own clock.
+            double ty = flick ? Math.pow(tau, 0.85) : tau;
+            float s = (float) minJerk(ty);
+            float sp = flick ? (float) minJerk(Math.pow(tau, pitchK)) : s;
             float ey = e0Yaw + (endYaw - e0Yaw) * s;
-            float ep = e0Pitch + (endPitch - e0Pitch) * s;
+            float ep = e0Pitch + (endPitch - e0Pitch) * sp;
             float d = (float) Math.hypot(e0Yaw, e0Pitch);
             if (d > 1e-3f && arc != 0f) {
-                float side = (float) (arc * Math.sin(Math.PI * tau));
+                float side = (float) (arc * Math.sin(Math.PI * ty));
                 ey += -e0Pitch / d * side;
                 ep += e0Yaw / d * side;
             }
-            return new float[]{ey, ep};
+            errYaw = ey;
+            errPitch = ep;
+            return;
+        }
+        if (t < tp) {
+            errYaw = endYaw; // the pause before a flick's correction
+            errPitch = endPitch;
+            return;
         }
         if (t < t2) {
-            float s = (float) minJerk((t - t1) / (t2 - t1));
-            return new float[]{endYaw * (1 - s), endPitch * (1 - s)};
+            float s = (float) minJerk((t - tp) / (t2 - tp));
+            errYaw = endYaw * (1 - s);
+            errPitch = endPitch * (1 - s);
+            return;
         }
-        // Resting on target: a slow drift, never more than a few tenths.
+        // Resting on target: a slow drift, never more than a few tenths (more while he or the mob moves: movingAmp).
         double since = t - t2;
         float ramp = (float) Math.min(1.0, since / 6.0);
-        float wy = (float) (tremorAmp * ramp * (Math.sin(tremorPhaseA + since * 2 * Math.PI / tremorPeriodA)
+        float amp = (tremorAmp + movingAmp) * ramp;
+        errYaw = (float) (amp * (Math.sin(tremorPhaseA + since * 2 * Math.PI / tremorPeriodA)
                 + 0.5 * Math.sin(tremorPhaseB + since * 2 * Math.PI / tremorPeriodB)));
-        float wp = (float) (tremorAmp * 0.6f * ramp * Math.sin(tremorPhaseB + since * 2 * Math.PI / tremorPeriodA));
-        return new float[]{wy, wp};
+        errPitch = (float) (amp * 0.6f * Math.sin(tremorPhaseB + since * 2 * Math.PI / tremorPeriodA));
+        if (loose) {
+            // Nothing to click yet: the look sits near it and wanders a few degrees, as eyes do while waiting.
+            double ls = Math.max(0.0, t - Math.max(t2, looseT0));
+            float k = (float) Math.min(1.0, ls / 10.0);
+            errYaw += (float) (k * looseAmpYaw * Math.sin(tremorPhaseA + ls * 2 * Math.PI / loosePeriodYaw));
+            errPitch += (float) (k * looseAmpPitch * Math.sin(tremorPhaseB + ls * 2 * Math.PI / loosePeriodPitch));
+        }
     }
 
     private void write(LocalPlayer player, Minecraft client, Vec3 target, double t) {
-        float[] tgt = angles(player.getEyePosition(), target);
-        float[] e = error(t);
-        float wantYaw = tgt[0] + e[0];
-        float wantPitch = Mth.clamp(tgt[1] + e[1], -90f, 90f);
+        Vec3 eye = player.getEyePosition();
+        if (human && moving) {
+            // His own walking is followed a moment late, like a hand does, never cancelled exactly.
+            if (lagEye == null) {
+                lagEye = eye;
+            } else {
+                double a = 1.0 - Math.exp(-Math.max(0.0, t - lagEyeT) / EYE_LAG_TAU);
+                lagEye = lagEye.add(eye.subtract(lagEye).scale(a));
+            }
+            lagEyeT = t;
+            eye = lagEye;
+        }
+        float[] tgt = angles(eye, target);
+        error(t);
+        float wantYaw = tgt[0] + errYaw;
+        float wantPitch = Mth.clamp(tgt[1] + errPitch, -90f, 90f);
         float curYaw = player.getYRot();
         float curPitch = player.getXRot();
         double gcd = gcd(client);
@@ -532,6 +698,13 @@ public final class BloodCampAim {
         // A frame can never carry more than a tick's cap (a lag spike must not turn into one big jump).
         dy = Mth.clamp(dy, -YAW_CAP, YAW_CAP);
         dp = Mth.clamp(dp, -PITCH_CAP, PITCH_CAP);
+        if (human) {
+            // ...and a whole tick's frames together never more than the cap, nor much more than the tick before.
+            double roomYaw = Math.max(0.0, Math.min(flick ? FLICK_YAW_CAP : YAW_CAP, prevTickYawMoved + YAW_ACCEL) - tickYawMoved);
+            double roomPitch = Math.max(0.0, Math.min(flick ? FLICK_PITCH_CAP : PITCH_CAP, prevTickPitchMoved + PITCH_ACCEL) - tickPitchMoved);
+            dy = Mth.clamp(wantYawStep(wantYaw, curYaw), -roomYaw, roomYaw);
+            dp = Mth.clamp(wantPitch - curPitch, -roomPitch, roomPitch);
+        }
         dy = Math.round(dy / gcd) * gcd;
         dp = Math.round(dp / gcd) * gcd;
         if (dy != 0.0 || dp != 0.0) {
@@ -540,9 +713,15 @@ public final class BloodCampAim {
             player.setYHeadRot(yaw);
             player.setXRot(Mth.clamp((float) (curPitch + dp), -90f, 90f));
             wroteThisApproach = true;
+            tickYawMoved += (float) Math.abs(dy);
+            tickPitchMoved += (float) Math.abs(dp);
         }
         lastAppliedYaw = player.getYRot();
         lastAppliedPitch = player.getXRot();
+    }
+
+    private static double wantYawStep(float wantYaw, float curYaw) {
+        return Mth.wrapDegrees(wantYaw - curYaw);
     }
 
     /** The longest {@link #plan} can make a turn of this error (its Fitts' time at +15%, or the cap stretch), ticks. */

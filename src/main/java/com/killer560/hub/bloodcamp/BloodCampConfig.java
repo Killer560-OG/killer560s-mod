@@ -71,6 +71,9 @@ public final class BloodCampConfig {
     public static final int MAX_LOOK_SPEED = 10;
     public static final int DEFAULT_LOOK_SPEED = 5;
     private int auraLookSpeed = DEFAULT_LOOK_SPEED;
+    /** Miss Percent (killer560, 2026-11-29), 0-100, 0 = off: the share of kills that get one early click on purpose
+     *  before the real one (Aura, and the Trigger Bot with the Aura off). See BloodCampFeature, "Miss Percent". */
+    private int missPercent;
     /** Never Miss (killer560, 2026-10-15: "attacks the tick it detects the mob is actually there not just when it thinks
      *  it will spawn"): the first click waits for a living mob on the spot, in reach and in sight, not the timer. */
     private boolean neverMiss = false;
@@ -177,6 +180,7 @@ public final class BloodCampConfig {
             }
             cfg.setTriggerOffsetTicks(offset);
             cfg.setAuraLookSpeed(ConfigJson.getInt(obj, "auraLookSpeed", DEFAULT_LOOK_SPEED));
+            cfg.setMissPercent(ConfigJson.getInt(obj, "missPercent", 0));
             cfg.setKillPopupLeadTicks(ConfigJson.getInt(obj, "killPopupLeadTicks", DEFAULT_KILL_POPUP_LEAD_TICKS));
             cfg.setTimerTextScale(ConfigJson.getFloat(obj, "timerTextScale", DEFAULT_TIMER_TEXT_SCALE));
             cfg.setTimerTextColor(ConfigJson.getInt(obj, "timerTextColor", DEFAULT_TIMER_TEXT_COLOR));
@@ -194,6 +198,7 @@ public final class BloodCampConfig {
         JsonObject obj = new JsonObject();
         BOOLS.save(this, obj);
         obj.addProperty("auraLookSpeed", auraLookSpeed);
+        obj.addProperty("missPercent", missPercent);
         obj.addProperty("triggerOffsetTicks", triggerOffsetTicks);
         obj.addProperty("triggerOffsetVersion", TRIGGER_OFFSET_VERSION);
         obj.addProperty("killPopupLeadTicks", killPopupLeadTicks);
@@ -270,6 +275,14 @@ public final class BloodCampConfig {
 
     public void setAuraLookSpeed(int v) {
         auraLookSpeed = Math.max(MIN_LOOK_SPEED, Math.min(MAX_LOOK_SPEED, v));
+    }
+
+    public int getMissPercent() {
+        return missPercent;
+    }
+
+    public void setMissPercent(int v) {
+        missPercent = Math.max(0, Math.min(100, v));
     }
 
     /** The turn-time multiplier of a look speed (BloodCampAim.setSlowness): 5 = 1.0, 10 = 0.3 (the fastest the helper

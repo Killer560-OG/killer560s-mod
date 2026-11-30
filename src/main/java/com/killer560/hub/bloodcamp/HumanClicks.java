@@ -45,6 +45,32 @@ final class HumanClicks {
         next = now + gap();
     }
 
+    /** Miss Percent's rolls in a row that came up a miss. */
+    private int missStreak;
+
+    void resetMisses() {
+        missStreak = 0;
+    }
+
+    /**
+     * Whether this kill gets an early miss at {@code percent} (1-100). Never a third miss in a row under 50, never a
+     * fourth under 75 (a streak reads as a pattern); the roll is raised by the share those caps take away, so the
+     * long-run rate is still the percent.
+     */
+    boolean rollMiss(int percent) {
+        double p = percent / 100.0;
+        int cap = percent >= 75 ? Integer.MAX_VALUE : percent >= 50 ? 3 : 2;
+        if (missStreak >= cap) {
+            missStreak = 0;
+            return false;
+        }
+        // With a cap of n a roll of q comes out at q(1-q^n)/(1-q^(n+1)); this first-order inverse is within 5 points.
+        double q = cap == Integer.MAX_VALUE ? p : Math.min(1.0, p * (1 - Math.pow(p, cap + 1)) / (1 - Math.pow(p, cap)));
+        boolean miss = ThreadLocalRandom.current().nextDouble() < q;
+        missStreak = miss ? missStreak + 1 : 0;
+        return miss;
+    }
+
     private int gap() {
         ThreadLocalRandom r = ThreadLocalRandom.current();
         double base = intervalTicks <= 0 ? 2.5 : intervalTicks;
