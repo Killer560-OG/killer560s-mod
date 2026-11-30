@@ -108,9 +108,24 @@ public class AutoBloodCampTab extends BaseTab {
                     }).bounds(contentX, y, contentWidth, 18).build());
             y += 20;
         }
+        widgets.add(onOffButton("Best Weapon", cfg::isBestWeapon, cfg::setBestWeapon, cfg::save,
+                null, contentX, y, contentWidth, 18));
+        y += 20;
         if (cfg.getAuraRaw() || scanningForSearch) {
-            widgets.add(onOffButton("Move Around", cfg::isMoveAround, cfg::setMoveAround, cfg::save, null, contentX, y, contentWidth, 18));
+            widgets.add(onOffButton("Kill Silverfish", cfg::isAuraSilverfish, cfg::setAuraSilverfish, cfg::save,
+                    null, contentX, y, contentWidth, 18));
             y += 20;
+            widgets.add(onOffButton("Move Around", cfg::isMoveAround, cfg::setMoveAround, () -> {
+                cfg.save();
+                requestRebuild.run(); // its two rows show only while it is on
+            }, null, contentX, y, contentWidth, 18));
+            y += 20;
+            if (cfg.isMoveAround() || scanningForSearch) {
+                widgets.add(onOffButton("Wall Corner", cfg::isWallCorner, cfg::setWallCorner, cfg::save, null, contentX, y, contentWidth, 18));
+                y += 20;
+                widgets.add(onOffButton("Go To Portal When Done", cfg::isGoToPortal, cfg::setGoToPortal, cfg::save, null, contentX, y, contentWidth, 18));
+                y += 20;
+            }
         }
         if (cfg.getAuraRaw() && cfg.isAuraRotate() || scanningForSearch) {
             int speedSpan = BloodCampConfig.MAX_LOOK_SPEED - BloodCampConfig.MIN_LOOK_SPEED;

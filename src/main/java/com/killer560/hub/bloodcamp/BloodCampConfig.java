@@ -66,6 +66,10 @@ public final class BloodCampConfig {
     private boolean auraFreecam = false;
     private boolean auraRotate = true;
     private boolean moveAround;
+    private boolean wallCorner;
+    private boolean bestWeapon;
+    private boolean auraSilverfish;
+    private boolean goToPortal;
     /** Aura Look Speed (Rotate mode), 1-10, default 5 = the speed the Aura always had; see {@link #lookSlowness}. */
     public static final int MIN_LOOK_SPEED = 1;
     public static final int MAX_LOOK_SPEED = 10;
@@ -143,6 +147,10 @@ public final class BloodCampConfig {
             .add("auraEnabled", false, c -> c.auraEnabled, (c, v) -> c.auraEnabled = v)
             .add("autoDetectLag", true, c -> c.autoDetectLag, (c, v) -> c.autoDetectLag = v)
             .add("moveAround", false, c -> c.moveAround, (c, v) -> c.moveAround = v)
+            .add("wallCorner", false, c -> c.wallCorner, (c, v) -> c.wallCorner = v)
+            .add("bestWeapon", false, c -> c.bestWeapon, (c, v) -> c.bestWeapon = v)
+            .add("auraSilverfish", false, c -> c.auraSilverfish, (c, v) -> c.auraSilverfish = v)
+            .add("goToPortal", false, c -> c.goToPortal, (c, v) -> c.goToPortal = v)
             .add("auraRotate", true, c -> c.auraRotate, (c, v) -> c.auraRotate = v)
             .add("auraFreecam", false, c -> c.auraFreecam, (c, v) -> c.auraFreecam = v)
             .add("neverMiss", false, c -> c.neverMiss, (c, v) -> c.neverMiss = v)
@@ -297,6 +305,42 @@ public final class BloodCampConfig {
 
     public void setMoveAround(boolean moveAround) {
         this.moveAround = moveAround;
+    }
+
+    /** Move Around's Wall Corner: wait in a wall corner until a mob's kill time is a walk away. */
+    public boolean isWallCorner() {
+        return wallCorner;
+    }
+
+    public void setWallCorner(boolean wallCorner) {
+        this.wallCorner = wallCorner;
+    }
+
+    /** Best Weapon: the Aura and the Trigger Bot hold the hotbar weapon that hits hardest (BloodWeapon). */
+    public boolean isBestWeapon() {
+        return bestWeapon;
+    }
+
+    public void setBestWeapon(boolean bestWeapon) {
+        this.bestWeapon = bestWeapon;
+    }
+
+    /** Kill Silverfish: the Aura also kills silverfish in the room, only on ticks with no blood mob to aim at or click. */
+    public boolean isAuraSilverfish() {
+        return auraSilverfish;
+    }
+
+    public void setAuraSilverfish(boolean auraSilverfish) {
+        this.auraSilverfish = auraSilverfish;
+    }
+
+    /** Move Around's Go To Portal When Done: wait 2-3 blocks from the boss portal once the camp is cleared, walk in at 300 score. */
+    public boolean isGoToPortal() {
+        return goToPortal;
+    }
+
+    public void setGoToPortal(boolean goToPortal) {
+        this.goToPortal = goToPortal;
     }
 
     public boolean isAuraRotate() {

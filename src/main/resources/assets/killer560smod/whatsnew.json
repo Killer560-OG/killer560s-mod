@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-11-30",
+  "summary": "Auto Blood Camp: Move Around now walks out of a Boomer's lit",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Auto Blood Camp: Move Around now walks out of a Boomer's lit TNT (it goes off 3 seconds after the mob dies and one-shots anyone within 5 blocks) and never steps back toward one; new Best Weapon and Kill Silverfish switches (both off); the Aura no longer flips between two mobs while you walk past them; the dungeon sim's blood camp has Boomers."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-11-29",
   "summary": "Ender Nodes: Highlight Boxes now has a Box Style (Outline, F",
   "sections": [

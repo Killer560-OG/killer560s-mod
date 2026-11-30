@@ -85,6 +85,7 @@ public final class BloodCampMoveTimer {
     private static boolean firstSpawns = true;
     /** "That will be enough for now." - the Watcher has sent his last mob. */
     private static boolean spawningDone;
+    private static boolean campDone;
     /** Lag-free ticks since the greeting as of the last tick in the camp's world, and when (wall ms). */
     private static long lastElapsed = -1L;
     private static long lastAtMs;
@@ -115,6 +116,11 @@ public final class BloodCampMoveTimer {
     /** True once the Watcher said "That will be enough for now." (no more mobs come). */
     static boolean isSpawningDone() {
         return spawningDone;
+    }
+
+    /** True once the Watcher said "You have proven yourself. You may pass." (the room is cleared). */
+    static boolean isCampDone() {
+        return campDone;
     }
 
     /** Whether the greeting was seen in this level. */
@@ -197,6 +203,7 @@ public final class BloodCampMoveTimer {
         moveAtElapsed = -1L;
         firstSpawns = true;
         spawningDone = false;
+        campDone = false;
         lastElapsed = -1L;
         heldElapsed = -1L;
     }
@@ -236,6 +243,7 @@ public final class BloodCampMoveTimer {
             LOGGER.info("[BloodCamp] Watcher: last mob sent (\"That will be enough for now.\") at tick {}", now);
         } else if (CAMP_DONE.matcher(plain).matches()) {
             spawningDone = true;
+            campDone = true;
             LOGGER.info("[BloodCamp] Watcher: camp cleared (\"You have proven yourself.\") at tick {}", now);
             // The numbers the sim's camp estimates (docs/SIM.md, Blood camp): read these to refine them.
             LOGGER.info("[BloodCamp] camp census: floor {}, {} skull trips ({} first wave), cleared {} game ticks after the"

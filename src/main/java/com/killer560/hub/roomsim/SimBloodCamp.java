@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
@@ -90,6 +91,9 @@ public final class SimBloodCamp {
         Entity mob;
         Entity tag;
         boolean killed;
+        /** Boomer affix: drops a lit TNT where it dies. */
+        boolean boomer;
+        PrimedTnt tnt;
 
         Trip(ArmorStand skull, String skin, String name, int start, int flight, double distance) {
             this.skull = skull;
@@ -120,6 +124,17 @@ public final class SimBloodCamp {
     private static Entity watcher;
     private static Random rng;
     private static final List<Trip> TRIPS = new ArrayList<>();
+    /**
+     * Boomer (killer560's 2026-11-29 camps, killer560s-mod-logs/boomer-1129): a Boomer blood mob drops a lit TNT where
+     * it dies, which goes off 60 ticks later (59-61 seen) and hits a player within about 5 blocks across (hit at 4.90,
+     * missed at 5.38) for 16,200-19,440 whatever the distance, "<name> 'sploded on you for N!". One trip in
+     * {@link #boomerEvery} is a Boomer (0 = none), drawn from its own seed so the rest of the camp is unchanged.
+     */
+    private static int boomerEvery = 4;
+    private static final int BOOM_FUSE = 60;
+    private static final double BOOM_REACH = 5.0;
+    private static final String[] BOOM_DAMAGE = {"16,200", "17,280", "19,440"};
+    private static int booms, boomHits;
     /** The room's chunks, kept loaded while the camp runs: an entity chunk that unloads comes back as new entities with
      *  new ids, so the trips' skulls read removed and the camp stalled (ship3 gate, 1 or 4 of 16 sent). */
     private static int forcedX = Integer.MIN_VALUE, forcedZ;
@@ -146,6 +161,20 @@ public final class SimBloodCamp {
             if (t.killed) killed++;
         }
         return new int[]{tick, sent, landed, killed, TRIPS.size(), done ? 1 : 0};
+    }
+
+    /** Testkit: one trip in {@code every} is a Boomer from the next camp on (1 = all, 0 = none). */
+    public static void setBoomerEvery(int every) {
+        boomerEvery = Math.max(0, every);
+    }
+
+    /** Testkit: {Boomer trips this camp, their TNTs gone off, players they hit}. */
+    public static int[] boomerState() {
+        int n = 0;
+        for (Trip t : TRIPS) {
+            if (t.boomer) n++;
+        }
+        return new int[]{n, booms, boomHits};
     }
 
     /** Testkit: each trip's {fromX, fromY, fromZ, toX, toY, toZ} once it has left its case. */
@@ -229,7 +258,13 @@ public final class SimBloodCamp {
                 t.killed = true;
                 if (t.tag != null) t.tag.discard();
                 if (killLineAt < 0 && tick - lastKillLine >= KILL_LINE_GAP) killLineAt = tick + KILL_LINE_DELAY;
+                if (t.boomer) {
+                    t.tnt = new PrimedTnt(level, t.mob.getX(), t.mob.getY(), t.mob.getZ(), null);
+                    t.tnt.setFuse(BOOM_FUSE);
+                    level.addFreshEntity(t.tnt);
+                }
             }
+            boom(server, level, t);
             allDown &= t.killed;
         }
         if (allDown && passAt < 0) {
@@ -264,6 +299,9 @@ public final class SimBloodCamp {
         java.util.Collections.shuffle(cases, rng);
         List<String> skins = BloodCampFeature.bloodMobSkins();
         List<String> names = BloodMobNames.names().subList(0, BloodMobNames.names().indexOf("Fels"));
+        Random boomRng = new Random(mapCode.hashCode() * 31L + 7);
+        booms = 0;
+        boomHits = 0;
         int total = Math.min(cases.size(), 9 + n);
         for (int i = 0; i < total; i++) {
             double[] at = cases.get(i);
@@ -272,6 +310,7 @@ public final class SimBloodCamp {
             int startAt = first ? FIRST_TRIPS[i] : MOVE_LINE + LATER_START + (i - FIRST_TRIPS.length) * LATER_GAP;
             TRIPS.add(new Trip(SimMobs.spawnBloodSkull(level, at[0], at[1], at[2], skin), skin,
                     names.get(rng.nextInt(names.size())), startAt, first ? FIRST_FLIGHT : LATER_FLIGHT, first ? 16.1 : 11.9));
+            TRIPS.get(TRIPS.size() - 1).boomer = boomerEvery > 0 && boomRng.nextInt(boomerEvery) == 0;
         }
         plan();
         watcher = SimMobs.spawnWatcher(level, center.x, center.y + 4.5, center.z, BloodCampFeature.watcherSkin());
@@ -388,7 +427,7 @@ public final class SimBloodCamp {
         }
         t.skull.discard();
         float yaw = (float) Math.toDegrees(Math.atan2(-(center.x - t.to.x), center.z - t.to.z));
-        Entity[] made = SimMobs.spawnBloodMob(level, t.to.x, t.to.y, t.to.z, t.skin, t.name, yaw);
+        Entity[] made = SimMobs.spawnBloodMob(level, t.to.x, t.to.y, t.to.z, t.skin, (t.boomer ? "Boomer " : "") + t.name, yaw);
         t.mob = made[0];
         t.tag = made[1];
         com.killer560.hub.compat.McEntities.setInvulnerable(t.mob, tick < killable);
@@ -417,6 +456,33 @@ public final class SimBloodCamp {
         return to;
     }
 
+    /**
+     * A Boomer's TNT going off: taken away the tick before vanilla would blow it up (no block or vanilla damage), with
+     * Hypixel's sound and chat line to every player within BOOM_REACH across.
+     */
+    private static void boom(MinecraftServer server, ServerLevel level, Trip t) {
+        if (t.tnt == null || t.tnt.isRemoved()) {
+            t.tnt = null;
+            return;
+        }
+        if (t.tnt.getFuse() > 1) return;
+        Vec3 at = t.tnt.position();
+        t.tnt.discard();
+        t.tnt = null;
+        booms++;
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION_EMITTER, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+        level.playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
+                net.minecraft.sounds.SoundSource.HOSTILE, 1f, 0.698f);
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            double dx = p.getX() - at.x, dz = p.getZ() - at.z;
+            if (dx * dx + dz * dz >= BOOM_REACH * BOOM_REACH || Math.abs(p.getY() - at.y) > 4) continue;
+            boomHits++;
+            p.sendSystemMessage(Component.literal("Boomer " + t.name + " 'sploded on you for "
+                    + BOOM_DAMAGE[boomHits % BOOM_DAMAGE.length] + "!").withStyle(ChatFormatting.RED));
+            LOGGER.info("[Sim] Boomer {} TNT hit {} at {} blocks", t.name, p.getGameProfile().name(), String.format("%.2f", Math.sqrt(dx * dx + dz * dz)));
+        }
+    }
+
     private static void say(MinecraftServer server, String line) {
         SimCoop.broadcast(server, Component.literal("[BOSS] The Watcher").withStyle(ChatFormatting.RED)
                 .append(Component.literal(": " + line).withStyle(ChatFormatting.WHITE)));
@@ -441,6 +507,7 @@ public final class SimBloodCamp {
             if (!t.skull.isRemoved()) t.skull.discard();
             if (t.mob != null && !t.mob.isRemoved()) t.mob.discard();
             if (t.tag != null && !t.tag.isRemoved()) t.tag.discard();
+            if (t.tnt != null && !t.tnt.isRemoved()) t.tnt.discard();
         }
         if (watcher != null && !watcher.isRemoved()) watcher.discard();
         TRIPS.clear();

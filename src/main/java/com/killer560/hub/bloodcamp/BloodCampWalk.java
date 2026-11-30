@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -26,6 +27,9 @@ import java.util.concurrent.ThreadLocalRandom;
  * {@link #YIELD_TICKS} after his last press. Never leaves the Blood room (a margin inside its walls) and never steps to a
  * cell with no floor, a fluid, fire, cactus, magma or a berry bush. A server correction is reported by ServerCorrections
  * as ever and changes nothing here (the next tick plans again from where he stands). Off: nothing touches his keys.
+ * <p>
+ * Two switches of its own, both off by default (bloodcamp-move-1129-b): Wall Corner ({@link #toCorner}) and Go To Portal
+ * When Done ({@link #toPortal}); the spots come from the room's blocks ({@link BloodCampSpots}), the keys are the same.
  */
 public final class BloodCampWalk {
 
@@ -35,7 +39,36 @@ public final class BloodCampWalk {
     private static final double TOO_CLOSE = 3.0;
     private static final double CLEAR_OF = 4.0;
     private static final double ROOM_HALF = 13.0;
-    private static final double TNT_RANGE = 6.0;
+    /** A Boomer's TNT hits within 5 blocks (11-29: hit at 4.90, missed at 5.38); a TNT this close is walked away from. */
+    static final double TNT_SAFE = 6.5;
+    /** TNTs this far out (horizontally) are kept in mind: no step goes back toward one. */
+    private static final double TNT_WATCH = 10.0;
+    /** {@code plan} bits of {@link #tick}: Wall Corner is on; the kill timer has not opened; the camp is done and Go To Portal When Done is on. */
+    static final int CORNER = 1;
+    static final int BEFORE_KILL = 2;
+    static final int PORTAL = 4;
+    /** Blocks walked in a tick, a little under a plain walk's 0.216: every walk time below is on the safe side. */
+    private static final double PACE = 0.2;
+    /** Ticks kept in hand when leaving the corner for a kill. */
+    private static final double OUT_MARGIN = 15.0;
+    /** A later mob is due 38.8 ticks after it leaves the wall: after the kill timer the corner is used only when that is enough to walk out. */
+    private static final double LATER_MOB_TICKS = 38.0;
+    /** {@link #state}: in the ring (as without the two switches), walking to the corner, in it, out for a kill, walking to the portal, waiting by it, walking in, inside. */
+    public static final int RING = 0;
+    public static final int TO_CORNER = 1;
+    public static final int IN_CORNER = 2;
+    public static final int OUT_FOR_KILL = 3;
+    public static final int TO_PORTAL = 4;
+    public static final int AT_PORTAL = 5;
+    public static final int INTO_PORTAL = 6;
+    public static final int IN_PORTAL = 7;
+    private static final double[] STEER = new double[3];
+    private static int state;
+    private static boolean out;
+    private static int blocked;
+    private static long alignUntil;
+    private static int cornerTicks;
+    private static int scoreForTest = -1;
 
     /** Up, down, left, right, jump. */
     private static final boolean[] MINE = new boolean[5];
@@ -83,6 +116,45 @@ public final class BloodCampWalk {
         keyTicks = 0;
         tntFlees = 0;
         taps = 0;
+        cornerTicks = 0;
+    }
+
+    /** What the walk is doing ({@link #RING} ... {@link #IN_PORTAL}). */
+    public static int state() {
+        return state;
+    }
+
+    /** Ticks stood in the wall corner. */
+    public static int cornerTicks() {
+        return cornerTicks;
+    }
+
+    /** Testkit: the score Go To Portal When Done reads; below 0 = the Score Calculator's. */
+    public static void setScoreForTest(int score) {
+        scoreForTest = score;
+    }
+
+    /** Testkit: {x, z} of the corner picked, or null. */
+    public static double[] cornerForTest() {
+        return state == TO_CORNER || state == IN_CORNER || state == OUT_FOR_KILL ? new double[]{BloodCampSpots.cornerX(), BloodCampSpots.cornerZ()} : null;
+    }
+
+    /** World change, and the testkit after it rebuilds the room: every spot is looked for again. */
+    public static void reset() {
+        BloodCampSpots.reset();
+        state = RING;
+        out = false;
+        going = 0;
+        tapLeft = 0;
+        lastPos = null;
+    }
+
+    private static boolean score300() {
+        if (scoreForTest >= 0) {
+            return scoreForTest >= 300;
+        }
+        com.killer560.hub.scorecalc.ScoreCalculator.Result r = com.killer560.hub.scorecalc.ScoreCalculatorFeature.currentResult();
+        return r != null && r.total() >= 300;
     }
 
     private static KeyMapping[] keys(Minecraft c) {
@@ -114,9 +186,11 @@ public final class BloodCampWalk {
     /**
      * Every client tick (START), before the player's input is read. {@code wanted}: cheat, Aura on, Move Around on, in the
      * Blood room. {@code centre}: the middle of the live landing spots (null = none known: stand still).
-     * {@code room}: the room's middle {x, z}.
+     * {@code room}: the room's middle {x, z}. {@code plan}: {@link #CORNER}, {@link #BEFORE_KILL}, {@link #PORTAL}.
+     * {@code soonest}: ticks until the first mob may be clicked (huge with none). {@code mid}: the middle of every landing
+     * spot seen this camp, or null.
      */
-    static void tick(Minecraft client, boolean wanted, Vec3 centre, double[] room) {
+    static void tick(Minecraft client, boolean wanted, Vec3 centre, double[] room, int plan, double soonest, Vec3 mid) {
         ticks++;
         LocalPlayer p = client.player;
         boolean holding = false;
@@ -145,24 +219,42 @@ public final class BloodCampWalk {
         }
         Vec3 pos = p.position();
         if (lastPos != null && holding) {
-            travelled += Math.hypot(pos.x - lastPos.x, pos.z - lastPos.z);
+            double moved = Math.hypot(pos.x - lastPos.x, pos.z - lastPos.z);
+            travelled += moved;
+            // Keys down and no ground made twice running: his box is caught on a wall's edge. The next steps line him
+            // up with the cell ahead first (BloodCampSpots.steer).
+            blocked = moved < 0.03 ? blocked + 1 : 0;
+            if (blocked >= 2) {
+                alignUntil = ticks + 10;
+            }
         }
         lastPos = pos;
 
         double dx = 0;
         double dz = 0;
-        boolean flee = false;
-        if (ticks % 2 == 0 || tapLeft == 0 && going == 0) {
-            PrimedTnt tnt = nearestTnt(client, p);
-            if (tnt != null) {
-                dx = pos.x - tnt.getX();
-                dz = pos.z - tnt.getZ();
-                flee = true;
-            }
+        double reach = 0.9;
+        int edge = (plan & PORTAL) != 0 ? 15 : (plan & CORNER) != 0 ? 14 : 0; // these two walk to the room's walls
+        List<PrimedTnt> tnts = client.level.getEntitiesOfClass(PrimedTnt.class, p.getBoundingBox().inflate(TNT_WATCH, 16, TNT_WATCH));
+        boolean flee = !tnts.isEmpty() && tntGap(tnts, pos.x, pos.z) < TNT_SAFE && fleeWay(client, p, pos, tnts, room, edge);
+        if (flee) {
+            dx = STEER[0];
+            dz = STEER[1];
+        }
+        if (edge == 0) {
+            state = RING;
+            out = false;
         }
         if (flee) {
             tapLeft = 0;
-            tntFlees++;
+        } else if ((plan & PORTAL) != 0 ? toPortal(client, p, pos, room) : (plan & CORNER) != 0 && toCorner(client, p, pos, centre, room, plan, soonest, mid)) {
+            going = 0;
+            tapLeft = 0;
+            dx = STEER[0];
+            dz = STEER[1];
+            reach = Math.min(reach, STEER[2]);
+        } else if ((plan & PORTAL) != 0) {
+            going = 0; // the portal is not there yet: stand
+            tapLeft = 0;
         } else if (centre != null) {
             double ox = centre.x - pos.x;
             double oz = centre.z - pos.z;
@@ -178,6 +270,11 @@ public final class BloodCampWalk {
                 dx = going * ox;
                 dz = going * oz;
                 tapLeft = 0;
+                // out of the corner: round the walls it stood behind, not into them
+                if (going > 0 && edge != 0 && BloodCampSpots.steer(client.level, room, p, centre.x, centre.z, ticks, ticks < alignUntil, STEER)) {
+                    dx = STEER[0];
+                    dz = STEER[1];
+                }
             } else if (tapLeft > 0) {
                 dx = tapX;
                 dz = tapZ;
@@ -213,8 +310,9 @@ public final class BloodCampWalk {
             for (double t : turns) {
                 double ex = dx * Math.cos(t) - dz * Math.sin(t);
                 double ez = dx * Math.sin(t) + dz * Math.cos(t);
-                int kind = stepKind(client.level, p, pos.x + ex * 0.9, pos.z + ez * 0.9, room);
-                if (kind == 0) {
+                int kind = stepKind(client.level, p, pos.x + ex * reach, pos.z + ez * reach, room, edge);
+                // never a step back toward a live TNT: the ring, a tap or the corner waits until it has gone off
+                if (kind == 0 || !flee && !tnts.isEmpty() && tntGap(tnts, pos.x + ex * 0.9, pos.z + ez * 0.9) < Math.min(TNT_SAFE, tntGap(tnts, pos.x, pos.z) + 0.05)) {
                     continue;
                 }
                 double yaw = Math.toRadians(p.getYRot());
@@ -241,22 +339,138 @@ public final class BloodCampWalk {
         }
     }
 
-    private static PrimedTnt nearestTnt(Minecraft client, LocalPlayer p) {
-        PrimedTnt best = null;
-        double bd = TNT_RANGE * TNT_RANGE;
-        for (PrimedTnt t : client.level.getEntitiesOfClass(PrimedTnt.class, p.getBoundingBox().inflate(TNT_RANGE))) {
-            double d = t.distanceToSqr(p);
-            if (d < bd) {
-                bd = d;
-                best = t;
+    /**
+     * Wall Corner (killer560, 2026-11-29: "During the part before the kill timer it doesnt need to exactly follow them. it
+     * should hide in teh wall corner and run out if it is in there"). True while this tick belongs to the corner:
+     * {@link #STEER} holds the way to it (zero once he stands in it). False once a mob may be clicked within the walk out
+     * plus {@link #OUT_MARGIN} ticks: the ring takes over until nothing is due for a walk there and back. After the kill
+     * timer a mob comes with 38 ticks' notice, so the corner is only gone back to when that covers the walk out.
+     */
+    private static boolean toCorner(Minecraft client, LocalPlayer p, Vec3 pos, Vec3 centre, double[] room, int plan, double soonest, Vec3 mid) {
+        if (!BloodCampSpots.corner(client.level, room, p, mid, ticks)) {
+            state = RING;
+            out = false;
+            return false;
+        }
+        double cx = BloodCampSpots.cornerX();
+        double cz = BloodCampSpots.cornerZ();
+        Vec3 ref = centre != null ? centre : mid;
+        double fromHere = ref == null ? 0 : Math.max(0, Math.hypot(pos.x - ref.x, pos.z - ref.z) - BACK_IN) / PACE;
+        double fromCorner = ref == null ? 0 : Math.max(0, Math.hypot(cx - ref.x, cz - ref.z) - BACK_IN) / PACE;
+        if (!out && soonest <= fromHere + OUT_MARGIN) {
+            out = true;
+        } else if (out && soonest > 2 * (fromCorner + OUT_MARGIN) + 10) {
+            out = false;
+        }
+        if (out || (plan & BEFORE_KILL) == 0 && fromCorner + OUT_MARGIN > LATER_MOB_TICKS) {
+            state = out ? OUT_FOR_KILL : RING;
+            return false;
+        }
+        double d = Math.hypot(cx - pos.x, cz - pos.z);
+        STEER[0] = STEER[1] = STEER[2] = 0;
+        if (d <= (state == IN_CORNER ? 0.6 : 0.3)) {
+            state = IN_CORNER;
+            cornerTicks++;
+            return true;
+        }
+        state = TO_CORNER;
+        if (!BloodCampSpots.steer(client.level, room, p, cx, cz, ticks, ticks < alignUntil, STEER)) {
+            STEER[0] = cx - pos.x;
+            STEER[1] = cz - pos.z;
+            STEER[2] = d;
+        }
+        return true;
+    }
+
+    /**
+     * Go To Portal When Done (killer560, 2026-11-29: "have it get close to the portal like 2-3 blocks away once it
+     * finishes and if it is 300 it goes it/stands inside if it isnt there yet"). True once the portal's blocks are found:
+     * under 300 score {@link #STEER} leads to 2-3 blocks from its edge and is zero there; at 300 it leads into the portal
+     * and is zero inside it.
+     */
+    private static boolean toPortal(Minecraft client, LocalPlayer p, Vec3 pos, double[] room) {
+        if (!BloodCampSpots.portal(client.level, room, p, ticks)) {
+            state = RING;
+            return false;
+        }
+        double[] b = BloodCampSpots.portal();
+        double mx = (b[0] + b[2]) / 2;
+        double mz = (b[1] + b[3]) / 2;
+        double d = Math.hypot(Math.max(Math.max(b[0] - pos.x, pos.x - b[2]), 0), Math.max(Math.max(b[1] - pos.z, pos.z - b[3]), 0));
+        STEER[0] = STEER[1] = STEER[2] = 0;
+        boolean walkIn = false;
+        if (score300()) {
+            if (Math.min(Math.min(pos.x - b[0], b[2] - pos.x), Math.min(pos.z - b[1], b[3] - pos.z)) >= 0.15) {
+                state = IN_PORTAL;
+                return true;
             }
+            state = INTO_PORTAL;
+            walkIn = true;
+        } else {
+            boolean at = state == AT_PORTAL;
+            if (d > (at ? 3.0 : 2.6)) {
+                state = TO_PORTAL;
+                walkIn = true;
+            } else if (d < (at ? 1.9 : 2.2)) {
+                state = TO_PORTAL; // too close without the score: a step back out
+                double away = Math.hypot(pos.x - mx, pos.z - mz);
+                STEER[0] = away < 1e-3 ? 1 : pos.x - mx;
+                STEER[1] = away < 1e-3 ? 0 : pos.z - mz;
+                STEER[2] = 0.9;
+            } else {
+                state = AT_PORTAL;
+            }
+        }
+        if (walkIn && !BloodCampSpots.steer(client.level, room, p, mx, mz, ticks, ticks < alignUntil, STEER)) {
+            STEER[0] = mx - pos.x;
+            STEER[1] = mz - pos.z;
+            STEER[2] = Math.hypot(STEER[0], STEER[1]);
+        }
+        return true;
+    }
+
+    /** The horizontal distance from (x, z) to the nearest of {@code tnts}: a Boomer's TNT falls to the floor before it goes off. */
+    static double tntGap(List<PrimedTnt> tnts, double x, double z) {
+        double best = Double.MAX_VALUE;
+        for (PrimedTnt t : tnts) {
+            best = Math.min(best, Math.hypot(x - t.getX(), z - t.getZ()));
         }
         return best;
     }
 
+    /**
+     * The way out of every live TNT's blast (bloodcamp-boomer-1129): of 16 headings, the walkable one whose step ends
+     * farthest from the nearest TNT, into {@link #STEER}. Every TNT counts at once, so fleeing one never walks into
+     * another, and a heading past a TNT's side is taken when the way straight back is a wall (on 11-29 the way straight
+     * away from the Skull's TNT was the room's corner: the old flee swayed there for 50 ticks, 2.3 blocks from it).
+     * False when no step gains anything: he stands.
+     */
+    private static boolean fleeWay(Minecraft client, LocalPlayer p, Vec3 pos, List<PrimedTnt> tnts, double[] room, int edge) {
+        double now = tntGap(tnts, pos.x, pos.z);
+        double best = now + 0.05;
+        boolean found = false;
+        for (int i = 0; i < 16; i++) {
+            double a = i * Math.PI / 8;
+            double ex = Math.cos(a);
+            double ez = Math.sin(a);
+            double gap = tntGap(tnts, pos.x + ex * 0.9, pos.z + ez * 0.9);
+            if (gap > best && stepKind(client.level, p, pos.x + ex * 0.9, pos.z + ez * 0.9, room, edge) != 0) {
+                best = gap;
+                STEER[0] = ex;
+                STEER[1] = ez;
+                found = true;
+            }
+        }
+        if (found) {
+            tntFlees++;
+        }
+        return found;
+    }
+
     /** 0 = do not step there; 1 = fine; 2 = fine but a block up: jump. */
-    private static int stepKind(Level level, LocalPlayer p, double x, double z, double[] room) {
-        if (room != null && (Math.abs(x - room[0]) > ROOM_HALF || Math.abs(z - room[1]) > ROOM_HALF)) {
+    private static int stepKind(Level level, LocalPlayer p, double x, double z, double[] room, int edge) {
+        if (room != null && (edge == 0 ? Math.abs(x - room[0]) > ROOM_HALF || Math.abs(z - room[1]) > ROOM_HALF
+                : Math.abs(Math.floor(x) - Math.round(room[0])) > edge || Math.abs(Math.floor(z) - Math.round(room[1])) > edge)) {
             return 0;
         }
         BlockPos feet = BlockPos.containing(x, p.getY() + 0.01, z);

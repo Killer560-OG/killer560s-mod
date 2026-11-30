@@ -21,7 +21,7 @@ import org.slf4j.Logger;
  * moment Hypixel opens the way on. The sim's Blood room has no Watcher yet (another branch is adding the blood mobs), so
  * until a Watcher line has been seen on this floor, five seconds standing in the Blood room stands in for it.
  */
-final class BossPortal {
+public final class BossPortal {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-bosssim");
     private static final String WATCHER = "[BOSS] The Watcher: ";

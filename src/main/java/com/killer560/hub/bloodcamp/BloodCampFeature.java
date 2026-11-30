@@ -697,6 +697,8 @@ public final class BloodCampFeature {
             BloodCampMoveTimer.worldChanged();
             AIM.reset(null);
             BloodCampGaze.reset();
+            BloodCampWalk.reset();
+            walkRoomKnown = false;
             midX = midY = midZ = 0;
             midN = 0;
             middle = null;
@@ -854,8 +856,13 @@ public final class BloodCampFeature {
                     continue;
                 }
                 boolean seen = visible(client, mob.getBoundingBox());
-                if (seen && current) {
+                // Kept through a short loss of sight (bloodcamp-boomer-1129: his 11-29 camp flipped between two live mobs
+                // 4 times before the kill timer while he walked past them); the click still needs a clear line.
+                if (current && (seen || now - floorSeenAt <= FLOOR_KEEP_TICKS)) {
                     keepFloor = mob;
+                }
+                if (current && seen) {
+                    floorSeenAt = now;
                 }
                 if (score < best && seen) {
                     best = score;
@@ -873,6 +880,13 @@ public final class BloodCampFeature {
             if ((auraTrip != null || auraFloor != null) && lastAuraKeyLogged == null) {
                 auraPickedAtRemaining = auraTrip != null ? remainingTicks(auraTrip.getValue(), now) - clickBelowAura : -killIn;
             }
+        }
+        // Kill Silverfish (killer560, 2026-11-29: "kill the silver fish for the aura mode so long as it doesnt slow down what
+        // it is doing"): only on a tick with no live trip and no blood mob picked, so a blood mob's pre-aim and kill come first.
+        boolean silverfish = false;
+        if (auraTrip == null && auraFloor == null && cfg.isAuraEnabled() && cfg.isAuraSilverfish() && inRoom && !anyLiveTrip(now)) {
+            auraFloor = silverfish(client);
+            silverfish = auraFloor != null;
         }
         Vec3 auraPoint = auraFloor != null ? aimPoint(auraFloor, auraFloor.getId())
                 : auraTrip == null ? null : aimPoint(client, auraTrip.getValue());
@@ -911,7 +925,7 @@ public final class BloodCampFeature {
         // Where the eyes are (bloodcamp-move-1129): a target that cannot be clicked yet is followed loosely, and with no
         // target they rest, go back to the middle of the landing spots, follow the Watcher or look around (BloodCampGaze).
         double slowness = BloodCampConfig.lookSlowness(cfg.getAuraLookSpeed());
-        double ticksToClick = auraFloor != null ? killIn
+        double ticksToClick = silverfish ? 0.0 : auraFloor != null ? killIn
                 : auraTrip == null ? 0.0 : Math.max(killIn, remainingTicks(auraTrip.getValue(), now) - clickBelowAura);
         boolean rotating = cfg.isAuraEnabled() && cfg.isAuraRotate();
         lastTicksToClick = ticksToClick;
@@ -924,6 +938,9 @@ public final class BloodCampFeature {
                     w == null || !inRoom ? null : w.getEyePosition(), landingMiddle());
         } else {
             BloodCampGaze.reset();
+        }
+        if (auraKey != null && !silverfish) {
+            holdBestWeapon(client, now); // while it turns in, so the kill is not held for the swap
         }
         AIM.setSlowness(slowness);
         AIM.tick(client, rotating ? BloodCampGaze.key : null, rotating ? BloodCampGaze.point : null,
@@ -1077,7 +1094,7 @@ public final class BloodCampFeature {
         // before any block. What is sent is what his own click with that weapon sends (see click()).
         Entity auraMob = null;
         BloodMobState auraHitData = null;
-        if (triggerTarget == null && cfg.isAuraEnabled() && inRoom && attackOpen
+        if (triggerTarget == null && cfg.isAuraEnabled() && inRoom && (attackOpen || silverfish)
                 && !com.killer560.hub.util.ActionGate.containerScreenOpen(client)) {
             Entity mob = null;
             if (auraFloor != null) {
@@ -1267,6 +1284,9 @@ public final class BloodCampFeature {
             LOGGER.debug("[BloodCamp] between-hits click held by ActionGate tick={}", now);
         }
         boolean anyTarget = triggerTarget != null || auraMob != null || triggerFloor != null;
+        if (anyTarget && !silverfish) {
+            holdBestWeapon(client, now);
+        }
         if (!anyTarget && cfg.isTriggerBotEnabled()) {
             // Nothing chosen: if his look is on a blood mob anyway, say why it was not clicked (2026-10-19).
             explainTriggerIdle(client, now, inRoom, cooldownReady, cooldown, attackOpen, clickBelow, neverMiss, pingMs);
@@ -2047,9 +2067,15 @@ public final class BloodCampFeature {
         boolean wanted = com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && c.isAuraEnabled() && c.isMoveAround() && isActive()
                 && client.player != null && client.level != null && watcherEntityId != null && inWatcherTile(client); // only while he stands in the room itself (killer560 11-18)
         Vec3 centre = null;
-        double[] room = null;
+        int plan = 0;
+        double soonest = Double.MAX_VALUE;
         if (wanted) {
             long now = client.level.getGameTime();
+            // Wall Corner: when the first mob may be clicked (its trip's end, never before the kill timer)
+            long killIn = c.isWallCorner() ? BloodCampMoveTimer.ticksUntilKillOpen(effectiveTriggerOffsetTicks(c)) : 0L;
+            if (c.isWallCorner()) {
+                plan = BloodCampWalk.CORNER | (killIn > 0 ? BloodCampWalk.BEFORE_KILL : 0);
+            }
             double sx = 0;
             double sz = 0;
             int n = 0;
@@ -2058,21 +2084,42 @@ public final class BloodCampFeature {
                     sx += e.getValue().endVector.x;
                     sz += e.getValue().endVector.z;
                     n++;
+                    if (plan != 0) {
+                        soonest = Math.min(soonest, Math.max(killIn, remainingTicks(e.getValue(), now)));
+                    }
                 }
             }
             for (Entity mob : floorMobs(client, now)) {
                 sx += mob.getX();
                 sz += mob.getZ();
                 n++;
+                soonest = Math.min(soonest, killIn);
             }
             if (n > 0) {
                 centre = new Vec3(sx / n, client.player.getY(), sz / n);
             }
             Entity w = client.level.getEntity(watcherEntityId);
-            room = new double[]{com.killer560.hub.livemap.LiveMapFeature.START_X + 32.0 * roomTile(w.getX()),
-                    com.killer560.hub.livemap.LiveMapFeature.START_Z + 32.0 * roomTile(w.getZ())};
+            WALK_ROOM[0] = com.killer560.hub.livemap.LiveMapFeature.START_X + 32.0 * roomTile(w.getX());
+            WALK_ROOM[1] = com.killer560.hub.livemap.LiveMapFeature.START_Z + 32.0 * roomTile(w.getZ());
+            walkRoomKnown = true;
         }
-        BloodCampWalk.tick(client, wanted, centre, room);
+        // Go To Portal When Done: from the Watcher's "You may pass" on, in the room the camp was in (the Watcher may be gone by then)
+        if (walkRoomKnown && c.isGoToPortal() && portalScoreWanted() && BloodCampMoveTimer.isCampDone() && isActive() && client.player != null
+                && client.level != null && Math.abs(client.player.getX() - WALK_ROOM[0]) <= 16.0 && Math.abs(client.player.getZ() - WALK_ROOM[1]) <= 16.0) {
+            wanted = true;
+            plan = BloodCampWalk.PORTAL;
+        }
+        BloodCampWalk.tick(client, wanted, centre, wanted ? WALK_ROOM : null, plan, soonest, landingMiddle());
+    }
+
+    /** The middle {x, z} of the room Move Around last walked in; kept so the walk to the portal does not need the Watcher. */
+    private static final double[] WALK_ROOM = new double[2];
+    private static boolean walkRoomKnown;
+
+    /** Go To Portal When Done can act (cheat, Blood Camp, Aura, Move Around and the switch on): the Score Calculator keeps its estimate for it. */
+    public static boolean portalScoreWanted() {
+        BloodCampConfig c = BloodCampConfig.getInstance();
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && c.isGoToPortal() && c.isMoveAround() && c.isAuraEnabled() && c.isEnabled();
     }
 
     /** A trip the Aura and the Trigger Bot still act on: it has a path, its stand is there, and it is not settled. */
@@ -2085,6 +2132,90 @@ public final class BloodCampFeature {
      * Mobs already standing in the Blood Room (the Watcher's room tile) that no live trip accounts for, the Watcher
      * himself excluded. A mob hit by a trip's click but still alive is one of these, so it is finished off.
      */
+    /**
+     * Best Weapon: swaps to {@link BloodWeapon#bestSlot} when it is not held, never in a tick that already sent a use, click
+     * or attack (HotbarSelect.swapWouldFlag, GrimAC PacketOrderE) and never with a screen open; the click that follows in
+     * the same tick goes with the new weapon.
+     */
+    private static void holdBestWeapon(Minecraft client, long now) {
+        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || !BloodCampConfig.getInstance().isBestWeapon()
+                || client.player == null || com.killer560.hub.util.ActionGate.containerScreenOpen(client)) {
+            return;
+        }
+        int held = client.player.getInventory().getSelectedSlot();
+        // His own hotbar change wins for 2 s (testkit 1129-same-bloodbest-swap: it swapped back 203 times while he swapped).
+        if (weaponYieldUntil - now > 40) {
+            weaponYieldUntil = 0; // a new world restarted the game time
+        }
+        if (weaponLastHeld >= 0 && held != weaponLastHeld) {
+            weaponYieldUntil = now + 40;
+        }
+        weaponLastHeld = held;
+        int best = BloodWeapon.bestSlot(client.player);
+        if (now < weaponYieldUntil || best < 0 || best == held || com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
+            return;
+        }
+        com.killer560.hub.util.HotbarSelect.select(client, client.player, best);
+        weaponLastHeld = best;
+        weaponSwaps++;
+        LOGGER.info("[BloodCamp] Best Weapon: slot {} -> {} ({}) tick={}", held, best,
+                client.player.getInventory().getItem(best).getHoverName().getString(), now);
+    }
+
+    private static long floorSeenAt;
+    private static final int FLOOR_KEEP_TICKS = 10;
+
+    private static int weaponSwaps;
+    private static int weaponLastHeld = -1;
+    private static long weaponYieldUntil;
+
+    public static int weaponSwaps() {
+        return weaponSwaps;
+    }
+
+    /** Testkit: Best Weapon's score of every hotbar slot. */
+    public static double[] weaponScores() {
+        Minecraft client = Minecraft.getInstance();
+        return client.player == null ? new double[0] : BloodWeapon.scores(client.player);
+    }
+
+    private static boolean anyLiveTrip(long now) {
+        for (Map.Entry<ArmorStand, BloodMobState> e : bloodMobs.entrySet()) {
+            if (liveTrip(e.getKey(), e.getValue(), now)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int silverfishTargets;
+
+    public static int silverfishTargets() {
+        return silverfishTargets;
+    }
+
+    /** Kill Silverfish: the nearest live silverfish in the Blood room within 12 blocks that he can see, or null. */
+    private static Entity silverfish(Minecraft client) {
+        Entity watcher = watcherEntityId == null ? null : client.level.getEntity(watcherEntityId);
+        if (watcher == null) {
+            return null;
+        }
+        Entity best = null;
+        double bd = 144;
+        for (net.minecraft.world.entity.monster.Silverfish f : client.level.getEntitiesOfClass(net.minecraft.world.entity.monster.Silverfish.class,
+                client.player.getBoundingBox().inflate(12))) {
+            double d = f.distanceToSqr(client.player);
+            if (d < bd && f.isAlive() && inRoomTile(client, f.position()) && visible(client, f.getBoundingBox())) {
+                bd = d;
+                best = f;
+            }
+        }
+        if (best != null) {
+            silverfishTargets++;
+        }
+        return best;
+    }
+
     private static List<Entity> floorMobs(Minecraft client, long now) {
         List<Entity> out = new ArrayList<>();
         Entity watcher = watcherEntityId == null ? null : client.level.getEntity(watcherEntityId);

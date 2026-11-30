@@ -202,7 +202,7 @@ public final class ScoreCalculatorFeature {
     public static boolean estimateWanted() {
         ScoreCalculatorConfig cfg = ScoreCalculatorConfig.getInstance();
         return cfg.isEnabled() || cfg.isTitle270() || cfg.isTitle300() || cfg.isParty270() || cfg.isParty300()
-                || mapExtraInfoWanted() || ScoreWarnings.wanted();
+                || mapExtraInfoWanted() || ScoreWarnings.wanted() || com.killer560.hub.bloodcamp.BloodCampFeature.portalScoreWanted();
     }
 
     /** Either map's Extra Info is on: the Dungeon Map HUD's (Map Extras) or the Interactive Map legend's. */
