@@ -172,6 +172,9 @@ public final class ActionGate {
          *  clicks inside a GUI yet - every one of them is a world interact through {@code PUZZLE_WORLD}. Kept
          *  because the slot is reserved, not because anything is covered by it. */
         PUZZLE_SCREEN(Kind.SCREEN),
+        /** Auto Clear's melee on a Shadow Assassin whose leap refuses its casts, and on a mob hitting him while an
+         *  auto puzzle waits (autoclear/DefendMelee): below the puzzles, so a puzzle's click always has the tick. */
+        DEFEND(Kind.WORLD),
         /** Goldor / Storm arrow-align triggerbot. */
         ARROW_ALIGN(Kind.WORLD),
         /** Blood camp triggerbot. */

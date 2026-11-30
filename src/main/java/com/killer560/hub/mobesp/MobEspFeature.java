@@ -73,6 +73,11 @@ public final class MobEspFeature {
     private static final Set<String> MINIBOSS_NAMES = Set.of(
             "Shadow Assassin", "Lost Adventurer", "Frozen Adventurer", "Diamond Guy", "King Midas");
 
+    /** A player-model dungeon miniboss's name (Shadow Assassin, Lost Adventurer...). */
+    public static boolean isMinibossName(String name) {
+        return MINIBOSS_NAMES.contains(name);
+    }
+
     /** Everything a box target needs; glow targets only need the color. */
     record Box(int argb, boolean filled, boolean throughWalls) {
     }

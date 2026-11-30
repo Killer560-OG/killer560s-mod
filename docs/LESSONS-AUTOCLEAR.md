@@ -1045,3 +1045,15 @@ click to click), the server keeps the board and moves while you are away (his 10
 his turn), and nothing times your move, so Tic Tac Toe Gaps spends those windows on a near room (~54-86 ticks a visit).
 Water Board's lever waits are long but a late flip fails the puzzle; Ice Path stands are shorter than a round trip;
 the Quiz already has its gaps. The sim's reply was 30 ticks, an estimate; it is 62 now.
+## Melee when right clicks are refused or a puzzle waits (ac-defend-1129, his 11-29 F7 runs)
+- A Shadow Assassin's leap moves the CLIENT's world border off him, and vanilla `useItemOn` then returns FAIL for every
+  block outside it, so Auto Clear's Hyperion casts did nothing for ~2 s (11-29 Flags 17:13:05, 51 ticks; Pit 17:00:56,
+  Flags 17:01:15, Hallway 17:08:11: "[AwaitEvents] block click ... refused client-side (FAIL)"). `autoclear/DefendMelee`
+  melees the Shadow Assassin in reach while `ShadowAssassinLeap.refuses` holds; Auto Clear skips its step (outside a
+  travel, hop or walk) and carries on once the border lifts. Testkit 1129-sim-ac-saleap-melee.
+- The puzzle-wait fight ticks on START after AutoPuzzlesFeature (registered after it), so a puzzle's gate claim comes
+  first; it turns and hits in ONE tick (GrimAC judges an attack by that tick's movement packet look) and Auto Clear's
+  START tick, which runs before the puzzles', puts the body back first, so the puzzle's look is what it would have been.
+  It never runs while Tic Tac Toe's best move or the Quiz answer is known, a TurnFirst turn is out, anything moves him or
+  his own click, use or hotbar key goes this tick (PacketOrderJ / E). Hits on him are not in chat and nothing records
+  damage, so no real case was measured. Testkit 1129-sim-ttt-defend (gaps and hit ticks), 1129-grim-acdefend (same tick).

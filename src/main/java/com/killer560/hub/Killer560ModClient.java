@@ -437,6 +437,8 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.puzzlesolvers.IceFillSolverFeature.register();
         com.killer560.hub.puzzlesolvers.WeirdosSolverFeature.register();
         com.killer560.hub.autopuzzles.AutoPuzzlesFeature.register();
+        // After the auto puzzles' START tick on purpose: a puzzle acting in a tick has it before Auto Clear's melee.
+        com.killer560.hub.autoclear.DefendMelee.register();
         com.killer560.hub.storagesearch.StorageSearchFeature.register();
         com.killer560.hub.routes.WaypointRoutesFeature.register();
         com.killer560.hub.dungeonextras.DungeonExtrasFeature.register();

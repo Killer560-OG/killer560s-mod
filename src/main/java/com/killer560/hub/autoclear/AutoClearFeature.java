@@ -788,6 +788,8 @@ public final class AutoClearFeature {
         if (player == null) {
             return;
         }
+        // Before the auto puzzles' tick: the body turned for last tick's melee goes back (DefendMelee).
+        DefendMelee.handBack(client);
         // Every tick, running or not (Auto Secret reads it too): the rooms he has stood in, for the key-room rule.
         KeyRooms.observe(client);
         exitProbeTick();
@@ -843,6 +845,17 @@ public final class AutoClearFeature {
             action = "waiting (" + com.killer560.hub.autopuzzles.AutoPuzzleActivity.what() + " is working)";
             positionPacketsSeen = positionPackets;
             RoomClock.tick("waiting", false);
+            return;
+        }
+        if (phase != Phase.TRAVEL && phase != Phase.HOP && phase != Phase.WALK && DefendMelee.leapTarget(client) != null) {
+            // A Shadow Assassin's leap refuses every right click on a block: DefendMelee hits it (later this tick) until
+            // it dies or the border lifts, and the plan carries on from there.
+            releaseUse(client);
+            BODY.giveBack(player);
+            bodyWanted = false;
+            action = "meleeing the Shadow Assassin (its leap refuses right clicks)";
+            positionPacketsSeen = positionPackets;
+            RoomClock.tick("melee", false);
             return;
         }
         checkPositionPackets(client, player);
