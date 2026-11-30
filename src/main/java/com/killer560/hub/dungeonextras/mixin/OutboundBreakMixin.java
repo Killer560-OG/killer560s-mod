@@ -37,6 +37,13 @@ public abstract class OutboundBreakMixin {
     @Inject(method = "send", at = @At("HEAD"), require = 0)
     private void killer560smod$tapOutbound(Packet<?> packet, CallbackInfo ci) {
         try {
+            if (packet instanceof ServerboundPlayerActionPacket a
+                    && a.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK) {
+                var level = net.minecraft.client.Minecraft.getInstance().level;
+                if (level != null) {
+                    com.killer560.hub.dungeonbreaker.BreakerCharges.onDigSent(a.getPos(), level.getBlockState(a.getPos()));
+                }
+            }
             if (!ForeignBreakerProbe.active()) {
                 return;
             }

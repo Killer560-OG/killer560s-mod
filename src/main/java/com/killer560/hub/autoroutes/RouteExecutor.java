@@ -7,8 +7,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.util.Mth;
@@ -17,7 +15,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -35,8 +32,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.util.HeldKeys;
 import com.killer560.hub.util.ModChat;
@@ -118,7 +113,6 @@ public final class RouteExecutor {
     private static final double BREAKER_RANGE_SQ = com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH * com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH;
     private static final String[] BOOM_IDS = {"INFINITE_SUPERBOOM_TNT", "SUPERBOOM_TNT"};
     private static final String BREAKER_ID = ItemIdentity.BREAKER_ID;
-    private static final Pattern CHARGES = Pattern.compile("Charges: (\\d+)/(\\d+)");
 
     /** PREP runs on the tick a node fires and asks for everything at once (hotbar slot, sneak, aim); AIM waits only
      *  for what has a real wait (the server having the sneak, a legit-mode camera turn); DO / CONFIRM as named. */
@@ -7659,29 +7653,11 @@ public final class RouteExecutor {
         return hit instanceof BlockHitResult b && hit.getType() == HitResult.Type.BLOCK ? b : null;
     }
 
-    /**
-     * {@code dungeonbreaker/DungeonBreakerFeature.getBreakerCharges}: the count is only in the item's lore.
-     *
-     * @return {charges, maximum} from its "Charges: N/M" line, or null when the stack is not a breaker or has no such line
-     */
+    /** {charges, maximum} of the tracked count ({@code dungeonbreaker/BreakerCharges}), or null when the stack is not a
+     *  breaker or its lore has no "Charges: N/M" line. */
     private static int[] breakerCharges(ItemStack stack) {
-        if (stack == null || stack.isEmpty() || !BREAKER_ID.equalsIgnoreCase(ItemIdentity.skyblockId(stack))) {
-            return null;
-        }
-        ItemLore lore = stack.get(DataComponents.LORE);
-        if (lore == null) {
-            return null;
-        }
-        for (Component line : lore.lines()) {
-            Matcher m = CHARGES.matcher(line.getString());
-            if (m.find()) {
-                try {
-                    return new int[]{Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2))};
-                } catch (NumberFormatException e) {
-                    return null;
-                }
-            }
-        }
-        return null;
+        int c = com.killer560.hub.dungeonbreaker.BreakerCharges.charges(stack);
+        return com.killer560.hub.dungeonbreaker.BreakerCharges.hasCharges(stack)
+                ? new int[]{c, com.killer560.hub.dungeonbreaker.BreakerCharges.max()} : null;
     }
 }

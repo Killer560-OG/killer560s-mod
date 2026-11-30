@@ -9,13 +9,8 @@ import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.ItemLore;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Breaker Charges HUD (from the 2026-10-18 review): the Dungeon Breaker's "Charges: N/M" lore line as a movable HUD
@@ -24,7 +19,6 @@ import java.util.regex.Pattern;
  */
 public final class BreakerChargesHud {
 
-    private static final Pattern CHARGES = Pattern.compile("Charges: (\\d{1,4})/(\\d{1,4})");
     private static String lastDrawn = null;
 
     private BreakerChargesHud() {
@@ -40,17 +34,9 @@ public final class BreakerChargesHud {
             if (stack.isEmpty() || !ItemIdentity.isDungeonBreaker(stack)) {
                 continue;
             }
-            ItemLore lore = stack.get(DataComponents.LORE);
-            if (lore == null) {
-                return null;
-            }
-            for (Component line : lore.lines()) {
-                Matcher m = CHARGES.matcher(line.getString());
-                if (m.find()) {
-                    return new int[]{Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2))};
-                }
-            }
-            return null;
+            int c = com.killer560.hub.dungeonbreaker.BreakerCharges.charges(stack);
+            return com.killer560.hub.dungeonbreaker.BreakerCharges.hasCharges(stack)
+                    ? new int[]{c, com.killer560.hub.dungeonbreaker.BreakerCharges.max()} : null;
         }
         return null;
     }

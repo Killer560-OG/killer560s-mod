@@ -19,6 +19,11 @@ public abstract class DungeonBreakerMixin {
     private void killer560smod$breakerGuard(BlockPos pos, Direction direction, CallbackInfoReturnable<Boolean> cir) {
         if (DungeonBreakerFeature.shouldBlockStart(pos)) {
             cir.setReturnValue(false);
+            return;
+        }
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        if (level != null) {
+            com.killer560.hub.dungeonbreaker.BreakerCharges.noteDig(pos, level.getBlockState(pos));
         }
     }
 }

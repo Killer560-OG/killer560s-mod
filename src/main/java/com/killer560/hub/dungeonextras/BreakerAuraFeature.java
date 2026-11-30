@@ -11,13 +11,8 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -33,8 +28,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import com.killer560.hub.compat.McCompat;
 
 /**
@@ -54,8 +47,6 @@ import com.killer560.hub.compat.McCompat;
 public final class BreakerAuraFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-dungeonextras");
-    private static final String DUNGEON_BREAKER_SKYBLOCK_ID = "DUNGEONBREAKER";
-    private static final Pattern CHARGES_PATTERN = Pattern.compile("Charges: (\\d+)/(\\d+)");
     /**
      * How long a block that was just attempted is left alone. FOUR ticks, not thirty.
      * <p>
@@ -67,7 +58,7 @@ public final class BreakerAuraFeature {
      */
     private static final long RETRY_MS = 200L;
 
-    private static final Set<Block> BLACKLIST = Set.of(
+    public static final Set<Block> BLACKLIST = Set.of(
             Blocks.BARRIER, Blocks.BEDROCK, Blocks.COMMAND_BLOCK, Blocks.CHAIN_COMMAND_BLOCK,
             Blocks.REPEATING_COMMAND_BLOCK, Blocks.SKELETON_SKULL, Blocks.SKELETON_WALL_SKULL,
             Blocks.WITHER_SKELETON_SKULL, Blocks.WITHER_SKELETON_WALL_SKULL, Blocks.TNT,
@@ -103,7 +94,6 @@ public final class BreakerAuraFeature {
      */
     private static final double PRE_SWAP_REACH_MARGIN = 1.5;
     private static int lastLoreCharges = -1;
-    private static int spentSinceLore = 0;
     private static String lastSkipReason = null;
     private static boolean wasActive = false;
     private static ClientLevel editLevel;
@@ -248,7 +238,6 @@ public final class BreakerAuraFeature {
         RECENT.clear();
         RECENT_SEQ.clear();
         lastSkipReason = null;
-        spentSinceLore = 0;
         lastLoreCharges = -1;
         swappedFromSlot = -1;
         swapArmedTicks = 0;
@@ -776,19 +765,18 @@ public final class BreakerAuraFeature {
         }
         // Without Auto Swap the breaker has to already be in the main hand, exactly as before.
         ItemStack source = autoSwap && breakerSlot >= 0 ? player.getInventory().getItem(breakerSlot) : player.getMainHandItem();
-        int charges = getBreakerCharges(source);
+        int charges = com.killer560.hub.dungeonbreaker.BreakerCharges.charges(source);
         if (charges != lastLoreCharges) {
-            LOGGER.info("[BreakerAura] charges from lore: {} -> {} (locally spent since last lore: {}) slot={} tick={}",
-                    lastLoreCharges, charges, spentSinceLore, autoSwap && breakerSlot >= 0 ? breakerSlot : selected,
+            LOGGER.info("[BreakerAura] tracked charges: {} -> {} slot={} tick={}",
+                    lastLoreCharges, charges, autoSwap && breakerSlot >= 0 ? breakerSlot : selected,
                     com.killer560.hub.util.SessionRecorderSink.tick());
             lastLoreCharges = charges;
-            spentSinceLore = 0;
         }
-        int available = charges - spentSinceLore;
+        int available = charges;
         if (available <= 0) {
             skip(charges <= 0
                     ? (autoSwap ? "no Dungeon Breaker charges in the hotbar" : "no Dungeon Breaker charges in main hand")
-                    : "local charges spent, waiting for lore update (lore " + charges + ", spent " + spentSinceLore + ")");
+                    : "no charges left");
             return;
         }
 
@@ -1073,7 +1061,6 @@ public final class BreakerAuraFeature {
                         com.killer560.hub.util.SessionRecorderSink.tick());
                 OBSIDIAN.start(client, player, pos, hit.getDirection(), null);
                 RECENT.put(pos, now);
-                spentSinceLore++;
                 sent++;
                 break;
             }
@@ -1120,7 +1107,6 @@ public final class BreakerAuraFeature {
             }
             RECENT.put(pos, now);
             RECENT_SEQ.put(pos.immutable(), lastSentSeq);
-            spentSinceLore++;
             sent++;
         }
         if (sent == 0) {
@@ -1158,8 +1144,8 @@ public final class BreakerAuraFeature {
         boolean moreInRun = multiBreak && inReach.size() > sent;
         cooldownTicks = moreInRun ? 0 : Math.max(0, cfg.getBreakerAuraCooldownTicks() - 1);
         multiBreakRun = moreInRun ? multiBreakRun + sent : 0;
-        LOGGER.info("[BreakerAura] tick done: sent={} of {} target(s) | spentSinceLore={} lore={} | swing | cooldown"
-                        + " now {} tick(s) | multiBreak={} run={} | tick={}", sent, targets.size(), spentSinceLore, charges,
+        LOGGER.info("[BreakerAura] tick done: sent={} of {} target(s) | charges={} | swing | cooldown"
+                        + " now {} tick(s) | multiBreak={} run={} | tick={}", sent, targets.size(), charges,
                 cooldownTicks, multiBreak, moreInRun ? multiBreakRun : "end", com.killer560.hub.util.SessionRecorderSink.tick());
     }
 
@@ -1192,7 +1178,7 @@ public final class BreakerAuraFeature {
     /** First hotbar slot holding a DUNGEONBREAKER with charges left, or -1. Hotbar only - never the inventory. */
     private static int findBreakerHotbarSlot(LocalPlayer player) {
         return java.util.stream.IntStream.range(0, 9)
-                .filter(i -> getBreakerCharges(player.getInventory().getItem(i)) > 0).findFirst().orElse(-1);
+                .filter(i -> com.killer560.hub.dungeonbreaker.BreakerCharges.charges(player.getInventory().getItem(i)) > 0).findFirst().orElse(-1);
     }
 
     /**
@@ -1304,6 +1290,7 @@ public final class BreakerAuraFeature {
             // Never for barrier or bedrock or anything unbreakable: the server never breaks them, so air here is a
             // ghost hole (killer560, 2026-10-06, seen in the sim with Zero Ping on).
             var state = level.getBlockState(pos);
+            com.killer560.hub.dungeonbreaker.BreakerCharges.noteDig(pos, state);
             boolean unbreakable = state.is(Blocks.BARRIER) || state.is(Blocks.BEDROCK)
                     || state.getDestroySpeed(level, pos) < 0f;
             if (zeroPing && !unbreakable) {
@@ -1410,47 +1397,4 @@ public final class BreakerAuraFeature {
         Vec3 end = eye.add(dir.scale(eye.distanceTo(centre) + 1.5));
         return shape.clip(eye, end, pos);
     }
-
-    /** Same logic as the private {@code DungeonBreakerFeature.getBreakerCharges}. */
-    private static int getBreakerCharges(ItemStack stack) {
-        if (stack.isEmpty()) {
-            return 0;
-        }
-        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        if (data == null) {
-            return 0;
-        }
-        CompoundTag tag = com.killer560.hub.util.ItemNbt.view(stack); // read-only, no deep copy (fps-auto-1015)
-        if (!DUNGEON_BREAKER_SKYBLOCK_ID.equals(tag.getStringOr("id", null))) {
-            return 0;
-        }
-        ItemLore lore = stack.get(DataComponents.LORE);
-        if (lore == null) {
-            return 0;
-        }
-        // The lore object is immutable and replaced whole when the server changes it, so the same object means the same
-        // answer: this is read up to twice a tick per breaker, and each read was a regex over every lore line.
-        if (lore == lastLore) {
-            return lastLoreParsed;
-        }
-        int parsed = 0;
-        for (Component line : lore.lines()) {
-            Matcher m = CHARGES_PATTERN.matcher(line.getString());
-            if (m.find()) {
-                try {
-                    parsed = Integer.parseInt(m.group(1));
-                } catch (NumberFormatException ignored) {
-                    parsed = 0;
-                }
-                break;
-            }
-        }
-        lastLore = lore;
-        lastLoreParsed = parsed;
-        return parsed;
-    }
-
-    /** One-entry cache for {@link #getBreakerCharges}, keyed on the lore object's identity. */
-    private static ItemLore lastLore;
-    private static int lastLoreParsed;
 }
