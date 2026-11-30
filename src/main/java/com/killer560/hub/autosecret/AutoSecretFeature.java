@@ -489,6 +489,7 @@ public final class AutoSecretFeature {
             return;
         }
         finishAt300();
+        stopAtSecretNeed();
         Phase entry = phase;
         switch (phase) {
             case DECIDE -> decide(client);
@@ -559,6 +560,38 @@ public final class AutoSecretFeature {
             }
             ClearExecutor.setExternalOwner(false);
         }
+        setPhase(Phase.DECIDE);
+    }
+
+    /** Found secrets and route actions at the last {@link #stopAtSecretNeed} check: it reads the floor only when one moves. */
+    private static long needCheckKey = -1;
+
+    /**
+     * Solo: a secret route stops the tick the S+ needs no more of its secrets (ap-score-overshoot-1129, killer560 11-30:
+     * "why does it keep finishing so far above 300 score?"). The calculator reads under 300 then (blood, a puzzle or a clear
+     * still to come), so {@link #finishAt300} waited while the route took 3-6 spare secrets to its end. A route with a crypt
+     * node left that the bonus still pays for runs on; a trap room's Auto Trap route always does.
+     */
+    private static void stopAtSecretNeed() {
+        if (!pilot || phase != Phase.ROUTE || !RouteExecutor.isRunning()
+                || AutoSecretConfig.getInstance().getRunMode() == AutoSecretConfig.RunMode.PARTY
+                || !Autopilot.currentIsSecretRoute()) {
+            return;
+        }
+        com.killer560.hub.scorecalc.ScoreCalculator.Inputs in = com.killer560.hub.scorecalc.ScoreCalculatorFeature.currentInputs();
+        long key = ((long) (in == null ? -1 : in.secretsFound()) << 32) | RouteExecutor.actionsBegun();
+        if (key == needCheckKey || DungeonLayout.current() == null) {
+            return;
+        }
+        needCheckKey = key;
+        AutopilotScore.State s = Autopilot.scoreState(DungeonLayout.current(), RoomStatus.rooms());
+        if (!AutopilotScore.routeDoneAtNeed(s, false, RouteExecutor.cryptNodesLeft())) {
+            return;
+        }
+        LOGGER.info("[AutoSecret] the S+ needs no more secrets ({} found, score {}) - stopping the route in {}",
+                s.secretsFound(), s.currentTotal(), target);
+        RouteExecutor.stop("Auto Secret: secrets for 300 found");
+        Autopilot.notePaused();
         setPhase(Phase.DECIDE);
     }
 

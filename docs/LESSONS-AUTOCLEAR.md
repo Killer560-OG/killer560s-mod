@@ -1033,6 +1033,12 @@ his hotbar slot back (never behind a use in one server tick), or his next right 
   283 -> 303, up to ~6.6 s). `AutoSecretFeature.finishAt300` checks every tick during ROUTE, AWAIT_ROUTE, AUTO_CLEAR and
   a trip to a room step, stops it (RouteExecutor.stop / AutoClearFeature.cancel / ClearExecutor.cancel) and decides the
   finish the same tick. Testkit 1129-sim-autopilot-300-midstep.
+- That 300 check could not catch the usual overshoot: mid-run the calculator reads under 300 (blood, a puzzle, clears
+  still to come) while the secrets are already enough, so the last secret route ran on and took 3-6 spare secrets (his
+  11-26..29 Solo runs: every 303-306 finish, e.g. Spider 9 taken for 6 useful -> 303). `AutoSecretFeature.stopAtSecretNeed`
+  stops a running secret route the tick `AutopilotScore.routeDoneAtNeed` holds (useful secrets 0, no crypt node left the
+  bonus pays; never a trap route or Party), checked only when the found count or the route's actions move. SECRET_MARGIN
+  stays 1 (under a point on F7). Testkit 1129-logic-autopilot-score-overshoot, 1129-sim-autopilot-secret-need.
 ## Partial room visits lose; Tic Tac Toe's reply is the one puzzle gap worth leaving for (ac-partial-rooms-1129, 2026-11-29)
 
 Splitting a room (kill part, do a side room, come back) was measured on his 11-29 1 AM and 3 PM F7 runs: of 99 multi-cell

@@ -813,6 +813,15 @@ public final class RouteExecutor {
     private static final int PEARL_FLIGHT_MAX = 100;
 
     /** The room of the route being played, or null when none is (Auto Trap stops a trap route the moment he leaves). */
+    /** CRYPT nodes the running route has still to fire (the acting one included); 0 while idle. */
+    public static int cryptNodesLeft() {
+        int n = activeNode != null && activeNode.type() == RouteNode.Type.CRYPT ? 1 : 0;
+        for (int i = Math.max(0, nextNode); running && i < ordered.size(); i++) {
+            n += ordered.get(i).type() == RouteNode.Type.CRYPT && ordered.get(i) != activeNode ? 1 : 0;
+        }
+        return running ? n : 0;
+    }
+
     public static String runningRoom() {
         Route r = route;
         return running && r != null ? r.roomName() : null;

@@ -24,7 +24,11 @@ import com.killer560.hub.scorecalc.ScoreCalculator;
  */
 public final class AutopilotScore {
 
-    /** Secrets past the formula's bare minimum, for the run's unknowns (a mimic the calculator missed, a late death). */
+    /**
+     * Secrets past the formula's bare minimum: the one buffer against a secret the count has but Hypixel does not (the
+     * count is the larger of the tab's and the map's). Worth under one point on F7 (0.69 with 58 secrets), so with
+     * {@link #routeDoneAtNeed} a run ends at 300-301; no log shows a sub-300 Solo finish it caused or saved (11-26..29).
+     */
     public static final int SECRET_MARGIN = 1;
     /** Skill points an unfinished puzzle costs (the puzzle penalty). */
     public static final double PUZZLE_POINTS = 10.0;
@@ -93,6 +97,18 @@ public final class AutopilotScore {
             gain += Math.max(0, n - useful) * v * PARTY_SPARE_SECRET_WEIGHT;
         }
         return gain;
+    }
+
+    /**
+     * Solo: a running secret route can stop now (ap-score-overshoot-1129, killer560 11-30: "why does it keep finishing so far
+     * above 300 score?"). The S+ needs none of its remaining secrets (the margin included) and none of its crypt nodes left
+     * still pays. A route used to run to its end: of 28 Solo runs in his 11-26..29 logs the 301-306 finishes were the
+     * last secret route taking 3-6 secrets past the need (Spider 9 for 6, Cathedral 8 for 2, Gravel 6 for 1), about 0.7
+     * score each on F7.
+     */
+    public static boolean routeDoneAtNeed(State s, boolean party, int cryptNodesLeft) {
+        return !party && s.currentTotal() >= 0 && s.totalSecrets() > 0 && usefulSecrets(s) <= 0
+                && cryptGain(s, cryptNodesLeft) <= 0;
     }
 
     /** The calculator already reads 300 (S+). */

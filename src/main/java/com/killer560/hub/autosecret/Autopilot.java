@@ -871,6 +871,12 @@ final class Autopilot {
     private static boolean currentFailed;
     private static boolean currentPaused;
 
+    /** The action under way is a room's secret route (a fresh one or a go-back), not a trap room's Auto Trap route. */
+    static boolean currentIsSecretRoute() {
+        AutopilotPlanner.Candidate c = current;
+        return c != null && c.kind() == AutopilotPlanner.Kind.SECRET && !trapModes.containsKey(c.room());
+    }
+
     /** The action is left before it is over and taken up again later (Tic Tac Toe Gaps). */
     static void notePaused() {
         currentPaused = current != null;
