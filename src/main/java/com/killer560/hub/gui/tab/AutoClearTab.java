@@ -80,6 +80,8 @@ public class AutoClearTab extends BaseTab {
         toggle(w, contentX, y[0], half, "Skip Unnecessary Secrets", cfg::isSkipUnneededSecrets, cfg::setSkipUnneededSecrets, save);
         toggle(w, colB, y[0], right, "Face Door on Arrival", cfg::isFaceDoorOnArrival, cfg::setFaceDoorOnArrival, save);
         y[0] += ROW;
+        toggle(w, contentX, y[0], half, "Tic Tac Toe Gaps", cfg::isTicTacToeGaps, cfg::setTicTacToeGaps, save);
+        y[0] += ROW;
         w.add(SettingsButtonWidget.cycleEnum(() -> value("Secret Room Before Blood", cfg.getRoomBeforeBlood().label()),
                 cfg::getRoomBeforeBlood, cfg::setRoomBeforeBlood, save).bounds(contentX, y[0], contentWidth, 20).build());
         y[0] += ROW;

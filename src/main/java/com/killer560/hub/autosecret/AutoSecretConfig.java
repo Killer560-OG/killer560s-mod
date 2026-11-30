@@ -29,6 +29,11 @@ public final class AutoSecretConfig {
      * plan for it (Autopilot.instaSavings). Never a blood rush room or a key room.
      */
     private boolean instaClear = true;
+    /**
+     * Tic Tac Toe Gaps (ac-partial-rooms-1129, default OFF): while the Tic Tac Toe computer's reply is due (about 3 s
+     * after each of his squares on Hypixel), go and do a nearby room's clear and route, then come back for the next square.
+     */
+    private boolean ticTacToeGaps = false;
     /** Go to Ice Fill early and let Auto Ice Fill do it (only when Auto Ice Fill is on). */
     private boolean iceFillFirst = true;
     /** Start the Quiz first and answer each question the moment it opens, doing other work in between (Auto Quiz on). */
@@ -250,6 +255,7 @@ public final class AutoSecretConfig {
         if (o != null) {
             cfg.toggleKey = KeyUtil.sanitizeBind(ConfigJson.getInt(o, "toggleKey", cfg.toggleKey));
             cfg.instaClear = ConfigJson.getBool(o, "instaClear", cfg.instaClear);
+            cfg.ticTacToeGaps = ConfigJson.getBool(o, "ticTacToeGaps", cfg.ticTacToeGaps);
             cfg.iceFillFirst = ConfigJson.getBool(o, "iceFillFirst", cfg.iceFillFirst);
             cfg.quizFirst = ConfigJson.getBool(o, "quizFirst", cfg.quizFirst);
             cfg.autoClearRooms = ConfigJson.getBool(o, "autoClearRooms", cfg.autoClearRooms);
@@ -340,6 +346,7 @@ public final class AutoSecretConfig {
         JsonObject o = new JsonObject();
         o.addProperty("toggleKey", toggleKey);
         o.addProperty("instaClear", instaClear);
+        o.addProperty("ticTacToeGaps", ticTacToeGaps);
         o.addProperty("iceFillFirst", iceFillFirst);
         o.addProperty("quizFirst", quizFirst);
         o.addProperty("autoClearRooms", autoClearRooms);
@@ -379,6 +386,8 @@ public final class AutoSecretConfig {
 
     public boolean isInstaClear() { return instaClear; }
     public void setInstaClear(boolean v) { instaClear = v; }
+    public boolean isTicTacToeGaps() { return ticTacToeGaps; }
+    public void setTicTacToeGaps(boolean v) { ticTacToeGaps = v; }
 
     public boolean isIceFillFirst() { return iceFillFirst; }
     public void setIceFillFirst(boolean v) { iceFillFirst = v; }

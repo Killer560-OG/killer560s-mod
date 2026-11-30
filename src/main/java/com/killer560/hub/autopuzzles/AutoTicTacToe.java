@@ -44,7 +44,7 @@ import com.killer560.hub.compat.McCompat;
  * walking, the chest trip is "Grab Secret" - one etherwarp next to the secret, Secret Aura's click, one etherwarp back -
  * and it ends when the game is over ({@link TicTacToeSolverFeature#isGameOver}); nothing walks him out.
  */
-final class AutoTicTacToe {
+public final class AutoTicTacToe {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-autopuzzles");
     private static final String ROOM = "Tic Tac Toe";
@@ -88,6 +88,10 @@ final class AutoTicTacToe {
     private static boolean wasInRoom = false;
     private static boolean roomSpotAttempted = false;
     private static int totalPlaced = 0;
+    /** The client tick of the last square clicked this visit, -1 before any (Tic Tac Toe Gaps, {@link #replyWaitTicks}). */
+    private static long lastClickTick = -1L;
+    /** The room's secret chest trip is over on this floor: a visit after leaving mid-game does not walk to it again. */
+    private static boolean chestDoneThisFloor = false;
     /** One attempt per room visit, so a board that reads as finished for many ticks queues a single walk. */
     /** {@link AutoPuzzleActivity#ended} has gone for this visit's finished game. */
     private static boolean endedSent = false;
@@ -107,6 +111,7 @@ final class AutoTicTacToe {
     static void levelChanged() {
         GUARD.levelChanged();
         reset();
+        chestDoneThisFloor = false;
     }
 
     static void tick(Minecraft client, String roomName) {
@@ -297,6 +302,7 @@ final class AutoTicTacToe {
             return;
         }
         totalPlaced++;
+        lastClickTick = com.killer560.hub.util.SessionRecorderSink.tick();
         LOGGER.info("[AutoPuzzles] TicTacToe: clicked {} ({}) holding {}, attempt {}/{}{}, {} placed, box distance {}"
                         + " from {} (tick {}, {} tick(s) into the visit)", best,
                 client.level.getBlockState(best),
@@ -304,7 +310,7 @@ final class AutoTicTacToe {
                 totalPlaced, String.format(java.util.Locale.ROOT, "%.2f",
                         Math.sqrt(com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(), best))),
                 AutoPuzzleUtil.fmt(player.blockPosition()), com.killer560.hub.util.SessionRecorderSink.tick(), sinceVisit());
-        if (totalPlaced == 1 && cfg.isTicTacToeAuraChestEnabled()) {
+        if (totalPlaced == 1 && cfg.isTicTacToeAuraChestEnabled() && !chestDoneThisFloor) {
             advanceChest(ChestStage.WALK_TO_CHEST, "first move placed");
             chestAuraAttempts = 0;
             // In this same tick: the warp toward the secret turns him and puts sneak down now, after the click, and its use
@@ -712,6 +718,7 @@ final class AutoTicTacToe {
                 com.killer560.hub.util.SessionRecorderSink.tick());
         loggedChestHold = null;
         chestStage = next;
+        chestDoneThisFloor |= next == ChestStage.DONE;
         chestStageWindows = com.killer560.hub.util.ChestWindows.count();
         chestLegStartMs = System.currentTimeMillis();
         legPaths = 0;
@@ -781,6 +788,21 @@ final class AutoTicTacToe {
                 com.killer560.hub.util.SessionRecorderSink.tick());
     }
 
+    /**
+     * Ticks since his last square while the computer's reply is still due and nothing of the auto's own is under way (no
+     * chest trip, warp or walk), else -1: the wait Dungeons Autopilot's Tic Tac Toe Gaps may spend elsewhere. Hypixel keeps
+     * the game while he is out of the room and the computer moves meanwhile (his 10-20 10:11:55 log: left with 6 marks,
+     * back 4 s later to 7 and his turn), and nothing times his own move.
+     */
+    public static long replyWaitTicks() {
+        if (!wasInRoom || lastClickTick < 0 || approaching || WARP.isActive()
+                || chestStage != ChestStage.NONE && chestStage != ChestStage.DONE
+                || TicTacToeSolverFeature.getBestMove() != null || TicTacToeSolverFeature.isGameOver()) {
+            return -1L;
+        }
+        return com.killer560.hub.util.SessionRecorderSink.tick() - lastClickTick;
+    }
+
     private static void reset() {
         endedSent = false;
         stopApproach(Minecraft.getInstance(), "left the room");
@@ -793,6 +815,7 @@ final class AutoTicTacToe {
         lastClickMs = 0L;
         roomSpotAttempted = false;
         totalPlaced = 0;
+        lastClickTick = -1L;
         chestStage = ChestStage.NONE;
         chestReal = null;
         chestLegStartMs = 0L;

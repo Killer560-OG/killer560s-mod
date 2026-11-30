@@ -830,6 +830,14 @@ final class Autopilot {
         boolean failed = currentFailed;
         currentFailed = false;
         double took = (System.currentTimeMillis() - currentStartMs) / 1000.0;
+        if (currentPaused) {
+            // Left mid-way for other work (Tic Tac Toe Gaps): the action resumes later, so its time so far is no estimate.
+            currentPaused = false;
+            LOGGER.info(String.format(Locale.US, "[Autopilot] left mid-way: %s %s after %.1f s - not done, not learned from",
+                    current.kind(), current.room(), took));
+            current = null;
+            return;
+        }
         double work = Math.max(AutopilotEstimates.WORK_FLOOR, took - currentTravel);
         // A failed trip is not a done action (ap-tripfail-done-1122: "done PUZZLE Three Weirdos" was logged for a trip that
         // never got there; the puzzle was solved 20 s later).
@@ -867,6 +875,17 @@ final class Autopilot {
     }
 
     private static boolean currentFailed;
+    private static boolean currentPaused;
+
+    /** The action is left before it is over and taken up again later (Tic Tac Toe Gaps). */
+    static void notePaused() {
+        currentPaused = current != null;
+    }
+
+    /** Whether Skip Unnecessary Secrets' plan takes {@code room}'s secrets (true while there is no plan). */
+    static boolean secretsWanted(String room) {
+        return skipPlan == null || skipPlan.contains(room);
+    }
     /** Actions finished this run (the Auto Routes Progress HUD's done count; a failed trip is not one). */
     private static int actionsDone;
 

@@ -1015,3 +1015,16 @@ his hotbar slot back (never behind a use in one server tick), or his next right 
   walks the chain from where each fall leaves him standing (`groundUnder`), adds `fallTicks` for every hop but the last,
   and gives no chain when a hop ends over nothing within 24 blocks; `hypeTicks` adds that fall. The last hop's fall is
   free: the blast goes at arrival. Testkit 1128-sim-ac-hop-fall (a 6-deep pit between him and the mob).
+
+## Partial room visits lose; Tic Tac Toe's reply is the one puzzle gap worth leaving for (ac-partial-rooms-1129, 2026-11-29)
+
+Splitting a room (kill part, do a side room, come back) was measured on his 11-29 1 AM and 3 PM F7 runs: of 99 multi-cell
+clears, 93 went straight on to that room's own route, and the 6 that left saved at most 12.8 ticks summed (max 6.5) over
+leaving from the room's nearest cell, straight line. Clear A, then B, then A's route was shorter in 17 of 74 visits, 43
+ticks summed (~1.7 a run). A split pays one more trip (~6.9 ticks mean) and one more clear start (p10 0.8 s), so it never
+wins; the tour's "B first, through A" order already covers the rest. Not built.
+Puzzles, left mid-way: Tic Tac Toe's computer replies about 62 ticks after each square on Hypixel (18 replies, 64-67
+click to click), the server keeps the board and moves while you are away (his 10-20 log: left at 6 marks, back at 7 and
+his turn), and nothing times your move, so Tic Tac Toe Gaps spends those windows on a near room (~54-86 ticks a visit).
+Water Board's lever waits are long but a late flip fails the puzzle; Ice Path stands are shorter than a round trip;
+the Quiz already has its gaps. The sim's reply was 30 ticks, an estimate; it is 62 now.

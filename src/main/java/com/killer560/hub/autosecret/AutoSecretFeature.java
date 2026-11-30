@@ -372,6 +372,8 @@ public final class AutoSecretFeature {
         iceFillTried = false;
         iceFillYielded = false;
         QuizPlan.reset();
+        tttGapRoom = null;
+        tttGapWeighed = -1L;
         quizIdleTicks = 0;
         java.util.Arrays.fill(QUIZ_IDLE_BY_QUESTION, 0);
         lastWaiting = null;
@@ -847,6 +849,12 @@ public final class AutoSecretFeature {
      * @return true while holding
      */
     private static boolean holdForPuzzle() {
+        // A Tic Tac Toe gap is weighed as soon as the square is placed: the auto's own working grace (~2 s after its
+        // click) would leave only ~20 of the reply's 62 ticks (1129-sim-tttgaps' first run), and the gap's trips go on
+        // past that grace.
+        if (pilot && (tttGapRoom != null || phase == Phase.PUZZLE_WAIT && tttGapLeave())) {
+            return false;
+        }
         if (!com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking()
                 || phase == Phase.TRAVEL || phase == Phase.ROUTE || phase == Phase.AUTO_CLEAR) {
             if (puzzleHoldSaid != null && !com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking()) {
@@ -1098,17 +1106,7 @@ public final class AutoSecretFeature {
             return;
         }
         List<RoomStatus.Room> rooms = RoomStatus.rooms();
-        Map<Integer, Integer> dist = new HashMap<>();
-        for (RoomStatus.Room r : rooms) {
-            if (r.room() == here) {
-                dist.put(r.room(), 0);
-                continue;
-            }
-            List<DungeonMapPathfinder.RoomStep> path = DungeonMapPathfinder.findPath(layout, here, r.room(), false);
-            if (path != null) {
-                dist.put(r.room(), path.size() - 1);
-            }
-        }
+        Map<Integer, Integer> dist = roomDistances(layout, rooms, here);
 
         if (pilot) {
             decidePilot(layout, rooms, dist, here);
@@ -2785,8 +2783,178 @@ public final class AutoSecretFeature {
         return new RoomTour.Site(key, goal, -1, true, end, weight, routeWorkTicks(rr.route()));
     }
 
+    /** Rooms on the map's room path from {@code here}, by how many rooms away (0 for {@code here}); unreachable ones absent. */
+    private static Map<Integer, Integer> roomDistances(DungeonLayout layout, List<RoomStatus.Room> rooms, int here) {
+        Map<Integer, Integer> dist = new HashMap<>();
+        for (RoomStatus.Room r : rooms) {
+            if (r.room() == here) {
+                dist.put(r.room(), 0);
+                continue;
+            }
+            List<DungeonMapPathfinder.RoomStep> path = DungeonMapPathfinder.findPath(layout, here, r.room(), false);
+            if (path != null) {
+                dist.put(r.room(), path.size() - 1);
+            }
+        }
+        return dist;
+    }
+
+    /**
+     * Tic Tac Toe Gaps: client ticks from his square to the computer's reply on Hypixel (11-29, 18 replies: 64-67 ticks
+     * click to click, the auto clicking 1-3 ticks after the reply shows).
+     */
+    static final int TTT_REPLY_TICKS = 62;
+    /** A gap is taken only when it spares at least this many ticks of standing at the board (its trips are estimates). */
+    private static final int TTT_GAP_MIN_TICKS = 10;
+    /** The room a Tic Tac Toe gap left the board for, and how far its visit is (0 clear, 1 route, 2 back). */
+    private static String tttGapRoom;
+    private static int tttGapStage;
+    /** The square whose reply wait was last weighed (its client tick), so each wait is weighed once. */
+    private static long tttGapWeighed = -1L;
+
+    /**
+     * Tic Tac Toe Gaps (ac-partial-rooms-1129, killer560 11-29: "did you look into things like leaving mid puzzle and coming
+     * back for puzzles"): the computer takes about 3 s after each of his squares and nothing times his own, so while it
+     * thinks he does a room that is still to do (its clear, and its route when the run takes its secrets) and comes back.
+     * A room saves min(its visit, the ticks left - the trip back): the visit is no longer paid later in the tour, and any
+     * time over the reply is the only cost. Weighed once per square; false keeps him at the board.
+     */
+    private static boolean tttGapLeave() {
+        long waited = com.killer560.hub.autopuzzles.AutoTicTacToe.replyWaitTicks();
+        if (waited < 0 || !"Tic Tac Toe".equals(target) || !AutoSecretConfig.getInstance().isTicTacToeGaps()
+                || QuizPlan.running()) {
+            return false;
+        }
+        long click = com.killer560.hub.util.SessionRecorderSink.tick() - waited;
+        if (click == tttGapWeighed) {
+            return false;
+        }
+        tttGapWeighed = click;
+        Minecraft client = Minecraft.getInstance();
+        DungeonLayout layout = DungeonLayout.capture();
+        int here = layout == null ? -1 : layout.currentRoom();
+        if (client.player == null || here < 0) {
+            return false;
+        }
+        List<RoomStatus.Room> rooms = RoomStatus.rooms();
+        RoomStatus.Room pick = tttGapPick(layout, rooms, roomDistances(layout, rooms, here), here,
+                TTT_REPLY_TICKS - waited, client.player.position());
+        if (pick == null) {
+            return false;
+        }
+        tttGapRoom = pick.name();
+        tttGapStage = 0;
+        Autopilot.notePaused();
+        permitLeaveHere();
+        setPhase(Phase.DECIDE);
+        return true;
+    }
+
+    /** The room a Tic Tac Toe gap is best spent on from {@code back} (the board) with {@code left} ticks to the reply, or null. */
+    private static RoomStatus.Room tttGapPick(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
+                                              int ttt, long left, net.minecraft.world.phys.Vec3 back) {
+        RoomStatus.Room best = null;
+        double bestGain = TTT_GAP_MIN_TICKS;
+        double bestWork = 0;
+        double bestBack = 0;
+        int[] skipped = new int[4]; // not to do, unreachable, key room first or teammate, no estimate
+        double nearest = Double.MAX_VALUE;
+        for (RoomStatus.Room r : rooms) {
+            if (r.room() == ttt || !needsClear(layout, r)) {
+                skipped[0]++;
+                continue;
+            }
+            if (!dist.containsKey(r.room())) {
+                skipped[1]++;
+                continue;
+            }
+            if (RoomStatus.teammateInside(r.cells()) || keyRoomFirst(layout, r) != null) {
+                skipped[2]++;
+                continue;
+            }
+            double[] est = AutoClearFeature.estimateClearOrGuess(back, r.name(), layout);
+            if (est == null) {
+                skipped[3]++;
+                continue;
+            }
+            double work = est[0];
+            net.minecraft.world.phys.Vec3 end = new net.minecraft.world.phys.Vec3(est[1], est[2], est[3]);
+            if (tttGapRoute(r)) {
+                RoomTour.Site site = secretSite(layout, r, r.unfound(), Autopilot.keyOf(r));
+                if (site == null) {
+                    continue;
+                }
+                work += AutoClearFeature.etherTicks(end, net.minecraft.world.phys.Vec3.atBottomCenterOf(site.arrive()))
+                        + site.work();
+                end = site.leave();
+            }
+            // The trip back pays the runner's fixed cost twice over (search and settle), as the Quiz gaps found trips run long.
+            double backTicks = AutoClearFeature.etherTicks(end, back) + AutoClearFeature.ETHER_FIXED_TICKS;
+            double gain = Math.min(work, left - backTicks);
+            nearest = Math.min(nearest, backTicks);
+            if (gain > bestGain) {
+                best = r;
+                bestGain = gain;
+                bestWork = work;
+                bestBack = backTicks;
+            }
+        }
+        LOGGER.info(best == null
+                ? String.format(Locale.US, "[AutoSecret] Tic Tac Toe gap: %d tick(s) to the computer's reply - no room near"
+                        + " enough to spare %d (%d done or not a mob room, %d off the map path, %d behind a key room or"
+                        + " taken, %d unknown; nearest trip back ~%.0f)", left, TTT_GAP_MIN_TICKS, skipped[0], skipped[1],
+                        skipped[2], skipped[3], nearest == Double.MAX_VALUE ? -1 : nearest)
+                : String.format(Locale.US, "[AutoSecret] Tic Tac Toe gap: %d tick(s) to the computer's reply - %s meanwhile"
+                        + " (visit ~%.0f, back ~%.0f, spares ~%.0f tick(s))", left, best.name(), bestWork, bestBack, bestGain));
+        return best;
+    }
+
+    /** A gap room's route goes in the same visit when the run takes its secrets (Skip Unnecessary Secrets' plan). */
+    private static boolean tttGapRoute(RoomStatus.Room r) {
+        Route route = eligibleForSecrets(r) && Autopilot.secretsWanted(r.name())
+                ? RouteStore.getInstance().forRoom(r.name()) : null;
+        return route != null && route.startNode() != null;
+    }
+
+    /** Out on a Tic Tac Toe gap: the room's clear, then its route, then back to the board. False once none is under way. */
+    private static boolean decideTttGap(DungeonLayout layout, Map<Integer, Integer> dist) {
+        if (tttGapRoom == null) {
+            return false;
+        }
+        Autopilot.closeAction();
+        RoomStatus.Room ttt = roomNamed("Tic Tac Toe");
+        RoomStatus.Room x = roomNamed(tttGapRoom);
+        if (ttt == null || ttt.failed() || Autopilot.puzzleFinished(ttt) || !dist.containsKey(ttt.room())) {
+            tttGapRoom = null;
+            return false;
+        }
+        if (x != null && dist.containsKey(x.room())) {
+            if (tttGapStage == 0) {
+                tttGapStage = 1;
+                if (needsClear(layout, x)) {
+                    goClear(layout, x, dist, "Tic Tac Toe gap: ");
+                    return true;
+                }
+            }
+            if (tttGapStage == 1) {
+                tttGapStage = 2;
+                if (tttGapRoute(x) && goSecret(layout, x, dist, "-", "-")) {
+                    return true;
+                }
+            }
+        }
+        LOGGER.info("[AutoSecret] Tic Tac Toe gap: {} done - back to the board", tttGapRoom);
+        tttGapRoom = null;
+        goPuzzle(layout, ttt, dist);
+        return true;
+    }
+
     /** One decision as Dungeon Autopilot: a known insta clear first (Auto Secret's), then whatever {@link Autopilot} says. */
     private static void decidePilot(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist, int here) {
+        if (decideTttGap(layout, dist)) {
+            Autopilot.setHud(status, "Tic Tac Toe gap");
+            return;
+        }
         // Quiz First runs the Autopilot too (killer560, 2026-10-20 F6: Dungeon Autopilot ranked the Quiz like any puzzle
         // and never went, its way being behind wither doors): the Quiz and the way to it come before anything it ranks.
         Autopilot.closeAction();
@@ -4341,6 +4509,9 @@ public final class AutoSecretFeature {
             return;
         }
         if (pilot) {
+            if (tttGapLeave()) {
+                return;
+            }
             RoomStatus.Room r = roomNamed(target);
             boolean finished = r != null && Autopilot.puzzleFinished(r);
             if (finished || phaseTicks > Autopilot.puzzleTimeoutSeconds(target) * 20) {

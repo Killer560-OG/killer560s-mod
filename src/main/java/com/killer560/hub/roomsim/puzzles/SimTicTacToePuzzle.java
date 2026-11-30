@@ -99,10 +99,11 @@ public final class SimTicTacToePuzzle {
      * Client ticks between his mark and the computer's, as on Hypixel. The sim used to paint both in one server tick, so
      * the solver never saw the board with his mark down and no reply - the very board Auto Tic Tac Toe's walk-out read
      * as "finished" on Hypixel (Mod Only Test 2026-10-14 17:26:00: walked out after the first click). His three later
-     * clicks there came 3 s apart against the auto's 0.5 s gap, so a reply takes up to about 2.5 s; 30 ticks is 1.5 s,
-     * an estimate, not a measurement.
+     * clicks there came 3 s apart against the auto's 0.5 s gap. Measured on 11-29 (ac-partial-rooms-1129, his 3 PM and 1 AM
+     * F7 runs, 18 replies): 64-67 client ticks from his click to the next, the auto clicking 1-3 ticks after the reply
+     * shows, so the reply comes about 62 ticks after his mark.
      */
-    public static final int REPLY_TICKS = 30;
+    public static final int REPLY_TICKS = 62;
     private static volatile Integer pendingReply = null;
     private static int replyTicksLeft = 0;
 
