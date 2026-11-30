@@ -199,6 +199,19 @@ public final class AutopilotPlanner {
     /** {@link #chooseFastest} with the visits ordered by Room Order and Allow Insta Clearing ({@link Shape}). */
     public static Choice chooseFastest(boolean party, List<Candidate> all, Travel travel, double secretScoreNeeded,
                                        boolean clearBeforeSecret, long budgetNanos, Shape shape) {
+        return chooseFastest(party, all, travel, secretScoreNeeded, clearBeforeSecret, budgetNanos, shape, Map.of());
+    }
+
+    /**
+     * {@link #chooseFastest} where some SECRET candidates also carry a room 300 needs (runorder-audit-1129: a trap room is
+     * a SECRET for Auto Trap, worth its room until cleared): {@code roomPart} maps such a candidate's room to the room
+     * score in its gain. Solo always visits it like a clear (it was left out of every tour while other routes covered the
+     * secret need, then done last: 38 of 119 tours with a trap on 11-29), and only the rest of its gain counts toward
+     * the secret need.
+     */
+    public static Choice chooseFastest(boolean party, List<Candidate> all, Travel travel, double secretScoreNeeded,
+                                       boolean clearBeforeSecret, long budgetNanos, Shape shape,
+                                       Map<String, Double> roomPart) {
         if (secretScoreNeeded <= 1e-9) {
             all = withoutGoBacks(all);   // the S+ needs no more secrets: Party's spares never send it back to a room
         }
@@ -208,11 +221,16 @@ public final class AutopilotPlanner {
         }
         List<Candidate> needed = new ArrayList<>();
         List<Candidate> secrets = new ArrayList<>();
+        double covered = 0;
         for (Candidate c : byRate.ranked()) {
             if (c.gain() <= 0 || c.kind() == Kind.KEY) {
                 continue;
             }
-            if (c.kind() == Kind.SECRET) {
+            Double room = party || c.goBack() ? null : roomPart.get(c.room());
+            if (c.kind() == Kind.SECRET && room != null && room > 0) {
+                needed.add(c);
+                covered += Math.max(0, c.gain() - room);
+            } else if (c.kind() == Kind.SECRET) {
                 secrets.add(c);
             } else if (!party) {
                 needed.add(c);
@@ -231,7 +249,6 @@ public final class AutopilotPlanner {
         java.util.Set<String> plan = shape.skipPlan();
         bySecond.sort(Comparator.comparingInt((Candidate c) -> plan == null || plan.contains(c.room()) ? 0 : 1)
                 .thenComparingDouble(c -> secretCost(c, visited, travel) / c.gain()).thenComparing(Candidate::room));
-        double covered = 0;
         List<Candidate> chosen = new ArrayList<>();
         for (Candidate c : bySecond) {
             if (covered >= secretScoreNeeded - 1e-9) {
@@ -365,13 +382,25 @@ public final class AutopilotPlanner {
      * @return the room keys to take secrets in (the rest are skipped), in the order chosen
      */
     public static List<String> skipPlan(List<Candidate> all, Travel travel, double need) {
+        return skipPlan(all, travel, need, Map.of());
+    }
+
+    /** {@link #skipPlan} with {@link #chooseFastest}'s {@code roomPart}: such a room is visited anyway, its route kept. */
+    public static List<String> skipPlan(List<Candidate> all, Travel travel, double need, Map<String, Double> roomPart) {
         java.util.Set<String> visited = new java.util.HashSet<>();
         List<Candidate> secrets = new ArrayList<>();
+        List<String> out = new ArrayList<>();
+        double covered = 0;
         for (Candidate c : all) {
             if (c.gain() <= 0 || c.kind() == Kind.KEY) {
                 continue;
             }
-            if (c.kind() == Kind.SECRET) {
+            Double room = c.goBack() ? null : roomPart.get(c.room());
+            if (c.kind() == Kind.SECRET && room != null && room > 0) {
+                visited.add(c.room());
+                out.add(c.room());
+                covered += Math.max(0, c.gain() - room);
+            } else if (c.kind() == Kind.SECRET) {
                 secrets.add(c);
             } else {
                 visited.add(c.room());
@@ -390,8 +419,6 @@ public final class AutopilotPlanner {
             return work + 2 * near;
         };
         secrets.sort(Comparator.comparingDouble((Candidate c) -> price.applyAsDouble(c) / c.gain()).thenComparing(Candidate::room));
-        List<String> out = new ArrayList<>();
-        double covered = 0;
         for (Candidate c : secrets) {
             if (covered >= need - 1e-9) {
                 break;

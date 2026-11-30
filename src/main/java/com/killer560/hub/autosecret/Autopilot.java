@@ -343,7 +343,7 @@ final class Autopilot {
                         cfg.isClearBeforeSecret(), 3_000_000L, shape)
                 : AutopilotPlanner.chooseFastest(party, cands, tourTravel(),
                         AutopilotScore.usefulSecrets(s) * AutopilotScore.secretValue(s), cfg.isClearBeforeSecret(), 3_000_000L,
-                        shape);
+                        shape, Map.copyOf(trapRoomPart));
         // Solo 300: a mob room is cleared before its secrets are taken, then secreted next (AutopilotPlanner.clearFirst).
         // Party keeps routes first (its clears are the team's, after every route); the fixed orders keep theirs.
         AutopilotPlanner.Choice cf = party || ordered ? c : AutopilotPlanner.clearFirst(c, cands, clearedFirst);
@@ -915,6 +915,7 @@ final class Autopilot {
         travelByKey.clear();
         goBackNodes.clear();
         trapModes.clear();
+        trapRoomPart.clear();
         boolean routes = AutoRoutesConfig.getInstance().isEnabled();
         if (!routes && !noRoutesSaid) {
             noRoutesSaid = true;
@@ -1162,6 +1163,8 @@ final class Autopilot {
 
     /** The Auto Trap mode each trap candidate of the last decision would play, by {@link #keyOf}. */
     private static final Map<String, com.killer560.hub.autotrap.AutoTrap.Mode> trapModes = new java.util.HashMap<>();
+    /** The room score in each trap candidate's gain (an uncleared trap is a room 300 needs), by {@link #keyOf}. */
+    private static final Map<String, Double> trapRoomPart = new java.util.HashMap<>();
 
     /**
      * A trap room as a route target through Auto Trap. Which of its two routes: Party plays his selected mode; Solo picks
@@ -1199,6 +1202,9 @@ final class Autopilot {
             return;
         }
         trapModes.put(key, m);
+        if (!r.cleared()) {
+            trapRoomPart.put(key, AutopilotScore.roomValue(s));
+        }
         out.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.SECRET, key, gain,
                 travel + 1.0 + routeSecondsPerNode * e.route().nodes().size(), mate, rushIndex));
     }
@@ -1368,7 +1374,7 @@ final class Autopilot {
         if (why == null) {
             return skipPlan;
         }
-        List<String> take = AutopilotPlanner.skipPlan(cands, tourTravel(), need);
+        List<String> take = AutopilotPlanner.skipPlan(cands, tourTravel(), need, Map.copyOf(trapRoomPart));
         List<String> skip = new ArrayList<>();
         for (AutopilotPlanner.Candidate c : cands) {
             if (c.kind() == AutopilotPlanner.Kind.SECRET && c.gain() > 0 && !take.contains(c.room())) {
