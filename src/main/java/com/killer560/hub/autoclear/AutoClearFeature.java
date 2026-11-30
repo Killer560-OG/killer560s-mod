@@ -2931,6 +2931,11 @@ public final class AutoClearFeature {
     static final long ROAM_TIME_LIMIT_MS = 25_000L;
     /** A spot must be this far from everywhere already looked from, or it shows nothing new. */
     static final double ROAM_MIN_SEPARATION = 8.0;
+    /**
+     * With no spot that far left and spots still untried, the farthest one at least this far is taken (ap-blood-melon-1129,
+     * his Basement 11-29: three looks left all five spots 1.4-7.6 blocks off, so it gave up after one spot).
+     */
+    static final double ROAM_FALLBACK_SEPARATION = 4.0;
     /** The offset of each quadrant's look point from its tile center (a tile is 31 across). */
     private static final int ROAM_QUADRANT = 8;
     /** A door-side roam spot's look point: this far into the room from the door's center. */
@@ -3273,7 +3278,10 @@ public final class AutoClearFeature {
                     ours = Math.min(ours, Math.hypot(d[0] - e.getX(), d[1] - e.getZ()));
                 }
             }
-            if (ours > STRAY_DOOR_RANGE || nearerClaim(layout, room, under, e, ours)) {
+            // In a neighbor done on the map (a solved puzzle: walking Ice Fill's floor no longer matters) it counts
+            // wherever it stands there (ap-blood-melon-1129: his Basement's Zombie Commander deep in a solved Ice Fill).
+            boolean far = ours > STRAY_DOOR_RANGE && (ours == Double.MAX_VALUE || !AutoClearTargets.isClearedOnMap(layout, under));
+            if (far || nearerClaim(layout, room, under, e, ours)) {
                 continue;
             }
             homeRooms.put(entry.getKey(), roomName);
@@ -3347,25 +3355,12 @@ public final class AutoClearFeature {
             LOGGER.info("[AutoClear] roam: {} candidate spot(s) in {}: {}", roamSpots.size(), roomName,
                     roamSpots.stream().map(BlockPos::toShortString).toList());
         }
-        BlockPos best = null;
-        double bestD = ROAM_MIN_SEPARATION;
-        for (BlockPos s : roamSpots) {
-            if (noExitStands.contains(s)) {
-                continue;
-            }
-            Vec3 feet = new Vec3(s.getX() + 0.5, s.getY() + 1.0, s.getZ() + 0.5);
-            double nearest = Double.MAX_VALUE;
-            for (Vec3 v : roamLookedFrom) {
-                nearest = Math.min(nearest, feet.distanceTo(v));
-            }
-            if (nearest >= bestD) {
-                bestD = nearest;
-                best = s;
-            }
-        }
+        double[] sep = new double[1];
+        BlockPos best = roamPick(roamSpots, roamLookedFrom, noExitStands, roamSpotsTried, sep);
+        double bestD = sep[0];
         if (best == null) {
             LOGGER.info("[AutoClear] roam: no spot in {} at least {} blocks from where it has looked ({} spot(s) tried) -"
-                    + " giving up on the room", roomName, ROAM_MIN_SEPARATION, roamSpotsTried);
+                    + " giving up on the room", roomName, bestD, roamSpotsTried);
             roamDone = true;
             return false;
         }
@@ -3403,6 +3398,33 @@ public final class AutoClearFeature {
         ModChat.log(CHAT, ModChat.text("Nothing in sight - looking from another spot "),
                 ModChat.dim("(" + roamSpotsTried + "/" + ROAM_MAX_SPOTS + ")"));
         return true;
+    }
+
+    /**
+     * Of {@code spots} (less {@code skip}), the one farthest from everywhere in {@code lookedFrom}: at least
+     * {@link #ROAM_MIN_SEPARATION} off, or {@link #ROAM_FALLBACK_SEPARATION} while fewer than {@link #ROAM_MAX_SPOTS} were
+     * tried. Null when none is; {@code sep[0]} gets its separation (the floor asked for when null).
+     */
+    static BlockPos roamPick(java.util.Collection<BlockPos> spots, java.util.Collection<Vec3> lookedFrom,
+                             java.util.Collection<BlockPos> skip, int tried, double[] sep) {
+        BlockPos best = null;
+        double bestD = tried < ROAM_MAX_SPOTS ? ROAM_FALLBACK_SEPARATION : ROAM_MIN_SEPARATION;
+        for (BlockPos s : spots) {
+            if (skip.contains(s)) {
+                continue;
+            }
+            Vec3 feet = new Vec3(s.getX() + 0.5, s.getY() + 1.0, s.getZ() + 0.5);
+            double nearest = Double.MAX_VALUE;
+            for (Vec3 v : lookedFrom) {
+                nearest = Math.min(nearest, feet.distanceTo(v));
+            }
+            if (nearest >= bestD) {
+                bestD = nearest;
+                best = s;
+            }
+        }
+        sep[0] = bestD;
+        return best;
     }
 
     /** Out of reach from where he stood is not out of reach from the next spot: the room's skipped mobs are tried again. */

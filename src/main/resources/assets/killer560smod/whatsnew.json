@@ -17,7 +17,8 @@
      "Water Board Solver times its levers on server ticks, so a lag stall no longer fails the board; a board that still fails is reset (levers back, water drained, solved again), and Auto Water Board does that itself up to twice before it stops for the room.",
      "Quiz Solver: a question with no known answer now says so and Auto Secret leaves it to you, and the solver learns the answer you click when Oruo calls it correct; the old unique-minions answer is removed.",
      "Auto Water Board: a lever warp now goes the tick after the lever click even from far spots, because the click is sent between an unshift and a reshift and the sneak stays down.",
-     "Run Stats no longer prints the late Secrets line and no longer keeps reading the secret counts for up to 6 minutes after a run."
+     "Run Stats no longer prints the late Secrets line and no longer keeps reading the secret counts for up to 6 minutes after a run.",
+     "Dungeons Autopilot walks out of a fence post's block it cannot etherwarp from and plans again once he stands still; a room whose trip fails before it starts is retried as that room, so a mob room it meant to clear is no longer dropped before blood; Auto Clear counts a room's starred mob standing anywhere in a neighbor already done on the map (a solved Ice Fill) and looks from more spots before giving up on a room"
     ]
    }
   ]

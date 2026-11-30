@@ -618,8 +618,18 @@ public final class AutoSecretFeature {
      * and a first warp held for the room's last secrets is let go the tick they count.
      */
     private static void tickStart(Minecraft client) {
+        if (WalkOut.active() && (phase != Phase.TRAVEL || trip != Trip.RECOVER)) {
+            WalkOut.end(client.player, "Auto Secret moved on");
+        }
         if (phase == Phase.IDLE || client.player == null) {
             return;
+        }
+        if (WalkOut.active()) {
+            int w = WalkOut.tick(client);
+            if (w != WalkOut.DONE_NOT) {
+                // Out of the post: decided below in this tick, so the next trip's sneak goes in this tick's input.
+                setPhase(w == WalkOut.DONE_DECIDE ? Phase.DECIDE : Phase.SETTLE);
+            }
         }
         if (leaveWaitRoom != null) {
             tickLeaveWait();
@@ -4060,6 +4070,7 @@ public final class AutoSecretFeature {
     }
 
     private static boolean pathToRoom(DungeonLayout layout, RoomStatus.Room r, Trip t) {
+        trip = t;   // a map path that fails at once is this trip's failure, not the last one's (tripFailed0)
         AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");
         ClearExecutor.setExternalOwner(true);
         if (!AutoClearUtils.pathToRoom(layout, r.room(), r.mainTile(), 0)) {
@@ -4096,6 +4107,9 @@ public final class AutoSecretFeature {
     private static boolean tripQuizStarted;
 
     private static void tickTravel(Minecraft client) {
+        if (WalkOut.active()) {
+            return;   // walking out of a spot no warp leaves (tickStart drives it)
+        }
         if (trip == Trip.QUIZ && !tripQuizStarted && com.killer560.hub.puzzlesolvers.QuizState.started()) {
             // Walking in started the countdown (killer560, 2026-10-18): out again at once - the rest of the trip, onto the
             // answer spot, is for when a question opens.
@@ -4289,7 +4303,10 @@ public final class AutoSecretFeature {
         if (back == null && lastArrival != null && lastArrival.distSqr(at) > 4) {
             back = lastArrival;
         }
-        if (back != null) {
+        if (WalkOut.begin(mc)) {
+            recoverFrom = at;
+            beginTravel(Trip.RECOVER);
+        } else if (back != null) {
             recoverFrom = at;
             LOGGER.info("[AutoSecret] no warp chain out of {} - going back to {} first", at, back);
             AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");

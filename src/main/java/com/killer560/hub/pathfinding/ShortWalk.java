@@ -80,6 +80,7 @@ public final class ShortWalk {
     private static boolean wantRight;
     private static boolean wantJump;
     private static boolean wantSprint;
+    private static boolean sprintAllowed = true;
     /** What the next input tick presses instead of the walk's keys: {@link #YIELD_NONE}, KEYLESS or REPEAT. */
     private static int yieldOnce;
     public static final int YIELD_NONE = 0;
@@ -154,6 +155,15 @@ public final class ShortWalk {
 
 
     public static void start(Plan plan, String who) {
+        start(plan, who, true);
+    }
+
+    /**
+     * {@code sprint} false: the walk never sprints. A sprint key released in a tick he also attacks drew GrimAC Simulation
+     * .027 (ap-blood-melon-1129: Auto Secret's two-block walk out while he hit every tick); a short walk loses nothing.
+     */
+    public static void start(Plan plan, String who, boolean sprint) {
+        sprintAllowed = sprint;
         active = plan;
         owner = who;
         next = 0;
@@ -259,7 +269,7 @@ public final class ShortWalk {
         double ux = horizontal < 1.0e-6 ? 0 : dx / horizontal;
         double uz = horizontal < 1.0e-6 ? 0 : dz / horizontal;
         chooseKeys(model, player.getYRot(), ux * allowed, uz * allowed,
-                !player.isInWater() && remaining > 1.5);
+                sprintAllowed && !player.isInWater() && remaining > 1.5);
         // ---- a jump: AutoWalker's rule, an obstacle in front this jump clears
         double heading = Math.toRadians(player.getYRot());
         double hx = -Math.sin(heading);
