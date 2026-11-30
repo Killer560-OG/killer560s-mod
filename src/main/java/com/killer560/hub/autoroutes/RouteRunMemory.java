@@ -122,6 +122,18 @@ public final class RouteRunMemory {
         return true;
     }
 
+    /** Secret bats counted (appeared or died) within {@code range} blocks of {@code pos} this run. */
+    static int batsGotNear(Vec3 pos, double range) {
+        check();
+        int n = 0;
+        for (Got g : got.values()) {
+            if (g.key().startsWith("bat ") && g.pos() != null && g.pos().distanceToSqr(pos) <= range * range) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     /** Secret bats that died within {@code range} blocks of {@code pos} this run. */
     static int deadBatsNear(Vec3 pos, double range) {
         check();

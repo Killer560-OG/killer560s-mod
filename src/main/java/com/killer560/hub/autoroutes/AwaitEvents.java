@@ -14,9 +14,11 @@ import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -80,6 +82,14 @@ public final class AwaitEvents {
     private static final List<String> pending = new ArrayList<>();
 
     private static int lastWeaponUse = Integer.MIN_VALUE / 2;
+    /** Whether that use was an etherwarp item's (a warp untracks every bat near the old spot). */
+    private static boolean lastUseWarp;
+    /** Alive secret bats within {@link #BAT_KILL_RANGE} last tick (id to position), and where he stood then. */
+    private static Map<Integer, Vec3> nearBats = new HashMap<>();
+    private static Vec3 lastPlayerPos;
+    /** A secret bat gone from the client alive this soon after a use of ours was killed by it (Hypixel removes some
+     *  one-hit kills with no death state: Diagonal #3, 2026-11-29, secret 1 -> 2/4 with the bat at 100 health). */
+    private static final int VANISH_WINDOW = 4;
     private static int lastTabCrypts = -1;
 
     private static BlockPos mimicChest;
@@ -236,6 +246,8 @@ public final class AwaitEvents {
         counted.clear();
         seenBats.clear();
         farBats.clear();
+        nearBats = new HashMap<>();
+        lastPlayerPos = null;
         pending.clear();
         secrets = 0;
         crypts = 0;
@@ -293,9 +305,13 @@ public final class AwaitEvents {
             }
             return;
         }
+        Map<Integer, Vec3> nearNow = new HashMap<>();
         for (Entity e : client.level.entitiesForRendering()) {
             if (e instanceof Bat dying && dying.isDeadOrDying() && isSecretBat(dying)) {
-                onBatKill(client, player, dying);
+                onBatKill(dying.getId(), dying.position(), player);
+            } else if (e instanceof Bat live && !live.isRemoved() && isSecretBat(live)
+                    && live.distanceTo(player) <= BAT_KILL_RANGE) {
+                nearNow.put(live.getId(), live.position());
             }
             if (!(e instanceof Bat bat) || bat.isDeadOrDying() || seenBats.contains(bat.getId())) {
                 continue;
@@ -328,6 +344,7 @@ public final class AwaitEvents {
             addSecret("bat " + bat.getId(), "bat spawned at " + p.toShortString()
                     + String.format(Locale.US, " (%.1f blocks from you)", d));
         }
+        tickVanished(client, player, nearNow);
         int now = com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(client);
         if (now >= 0) {
             if (lastTabCrypts >= 0 && now > lastTabCrypts) {
@@ -803,6 +820,8 @@ public final class AwaitEvents {
      *  or prince kill is attributed to. */
     public static void onLocalWeaponUse() {
         lastWeaponUse = ticks;
+        Minecraft mc = Minecraft.getInstance();
+        lastUseWarp = mc.player != null && ItemIdentity.isEtherwarpItem(mc.player.getMainHandItem());
     }
 
     /** Right clicks of his (a held key's burst is one) since the game started - a BAT node's Spirit Sceptre counts its own. */
@@ -843,13 +862,14 @@ public final class AwaitEvents {
      * A secret bat dying near him (its death event reaches the client as health 0): his BAT node's kill when one of his
      * weapon uses was at most {@link #CRYPT_WINDOW} ticks before it, as a crypt kill is attributed. Each bat once.
      */
-    private static void onBatKill(Minecraft client, LocalPlayer player, Bat bat) {
+    private static void onBatKill(int id, Vec3 at, LocalPlayer player) {
         // Judged once per run, not once per window: its body is still dying when the next node's window opens a warp
         // away, and was "ignored: bat died 10-46 blocks away" after it had been counted (acrun-1126-pm).
-        if (!RouteRunMemory.batDied(bat.getId(), bat.position())) {
+        if (!RouteRunMemory.batDied(id, at)) {
             return;
         }
-        double d = bat.distanceTo(player);
+        BlockPos pos = BlockPos.containing(at);
+        double d = at.distanceTo(player.position());
         int ago = ticks - lastWeaponUse;
         if (d > BAT_KILL_RANGE || ago > CRYPT_WINDOW) {
             LOGGER.info("[AutoRoutes] secret ignored: bat died {} blocks away, your last weapon use {} tick(s) earlier",
@@ -858,23 +878,43 @@ public final class AwaitEvents {
         }
         bats++;
         LOGGER.info("[AwaitEvents] bat kill counted at {} tick {}: bat count {} -> {} ({} blocks, weapon use {} tick(s) ago)",
-                bat.blockPosition().toShortString(), ticks, bats - 1, bats, String.format(Locale.ROOT, "%.1f", d), ago);
-        pending.add("await bat " + bats + ": secret bat killed at " + bat.blockPosition().toShortString()
+                pos.toShortString(), ticks, bats - 1, bats, String.format(Locale.ROOT, "%.1f", d), ago);
+        pending.add("await bat " + bats + ": secret bat killed at " + pos.toShortString()
                 + String.format(Locale.US, " (%.1f blocks from you, your weapon use %d tick(s) earlier)", d, ago));
         // The kill is also a SECRET for an await (a bat's hurt/death sound calls onSecret on the waiting node),
         // unless this bat's appearance was already counted this run - one bat, one secret. killer560's Spider, Mod Only
         // Test 2026-10-19 15:33 and 15:36: the bat was alive before the route began (so its appearance was never
         // counted), #1 BAT killed it, and #2 PATH "await 2" (the chest and that bat) sat at 1/2 until he left-clicked.
-        String key = "bat " + bat.getId();
+        String key = "bat " + id;
         boolean appearanceCounted = RouteRunMemory.has(key);
-        RouteRunMemory.gotSecret(key, bat.position(), "secret bat killed at " + bat.blockPosition().toShortString());
+        RouteRunMemory.gotSecret(key, at, "secret bat killed at " + pos.toShortString());
         if (appearanceCounted) {
             LOGGER.info("[AutoRoutes] secret: bat kill at {} not counted again - its appearance already counted this run",
-                    bat.blockPosition().toShortString());
+                    pos.toShortString());
         } else {
-            addSecret(key, "secret bat killed by you at " + bat.blockPosition().toShortString()
+            addSecret(key, "secret bat killed by you at " + pos.toShortString()
                     + String.format(Locale.US, " (%.1f blocks from you)", d));
         }
+    }
+
+    /**
+     * Secret bats near him last tick that are gone from the client now, alive: a use of ours (not a warp's) at most
+     * {@link #VANISH_WINDOW} ticks ago and no jump of his own is a kill. A bat out of range or removed after his warp is not.
+     */
+    private static void tickVanished(Minecraft client, LocalPlayer player, Map<Integer, Vec3> nearNow) {
+        boolean still = lastPlayerPos != null && lastPlayerPos.distanceToSqr(player.position()) < 6.25;
+        if (still && !lastUseWarp && ticks - lastWeaponUse <= VANISH_WINDOW) {
+            for (Map.Entry<Integer, Vec3> e : nearBats.entrySet()) {
+                Entity now = client.level.getEntity(e.getKey());
+                if (!nearNow.containsKey(e.getKey()) && (now == null || now.isRemoved())) {
+                    LOGGER.info("[AwaitEvents] secret bat {} at {} vanished alive {} tick(s) after your use - counted as the kill",
+                            e.getKey(), BlockPos.containing(e.getValue()).toShortString(), ticks - lastWeaponUse);
+                    onBatKill(e.getKey(), e.getValue(), player);
+                }
+            }
+        }
+        nearBats = nearNow;
+        lastPlayerPos = player.position();
     }
 
     private static void addSecret(String key, String what) {

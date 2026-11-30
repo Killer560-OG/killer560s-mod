@@ -5294,6 +5294,12 @@ public final class RouteExecutor {
             // on a bat Auto Clear had killed 3 s and 48 s before (acrun-1126-pm).
             Vec3 at = RouteCoords.toReal(frame, node.relativePos());
             int dead = RouteRunMemory.deadBatsNear(at, AwaitEvents.BAT_SPAWN_RANGE);
+            // A bat counted when it appeared (his route walked past it) and gone from the client now, none alive here:
+            // someone took it (Pipes #23, 2026-11-29: map 7/7, then 1.5 s held on nothing and "given up").
+            net.minecraft.world.entity.ambient.Bat liveBat = nearestSecretBat(client, player);
+            if (dead < goal && (liveBat == null || liveBat.distanceTo(player) > AwaitEvents.BAT_SPAWN_RANGE)) {
+                dead = RouteRunMemory.batsGotNear(at, AwaitEvents.BAT_SPAWN_RANGE);
+            }
             if (dead >= goal) {
                 LOGGER.info("[AutoRoutes] Node #{} BAT: {} secret bat(s) already died within {} blocks this run - not "
                         + "attacking", route.indexOf(node) + 1, dead, AwaitEvents.BAT_SPAWN_RANGE);
