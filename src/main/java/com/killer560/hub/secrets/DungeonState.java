@@ -240,6 +240,15 @@ public final class DungeonState {
         return roomSimActive ? "M7" : cachedFloor;
     }
 
+    /** Master Mode as the server shows it: the sidebar's floor (Hypixel's, or the sim's own "The Catacombs (M7)" for a
+     *  generated Master Mode floor), or a sim boss started in Master Mode. Not {@link #getFloor()}, which reads every sim
+     *  clear as M7 (sim-crypt-prince-1129: Skip Kills then skipped every crypt node in a single-room sim). */
+    public static boolean isMasterMode() {
+        if (simBoss) return simBossMaster;
+        String f = cachedFloor;
+        return f != null && f.startsWith("M");
+    }
+
     public static boolean isF7OrM7() {
         return simOverrideActive || roomSimActive || "F7".equals(cachedFloor) || "M7".equals(cachedFloor);
     }

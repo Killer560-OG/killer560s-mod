@@ -30,7 +30,8 @@
      "Dungeon Map: a room is now identified on the tick its chunk arrives, instead of at the next map scan pass up to a quarter second later.",
      "Dungeon Breaker charges are now tracked while you dig (they come back 2 every third of a second and each dig in a run costs 1), so the click guard, Breaker Aura, Auto Routes breaker nodes and the Breaker Charges HUD no longer read a count that only updates after a delay.",
      "Dungeons Autopilot insta clears rooms on its way from the start of a run (the first decision waits up to 3 s for the dungeon map), warps onto the Quiz answer spot when Oruo has not begun 1 s after it arrived off it, and in Solo stops a route or clear the tick the score reaches 300 and goes to the finish",
-     "Dungeon Puzzle HUD and P4 Style: the P4 solver now uses the shared Solver ESP rows (style, color, waypoint outline or fill) and your old P4 fill and color settings carry over."
+     "Dungeon Puzzle HUD and P4 Style: the P4 solver now uses the shared Solver ESP rows (style, color, waypoint outline or fill) and your old P4 fill and color settings carry over.",
+     "Auto Routes: Master Mode One Try and Skip Kills now act only on a Master Mode floor, so crypt and Prince nodes kill again in a dungeon sim room."
     ]
    }
   ]

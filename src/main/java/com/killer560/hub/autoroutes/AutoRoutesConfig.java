@@ -393,14 +393,11 @@ public final class AutoRoutesConfig {
     public void setMasterOneTry(boolean v) { masterOneTry = v; }
     public boolean isMasterSkipKills() { return masterSkipKills; }
     public void setMasterSkipKills(boolean v) { masterSkipKills = v; }
-    /** One Try is on and the run is a Master Mode floor (read off DungeonState, no scan). */
+    /** One Try is on and the run is a Master Mode floor as the sidebar shows it (DungeonState.isMasterMode, no scan). */
     public boolean masterOneTryNow() { return masterOneTry && isMasterFloor(); }
     /** Skip Kills applies: One Try on, Skip Kills on, Master Mode floor. */
     public boolean masterSkipNow() { return masterOneTry && masterSkipKills && isMasterFloor(); }
-    private static boolean isMasterFloor() {
-        String f = com.killer560.hub.secrets.DungeonState.getFloor();
-        return f != null && f.startsWith("M");
-    }
+    private static boolean isMasterFloor() { return com.killer560.hub.secrets.DungeonState.isMasterMode(); }
 
     public boolean isUniformColor() { return uniformColor; }
     public void setUniformColor(boolean v) { uniformColor = v; }
