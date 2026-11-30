@@ -439,9 +439,14 @@ public final class SimWaterPuzzle {
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("SimWaterPuzzle.tick", SimWaterPuzzle::tick));
     }
 
+    /** The water runs on SERVER ticks: a stall ({@link com.killer560.hub.util.PerTickServerClock#holdForTest}) holds it. */
+    private static final com.killer560.hub.util.PerTickServerClock.Step JUDGE_STEP =
+            new com.killer560.hub.util.PerTickServerClock.Step();
+
     private static void tick(Minecraft client) {
+        int step = JUDGE_STEP.take();
         if (!isArmed() || !SimState.canAct(client)) return;
-        tickCounter++;
+        tickCounter += step;
         Long due = WOOL_DUE.peekFirst();
         if (due != null && tickCounter >= due) {
             WOOL_DUE.pollFirst();
@@ -578,6 +583,20 @@ public final class SimWaterPuzzle {
         readLayers(level);
         removeRewardChest(level);
 
+        if (forcedBoard >= 0) {
+            // Testkit: the markers say the forced board (the four share three cells: all cleared, then its own set).
+            for (WaterSolverFeature.IdentifierMarker marker : WaterSolverFeature.IDENTIFIER_MARKERS) {
+                BlockPos pos = at(marker.x(), marker.y(), marker.z());
+                if (pos != null) level.setBlock(pos, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), WRITE_FLAGS);
+            }
+            for (WaterSolverFeature.IdentifierMarker marker : WaterSolverFeature.IDENTIFIER_MARKERS) {
+                BlockPos pos = at(marker.x(), marker.y(), marker.z());
+                if (pos != null && marker.identifier() == forcedBoard) {
+                    level.setBlock(pos, marker.block().defaultBlockState(), WRITE_FLAGS);
+                }
+            }
+        }
+        WaterSolverFeature.forgetBoard();
         int identifier = identifierAt(level);
         if (identifier < 0) {
             // The capture's own marker is the terracotta one, so board 0 is the honest fallback - and saying
@@ -586,7 +605,7 @@ public final class SimWaterPuzzle {
             identifier = 0;
         }
         boolean optimized = WaterSolverConfig.getInstance().isOptimizedPath();
-        String slots = pickBoard(optimized, identifier);
+        String slots = forcedSlots != null ? forcedSlots : pickBoard(optimized, identifier);
         if (slots == null) {
             LOGGER.warn("Sim Water Board: water-solutions.json has no board for identifier {} with optimizedPath"
                     + " {} - not armed", identifier, optimized);
@@ -741,6 +760,12 @@ public final class SimWaterPuzzle {
         Map.Entry<LeverBlock, Double> due = timed.get(timedDone);
         if (due.getKey() != lever) {
             offScript("the " + label(lever) + " lever - the water is waiting on " + label(due.getKey()));
+            return;
+        }
+        if (spoilLeft > 0 && spoiledAttempt != openedTick) {
+            spoiledAttempt = openedTick;
+            spoilLeft--;
+            offScript("the " + label(lever) + " lever - spoiled by the test");
             return;
         }
         double elapsed = (tickCounter - openedTick) / 20.0;
@@ -1089,6 +1114,31 @@ public final class SimWaterPuzzle {
     public static void lockRewardForTest(boolean locked) { rewardLockedForTest = locked; }
     /** Testkit: answer the next {@code n} uses of the unlocked chest "locked" too (a server a tick behind the gate). */
     public static void refuseUsesForTest(int n) { refuseUses = n; }
+
+    private static volatile int forcedBoard = -1;
+    private static volatile String forcedSlots;
+    private static volatile int spoilLeft;
+    private static long spoiledAttempt = Long.MIN_VALUE;
+
+    /** Testkit: the next arm uses board {@code identifier} with wool {@code slots} ("014"); -1 / null for the room's own. */
+    public static void forceBoardForTest(int identifier, String slots) {
+        forcedBoard = identifier;
+        forcedSlots = slots;
+    }
+
+    /** Testkit: back to the room's own board, nothing spoiled. */
+    public static void clearForTest() {
+        forcedBoard = -1;
+        forcedSlots = null;
+        spoilLeft = 0;
+    }
+
+    /** Testkit: the first timed click of each of the next {@code n} water runs is not counted, as a click early in water
+     *  time is not, so that run cannot finish. */
+    public static void spoilRunsForTest(int n) {
+        spoilLeft = n;
+        spoiledAttempt = Long.MIN_VALUE;
+    }
 
     /** Where the reward chest stands (from arm time, locked until solved), or null. For the testkit's 93-solve-waterboard. */
     public static BlockPos rewardChestPos() { return rewardChest; }

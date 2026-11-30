@@ -1495,7 +1495,8 @@ final class Autopilot {
             case "higher blaze", "lower blaze" -> a.isAutoBlazeEnabled();
             case "creeper beams" -> a.isAutoBeamsEnabled();
             case "boulder" -> a.isAutoBoulderEnabled();
-            case "water board" -> a.isAutoWaterEnabled();
+            case "water board" -> a.isAutoWaterEnabled()
+                    && !com.killer560.hub.autopuzzles.AutoPuzzleActivity.gaveUpTwice("Water Board");
             case "tic tac toe" -> a.isAutoTicTacToeEnabled();
             case "teleport maze" -> a.isAutoTeleportMazeEnabled();
             case "quiz" -> a.isAutoQuizEnabled();

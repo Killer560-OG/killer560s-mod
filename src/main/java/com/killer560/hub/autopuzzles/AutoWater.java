@@ -101,6 +101,14 @@ final class AutoWater {
         CHEST.tick(Minecraft.getInstance());
     }
 
+    /** testkit (a Grim session, no room): one lever click as the lever step and the reset clicks send it (ActionGate's gate,
+     *  then the use) on {@code pos}; ticked like {@link #chestTickForTest}. */
+    public static boolean leverClickForTest(net.minecraft.core.BlockPos pos) {
+        Minecraft client = Minecraft.getInstance();
+        AutoPuzzleUtil.turnTick(client);
+        return AutoPuzzleUtil.gateWorldClick(client, pos) && AutoPuzzleUtil.interactBlock(client, pos);
+    }
+
     public static boolean chestActiveForTest() {
         return CHEST.isActive();
     }
@@ -190,6 +198,9 @@ final class AutoWater {
             waitFor(!WaterSolverConfig.getInstance().isEnabled() ? "Water Board Solver is off"
                     : stoppedThisRoom ? "stopped for this room" : "the solver's data predates this world");
             CAMERA.release(client.player);
+            return;
+        }
+        if (recovery(client)) {
             return;
         }
         LocalPlayer player = client.player;
@@ -476,7 +487,49 @@ final class AutoWater {
         }
     }
 
+    /** Resets of a failed board this visit before the auto gives up on it (killer560 11-29: "make backups if it does fail"). */
+    static final int MAX_RECOVERIES = 2;
+    private static int recoverySeen;
+    private static int recoveryTries;
+
+    /**
+     * The solver found the board failed ({@link WaterSolverFeature#recoverySerial} moved): leave the chest and click its reset
+     * levers, up to {@link #MAX_RECOVERIES} times a visit, then stop for this room so Autopilot moves on. True while the water
+     * drains after a reset (nothing to click), and on the tick it gives up.
+     */
+    private static boolean recovery(Minecraft client) {
+        int serial = WaterSolverFeature.recoverySerial();
+        if (serial != recoverySeen) {
+            recoverySeen = serial;
+            atChest = false;
+            CHEST.reset(client);
+            WaterGates.disarm();
+            if (++recoveryTries > MAX_RECOVERIES) {
+                stoppedThisRoom = true;
+                CAMERA.release(client.player);
+                AutoReposition.releaseSneak(client);
+                AutoPuzzleActivity.gaveUp(ROOM);
+                AutoPuzzleActivity.ended();
+                LOGGER.info("[AutoPuzzles] Water: board failed again after {} resets - stopping for this room", MAX_RECOVERIES);
+                ModChat.send(AutoPuzzlesFeature.CHAT, ModChat.text("Water Board: "), ModChat.bad("still not solved after "
+                        + MAX_RECOVERIES + " resets"), ModChat.text(" - auto stopped for this room."));
+                return true;
+            }
+            LOGGER.info("[AutoPuzzles] Water: board failed - clicking its levers back (reset {} of {})", recoveryTries,
+                    MAX_RECOVERIES);
+            ModChat.send(AutoPuzzlesFeature.CHAT, ModChat.text("Water Board: "), ModChat.bad("board failed"),
+                    ModChat.text(" - resetting it (" + recoveryTries + " of " + MAX_RECOVERIES + ")."));
+        }
+        if (WaterSolverFeature.recovering() && WaterSolverFeature.nextClick() == null) {
+            waitFor("the water to drain after the reset");
+            return true;
+        }
+        return false;
+    }
+
     private static void reset(Minecraft client) {
+        recoverySeen = WaterSolverFeature.recoverySerial();
+        recoveryTries = 0;
         loggedWait = null;
         REPOSITION.cancel(client);
         AutoReposition.releaseSneak(client);

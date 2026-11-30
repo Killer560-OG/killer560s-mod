@@ -41,6 +41,7 @@ public final class AutoPuzzleActivity {
             solvedRooms.clear();
             endedRooms.clear();
             failedRooms.clear();
+            gaveUpRooms.clear();
         }
     }
 
@@ -104,6 +105,19 @@ public final class AutoPuzzleActivity {
     public static void simFailed(String room) {
         Minecraft client = Minecraft.getInstance();
         client.execute(() -> puzzleFailed(client, room));
+    }
+
+    /** Rooms whose auto gave up on the puzzle this world, with how many times. */
+    private static final java.util.Map<String, Integer> gaveUpRooms = new java.util.HashMap<>();
+
+    /** The auto of {@code room} gave up on it this visit (Auto Water Board after its resets). */
+    static void gaveUp(String room) {
+        gaveUpRooms.merge(room, 1, Integer::sum);
+    }
+
+    /** Whether the auto of {@code room} gave up on it twice this world: Autopilot comes back once, then leaves it to him. */
+    public static boolean gaveUpTwice(String room) {
+        return gaveUpRooms.getOrDefault(room, 0) >= 2;
     }
 
     /** Whether he failed {@code room}'s puzzle this world with no reset or solve since. */

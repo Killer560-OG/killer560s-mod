@@ -219,6 +219,10 @@ public final class PerTickServerClock {
                 checkPace(since);
                 advanced = trusted && withinWall(since);
             }
+            if (advanced && holdLeft > 0) {
+                holdLeft--;
+                advanced = false;
+            }
             if (advanced) {
                 clock++;
                 trustedPings++;
@@ -428,7 +432,9 @@ public final class PerTickServerClock {
 
     private static synchronized long clientTickLocked(long untrustedStep) {
         long before = clock;
-        if (!trusted) {
+        if (!trusted && holdLeft > 0) {
+            holdLeft--;
+        } else if (!trusted) {
             clock += untrustedStep;
         } else {
             trustedTicks++;
@@ -585,6 +591,14 @@ public final class PerTickServerClock {
     /** Testkit: whether this world's server was caught pinging faster than it can tick. */
     public static boolean notPerTick() {
         return notPerTick;
+    }
+
+    private static int holdLeft;
+
+    /** Testkit: a server stall of {@code ticks} server ticks (the clock skips that many pings, or client ticks while
+     *  untrusted), as Hypixel's 1.85 s one on 11-29 did, inside a client that runs in lockstep with its server. */
+    public static synchronized void holdForTest(int ticks) {
+        holdLeft = ticks;
     }
 
     public static void untrustForTest() {

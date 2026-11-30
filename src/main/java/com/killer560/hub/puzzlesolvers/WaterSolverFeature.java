@@ -145,6 +145,7 @@ public final class WaterSolverFeature {
     public static void register() {
         // Shared solver highlight pipelines must exist before the level renderer precompiles them.
         SolverEspRender.init();
+        com.killer560.hub.util.PerTickServerClock.register();
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("WaterSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("Water Solver tick", () -> WaterSolverConfig.getInstance().isEnabledRaw()), WaterSolverFeature::tick));
         SolverEspRender.registerRender("Water Solver", () -> WaterSolverConfig.getInstance().isEnabledRaw(), WaterSolverFeature::onWorldRender);
     }
@@ -154,7 +155,11 @@ public final class WaterSolverFeature {
                 "solutions resource missing - no board will ever get timings", "solutions");
     }
 
-    private static void tick(Minecraft client) { tickInner(client); }
+    private static void tick(Minecraft client) {
+        serverTicks += SERVER_STEP.take();
+        tickInner(client);
+        recoveryTick(client);
+    }
 
     private static void tickInner(Minecraft client) {
         // Boss check: the reference e42d3316 "reset when entering boss" (2026-09-14 port).
@@ -200,11 +205,29 @@ public final class WaterSolverFeature {
                     + WaterSolverConfig.getInstance().isOptimizedPath());
         }
 
+        Board kept = lastBoard;
+        if (kept != null && kept.level() == level && kept.key().equals(roomKey) && !woolClear(level, clayAndRotation)) {
+            // Back on a board this world that was left unfinished: its wool no longer reads as the start, so the board
+            // it was is loaded and put back first.
+            patternIdentifier = kept.identifier();
+            boardTimes = kept.times();
+            startPowered.putAll(kept.powered());
+            waterBaseline = kept.baseline();
+            phase = Phase.SOLVING;
+            recoveries++;
+            startReset(level, "it was left unfinished");
+            return;
+        }
         StringBuilder extendedSlots = new StringBuilder();
         WoolColor[] colors = WoolColor.values();
         for (int i = 0; i < colors.length; i++) {
             BlockPos real = realPos(15, 56, colors[i].z, clayAndRotation);
-            boolean extended = !level.getBlockState(real).isAir();
+            net.minecraft.world.level.block.state.BlockState cell = level.getBlockState(real);
+            if (cell.is(Blocks.MOVING_PISTON)) {
+                LOG.scan("moving", "scan waiting: a wool column is still moving");
+                return; // read once the pistons settle: a moving cell is neither out nor in
+            }
+            boolean extended = !cell.isAir();
             if (extended) {
                 extendedSlots.append(i);
             }
@@ -240,6 +263,21 @@ public final class WaterSolverFeature {
             return;
         }
 
+        loadTimes(leverTimes);
+        boardTimes = leverTimes;
+        for (LeverBlock lever : LeverBlock.values()) {
+            startPowered.put(lever, leverPowered(level, lever));
+        }
+        waterBaseline = waterCount(level, clayAndRotation);
+        lastBoard = new Board(level, roomKey, identifier, leverTimes, new EnumMap<>(startPowered), waterBaseline);
+        phase = Phase.SOLVING;
+        lastClickTick = -1;
+        patternIdentifier = identifier;
+        LOGGER.info("[WaterSolver] solution computed: board {} wool slots {} optimizedPath={} -> lever times {}",
+                identifier, extendedSlots, WaterSolverConfig.getInstance().isOptimizedPath(), solutions);
+    }
+
+    private static void loadTimes(Map<String, List<Double>> leverTimes) {
         solutions.clear();
         for (LeverBlock lever : LeverBlock.values()) {
             lever.clicked = 0;
@@ -252,10 +290,7 @@ public final class WaterSolverFeature {
                 LOGGER.warn("[WaterSolver] solution key \"{}\" names no known lever - its times are ignored", entry.getKey());
             }
         }
-        patternIdentifier = identifier;
         remainingCache = null;
-        LOGGER.info("[WaterSolver] solution computed: board {} wool slots {} optimizedPath={} -> lever times {}",
-                identifier, extendedSlots, WaterSolverConfig.getInstance().isOptimizedPath(), solutions);
     }
 
     private static LeverBlock fromKey(String key) {
@@ -388,7 +423,8 @@ public final class WaterSolverFeature {
 
     public static long getOpenedWaterTick() { return openedWaterTick; }
 
-    public static long getTickCounter() { return tickCounter; }
+    /** The solver's clock: SERVER ticks ({@link com.killer560.hub.util.PerTickServerClock}), which the water flows by. */
+    public static long getTickCounter() { return serverTicks; }
 
     /** Total lever clicks counted so far this room (lets the auto confirm its click registered). */
     public static int getCountedClicks() {
@@ -404,19 +440,20 @@ public final class WaterSolverFeature {
         if (solutions.isEmpty()) return;
         for (LeverBlock lever : solutions.keySet()) {
             if (leverRealPos(lever).equals(clicked)) {
-                if (lever == LeverBlock.WATER && openedWaterTick == -1) {
-                    openedWaterTick = tickCounter;
+                if (lever == LeverBlock.WATER && openedWaterTick == -1 && phase == Phase.SOLVING) {
+                    openedWaterTick = serverTicks;
                     LOGGER.info("[WaterSolver] water lever opened at solver tick {} - timed clicks count from here",
-                            tickCounter);
+                            serverTicks);
                 }
+                lastClickTick = serverTicks;
                 lever.clicked++;
                 remainingCache = null;
                 List<Double> times = solutions.get(lever);
                 NextClick next = nextClick();
                 LOGGER.info("[WaterSolver] step advanced: {} lever clicked at {} (click {} of {}, tick {}, {} since water)"
                                 + " - next {}", lever, clicked == null ? "null" : clicked.toShortString(), lever.clicked,
-                        times == null ? 0 : times.size(), tickCounter,
-                        openedWaterTick == -1 ? "water not opened" : (tickCounter - openedWaterTick) + " ticks",
+                        times == null ? 0 : times.size(), serverTicks,
+                        openedWaterTick == -1 ? "water not opened" : (serverTicks - openedWaterTick) + " ticks",
                         next == null ? "none (all clicks done)" : next.pos().toShortString() + " at "
                                 + String.format(Locale.ROOT, "%.2fs", next.time()) + (next.water() ? " (water)" : ""));
                 return;
@@ -509,7 +546,7 @@ public final class WaterSolverFeature {
     private static String labelFor(int timeInTicks) {
         if (isReadyNow(timeInTicks)) return "§a§lCLICK ME!";
         if (openedWaterTick == -1) return secondsLabel(timeInTicks);
-        long remaining = openedWaterTick + timeInTicks - tickCounter;
+        long remaining = openedWaterTick + timeInTicks - serverTicks;
         return secondsLabel(remaining);
     }
 
@@ -533,7 +570,7 @@ public final class WaterSolverFeature {
      *  color so both flip from waiting to ready at the exact same instant. */
     private static boolean isReadyNow(int timeInTicks) {
         if (openedWaterTick == -1) return timeInTicks == 0;
-        long remaining = openedWaterTick + timeInTicks - tickCounter;
+        long remaining = openedWaterTick + timeInTicks - serverTicks;
         return remaining <= 0;
     }
 
@@ -582,5 +619,148 @@ public final class WaterSolverFeature {
         patternIdentifier = -1;
         openedWaterTick = -1;
         tickCounter = 0;
+        phase = Phase.SOLVING;
+        boardTimes = null;
+    }
+
+    // ---- Recovery (waterboard-fail-1129). A board whose clicks all went out but whose water did not finish (a click
+    // early or late in WATER time: a 1.85 s Hypixel stall did it on 11-29) is put back: every lever that differs from
+    // its start is clicked back, the water drains, and the board's own solution runs again.
+
+    private static final com.killer560.hub.util.PerTickServerClock.Step SERVER_STEP =
+            new com.killer560.hub.util.PerTickServerClock.Step();
+    /** Server ticks seen (all the time, also outside a dungeon): the clock every lever time is measured on. */
+    private static long serverTicks = 0;
+
+    private enum Phase { SOLVING, RESET, DRAIN }
+
+    private static Phase phase = Phase.SOLVING;
+    private static Map<String, List<Double>> boardTimes;
+    private static final EnumMap<LeverBlock, Boolean> startPowered = new EnumMap<>(LeverBlock.class);
+    private static long lastClickTick = -1;
+    private static long phaseTick;
+    private static int waterBaseline;
+    private static int lastWater;
+    private static long waterSameSince;
+    private static int recoveries;
+
+    /** The last board solved, this world: a visit back to it while unfinished loads it again instead of reading the wool. */
+    private record Board(Level level, String key, int identifier, Map<String, List<Double>> times,
+                         EnumMap<LeverBlock, Boolean> powered, int baseline) {
+    }
+
+    private static volatile Board lastBoard;
+
+    /** The sim built a fresh board in the same world: the board left before it is not this one. */
+    public static void forgetBoard() {
+        lastBoard = null;
+    }
+
+    /** Server ticks after the last click before a board whose wool is still out counts as failed (the water reaches the
+     *  walkway 25-55 ticks after the last lever on his sessions). */
+    static final int FAIL_AFTER_TICKS = 120;
+    private static final int DRAIN_MAX_TICKS = 400;
+
+    /** Bumped each time a failed board is detected and its reset begins: Auto Water Board counts its tries by it. */
+    public static int recoverySerial() { return recoveries; }
+
+    /** Whether the solver is putting a failed board back (its highlights are the reset clicks, or the water drains). */
+    public static boolean recovering() { return phase != Phase.SOLVING && patternIdentifier != -1; }
+
+    private static void recoveryTick(Minecraft client) {
+        if (lastBoard != null && lastBoard.level() != client.level) lastBoard = null; // no old world held
+        if (patternIdentifier == -1 || boardTimes == null || client.level == null) return;
+        int[] cr = LiveMapFeature.currentRoomClayAndRotation();
+        RoomEntry room = LiveMapFeature.currentRoomEntry();
+        if (cr == null || room == null || !"Water Board".equals(room.name)) return;
+        switch (phase) {
+            case SOLVING -> {
+                if (openedWaterTick == -1 || lastClickTick < 0 || serverTicks - lastClickTick < FAIL_AFTER_TICKS
+                        || !remainingClicks().isEmpty()) return;
+                if (woolClear(client.level, cr)) {
+                    lastBoard = null; // solved: nothing to come back to
+                    return;
+                }
+                recoveries++;
+                startReset(client.level, "the water did not finish " + (serverTicks - lastClickTick)
+                        + " ticks after the last click");
+            }
+            case RESET -> {
+                if (!remainingClicks().isEmpty()) return;
+                phase = Phase.DRAIN;
+                phaseTick = serverTicks;
+                lastWater = -1;
+                solutions.clear();
+                remainingCache = null;
+                LOGGER.info("[WaterSolver] recovery: levers back, waiting for the water to drain");
+            }
+            case DRAIN -> {
+                long waited = serverTicks - phaseTick;
+                if (waited % 5 != 0) return;
+                int water = waterCount(client.level, cr);
+                if (water != lastWater) {
+                    lastWater = water;
+                    waterSameSince = serverTicks;
+                }
+                if (waited < 20 || water > waterBaseline && serverTicks - waterSameSince < 40 && waited < DRAIN_MAX_TICKS) {
+                    return;
+                }
+                if (startReset(client.level, "a lever was not back after the reset")) return;
+                loadTimes(boardTimes);
+                phase = Phase.SOLVING;
+                openedWaterTick = -1;
+                lastClickTick = -1;
+                LOGGER.info("[WaterSolver] recovery: water drained ({} blocks after {} ticks) - solving board {} again",
+                        water, waited, patternIdentifier);
+                com.killer560.hub.util.ModChat.send("Water Solver", com.killer560.hub.util.ModChat.text("Board reset - "),
+                        com.killer560.hub.util.ModChat.good("solving it again"), com.killer560.hub.util.ModChat.text("."));
+            }
+        }
+    }
+
+    /** Loads a zero-time click for every lever off its start. From the drain, false (nothing loaded) when all are back. */
+    private static boolean startReset(Level level, String why) {
+        solutions.clear();
+        for (LeverBlock lever : LeverBlock.values()) {
+            lever.clicked = 0;
+            Boolean start = startPowered.get(lever);
+            if (start != null && start != leverPowered(level, lever)) solutions.put(lever, List.of(0.0));
+        }
+        remainingCache = null;
+        openedWaterTick = -1;
+        if (solutions.isEmpty() && phase == Phase.DRAIN) return false;
+        LOGGER.info("[WaterSolver] recovery {}: {} - clicking back {}", recoveries, why, solutions.keySet());
+        if (phase == Phase.SOLVING) {
+            com.killer560.hub.util.ModChat.send("Water Solver", com.killer560.hub.util.ModChat.bad("Board failed"),
+                    com.killer560.hub.util.ModChat.text(" - " + why + ". Click the highlighted levers to reset it."));
+        }
+        phase = solutions.isEmpty() ? Phase.DRAIN : Phase.RESET;
+        phaseTick = serverTicks;
+        lastWater = -1;
+        return true;
+    }
+
+    private static boolean leverPowered(Level level, LeverBlock lever) {
+        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(leverRealPos(lever));
+        return state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED)
+                && state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED);
+    }
+
+    private static boolean woolClear(Level level, int[] cr) {
+        for (WoolColor color : WoolColor.values()) {
+            if (!level.getBlockState(realPos(15, 56, color.z, cr)).isAir()) return false;
+        }
+        return true;
+    }
+
+    /** Water blocks in the board's plane (relative z 26, x 4..28, y 58..82): 625 reads, every 5 ticks while draining. */
+    private static int waterCount(Level level, int[] cr) {
+        int n = 0;
+        for (int x = 4; x <= 28; x++) {
+            for (int y = 58; y <= 82; y++) {
+                if (level.getFluidState(realPos(x, y, 26, cr)).is(net.minecraft.tags.FluidTags.WATER)) n++;
+            }
+        }
+        return n;
     }
 }
