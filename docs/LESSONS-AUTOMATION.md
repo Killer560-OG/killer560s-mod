@@ -133,6 +133,18 @@ Key rooms, and Blink, Inventory Walk, Zero Ping Etherwarp and Zero Ping Chain (t
   added, so the fall's lead is unchanged); his left click still makes it wait a tick (his own dig is MultiBreak). Not
   moved yet: the boom tap (START + ABORT at START), obsidian's START, Breaker Aura (it waits a tick for his click).
   Testkit 62-argrim-1127-breakerfall-same-* / same0-* assert his use shares the dig's server tick and never follows it.
+- **A teleport does not move the client's last-sent look (etherpath-click-1129).** 26.3's `handleMovePlayer` answers a
+  teleport with an accept that carries the new look, but leaves `LocalPlayer.yRotLast/xRotLast` at the old values, while
+  GrimAC takes the accept's look. Turning back to exactly the old float afterwards sends no rotation, so every `use_item`
+  then carries a look Grim never heard, and each one is BadPacketsJ (testkit 1129-hx-beamsexit-same-use drew J x28-32 with
+  no feature acting: the test aimed on the client after a yaw 90/pitch 0 teleport; the aim now goes in the teleport).
+  A mouse never lands on that float, but code that restores a saved look after a teleport would hit it (open: sync the
+  last-sent look on accept).
+- **A warp trip gives his slot back (etherpath-click-1129).** An Auto Clear trip that swaps to the AOTV holds it only
+  for its own hops: `ClearExecutor.armHandBack` (exact trips, and any trip after `swapAtFirstHop`, the green room warp)
+  records his slot at the swap and `tickHandBack` selects it again once a hop has gone and the tick allows a swap
+  (`swapWouldFlag`, `inTick`), and his queued click waits for its own hand (`sendFromThisTick` late). Before, an exact
+  trip kept the AOTV, and his right clicks rode it (testkit 1129-hx-quizwarp-same-use: 104 AOTV uses on origin).
 - **His hand during a body-turning aura (grimgapB-1105).** GrimAC judges his attack by the look of the NEXT movement
   packet, so an attack of his while Breaker Aura (BreakerAim) or a TurnFirst aura (Secret Aura...) has the body turned is
   Hitboxes on the entity under his crosshair. Both now give the body back in the tick his attack click is queued

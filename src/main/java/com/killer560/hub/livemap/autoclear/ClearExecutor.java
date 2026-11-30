@@ -355,6 +355,7 @@ public final class ClearExecutor {
 
     /** The reference {@code etherPath}: search on a background thread, then run the smoothed path. */
     public static void etherPath(BlockPos to, Runnable complete) {
+        armHandBack(false);
         goalExact = false;
         goalFastArrival = false;
         trimGoal = null;
@@ -368,6 +369,7 @@ public final class ClearExecutor {
      * where a near landing is out of reach and costs a second plan (2026-10-06).
      */
     public static void etherPathExact(BlockPos to, Runnable complete) {
+        armHandBack(true);
         goalExact = true;
         goalFastArrival = false;
         trimGoal = null;
@@ -381,6 +383,7 @@ public final class ClearExecutor {
      * as fast as possible; that settle was the route waiting on the map for nothing once the landing was the server's.
      */
     public static void etherPathArrive(BlockPos to, Runnable complete) {
+        armHandBack(false);
         goalExact = true;
         goalFastArrival = true;
         trimGoal = null;
@@ -398,14 +401,54 @@ public final class ClearExecutor {
 
     /**
      * The next trip leaves his item in hand until the tick its first hop goes (doInteract swaps then, after his queued
-     * right click has gone): GreenRoomStart, where he may right click with his own item while the sneak is heard. Swapped
-     * at the trip's start, every click of his in those ticks rode the AOTV (1126-hx-greenwarp-same-use).
+     * right click has gone), and gives his slot back once its hops are out ({@link #tickHandBack}): GreenRoomStart, and
+     * every {@link #etherPathExact} trip (the Quiz answer spot, Autopilot trips), where he may right click with his own
+     * item. Swapped at the trip's start and left in hand, every click of his rode the AOTV (1126-hx-greenwarp-same-use;
+     * 1129-hx-quizwarp-same-use: 115 AOTV uses for 12 legs, 27 warps landed).
      */
     public static void swapAtFirstHop(boolean on) {
-        swapAtHop = on;
+        nextHandBack = on;
     }
 
-    private static boolean swapAtHop;
+    private static boolean nextHandBack;
+    /** The running trip swaps at its first hop and gives his slot back ({@link #swapAtFirstHop}). */
+    private static boolean handBack;
+    /** His slot before a hand-back trip's swap to its item, -1 for none; given back by {@link #tickHandBack}. */
+    private static int backSlot = -1;
+    /** The client tick of that swap: a hop sent from it on means the item has been used. */
+    private static long backSwapTick;
+
+    /** A trip's start: whether it is a hand-back trip; a trip that is not keeps the item in hand (no slot to give back). */
+    private static void armHandBack(boolean exact) {
+        handBack = exact || nextHandBack;
+        nextHandBack = false;
+        if (!handBack) {
+            backSlot = -1;
+        }
+    }
+
+    /**
+     * His slot back after a hand-back trip, once its last hop is out (or it ended with none) and never behind a use, click
+     * or swap of this server tick (PacketOrderE). A hop sent again swaps to the item itself (doInteract).
+     */
+    private static void tickHandBack(Minecraft client, LocalPlayer player) {
+        if (backSlot < 0) {
+            return;
+        }
+        if (player.getInventory().getSelectedSlot() == backSlot || !holdingAny(AOTV)) {
+            backSlot = -1;   // back already, or he scrolled himself
+            return;
+        }
+        boolean used = !hopSendTicks.isEmpty() && hopSendTicks.get(hopSendTicks.size() - 1) >= backSwapTick;
+        if (pendingInteract != null || (nodes != null && !nodes.isEmpty()) || !used && isBusy() || hasSwappedThisTick
+                || com.killer560.hub.util.HotbarSelect.swapWouldFlag() || !com.killer560.hub.util.HotbarSelect.inTick()) {
+            return;
+        }
+        com.killer560.hub.util.HotbarSelect.select(client, player, backSlot);
+        hasSwappedThisTick = true;
+        swappedOnTick = clientTicks;
+        backSlot = -1;
+    }
 
     /**
      * {@link #etherPath} (the planner's landing, near allowed) that ends on the confirmed last landing as
@@ -421,6 +464,7 @@ public final class ClearExecutor {
      *  a block no way leads back out of, acquizlate3-1123); the trip then fails as one with no path. */
     public static void etherPathFast(BlockPos to, Runnable complete, java.util.function.Predicate<BlockPos> nearVeto) {
         nextNearVeto = nearVeto;
+        armHandBack(false);
         goalExact = false;
         goalFastArrival = true;
         trimGoal = null;
@@ -456,6 +500,7 @@ public final class ClearExecutor {
         }
         EtherwarpPathfinder.Node hop = new EtherwarpPathfinder.Node(at.x, at.y, at.z, BlockPos.containing(at).below(),
                 rot.yaw(), rot.pitch());
+        armHandBack(false);
         goalExact = true;
         goalFastArrival = true;
         trimGoal = null;
@@ -478,6 +523,7 @@ public final class ClearExecutor {
      * landing, as {@link #etherPathFast} does (Auto Clear's key trip).
      */
     public static void etherPathWithin(BlockPos to, Vec3 point, double reach, boolean fast, Runnable complete) {
+        armHandBack(false);
         goalExact = false;
         goalFastArrival = fast;
         trimGoal = to.immutable();
@@ -528,6 +574,7 @@ public final class ClearExecutor {
      * them can be reached.
      */
     public static void etherPathToTile(BlockPos to, int tileIdx, Runnable complete) {
+        armHandBack(false);
         goalExact = false;
         goalFastArrival = false;
         trimGoal = null;
@@ -1394,8 +1441,7 @@ public final class ClearExecutor {
         sendNow = true;
         compDelay = 0;
         // The item now, on the tick the queue starts: the first warp then waits only for the sneak.
-        boolean late = swapAtHop;
-        swapAtHop = false;
+        boolean late = handBack;
         if (list.get(0) instanceof ClearNode.EtherNode && !holdingAny(AOTV) && !late) {
             // Asked for from a START handler (a route that just ended, an Auto Clear trip), the swap goes now and the
             // first use may follow it this tick (onTickStart). Asked for from an END handler (Auto Secret's decide, his
@@ -1605,6 +1651,9 @@ public final class ClearExecutor {
         replans = 0;
         heldReplans = 0;
         replanPending = false;
+        // Dungeon Autopilot's trips, Etherwarp Hopper, Auto Fairy Souls: a swap to the AOTV goes back after the hops, or
+        // his clicks after landing rode it (1129-hx-beamsexit-same-use, legs 2-5: his click right after the warp).
+        armHandBack(true);
         startQueue(path, complete);
     }
 
@@ -1889,7 +1938,8 @@ public final class ClearExecutor {
     }
 
     public static void cancel() {
-        swapAtHop = false;
+        handBack = false;   // a slot to give back (backSlot) still goes back
+        nextHandBack = false;
         handBefore = -1;
         gateHold = null;
         gateRetry = null;
@@ -2176,6 +2226,7 @@ public final class ClearExecutor {
         }
         // Before this tick's hop: the body is given back once the path has no hop left to send.
         BODY.tick(client.player, aiming());
+        tickHandBack(client, client.player);
         tickEatenHop();
         doInteract(client);
         updateDelays();
@@ -2781,6 +2832,7 @@ public final class ClearExecutor {
     }
 
     private static void reset() {
+        backSlot = -1;
         searchFuture = null;
         gateHold = null;
         gateRetry = null;
@@ -3368,6 +3420,10 @@ public final class ClearExecutor {
                     }
                     if (handBefore < 0) {
                         handBefore = player.getInventory().getSelectedSlot();
+                    }
+                    if (handBack && backSlot < 0) {
+                        backSlot = player.getInventory().getSelectedSlot();
+                        backSwapTick = clientTicks;
                     }
                     // Through vanilla's own ensureHasSentCarriedItem, as Auto Routes' RouteExecutor.select does, so
                     // the game mode's carriedIndex agrees and its tick() does not send the same slot a second time

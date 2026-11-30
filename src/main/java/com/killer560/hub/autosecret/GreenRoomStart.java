@@ -61,9 +61,6 @@ public final class GreenRoomStart {
     /** Busy ticks this warp may take: one straight hop, or a planned path (its search runs off thread first). */
     private static final int PATH_TICKS = 80;
     private static int warpBudget = WARP_TICKS;
-    /** His hotbar slot when the warp began, given back once its use is out; and the newest hop by then. */
-    private static int hisSlot = -1;
-    private static long hopAtWarp;
     /** Warps that ended off their stand since the arm; after {@link #MAX_WARPS} it walks. */
     private static final int MAX_WARPS = 3;
     private static int warpMisses;
@@ -340,15 +337,12 @@ public final class GreenRoomStart {
         warping = true;
         warpTicks = 0;
         warpBudget = budget;
-        hisSlot = p.getInventory().getSelectedSlot();
-        hopAtWarp = lastHop();
         result = "warping";
     }
 
     /** The warp's tick: once its queue is over it landed by the gate (done) or the walk takes over at once. */
     private static void tickWarp(Minecraft client, LocalPlayer p) {
         ClearExecutor.finishArrivalEarly(client);
-        giveSlotBack(client, p);
         if (ClearExecutor.isBusy() && ++warpTicks <= warpBudget) {
             return;
         }
@@ -357,8 +351,6 @@ public final class GreenRoomStart {
         }
         warping = false;
         ClearExecutor.setExternalOwner(false);
-        giveSlotBack(client, p);
-        hisSlot = -1;
         double off = Math.hypot(goal.getX() + 0.5 - p.getX(), goal.getZ() + 0.5 - p.getZ());
         if (off < 1.0) {
             done = true;
@@ -371,27 +363,6 @@ public final class GreenRoomStart {
         warpTried = ++warpMisses >= MAX_WARPS;   // a landing it did not plan (his click, a correction): warp again from there
         LOGGER.info("[GreenRoomStart] the warp ended {} from {} - {} from here",
                 String.format(java.util.Locale.ROOT, "%.1f", off), goal.toShortString(), warpTried ? "walking" : "warping again");
-    }
-
-    /**
-     * Once the warp's use is out, his own hotbar slot back (the next tick at the soonest, never behind a use in one server
-     * tick): his right clicks before the start go with HIS item, not the warp item the trip swapped to, which made each a
-     * 12-block Instant Transmission (1126-hx-greenwarp-same-use). A hop sent again swaps to the warp item itself.
-     */
-    /** The client tick of ClearExecutor's newest hop use (his own clicks are not hops), -1 before any. */
-    private static long lastHop() {
-        java.util.List<Long> h = ClearExecutor.hopSendTicks();
-        return h.isEmpty() ? -1 : h.get(h.size() - 1);
-    }
-
-    private static void giveSlotBack(Minecraft client, LocalPlayer p) {
-        if (hisSlot < 0 || p.getInventory().getSelectedSlot() == hisSlot
-                || lastHop() == hopAtWarp
-                || com.killer560.hub.util.HotbarSelect.swapWouldFlag() || !com.killer560.hub.util.HotbarSelect.inTick()) {
-            return;
-        }
-        com.killer560.hub.util.HotbarSelect.select(client, p, hisSlot);
-        hopAtWarp = lastHop();
     }
 
     /**
@@ -480,10 +451,6 @@ public final class GreenRoomStart {
     private static void end(LocalPlayer p, String why) {
         if (warping) {
             warping = false;
-            if (p != null) {
-                giveSlotBack(Minecraft.getInstance(), p);
-            }
-            hisSlot = -1;
             if (!"the run started".equals(why)) {
                 ClearExecutor.cancel();   // his keys or switched off; at the start it lands and the run's trip follows
             }
