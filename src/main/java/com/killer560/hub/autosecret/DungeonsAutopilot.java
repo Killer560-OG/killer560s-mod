@@ -51,6 +51,17 @@ public final class DungeonsAutopilot {
         return on;
     }
 
+    /** Party Inner Loop's phase from his own settings: blood while his Blood Rush or Blood First is still to do, done off. */
+    static String loopPhase() {
+        if (!on) {
+            return PartyLoopPlan.DONE;
+        }
+        boolean rushing = phase == Phase.RUSH
+                || phase == Phase.ARMED && cfg().getBloodRush() != AutoSecretConfig.BloodRush.NONE
+                || cfg().isBloodFirst() && !Autopilot.bloodOpened();
+        return rushing ? PartyLoopPlan.BLOOD : PartyLoopPlan.MAIN;
+    }
+
     /** On and waiting for the run to start (green room). */
     static boolean isArmed() {
         return on && phase == Phase.ARMED;

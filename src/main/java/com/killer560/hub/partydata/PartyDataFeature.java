@@ -1,5 +1,7 @@
 package com.killer560.hub.partydata;
 
+import com.killer560.hub.autosecret.PartyLoop;
+import com.killer560.hub.autosecret.PartyLoopPlan;
 import com.killer560.hub.util.FeatureGuard;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -109,13 +111,49 @@ public final class PartyDataFeature {
             LAST_DRAGON_STATE.clear();
             QUEUE.clear();
             PartyRoomIntel.reset();
+            PartyLoop.reset();
+            loopSentMs = 0;
         }
         drainQueue();
-        if (!inDungeon || !(publishActive() || melodyPublishActive())) return;
+        if (!inDungeon || !(publishActive() || melodyPublishActive() || loopPublishActive())) return;
         if (++tickCounter < SCAN_TICKS) return;
         tickCounter = 0;
         noteDragonTransitions();
         publishSnapshot();
+        publishLoop();
+    }
+
+    /** Party Inner Loop's own switch and a party room, whatever the other sharing switches say (its own opt-in). */
+    private static boolean loopPublishActive() {
+        return PartyLoop.on() && inPartyRoom();
+    }
+
+    private static long loopSentMs;
+
+    /** His pilot state, on a change and at least every 5 s (a member not heard from for 12 s is dropped). */
+    private static void publishLoop() {
+        if (!loopPublishActive()) {
+            return;
+        }
+        PartyLoopPlan.Member self = PartyLoop.self();
+        if (self == null) {
+            return;
+        }
+        JsonObject payload = PartyDataProtocol.loopPayload(self);
+        String json = payload.toString();
+        long now = System.currentTimeMillis();
+        if ((!json.equals(SENT.get("loop")) || now - loopSentMs >= 5_000L) && enqueue(KEY_LOOP, payload)) {
+            SENT.put("loop", json);
+            loopSentMs = now;
+        }
+    }
+
+    /** Whether a queued packet may still go out: the loop only on its own switch, Team Melody on its own, the rest on all. */
+    private static boolean mayPublish(String key, boolean all) {
+        if (KEY_LOOP.equals(key)) {
+            return loopPublishActive();
+        }
+        return all || KEY_MELODY.equals(key);
     }
 
     /** Everything publishing needs, besides "we found something new to say" - see the class doc. */
@@ -145,6 +183,7 @@ public final class PartyDataFeature {
     public static final String KEY_DOOR = PartyDataProtocol.KEY_DOOR;
     public static final String KEY_DRAGON = PartyDataProtocol.KEY_DRAGON;
     public static final String KEY_MELODY = PartyDataProtocol.KEY_MELODY;
+    public static final String KEY_LOOP = PartyDataProtocol.KEY_LOOP;
 
     /**
      * One fact this client worked out itself, already in {@code dg.v1.*} wire form. {@code id} names WHICH
@@ -309,7 +348,7 @@ public final class PartyDataFeature {
         refillTokens();
         while (!QUEUE.isEmpty() && tokens >= 1.0) {
             boolean all = publishActive();
-            if (!all && !melodyPublishActive()) {
+            if (!all && !melodyPublishActive() && !loopPublishActive()) {
                 // Sharing (or the relay connection) turned off mid-run - drop what's queued rather than
                 // send it the moment it turns back on with a stale run's facts.
                 QUEUE.clear();
@@ -317,7 +356,7 @@ public final class PartyDataFeature {
             }
             JsonObject packet = QUEUE.poll();
             String key = packet.get("key").getAsString();
-            if (!all && !KEY_MELODY.equals(key)) {
+            if (!mayPublish(key, all)) {
                 // Only Team Melody is shared with the other data switches off (2026-11-01: "no matter what setting"). This
                 // check used to clear the whole queue, Melody included, so with Party Dungeon Data or relay data off
                 // publishSnapshot queued the board and it was dropped here every time (testkit 1102-boss-melody-relay).
@@ -355,7 +394,9 @@ public final class PartyDataFeature {
         InteropConfig cfg = InteropConfig.getInstance();
         // Team Melody is received whatever the relay data switches say, like it is sent (2026-11-01).
         boolean melody = PartyDataProtocol.KEY_MELODY.equals(key);
-        if ((!melody && (!cfg.isEnabled() || !cfg.isRelayData())) || !DungeonState.isInDungeon()) return;
+        // Party Inner Loop is received on its own switch only (PartyLoop.offer checks it), like it is sent.
+        boolean own = melody || PartyDataProtocol.KEY_LOOP.equals(key);
+        if ((!own && (!cfg.isEnabled() || !cfg.isRelayData())) || !DungeonState.isInDungeon()) return;
         // The relay only ever delivers a packet to sockets already in the room it broadcasts to, so being
         // here already proves the sender shares our room - this is a second, cheap check that the room
         // itself is a party (never a lobby-wide) one, per the class doc.
@@ -424,6 +465,7 @@ public final class PartyDataFeature {
                     }
                 }
             }
+            case PartyDataProtocol.KEY_LOOP -> PartyLoop.offer(PartyDataProtocol.readLoop(from, value));
             default -> {
                 // Unknown key (older/newer protocol version, or a foreign client) - ignored, not logged, so
                 // a party with a mismatched build doesn't spam warnings every packet.

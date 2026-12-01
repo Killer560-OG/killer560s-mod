@@ -68,6 +68,25 @@ public final class RoomStatus {
     }
 
     /** True when a teammate (not him) stands in any of these cells - the map's own player markers. */
+    /** The map grid cell ({@code col + row * GRID}) a world spot is in. */
+    public static int cellOf(double x, double z) {
+        // LiveMapFeature.gridCellFor's math without its two allocations (called every tick per teammate)
+        int cx = Math.max(0, Math.min(10, (int) Math.round((x - 0.5 - LiveMapFeature.START_X) / 32.0) * 2));
+        int cz = Math.max(0, Math.min(10, (int) Math.round((z - 0.5 - LiveMapFeature.START_Z) / 32.0) * 2));
+        return cx + cz * LiveMapFeature.GRID;
+    }
+
+    /** Every other player on the map (teammates with or without the mod): name and grid cell. The map's per-tick cache. */
+    public static void forEachTeammate(java.util.function.ObjIntConsumer<String> out) {
+        java.util.List<InteractiveMapFeature.MapPlayer> players = InteractiveMapFeature.playersCached(Minecraft.getInstance());
+        for (int i = 0; i < players.size(); i++) {   // indexed: no iterator
+            InteractiveMapFeature.MapPlayer p = players.get(i);
+            if (!p.self()) {
+                out.accept(p.name(), cellOf(p.worldX(), p.worldZ()));
+            }
+        }
+    }
+
     public static boolean teammateInside(int[] cells) {
         Minecraft client = Minecraft.getInstance();
         for (InteractiveMapFeature.MapPlayer p : InteractiveMapFeature.playersCached(client)) {

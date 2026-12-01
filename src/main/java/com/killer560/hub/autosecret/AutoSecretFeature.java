@@ -1445,8 +1445,8 @@ public final class AutoSecretFeature {
                 && !Autopilot.iceFillWaitsForQuiz(rooms, true);
         RoomStatus.Room ice = null;
         for (RoomStatus.Room r : rooms) {
-            if (r.cleared() || r.failed() || !dist.containsKey(r.room())) {
-                continue;
+            if (r.cleared() || r.failed() || !dist.containsKey(r.room()) || com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther(r.name()) != null) {
+                continue;   // done, out of reach, or a teammate's (in it first)
             }
             if (quizTrip && "Quiz".equals(r.name())) {
                 return r;
@@ -1468,7 +1468,7 @@ public final class AutoSecretFeature {
             return false;
         }
         for (RoomStatus.Room r : rooms) {
-            if (!"Ice Fill".equals(r.name()) || r.cleared() || !dist.containsKey(r.room())) {
+            if (!"Ice Fill".equals(r.name()) || r.cleared() || !dist.containsKey(r.room()) || com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther(r.name()) != null) {
                 continue;
             }
             iceFillTried = true;
@@ -4761,6 +4761,13 @@ public final class AutoSecretFeature {
     private static int iceFillAskTicks;
 
     private static void tickIceFill() {
+        String holder = com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther("Ice Fill");
+        if (holder != null && !com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking()) {
+            LOGGER.info("[AutoSecret] Ice Fill: {} was in it first - leaving it to them", holder);
+            permitLeaveHere();
+            setPhase(Phase.DECIDE);
+            return;
+        }
         boolean done = AutoPuzzlesFeature.isIceFillDone() || roomCleared("Ice Fill");
         if (done) {
             LOGGER.info("[AutoSecret] Ice Fill done after {} tick(s)", phaseTicks);
@@ -4784,6 +4791,14 @@ public final class AutoSecretFeature {
 
     private static void tickPuzzleWait() {
         status = "At the puzzle " + target;
+        // A teammate was in it first and it is theirs (PartyOccupancy, built in): its auto never starts, so leave it to them.
+        String holder = com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther(target);
+        if (holder != null && !com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking()) {
+            LOGGER.info("[AutoSecret] puzzle {}: {} was in it first - leaving it to them", target, holder);
+            permitLeaveHere();
+            setPhase(Phase.DECIDE);
+            return;
+        }
         // Its auto has ended its last step here since the puzzle was chosen (everything held while it worked): nothing is
         // left for him to do, so waiting only waits for the map or tab list's check, which the puzzle gets either way
         // (killer560, 2026-10-20: Higher Blaze done at 09:55:27, the map's check at 09:55:34, handed back at 09:55:35) -

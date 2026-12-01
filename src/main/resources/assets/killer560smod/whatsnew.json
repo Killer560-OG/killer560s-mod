@@ -18,7 +18,8 @@
      "Hide Players: the phase rows now read P1 to P5 with their boss names, and with P3 on four rows S1 to S4 choose which P3 sections hide players.",
      "RNG Meter Highlight Best now marks only one item: the best of every page of that meter you have opened, on the page that shows it, instead of the best item of each page.",
      "Multi Warps with Auto Charge no longer makes routes slower than without it: while Auto Charge holds a bank, a block change or a mob moving near you now shows at once instead of about a second late, so Superbooms, crypts, awaits and kills no longer wait on it. New Multi Warp Mode value No Blink (flags Grim): the route and map chains go in one tick with no Blink Charge bank, and Auto Charge never charges with it.",
-     "Best Friends, Friends List and Account Switcher scrollbars share the Profile Viewer's code; no visible change."
+     "Best Friends, Friends List and Account Switcher scrollbars share the Profile Viewer's code; no visible change.",
+     "Dungeons Autopilot: new Party Inner Loop setting (off by default): party members who have it on share what their Autopilot is doing and split rooms, secrets, puzzles and doors one member each, without changing anyone's settings. Built in for everyone: a puzzle a teammate was in first is left to them (Blaze taken over; Ice Fill only once it is the last thing for 300 and their last section is not past 75%). In the dungeon sim, a co-op guest's own map now names the rooms it scans."
     ]
    }
   ]

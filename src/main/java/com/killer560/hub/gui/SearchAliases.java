@@ -45,6 +45,12 @@ public final class SearchAliases {
             Map.entry("dungeon autopilot", "dungeons autopilot"),
             Map.entry("auto blood rush", "dungeons autopilot"),
             Map.entry("blood rush", "dungeons autopilot"),
+            // party-inner-loop-1129: the Party Inner Loop row.
+            Map.entry("party loop", "dungeons autopilot"),
+            Map.entry("inner loop", "dungeons autopilot"),
+            Map.entry("party", "dungeons autopilot"),
+            Map.entry("coop", "dungeons autopilot"),
+            Map.entry("co-op", "dungeons autopilot"),
             Map.entry("clear first", "dungeons autopilot"),
             // autopilot-menu-1126 renamed these rows.
             Map.entry("insta clear first", "dungeons autopilot"),

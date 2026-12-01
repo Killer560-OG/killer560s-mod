@@ -306,7 +306,13 @@ final class Autopilot {
                 }
                 door = null;
             }
+            if (door != null && PartyLoop.takenByOther("DOOR:" + door.door())) {
+                // Party Inner Loop: one opener per door; the member it goes to opens it, the rest is planned meanwhile.
+                LOGGER.info("[Autopilot] Party Inner Loop: the door at cell {} is another member's to open", door.door());
+                door = null;
+            }
             if (door != null) {
+                PartyLoop.setTask("DOOR:" + door.door(), List.of());
                 LOGGER.info("{} | pick DOOR cell {} ({}) - {}", head, door.door(), door.blood() ? "blood" : "wither", door.why());
                 setHud(door.blood() ? "Opening the blood door" : "Opening a wither door on the blood path", door.why());
                 return door;
@@ -792,6 +798,13 @@ final class Autopilot {
         }
         current = p;
         AutopilotEstimates.began(p);
+        List<String> planned = new ArrayList<>();
+        for (AutopilotPlanner.Candidate k : c.tour()) {
+            if (k != p) {
+                planned.add(k.kind() + ":" + k.room());
+            }
+        }
+        PartyLoop.setTask(p.kind() + ":" + p.room(), planned);
         // Only a room holding a shut door's key drops one at its last death; any other clear has nothing to wait for.
         // A Blood First rush room counts too: a quick clear ends before the map shows the door its key opens (guardOf is
         // still null then), and the key came 0.3-0.6 s after the clear while another room was already planned.
@@ -976,6 +989,8 @@ final class Autopilot {
     private static final Map<String, Double> travelByKey = new java.util.HashMap<>();
     /** The go-back candidates of the last decision: how many nodes of the route each would run again. */
     private static final Map<String, Integer> goBackNodes = new java.util.HashMap<>();
+    /** What the last decide left to teammates, so the line is logged once per change. */
+    private static Set<String> lastLoopSkipped = Set.of();
 
     private static List<AutopilotPlanner.Candidate> candidates(DungeonLayout layout, List<RoomStatus.Room> rooms,
                                                                Map<Integer, Integer> dist, Set<String> secreted,
@@ -1000,6 +1015,12 @@ final class Autopilot {
         }
         List<Integer> rush = AutoClearFeature.bloodRushRooms(layout);
         realTravel = realTravel(layout, rooms, dist);
+        // Party Inner Loop: who owns which task this decide (nobody, with it off or alone).
+        PartyLoop.plan(layout, rooms);
+        boolean leaveRush = PartyLoop.leaveRush();
+        boolean bigRoom = rooms.stream().anyMatch(x -> x.unfound() >= 3 && dist.containsKey(x.room())
+                && !secreted.contains(x.name()));
+        Set<String> loopSkipped = new java.util.TreeSet<>();
         // Room Before Blood: Skip leaves the secrets of the room in front of the blood door out.
         int skipSecrets = AutoSecretFeature.skipPreBlood() ? AutoSecretFeature.preBloodRoom(layout, rooms) : -2;
         int useful = AutopilotScore.usefulSecrets(s);
@@ -1020,6 +1041,8 @@ final class Autopilot {
             boolean mate = teammateInside(r);
             int rushIndex = rush == null ? -1 : rush.indexOf(r.room());
             String key = keyOf(r);
+            // Party Inner Loop: a clear another member owns, or a rush room while another member rushes, is theirs.
+            boolean clearTheirs = PartyLoop.takenByOther("CLEAR:" + key) || leaveRush && rushIndex >= 0;
             travelAll.put(key, travel);
             if (into == out) {
                 travelByKey.put(key, travel);
@@ -1044,8 +1067,12 @@ final class Autopilot {
             if (r.room() == skipSecrets && r.unfound() > 0) {
                 AutoSecretFeature.saySkipped(r.name());
             }
-            if (routes && r.unfound() > 0 && r.room() != skipSecrets && !secreted.contains(r.name()) && !r.isType("PUZZLE")
-                    && !r.isType("BLOOD") && !r.isType("ENTRANCE")) {
+            boolean secretTheirs = PartyLoop.takenByOther("SECRET:" + key) || PartyLoop.leaveSmall(key, r.unfound(), bigRoom);
+            if (secretTheirs && r.unfound() > 0) {
+                loopSkipped.add("SECRET " + key);
+            }
+            if (routes && !secretTheirs && r.unfound() > 0 && r.room() != skipSecrets && !secreted.contains(r.name())
+                    && !r.isType("PUZZLE") && !r.isType("BLOOD") && !r.isType("ENTRANCE")) {
                 Route route = RouteStore.getInstance().forRoom(r.name());
                 if (route != null && route.startNode() != null) {
                     double secs = travel + AutopilotEstimates.routeWork(key, route, offStart(layout, r));
@@ -1075,16 +1102,41 @@ final class Autopilot {
             if (clears && !r.cleared() && !clearsDone.contains(r.name()) && AutoClearFeature.isMobRoom(layout, r.room())
                     && !com.killer560.hub.autoclear.ChestClearRule.clearedInItsEyes(layout, r.room())) {
                 into.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.CLEAR, key, AutopilotScore.roomValue(s),
-                        travel + clearEstimate(r), mate, rushIndex));
+                        travel + clearEstimate(r), mate || clearTheirs, rushIndex));
             }
             // Blood First leaves every puzzle until the blood door is open (killer560, 2026-11-18: "if it is on blood rush
             // first that should ignore quiz until after blood rush same with things like ice fill"); crossing one is a path.
-            if (cfg.isDoPuzzles() && !(cfg.isBloodFirst() && !bloodOpened) && r.isType("PUZZLE")
+            // Never a puzzle a teammate (mod or not) was in first (PartyOccupancy, built in), nor one another member owns.
+            boolean puzzleTheirs = r.isType("PUZZLE") && (com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther(r.name())
+                    != null || PartyLoop.takenByOther("PUZZLE:" + key));
+            if (puzzleTheirs) {
+                loopSkipped.add("PUZZLE " + key);
+            }
+            if (cfg.isDoPuzzles() && !puzzleTheirs && !(cfg.isBloodFirst() && !bloodOpened) && r.isType("PUZZLE")
                     && !puzzlesDone.contains(r.name()) && !puzzleFinished(r) && autoFor(r.name())) {
                 // Ice Fill held for the Quiz is still listed and timed, as later work.
                 (into == out && "Ice Fill".equals(r.name()) && iceFillWaitsForQuiz(rooms, true) ? later : into)
                         .add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.PUZZLE, key, AutopilotScore.puzzleValue(s),
                                 travel + AutopilotEstimates.puzzleSeconds(r.name()), mate, -1));
+            }
+        }
+        // Ice Fill a teammate was in first is theirs until it is the last thing left for 300 (killer560 2026-11-29); then
+        // PartyOccupancy lets it be taken over, so this decide is made again with it in.
+        boolean iceLast = com.killer560.hub.autopuzzles.PartyOccupancy.firstIn("Ice Fill") != null
+                && !AutopilotScore.reached300(s) && later.isEmpty()
+                && out.stream().noneMatch(k -> k.gain() > 0 && k.kind() != AutopilotPlanner.Kind.KEY && !"Ice Fill".equals(k.room()));
+        if (iceLast != com.killer560.hub.autopuzzles.PartyOccupancy.iceFillLast()) {
+            com.killer560.hub.autopuzzles.PartyOccupancy.setIceFillLast(iceLast);
+            LOGGER.info("[Autopilot] Ice Fill {} the last thing left for 300", iceLast ? "is now" : "is no longer");
+            if (iceLast) {
+                return candidates(layout, rooms, dist, secreted, clearsDone, puzzlesDone, s, party);
+            }
+        }
+        if (!loopSkipped.equals(lastLoopSkipped)) {
+            lastLoopSkipped = loopSkipped;
+            if (!loopSkipped.isEmpty()) {
+                LOGGER.info("[Autopilot] left to teammates ({} in the loop): {}", PartyLoop.memberCount(),
+                        String.join(", ", loopSkipped));
             }
         }
         // Keys on the ground (killer560, 2026-10-06: "add in key logic"). Keys are the team's, so any key picked up opens

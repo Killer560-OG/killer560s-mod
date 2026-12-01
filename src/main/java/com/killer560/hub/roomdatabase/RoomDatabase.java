@@ -227,8 +227,9 @@ public final class RoomDatabase {
     public static int getCore(Level level, int x, int z) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, 0, z);
         int hash = 1;
+        int dy = com.killer560.hub.roomsim.SimAltitude.offset();   // 0 on Hypixel; the sim builds its floor shifted
         for (int y = 140; y >= 12; y--) {
-            pos.setY(y);
+            pos.setY(y + dy);
             Block block = level.getBlockState(pos).getBlock();
             int tokenHash = tokenHashCache.computeIfAbsent(block, RoomDatabase::computeTokenHash);
             hash = hash * 31 + tokenHash;
@@ -242,7 +243,7 @@ public final class RoomDatabase {
     private static int tokenHashOf(String id) {
         int bracket = id.indexOf('[');
         String name = bracket < 0 ? id : id.substring(0, bracket);
-        if (IGNORED_CORE_BLOCKS.contains(name) || name.endsWith("_planks")) {
+        if (IGNORED_CORE_BLOCKS.contains(name) || name.endsWith("_planks") || name.equals("minecraft:void_air")) {   // void_air: below the world floor in a shifted sim floor
             name = "minecraft:air";
         }
         return name.hashCode();

@@ -2,6 +2,7 @@ package com.killer560.hub.partydata;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.killer560.hub.autosecret.PartyLoopPlan;
 import com.killer560.hub.interop.PartyInteropState;
 import com.killer560.hub.livemap.DungeonLayout;
 
@@ -39,6 +40,9 @@ final class PartyDataProtocol {
      *  the reference, this relay, or our own tracker. {@code who} is always the packet's {@code from}, same as
      *  {@link #KEY_PLAYER_SECRETS}. */
     static final String KEY_MELODY = "dg.v1.melody";
+    /** Party Inner Loop (party-inner-loop-1129): one player's Autopilot state, see
+     *  {@link com.killer560.hub.autosecret.PartyLoopPlan.Member}. Lists travel as comma strings to keep the object flat. */
+    static final String KEY_LOOP = "dg.v1.loop";
 
     private static final int MAX_COUNT = 999;
     private static final int MAX_COORD = 20_000;
@@ -283,6 +287,74 @@ final class PartyDataProtocol {
         return valid ? slot : -1;
     }
 
+
+    static JsonObject loopPayload(PartyLoopPlan.Member m) {
+        JsonObject o = new JsonObject();
+        o.addProperty("phase", m.phase());
+        o.addProperty("bloodFirst", m.bloodFirst());
+        o.addProperty("stopAfterBlood", m.stopAfterBlood());
+        o.addProperty("mode", m.mode());
+        o.addProperty("puzzles", m.puzzles());
+        o.addProperty("autos", String.join(",", m.autos()));
+        o.addProperty("routes", m.routes());
+        o.addProperty("clears", m.clears());
+        o.addProperty("target", m.target());
+        o.addProperty("next", String.join(",", m.next()));
+        o.addProperty("cell", m.cell());
+        return o;
+    }
+
+    private static final java.util.regex.Pattern LOOP_TASK =
+            java.util.regex.Pattern.compile("(SECRET|CLEAR|PUZZLE|EXPLORE|KEY|DOOR):[A-Za-z0-9 '#@&.-]{1,64}");
+
+    /** @return {@code from}'s state, or null when any field is missing or out of range */
+    static PartyLoopPlan.Member readLoop(String from, JsonElement value) {
+        String phase = enumString(value, "phase");
+        String mode = string(value, "mode");
+        String autos = string(value, "autos");
+        String target = string(value, "target");
+        String next = string(value, "next");
+        Integer cell = intField(value, "cell");
+        Boolean bloodFirst = boolField(value, "bloodFirst");
+        Boolean stop = boolField(value, "stopAfterBlood");
+        Boolean puzzles = boolField(value, "puzzles");
+        Boolean routes = boolField(value, "routes");
+        Boolean clears = boolField(value, "clears");
+        if (phase == null || !(phase.equals(PartyLoopPlan.BLOOD) || phase.equals(PartyLoopPlan.MAIN)
+                || phase.equals(PartyLoopPlan.DONE)) || mode == null || !mode.matches("[A-Z0-9_]{1,32}")
+                || autos == null || autos.length() > 200 || target == null || next == null || next.length() > 260
+                || cell == null || cell < -1 || cell >= DungeonLayout.GRID * DungeonLayout.GRID
+                || bloodFirst == null || stop == null || puzzles == null || routes == null || clears == null
+                || !target.isEmpty() && !LOOP_TASK.matcher(target).matches()) {
+            return null;
+        }
+        java.util.Set<String> autoSet = new java.util.TreeSet<>();
+        for (String a : autos.split(",")) {
+            if (!a.isEmpty()) {
+                if (a.length() > 32 || autoSet.size() >= 12) {
+                    return null;
+                }
+                autoSet.add(a.toLowerCase(Locale.ROOT));
+            }
+        }
+        java.util.List<String> nextList = new java.util.ArrayList<>();
+        for (String t : next.split(",")) {
+            if (!t.isEmpty()) {
+                if (!LOOP_TASK.matcher(t).matches() || nextList.size() >= PartyLoopPlan.NEXT_MAX) {
+                    return null;
+                }
+                nextList.add(t);
+            }
+        }
+        return new PartyLoopPlan.Member(from, phase, bloodFirst, stop, mode, puzzles, autoSet, routes, clears, target,
+                nextList, cell);
+    }
+
+    private static Boolean boolField(JsonElement value, String field) {
+        JsonObject obj = object(value);
+        JsonElement el = obj == null ? null : obj.get(field);
+        return el != null && el.isJsonPrimitive() && el.getAsJsonPrimitive().isBoolean() ? el.getAsBoolean() : null;
+    }
 
     private static JsonObject object(JsonElement value) {
         return value != null && value.isJsonObject() ? value.getAsJsonObject() : null;

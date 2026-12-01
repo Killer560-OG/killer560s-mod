@@ -536,6 +536,15 @@ final class AutoIceFill {
         return !tiles.isEmpty() && air * 2 >= tiles.size();
     }
 
+    /** How much of the fill's last section is walked (0..1), -1 before its path is known (PartyOccupancy's Ice Fill rule). */
+    public static double lastSectionWalked(Minecraft client) {
+        if (sectionTiles.isEmpty() || client.level == null || sectionTiles.get(sectionTiles.size() - 1).isEmpty()) {
+            return -1;
+        }
+        List<BlockPos> last = sectionTiles.get(sectionTiles.size() - 1);
+        return 1.0 - freshTiles(client, sectionTiles.size() - 1) / (double) last.size();
+    }
+
     /** How many of a section's tiles are fresh (unwalked) ice. All of them is "regenerated". */
     private static int freshTiles(Minecraft client, int s) {
         int fresh = 0;

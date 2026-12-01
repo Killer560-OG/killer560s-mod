@@ -263,6 +263,7 @@ public final class AutoPuzzlesFeature {
             AutoTicTacToe.levelChanged();
             AutoTeleportMaze.levelChanged(client);
             AutoIceFill.levelChanged(client);
+            PartyOccupancy.reset();
             FreeCam.dropsRelease(null);
         }
         // Latches: once set they stay set until the next world, so the solver is only asked while they are not.
@@ -284,6 +285,14 @@ public final class AutoPuzzlesFeature {
         boolean inBoss = LiveMapFeature.isInBoss();
         RoomEntry room = inDungeon && !inBoss ? LiveMapFeature.currentRoomEntry() : null;
         String roomName = room != null ? room.name : null;
+        if (inDungeon && !inBoss) {
+            observeParty(roomName);
+            // A teammate was in this puzzle first (PartyOccupancy): its auto is handed no room, so it never starts there.
+            // Never while an auto already works: he was first then, and it is never stopped.
+            if (roomName != null && !AutoPuzzleActivity.isWorking() && PartyOccupancy.holds(roomName, LOGGER)) {
+                roomName = null;
+            }
+        }
         noteDispatch(inDungeon, inBoss, roomName);
         PuzzleRestart.tick(client, roomName);
         tickQuiz(client, QUIZ_ROOM.equals(roomName));
@@ -297,6 +306,39 @@ public final class AutoPuzzlesFeature {
         AutoTicTacToe.tick(client, roomName);
         AutoTeleportMaze.tick(client, roomName);
         AutoIceFill.tick(client, roomName);
+    }
+
+    /** Who stands in which puzzle room this tick, for {@link PartyOccupancy}: him and every teammate on the map. */
+    private static void observeParty(String here) {
+        int tick = AutoPuzzleActivity.clock();
+        PartyOccupancy.clock(tick);
+        if (isPuzzleRoom(here)) {
+            PartyOccupancy.observe(here, "", tick);
+        }
+        observeLayout = com.killer560.hub.livemap.DungeonLayout.current();
+        observeTick = tick;
+        com.killer560.hub.livemap.RoomStatus.forEachTeammate(AutoPuzzlesFeature::observeMate);   // no capture: no allocation
+        observeLayout = null;
+    }
+
+    private static com.killer560.hub.livemap.DungeonLayout observeLayout;
+    private static int observeTick;
+
+    private static void observeMate(String name, int cell) {
+        int r = observeLayout.roomOfCell(cell);
+        String n = r < 0 ? null : observeLayout.name(r);
+        if (isPuzzleRoom(n)) {
+            PartyOccupancy.observe(n, name == null || name.isEmpty() ? "?" : name, observeTick);   // "" is him
+        }
+    }
+
+    /** {@link #ownerOf} without building an Owner (called every tick). */
+    private static boolean isPuzzleRoom(String roomName) {
+        return roomName != null && switch (roomName) {
+            case QUIZ_ROOM, WEIRDOS_ROOM, "Water Board", "Teleport Maze", "Boulder", "Tic Tac Toe", "Ice Fill", "Ice Path",
+                 "Creeper Beams", "Higher Blaze", "Lower Blaze" -> true;
+            default -> false;
+        };
     }
 
     // Auto Quiz

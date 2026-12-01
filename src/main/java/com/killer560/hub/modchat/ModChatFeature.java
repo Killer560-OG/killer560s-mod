@@ -62,7 +62,8 @@ public final class ModChatFeature {
         boolean dataOn = (com.killer560.hub.interop.InteropConfig.getInstance().isEnabled()
                 && com.killer560.hub.interop.InteropConfig.getInstance().isRelayData()
                 && com.killer560.hub.partydata.PartyDataConfig.getInstance().isShareEnabled())
-                || com.killer560.hub.melody.MelodyHudConfig.getInstance().isShareProgress();
+                || com.killer560.hub.melody.MelodyHudConfig.getInstance().isShareProgress()
+                || com.killer560.hub.autosecret.PartyLoop.on();
         // Crystal Hollows structure sharing ("ch.v1.find", the Crystal Hollows Map's sharing) needs a LOBBY room: a find
         // only means anything to someone on the same server, since Hypixel lays that world out differently on each.
         boolean chNeedsLobby = com.killer560.hub.mining.chmap.ChShare.wantsLobbyRoom();

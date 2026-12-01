@@ -129,6 +129,11 @@ public class AutoClearTab extends BaseTab {
                 v -> clear.setMobTimeoutTicks((int) Math.round(AutoClearConfig.MIN_MOB_TIMEOUT_TICKS + v * mSpan)), saveClear);
         y[0] += ROW;
 
+        header(w, contentX, y, contentWidth, "Party");
+        // party-inner-loop-1129: share this pilot's state with mod teammates who have it on, and plan around theirs.
+        toggle(w, contentX, y[0], contentWidth, "Party Inner Loop", cfg::isPartyInnerLoop, cfg::setPartyInnerLoop, save);
+        y[0] += ROW;
+
         header(w, contentX, y, contentWidth, "Display");
         toggle(w, contentX, y[0], half, "Status HUD", cfg::isStatusHud, cfg::setStatusHud, save);
         toggle(w, colB, y[0], right, "Chat Feedback", cfg::isChatFeedback, cfg::setChatFeedback, save);

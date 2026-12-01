@@ -219,6 +219,8 @@ public final class AutoSecretConfig {
     private RunMode runMode = RunMode.SOLO;
     /** First push the Blood Rush Split path until the blood door is open, then the rest. */
     private boolean bloodFirst = false;
+    /** Party Inner Loop (party-inner-loop-1129): share the pilot's state with mod teammates who have it on, and plan around theirs. */
+    private boolean partyInnerLoop = false;
     /** Turn to look at the wither or blood door on arriving at it (as the Interactive Map's Face Door on Arrival; killer560, 2026-11-26). */
     private boolean faceDoorOnArrival = false;
     /** Armed in the green room: etherwarp to the stand by the gate instead of walking (GreenRoomStart; killer560, 2026-11-26).
@@ -270,6 +272,7 @@ public final class AutoSecretConfig {
                 }
             }
             cfg.bloodFirst = ConfigJson.getBool(o, "bloodFirst", cfg.bloodFirst);
+            cfg.partyInnerLoop = ConfigJson.getBool(o, "partyInnerLoop", cfg.partyInnerLoop);
             cfg.faceDoorOnArrival = ConfigJson.getBool(o, "faceDoorOnArrival", cfg.faceDoorOnArrival);
             cfg.greenRoomWarp = ConfigJson.getBool(o, "greenRoomWarp", cfg.greenRoomWarp);
             cfg.autoEnable = ConfigJson.getBool(o, "autoEnable", cfg.autoEnable);
@@ -356,6 +359,7 @@ public final class AutoSecretConfig {
         o.addProperty("autopilotKey", autopilotKey);
         o.addProperty("runMode", getRunMode().name());
         o.addProperty("bloodFirst", bloodFirst);
+        o.addProperty("partyInnerLoop", partyInnerLoop);
         o.addProperty("faceDoorOnArrival", faceDoorOnArrival);
         o.addProperty("greenRoomWarp", greenRoomWarp);
         o.addProperty("autoEnable", autoEnable);
@@ -424,6 +428,8 @@ public final class AutoSecretConfig {
 
     public boolean isBloodFirst() { return bloodFirst; }
     public void setBloodFirst(boolean v) { bloodFirst = v; }
+    public boolean isPartyInnerLoop() { return partyInnerLoop; }
+    public void setPartyInnerLoop(boolean v) { partyInnerLoop = v; }
     public boolean isFaceDoorOnArrival() { return faceDoorOnArrival; }
     public void setFaceDoorOnArrival(boolean v) { faceDoorOnArrival = v; }
     public boolean isGreenRoomWarp() { return greenRoomWarp; }
