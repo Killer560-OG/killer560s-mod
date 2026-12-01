@@ -33,6 +33,8 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
     /** The search box is never squeezed narrower than this; below it the Sort and filter buttons take a row of
      *  their own under the search box. */
     private static final int MIN_SEARCH_W = 60;
+    /** Same width as the Friends List bar; its column is kept clear of rows and text. */
+    private static final int SCROLLBAR_W = 8;
 
     private final Screen parent;
     private EditBox searchBox;
@@ -42,6 +44,8 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
     private int panelX, panelY, panelW, panelH;
     private int listX, listY, listW, listH;
     private int scroll = 0;
+    private boolean draggingScroll;
+    private double dragGrabY;
 
     public BestFriendsScreen(Screen parent) {
         super(Component.literal("Best Friends"));
@@ -178,6 +182,14 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (com.killer560.hub.compat.McInput.button(event) == 0 && overTrack(event.x(), event.y())) {
+            int ty = thumbY(), th = thumbHeight();
+            // On the thumb: grab it where it was clicked. On the track: jump the thumb's center there.
+            dragGrabY = event.y() >= ty && event.y() < ty + th ? event.y() - ty : th / 2.0;
+            draggingScroll = true;
+            dragScrollTo(event.y());
+            return true;
+        }
         if (selected == null && com.killer560.hub.compat.McInput.button(event) == 0) {
             BestFriendsStore.Record hit = rowAt(event.x(), event.y());
             if (hit != null) {
@@ -190,8 +202,47 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
         return super.mouseClicked(event, doubleClick);
     }
 
+    private int trackX() { return listX + listW - SCROLLBAR_W; }
+
+    private int contentH() { return Math.max(1, contentHeight(selected != null ? detailLines(selected) : null)); }
+
+    private int thumbHeight() { return Math.min(listH, Math.max(10, listH * listH / contentH())); }
+
+    private int thumbY() {
+        int max = maxScroll();
+        return max <= 0 ? listY : listY + (listH - thumbHeight()) * scroll / max;
+    }
+
+    private boolean overTrack(double mx, double my) {
+        return maxScroll() > 0 && mx >= trackX() && mx <= listX + listW && my >= listY && my < listY + listH;
+    }
+
+    private void dragScrollTo(double my) {
+        int travel = listH - thumbHeight();
+        if (travel <= 0) return;
+        scroll = (int) Math.round(Math.max(0, Math.min(1, (my - dragGrabY - listY) / travel)) * maxScroll());
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (draggingScroll) {
+            dragScrollTo(event.y());
+            return true;
+        }
+        return super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (draggingScroll) {
+            draggingScroll = false;
+            return true;
+        }
+        return super.mouseReleased(event);
+    }
+
     private BestFriendsStore.Record rowAt(double mx, double my) {
-        if (mx < listX || mx > listX + listW || my < listY || my >= listY + listH) return null;
+        if (mx < listX || mx >= (maxScroll() > 0 ? trackX() : listX + listW) || my < listY || my >= listY + listH) return null;
         int i = (int) ((my - listY + scroll) / ROW_H);
         return i >= 0 && i < visible.size() ? visible.get(i) : null;
     }
@@ -241,11 +292,10 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
         }
         int maxScroll = Math.max(0, contentHeight(lines) - listH);
         if (maxScroll > 0) {
-            int trackX = listX + listW - 4;
-            int contentH = Math.max(1, contentHeight(lines));
-            int thumbH = Math.max(10, listH * listH / contentH);
+            int thumbH = Math.max(10, listH * listH / Math.max(1, contentHeight(lines)));
             int thumbY = listY + (listH - thumbH) * scroll / maxScroll;
-            ScreenChrome.scrollbar(graphics, trackX, listY, 4, listH, thumbY, thumbH, false);
+            boolean hot = draggingScroll || (mouseX >= trackX() && mouseX < listX + listW && mouseY >= thumbY && mouseY < thumbY + thumbH);
+            ScreenChrome.scrollbar(graphics, trackX(), listY, SCROLLBAR_W, listH, thumbY, thumbH, hot);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
@@ -265,7 +315,7 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
             if (rowY > listY + listH) break;
             BestFriendsStore.Record record = visible.get(i);
             GuiRects rr = GuiRects.begin(graphics);
-            ScreenChrome.row(rr, listX, rowY, listW - 5, ROW_H, record == hovered, false, i % 2 == 0);
+            ScreenChrome.row(rr, listX, rowY, listW - SCROLLBAR_W - 2, ROW_H, record == hovered, false, i % 2 == 0);
             rr.submit();
             int textY = rowY + (ROW_H - 8) / 2;
             PlayerHeadRenderer.draw(graphics, record.uuid, record.lastKnownName, listX + 3, rowY + (ROW_H - HEAD_SIZE) / 2, HEAD_SIZE);
@@ -276,8 +326,8 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
             int nameX = listX + 3 + HEAD_SIZE + 6;
             String right = formatCompact(BestFriendsTracker.liveTotalMs(record)) + "  §8|§r  " + record.totalDungeonRuns() + " runs";
             int rightW = this.font.width(this.font.plainSubstrByWidth(right, listW - 12));
-            ScreenChrome.text(graphics, right, listX + listW - 6 - rightW, textY, MenuStyle.TXT); // white (2026-11-01)
-            int nameSpace = listW - (nameX - listX) - rightW - 10;
+            ScreenChrome.text(graphics, right, listX + listW - SCROLLBAR_W - 6 - rightW, textY, MenuStyle.TXT); // white (2026-11-01)
+            int nameSpace = listW - SCROLLBAR_W - (nameX - listX) - rightW - 10;
             ScreenChrome.text(graphics, this.font.plainSubstrByWidth(name, Math.max(10, nameSpace)), nameX, textY, MenuStyle.TXT);
         }
     }
@@ -294,7 +344,7 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
         for (String line : lines) {
             if (y > listY + listH) break;
             if (!line.isEmpty()) {
-                ScreenChrome.text(graphics, this.font.plainSubstrByWidth(line, listW - 16), listX + 6, y, MenuStyle.TXT);
+                ScreenChrome.text(graphics, this.font.plainSubstrByWidth(line, listW - SCROLLBAR_W - 16), listX + 6, y, MenuStyle.TXT);
             }
             y += 10;
         }
