@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
  * <ul>
  * <li>{@link #CHANNEL_MS} 3000 - the wind-up. Taking damage inside it produces "Ragnarock was canceled due
  * to (being hit|taking damage)!" and no buff.
- * <li>{@link #BUFF_MS} 10000 - the strength buff, starting when the channel completes.
+ * <li>{@link #BUFF_MS} 10000 - the strength buff, starting when the channel completes (the strength chat line itself goes out at the cast).
  * <li>Cooldown 20 s from the cast, configurable ({@link RagAxeConfig#getCooldownSeconds()}) because the client
  * cannot see a player's ability-cooldown reduction: Hypixel sends no cooldown value to the client, and nothing
  * in other implementations reads one, so the timer ASSUMES the base 20 s unless the slider is
@@ -58,8 +58,7 @@ public final class RagAxeState {
     private static long buffStartMs = 0L;
     private static long buffEndMs = 0L;
     private static long cooldownEndMs = 0L;
-    private static int pendingStrength = 0;
-    private static boolean strengthSent = false;
+    private static boolean partyAnnounced = false;
     private static boolean endAlerted = false;
     private static boolean readyAlerted = false;
 
@@ -70,8 +69,7 @@ public final class RagAxeState {
         buffStartMs = 0L;
         buffEndMs = 0L;
         cooldownEndMs = 0L;
-        pendingStrength = 0;
-        strengthSent = false;
+        partyAnnounced = false;
         endAlerted = false;
         readyAlerted = false;
     }
@@ -85,15 +83,23 @@ public final class RagAxeState {
         ItemStack held = player.getMainHandItem();
         if (!"RAGNAROCK_AXE".equals(skyblockId(held)) || !isWolfDeath(packet.getSound().value().location())) return;
         long now = System.currentTimeMillis();
-        pendingStrength = (int) (loreStrength(held) * 1.5);
+        int strength = (int) (loreStrength(held) * 1.5);
         buffStartMs = cfg.isSoundIsBuffStart() ? now : now + CHANNEL_MS;
         buffEndMs = buffStartMs + BUFF_MS;
         cooldownEndMs = now + (long) (cfg.effectiveCooldownSeconds() * 1000f);
-        strengthSent = false;
+        partyAnnounced = false;
         endAlerted = false;
         readyAlerted = false;
         if (cfg.isCastAlert()) {
             RagAxeFeature.alert("§aCasted Rag");
+        }
+        // Said at the cast, not when the channel ends: the number is known from the axe's lore already.
+        if (cfg.isStrengthMessage()) {
+            ModChat.send("Ragnarock", ModChat.text("Gained strength: "), ModChat.value(String.valueOf(strength)));
+            if (cfg.isAnnounceStrength()) {
+                partyAnnounced = true;
+                RagAxeFeature.sendPartyChat("Gained strength from Ragnarock: " + strength);
+            }
         }
     }
 
@@ -102,15 +108,16 @@ public final class RagAxeState {
     static void onChat(String plain) {
         RagAxeConfig cfg = RagAxeConfig.getInstance();
         // Deliberately NOT gated on isCancelAlert(): that setting only controls the title/sound. The state
-        // clear has to happen either way, or a canceled rag would still run the buff timer down and still
-        // announce "Gained strength" (and party-announce it) 3 s later for strength that was never gained.
+        // clear has to happen either way, or a canceled rag would still run the buff and end timers.
         if (!cfg.isEnabled()) return;
         if (!CANCEL.matcher(plain).matches()) return;
         buffStartMs = 0L;
         buffEndMs = 0L;
-        pendingStrength = 0;
-        strengthSent = true;
         endAlerted = true;
+        if (partyAnnounced) {
+            partyAnnounced = false;
+            RagAxeFeature.sendPartyChat("Ragnarock canceled");
+        }
         if (cfg.isCancelAlert()) {
             RagAxeFeature.alert("§cRagnarock Canceled!");
         }
@@ -121,17 +128,6 @@ public final class RagAxeState {
         RagAxeConfig cfg = RagAxeConfig.getInstance();
         if (!cfg.isEnabled() || !SkyblockGate.allows()) return;
         long now = System.currentTimeMillis();
-        if (!strengthSent && buffStartMs > 0 && now >= buffStartMs) {
-            // Announced when the channel actually completes, so a canceled rag never claims strength.
-            strengthSent = true;
-            if (cfg.isStrengthMessage()) {
-                ModChat.send("Ragnarock", ModChat.text("Gained strength: "),
-                        ModChat.value(String.valueOf(pendingStrength)));
-                if (cfg.isAnnounceStrength()) {
-                    RagAxeFeature.sendPartyChat("Gained strength from Ragnarock: " + pendingStrength);
-                }
-            }
-        }
         if (!endAlerted && buffEndMs > 0 && now >= buffEndMs) {
             endAlerted = true;
             if (cfg.isEndAlert()) {

@@ -34,7 +34,8 @@
      "Testkit: cheat-only cases on a legit jar report SKIP instead of PASS, the lever no-turn, blink control and setback, walk-open, plan probe and Inventory Walk play cases now assert that the feature acted, and cases for the features removed for 2.0 report SKIP.",
      "Split Timers: new 300 Score Split (on with Split Timers) prints one chat line, only to you, the moment the run's score first reaches 300, with the time with lag and without lag.",
      "Main menu: the Mods button and the Mod Settings button swapped places (Mods on top).",
-     "Dungeon sim practice: the Simon Says restart buttons are now on the right side of the two emerald blocks (both restart it), the fourth device restart button sits on a block side facing you with its text lower, and pressing restart wipes the Simon Says and i4 solver progress."
+     "Dungeon sim practice: the Simon Says restart buttons are now on the right side of the two emerald blocks (both restart it), the fourth device restart button sits on a block side facing you with its text lower, and pressing restart wipes the Simon Says and i4 solver progress.",
+     "Ragnarock's Gained strength chat line and party announce now come out the moment you cast instead of 3 seconds later, and a canceled cast tells the party."
     ]
    }
   ]
