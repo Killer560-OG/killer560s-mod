@@ -173,7 +173,7 @@ public final class AuctionHouseApi {
     }
 
     public static void ensureAutoScanStarted() {
-        if (autoScanStarted) {
+        if (autoScanStarted || !com.killer560.hub.util.JoinDefer.settled()) {
             return;
         }
         autoScanStarted = true;
@@ -188,7 +188,8 @@ public final class AuctionHouseApi {
         // No world (title screen, after leaving a server) or the Skyblock Only gate shut: nothing can use the listings,
         // so skip this cycle instead of paging ~44 pages and decoding up to ~43,000 items for nobody.
         Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.player == null || !com.killer560.hub.util.SkyblockGate.allows()) {
+        if (mc == null || mc.player == null || !com.killer560.hub.util.SkyblockGate.allows()
+                || !com.killer560.hub.util.JoinDefer.settled()) {
             // Look again soon, not in a full rescan period: the first scan should follow him into Skyblock.
             SCHEDULER.schedule(AuctionHouseApi::runAutoScanCycle, 30, TimeUnit.SECONDS);
             return;

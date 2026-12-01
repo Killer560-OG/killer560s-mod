@@ -1305,7 +1305,7 @@ public final class EtherwarpPathfinder {
      */
     public static void tickWarm(java.util.concurrent.ExecutorService planner,
                                 java.util.function.BooleanSupplier clickWaiting, double range) {
-        if (warmInFlight || clickWaiting.getAsBoolean()) {
+        if (warmInFlight || clickWaiting.getAsBoolean() || !com.killer560.hub.util.JoinDefer.settled()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();

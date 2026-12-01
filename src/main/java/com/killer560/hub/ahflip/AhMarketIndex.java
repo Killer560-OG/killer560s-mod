@@ -36,7 +36,7 @@ public final class AhMarketIndex {
     /** Starts a rebuild when the scan changed since the last one. Cheap; call it every tick. */
     public static void refreshIfStale() {
         List<AuctionListing> now = AuctionHouseApi.getListings();
-        if (now == builtFrom || now.isEmpty() || !building.compareAndSet(false, true)) {
+        if (now == builtFrom || now.isEmpty() || !com.killer560.hub.util.JoinDefer.settled() || !building.compareAndSet(false, true)) {
             return;
         }
         WORKER.execute(() -> {

@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-01",
+  "summary": "Joining a world: the floor-graph warm-up, the Auction House ",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Joining a world: the floor-graph warm-up, the Auction House scan and the AH flip index now wait until the world has loaded, so they no longer slow down chunk loading on a join."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-11-30",
   "summary": "Auto Blood Camp: Move Around now walks out of a Boomer's lit",
   "sections": [
