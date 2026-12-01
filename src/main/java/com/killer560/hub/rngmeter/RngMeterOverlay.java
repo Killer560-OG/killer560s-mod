@@ -251,19 +251,20 @@ public final class RngMeterOverlay {
         }
     }
 
-    /** The visible slot with the most coins per meter point (the ranking's own number); no price, no highlight; a tie keeps the first slot. */
+    /**
+     * The ONE best reward over every page of this meter that has been read (the log holds all of them): the most coins per
+     * meter point, a tie keeps the first. Its slot is highlighted only on the page that shows it; other pages get none.
+     */
     private static void pickBest(AbstractContainerScreen<?> screen, List<RngMeterEngine.RankedItem> shown) {
         int best = -1;
-        double top = 0;
         if (RngMeterConfig.getInstance().isHighlightBest()) {
-            Map<String, Integer> slots = visibleSlots;
+            double top = 0;
             for (RngMeterEngine.RankedItem r : shown) {
-                Integer slot = slots.get(r.item().name());
-                if (r.coinsPerPity() == null || slot == null) continue;
-                if (best < 0 || r.coinsPerPity() > top || (r.coinsPerPity() == top && slot < best)) {
-                    best = slot;
-                    top = r.coinsPerPity();
-                }
+                if (r.coinsPerPity() != null && r.coinsPerPity() > top) top = r.coinsPerPity();
+            }
+            for (RngMeterEngine.RankedItem r : shown) {
+                Integer slot = r.coinsPerPity() != null && r.coinsPerPity() == top ? visibleSlots.get(r.item().name()) : null;
+                if (slot != null && (best < 0 || slot < best)) best = slot;
             }
         }
         bestSlot = best;
