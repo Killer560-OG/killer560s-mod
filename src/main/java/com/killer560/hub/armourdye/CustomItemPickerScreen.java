@@ -167,13 +167,15 @@ public final class CustomItemPickerScreen extends ListScreenBase {
 
     private void applyFilter() {
         shown.clear();
+        List<List<Choice>> ranked = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         for (Choice c : all) {
-            if (CustomItemsScreen.matchesQuery(c.name(), query)) {
-                shown.add(c);
-                if (shown.size() >= MAX_RESULTS) {
-                    break;
-                }
+            int r = CustomItemsScreen.rank(c.name(), query);
+            if (r >= 0) {
+                ranked.get(r).add(c);
             }
+        }
+        for (List<Choice> bucket : ranked) {
+            shown.addAll(bucket.subList(0, Math.min(bucket.size(), MAX_RESULTS - shown.size())));
         }
         scroll = Math.max(0, Math.min(scroll, Math.max(0, shown.size() - rows)));
     }

@@ -323,20 +323,32 @@ public class CustomItemsScreen extends Screen implements MenuThemedScreen {
     }
 
     /**
-     * Search: true when the item name contains ANY word of the query, case-insensitive. A blank query matches all.
-     * Shared by the grid filter and the Custom Item page.
+     * Search: true when the item name contains EVERY word of the query, case-insensitive. A blank query matches all.
+     * Shared by the grid filter, the Custom Item page and the Hypixel skins page.
      */
     static boolean matchesQuery(String name, String query) {
+        return rank(name, query) >= 0;
+    }
+
+    /**
+     * Search rank, lower is better, -1 for no match: 0 exact name, 1 name starts with the query, 2 every word starts a
+     * word of the name, 3 every word is somewhere in the name.
+     */
+    static int rank(String name, String query) {
         if (query == null || query.isBlank()) {
-            return true;
+            return 3;
         }
         String lower = name == null ? "" : name.toLowerCase(Locale.ROOT);
-        for (String word : query.trim().toLowerCase(Locale.ROOT).split("\\s+")) {
-            if (!word.isEmpty() && lower.contains(word)) {
-                return true;
+        String q = query.trim().toLowerCase(Locale.ROOT);
+        boolean atWordStart = true;
+        for (String word : q.split("\\s+")) {
+            int at = lower.indexOf(word);
+            if (at < 0) {
+                return -1;
             }
+            atWordStart &= lower.startsWith(word) || lower.contains(" " + word);
         }
-        return false;
+        return lower.equals(q) ? 0 : lower.startsWith(q) ? 1 : atWordStart ? 2 : 3;
     }
 
     @Override
