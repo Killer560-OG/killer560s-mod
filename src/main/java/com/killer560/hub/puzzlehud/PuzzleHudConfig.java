@@ -17,11 +17,13 @@ public final class PuzzleHudConfig {
     private boolean enabled = false;
     private boolean showTimes = true;
     private boolean showWho = true;
+    private boolean hideInBoss = true;
 
     private static final BoolFields<PuzzleHudConfig> BOOLS = new BoolFields<PuzzleHudConfig>()
             .add("enabled", false, c -> c.enabled, (c, v) -> c.enabled = v)
             .add("showTimes", true, c -> c.showTimes, (c, v) -> c.showTimes = v)
-            .add("showWho", true, c -> c.showWho, (c, v) -> c.showWho = v);
+            .add("showWho", true, c -> c.showWho, (c, v) -> c.showWho = v)
+            .add("hideInBoss", true, c -> c.hideInBoss, (c, v) -> c.hideInBoss = v);
 
     private PuzzleHudConfig() {
     }
@@ -61,4 +63,8 @@ public final class PuzzleHudConfig {
     public boolean isShowWho() { return showWho; }
 
     public void setShowWho(boolean v) { showWho = v; }
+
+    public boolean isHideInBoss() { return hideInBoss; }
+
+    public void setHideInBoss(boolean v) { hideInBoss = v; }
 }

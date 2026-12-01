@@ -99,7 +99,8 @@ public final class PuzzleHudFeature {
             clear();
         }
         if (!PuzzleHudConfig.getInstance().isEnabled() || !DungeonState.isInDungeon()) {
-            if (current != null && !DungeonRun.holding()) {
+            // A held run keeps its rows for a rejoin, but a real disconnect (no world) drops them.
+            if (current != null && (!DungeonRun.holding() || client.level == null)) {
                 clear();
             }
             return;
@@ -272,6 +273,19 @@ public final class PuzzleHudFeature {
         return b == null ? "" : b.header();
     }
 
+    /** What the HUD draws: only inside a dungeon run (a held run's rows stay in memory for a rejoin but are not shown in a
+     *  hub), and not in a boss phase while Hide In Boss is on. */
+    private static Block drawn() {
+        return DungeonState.isInDungeon() && !(PuzzleHudConfig.getInstance().isHideInBoss()
+                && com.killer560.hub.livemap.LiveMapFeature.isInBoss()) ? current : null;
+    }
+
+    /** The rows actually drawn now, for the testkit. */
+    public static List<String> drawnRowsForTest() {
+        Block b = drawn();
+        return b == null ? List.of() : b.rows();
+    }
+
     private static final class Hud extends BasicHud {
         Hud() {
             super("puzzle_hud", "Puzzle HUD", 200, 120);
@@ -285,7 +299,7 @@ public final class PuzzleHudFeature {
                 }
                 return editorBlock;
             }
-            return current;
+            return drawn();
         }
 
         @Override
