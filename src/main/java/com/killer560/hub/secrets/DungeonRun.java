@@ -29,12 +29,16 @@ public final class DungeonRun {
     private static final Logger LOGGER = ModLog.get("killer560smod-secrets");
     private static final Pattern SERVER = Pattern.compile("\\d{2}/\\d{2}/\\d{2} +([mM]\\d{1,5}[A-Za-z]{0,4})");
     private static final Pattern ELAPSED = Pattern.compile("Time Elapsed: *(?:(\\d{1,2})h *)?(?:(\\d{1,2})m *)?(\\d{1,2})s");
+    /** The join line Hypixel prints before the world change; it names the server even while the dungeon sidebar's id line is blank. */
+    private static final Pattern SENDING = Pattern.compile("^\\s*Sending to server (mini|mega)([0-9A-Za-z]{1,8})\\.\\.\\.\\s*$");
     private static final Pattern EXTRA_STATS = Pattern.compile("^\\s*> EXTRA STATS <\\s*$");
     private static final Pattern TEAM_SCORE = Pattern.compile("^\\s*Team Score: [\\d,]{1,15} \\([A-DS+]{1,2}\\)\\s*$");
     /** A held run is dropped after this long without its dungeon coming back. */
     static final long HOLD_MS = 10 * 60_000L;
     /** Ticks a dungeon world may take to show the server id and Time Elapsed before it counts as a new run. */
     static final int DECIDE_TICKS = 100;
+    /** How long a "Sending to server" line stands in for a missing sidebar server id. */
+    private static final long ANNOUNCE_MS = 90_000L;
     /** Seconds the rejoined Time Elapsed may run past the time away (the sidebar updates once a second). */
     private static final int ELAPSED_SLACK_S = 20;
 
@@ -51,6 +55,8 @@ public final class DungeonRun {
     private static Object undecidedLevel;
     private static int undecidedTicks;
     private static String parsedText;
+    private static String announced;
+    private static long announcedAtMs;
 
     private DungeonRun() {
     }
@@ -58,6 +64,11 @@ public final class DungeonRun {
     static void register() {
         ChatObserver.subscribe(message -> {
             String plain = ChatObserver.strip(message);
+            Matcher join = plain == null ? null : SENDING.matcher(plain);
+            if (join != null && join.matches()) {
+                announced = ("mini".equals(join.group(1)) ? "m" : "M") + join.group(2);
+                announcedAtMs = System.currentTimeMillis();
+            }
             if (plain != null && liveLevel != null && (EXTRA_STATS.matcher(plain).matches() || TEAM_SCORE.matcher(plain).matches())) {
                 ended = true;
             }
@@ -103,7 +114,7 @@ public final class DungeonRun {
             undecidedLevel = level;
             undecidedTicks = 0;
         }
-        String nowServer = serverOf(text);
+        String nowServer = serverFor(text);
         int nowElapsed = elapsedOf(text);
         String nowFloor = DungeonState.getFloor();
         if (liveLevel == null) {
@@ -115,7 +126,7 @@ public final class DungeonRun {
         }
         long awayS = (System.currentTimeMillis() - seenAtMs) / 1000L;
         if (nowServer != null && nowElapsed >= 0) {
-            if (nowServer.equals(server) && nowFloor != null && nowFloor.equals(floor)
+            if (nowServer.equalsIgnoreCase(server) && nowFloor != null && nowFloor.equals(floor)
                     && nowElapsed >= elapsedS - 2 && nowElapsed <= elapsedS + awayS + ELAPSED_SLACK_S) {
                 LOGGER.info("[DungeonRun] Rejoined the same run: {} {} at {} s (left at {} s, away {} s) - keeping its state",
                         server, floor, nowElapsed, elapsedS, awayS);
@@ -124,7 +135,7 @@ public final class DungeonRun {
                 read(text);
                 return;
             }
-        } else if ((nowServer == null || nowServer.equals(server)) && ++undecidedTicks < DECIDE_TICKS) {
+        } else if ((nowServer == null || nowServer.equalsIgnoreCase(server)) && ++undecidedTicks < DECIDE_TICKS) {
             return; // the sidebar is still filling in
         }
         drop(String.format("another run (%s %s %ds, left %s %s %ds)", nowServer, nowFloor, nowElapsed, server, floor, elapsedS));
@@ -142,7 +153,7 @@ public final class DungeonRun {
 
     private static void read(String text) {
         parsedText = text;
-        String s = serverOf(text);
+        String s = serverFor(text);
         int e = elapsedOf(text);
         if (s != null) server = s;
         if (e >= 0) elapsedS = e;
@@ -185,6 +196,12 @@ public final class DungeonRun {
         }
     }
 
+    /** The sidebar's server id, else the one the join line named a moment ago (Hypixel blanks the id line in some dungeon sidebars). */
+    private static String serverFor(String text) {
+        String s = serverOf(text);
+        return s != null || announced == null || System.currentTimeMillis() - announcedAtMs > ANNOUNCE_MS ? s : announced;
+    }
+
     static String serverOf(String text) {
         Matcher m = SERVER.matcher(ChatObserver.stripCodes(text));
         return m.find() ? m.group(1) : null;
@@ -208,6 +225,7 @@ public final class DungeonRun {
         ended = false;
         undecidedLevel = null;
         parsedText = null;
+        announced = null;
     }
 
     /** Testkit readout. */
