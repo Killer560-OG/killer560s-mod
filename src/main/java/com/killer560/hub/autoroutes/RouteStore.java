@@ -453,6 +453,10 @@ public final class RouteStore {
                 Math.max(-90f, Math.min(90f, ConfigJson.getFloat(o, "pitch", 0f))),
                 Math.max(0, ConfigJson.getInt(o, "at", 0)));
         n.radius = Math.max(0.2, Math.min(8.0, ConfigJson.getDouble(o, "radius", RouteNode.DEFAULT_RADIUS)));
+        if (type == RouteNode.Type.PATH) {
+            n.pairId = Math.max(0, ConfigJson.getInt(o, "pair", 0));
+            n.pathEnd = ConfigJson.getBool(o, "pairEnd", false);
+        }
         String colour = ConfigJson.getString(o, "colour", null);
         if (colour != null) {
             n.colour = parseColour(colour);
@@ -654,6 +658,12 @@ public final class RouteStore {
         o.addProperty("yaw", RouteNode.roundSaved(n.yaw));
         o.addProperty("pitch", RouteNode.roundSaved(n.pitch));
         o.addProperty("at", n.pathIndex);
+        if (n.type == RouteNode.Type.PATH && n.pairId > 0) {
+            o.addProperty("pair", n.pairId);
+            if (n.pathEnd) {
+                o.addProperty("pairEnd", true);
+            }
+        }
         if (n.radius != RouteNode.DEFAULT_RADIUS) {
             o.addProperty("radius", round(n.radius, 2));
         }

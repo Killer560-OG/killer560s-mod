@@ -173,7 +173,8 @@ public final class Route {
     }
 
     private boolean isArrival(RouteNode node) {
-        return node.type == RouteNode.Type.PATH && pathOrdinal(node) >= 0 && !isPathSource(node);
+        assignPairs();
+        return node.type == RouteNode.Type.PATH && node.pairId > 0 && node.pathEnd;
     }
 
     /** {@link RouteNode#stackRank} doubled, except a path arrival, which fires nothing and goes in between: after
@@ -187,60 +188,101 @@ public final class Route {
     }
 
     /**
-     * Path nodes pair up by number: the 1st path node of the room with the 2nd, the 3rd with the 4th. For the FIRST
-     * of a pair this is the second (where its saved warps go); null for the second of a pair, or for a first with no
-     * later path node yet.
+     * Path nodes pair up by their saved {@link RouteNode#pairId} and role ({@link RouteNode#pathEnd}), not by number
+     * (killer560, 2026-11-29: a deleted path made every later path re-pair and plan again). A node with no pair yet
+     * (an older file, a new node) takes the missing half of the lowest incomplete pair, the other role than the half
+     * left there, or else starts a pair; with nothing missing that is the old 1st+2nd, 3rd+4th rule.
      */
+    private void assignPairs() {
+        boolean problem = false;
+        for (int i = 0; i < nodes.size() && !problem; i++) {
+            RouteNode n = nodes.get(i);
+            if (n.type != RouteNode.Type.PATH) {
+                problem = n.pairId != 0;
+                continue;
+            }
+            problem = n.pairId <= 0;
+            for (int j = 0; j < i && !problem; j++) {
+                RouteNode o = nodes.get(j);
+                problem = o.type == RouteNode.Type.PATH && o.pairId == n.pairId && o.pathEnd == n.pathEnd;
+            }
+        }
+        if (!problem) {
+            return;
+        }
+        java.util.Map<Integer, boolean[]> taken = new java.util.HashMap<>(); // pair -> {start there, end there}
+        for (RouteNode n : nodes) {
+            if (n.type != RouteNode.Type.PATH) {
+                n.pairId = 0;
+                continue;
+            }
+            boolean[] t = n.pairId > 0 ? taken.computeIfAbsent(n.pairId, k -> new boolean[2]) : null;
+            if (t == null || t[n.pathEnd ? 1 : 0]) {
+                n.pairId = 0;
+            } else {
+                t[n.pathEnd ? 1 : 0] = true;
+            }
+        }
+        for (RouteNode n : nodes) {
+            if (n.type != RouteNode.Type.PATH || n.pairId > 0) {
+                continue;
+            }
+            int open = 0;
+            int top = 0;
+            for (java.util.Map.Entry<Integer, boolean[]> e : taken.entrySet()) {
+                top = Math.max(top, e.getKey());
+                if (!(e.getValue()[0] && e.getValue()[1]) && (open == 0 || e.getKey() < open)) {
+                    open = e.getKey();
+                }
+            }
+            if (open > 0) {
+                boolean[] t = taken.get(open);
+                n.pairId = open;
+                n.pathEnd = t[0];
+                t[n.pathEnd ? 1 : 0] = true;
+            } else {
+                n.pairId = top + 1;
+                n.pathEnd = false;
+                taken.put(n.pairId, new boolean[]{true, false});
+            }
+        }
+    }
+
+    /** The other half of {@code node}'s pair (its role as asked: {@code end} true = the arrival), or null. */
+    private RouteNode pairHalf(RouteNode node, boolean end) {
+        assignPairs();
+        if (node == null || node.type != RouteNode.Type.PATH || node.pairId <= 0 || node.pathEnd == end) {
+            return null;
+        }
+        for (RouteNode n : nodes) {
+            if (n.type == RouteNode.Type.PATH && n.pairId == node.pairId && n.pathEnd == end) {
+                return n;
+            }
+        }
+        return null;
+    }
+
+    /** For the START of a pair, the END (where its saved warps go); null for an end, or a start whose end was deleted. */
     public RouteNode pathDestination(RouteNode node) {
-        int k = pathOrdinal(node);
-        if (k < 0 || k % 2 != 0) {
-            return null;
-        }
-        int seen = 0;
-        for (RouteNode n : nodes) {
-            if (n.type == RouteNode.Type.PATH && seen++ == k + 1) {
-                return n;
-            }
-        }
-        return null;
+        return pairHalf(node, true);
     }
 
-    /** True when {@code node} is the first of a pair (whether or not its partner exists yet). */
+    /** True when {@code node} is the start of a pair (whether or not its end exists). */
     public boolean isPathSource(RouteNode node) {
-        int k = pathOrdinal(node);
-        return k >= 0 && k % 2 == 0;
+        assignPairs();
+        return node != null && node.type == RouteNode.Type.PATH && node.pairId > 0 && !node.pathEnd;
     }
 
-    /** The node a path destination is reached from, or null. */
+    /** The node a path END is reached from, or null. */
     public RouteNode pathSource(RouteNode node) {
-        int k = pathOrdinal(node);
-        if (k < 1 || k % 2 != 1) {
-            return null;
-        }
-        int seen = 0;
-        for (RouteNode n : nodes) {
-            if (n.type == RouteNode.Type.PATH && seen++ == k - 1) {
-                return n;
-            }
-        }
-        return null;
+        return pairHalf(node, false);
     }
 
-    /** 0-based position of {@code node} among this route's PATH nodes in number order, or -1. */
-    private int pathOrdinal(RouteNode node) {
-        if (node == null || node.type != RouteNode.Type.PATH) {
-            return -1;
-        }
-        int k = 0;
-        for (RouteNode n : nodes) {
-            if (n == node) {
-                return k;
-            }
-            if (n.type == RouteNode.Type.PATH) {
-                k++;
-            }
-        }
-        return -1;
+    /** A path node whose partner was deleted: it stays, and the next new path node takes the partner's place. */
+    public boolean pathMissingPartner(RouteNode node) {
+        assignPairs();
+        return node != null && node.type == RouteNode.Type.PATH && node.pairId > 0
+                && pairHalf(node, !node.pathEnd) == null;
     }
 
     /** Re-anchors nodes that point past the end of a (re)recorded path so playback can still reach them. */

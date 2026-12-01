@@ -557,7 +557,11 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
                     ? node.pathHops.size() + " warp(s) saved" : "not planned yet");
         }
         RouteNode src = route.pathSource(node);
-        return src != null ? "Path - arrival of #" + (route.indexOf(src) + 1) : "Path - no second path node yet";
+        if (src != null) {
+            return "Path - arrival of #" + (route.indexOf(src) + 1);
+        }
+        return route.isPathSource(node) ? "Path - no second path node yet (missing a path)"
+                : "Path - missing its first path node (a new path node takes its place)";
     }
 
     /** Saves, then plans this pair's warps again now (the explicit refresh), replacing the saved ones. */

@@ -487,7 +487,8 @@ public final class AutoRoutesRenderer {
                 // deleting #2 makes the old #3 read #2. Shown always while Show Node Numbers is on, as AP3's are;
                 // edit mode shows the label even with it off. node.modifierTag() appends " [start]" /
                 // " [await ...]" - the same tag /ar list shows.
-                String text = (numbers ? "#" + (i + 1) + " " : "") + node.type.label() + node.modifierTag();
+                String text = (numbers ? "#" + (i + 1) + " " : "") + node.type.label() + node.modifierTag()
+                        + (route.pathMissingPartner(node) ? " [missing a path]" : "");
                 m.labels[i] = text;
                 // Nodes on the same tile lift their labels a step each, AP3's stacking rule, so every number reads;
                 // the lowest label fires first.

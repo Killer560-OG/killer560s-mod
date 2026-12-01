@@ -275,6 +275,10 @@ public final class RouteNode {
      * planned: when either has moved since (an edit, a delete, an undo) the hops are stale and are planned again.
      */
     public final List<PathHop> pathHops = new ArrayList<>();
+    /** {@link Type#PATH}: which pair it belongs to (0 = not assigned yet; {@link Route} gives one) and whether it is the
+     *  pair's END. Saved, so deleting one path node leaves every other pair as it was. */
+    public int pairId;
+    public boolean pathEnd;
     public double planFromX;
     public double planFromY;
     public double planFromZ;
@@ -586,6 +590,8 @@ public final class RouteNode {
         yaw = o.yaw;
         pitch = o.pitch;
         pathIndex = o.pathIndex;
+        pairId = o.pairId;
+        pathEnd = o.pathEnd;
         radius = o.radius;
         colour = o.colour;
         start = o.start;
@@ -643,7 +649,7 @@ public final class RouteNode {
     /** True when every stored field matches {@code o}'s - the editor's "nothing changed, push no undo entry". */
     public boolean sameData(RouteNode o) {
         return o != null && type == o.type && x == o.x && y == o.y && z == o.z && yaw == o.yaw && pitch == o.pitch
-                && pathIndex == o.pathIndex && radius == o.radius && java.util.Objects.equals(colour, o.colour)
+                && pathIndex == o.pathIndex && pairId == o.pairId && pathEnd == o.pathEnd && radius == o.radius && java.util.Objects.equals(colour, o.colour)
                 && start == o.start && awaitEnabled == o.awaitEnabled && breakerBlocks.equals(o.breakerBlocks)
                 && java.util.Objects.equals(item, o.item) && awaitCondition == o.awaitCondition
                 && awaitAmount == o.awaitAmount && java.util.Objects.equals(command, o.command)

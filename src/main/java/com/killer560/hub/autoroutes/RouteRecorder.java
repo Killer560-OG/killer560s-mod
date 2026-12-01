@@ -570,8 +570,9 @@ public final class RouteRecorder {
             firing = AutoRoutesFeature.fireAddedNode(target, node);
             if (type == RouteNode.Type.PATH) {
                 RouteNode src = target.pathSource(node);
-                if (src != null) {
-                    extra += " - pairs with path #" + (target.indexOf(src) + 1) + ", planning its warps";
+                RouteNode mate = src != null ? src : target.pathDestination(node);
+                if (mate != null) {
+                    extra += " - pairs with path #" + (target.indexOf(mate) + 1) + ", planning its warps";
                 } else {
                     extra += " - add a second path node where it should take you";
                 }
