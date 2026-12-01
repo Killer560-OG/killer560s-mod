@@ -2306,7 +2306,8 @@ public final class ClearExecutor {
         // holding the hop then held the sneak too (the 5570371237 deadlock).
         int max = com.killer560.hub.zpew.ZeroPingEtherwarp.chainMax();
         if ((sneakSentAt < 0 || clientTicks - sneakSentAt < SNEAK_HEARD_TICKS) && nodes.get(0) instanceof ClearNode.EtherNode
-                && max > 1 && com.killer560.hub.blink.BlinkCharge.banked() > 0) {
+                && max > 1 && (com.killer560.hub.blink.BlinkCharge.banked() > 0
+                || com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink())) {
             active = true;
             return true;
         }
@@ -2315,6 +2316,7 @@ public final class ClearExecutor {
         int idle = 0;
         int bank0 = com.killer560.hub.blink.BlinkCharge.banked();
         if ((bank0 < 1 || !com.killer560.hub.blink.BlinkCharge.isActive() || !com.killer560.hub.blink.BlinkCharge.shotCovered())
+                && !com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()
                 && nodes.size() > 1 && nodes.get(0) instanceof ClearNode.EtherNode && nodes.get(1) instanceof ClearNode.EtherNode) {
             // Two warps in a row and no covered bank: they go one a tick, and the log says why (once per chain).
             com.killer560.hub.zpew.ZeroPingEtherwarp.chainWentSingle(hopSource());

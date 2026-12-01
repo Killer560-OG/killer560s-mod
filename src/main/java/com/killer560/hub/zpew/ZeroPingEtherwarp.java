@@ -375,6 +375,10 @@ public final class ZeroPingEtherwarp {
     public static int chainMax() {
         int bank = com.killer560.hub.blink.BlinkCharge.isActive() && com.killer560.hub.blink.BlinkCharge.shotCovered()
                 ? com.killer560.hub.blink.BlinkCharge.banked() : 0;
+        // No Blink (multiwarp-1130): a chain goes as far as a full bank would (20 warps), one use each, no bank needed.
+        if (ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()) {
+            bank = 20;
+        }
         return Math.max(ZeroPingEtherwarpConfig.getInstance().getWarpsPerTick(), bank);
     }
 
@@ -390,7 +394,8 @@ public final class ZeroPingEtherwarp {
             return false;
         }
         openUseTick = -1;
-        if (com.killer560.hub.blink.BlinkCharge.splitTick(() -> { })) {
+        // No Blink sends no tick of its own, so it cannot close the open use tick: the click waits (multiwarp-1130).
+        if (!ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink() && com.killer560.hub.blink.BlinkCharge.splitTick(() -> { })) {
             return false;
         }
         deferredClicks++;
@@ -449,8 +454,8 @@ public final class ZeroPingEtherwarp {
         chainSentLines++;
         singleSource = null;
         com.killer560.hub.util.ModChat.log("ZPEW", com.killer560.hub.util.ModChat.text("Multi Warps: " + source.label()
-                + " chain, " + warps + " warp(s) sent in one tick (Blink Charge bank " + bankBefore + " -> "
-                + com.killer560.hub.blink.BlinkCharge.banked() + ")"));
+                + " chain, " + warps + " warp(s) sent in one tick (" + (ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()
+                ? "No Blink" : "Blink Charge bank " + bankBefore + " -> " + com.killer560.hub.blink.BlinkCharge.banked()) + ")"));
     }
 
     /**

@@ -125,6 +125,9 @@ public abstract class BlinkPacketListenerMixin {
                 if (killer560smod$blink$ownBreak(packet.getPos(), packet.getBlockState())) {
                     return;
                 }
+                if (com.killer560.hub.blink.BlinkCharge.catchUpForAuto()) {
+                    return; // Auto Charge's answers went: the change applies now
+                }
                 ClientPacketListener self = (ClientPacketListener) (Object) this;
                 com.killer560.hub.blink.BlinkCharge.deferBlockUpdate(() -> self.handleBlockUpdate(packet));
                 ci.cancel();
@@ -158,7 +161,7 @@ public abstract class BlinkPacketListenerMixin {
             if (hit[0] && own[0] != null && com.killer560.hub.blink.BlinkCharge.catchUpForOwnBreak(own[0])) {
                 return;
             }
-            if (hit[0]) {
+            if (hit[0] && !com.killer560.hub.blink.BlinkCharge.catchUpForAuto()) {
                 ClientPacketListener self = (ClientPacketListener) (Object) this;
                 com.killer560.hub.blink.BlinkCharge.deferBlockUpdate(() -> self.handleChunkBlocksUpdate(packet));
                 ci.cancel();

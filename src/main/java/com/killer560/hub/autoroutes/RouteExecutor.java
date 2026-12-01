@@ -1886,7 +1886,8 @@ public final class RouteExecutor {
         }
         // Not under a Blink charge: Blink banks and replays the movement packets, so what the send tap saw is not the
         // server's tick (62-argrim-1025-chargechain is PacketOrderE-clean without this hold, and held it lost its count).
-        if (com.killer560.hub.util.HotbarSelect.swapWouldFlag() && !com.killer560.hub.blink.BlinkCharge.isActive()) {
+        if (com.killer560.hub.util.HotbarSelect.swapWouldFlag() && !com.killer560.hub.blink.BlinkCharge.isActive()
+                && !com.killer560.hub.blink.BlinkCharge.inNoBlink()) {
             // A use, block click, attack or command already left in this server tick (his own click outside a tick,
             // another feature's): a node acting now would put its hotbar swap after it - GrimAC PacketOrderE, an order
             // no vanilla client sends (62-argrim-1017-breakerwarp, gridexp-1102). Everything waits for this tick's

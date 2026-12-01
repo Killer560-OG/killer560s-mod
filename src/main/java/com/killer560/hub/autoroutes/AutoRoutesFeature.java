@@ -1298,9 +1298,10 @@ public final class AutoRoutesFeature {
         }
         if (spent > 0) {
             com.killer560.hub.blink.BlinkCharge.endSpend();
-            LOGGER.info("[AutoRoutes] Charged Chain: {} warp(s) fired in one tick from Blink's bank ({} banked tick(s) spent, "
-                            + "{} left; {} chained this burst)", fired, spent, com.killer560.hub.blink.BlinkCharge.banked(),
-                    RouteExecutor.zeroPingChained() - chained0);
+            LOGGER.info("[AutoRoutes] Charged Chain: {} warp(s) fired in one tick {} ({} tick(s) spent, {} banked left; {} "
+                            + "chained this burst)", fired, com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance()
+                            .effectiveNoBlink() ? "with No Blink" : "from Blink's bank", spent,
+                    com.killer560.hub.blink.BlinkCharge.banked(), RouteExecutor.zeroPingChained() - chained0);
             if (fired > 1) com.killer560.hub.zpew.ZeroPingEtherwarp.chainSent(com.killer560.hub.zpew.ZpewSource.AUTO_ROUTES, fired, bank0);
         }
     }

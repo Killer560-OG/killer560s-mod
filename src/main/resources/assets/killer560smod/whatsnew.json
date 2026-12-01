@@ -16,7 +16,8 @@
      "Profile Viewer: every scrollbar (pets, inventories, sacks, weight and the other list pages) is now the same wider bar as the Best Friends list: it lights up when you hover it and you can drag it or click the track.",
      "Auto Routes: deleting one path node no longer re-pairs and re-plans the other paths; the surviving half is marked missing a path and the next new path node takes the missing half's place.",
      "Hide Players: the phase rows now read P1 to P5 with their boss names, and with P3 on four rows S1 to S4 choose which P3 sections hide players.",
-     "RNG Meter Highlight Best now marks only one item: the best of every page of that meter you have opened, on the page that shows it, instead of the best item of each page."
+     "RNG Meter Highlight Best now marks only one item: the best of every page of that meter you have opened, on the page that shows it, instead of the best item of each page.",
+     "Multi Warps with Auto Charge no longer makes routes slower than without it: while Auto Charge holds a bank, a block change or a mob moving near you now shows at once instead of about a second late, so Superbooms, crypts, awaits and kills no longer wait on it. New Multi Warp Mode value No Blink (flags Grim): the route and map chains go in one tick with no Blink Charge bank, and Auto Charge never charges with it."
     ]
    }
   ]

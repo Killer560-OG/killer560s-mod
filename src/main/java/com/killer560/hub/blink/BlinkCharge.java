@@ -1054,6 +1054,47 @@ public final class BlinkCharge {
         return new int[]{lastOwnBreakBankBefore, lastOwnBreakBankAfter};
     }
 
+    /**
+     * Auto Charge never makes automation wait on the world (multiwarp-1130, killer560 2026-11-30: mob kills, superbooms and
+     * "secret grabbed" all came late under it). Held answers delayed every block change and mob move near him about a
+     * second at bank 20: in his 11-30 runs Auto Routes' BOOM nodes took 25.2 ticks after their await with Auto Charge on
+     * against 3.6 off, ETHERWARP 5.4 against 3.7, and the chains it bought saved 241 ticks over the two runs against about
+     * 780 lost. So with Auto Charge's charge (not his own key's) a change that would be held sends every held answer now,
+     * back to back, as his own break does ({@link #catchUpForOwnBreak}), and applies at once; the bank kept is what the
+     * oldest answer covers. A chain therefore spends only a bank built while nothing near him changed. Render thread.
+     */
+    public static boolean catchUpForAuto() {
+        return catchUpForAuto(false);
+    }
+
+    /**
+     * {@code tickStart}: called at START_CLIENT_TICK, before his movement tick, where the answers may go even though a click
+     * he made on a frame since the last tick end marked the tick open (1130-autocatch-block-same-click: a container click
+     * every frame kept a change held 56 ticks).
+     */
+    private static boolean catchUpForAuto(boolean tickStart) {
+        synchronized (LOCK) {
+            if (!autoOn || !active || tickOpen && !tickStart || inShotLoop || answers.isEmpty() || connection == null
+                    || !connection.isConnected()) {
+                return false;
+            }
+            int before = banked + shotLeft;
+            catchUpLocked();
+            autoCatchUps++;
+            autoCatchUpTicksLost += Math.max(0, before - banked - shotLeft);
+        }
+        pumpDeferredBlocks(); // changes held before it go first, in order
+        return true;
+    }
+
+    private static long autoCatchUps;
+    private static long autoCatchUpTicksLost;
+
+    /** Auto Charge's catch-ups so far and the banked ticks they gave up (testkit, the status line). */
+    public static long[] autoCatchUpStats() {
+        return new long[]{autoCatchUps, autoCatchUpTicksLost};
+    }
+
     /** A block packet the mixin canceled: re-run it when the next ping's answer goes. Render thread. */
     public static void deferBlockUpdate(Runnable apply) {
         synchronized (LOCK) {
@@ -1083,6 +1124,10 @@ public final class BlinkCharge {
             Runnable apply) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (applyingDeferred || player == null || id == player.getId()) {
+            return false;
+        }
+        if (autoOn && !answers.isEmpty() && (e != null && e.distanceToSqr(player) < HELD_ENTITY_RANGE_SQ
+                || to != null && to.distanceToSqr(player.position()) < HELD_ENTITY_RANGE_SQ) && catchUpForAuto()) {
             return false;
         }
         synchronized (LOCK) {
@@ -1466,7 +1511,10 @@ public final class BlinkCharge {
      * off (only Auto Charge's charge runs then: the Charge key is not read, so it neither takes over, fires nor ends it).
      */
     static void tick(Minecraft client, boolean allowed, ClientPacketListener listener, boolean keys) {
-        pumpDeferredBlocks();
+        // Auto Charge never leaves a change near him held into a new tick (one held while a tick was open, multiwarp-1130).
+        if (!autoOn || heldBlocks.isEmpty() || !catchUpForAuto(true)) {
+            pumpDeferredBlocks();
+        }
         BlinkConfig cfg = BlinkConfig.getInstance();
         boolean down = keys && chargeKeyDown(client, cfg);
         boolean pressed = down && !keyWasDown;
@@ -2072,11 +2120,54 @@ public final class BlinkCharge {
      * @return false when there is no covered bank (nothing was run)
      */
     public static boolean splitTick(Runnable first) {
-        boolean ran = active && shotCovered() && spendTick(first);
+        boolean ran = active && shotCovered() && spendTick(first) || noBlinkTick(first);
         if (ran) {
             com.killer560.hub.zpew.ZeroPingEtherwarp.splitRan();
         }
         return ran;
+    }
+
+    /**
+     * Multi Warp Mode No Blink (multiwarp-1130, killer560 2026-11-30: "a multiwarp that needs no charged or held packets at
+     * all", "flag as little as physically possible"): the next warp's use alone, no bank behind it. A use_item carries its own
+     * look and the server turns him to it before the etherwarp's raycast, so a chain sends one use per warp at that warp's
+     * look and no move or tick-end between them: no extra tick, so no GrimAC Timer. Measured 11-30 (testkit
+     * 62-argrim-1130-useonly-*): one BadPacketsJ per extra warp (a use at a new look before the next flying packet) on
+     * default and experimental Grim, every warp landing; a whole extra tick per warp drew Timer 29-62 instead. Hence
+     * "(flags Grim)" on the label. Callers cap it by Warps Per Tick ({@code ZeroPingEtherwarp.chainMax}). Render thread.
+     *
+     * @return false when the mode is off or there is no player (nothing was run)
+     */
+    private static boolean noBlinkTick(Runnable first) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (!com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink() || player == null
+                || player.connection == null || !player.connection.getConnection().isConnected()) {
+            return false;
+        }
+        passing = true;
+        inNoBlink = true;
+        try {
+            first.run();
+        } finally {
+            passing = false;
+            inNoBlink = false;
+        }
+        noBlinkTicks++;
+        return true;
+    }
+
+    private static long noBlinkTicks;
+
+    private static boolean inNoBlink;
+
+    /** Whether a No Blink use is running now: it swaps nothing (the slot is held), so no PacketOrderE hold applies. */
+    public static boolean inNoBlink() {
+        return inNoBlink;
+    }
+
+    /** No Blink ticks run so far (testkit). */
+    public static long noBlinkTicks() {
+        return noBlinkTicks;
     }
 
     /** One whole client tick by hand: {@code first} (its use), his movement tick and its move, the tick-end. */
