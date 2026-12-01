@@ -1907,7 +1907,7 @@ final class SettingTooltipsData {
         d.put("tic tac toe solver", "Outlines the best Tic Tac Toe square in green on your turn.");
         d.put("architect's first draft/click message on puzzle fail", "Posts a clickable chat line to get an Architect's First Draft from your sack when a puzzle fails.");
         d.put("architect's first draft/auto get from sack", "Cheat build: gets an Architect's First Draft from your sack straight away when a puzzle fails on you.");
-        d.put("architect's first draft/auto restart failed puzzles", "Cheat build: when you fail a puzzle whose Auto Puzzles auto is on, gets an Architect's First Draft into your hotbar (from your sack unless one is there), uses it to reset the room and lets the auto solve it again. Other automation waits meanwhile. Off by default.");
+        d.put("architect's first draft/auto restart failed puzzles", "Cheat build: when you fail a puzzle, gets an Architect's First Draft into your hotbar (from your sack unless one is there) and uses it to reset the room, whether or not that puzzle's auto is on; with the auto on it then solves the room again, with it off the solving is yours. Other automation waits meanwhile. Off by default.");
         d.put("secret waypoints/show names", "Writes each secret's name above its waypoint in the waypoint's color.");
         d.put("adaptive ice fill", "Cheat build: Auto Ice Fill waits for the server to count each tile before hopping, so lag cannot break it.");
         d.put("scan all", "Opens every Ender Chest, backpack, wardrobe and pet page one by one so Storage Search remembers them.");

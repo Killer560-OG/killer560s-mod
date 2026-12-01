@@ -14,7 +14,8 @@ import org.slf4j.Logger;
 
 /**
  * Auto Restart Failed Puzzles (cheat build; killer560, 2026-11-27: "if it fails a puzzle on auto puzzle mode it should
- * auto restart it" - "Yes, use the draft"). When HE fails the puzzle of a room whose auto is on, this gets an
+ * auto restart it" - "Yes, use the draft"; 11-29: "it should work with autos off as well", the auto off then only
+ * resets). When HE fails a puzzle, this gets an
  * Architect's First Draft into the hotbar (from the sack unless one is there), holds it, right-clicks it, and waits for
  * the server to use it up - the reset. Every puzzle auto starts over at the fail ({@link AutoPuzzlesFeature#rearm}), so
  * the room's auto solves the reset room as a room it has just entered, and other automation holds meanwhile
@@ -79,8 +80,12 @@ public final class PuzzleRestart {
 
     /** He failed {@code roomName}'s puzzle (from {@link AutoPuzzleActivity}). */
     static void begin(Minecraft client, String roomName) {
-        if (stage != Stage.IDLE || !ArchitectDraftConfig.getInstance().isAutoRestart()
-                || !AutoPuzzlesFeature.autoOn(roomName)) {
+        if (!ArchitectDraftConfig.getInstance().isAutoRestart()) {
+            return;
+        }
+        if (stage != Stage.IDLE) {
+            LOGGER.info("[AutoPuzzles] Restart: '{}' failed while '{}' is still being restarted - not restarted",
+                    roomName, room);
             return;
         }
         room = roomName;
@@ -89,8 +94,8 @@ public final class PuzzleRestart {
         to(Stage.FETCH);
         AutoPuzzlesFeature.rearm();
         AutoPuzzleActivity.note(TAG);
-        LOGGER.info("[AutoPuzzles] Restart: '{}' failed with its auto on - restarting it with an Architect's First Draft",
-                roomName);
+        LOGGER.info("[AutoPuzzles] Restart: '{}' failed (its auto is {}) - restarting it with an Architect's First Draft",
+                roomName, AutoPuzzlesFeature.autoOn(roomName) ? "on, it solves the reset room" : "off, the reset is all");
         ModChat.send("Architect", ModChat.text("Puzzle failed - restarting "), ModChat.value(roomName),
                 ModChat.text(" with an Architect's First Draft."));
     }
@@ -202,7 +207,7 @@ public final class PuzzleRestart {
             case RESET -> {
                 if (drafts(inv) < draftsAtUse) {
                     restarts++;
-                    keepView = true;
+                    keepView = AutoPuzzlesFeature.autoOn(room); // an auto that is off never takes the view back
                     LOGGER.info("[AutoPuzzles] Restart: the draft was used up {} tick(s) after the click - '{}' is reset,"
                             + " its auto takes it again", AutoPuzzleActivity.clock() - since, room);
                     AutoPuzzleActivity.resetDone(room);

@@ -65,6 +65,8 @@ public final class AutoPuzzleActivity {
             com.killer560.hub.roomdatabase.RoomEntry in = com.killer560.hub.livemap.LiveMapFeature.currentRoomEntry();
             if (mc.player != null && failer.equalsIgnoreCase(mc.player.getGameProfile().name()) && in != null) {
                 puzzleFailed(mc, in.name);
+            } else if (mc.player != null && failer.equalsIgnoreCase(mc.player.getGameProfile().name())) {
+                LOGGER.info("[AutoPuzzles] Restart: he failed a puzzle but the room under him is unknown - not restarted");
             }
             return;
         }
