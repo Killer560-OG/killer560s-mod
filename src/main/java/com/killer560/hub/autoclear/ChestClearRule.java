@@ -296,6 +296,35 @@ public final class ChestClearRule {
         return true;
     }
 
+    /**
+     * killer560, 2026-11-29: Red Green's chest was taken with 17 starred mobs alive and blood was opened 25 s later, before
+     * its 30 s come-back fell due. When nothing else is left to do (the Autopilot's last pick, Auto Clear's end), every room
+     * counted as cleared for its chest that the map does not show cleared is due its come-back NOW (once a run, like the
+     * timed one).
+     * @return the rooms handed back, in order; empty when none
+     */
+    public static List<String> releaseHeld(DungeonLayout layout) {
+        check();
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<String, Entry> me : rooms.entrySet()) {
+            int room = AutoClearTargets.roomByName(layout, me.getKey());
+            Entry e = me.getValue();
+            if (room >= 0) {
+                evaluate(layout, room, me.getKey(), e);
+            }
+            if (room >= 0 && e.state == State.CLEARED && !comeBacksTaken.contains(me.getKey())
+                    && !AutoClearTargets.isClearedOnMap(layout, room)) {
+                e.state = State.RETURNED;
+                returnsDue.add(me.getKey());
+                comeBacksTaken.add(me.getKey());
+                out.add(me.getKey());
+                LOGGER.info("[AutoClear] chest rule: {} is still not cleared on the map and nothing else is left - its "
+                        + "come-back is due now, not {} s after its chest (once this run)", me.getKey(), RETURN_TICKS / 20);
+            }
+        }
+        return out;
+    }
+
     /** One line for the floor dump: every room the rule holds and its state. */
     public static String describe() {
         check();

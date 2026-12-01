@@ -1756,6 +1756,9 @@ public final class AutoClearFeature {
             action = "waiting for the map to clear " + String.join(", ", pending);
             return -1;   // nothing else to do: the room left at its last death is counted, or taken again, shortly
         }
+        if (candidates.isEmpty() && !ChestClearRule.releaseHeld(layout).isEmpty()) {
+            candidates = AutoClearTargets.candidates(layout, cfg.getMode(), skip);   // the chest rule's rooms are due now
+        }
         AutoClearTargets.Choice c = candidates.isEmpty() ? null : AutoClearTargets.choose(layout, candidates);
         int back = comeBackRoom(layout, cfg, c == null ? -1 : c.room());
         if (back >= 0) {

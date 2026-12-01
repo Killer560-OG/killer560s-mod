@@ -430,6 +430,14 @@ final class Autopilot {
             }
             return begin(layout, head, c, rooms);
         }
+        // killer560, 2026-11-29: a room its chest counted as cleared that the map does not show is cleared before the finish
+        // (and its blood door), not left for the 30 s come-back that never fell due.
+        List<String> held = com.killer560.hub.autoclear.ChestClearRule.releaseHeld(layout);
+        if (!held.isEmpty()) {
+            clearsDone.removeAll(held);
+            LOGGER.info("{} | nothing else left, but {} still uncleared on the map - planning again", head, held);
+            return decide(layout, rooms, dist, secreted, clearsDone, puzzlesDone);
+        }
         LOGGER.info("{} | nothing left it can reach ({} candidate(s), none worth score)", head, cands.size());
         return finish(!party || !AutopilotScore.reached300(s), "nothing left it can reach");
     }
