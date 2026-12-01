@@ -559,6 +559,7 @@ final class AutoWater {
         }
         com.killer560.hub.zpew.ZeroPingEtherwarp.keepSneakAge(() -> conn.send(
                 new net.minecraft.network.protocol.game.ServerboundPlayerInputPacket(in)));
+        REPOSITION.useNotBefore(com.killer560.hub.util.ActionGate.currentTick() + 1); // see useNotBefore
         LOGGER.info("[AutoPuzzles] Water: lever click sent between an unshift and a reshift packet tick={}", nowTick());
         return ok;
     }

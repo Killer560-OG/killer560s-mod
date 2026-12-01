@@ -704,6 +704,27 @@ public final class AutoTicTacToe {
         // PuzzleCoords, not RoomDatabase - the raw call drops the sim's floor shift.
         chestReal = PuzzleCoords.real(chests.get(0), cr);
         LOGGER.info("[AutoPuzzles] TicTacToe: secret chest at {}", AutoPuzzleUtil.fmt(chestReal));
+        if (noChestAt(Minecraft.getInstance())) {
+            advanceChest(ChestStage.DONE, "no chest on the secret's block");
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * The secret's block is loaded and holds no chest, so no click can open it (puzzle-audit-1130b: three clicks 12 ticks
+     * apart on stone bricks, about 36 ticks each time on 11-30). The trip is skipped, or cut short.
+     */
+    private static boolean noChestAt(Minecraft client) {
+        if (chestReal == null || client.level == null || !client.level.isLoaded(chestReal)) {
+            return false;
+        }
+        net.minecraft.world.level.block.state.BlockState st = client.level.getBlockState(chestReal);
+        if (st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock) {
+            return false;
+        }
+        LOGGER.info("[AutoPuzzles] TicTacToe: no chest at {} ({}) - skipping the secret", AutoPuzzleUtil.fmt(chestReal),
+                st.getBlock().getName().getString());
         return true;
     }
 
@@ -748,6 +769,10 @@ public final class AutoTicTacToe {
         if (chestTaken(client)) {
             advanceChest(ChestStage.WALK_BACK, "the chest is open");
             tickChest(client, player, LiveMapFeature.currentRoomClayAndRotation()); // the warp back starts this tick
+            return;
+        }
+        if (noChestAt(client)) {
+            advanceChest(ChestStage.WALK_BACK, "no chest on the secret's block - nothing to open");
             return;
         }
         double dist = Math.sqrt(com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(), chestReal));

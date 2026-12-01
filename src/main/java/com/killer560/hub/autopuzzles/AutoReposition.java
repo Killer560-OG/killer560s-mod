@@ -71,6 +71,17 @@ final class AutoReposition {
     private static int resends;
     /** {@link AutoPuzzleUtil#serverPositions()} when the use went out. */
     private long usePositions;
+    /** No use before this client tick ({@link #useNotBefore}). */
+    private long useNotBefore = Long.MIN_VALUE;
+
+    /**
+     * Holds the next use until this ActionGate tick. Auto Water's lever click goes between an unshift and a reshift, and
+     * a warp used the very next tick was dropped by Hypixel 83-87% of the time on killer560's 2026-11-30 runs (each one
+     * resent 6-10 ticks later); two ticks after the click every one landed (puzzle-audit-1130).
+     */
+    void useNotBefore(long tick) {
+        useNotBefore = tick;
+    }
 
     /**
      * No landing can have come yet: the server has sent no position since the use, and he is where he used it or straight
@@ -254,6 +265,9 @@ final class AutoReposition {
                 }
             }
             case USE -> {
+                if (com.killer560.hub.util.ActionGate.currentTick() < useNotBefore) {
+                    return; // stay in USE: the use goes on the tick it is allowed
+                }
                 if (!swapOk) {
                     swapOk = AutoPuzzleUtil.swapTo(client, player, AutoPuzzleUtil::isAotv);
                 }

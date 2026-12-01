@@ -132,6 +132,16 @@ public final class SimAbilities {
                 String id = CheatUtils.skyblockId(sp.getItemInHand(hand));
                 storedClicks.put(sp.getUUID(), new StoredClick(sp.level().getServer().getTickCount(),
                         hitResult.getBlockPos().immutable(), id, id != null && isAbilityItem(id), false));
+                net.minecraft.world.level.block.Block clicked = level.getBlockState(hitResult.getBlockPos()).getBlock();
+                // an unsneaked lever or button click only: an etherwarp's own use_item_on is sneaking, whatever it hits
+                if (!sp.isShiftKeyDown() && (clicked instanceof net.minecraft.world.level.block.LeverBlock
+                        || clicked instanceof net.minecraft.world.level.block.ButtonBlock)) {
+                    lastBlockClick.put(sp.getUUID(), sp.level().getServer().getTickCount());
+                    if (dropWarpAfterClick) {
+                        com.killer560.hub.util.ModLog.get("killer560smod-sim").info("[Sim] block click on {} at {}",
+                                clicked, hitResult.getBlockPos());
+                    }
+                }
             }
             return InteractionResult.PASS;
         });
@@ -231,6 +241,7 @@ public final class SimAbilities {
     /** Forgets every stored block click, as a fresh server would (the testkit, between cases). */
     public static void forgetStoredClicks() {
         storedClicks.clear();
+        lastBlockClick.clear();
         heardLook.clear();
     }
 
@@ -381,6 +392,12 @@ public final class SimAbilities {
         if (ETHERWARP_ITEMS.contains(id) && sneaking && !sp.onGround() && dropAirWarps > 0) {
             dropAirWarps--; // testkit replay of a Hypixel warp used in the air that never landed (creeperbeams-1118)
             fired = false;
+        } else if (ETHERWARP_ITEMS.contains(id) && sneaking && onBlock == null && dropWarpAfterClick
+                && clickGap(sp) >= 0 && clickGap(sp) <= 1) { // >= 0: a click kept from an earlier world's higher tick
+            warpsDroppedAfterClick++; // testkit: Hypixel dropped most warps used the tick after a lever click (11-30)
+            com.killer560.hub.util.ModLog.get("killer560smod-sim").info("[Sim] etherwarp used the tick after a block click"
+                    + " - dropped (test model of Hypixel 2026-11-30)");
+            fired = false;
         } else if (ETHERWARP_ITEMS.contains(id)) {
             fired = sneaking ? etherwarp(sp, held) : instantTransmission(sp, held);
         } else if (WITHER_BLADES.contains(id)) {
@@ -473,6 +490,26 @@ public final class SimAbilities {
      *  sneaking AOTV uses made in the air do nothing. 0 is Hypixel-as-modeled. */
     private static volatile double dashShortBlocks;
     private static volatile int dropAirWarps;
+    /** Testkit knob: a sneaking AOTV use one server tick or less after a block click does nothing, as Hypixel dropped
+     *  83-87% of them on killer560's 2026-11-30 runs (puzzle-audit-1130, testkit 93-solve-waterboard-afterclick). */
+    private static volatile boolean dropWarpAfterClick;
+    private static volatile int warpsDroppedAfterClick;
+    private static final java.util.Map<java.util.UUID, Integer> lastBlockClick = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static int clickGap(ServerPlayer sp) {
+        return sp.level().getServer().getTickCount() - lastBlockClick.getOrDefault(sp.getUUID(), Integer.MIN_VALUE / 2);
+    }
+
+    public static void setTestDropWarpAfterClick(boolean on) {
+        dropWarpAfterClick = on;
+        lastBlockClick.clear();
+        warpsDroppedAfterClick = 0;
+    }
+
+    /** Warps the {@link #setTestDropWarpAfterClick} model dropped since it was set - read by the testkit. */
+    public static int warpsDroppedAfterClick() {
+        return warpsDroppedAfterClick;
+    }
 
     /** Testkit knob: the next {@code n} Wither Impact dashes are refused (the blast still goes off where he stands). */
     private static volatile int refuseWitherDashes;

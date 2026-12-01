@@ -195,7 +195,7 @@ final class AutoBlaze {
     }
 
     private static List<Entity> liveBlazes() {
-        return BlazeSolverFeature.getOrderedBlazes().stream().filter(e -> !e.isRemoved()).toList();
+        return BlazeSolverFeature.getOrderedBlazes(); // dead ones (stand gone or mob dead) already left out
     }
 
     static void tick(Minecraft client, String roomName) {
@@ -292,7 +292,7 @@ final class AutoBlaze {
                 // Only when that target was the one blaze left: a list that drops several at once is the room's stands
                 // being sent again or a failed chain going, never our kill (2026-11-27: "done" one tick after a shot at
                 // the first of six, with ten alive).
-                boolean ourKill = lastBlazeCount == 1 && currentTarget != null && currentTarget.isRemoved();
+                boolean ourKill = lastBlazeCount == 1 && currentTarget != null && BlazeSolverFeature.isDead(currentTarget);
                 if (!ourKill
                         && emptyTicks < DONE_TICKS + com.killer560.hub.util.ServerLag.ticksSince(emptyLag)) {
                     // The list also goes empty for a moment when a failed chain's stands are replaced, so the room
@@ -382,7 +382,7 @@ final class AutoBlaze {
 
         long now = System.currentTimeMillis();
         Entity target = currentTarget;
-        if (waitingForUpdate && (target == null || target.isRemoved())) {
+        if (waitingForUpdate && (target == null || BlazeSolverFeature.isDead(target))) {
             LOGGER.info("[AutoPuzzles] Blaze: the volley's target is {} - {} tick(s) after the shot, {} blaze(s) listed",
                     target == null ? "unset" : "gone", com.killer560.hub.util.ActionGate.currentTick() - lastShotTick,
                     blazes.size());
@@ -691,7 +691,7 @@ final class AutoBlaze {
          */
         boolean resolved(Minecraft client, Entity target, boolean killGrace) {
             long since = com.killer560.hub.util.ActionGate.currentTick() - shotTick;
-            if (target == null || target.isRemoved()) {
+            if (target == null || BlazeSolverFeature.isDead(target)) {
                 struck();
                 return done("the target is gone", since);
             }

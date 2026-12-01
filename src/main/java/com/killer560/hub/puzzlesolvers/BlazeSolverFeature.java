@@ -10,12 +10,15 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -82,8 +85,46 @@ public final class BlazeSolverFeature {
     /** Kill order (index 0 = next), alive blazes only - a copy, for AutoPuzzles. Empty outside Lower/Higher Blaze. */
     public static List<Entity> getOrderedBlazes() {
         List<Entity> copy = new ArrayList<>(orderedBlazes);
-        copy.removeIf(Entity::isRemoved);
+        copy.removeIf(BlazeSolverFeature::isDead);
         return copy;
+    }
+
+
+    /** A name stand's Blaze mob (about 2 blocks under it), found once per stand; cleared with the room. */
+    private record Mob(Blaze blaze, boolean seenAlive) {
+    }
+
+    private static final Map<Integer, Mob> MOBS = new HashMap<>();
+
+    /**
+     * Whether a listed blaze is dead: its name stand is gone, or its mob has died. Hypixel can leave the stand up to
+     * 26 ticks after the death (puzzle-audit-1130: 5 of 42 kills on 11-30, each drawing 2-3 shots at a dead blaze and
+     * a "trying another spot" warp). A mob counts only once it was seen alive, so a server that sends no health never
+     * marks a live blaze dead.
+     */
+    public static boolean isDead(Entity stand) {
+        if (stand.isRemoved()) return true;
+        Mob mob = MOBS.get(stand.getId());
+        if (mob == null || (!mob.seenAlive() && !mob.blaze().isDeadOrDying())) {
+            Blaze blaze = mob != null ? mob.blaze() : findMob(stand);
+            if (blaze == null) return false;
+            mob = new Mob(blaze, !blaze.isDeadOrDying());
+            MOBS.put(stand.getId(), mob);
+        }
+        return mob.seenAlive() && (mob.blaze().isRemoved() || mob.blaze().isDeadOrDying());
+    }
+
+    private static Blaze findMob(Entity stand) {
+        Blaze best = null;
+        double bestD = Double.MAX_VALUE;
+        for (Blaze b : stand.level().getEntitiesOfClass(Blaze.class, stand.getBoundingBox().inflate(0.8, 3.5, 0.8))) {
+            double d = b.distanceToSqr(stand);
+            if (b.getY() < stand.getY() && d < bestD) {
+                best = b;
+                bestD = d;
+            }
+        }
+        return best;
     }
 
     public static void register() {
@@ -109,6 +150,7 @@ public final class BlazeSolverFeature {
                         + " - kill order cleared");
             }
             orderedBlazes = new ArrayList<>();
+            MOBS.clear();
             settled = false;
             lastRoomEntry = null;
             return;
@@ -117,6 +159,7 @@ public final class BlazeSolverFeature {
         if (current != lastRoomEntry) {
             lastRoomEntry = current;
             orderedBlazes = new ArrayList<>();
+            MOBS.clear();
             settled = false;
         }
         String roomName = current != null ? current.name : null;
@@ -234,7 +277,7 @@ public final class BlazeSolverFeature {
         if (!cfg.isEnabled() || orderedBlazes.isEmpty()) return;
         RoomEntry current = LiveMapFeature.currentRoomEntry();
         if (current == null || (!"Lower Blaze".equals(current.name) && !"Higher Blaze".equals(current.name))) return;
-        orderedBlazes.removeIf(Entity::isRemoved);
+        orderedBlazes.removeIf(BlazeSolverFeature::isDead);
         if (orderedBlazes.isEmpty()) return;
 
         drawBlazes(context, cfg, orderedBlazes);

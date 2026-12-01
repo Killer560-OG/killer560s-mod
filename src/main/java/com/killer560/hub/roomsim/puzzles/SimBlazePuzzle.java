@@ -248,10 +248,26 @@ public final class SimBlazePuzzle {
         }
     }
 
+    /** Test hook: server ticks a dead blaze's label stays up, and the labels waiting to go (stand id -> tick). */
+    private static int lingerTicks = 0;
+    private static final Map<UUID, Integer> LINGERING = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Test hook (docs/TESTING-HOOKS.md): a dead blaze's label stays up this many server ticks after its death, as
+     * Hypixel left it up to 26 ticks in 5 of 42 kills on 2026-11-30 (testkit 1130-sim-blaze-linger). 0 = at once.
+     */
+    public static void lingerLabelsForTest(int ticks) {
+        lingerTicks = Math.max(0, ticks);
+    }
+
     /** Takes a blaze's label away - called the tick its blaze is found dead, so the solver stops counting it. */
     private static void dropLabel(ServerLevel level, UUID blazeId) {
         UUID tagId = LABEL_STANDS.remove(blazeId);
         if (tagId == null) return;
+        if (lingerTicks > 0) {
+            LINGERING.put(tagId, level.getServer().getTickCount() + lingerTicks);
+            return;
+        }
         Entity tag = level.getEntity(tagId);
         if (tag != null) {
             tag.discard();
@@ -604,8 +620,10 @@ public final class SimBlazePuzzle {
         // The labels to drop are taken NOW, not when the queued task runs: bindAt calls this on the server
         // thread and then attaches the new chain's labels before the task gets its turn, and dropping "whatever
         // is in the map by then" would take the new labels with the old.
-        List<UUID> tags = List.copyOf(LABEL_STANDS.values());
+        List<UUID> tags = new ArrayList<>(LABEL_STANDS.values());
+        tags.addAll(LINGERING.keySet());
         LABEL_STANDS.clear();
+        LINGERING.clear();
         lateLabels = 0;
         if (ids.isEmpty() && tags.isEmpty()) return;
         server.execute(() -> {
@@ -631,6 +649,14 @@ public final class SimBlazePuzzle {
         if (!SimState.canAct(client)) return;
         MinecraftServer server = client.getSingleplayerServer();
         if (server == null) return;
+        if (!LINGERING.isEmpty()) {
+            server.execute(() -> LINGERING.entrySet().removeIf(e -> {
+                if (server.getTickCount() < e.getValue()) return false;
+                Entity tag = server.overworld().getEntity(e.getKey());
+                if (tag != null) tag.discard();
+                return true;
+            }));
+        }
         List<UUID> ids = spawnedIds;
         if (ids.isEmpty() || complete) return;
         server.execute(() -> checkProgress(client, server, ids));

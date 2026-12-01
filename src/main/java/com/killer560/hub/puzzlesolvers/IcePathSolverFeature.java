@@ -178,7 +178,12 @@ public final class IcePathSolverFeature {
             moving = true;
         } else {
             stillTicks++;
-            if (stillTicks > 1) {
+            // Two still ticks mean rest anywhere; one is enough on the stop the solved path says comes next, where a wall
+            // ends the slide (puzzle-audit-1130b: the second tick held every hit a tick on his 11-30 run).
+            List<Vec3> p = path;
+            Vec3 stop = p != null && p.size() > 1 ? p.get(1) : null;
+            if (stillTicks > 1 || stop != null && fish.blockPosition().getX() == (int) stop.x
+                    && fish.blockPosition().getZ() == (int) stop.z) {
                 moving = false;
             }
         }

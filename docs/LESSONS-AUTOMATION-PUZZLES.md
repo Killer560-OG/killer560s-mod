@@ -397,3 +397,31 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
   `PerTickServerClock` ticks (a `Step` in its tick wrapper), and so does the sim's judge. In the client gametest the
   integrated server runs in lockstep, so a server sleep stalls nothing: `PerTickServerClock.holdForTest` is the stall.
 - **A piston cell mid-move is `moving_piston`, not air**: the Water Board wool read counted it as out. It waits now.
+- **Hypixel can leave a dead blaze's name tag up for 23-26 ticks** (5 of 42 kills on 2026-11-30; normally 3-6). Reading
+  "stand removed" as the kill drew 2-3 shots at a dead blaze and a "trying another spot" warp each time (216 ticks, 29
+  shots that day). `BlazeSolverFeature.isDead` also counts the stand's Blaze mob (about 2 blocks under it) once it is
+  dying, but only a mob first seen alive (puzzle-audit-1130, sim hook `SimBlazePuzzle.lingerLabelsForTest`).
+- **An etherwarp used the tick after a sneaking lever click is mostly dropped on Hypixel** (83-87% on 2026-11-30, each
+  resent 6-10 ticks later; two ticks after the click 4 of 4 landed). Auto Water holds the warp's use to the second tick
+  (`AutoReposition.useNotBefore`); sim model `SimAbilities.setTestDropWarpAfterClick`.
+- **How to audit puzzle ticks from his logger**: acruns `ac-*.log` T lines carry room, position and action letters per
+  tick; session `seg-*.log(.gz)` carry every packet with its tick. The scripts are in killer560s-mod-logs
+  (`pa1130-seg.py` rooms and idle gaps, `pa1130-drop.py` warp landing rate by gap after a click, `pa1130-blazedeath.py`
+  death sound vs tag removal, `pa1130-bowcd.py` bow shots that fired). A slow puzzle is only a loss when nothing else
+  useful runs meanwhile (killer560 2026-11-30: Quiz's timer filled with clearing is free).
+- **Hypixel blocks teleports in Teleport Maze** (killer560 2026-11-30: "you cannot tp in teleport maze"), so pads are always walked: a maze saving has to come from walking (tighter paths, sprinting, no stops between pads), never an etherwarp.
+- **The 6-tick teleport settle after a room entry cannot be waived for puzzle clicks** (it held Tic Tac Toe 5-7 ticks
+  after an Auto Clear warp on 2026-11-30). Waiving it for PUZZLE_WORLD lost clicks sent right after a teleport:
+  1015-grim-puzzle-nowait flipped 4 of 5 levers (puzzle-audit-1130b, reverted). Any saving there needs a click that
+  survives the teleport, not a shorter settle.
+- **Ice Fill Adaptive cannot go under 3 ticks a hop**: the landing comes back 2 ticks after the hop, and hopping on the
+  landing tick + 1 measured 2.97 ticks a hop in the sim, the same as the packed-ice wait (puzzle-audit-1130b, reverted).
+- **Boulder cannot strafe while it turns**: the auto's own side or back keys trip its user-input stop ("you pressed
+  back"), and its own chest click needs line of sight, which the bars in front of the chest block (Secret Aura clicks
+  through them). Both tried and reverted in puzzle-audit-1130b.
+- **A secret block with no chest on it is skipped** by Auto Tic Tac Toe (it clicked stone bricks 3 times, 12 ticks apart,
+  in the sim on 11-30: the sim's Tic Tac Toe room had lost the secret's chest). 93-solve-tictactoe-1130-nochest. Ice Path
+  calls the silverfish at rest after one still tick on the stop the solved path names next.
+- **The sim's warp-drop model must record only unsneaked lever and button clicks, cleared when it is armed**: a click kept
+  from an earlier case's world (higher server tick) made the gap negative and dropped every warp; an etherwarp is itself a use_item_on, so
+  recording every block click dropped every warp (puzzle-audit-1130 first gate).
