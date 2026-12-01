@@ -294,7 +294,7 @@ public final class AutoSellFeature {
 
     /** Keep 50% Skeleton Master Chestplates: a max quality roll ({@code baseStatBoostPercentage} 50) gets an identity that is
      *  on no list, so it is skipped like any unlisted stack (never clicked, one "not on the sell list" line). */
-    private static String keepOrIdentity(ItemStack stack, boolean keep) {
+    static String keepOrIdentity(ItemStack stack, boolean keep) {
         String id = identityOf(stack);
         if (keep && "SKELETON_MASTER_CHESTPLATE".equals(id)) {
             net.minecraft.nbt.CompoundTag tag = com.killer560.hub.util.ItemNbt.view(stack);
@@ -352,7 +352,7 @@ public final class AutoSellFeature {
         return out;
     }
 
-    private static boolean isOwnInventorySlot(Slot slot) {
+    static boolean isOwnInventorySlot(Slot slot) {
         return slot.container instanceof Inventory && slot.getContainerSlot() >= 0 && slot.getContainerSlot() < 36;
     }
 

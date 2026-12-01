@@ -37,6 +37,8 @@ public final class AutoSellListScreen extends Screen implements MenuThemedScreen
     private static final int FOOTER_H = 16;
 
     private final Screen parent;
+    /** True for the Quick Drop list (same editor, the drop set); false for the sell list. */
+    private final boolean drop;
     private int panelX;
     private int panelY;
     private int panelW;
@@ -47,8 +49,21 @@ public final class AutoSellListScreen extends Screen implements MenuThemedScreen
     private com.killer560.hub.gui.CommitEditBox input;
 
     public AutoSellListScreen(Screen parent) {
-        super(Component.literal("Auto Sell List"));
+        this(parent, false);
+    }
+
+    public AutoSellListScreen(Screen parent, boolean drop) {
+        super(Component.literal(drop ? "Quick Drop List" : "Auto Sell List"));
         this.parent = parent;
+        this.drop = drop;
+    }
+
+    private String listName() {
+        return drop ? "drop" : "sell";
+    }
+
+    private boolean add(AutoSellConfig cfg, String id) {
+        return drop ? cfg.addDropIdentity(id) : cfg.addSellIdentity(id);
     }
 
     @Override
@@ -73,8 +88,10 @@ public final class AutoSellListScreen extends Screen implements MenuThemedScreen
         int half = (inner - GAP) / 2;
         addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Add Held"), b -> addHeld())
                 .bounds(panelX + PAD, panelY + 46, half, 18).build());
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Add Defaults"), b -> addDefaults())
-                .bounds(panelX + PAD + half + GAP, panelY + 46, inner - half - GAP, 18).build());
+        if (!drop) {
+            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Add Defaults"), b -> addDefaults())
+                    .bounds(panelX + PAD + half + GAP, panelY + 46, inner - half - GAP, 18).build());
+        }
         addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose())
                 .bounds(panelX + panelW - 52, panelY + 3, 44, 14).build());
         setFocused(input);
@@ -96,7 +113,8 @@ public final class AutoSellListScreen extends Screen implements MenuThemedScreen
     }
 
     private List<String> identities() {
-        return new ArrayList<>(AutoSellConfig.getInstance().getSellIdentities());
+        AutoSellConfig cfg = AutoSellConfig.getInstance();
+        return new ArrayList<>(drop ? cfg.getDropIdentities() : cfg.getSellIdentities());
     }
 
     private void addTyped() {
@@ -105,7 +123,7 @@ public final class AutoSellListScreen extends Screen implements MenuThemedScreen
             return;
         }
         AutoSellConfig cfg = AutoSellConfig.getInstance();
-        boolean added = cfg.addSellIdentity(raw);
+        boolean added = add(cfg, raw);
         cfg.save();
         ModChat.send(FEATURE, added ? ModChat.good("Added ") : ModChat.text("Already on the list: "), ModChat.value(raw.toUpperCase()));
         input.setValue("");
@@ -120,7 +138,7 @@ public final class AutoSellListScreen extends Screen implements MenuThemedScreen
             return;
         }
         AutoSellConfig cfg = AutoSellConfig.getInstance();
-        boolean added = cfg.addSellIdentity(identity);
+        boolean added = add(cfg, identity);
         cfg.save();
         ModChat.send(FEATURE, added ? ModChat.good("Added ") : ModChat.text("Already on the list: "), ModChat.value(identity));
     }
@@ -129,7 +147,7 @@ public final class AutoSellListScreen extends Screen implements MenuThemedScreen
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         ScreenChrome.backdrop(graphics, this.width, this.height);
         ScreenChrome.frame(graphics, panelX, panelY, panelW, panelH);
-        ScreenChrome.headerBar(graphics, panelX + 3, panelY + 2, panelW - 6, 16, "Auto Sell List");
+        ScreenChrome.headerBar(graphics, panelX + 3, panelY + 2, panelW - 6, 16, drop ? "Quick Drop List" : "Auto Sell List");
 
         List<String> all = identities();
         boolean scrollable = all.size() > rows;
@@ -155,7 +173,7 @@ public final class AutoSellListScreen extends Screen implements MenuThemedScreen
                     all.size() - rows, rows);
         }
         if (all.isEmpty()) {
-            MenuStyle.text(graphics, "The sell list is empty.", panelX + PAD, listY + 4, MenuStyle.DIM);
+            MenuStyle.text(graphics, "The " + listName() + " list is empty.", panelX + PAD, listY + 4, MenuStyle.DIM);
         }
         MenuStyle.text(graphics, all.size() + " item(s) on the list", panelX + PAD, panelY + panelH - 12, MenuStyle.DIM);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
@@ -176,9 +194,13 @@ public final class AutoSellListScreen extends Screen implements MenuThemedScreen
             if (idx >= 0 && idx < all.size() && inRow >= 2 && inRow < ROW_H - 2) {
                 String id = all.get(idx);
                 AutoSellConfig cfg = AutoSellConfig.getInstance();
-                cfg.removeSellIdentity(id);
+                if (drop) {
+                    cfg.removeDropIdentity(id);
+                } else {
+                    cfg.removeSellIdentity(id);
+                }
                 cfg.save();
-                ModChat.send(FEATURE, ModChat.text("Removed "), ModChat.value(id), ModChat.text(" from the sell list."));
+                ModChat.send(FEATURE, ModChat.text("Removed "), ModChat.value(id), ModChat.text(" from the " + listName() + " list."));
                 scroll = Math.max(0, Math.min(scroll, Math.max(0, all.size() - 1 - rows)));
                 return true;
             }

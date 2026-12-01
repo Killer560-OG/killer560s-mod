@@ -254,6 +254,9 @@ public final class ActionGate {
          *  you can refrence another mod for it" - the source has no auto-sell module to port; see
          *  {@code autosell.AutoSellFeature}'s class doc). Same "no one dies if this is a tick late" bucket. */
         AUTO_SELL(Kind.SCREEN),
+        /** Quick Drop (cheat build, 2026-11-30) throwing list items out of the player's own inventory screen after he idles.
+         *  {@code autosell.QuickDropFeature} is its only caller. */
+        QUICK_DROP(Kind.SCREEN),
         /** Auto Anvil putting matching enchanted books into Hypixel's anvil and combining them (killer560,
          *  2026-10-07). Shop-side convenience, same bucket as Auto Sell; wired in {@code AutoAnvilFeature#click},
          *  its only click site. */

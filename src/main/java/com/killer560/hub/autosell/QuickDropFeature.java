@@ -1,0 +1,122 @@
+package com.killer560.hub.autosell;
+
+import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.util.ActionGate;
+import com.killer560.hub.util.FeatureGuard;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.HashSet;
+import java.util.Set;
+
+/**
+ * Quick Drop (killer560, 2026-11-30: "a quick drop option ... if i open my inventory then it will drop them ... only works if
+ * my inventory is open and no other action happens for x amount of time ... a slider bar from 0 to 5 seconds").
+ * <p>
+ * While the player's OWN inventory screen is open and he has not clicked, pressed a key or scrolled for the Quick Drop Delay,
+ * it throws the stacks whose identity is on the Quick Drop list (or, with Also Drop Auto Sell Items, the sell list) out, one
+ * throw click (button 1, the whole stack) per tick through {@link ActionGate}. Any click, key press or scroll of his resets
+ * the wait and so stops it on the next tick; mouse movement does not. Only the 36 main and hotbar slots are touched, never
+ * armor, the crafting grid or the off hand; the held hotbar slot is included. The never-sell list always wins. Each slot is
+ * thrown once per opening, and a "cannot drop" line from the server marks that identity skipped for the session: no retry loop.
+ */
+public final class QuickDropFeature {
+
+    private static int idleTicks;
+    /** The inventory screen the state below belongs to. */
+    private static InventoryScreen screenSeen;
+    private static final Set<Integer> thrown = new HashSet<>();
+    private static final Set<String> refused = new HashSet<>();
+    private static String lastThrown;
+    private static int lastThrownTick;
+    private static int tickNo;
+    /** Stacks thrown since the screen opened, for the testkit. */
+    private static int thrownCount;
+
+    private QuickDropFeature() {
+    }
+
+    public static void register() {
+        ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("QuickDropFeature.tick", QuickDropFeature::tick));
+        // Only his own input resets the wait: our throws go through handleContainerInput, not these screen events.
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (!(screen instanceof InventoryScreen)) {
+                return;
+            }
+            ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> touch());
+            ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> touch());
+            ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, sx, sy) -> touch());
+        });
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (lastThrown != null && tickNo - lastThrownTick < 60
+                    && ChatFormatting.stripFormatting(message.getString()).toLowerCase(java.util.Locale.ROOT).contains("cannot drop")) {
+                refused.add(lastThrown);
+            }
+        });
+    }
+
+    private static boolean touch() {
+        idleTicks = 0;
+        return true;
+    }
+
+    public static int thrownCount() {
+        return thrownCount;
+    }
+
+    private static void tick(Minecraft client) {
+        tickNo++;
+        if (!(McCompat.screen(client) instanceof InventoryScreen screen)) {
+            screenSeen = null;
+            return;
+        }
+        AutoSellConfig cfg = AutoSellConfig.getInstance();
+        if (screen != screenSeen) {
+            screenSeen = screen;
+            idleTicks = 0;
+            thrown.clear();
+        }
+        if (!cfg.isQuickDropEnabled() || client.player == null || client.gameMode == null) {
+            return;
+        }
+        if (idleTicks++ < cfg.getQuickDropDelayTenths() * 2) {
+            return;
+        }
+        AbstractContainerMenu menu = screen.getMenu();
+        if (!menu.getCarried().isEmpty()) {
+            return;
+        }
+        Set<String> sell = cfg.isQuickDropAlsoSell() ? cfg.getSellIdentities() : Set.of();
+        boolean keep = cfg.isKeepMaxSkeletonMaster();
+        for (Slot slot : menu.slots) {
+            ItemStack stack = slot.getItem();
+            if (stack.isEmpty() || !AutoSellFeature.isOwnInventorySlot(slot) || thrown.contains(slot.index)) {
+                continue;
+            }
+            String id = AutoSellFeature.keepOrIdentity(stack, keep);
+            if (id == null || refused.contains(id) || cfg.getNeverSellIdentities().contains(id)
+                    || !cfg.getDropIdentities().contains(id) && !sell.contains(id)) {
+                continue;
+            }
+            if (!ActionGate.tryAct(ActionGate.Actor.QUICK_DROP, screen)) {
+                return;
+            }
+            thrown.add(slot.index);
+            lastThrown = id;
+            lastThrownTick = tickNo;
+            thrownCount++;
+            client.gameMode.handleContainerInput(menu.containerId, slot.index, 1, ContainerInput.THROW, client.player);
+            return;
+        }
+    }
+}

@@ -54,11 +54,47 @@ public class AutoSellTab extends BaseTab implements KeyCaptureTab {
         int y = contentY;
         AutoSellConfig cfg = AutoSellConfig.getInstance();
 
-        if (masterClosed(widgets, "Auto Sell", cfg::isEnabledRaw, cfg::setEnabled, cfg::save, requestRebuild,
-                contentX, y, contentWidth)) {
+        boolean sellClosed = masterClosed(widgets, "Auto Sell", cfg::isEnabledRaw, cfg::setEnabled, cfg::save, requestRebuild,
+                contentX, y, contentWidth);
+        y += 26;
+        if (!sellClosed) {
+            y = sellRows(widgets, cfg, contentX, y, contentWidth);
+        }
+        return quickDropRows(widgets, cfg, contentX, y, contentWidth, requestRebuild);
+    }
+
+    /** Quick Drop runs on its own switch, so it is built whether or not Auto Sell is on ({@link #masterToggles}). */
+    private static List<AbstractWidget> quickDropRows(List<AbstractWidget> widgets, AutoSellConfig cfg, int contentX, int y,
+            int contentWidth, Runnable requestRebuild) {
+        widgets.add(onOffButton("Quick Drop", cfg::isQuickDropEnabledRaw, cfg::setQuickDropEnabled, cfg::save,
+                requestRebuild, contentX, y, contentWidth, 20));
+        y += 24;
+        if (!cfg.isQuickDropEnabledRaw() && !isSearchScan()) {
             return widgets;
         }
-        y += 26;
+        widgets.add(steppedSlider(contentX, y, contentWidth, 20, delayText(cfg), 0, 5, cfg.getQuickDropDelayTenths() / 10.0, 0.1,
+                v -> cfg.setQuickDropDelayTenths((int) Math.round(v * 10)), () -> delayText(cfg), cfg::save));
+        y += 24;
+        widgets.add(onOffButton("Also Drop Auto Sell Items", cfg::isQuickDropAlsoSell, cfg::setQuickDropAlsoSell, cfg::save,
+                null, contentX, y, contentWidth, 20));
+        y += 24;
+        widgets.add(SettingsButtonWidget.builder(Component.literal("Open Quick Drop List"), btn -> {
+                    Minecraft client = Minecraft.getInstance();
+                    McCompat.setScreen(client, new AutoSellListScreen(McCompat.screen(client), true));
+                }).bounds(contentX, y, contentWidth, 18).build());
+        return widgets;
+    }
+
+    private static Component delayText(AutoSellConfig cfg) {
+        return Component.literal("Quick Drop Delay: " + String.format(java.util.Locale.ROOT, "%.1f", cfg.getQuickDropDelayTenths() / 10.0) + " s");
+    }
+
+    @Override
+    public List<SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
+        return switchRows(built, "Auto Sell", "Quick Drop");
+    }
+
+    private int sellRows(List<AbstractWidget> widgets, AutoSellConfig cfg, int contentX, int y, int contentWidth) {
 
         widgets.add(onOffButton("Any NPC Sell Menu", cfg::isAnyNpcMenu, cfg::setAnyNpcMenu, cfg::save,
                 null, contentX, y, contentWidth, 20));
@@ -122,9 +158,7 @@ public class AutoSellTab extends BaseTab implements KeyCaptureTab {
                     cfg.save();
                     btn.setMessage(Component.literal("Add Defaults (" + added + " added)"));
                 }).bounds(contentX, y, contentWidth, 18).build());
-        y += 24;
-
-        return widgets;
+        return y + 24;
     }
 
     private static Component minTicksText(AutoSellConfig cfg) {

@@ -57,6 +57,12 @@ public final class AutoSellConfig {
     private boolean anyNpcMenu = true;
     /** Skip a Skeleton Master Chestplate with the max quality roll, baseStatBoostPercentage 50 (killer560, 2026-11-22). */
     private boolean keepMaxSkeletonMaster = true;
+    /** Quick Drop (killer560, 2026-11-30): throws list items out of the open inventory after the player idles; own switch. */
+    private boolean quickDropEnabled = false;
+    public static final int MAX_DROP_DELAY_TENTHS = 50;
+    private int quickDropDelayTenths = 10;
+    private boolean quickDropAlsoSell = false;
+    private final Set<String> dropIdentities = new LinkedHashSet<>();
     /** Bumped on every change to either list (not saved): lets Auto Sell run again on a screen it already finished
      *  on when an item is added there (killer560, 2026-10-20). */
     private static int listVersion = 0;
@@ -95,6 +101,10 @@ public final class AutoSellConfig {
             cfg.toggleKeyCode = KeyUtil.sanitizeBind(ConfigJson.getInt(obj, "toggleKeyCode", cfg.toggleKeyCode));
             cfg.anyNpcMenu = ConfigJson.getBool(obj, "anyNpcMenu", true);
             cfg.keepMaxSkeletonMaster = ConfigJson.getBool(obj, "keepMaxSkeletonMaster", true);
+            cfg.quickDropEnabled = ConfigJson.getBool(obj, "quickDropEnabled", false);
+            cfg.setQuickDropDelayTenths(ConfigJson.getInt(obj, "quickDropDelayTenths", cfg.quickDropDelayTenths));
+            cfg.quickDropAlsoSell = ConfigJson.getBool(obj, "quickDropAlsoSell", false);
+            readIdentities(obj, "dropIdentities", cfg.dropIdentities);
             instance = cfg;
             listVersion++;
         } catch (Exception e) {
@@ -135,6 +145,12 @@ public final class AutoSellConfig {
             obj.addProperty("toggleKeyCode", toggleKeyCode);
             obj.addProperty("anyNpcMenu", anyNpcMenu);
             obj.addProperty("keepMaxSkeletonMaster", keepMaxSkeletonMaster);
+            obj.addProperty("quickDropEnabled", quickDropEnabled);
+            obj.addProperty("quickDropDelayTenths", quickDropDelayTenths);
+            obj.addProperty("quickDropAlsoSell", quickDropAlsoSell);
+            JsonArray drop = new JsonArray();
+            dropIdentities.forEach(drop::add);
+            obj.add("dropIdentities", drop);
             Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
         } catch (Exception ignored) {
         }
@@ -298,6 +314,48 @@ public final class AutoSellConfig {
             }
         }
         return added;
+    }
+
+    /** Cheat build + Skyblock + its own switch (not Auto Sell's). */
+    public boolean isQuickDropEnabled() {
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && quickDropEnabled && com.killer560.hub.util.SkyblockGate.allows();
+    }
+
+    public boolean isQuickDropEnabledRaw() {
+        return quickDropEnabled;
+    }
+
+    public void setQuickDropEnabled(boolean v) {
+        quickDropEnabled = v;
+    }
+
+    /** Idle time before dropping starts, in tenths of a second, 0..{@link #MAX_DROP_DELAY_TENTHS}. */
+    public int getQuickDropDelayTenths() {
+        return quickDropDelayTenths;
+    }
+
+    public void setQuickDropDelayTenths(int v) {
+        quickDropDelayTenths = Math.max(0, Math.min(MAX_DROP_DELAY_TENTHS, v));
+    }
+
+    public boolean isQuickDropAlsoSell() {
+        return quickDropAlsoSell;
+    }
+
+    public void setQuickDropAlsoSell(boolean v) {
+        quickDropAlsoSell = v;
+    }
+
+    public Set<String> getDropIdentities() {
+        return java.util.Collections.unmodifiableSet(dropIdentities);
+    }
+
+    public boolean addDropIdentity(String identity) {
+        return identity != null && !identity.isBlank() && dropIdentities.add(identity.trim().toUpperCase(Locale.ROOT));
+    }
+
+    public boolean removeDropIdentity(String identity) {
+        return identity != null && dropIdentities.remove(identity.trim().toUpperCase(Locale.ROOT));
     }
 
     public boolean isKeepMaxSkeletonMaster() {

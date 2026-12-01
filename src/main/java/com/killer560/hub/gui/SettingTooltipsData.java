@@ -3504,6 +3504,10 @@ final class SettingTooltipsData {
         d.put("auto sell/max wait between sells", "The longest random wait, in ticks, between two sell clicks (1 to 10). Never below the minimum.");
         d.put("auto sell/toggle item key", "Press it over an item in any container to add that item to the sell list, or take it off. Backspace clears it.");
         d.put("auto sell/open sell list", "Opens the sell list and the never-sell list. The never-sell list always wins.");
+        d.put("auto sell/quick drop", "Cheat build. While your own inventory is open and you have not clicked, pressed a key or scrolled for the Quick Drop Delay, throws every stack on the Quick Drop list out of it, one per tick. Never armor, the crafting grid or the off hand. Off by default.");
+        d.put("auto sell/quick drop delay", "How long you must do nothing (no click, key or scroll; moving the mouse is fine) with your inventory open before Quick Drop starts, 0 to 5 seconds. 0 starts as soon as it opens. Any action of yours stops it.");
+        d.put("auto sell/also drop auto sell items", "Quick Drop also throws out everything on the Auto Sell sell list. The never-sell list still wins. Off by default.");
+        d.put("auto sell/open quick drop list", "Opens the Quick Drop list: add items by id or the one you hold, remove with the button on its row. Nothing off the list is ever dropped.");
         d.put("legit gfs", "Turns the Legit GFS keybinds and /k gfs on or off.");
         d.put("legit gfs/ender pearl", "Click, then press the key that refills this item with /k gfs. Backspace clears it.");
         d.put("legit gfs/superboom tnt", "Click, then press the key that refills this item with /k gfs. Backspace clears it.");

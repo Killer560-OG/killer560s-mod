@@ -7,7 +7,8 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Joining a world: the floor-graph warm-up, the Auction House scan and the AH flip index now wait until the world has loaded, so they no longer slow down chunk loading on a join."
+     "Joining a world: the floor-graph warm-up, the Auction House scan and the AH flip index now wait until the world has loaded, so they no longer slow down chunk loading on a join.",
+     "New Quick Drop in the Auto Sell tab (cheat build, off by default): with your own inventory open and no click, key or scroll for a delay you set from 0 to 5 seconds, it throws every stack on its own drop list out, one per tick."
     ]
    }
   ]
