@@ -26,7 +26,8 @@
      "Party Commands: new Leave And Rejoin When Not Leader switch (off by default): when you type !reinv in party chat and someone else leads, it waits 1.5 seconds for their kick, otherwise leaves the party once and accepts that leader's next invite.",
      "Auto Routes: a Spirit Sceptre crypt node keeps its look on a mob until that mob's bats have landed before it turns to the next one, so the bats are not steered away from it.",
      "Puzzles waste fewer ticks: Auto Blaze no longer shoots a blaze that has died while its name tag stays up, Auto Water Board's warp after a lever click waits one tick so Hypixel no longer drops it, Ice Path reads the silverfish at rest a tick sooner on the stop it expects, and Auto Tic Tac Toe skips a secret block that holds no chest instead of clicking it three times.",
-     "Dungeon sim: the Goldor section tracker now follows the section a boss fight starts in, so Lever Aura and section features work when the sim starts you in section 3."
+     "Dungeon sim: the Goldor section tracker now follows the section a boss fight starts in, so Lever Aura and section features work when the sim starts you in section 3.",
+     "Party Commands: Leave And Rejoin When Not Leader now leaves 0.25 seconds after your !reinv instead of 1.5 seconds."
     ]
    }
   ]

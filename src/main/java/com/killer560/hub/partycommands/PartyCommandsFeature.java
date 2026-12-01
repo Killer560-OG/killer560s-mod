@@ -79,7 +79,7 @@ public final class PartyCommandsFeature {
     private static final String REINVITE_KEY = "reinvite:";
     private static final String SELF_REINV_KEY = "self-reinv";
     /** Own !reinv as a member: how long to wait for the leader's kick before leaving. */
-    private static final long SELF_REINV_WAIT_MS = 1_500L;
+    private static final long SELF_REINV_WAIT_MS = 250L;
     private static final String QUEUE_KEY = "queue-instance";
 
 
