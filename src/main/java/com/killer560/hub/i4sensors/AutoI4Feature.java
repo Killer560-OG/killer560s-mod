@@ -483,6 +483,11 @@ public final class AutoI4Feature {
         shotQueue.clear();
     }
 
+    /** The sim's practice Restart button: Auto i4 starts the attempt clean. */
+    public static void resetAttempt() {
+        resetDevice("sim restart");
+    }
+
     private static void resetDevice(String why) {
         doneTargets.clear();
         lastWall.clear();

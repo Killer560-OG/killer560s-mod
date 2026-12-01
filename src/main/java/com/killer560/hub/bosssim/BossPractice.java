@@ -33,13 +33,19 @@ public final class BossPractice {
     private static final String[] KEY = {"", "ss", "", "", "i4"};
     private static final String[] NAME = {"", "Simon Says", "", "", "Fourth Device"};
 
-    /** The button's block and the block under it: beside the standing spot, clear of the device's own buttons / the plate. */
-    private static final BlockPos SS_BUTTON = new BlockPos(107, 121, 95), I4_BUTTON = new BlockPos(65, 128, 35);
+    /**
+     * Simon Says: one Restart button on the +z (right, seen from the standing spot facing the device) face of each of the two
+     * stacked emerald blocks at x 111, z 96 (y 121 and 122), so the wall block at z 97 is replaced by the button.
+     * Fourth device: a button on the side of a block, facing the plate (facing north, the block behind it at z 36).
+     */
+    private static final BlockPos[] SS_BUTTONS = {new BlockPos(111, 121, 97), new BlockPos(111, 122, 97)};
+    private static final BlockPos[] I4_BUTTONS = {new BlockPos(65, 128, 35)};
 
     private static int device;
-    private static BlockPos button;
+    private static BlockPos[] buttons = new BlockPos[0];
     private static ArmorStand label;
-    private static boolean wasPressed, finished;
+    private static boolean[] wasPressed = new boolean[0];
+    private static boolean finished;
     /** Device clock at the attempt's first action (-1: not started) and at the last finished Simon Says round. */
     private static int startTick = -1, lastMark;
     private static int clicks, wrong, ignored, shots, hitArrows, hitTargets;
@@ -67,27 +73,36 @@ public final class BossPractice {
     static void begin(ServerLevel level, int dev) {
         stop();
         device = dev;
-        button = dev == SS ? SS_BUTTON : I4_BUTTON;
-        BossBlocks.set(level, button.below(), BossBlocks.of("minecraft:stone_bricks"));
-        BossBlocks.set(level, button, BossBlocks.of("minecraft:stone_button[face=floor,facing=north,powered=false]"));
-        label = BossFight.label(button.getX() + 0.5, button.getY() + 0.45, button.getZ() + 0.5, "§a§lRestart");
-        wasPressed = false;
+        buttons = dev == SS ? SS_BUTTONS : I4_BUTTONS;
+        if (dev == I4) {
+            BossBlocks.set(level, buttons[0].south(), BossBlocks.of("minecraft:stone_bricks"));
+        }
+        String state = dev == SS ? "minecraft:stone_button[face=wall,facing=south,powered=false]"
+                : "minecraft:stone_button[face=wall,facing=north,powered=false]";
+        for (BlockPos b : buttons) {
+            BossBlocks.set(level, b, BossBlocks.of(state));
+        }
+        label = dev == SS ? BossFight.label(111.5, 120.9, 97.6, "§a§lRestart")
+                : BossFight.label(buttons[0].getX() + 0.5, buttons[0].getY() + 0.05, buttons[0].getZ() + 0.5, "§a§lRestart");
+        wasPressed = new boolean[buttons.length];
         resetAttempt();
         java.util.Arrays.fill(sessionBest, 0);
         if (data == null) {
             SharedWriter.submit(() -> data = SharedRecords.load(SharedRecords.file(RecordCatalog.SIM_DEVICE_PRACTICE)));
         }
-        LOGGER.info("[BossSim] {} practice begins, Restart button at {}", NAME[dev], button.toShortString());
+        LOGGER.info("[BossSim] {} practice begins, Restart button(s) at {}", NAME[dev], buttons[0].toShortString());
     }
 
     /** Server thread: the button is read the way the Simon Says buttons are (a press raises POWERED; it pops up 3 ticks later). */
     static void tick(ServerLevel level) {
-        boolean now = BossDevices.powered(level.getBlockState(button));
-        if (now && !wasPressed) {
-            BossDevices.popUp(level, button, 3);
-            restart(level);
+        for (int i = 0; i < buttons.length; i++) {
+            boolean now = BossDevices.powered(level.getBlockState(buttons[i]));
+            if (now && !wasPressed[i]) {
+                BossDevices.popUp(level, buttons[i], 3);
+                restart(level);
+            }
+            wasPressed[i] = now;
         }
-        wasPressed = now;
     }
 
     /** The Restart button: the device back to its start at once (also mid-attempt) and a new attempt timed from zero. */
@@ -100,6 +115,16 @@ public final class BossPractice {
             level.getEntitiesOfClass(AbstractArrow.class, area).forEach(AbstractArrow::discard);
         }
         resetAttempt();
+        // The client's solvers drop their progress too (client thread): Simon Says' round memory, the i4 hits and Auto i4's targets.
+        boolean ss = device == SS;
+        net.minecraft.client.Minecraft.getInstance().execute(() -> {
+            if (ss) {
+                com.killer560.hub.simonsays.SimonSaysFeature.resetForSimRestart();
+            } else {
+                com.killer560.hub.i4sensors.I4SolverFeature.resetAttempt();
+                com.killer560.hub.i4sensors.AutoI4Feature.resetAttempt();
+            }
+        });
         LOGGER.info("[BossSim] {} practice restarted", NAME[device]);
     }
 
@@ -121,7 +146,7 @@ public final class BossPractice {
     /** The world is gone: drop the state without touching its entities. */
     static void forget() {
         label = null;
-        button = null;
+        buttons = new BlockPos[0];
         device = 0;
     }
 
@@ -248,8 +273,17 @@ public final class BossPractice {
                 + " lastMs=" + lastMs + " lastMisses=" + lastMisses + " rounds=" + rounds.size();
     }
 
-    /** Testkit: the Restart button's block, or null. */
+    /** Testkit: the Restart button blocks as x,y,z triples (empty when no practice runs). */
+    public static int[][] buttonsAt() {
+        int[][] out = new int[buttons.length][];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = new int[]{buttons[i].getX(), buttons[i].getY(), buttons[i].getZ()};
+        }
+        return out;
+    }
+
+    /** Testkit: the first Restart button's block, or null. */
     public static int[] buttonAt() {
-        return button == null ? null : new int[]{button.getX(), button.getY(), button.getZ()};
+        return buttons.length == 0 ? null : new int[]{buttons[0].getX(), buttons[0].getY(), buttons[0].getZ()};
     }
 }

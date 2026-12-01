@@ -65,6 +65,12 @@ public final class I4SolverFeature {
 
     private static final Set<BlockPos> hits = new HashSet<>();
     private static final Map<BlockPos, BlockState> lastWall = new HashMap<>();
+
+    /** The sim's practice Restart button: the hits drawn so far are gone. */
+    public static void resetAttempt() {
+        hits.clear();
+        lastWall.clear();
+    }
     private static boolean wasActive = false;
     private static boolean wasOnPad = false;
 

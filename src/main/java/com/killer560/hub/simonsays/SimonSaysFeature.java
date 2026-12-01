@@ -978,6 +978,15 @@ public final class SimonSaysFeature {
         }
     }
 
+    /** The sim's practice Restart button: the solver forgets the attempt (rounds, clicks, reveal memory) like a real start press. */
+    public static void resetForSimRestart() {
+        resetSolveState();
+        firstPhase = true;
+        autoSolveArmed = false;
+        roundVerdictPending = false;
+        resetForNextAttempt();
+    }
+
     private static void resetSolveState() {
         clickInOrder.clear();
         clickNeeded = 0;
