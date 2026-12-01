@@ -26,6 +26,10 @@ public final class MaxorConfig {
     /** Cyan cyan ("&b") crystal spawn timer text. */
     public static final int DEFAULT_HIGHLIGHT_COLOR = 0xFF55FFFF;
 
+    /** Aggro Sphere: red when someone else is closest to Maxor, green (the margin to the 2nd closest) when you are. */
+    public static final int DEFAULT_AGGRO_COLOR = 0xFFFF5555;
+    public static final int DEFAULT_AGGRO_SELF_COLOR = 0xFF55FF55;
+
     private static MaxorConfig instance;
 
     private boolean spawnTimer = false;
@@ -35,6 +39,11 @@ public final class MaxorConfig {
     private boolean highlight = false;
     private boolean highlightFilled = false;
     private int highlightColor = DEFAULT_HIGHLIGHT_COLOR;
+    private boolean aggroSphere = false;
+    private boolean aggroTheme = true;
+    private int aggroColor = DEFAULT_AGGRO_COLOR;
+    private int aggroSelfColor = DEFAULT_AGGRO_SELF_COLOR;
+    private boolean aggroThroughWalls = false;
     /** 0 = no personal best yet. */
     private long bestPlaceMs = 0L;
 
@@ -83,6 +92,11 @@ public final class MaxorConfig {
             }
             cfg.highlightFilled = ConfigJson.getBool(obj, "highlightFilled", false);
             cfg.highlightColor = ConfigJson.getInt(obj, "highlightColor", DEFAULT_HIGHLIGHT_COLOR);
+            cfg.aggroSphere = ConfigJson.getBool(obj, "aggroSphere", false);
+            cfg.aggroTheme = ConfigJson.getBool(obj, "aggroTheme", true);
+            cfg.aggroColor = ConfigJson.getInt(obj, "aggroColor", DEFAULT_AGGRO_COLOR);
+            cfg.aggroSelfColor = ConfigJson.getInt(obj, "aggroSelfColor", DEFAULT_AGGRO_SELF_COLOR);
+            cfg.aggroThroughWalls = ConfigJson.getBool(obj, "aggroThroughWalls", false);
             cfg.bestPlaceMs = Math.max(0L, ConfigJson.getLong(obj, "bestPlaceMs", 0L));
         }
         instance = cfg;
@@ -97,6 +111,11 @@ public final class MaxorConfig {
         obj.addProperty("highlight", highlight);
         obj.addProperty("highlightFilled", highlightFilled);
         obj.addProperty("highlightColor", highlightColor);
+        obj.addProperty("aggroSphere", aggroSphere);
+        obj.addProperty("aggroTheme", aggroTheme);
+        obj.addProperty("aggroColor", aggroColor);
+        obj.addProperty("aggroSelfColor", aggroSelfColor);
+        obj.addProperty("aggroThroughWalls", aggroThroughWalls);
         obj.addProperty("bestPlaceMs", bestPlaceMs);
         ConfigJson.write(CONFIG_PATH, obj);
     }
@@ -128,6 +147,22 @@ public final class MaxorConfig {
 
     public int getHighlightColor() { return highlightColor; }
     public void setHighlightColor(int v) { highlightColor = v; }
+
+    public boolean isAggroSphereEnabled() { return aggroSphere && SkyblockGate.allows(); }
+    public boolean getAggroSphereRaw() { return aggroSphere; }
+    public void setAggroSphere(boolean v) { aggroSphere = v; com.killer560.hub.util.FeatureBits.changed(); }
+
+    public boolean isAggroTheme() { return aggroTheme; }
+    public void setAggroTheme(boolean v) { aggroTheme = v; }
+
+    public int getAggroColor() { return aggroColor; }
+    public void setAggroColor(int v) { aggroColor = v; aggroTheme = false; }
+
+    public int getAggroSelfColor() { return aggroSelfColor; }
+    public void setAggroSelfColor(int v) { aggroSelfColor = v; }
+
+    public boolean isAggroThroughWalls() { return aggroThroughWalls; }
+    public void setAggroThroughWalls(boolean v) { aggroThroughWalls = v; }
 
     public long getBestPlaceMs() { return bestPlaceMs; }
 

@@ -135,6 +135,12 @@ public final class WorldRenderUtils {
      */
     public static void renderFilledSphere(LevelRenderContext context, Vec3 centre, double radius, int stacks, int slices,
                                           float r, float g, float b, float a) {
+        renderFilledSphere(context, centre, radius, stacks, slices, r, g, b, a, false);
+    }
+
+    /** As above; {@code throughWalls} draws it with {@link EspTypes#FILLED_THRU} (both faces, no depth test) instead of the one-layer shell. */
+    public static void renderFilledSphere(LevelRenderContext context, Vec3 centre, double radius, int stacks, int slices,
+                                          float r, float g, float b, float a, boolean throughWalls) {
         int ns = Math.max(4, stacks);
         int nl = Math.max(6, slices);
         SphereTrig trig = sphereTrig(ns, nl);
@@ -143,7 +149,7 @@ public final class WorldRenderUtils {
         Vec3 cam = McRender.cameraPos(context);
         double dxc = cam.x - centre.x, dyc = cam.y - centre.y, dzc = cam.z - centre.z;
         boolean camInside = dxc * dxc + dyc * dyc + dzc * dzc < radius * radius;
-        McRender.inCameraSpace(context, com.killer560.hub.util.EspTypes.FILLED_SHELL, (pose, buffer) -> {
+        McRender.inCameraSpace(context, throughWalls ? com.killer560.hub.util.EspTypes.FILLED_THRU : com.killer560.hub.util.EspTypes.FILLED_SHELL, (pose, buffer) -> {
             var matrix = pose.pose();
             for (int i = 0; i < ns; i++) {
                 // One flat color, no per-band shading (killer560, 2026-11-01, Door Keys: "Make it all the same color").

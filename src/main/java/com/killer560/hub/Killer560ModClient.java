@@ -324,6 +324,7 @@ public class Killer560ModClient implements ClientModInitializer {
         HudElementRegistry.register(com.killer560.hub.puzzlehud.PuzzleHudFeature.HUD);
         HudElementRegistry.register(com.killer560.hub.dungeonqol.RoomNameHud.HUD);
         com.killer560.hub.maxor.MaxorCrystalsFeature.register();
+        com.killer560.hub.maxor.MaxorAggroSphere.register();
         HudElementRegistry.register(com.killer560.hub.maxor.MaxorCrystalsFeature.HUD);
         com.killer560.hub.bosshealth.BossHealthFeature.register();
         HudElementRegistry.register(com.killer560.hub.bosshealth.BossHealthFeature.HUD);

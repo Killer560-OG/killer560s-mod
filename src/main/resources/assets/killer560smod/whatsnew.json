@@ -28,7 +28,8 @@
      "Puzzles waste fewer ticks: Auto Blaze no longer shoots a blaze that has died while its name tag stays up, Auto Water Board's warp after a lever click waits one tick so Hypixel no longer drops it, Ice Path reads the silverfish at rest a tick sooner on the stop it expects, and Auto Tic Tac Toe skips a secret block that holds no chest instead of clicking it three times.",
      "Dungeon sim: the Goldor section tracker now follows the section a boss fight starts in, so Lever Aura and section features work when the sim starts you in section 3.",
      "Party Commands: Leave And Rejoin When Not Leader now leaves 0.25 seconds after your !reinv instead of 1.5 seconds.",
-     "Dungeon sim S3 check now runs his Lever Jump route through both levers, the gate boom and the leap, with the section ending and the leap going to the next section's Mage."
+     "Dungeon sim S3 check now runs his Lever Jump route through both levers, the gate boom and the leap, with the section ending and the leap going to the next section's Mage.",
+     "Maxor's Crystals: new Aggro Sphere (off by default, Phase 1): a see-through sphere around Maxor out to the closest player, so stepping inside it means you take his aggro. While you are the closest it reaches the 2nd closest instead, your margin, in its own color. It follows the menu theme, has its own colors and a through-walls switch, and only measures, it sends nothing."
     ]
    }
   ]
