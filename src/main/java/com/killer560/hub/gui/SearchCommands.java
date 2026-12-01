@@ -86,6 +86,7 @@ public final class SearchCommands {
             Map.entry("invsort", "InventorySorterTab"),
             Map.entry("autosell", "AutoSellTab"),
             Map.entry("autokick", "AutoKickTab"),
+            Map.entry("fastleap", "FastLeapTab"),
             Map.entry("ap3", "Ap3Tab"),
             Map.entry("autoroutes", "AutoRoutesTab"),
             Map.entry("armourdye", "CustomItemsTab"),

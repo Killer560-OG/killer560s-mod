@@ -113,6 +113,7 @@ public final class FastLeapFeature {
                 handleP3Leap(Stage.S3, isEarlyI3(Floor7Tracker.getStageAt()), LeapMode.AUTO);
             }
         });
+        LeapClassCommands.register();
         ChatObserver.subscribe(FastLeapFeature::onChat);
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("FastLeapFeature.onStartTick", FastLeapFeature::onStartTick));
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("FastLeapFeature.onEndTick", FastLeapFeature::onEndTick));

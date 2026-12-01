@@ -27,7 +27,8 @@
      "Score Warning's Color Portal now tints the Watcher's portal on F7: it no longer picks up the boss arena's own portal blocks before the Watcher's portal appears.",
      "Custom Item search: every word you type must match, and results are ranked (exact name, starts with, word start, anywhere) before the list is cut, so searching golden axe now shows Golden Axe first instead of Waxed Copper blocks.",
      "Best Friends (/bestfriends): the scrollbar on the right is now wider, lights up when you hover it, and scrolls with the mouse wheel and by dragging or clicking it.",
-     "Enchant Colors: Strong, Hardened, Vampiric and Vivacious Vitality at level 10 now show as maxed (Perfect color) again, for both the new Vitality names and old Mana lore."
+     "Enchant Colors: Strong, Hardened, Vampiric and Vivacious Vitality at level 10 now show as maxed (Perfect color) again, for both the new Vitality names and old Mana lore.",
+     "Fast Leap (cheat build): new commands /hee2 /aee2 /mee2 /bee2 /tee2 and /hee3 /aee3 /mee3 /bee3 /tee3 point the EE2 or EE3 leap at that class (the letter), on every Set Class page or on the Universal page, whichever Targets is on."
     ]
    }
   ]
