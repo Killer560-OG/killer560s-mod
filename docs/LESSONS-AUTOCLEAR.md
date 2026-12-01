@@ -476,6 +476,22 @@ pick is now cut when only the trip back is left, see "Quiz return" below); it st
   `UNSEEN_WAIT_TICKS` (40), then click anyway. In the sim (no map item) `SimKeyRoom.unseen` answers: a key room armed with
   its door in counts as shown after `SEEN_TICKS` (8) server ticks in the room before it, and that door opening sooner
   insta clears it. Testkit 1122-sim-ac-witherkey-unseen / 1122-sim-ap-witherkey-unseen.
+- A SHOWN key room can still be insta cleared at its door's open, and why is NOT known (ac-keyroom-1129; his 16 runs of
+  11-29, 46 wither door opens): twice (run 7 Criss Cross, run 11 Pedestal) the map took the never-entered room behind the
+  door from `unopened` straight to `cleared` in the map update of the Autopilot's own open, 3 ticks after the click; the
+  mobs stood, the key never dropped, and the Autopilot then stood at the next wither door "No wither key" until he stopped
+  it. It was not the clear next door afterward and not a pass-through hop. The other 44 opens had the same click timing
+  (18 ticks at the door, barriers from tick 4) and went `unopened->discovered`. Compared and rejected as the difference:
+  ticks in the door's cell before the click (losses 11-12, good opens as low as 2), seconds since the room first showed
+  unopened (6-7 s against 0-87 s), trip length and warps, Blink Charge held packets (one loss used none), earlier nearness
+  to the room behind, mob name lines. So no preventive guard was built. What was: `KeyRooms.noteDoorClick(door)` watches
+  the unentered side rooms for 60 ticks and records one that reads cleared with nobody in it (`lostAtDoor()`, log line
+  "[AutoClear] key room: X went straight to cleared on the map"), and `AutoSecretFeature.witherKeyGone`: with no key held
+  or lying, not Party, the team's count 0 and every reachable mob room cleared on the map, `decideWitherDoor` says once
+  "No wither key and none left to get" and returns false (callers carry on with what is left; `finishPilot` stops at once).
+  A reachable mob room not yet cleared still counts as a key to come. Not tried on Hypixel: whether killing the insta
+  cleared room's standing mobs still drops the key. The sim flips a shown room only on a test's request
+  (`SimKeyRoom.flipAtClickForTest`). Testkit 1129-sim-ap-keylost-stop, 1129-sim-ap-keylost-atdoor.
 - Key race (ap-keyrace-1122, 11-22): a key room's last mob dies and its key stand reaches the client 1-2 ticks later, so a
   "nothing left" (FINISH) decision in that tick went to the blood door and left the key (Autopilot.holdFinishForKey now holds it
   at most 500 ms, ended early by `finishHoldOver` when a stand shows). A blood door wait also decides again when a BLOOD key
@@ -1075,3 +1091,6 @@ the Quiz already has its gaps. The sim's reply was 30 ticks, an estimate; it is 
   It never runs while Tic Tac Toe's best move or the Quiz answer is known, a TurnFirst turn is out, anything moves him or
   his own click, use or hotbar key goes this tick (PacketOrderJ / E). Hits on him are not in chat and nothing records
   damage, so no real case was measured. Testkit 1129-sim-ttt-defend (gaps and hit ticks), 1129-grim-acdefend (same tick).
+- Key counts from chat (`doorkeys/DungeonKeys`) are forgotten on a new world only, and a sim run reuses the world: a key picked up
+  in the case before stayed counted and the Autopilot walked to a wither door it could not open (keylost-stop-flake-1129,
+  a flake only after other rows in one session). `SimRun.begin` now calls `DungeonKeys.newRun()`.

@@ -385,6 +385,8 @@ public final class AutoSecretFeature {
         RoomTour.reset();
         resetDoor();
         lastDoorSaid = null;
+        witherKeyGone = null;
+        keyGoneSaid = false;
         blockedSecrets = null;
         level = client.level;
         seenPositionPackets = ClearExecutor.positionPackets();
@@ -3234,8 +3236,15 @@ public final class AutoSecretFeature {
         if (s.currentTotal() >= 0 && AutopilotScore.usefulSecrets(s) > 0 && goBackForMissed(layout, rooms, dist)) {
             return;
         }
-        if (o.tryWither() && decideWitherDoor(layout, rooms, dist, 0)) {
-            return;
+        if (o.tryWither()) {
+            if (decideWitherDoor(layout, rooms, dist, 0)) {
+                return;
+            }
+            if (witherKeyGone != null) {
+                // The only way on is a wither door no key can open any more: stop now, not after a stand at it.
+                stop(o.why() + " - no wither key left to get for the wither door, over to you", false);
+                return;
+            }
         }
         int blood = layout.bloodDoor();
         if (o.openBlood() && blood >= 0 && layout.isLocked(blood) && !secreted.contains(doorName(blood))) {
@@ -3770,7 +3779,10 @@ public final class AutoSecretFeature {
         // floor with mobs: Auto Clear handed Multicolored back the tick its last mob died, before the key's stand reached
         // the client, and Auto Secret then waited at the door it opens for the rest of the run, 12 minutes).
         Minecraft client = Minecraft.getInstance();
-        if (!WitherDoorOpener.haveKey(client.player)) {
+        witherKeyGone = null;
+        if (WitherDoorOpener.haveKey(client.player)) {
+            keyGoneSaid = false;
+        } else {
             com.killer560.hub.doorkeys.DungeonKeys.Dropped lying = lyingWitherKey(client, layout, dist);
             if (lying != null) {
                 LOGGER.info(String.format(Locale.US, "[AutoSecret] wither door at cell %d wants a key and Wither Key #%d lies"
@@ -3795,6 +3807,20 @@ public final class AutoSecretFeature {
                     return true;
                 }
             }
+            // No key, none lying and no room left on this side that could drop one (ac-keyroom-1129: his 11-29 runs 7 and
+            // 11 stood at the door "No wither key" until he stopped them, the key room insta cleared): said once, and the
+            // door is not gone to - the caller carries on with what is left, or stops.
+            witherKeyGone = witherKeyGone(client, layout, rooms, dist);
+            if (witherKeyGone != null) {
+                if (!keyGoneSaid) {
+                    keyGoneSaid = true;
+                    LOGGER.info("[AutoSecret] wither door at cell {} cannot be opened: no Wither Key and none left to get ({})"
+                            + " - not waiting at it", best, witherKeyGone);
+                    say(ModChat.bad("No wither key and none left to get"), ModChat.dim(" - " + witherKeyGone
+                            + "; not waiting at the wither door"));
+                }
+                return false;
+            }
         }
         String said = best + "|" + bestWhat;
         if (!said.equals(lastDoorSaid)) {
@@ -3806,6 +3832,40 @@ public final class AutoSecretFeature {
         }
         goToDoor(layout, best, false, null);
         return true;
+    }
+
+    /** Why the last {@link #decideWitherDoor} found no Wither Key can be had any more, or null. */
+    private static String witherKeyGone;
+    /** The "none left to get" line was said (once, until a key is in hand again or a new run). */
+    private static boolean keyGoneSaid;
+
+    /**
+     * Why no Wither Key can be had any more, or null while one still can: a teammate may bring one (Party, or the team's
+     * count above 0), one lies somewhere, or a mob room he can reach is not cleared on the map yet (a key drops at a
+     * room's last starred death, and the map's flip and the key's stand come a few ticks after it).
+     */
+    private static String witherKeyGone(Minecraft client, DungeonLayout layout, List<RoomStatus.Room> rooms,
+                                        Map<Integer, Integer> dist) {
+        if (AutoSecretConfig.getInstance().getRunMode() == AutoSecretConfig.RunMode.PARTY || keyTarget != null
+                || com.killer560.hub.doorkeys.DungeonKeys.witherKeys() > 0) {
+            return null;
+        }
+        for (com.killer560.hub.doorkeys.DungeonKeys.Dropped k : com.killer560.hub.doorkeys.DungeonKeys.dropped(client)) {
+            if (!k.blood() && !Autopilot.keyGivenUp(k.id())) {
+                return null;
+            }
+        }
+        for (RoomStatus.Room r : rooms) {
+            if (dist.containsKey(r.room()) && !r.cleared()
+                    && !com.killer560.hub.autoclear.AutoClearTargets.isClearedOnMap(layout, r.room())
+                    && !r.isType("PUZZLE") && !r.isType("TRAP") && !r.isType("BLOOD") && !r.isType("ENTRANCE")
+                    && !r.isType("FAIRY")) {
+                return null;
+            }
+        }
+        String lost = KeyRooms.lostAtDoor();
+        return lost == null ? "every mob room on this side is cleared and no key dropped"
+                : lost + " was insta cleared when its wither door opened";
     }
 
     /** Dropped Wither Keys a wait at a door has already re-decided for (each once). */
@@ -4025,6 +4085,9 @@ public final class AutoSecretFeature {
                     DOOR_CLICKS);
             if (doorClicks == 1) {
                 note(ModChat.text("Opening the " + kind + " door"));
+            }
+            if (!doorBlood && doorClicks == 1) {
+                KeyRooms.noteDoorClick(doorCell);
             }
             WitherDoorOpener.click(doorLock, doorBlood);
             return;

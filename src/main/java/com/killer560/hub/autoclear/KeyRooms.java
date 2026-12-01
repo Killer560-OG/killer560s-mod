@@ -59,22 +59,91 @@ public final class KeyRooms {
             stoodLevel = client.level;
             stoodGeneration = LiveMapFeature.resetGeneration();
             STOOD_IN.clear();
+            DOOR_WATCH.clear();
+            lostAtDoor = null;
         }
+        observeTick++;
         if (client.player == null || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) {
             return;
         }
         DungeonLayout layout = DungeonLayout.current();
         int here = layout.roomAtWorld(client.player.getX(), client.player.getZ());
         String name = here < 0 ? null : layout.name(here);
-        if (name == null || "Unknown".equals(name) || !inside(layout, here, client.player.getX(), client.player.getZ())) {
-            return;
-        }
-        if (STOOD_IN.add(name) && guardOf(layout, here) != null) {
+        if (name != null && !"Unknown".equals(name) && inside(layout, here, client.player.getX(), client.player.getZ())
+                && STOOD_IN.add(name) && guardOf(layout, here) != null) {
             LOGGER.info("[AutoClear] key room: {} entered ({} at {}, {}) - etherwarps into it are safe from now on", name,
                     client.player.onGround() ? "standing" : "in the air",
                     String.format(Locale.US, "%.1f", client.player.getX()),
                     String.format(Locale.US, "%.1f", client.player.getZ()));
         }
+        if (!DOOR_WATCH.isEmpty()) {
+            watchDoors(layout);
+        }
+    }
+
+    // ---- a room that flips to cleared as a wither door into it opens (ac-keyroom-1129) ----
+    // His 11-29 runs: 2 of 46 wither doors Autopilot opened (Criss Cross, Pedestal) took the room behind from UNOPENED
+    // straight to cleared in the map update of the open, its mobs standing and its key never dropped. The other 44 went
+    // unopened -> discovered with the same click timing; what decides it on Hypixel is NOT known (ticks at the door,
+    // seconds on the map, trip length, held packets and earlier nearness were all compared and none separates the two).
+    // So nothing here prevents it: the flip is only recorded the moment it shows, for the log and the no-key decision.
+
+    /** A clicked door's room nobody had been in, watched for {@link #DOOR_WATCH_TICKS}. */
+    private record DoorWatch(int door, String room, int tick) {
+    }
+
+    private static final List<DoorWatch> DOOR_WATCH = new ArrayList<>(2);
+    /** The open shows on the map 3-4 ticks after the click (his log); a kill-clear cannot come this soon after it. */
+    static final int DOOR_WATCH_TICKS = 60;
+    private static int observeTick;
+    private static volatile String lostAtDoor;
+
+    /** A wither door is being clicked open: each room it joins that nobody has been in is watched for a flip. */
+    public static void noteDoorClick(int door) {
+        if (door < 0) {
+            return;
+        }
+        DungeonLayout layout = DungeonLayout.current();
+        for (int r : sides(layout, door)) {
+            String name = r < 0 ? null : layout.name(r);
+            if (name == null || "Unknown".equals(name) || AutoClearTargets.isClearedOnMap(layout, r) || entered(layout, r)
+                    || !mayHoldKey(layout, r) || watched(name)) {
+                continue;
+            }
+            DOOR_WATCH.add(new DoorWatch(door, name, observeTick));
+        }
+    }
+
+    private static boolean watched(String room) {
+        for (DoorWatch w : DOOR_WATCH) {
+            if (w.room().equals(room)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Only while a clicked door's room is watched: cleared on the map with nobody in it yet = insta cleared at the door. */
+    private static void watchDoors(DungeonLayout layout) {
+        for (int i = DOOR_WATCH.size() - 1; i >= 0; i--) {
+            DoorWatch w = DOOR_WATCH.get(i);
+            int r = AutoClearTargets.roomByName(layout, w.room());
+            if (r >= 0 && !STOOD_IN.contains(w.room()) && AutoClearTargets.isClearedOnMap(layout, r)) {
+                lostAtDoor = w.room();
+                LOGGER.info("[AutoClear] key room: {} went straight to cleared on the map {} tick(s) after the wither door at"
+                        + " cell {} was clicked, with nobody in it yet - insta cleared at the door, its key is lost", w.room(),
+                        observeTick - w.tick(), w.door());
+            } else if (r >= 0 && !STOOD_IN.contains(w.room()) && !entered(layout, r)
+                    && observeTick - w.tick() <= DOOR_WATCH_TICKS) {
+                continue;
+            }
+            DOOR_WATCH.remove(i);
+        }
+    }
+
+    /** The last room this run that flipped to cleared as its wither door opened (its key is lost), or null. */
+    public static String lostAtDoor() {
+        return lostAtDoor;
     }
 
     /** Strictly inside one of the room's tiles (not the shared gap block of a doorway, which roomAtWorld splits). */

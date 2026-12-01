@@ -71,7 +71,7 @@ description = "OpenAI-style sk- key"
 regex = '''\bsk-(?:proj-)?[A-Za-z0-9_-]{40,}'''
 keywords = ["sk-"]
 
-[allowlist]
+[[allowlists]]
 description = "Known public values and test fixtures"
 paths = [
   '''(?i)\.gitleaks\.toml$''',
@@ -80,4 +80,12 @@ paths = [
 regexes = [
   # Discord application public key (public by design) and placeholder UUIDs in docs.
   '''00000000-0000-0000-0000-000000000000''',
+]
+
+[[allowlists]]
+description = "Testkit case names in docs (1129-sim-ap-keylost-stop read as a generic API key, 11-30)"
+targets = ["generic-api-key"]
+regexTarget = "line"
+regexes = [
+  '''\b\d{3,4}-(?:sim|hx|ac|ui|logic|menu|argrim|boss|tl|coopfloor|extras|smoke)-[a-z0-9-]+''',
 ]

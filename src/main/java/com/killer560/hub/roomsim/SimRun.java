@@ -88,6 +88,7 @@ public final class SimRun {
         lastSecondAnnounced = -1;
         // The Sim Teammates start the run in the start room with him (placed again round him on the next server tick).
         SimTeammates.reset();
+        com.killer560.hub.doorkeys.DungeonKeys.newRun();
         ModChat.send("Sim", ModChat.text("Run starting in "), ModChat.value(String.valueOf(COUNTDOWN_SECONDS)),
                 ModChat.text("..."));
     }

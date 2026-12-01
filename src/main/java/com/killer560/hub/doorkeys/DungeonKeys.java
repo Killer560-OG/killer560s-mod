@@ -196,6 +196,15 @@ public final class DungeonKeys {
         return msg.contains("Key") || msg.contains("door") || msg.contains("DOOR");
     }
 
+    /**
+     * A new run in the same world (the sim): the next read forgets the chat counts, as a new world does. Without it a key
+     * picked up in the run before stayed counted and the Autopilot went to a wither door it could not open
+     * (keylost-stop-flake-1129: 13 "has obtained Wither Key!" against 7 door openings over one test session).
+     */
+    public static void newRun() {
+        level = null;
+    }
+
     /** Chat counts belong to one run: a new world forgets them. */
     private static void sync() {
         Minecraft client = Minecraft.getInstance();

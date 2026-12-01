@@ -171,7 +171,7 @@ public final class SimKeyRoom {
 
     private static String key(String name) { return name.toLowerCase(Locale.ROOT); }
 
-    public static void disarm() { ARMED.clear(); }
+    public static void disarm() { ARMED.clear(); flipAtClickForTest = false; }
 
     /**
      * For tests (autopilot-menu-1126): arms {@code roomName} as an insta room with no key, beside anything armed already: a
@@ -255,13 +255,24 @@ public final class SimKeyRoom {
             a.clickTick = server.getTickCount();
             LOGGER.info("Sim key room: the wither door into {} clicked {} the map showed it (click tick {}, shown tick {})",
                     a.name, a.revealTick >= 0 ? "after" : "BEFORE", a.clickTick, a.revealTick);
-            if (!a.seen && !a.entered && !a.lost && !a.dropped) {
+            if ((!a.seen || flipAtClickForTest) && !a.entered && !a.lost && !a.dropped) {
                 // Hypixel judges the insta clear at the click, not when the blocks go a few ticks later.
                 a.lost = true;
                 SimRoomState.markCleared(a.name);
                 LOGGER.info("Sim key room: {} insta cleared at the click - its {} is lost", a.name, a.blood ? "Blood Key" : "Wither Key");
             }
         }
+    }
+
+    private static volatile boolean flipAtClickForTest;
+
+    /**
+     * Test hook (testkit 1129-sim-ap-keylost): an armed room is insta cleared at its door's click even when the map had
+     * shown it, as Hypixel did to 2 of the 46 wither doors of his 11-29 runs (Criss Cross, Pedestal: UNOPENED on the map,
+     * cleared in the map update of the open). What decides it there is not known, so the sim does it only when asked.
+     */
+    public static void flipAtClickForTest(boolean on) {
+        flipAtClickForTest = on;
     }
 
     /** Every armed room's name, for tests and the log. */
