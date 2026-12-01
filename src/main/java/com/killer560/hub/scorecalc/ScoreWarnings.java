@@ -50,6 +50,7 @@ public final class ScoreWarnings {
         portalColor = 0;
         portalBlocks = java.util.List.of();
         portalBox = null;
+        portalScans = 0;
     }
 
     // ---- Color Portal (killer560, 2026-11-03: "make it red if you shouldnt enter, yellow if it is 270 and green if it is
@@ -60,17 +61,24 @@ public final class ScoreWarnings {
     private static volatile int portalColor = 0;
     private static volatile java.util.List<net.minecraft.core.BlockPos> portalBlocks = java.util.List.of();
     private static int portalFrames = 0;
+    private static int portalScans = 0;
 
     public static int portalColorFor(int score) {
         return score >= 300 ? PORTAL_GREEN : score >= 270 ? PORTAL_YELLOW : PORTAL_RED;
     }
 
-    /** Up to 200 nether portal blocks in the loaded chunks within 12 chunks of the player, sections asked by palette first. */
+    /**
+     * Up to 200 nether portal blocks in the loaded chunks within 12 chunks of the player, sections asked by palette first,
+     * none in the floor's boss area: F7's boss arena holds 86 decorative portal blocks (y 162-229, sim-bossarena.bin) within
+     * 12 chunks of the blood room, and the scan at the Watcher's line, ~4 s before Hypixel places his portal, took those
+     * and kept them (portaltint-1130: his portal stayed plain purple on F7).
+     */
     private static void scanPortal(net.minecraft.client.multiplayer.ClientLevel level, net.minecraft.world.level.ChunkPos at,
-                                   java.util.List<net.minecraft.core.BlockPos> out) {
+                                   int floor, java.util.Set<net.minecraft.core.BlockPos> out) {
         for (int cx = at.x() - 12; cx <= at.x() + 12 && out.size() < 200; cx++) {
             for (int cz = at.z() - 12; cz <= at.z() + 12 && out.size() < 200; cz++) {
-                if (!com.killer560.hub.util.ClientChunks.isLoaded(level, cx, cz)) {
+                if (ScoreCalculatorFeature.pastRoomGrid(floor, cx << 4, cz << 4)
+                        || !com.killer560.hub.util.ClientChunks.isLoaded(level, cx, cz)) {
                     continue;
                 }
                 var chunk = level.getChunk(cx, cz);
@@ -85,7 +93,8 @@ public final class ScoreWarnings {
                     for (int x = 0; x < 16; x++) {
                         for (int z = 0; z < 16; z++) {
                             for (int y = 0; y < 16; y++) {
-                                if (section.getBlockState(x, y, z).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) {
+                                if (section.getBlockState(x, y, z).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)
+                                        && !ScoreCalculatorFeature.pastRoomGrid(floor, (cx << 4) + x, (cz << 4) + z)) {
                                     out.add(new net.minecraft.core.BlockPos((cx << 4) + x, baseY + y, (cz << 4) + z));
                                 }
                             }
@@ -107,17 +116,18 @@ public final class ScoreWarnings {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
         // The portal never moves: keep the blocks found so far while they still read as portal (or their chunk is out of
-        // view), and look for it again only while none is known. The old scan sat 24 blocks around the player, so a player
-        // farther from the Watcher's portal than that (or one who ran off) got no tint at all.
-        java.util.List<net.minecraft.core.BlockPos> found = new ArrayList<>();
+        // view). The old scan sat 24 blocks around the player, so a player farther from the Watcher's portal than that (or
+        // one who ran off) got no tint at all. Look again every 2 s even with blocks known: a room's own portal (Mushroom)
+        // found before Hypixel places the Watcher's must not stop the search for his.
+        java.util.Set<net.minecraft.core.BlockPos> found = new java.util.LinkedHashSet<>();
         for (net.minecraft.core.BlockPos q : portalBlocks) {
             if (!com.killer560.hub.util.ClientChunks.isLoaded(mc.level, q.getX() >> 4, q.getZ() >> 4)
                     || mc.level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) {
                 found.add(q);
             }
         }
-        if (found.isEmpty()) {
-            scanPortal(mc.level, mc.player.chunkPosition(), found);
+        if (found.isEmpty() || portalScans++ % 4 == 0) {
+            scanPortal(mc.level, mc.player.chunkPosition(), ScoreCalculator.floorNumber(com.killer560.hub.secrets.DungeonState.getFloor()), found);
         }
         portalBlocks = java.util.List.copyOf(found);
         // Hide Portal Particles: the found blocks' box plus 2 blocks (portal particles drift a block or so), built once here.

@@ -285,17 +285,20 @@ public final class ScoreCalculatorFeature {
         }
         Vec3 pos = client.player.position();
         if (pos.x == 0.0 && pos.y == 100.0 && pos.z == 0.0) return;
-        int floor = ScoreCalculator.floorNumber(DungeonState.getFloor());
-        boolean boss = switch (floor) {
-            case 1 -> pos.x > -71 && pos.z > -39;
-            case 2, 3, 4 -> pos.x > -39 && pos.z > -39;
-            case 5, 6 -> pos.x > -39 && pos.z > -7;
-            case 7 -> pos.x > -7 && pos.z > -7;
-            default -> false;
-        };
-        if (boss) {
+        if (pastRoomGrid(ScoreCalculator.floorNumber(DungeonState.getFloor()), pos.x, pos.z)) {
             setInBoss("coords " + (int) pos.x + "," + (int) pos.z);
         }
+    }
+
+    /** Whether (x, z) lies in the floor's boss area, past the room grid (0 = unknown floor: never). */
+    static boolean pastRoomGrid(int floor, double x, double z) {
+        return switch (floor) {
+            case 1 -> x > -71 && z > -39;
+            case 2, 3, 4 -> x > -39 && z > -39;
+            case 5, 6 -> x > -39 && z > -7;
+            case 7 -> x > -7 && z > -7;
+            default -> false;
+        };
     }
 
     private static void setInBoss(String why) {
