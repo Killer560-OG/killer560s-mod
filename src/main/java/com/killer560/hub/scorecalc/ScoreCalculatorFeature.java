@@ -204,7 +204,7 @@ public final class ScoreCalculatorFeature {
     public static boolean estimateWanted() {
         ScoreCalculatorConfig cfg = ScoreCalculatorConfig.getInstance();
         return cfg.isEnabled() || cfg.isTitle270() || cfg.isTitle300() || cfg.isParty270() || cfg.isParty300()
-                || mapExtraInfoWanted() || ScoreWarnings.wanted() || com.killer560.hub.bloodcamp.BloodCampFeature.portalScoreWanted();
+                || com.killer560.hub.splittimers.SplitTimersFeature.score300Wanted() || mapExtraInfoWanted() || ScoreWarnings.wanted() || com.killer560.hub.bloodcamp.BloodCampFeature.portalScoreWanted();
     }
 
     /** Either map's Extra Info is on: the Dungeon Map HUD's (Map Extras) or the Interactive Map legend's. */
@@ -639,6 +639,7 @@ public final class ScoreCalculatorFeature {
             return; // never alert off an empty tab list
         }
         ScoreWarnings.check(cfg, inputs, result, runTicks);
+        com.killer560.hub.splittimers.SplitTimersFeature.onScore(result.total());
         if (!cfg.isEnabled()) {
             // Calculator off: the 270/300 title popups and party messages still fire (killer560, 2026-11-03: "i should be
             // able to send the 300 score messages as well with it off not just the hud"); no chat note.

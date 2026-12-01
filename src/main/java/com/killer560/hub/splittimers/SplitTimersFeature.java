@@ -154,6 +154,8 @@ public final class SplitTimersFeature {
         /** When "Starting in 1 second." armed this run, and the lag clock then - the fallback run start. */
         long armedAtMs = 0L;
         long armedLagMs = 0L;
+        /** The 300 Score line was printed (or its time passed) this run. */
+        boolean score300Done = false;
     }
 
     /** One line of the layout. {@code lagLessMs} is -1 where it does not apply. */
@@ -220,6 +222,35 @@ public final class SplitTimersFeature {
             }
             pendingFinishMessages = List.of();
         }
+    }
+
+    /** The Score Calculator's estimate wants to run for the 300 Score line. */
+    public static boolean score300Wanted() {
+        SplitTimersConfig cfg = SplitTimersConfig.getInstance();
+        return cfg.isEnabled() && cfg.isScore300Split();
+    }
+
+    /** Called with each new score estimate; the first 300 prints the line once (reset with the run). */
+    public static void onScore(int total) {
+        if (total >= 300 && !run.score300Done && score300Wanted()) {
+            score300(System.currentTimeMillis(), SplitLagClock.accumulatedLagMs());
+        }
+    }
+
+    /** 300 score reached at {@code now} with lag clock {@code lagNow}: run start to now, with and without lag. */
+    static void score300(long now, long lagNow) {
+        int first = firstRecorded();
+        Minecraft client = Minecraft.getInstance();
+        if (first < 0 || client.player == null) return;
+        run.score300Done = true;
+        long total = now - run.timeMs[first];
+        Component line = Component.empty().append(segmentName("§a300 Score")).append(ModChat.text(" reached in "))
+                .append(ModChat.value(formatTime(total))).append(ModChat.text(" with lag"));
+        if (SplitLagClock.isTrustworthy()) {
+            long lagless = Math.max(0L, total - Math.max(0L, lagNow - run.lagMs[first]));
+            line = line.copy().append(ModChat.text(", ")).append(ModChat.value(formatTime(lagless))).append(ModChat.text(" without lag"));
+        }
+        client.player.sendSystemMessage(line.copy().append(ModChat.text(".")));
     }
 
     private static void onChatMessage(Component message) {

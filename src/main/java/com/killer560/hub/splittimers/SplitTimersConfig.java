@@ -36,6 +36,8 @@ public final class SplitTimersConfig {
     private boolean p5LinesRight = true;
     /** The reference {@code WatcherSplits} "Watcher Move" - entity-movement driven, not a chat line. Default OFF. */
     private boolean watcherMoveSplit = false;
+    /** killer560, 2026-12-01: one chat line with the time to 300 score, with and without lag. On with Split Timers (off by default). */
+    private boolean score300Split = true;
     // Core entry times (2026-09-16, killer560: "add a time to enter core after terms finish timer with an
     // option to send slowest to chat") - see CoreEntryTimes.
     private boolean coreEntryTimes = false;
@@ -79,6 +81,7 @@ public final class SplitTimersConfig {
             .add("p5RelicLines", false, c -> c.p5RelicLines, (c, v) -> c.p5RelicLines = v)
             .add("p5LinesRight", true, c -> c.p5LinesRight, (c, v) -> c.p5LinesRight = v)
             .add("watcherMoveSplit", false, c -> c.watcherMoveSplit, (c, v) -> c.watcherMoveSplit = v)
+            .add("score300Split", true, c -> c.score300Split, (c, v) -> c.score300Split = v)
             .add("coreEntryTimes", false, c -> c.coreEntryTimes, (c, v) -> c.coreEntryTimes = v)
             .add("coreEntrySlowestChat", false, c -> c.coreEntrySlowestChat, (c, v) -> c.coreEntrySlowestChat = v)
             .add("coreEntrySlowestParty", false, c -> c.coreEntrySlowestParty, (c, v) -> c.coreEntrySlowestParty = v)
@@ -135,6 +138,10 @@ public final class SplitTimersConfig {
 
     public void setP5LinesRight(boolean p5LinesRight) { this.p5LinesRight = p5LinesRight; }
 
+
+    public boolean isScore300Split() { return score300Split; }
+
+    public void setScore300Split(boolean v) { score300Split = v; }
 
     public boolean isWatcherMoveSplit() { return watcherMoveSplit; }
 

@@ -65,6 +65,9 @@ public class SplitTimersTab extends BaseTab {
                     btn.setMessage(countingLabel(cfg));
                 }).bounds(contentX, y, 220, 18).build());
         y += 26;
+        widgets.add(onOffButton("300 Score Split", cfg::isScore300Split, cfg::setScore300Split, cfg::save,
+                null, contentX, y, 160, 18));
+        y += 26;
 
         y = coreEntryRows(widgets, cfg, contentX, y, contentWidth, requestRebuild);
 
