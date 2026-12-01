@@ -105,6 +105,11 @@ public final class EnchantColorsFeature {
      *  that was a real, confirmed bug in the old per-enchant table this file replaces. */
     static final Map<String, String> ID_TO_LORE_NAME = buildIdAliases();
 
+    /** NBT ids that stayed *_mana while Hypixel's lore renamed them (2026-11): the id's level is kept under this name too. */
+    private static final Map<String, String> VITALITY_LORE_NAMES = Map.of(
+            "hardened_mana", "hardened vitality", "strong_mana", "strong vitality",
+            "mana_vampire", "vampiric vitality", "ferocious_mana", "vivacious vitality");
+
     /** Recolored tooltips keyed by stack identity (ItemStack has no value equality), validated against the
      *  exact lore/custom-data instances the stack still holds. */
     private static final Map<ItemStack, CacheEntry> CACHE = new WeakHashMap<>();
@@ -177,10 +182,6 @@ public final class EnchantColorsFeature {
         m.put("turbo_cactus", "turbo-cacti");
         m.put("turbo_coco", "turbo-cocoa");
         m.put("arcane", "woodsplitter");
-        // 2026-09-27: hardened_mana/strong_mana/mana_vampire/ferocious_mana used to alias here to invented
-        // names ("hardened vitality" etc.) that never appear in real lore - see EnchantColorsDefaults' class
-        // doc. Their id already normalizes straight to the real loreName (e.g. "hardened_mana" -> "hardened
-        // mana"), so they need no alias at all - removed rather than fixed to a self-mapping no-op.
         return m;
     }
 
@@ -265,6 +266,8 @@ public final class EnchantColorsFeature {
                 }
                 String spaced = lore != null ? lore : normalize(bare.replace('_', ' '));
                 putName(levels, isUltimate, spaced, level, false);
+                // Hypixel now prints the four *_mana ids as Vitality names; old lore still says Mana: store both.
+                putName(levels, isUltimate, VITALITY_LORE_NAMES.get(bare), level, false);
             }
         }
 
@@ -343,7 +346,7 @@ public final class EnchantColorsFeature {
 
     private static void putName(Map<String, Integer> levels, Map<String, Boolean> isUltimate, String name,
                                  int level, boolean ultimate) {
-        if (name.isEmpty()) {
+        if (name == null || name.isEmpty()) {
             return;
         }
         levels.put(name, level);

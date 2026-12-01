@@ -47,11 +47,7 @@ import java.util.Set;
  * <b>2026-09-27 diff against the live {@code Enchants.json}</b> turned up more bugs from the 2026-09-20 pass,
  * fixed here: {@code forest pledge} was {@code goodLevel 2, maxLevel 6}, the file says {@code 2, 5};
  * {@code stealth} was {@code 0, 6}, the file says {@code 0, 1}; {@code thorns} was {@code 3, 4}, the file
- * says {@code 3, 3}. The four mana-vitality-style enchants were keyed under invented names ("hardened
- * vitality", "strong vitality", "vampiric vitality", "vivacious vitality") that never appear in real lore and
- * so could never match - renamed to their actual {@code loreName}s ("hardened mana", "strong mana", "mana
- * vampire", "ferocious mana"; see {@code EnchantColorsFeature#buildIdAliases} - they need no id alias at all,
- * since {@code hardened_mana} etc. already normalize straight to those names). Two entries with no match
+ * says {@code 3, 3}. The four mana/vitality enchants carry both the old Mana and the current Vitality lore names (Hypixel renamed them in lore, the NBT ids stay *_mana; EnchantColorsFeature stores each level under both). Two entries with no match
  * anywhere in the live repo file at all - {@code karma} and {@code petalfall} - are removed rather than kept
  * on a guessed maximum: per killer560's own rule, "a wrong color table applied to every enchant is worse
  * than leaving it," so an unconfirmed enchant is left uncolored (falls through to Unknown/untouched) instead
