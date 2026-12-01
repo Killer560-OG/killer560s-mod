@@ -253,19 +253,19 @@ public final class RngMeterOverlay {
 
     /**
      * The ONE best reward over every page of this meter that has been read (the log holds all of them): the most coins per
-     * meter point, a tie keeps the first. Its slot is highlighted only on the page that shows it; other pages get none.
+     * meter point, a tie goes to the first name alphabetically (the log keeps no page order). Its slot is highlighted only on the page that shows it; other pages get none.
      */
     private static void pickBest(AbstractContainerScreen<?> screen, List<RngMeterEngine.RankedItem> shown) {
         int best = -1;
         if (RngMeterConfig.getInstance().isHighlightBest()) {
-            double top = 0;
+            RngMeterEngine.RankedItem top = null;
             for (RngMeterEngine.RankedItem r : shown) {
-                if (r.coinsPerPity() != null && r.coinsPerPity() > top) top = r.coinsPerPity();
+                if (r.coinsPerPity() == null) continue;
+                int c = top == null ? 1 : Double.compare(r.coinsPerPity(), top.coinsPerPity());
+                if (c > 0 || (c == 0 && r.item().name().compareTo(top.item().name()) < 0)) top = r;
             }
-            for (RngMeterEngine.RankedItem r : shown) {
-                Integer slot = r.coinsPerPity() != null && r.coinsPerPity() == top ? visibleSlots.get(r.item().name()) : null;
-                if (slot != null && (best < 0 || slot < best)) best = slot;
-            }
+            Integer slot = top == null ? null : visibleSlots.get(top.item().name());
+            if (slot != null) best = slot;
         }
         bestSlot = best;
         bestScreen = screen;
