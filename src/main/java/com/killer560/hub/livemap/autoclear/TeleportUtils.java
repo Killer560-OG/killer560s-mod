@@ -599,6 +599,39 @@ public final class TeleportUtils {
         return null;
     }
 
+    /**
+     * The nearest landing to {@code center} (not it), within {@code radius} on its side of {@code door}, that an etherwarp
+     * can leave again ({@link #hasWayOut}); at most {@code tries} landings are tested, null with none (ap-roompick-1130:
+     * his 11-30 R5 door's own stand was a pocket nothing warps out of, and the run stopped behind it).
+     */
+    public static BlockPos nearestWithWayOut(BlockPos center, BlockPos door, int radius, int tries) {
+        long[] table = sphere;
+        if (table == null) {
+            table = buildSphere();
+            sphere = table;
+        }
+        BlockPos.MutableBlockPos mut = new BlockPos.MutableBlockPos();
+        for (long packed : table) {
+            int dx = BlockPos.getX(packed);
+            int dy = BlockPos.getY(packed);
+            int dz = BlockPos.getZ(packed);
+            if (dx * dx + dy * dy + dz * dz > radius * radius) {
+                return null;   // the table runs nearest first
+            }
+            mut.set(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
+            if ((dx | dy | dz) != 0 && sameSide(center, door, mut.getX(), mut.getZ()) && landable(mut) && underCover(mut)) {
+                BlockPos at = mut.immutable();
+                if (hasWayOut(at)) {
+                    return at;
+                }
+                if (--tries <= 0) {
+                    return null;
+                }
+            }
+        }
+        return null;
+    }
+
     /** {@link #nearestEtherwarpable(BlockPos)} read through the planner's view of the level (see the overload below). */
     public static BlockPos nearestEtherwarpablePlanned(BlockPos center) {
         return nearestEtherwarpablePlanned(center, null);

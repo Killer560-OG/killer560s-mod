@@ -147,6 +147,11 @@ public final class AutoSecretFeature {
     private static final Set<String> puzzlesDone = new HashSet<>();
     private static final Set<String> clearsDone = new HashSet<>();
     private static final Map<String, Integer> tripFailures = new HashMap<>();
+    /** Door cells whose own stand was refused as a pocket nothing warps out of: their next trip lands beside it. */
+    private static final Set<Integer> doorSealed = new HashSet<>();
+    /** Times this run's finish took given-up wither doors back because rooms were still behind them. */
+    private static int doorRevives;
+    private static final int MAX_DOOR_REVIVES = 2;
     private static boolean iceFillTried;
     /** Ice Fill stopped between sections for a Quiz that showed on the map (autopilot-quiz-after-icefill-section-1126). */
     private static boolean iceFillYielded;
@@ -363,6 +368,8 @@ public final class AutoSecretFeature {
         puzzlesDone.clear();
         clearsDone.clear();
         tripFailures.clear();
+        doorSealed.clear();
+        doorRevives = 0;
         noPathFrom = null;
         noWayOver();
         lastArrival = null;
@@ -1733,8 +1740,16 @@ public final class AutoSecretFeature {
         if (quizSite == null) {
             return null;
         }
+        // The Autopilot with the S+'s secrets in hand: a secret room is not worth the Quiz's wait (ap-quizfirst-filler-1130);
+        // a clear or a door fills it instead.
+        if (pilot && AutopilotScore.usefulSecrets(Autopilot.scoreState(layout, rooms)) <= 0) {
+            LOGGER.info("[AutoSecret] Quiz: {} tick(s) to question {} - no secret is still worth score, no secret room for it",
+                    left, com.killer560.hub.puzzlesolvers.QuizState.nextQuestion());
+            return null;
+        }
         List<RoomTour.Site> sites = new ArrayList<>();
         List<RoomStatus.Room> cands = new ArrayList<>();
+        List<Route> candRoutes = new ArrayList<>();
         for (RoomStatus.Room r : rooms) {
             if (!eligibleForSecrets(r) || !dist.containsKey(r.room())) {
                 continue;
@@ -1754,6 +1769,7 @@ public final class AutoSecretFeature {
             if (s != null) {
                 sites.add(s);
                 cands.add(r);
+                candRoutes.add(route);
             }
         }
         if (sites.isEmpty()) {
@@ -1772,10 +1788,14 @@ public final class AutoSecretFeature {
         int[] unfound = new int[q];
         StringBuilder why = new StringBuilder();
         for (int i = 0; i < q; i++) {
-            totals[i] = m.fromHere()[i] + m.work()[i] + m.between()[i][q];
+            // The route's work as his own runs of it took, never less than its nodes' price (his 11-30 R1: Melon priced
+            // 100 ticks took 147, and question 2 waited on him).
+            double work = m.work()[i] * Math.max(1.0, AutopilotEstimates.routeFactor("SECRET:" + Autopilot.keyOf(cands.get(i)),
+                    candRoutes.get(i), m.work()[i] / 20.0));
+            totals[i] = m.fromHere()[i] + work + m.between()[i][q];
             unfound[i] = cands.get(i).unfound();
             why.append(String.format(Locale.US, "%s %.0f+%.0f+%.0f=%.0f%s; ", cands.get(i).name(), m.fromHere()[i],
-                    m.work()[i], m.between()[i][q], totals[i], totals[i] + QUIZ_GAP_CLEAR_SPARE_TICKS <= left ? ""
+                    work, m.between()[i][q], totals[i], totals[i] + QUIZ_GAP_CLEAR_SPARE_TICKS <= left ? ""
                             : totals[i] + QUIZ_GAP_LOOSE_SPARE_TICKS <= left ? " (only without the spare)" : " (too long)"));
         }
         int pick = quizGapPick(totals, unfound, left, false);
@@ -3320,6 +3340,9 @@ public final class AutoSecretFeature {
                 return;
             }
         }
+        if (o.tryWither() && reviveDoors(layout)) {
+            return;
+        }
         int blood = layout.bloodDoor();
         if (o.openBlood() && blood >= 0 && layout.isLocked(blood) && !secreted.contains(doorName(blood))) {
             LOGGER.info("[AutoSecret] autopilot: {} - the blood door is still shut at the end", o.why());
@@ -3331,6 +3354,42 @@ public final class AutoSecretFeature {
         String why = o.why() + (Autopilot.bloodOpened() ? " - blood door open, over to you for the blood camp"
                 : " - over to you");
         stop(why, false);
+    }
+
+    /**
+     * Never stops with rooms still behind a wither door it gave up on (ap-roompick-1130; his 11-30 R5: door 27's trip was
+     * refused, three rooms sat behind it, the blood door's path crossed it, and the run ended "nothing left it can reach").
+     * The given-up wither doors are tried again, twice a run at most, after walking off the block when that works.
+     */
+    private static boolean reviveDoors(DungeonLayout layout) {
+        if (doorRevives >= MAX_DOOR_REVIVES || !Autopilot.roomsBehindDoors()) {
+            return false;
+        }
+        String blood = doorName(layout.bloodDoor());
+        List<String> doors = new ArrayList<>();
+        for (String t : secreted) {
+            if (t.startsWith("the door at cell ") && !t.equals(blood)) {
+                doors.add(t);
+            }
+        }
+        if (doors.isEmpty()) {
+            return false;
+        }
+        doorRevives++;
+        doors.forEach(d -> {
+            secreted.remove(d);
+            tripFailures.remove(d);
+        });
+        LOGGER.info("[AutoSecret] autopilot: rooms are still behind {} - trying again ({}/{})", String.join(", ", doors),
+                doorRevives, MAX_DOOR_REVIVES);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && WalkOut.begin(mc)) {
+            recoverFrom = mc.player.blockPosition();
+            beginTravel(Trip.RECOVER);
+        } else {
+            setPhase(Phase.SETTLE);
+        }
+        return true;
     }
 
     /**
@@ -3998,8 +4057,26 @@ public final class AutoSecretFeature {
         if (why != null) {
             LOGGER.info("[AutoSecret] going to the {} door at cell {}: {}", blood ? "blood" : "wither", cell, why);
         }
-        if (goal == null || failDoorTripsForTest) {
+        if (goal == null || failDoorTrips > 0) {
+            failDoorTrips = Math.max(0, failDoorTrips - 1);
             tripFailed("no way to the door from here");
+            return;
+        }
+        if (doorSealed.contains(cell)) {
+            // Its own stand is a pocket (his 11-30 R5, door 27): the nearest stand beside it that a warp can leave.
+            BlockPos beside = com.killer560.hub.livemap.autoclear.TeleportUtils.nearestWithWayOut(goal, doorLock, 4, 8);
+            if (beside == null) {
+                tripFailed("no stand by the door leads back out");
+                return;
+            }
+            LOGGER.info("[AutoSecret] the door at cell {}: its own stand {} has no way out - landing on {} beside it", cell,
+                    goal.toShortString(), beside.toShortString());
+            doorGoal = beside;
+            AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");
+            ClearExecutor.setExternalOwner(true);
+            ClearExecutor.etherPath(beside, null);
+            status = blood ? "Going to the blood door" : "Going to the wither door";
+            beginTravel(Trip.DOOR);
             return;
         }
         Minecraft client = Minecraft.getInstance();
@@ -4018,11 +4095,16 @@ public final class AutoSecretFeature {
         beginTravel(Trip.DOOR);
     }
 
-    /** For the testkit: every door trip fails as if the map had no way there (a sim floor always has one). */
-    private static boolean failDoorTripsForTest;
+    /** For the testkit: this many door trips fail as if the map had no way there (a sim floor always has one). */
+    private static int failDoorTrips;
 
     public static void failDoorTripsForTest(boolean on) {
-        failDoorTripsForTest = on;
+        failDoorTrips = on ? Integer.MAX_VALUE : 0;
+    }
+
+    /** For the testkit: the next {@code n} door trips fail (ap-roompick-1130: a door given up, then taken back). */
+    public static void failDoorTripsForTest(int n) {
+        failDoorTrips = Math.max(0, n);
     }
 
     static String doorName(int cell) {
@@ -4565,7 +4647,9 @@ public final class AutoSecretFeature {
             noPathTargets.add(target);
         }
         int n = counted ? tripFailures.merge(String.valueOf(target), 1, Integer::sum) : 0;
-        boolean giveUp = n > MAX_TRIP_FAILURES || goalSealed(why);
+        // A wither door's own stand refused as sealed: once more from a stand beside it (goToDoor) before it is left out.
+        boolean giveUp = n > MAX_TRIP_FAILURES || goalSealed(why) && !(trip == Trip.DOOR && !doorBlood
+                && doorSealed.add(doorCell));
         LOGGER.info("[AutoSecret] trip to {} failed ({}){}", target, why, giveUp ? " - leaving it out" : counted
                 ? " - trying again" : " - not counted: a secret here is still being taken, or a gate is opening, and may open the way");
         if (giveUp) { // a retry is logged above, not said (killer560, 2026-10-16: start/stop lines only)

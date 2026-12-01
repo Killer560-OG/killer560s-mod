@@ -60,8 +60,16 @@ final class AutopilotEstimates {
     /** Real work over estimated work for {@code key}: its median, drawn toward 1 while it has few actions. */
     static double factor(String key) {
         double[] m = FACTORS.median(key);
-        return m == null ? 1.0 : (m[1] * m[0] + 1.0) / (m[1] + 1.0);
+        double w = key.startsWith("PUZZLE:") ? PUZZLE_PRIOR : 1.0;
+        return m == null ? 1.0 : (m[1] * m[0] + w) / (m[1] + w);
     }
+
+    /**
+     * A puzzle's fixed time is a guess the same for every floor, so its own timings win sooner (ap-roompick-1130: over his
+     * stored puzzle actions, each predicted from the ones before it, the mean |log error| was 0.318 at weight 1, 0.268 at
+     * 0.25; room secrets and clears stayed flat, 0.32, across weights, so they keep 1).
+     */
+    static final double PUZZLE_PRIOR = 0.25;
 
     /**
      * {@code key}'s factor for a run of {@code route} estimated at {@code work}: its own content's; none when another

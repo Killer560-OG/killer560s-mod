@@ -211,6 +211,20 @@ public final class AutopilotPlanner {
     public static Choice chooseFastest(boolean party, List<Candidate> all, Travel travel, double secretScoreNeeded,
                                        boolean clearBeforeSecret, long budgetNanos, Shape shape,
                                        Map<String, Double> roomPart) {
+        return chooseFastest(party, all, travel, secretScoreNeeded, clearBeforeSecret, budgetNanos, shape, roomPart,
+                List.of());
+    }
+
+    /**
+     * {@link #chooseFastest} with the frontier (ap-roompick-1130, his 11-30 runs: the tour priced the rooms behind shut
+     * wither doors at nothing, so its "all in" ran 20-36 s short, it left them for last and walked away from a door it had
+     * just opened): Solo also plans {@code later}, the work behind shut wither doors, each priced by its trip past the
+     * doors ({@code travel} knows them). Such a room can come first in the tour: the caller then opens the way to it, or
+     * with no key takes the first room it can reach ({@link #isLater}). Party keeps its tiers as before.
+     */
+    public static Choice chooseFastest(boolean party, List<Candidate> all, Travel travel, double secretScoreNeeded,
+                                       boolean clearBeforeSecret, long budgetNanos, Shape shape,
+                                       Map<String, Double> roomPart, List<Candidate> later) {
         if (secretScoreNeeded <= 1e-9) {
             all = withoutGoBacks(all);   // the S+ needs no more secrets: Party's spares never send it back to a room
         }
@@ -218,10 +232,14 @@ public final class AutopilotPlanner {
         if (byRate == null || byRate.pick().kind() == Kind.KEY || travel == null) {
             return byRate;
         }
+        List<Candidate> weigh = new ArrayList<>(byRate.ranked());
+        if (!party) {
+            weigh.addAll(later);
+        }
         List<Candidate> needed = new ArrayList<>();
         List<Candidate> secrets = new ArrayList<>();
         double covered = 0;
-        for (Candidate c : byRate.ranked()) {
+        for (Candidate c : weigh) {
             if (c.gain() <= 0 || c.kind() == Kind.KEY) {
                 continue;
             }
@@ -267,11 +285,53 @@ public final class AutopilotPlanner {
             return byRate;
         }
         Visits v = visits(needed, travel, budgetNanos, shape);
+        long behind = v.tour().stream().filter(k -> isLater(k, later)).map(Candidate::room).distinct().count();
         String why = String.format(Locale.US, "%s: fastest to %s - %d room visit(s), %d route(s) for %.1f of %.1f secret"
-                        + " score, travel %.1f s, all in %.1f s%s", party ? "Party, secrets first" : "Solo",
+                        + " score, travel %.1f s, all in %.1f s%s%s", party ? "Party, secrets first" : "Solo",
                 party ? "the secret need" : "300", v.rooms(), chosen.size(), covered, secretScoreNeeded, v.travel(),
-                v.travel() + v.work(), v.note());
+                v.travel() + v.work(), behind > 0 ? ", " + behind + " behind shut wither doors" : "", v.note());
         return new Choice(v.tour().get(0), why, byRate.ranked(), v.tour());
+    }
+
+    /** Whether {@code c} is one of {@code later} (work behind a shut wither door, by identity). */
+    public static boolean isLater(Candidate c, List<Candidate> later) {
+        for (Candidate k : later) {
+            if (k == c) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The first of {@code c}'s tour it can take from here (not behind a shut door), as the pick; null when none. */
+    public static Choice firstReachable(Choice c, List<Candidate> later, String why) {
+        List<Candidate> tour = new ArrayList<>();
+        for (Candidate k : c.tour()) {
+            if (!isLater(k, later)) {
+                tour.add(k);
+            }
+        }
+        return tour.isEmpty() ? null : new Choice(tour.get(0), c.why() + why, c.ranked(), tour);
+    }
+
+    /**
+     * The room a wither door was just opened for goes next (ap-roompick-1130, his 11-30 R2: door 39 opened for Creeper
+     * Beams, then the tour went back to Hallway and left Beams for last): its clear or puzzle first, else its route;
+     * {@code c} when it is no candidate.
+     */
+    public static Choice roomFirst(Choice c, List<Candidate> all, String room, String why) {
+        if (c == null || room == null || c.pick().room().equals(room)) {
+            return c;
+        }
+        Candidate best = null;
+        for (Candidate k : all) {
+            if (k.room().equals(room) && k.gain() > 0 && !k.teammateInside()
+                    && (best == null || best.kind() == Kind.SECRET && k.kind() != Kind.SECRET)) {
+                best = k;
+            }
+        }
+        return best == null ? c : new Choice(best, why + " (was: " + c.pick().describe() + ")", c.ranked(),
+                fronted(c.tour(), best));
     }
 
     /**

@@ -129,6 +129,9 @@ final class Autopilot {
         quizWaitSaid = false;
         laterWork = List.of();
         laterRooms = List.of();
+        laterTravel = Map.of();
+        laterSites = Map.of();
+        openedFor = null;
         current = null;
         currentFailed = false;
         actionsDone = 0;
@@ -345,7 +348,30 @@ final class Autopilot {
                         cfg.isClearBeforeSecret(), 3_000_000L, shape)
                 : AutopilotPlanner.chooseFastest(party, cands, tourTravel(),
                         AutopilotScore.usefulSecrets(s) * AutopilotScore.secretValue(s), cfg.isClearBeforeSecret(), 3_000_000L,
-                        shape, Map.copyOf(trapRoomPart));
+                        shape, Map.copyOf(trapRoomPart), laterWork);
+        // The plan's next room is behind a shut wither door: the way to it now (the door, or the key for it), else the
+        // first room of the plan it can reach (ap-roompick-1130).
+        if (!ordered && c != null && AutopilotPlanner.isLater(c.pick(), laterWork)) {
+            Order way = frontierDoor(layout, rooms, dist, c.pick(), secreted);
+            if (way != null) {
+                LOGGER.info("[Autopilot] tour: {} | {}", tourNames(c), c.why());
+                LOGGER.info("{} | pick {} - {}", head, way.type() == Type.DOOR ? "DOOR cell " + way.door() + " (wither)"
+                        : "KEY", way.why());
+                return way;
+            }
+            c = AutopilotPlanner.firstReachable(c, laterWork, " (next in the plan: " + c.pick().room()
+                    + ", behind a shut wither door with no key yet)");
+        }
+        // The room a wither door was just opened for goes next, before the tour wanders off (his 11-30 R2, door 39).
+        if (openedFor != null && c != null && cands.stream().anyMatch(k -> k.room().equals(openedFor))) {
+            AutopilotPlanner.Choice of = AutopilotPlanner.roomFirst(c, cands, openedFor, "the wither door was opened for "
+                    + openedFor);
+            openedFor = null;
+            if (of != c) {
+                LOGGER.info("[Autopilot] {} {}: {}", of.pick().kind(), of.pick().room(), of.why());
+                c = of;
+            }
+        }
         // Solo 300: a mob room is cleared before its secrets are taken, then secreted next (AutopilotPlanner.clearFirst).
         // Party keeps routes first (its clears are the team's, after every route); the fixed orders keep theirs.
         AutopilotPlanner.Choice cf = party || ordered ? c : AutopilotPlanner.clearFirst(c, cands, clearedFirst);
@@ -399,17 +425,52 @@ final class Autopilot {
         }
         if (c != null) {
             if (!c.tour().isEmpty()) {
-                List<String> t = new ArrayList<>();
-                for (AutopilotPlanner.Candidate k : c.tour()) {
-                    t.add(k.room());
-                }
-                LOGGER.info("[Autopilot] tour: {} | {} | trips: {} searched, {} estimated", String.join(" > ", t), c.why(),
+                LOGGER.info("[Autopilot] tour: {} | {} | trips: {} searched, {} estimated", tourNames(c), c.why(),
                         lastMatrix == null ? 0 : lastMatrix.searched(), lastMatrix == null ? 0 : lastMatrix.estimated());
             }
             return begin(layout, head, c, rooms);
         }
         LOGGER.info("{} | nothing left it can reach ({} candidate(s), none worth score)", head, cands.size());
         return finish(!party || !AutopilotScore.reached300(s), "nothing left it can reach");
+    }
+
+    /** The tour's rooms in order, for the log. */
+    private static String tourNames(AutopilotPlanner.Choice c) {
+        List<String> t = new ArrayList<>();
+        for (AutopilotPlanner.Candidate k : c.tour()) {
+            t.add(k.room());
+        }
+        return String.join(" > ", t);
+    }
+
+    /** The last decision left work in rooms behind shut wither doors. */
+    static boolean roomsBehindDoors() {
+        return !laterRooms.isEmpty();
+    }
+
+    /** The room key a wither door was opened for (its work goes next once the door is open), or null. */
+    private static String openedFor;
+
+    /**
+     * The way to {@code pick}, behind a shut wither door: that door (the first shut one on the way) when a key is held, or
+     * a dropped key it can reach; null with neither, or when the door's trip was given up.
+     */
+    private static Order frontierDoor(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
+                                      AutopilotPlanner.Candidate pick, Set<String> secreted) {
+        for (RoomStatus.Room r : rooms) {
+            if (!keyOf(r).equals(pick.room())) {
+                continue;
+            }
+            Order o = doorToward(layout, r.room(), dist, displayName(r, pick.room()) + " next in the plan, behind it");
+            if (o == null || o.type() == Type.DOOR && secreted.contains(AutoSecretFeature.doorName(o.door()))) {
+                return null;
+            }
+            if (o.type() == Type.DOOR) {
+                openedFor = pick.room();
+            }
+            return o;
+        }
+        return null;
     }
 
     /** The Watcher's mobs: seconds from the blood door opening to "That will be enough for now" (his 34 F7 runs of
@@ -420,12 +481,12 @@ final class Autopilot {
      * Solo, the blood door at its best moment rather than last ({@link AutopilotPlanner#bloodOpenAt}): with the blood key
      * held and the door reachable, the door goes now when no later place on the tour saves more. A room step of detour is
      * priced as a trip's room step ({@link #travelSeconds}); the stop at the door is the same wherever it goes. Null to
-     * carry on with the pick.
+     * carry on with the pick, and always while rooms still lie behind a shut wither door (the tour leaves them out, so its clear time reads too short).
      */
     private static Order bloodNow(DungeonLayout layout, List<RoomStatus.Room> rooms, AutopilotPlanner.Choice c, int blood,
                                   boolean bloodLocked, Set<String> secreted) {
         int here = layout.currentRoom();
-        if (bloodOpened || blood < 0 || !bloodLocked || here < 0 || DungeonKeys.bloodKey() == 0
+        if (bloodOpened || !laterRooms.isEmpty() || blood < 0 || !bloodLocked || here < 0 || DungeonKeys.bloodKey() == 0
                 || secreted.contains(AutoSecretFeature.doorName(blood))
                 || DungeonMapPathfinder.getDistToDoor(layout, here, blood, false) == Integer.MAX_VALUE) {
             return null;
@@ -699,6 +760,7 @@ final class Autopilot {
                 }
                 Order o = doorToward(layout, r.room(), dist, "Puzzle " + r.name() + " behind it, a key held");
                 if (o != null && o.type() == Type.DOOR && !secreted.contains(AutoSecretFeature.doorName(o.door()))) {
+                    openedFor = keyOf(r);
                     return o;
                 }
             }
@@ -873,7 +935,8 @@ final class Autopilot {
         // and the doors' (each stop and click, and a key still to find) in the total.
         double eta = AutopilotPlanner.estimateSeconds(c, tourTravel());
         for (AutopilotPlanner.Candidate k : laterWork) {
-            eta += k.gain() > 0 ? Math.max(0.0, k.seconds()) : 0.0;
+            // A room behind a door that the Solo tour already holds is in its estimate (ap-roompick-1130).
+            eta += k.gain() > 0 && !c.tour().contains(k) ? Math.max(0.0, k.seconds()) : 0.0;
         }
         if (!laterRooms.isEmpty() && Minecraft.getInstance().player != null) {
             eta += AutoClearFeature.witherDoorSeconds(Minecraft.getInstance(), layout, laterRooms);
@@ -1025,6 +1088,8 @@ final class Autopilot {
         int skipSecrets = AutoSecretFeature.skipPreBlood() ? AutoSecretFeature.preBloodRoom(layout, rooms) : -2;
         int useful = AutopilotScore.usefulSecrets(s);
         List<AutopilotPlanner.Candidate> later = new ArrayList<>();
+        Map<String, Double> pastTravel = new java.util.HashMap<>();
+        Map<String, RoomTour.Site> pastSites = new java.util.HashMap<>();
         for (RoomStatus.Room r : rooms) {
             Integer steps = dist.get(r.room());
             List<AutopilotPlanner.Candidate> into = out;
@@ -1046,6 +1111,12 @@ final class Autopilot {
             travelAll.put(key, travel);
             if (into == out) {
                 travelByKey.put(key, travel);
+            } else if (!party) {
+                pastTravel.put(key, travel);
+                RoomTour.Site site = "Unknown".equals(r.name()) ? null : tileSite(r);
+                if (site != null) {
+                    pastSites.put(key, site);
+                }
             }
             // Maze, Boulder and Trap rooms are fine since autopilot2: once the work there is over Auto Secret permits the
             // map to path back out (AutoClearUtils.permitLeave), so a trap route or a Boulder / Teleport Maze auto no
@@ -1183,6 +1254,8 @@ final class Autopilot {
         }
         lastSites = weighted;
         laterWork = later;
+        laterTravel = pastTravel;
+        laterSites = pastSites;
         List<Integer> pastDoors = new ArrayList<>();
         for (RoomStatus.Room r : rooms) {
             if (!dist.containsKey(r.room()) && later.stream().anyMatch(k -> k.room().equals(keyOf(r)))) {
@@ -1199,6 +1272,11 @@ final class Autopilot {
     private static DungeonLayout lastLayout;
     private static Map<String, Double> realTravel = Map.of();
     private static Map<String, Integer> siteIndex = Map.of();
+    /** Solo: the trip to each room behind a shut wither door (seconds, straight line) and its tile site, by key. */
+    private static Map<String, Double> laterTravel = Map.of();
+    private static Map<String, RoomTour.Site> laterSites = Map.of();
+    /** A shut wither door on the way: its own stop, the click and the server's answer (AutoClearFeature.openDoor). */
+    private static final double FRONTIER_DOOR_SECONDS = 1.5;
 
     /**
      * The trip from here to each candidate room as the Interactive Map's planner searched it ({@link RoomTour}), in
@@ -1265,10 +1343,13 @@ final class Autopilot {
         RoomTour.Matrix m = lastMatrix;
         Map<String, Integer> index = siteIndex;
         List<RoomTour.Site> sites = siteList;
+        Map<String, Double> past = laterTravel;
+        Map<String, RoomTour.Site> pastSites = laterSites;
         return new AutopilotPlanner.Travel() {
             @Override
             public double fromHere(String key) {
-                return travelByKey.getOrDefault(key, 0.0);
+                Double t = travelByKey.get(key);
+                return t != null ? t : past.containsKey(key) ? past.get(key) + FRONTIER_DOOR_SECONDS : 0.0;
             }
 
             @Override
@@ -1278,10 +1359,14 @@ final class Autopilot {
                 if (m != null && i != null && j != null) {
                     return m.between()[i][j] / 20.0;
                 }
-                if (i != null && j != null) {
-                    return RoomTour.estimate(sites.get(i).leave(), sites.get(j).arrive(), lastLayout) / 20.0;
+                // A room behind a shut wither door costs the door's stop and click once, on the way in (ap-roompick-1130).
+                double door = past.containsKey(b) && !past.containsKey(a) ? FRONTIER_DOOR_SECONDS : 0.0;
+                RoomTour.Site from = i != null ? sites.get(i) : pastSites.get(a);
+                RoomTour.Site to = j != null ? sites.get(j) : pastSites.get(b);
+                if (from != null && to != null && lastLayout != null) {
+                    return RoomTour.estimate(from.leave(), to.arrive(), lastLayout) / 20.0 + door;
                 }
-                return Math.max(travelByKey.getOrDefault(b, 0.0), 1.0);
+                return Math.max(travelByKey.getOrDefault(b, past.getOrDefault(b, 0.0)), 1.0) + door;
             }
         };
     }
