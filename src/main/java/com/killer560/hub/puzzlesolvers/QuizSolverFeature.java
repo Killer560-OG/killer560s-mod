@@ -86,13 +86,23 @@ public final class QuizSolverFeature {
             if (java.nio.file.Files.isRegularFile(file)) {
                 for (String line : java.nio.file.Files.readAllLines(file)) {
                     int tab = line.indexOf('\t');
-                    if (tab > 0 && map.size() < MAX_LEARNED) map.put(line.substring(0, tab), line.substring(tab + 1));
+                    if (tab > 0 && map.size() < MAX_LEARNED && !isHeaderLine(line.substring(0, tab))) {
+                        map.put(line.substring(0, tab), line.substring(tab + 1));
+                    }
                 }
             }
         } catch (Exception e) {
             LOGGER.warn("[QuizSolver] learned answers could not be read: {}", e.toString());
         }
         return map;
+    }
+
+    private static final java.util.regex.Pattern HEADER = java.util.regex.Pattern.compile("(?i)(final )?question( #\\d+)?\\W*");
+
+    /** Oruo's centered "Question #1" header in front of the question: never the question (acplay-1201, his 12-01 run 2
+     *  learned "81 Fairy Souls" under "Question #1" and then offered it for question 3). Public for the testkit. */
+    public static boolean isHeaderLine(String line) {
+        return HEADER.matcher(line.trim()).matches();
     }
 
     /** Oruo called the question correct and the table had no matching option: keep the option that was clicked. */
@@ -216,7 +226,8 @@ public final class QuizSolverFeature {
         String trimmed = msg.trim();
         int slot = startsWithAnswerLetter(trimmed) ? "\u24d0\u24d1\u24d2".indexOf(Character.toLowerCase(trimmed.charAt(0))) : -1;
         if (slot >= 0) optionText[slot] = trimmed.substring(1).trim();
-        if (question == null && slot < 0 && msg.startsWith("          ") && QuizState.inProgress()) question = trimmed;
+        if (question == null && slot < 0 && msg.startsWith("          ") && QuizState.inProgress()
+                && !isHeaderLine(trimmed)) question = trimmed;
         if (startsWithAnswerLetter(trimmed) && triviaAnswers != null
                 && triviaAnswers.stream().anyMatch(trimmed::endsWith)) {
             char letter = Character.toLowerCase(trimmed.charAt(0));

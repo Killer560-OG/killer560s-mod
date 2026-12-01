@@ -108,6 +108,8 @@ public final class DungeonKeys {
     private static boolean chatBlood;
     private static Object level;
     private static volatile String lastPickupLine;
+    /** Key pickups seen in chat (any key, anyone), never reset: a reader compares two reads. */
+    private static volatile int pickups;
 
     private DungeonKeys() {
     }
@@ -128,17 +130,20 @@ public final class DungeonKeys {
         }
         if (WITHER_OBTAINED.matcher(msg).matches()) {
             chatWither++;
+            pickups++;
             lastPickupLine = msg;
             witherAhead(1);
         } else if (WITHER_PICKED_UP.matcher(msg).matches()) {
             // May come beside the "has obtained" line: never more than one key from it.
             chatWither = Math.max(chatWither, 1);
+            pickups++;
             lastPickupLine = msg;
         } else if (WITHER_DOOR_OPENED.matcher(msg).matches()) {
             chatWither = Math.max(0, chatWither - 1);
             witherAhead(-1);
         } else if (BLOOD_OBTAINED.matcher(msg).matches() || BLOOD_PICKED_UP.matcher(msg).matches()) {
             chatBlood = true;
+            pickups++;
             lastPickupLine = msg;
             bloodAhead(1);
         } else if (BLOOD_DOOR_OPENED.matcher(msg).matches()) {
@@ -238,6 +243,11 @@ public final class DungeonKeys {
             return bloodNow;
         }
         return sidebar >= 0 ? sidebar : chatBlood ? 1 : -1;
+    }
+
+    /** Key pickups seen in chat so far (monotonic; compare two reads). */
+    public static int pickups() {
+        return pickups;
     }
 
     /** The last pickup line seen ("Bob has obtained Wither Key!"), for logs and tests. */

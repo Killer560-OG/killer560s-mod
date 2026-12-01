@@ -1001,6 +1001,47 @@ public final class AutopilotPlanner {
         return best;
     }
 
+    /**
+     * The blood key's room goes first when its key opens the blood door early enough to save more than the detour costs
+     * (acplay-1201, his 12-01 runs 1, 3 and 4: the tour ends next to blood, so the room in front of the door, which holds
+     * the blood key, came last. The door opened with nothing left to do, and the blood camp waited out all of the
+     * Watcher's ~56 s). With the key in hand, {@code bloodNow} opens the door as soon as that pays. Opened before the
+     * tour's other steps, the Watcher runs beside min(watcher, the seconds they take) instead of beside what follows the
+     * key room in the tour. Pure, for the testkit.
+     */
+    public static Choice bloodKeyFirst(Choice c, String keyRoom, Travel t, double watcher) {
+        if (c == null || keyRoom == null || c.tour().size() < 2) {
+            return c;
+        }
+        List<Candidate> tour = c.tour();
+        int j = -1;
+        for (int i = 0; i < tour.size(); i++) {
+            if (tour.get(i).kind() == Kind.CLEAR && tour.get(i).room().equals(keyRoom)) {
+                j = i;
+            }
+        }
+        if (j <= 0) {
+            return c;
+        }
+        double left = 0;
+        double afterKey = 0;
+        for (int i = 0; i < tour.size(); i++) {
+            left += tour.get(i).seconds();
+            afterKey += i > j ? tour.get(i).seconds() : 0;
+        }
+        Candidate key = tour.get(j);
+        String next = tour.get(0).room();
+        double detour = Math.max(0, t.fromHere(keyRoom)) + Math.max(0, t.between(keyRoom, next))
+                - Math.max(0, t.fromHere(next));
+        double gain = Math.min(watcher, left - key.seconds()) - Math.min(watcher, afterKey) - detour;
+        if (gain <= 0) {
+            return c;
+        }
+        return new Choice(key, String.format(Locale.US, "blood key first: %s holds the blood key, so the Watcher's ~%.0f s"
+                + " runs beside %.0f s of clear instead of %.0f s (saves %.1f s net)", keyRoom, watcher,
+                Math.min(watcher, left - key.seconds()), Math.min(watcher, afterKey), gain), c.ranked(), fronted(tour, key));
+    }
+
     /** Blood First: the uncleared room furthest back on the rush path (a teammate's room left to them), or null. */
     public static Choice chooseBloodFirst(List<Candidate> all) {
         List<Candidate> rush = new ArrayList<>();

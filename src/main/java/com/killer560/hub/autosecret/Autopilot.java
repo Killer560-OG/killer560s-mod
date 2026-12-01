@@ -225,6 +225,20 @@ final class Autopilot {
         return null;
     }
 
+    /** The key of the room holding the blood door's key (KeyRooms' blood guard), or null. */
+    private static String bloodKeyRoom(DungeonLayout layout, List<RoomStatus.Room> rooms) {
+        for (com.killer560.hub.autoclear.KeyRooms.Guard g : com.killer560.hub.autoclear.KeyRooms.guards(layout)) {
+            if (g.blood()) {
+                for (RoomStatus.Room r : rooms) {
+                    if (r.room() == g.room()) {
+                        return keyOf(r);
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
     /**
      * Allow Insta Clearing on a priority trip (autopilot-instaclear-roomcost-1126, killer560 2026-11-26: "if there is
      * something like quiz only or ice fill prio on, then it still needs to think about insta-clearing ... it should
@@ -400,6 +414,16 @@ final class Autopilot {
             LOGGER.info("[Autopilot] {} {}: {}", qc.pick().kind(), qc.pick().room(), qc.why());
             c = qc;
         }
+        if (!party && !ordered && !cfg.isBloodFirst() && c != null && bloodLocked && !bloodOpened && laterRooms.isEmpty()
+                && DungeonKeys.bloodKey() != 1) {
+            AutopilotPlanner.Choice kc = AutopilotPlanner.bloodKeyFirst(c, bloodKeyRoom(layout, rooms), tourTravel(),
+                    WATCHER_SECONDS);
+            if (kc != c) {
+                LOGGER.info("[Autopilot] {} {}: {}", kc.pick().kind(), kc.pick().room(), kc.why());
+                clearedFirst = kc.pick().room();
+                c = kc;
+            }
+        }
         Order bloodNow = party || cfg.isBloodFirst() || c == null ? null : bloodNow(layout, rooms, c, blood, bloodLocked,
                 secreted);
         if (bloodNow != null) {
@@ -523,6 +547,8 @@ final class Autopilot {
         }
         int best = AutopilotPlanner.bloodOpenAt(steps, detour, WATCHER_SECONDS);
         if (best != 0) {
+            LOGGER.info("[Autopilot] blood key in hand, door later: best place {} of {} (detours {})", best, n,
+                    java.util.Arrays.toString(detour));
             return null;
         }
         double left = 0;
@@ -602,6 +628,10 @@ final class Autopilot {
     private static long finishHoldUntilMs;
     /** Whether the CLEAR now running is of a room whose last mob may drop a key (a spare one too). */
     private static boolean clearMayDropKey;
+    /** {@link DungeonKeys#pickups()} when that CLEAR began: a key picked up during it is the drop the hold waits for
+     *  (acplay-1201, his 12-01 run 1: "obtained Blood Key!" came before Granite read cleared, and the hold still waited 19
+     *  ticks before the blood door). */
+    private static int pickupsAtClear;
 
     private static boolean keyStandShows(Minecraft client) {
         for (DungeonKeys.Dropped k : DungeonKeys.dropped(client)) {
@@ -614,7 +644,8 @@ final class Autopilot {
 
     /** True while a "nothing left" decision, right after a key room's clear, waits for its key's stand (bounded). */
     static boolean holdFinishForKey(Minecraft client) {
-        if (finishHoldUntilMs == 0 || System.currentTimeMillis() > finishHoldUntilMs || keyStandShows(client)) {
+        if (finishHoldUntilMs == 0 || System.currentTimeMillis() > finishHoldUntilMs || keyStandShows(client)
+                || DungeonKeys.pickups() != pickupsAtClear) {
             finishHoldUntilMs = 0;
             return false;
         }
@@ -622,9 +653,15 @@ final class Autopilot {
         return true;
     }
 
+    /** Whether a "nothing left" after a clear waits for its key: only a room that may drop one, and none was picked up
+     *  since the clear began (that pickup was its drop). Public for the testkit (1201-logic-acplay). */
+    public static boolean keyHoldAfterClear(boolean mayDropKey, int pickupsAtStart, int pickupsNow) {
+        return mayDropKey && pickupsNow == pickupsAtStart;
+    }
+
     /** The wait above ends early once a key stand shows. */
     static boolean finishHoldOver(Minecraft client) {
-        return finishHoldUntilMs != 0 && keyStandShows(client);
+        return finishHoldUntilMs != 0 && (keyStandShows(client) || DungeonKeys.pickups() != pickupsAtClear);
     }
 
     private static final long KEY_DROP_WAIT_MS = 1500;
@@ -883,6 +920,7 @@ final class Autopilot {
                 || p.rushIndex() >= 0 && com.killer560.hub.autoclear.KeyRooms.mayHoldKey(layout, room.room()));
         clearMayDropKey = p.kind() == AutopilotPlanner.Kind.CLEAR && room != null
                 && com.killer560.hub.autoclear.KeyRooms.mayHoldKey(layout, room.room());
+        pickupsAtClear = DungeonKeys.pickups();
         // A failure noted while no action was open (after closeAction, say) belongs to no action, not to this one.
         currentFailed = false;
         currentStartMs = System.currentTimeMillis();
@@ -1005,7 +1043,8 @@ final class Autopilot {
         if (current.kind() == AutopilotPlanner.Kind.CLEAR) {
             clearSeconds = learnClear(clearSeconds, clearsLearned++, work);
             clearEndedMs = clearHoldsKey ? System.currentTimeMillis() : 0;
-            finishHoldUntilMs = clearMayDropKey ? System.currentTimeMillis() + FINISH_KEY_WAIT_MS : 0;
+            finishHoldUntilMs = keyHoldAfterClear(clearMayDropKey, pickupsAtClear, DungeonKeys.pickups())
+                    ? System.currentTimeMillis() + FINISH_KEY_WAIT_MS : 0;
         }
         // A route's own factor only from a whole run of it (no node count: a trap route, or one left early); its node
         // kinds learn in RouteTimes as the route runs.
@@ -1542,12 +1581,23 @@ final class Autopilot {
                 }
                 continue;
             }
-            double save = (c.seconds() - travelByKey.getOrDefault(c.room(), 0.0) - INSTA_FLIP_SECONDS) * INSTA_ODDS;
+            double save = instaSave(c.seconds() - travelByKey.getOrDefault(c.room(), 0.0));
             if (save > 0) {
                 out.put(c.room(), save);
             }
         }
         return out;
+    }
+
+    /** Seconds from the landing to the room reading cleared when its mobs are killed: median of the 558 etherwarp kill
+     *  clears in his insta-clear.json on 2026-12-01 (quartiles 1.2 and 3.3 s). A learned clear of about 1 s counts from
+     *  the first target and leaves out the mobs loading in and Hypixel's check, so it made a fast room's insta clear look
+     *  worth nothing (acplay-1201, his 12-01 run 1: Mossy credited 0 s, placed last, and shown by the Waterfall visit). */
+    static final double KILL_FLIP_SECONDS = 1.9;
+
+    /** What an insta clear saves over killing the room ({@code clearSeconds}: its clear estimate), odds included. */
+    public static double instaSave(double clearSeconds) {
+        return (Math.max(clearSeconds, KILL_FLIP_SECONDS) - INSTA_FLIP_SECONDS) * INSTA_ODDS;
     }
 
     /** Room tiles the sim's per-tile mob count is measured against (its floors average about two and a half). */

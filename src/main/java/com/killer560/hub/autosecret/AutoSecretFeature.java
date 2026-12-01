@@ -1565,6 +1565,9 @@ public final class AutoSecretFeature {
         }
         if (left > 0) {
             RoomStatus.Room pick = quizGapRoom(layout, rooms, dist, quiz, left);
+            if (pick != null && quizGapClearsFirst(layout, pick, dist)) {
+                return true;
+            }
             if (pick != null && goSecret(layout, pick, dist, "-", "-")) {
                 return true;
             }
@@ -1577,7 +1580,7 @@ public final class AutoSecretFeature {
                         + " the Quiz", left, com.killer560.hub.puzzlesolvers.QuizState.nextQuestion(), quizGapLoose.name(),
                         quizGapLooseTotal <= left ? "fits only without the spare"
                                 : "is back " + Math.round(quizGapLooseTotal - left) + " tick(s) late");
-                if (goSecret(layout, quizGapLoose, dist, "-", "-")) {
+                if (quizGapClearsFirst(layout, quizGapLoose, dist) || goSecret(layout, quizGapLoose, dist, "-", "-")) {
                     return true;
                 }
             }
@@ -1787,18 +1790,33 @@ public final class AutoSecretFeature {
         double[] totals = new double[q];
         int[] unfound = new int[q];
         StringBuilder why = new StringBuilder();
+        quizGapClear.clear();
         for (int i = 0; i < q; i++) {
+            // A room still to clear is cleared in the same visit (acplay-1201, his 12-01 run 3: Quartz Knight, Withermancer
+            // and Red Blue were secreted in the Quiz's gaps and visited again later for their clears): the trip there is
+            // the clear's own (estimateClearOrGuess counts it), then the route from inside.
+            double[] clear = quizGapClearCost(layout, cands.get(i), from);
+            if (clear != null) {
+                quizGapClear.add(cands.get(i).name());
+            }
             // The route's work as his own runs of it took, never less than its nodes' price (his 11-30 R1: Melon priced
             // 100 ticks took 147, and question 2 waited on him).
             double work = m.work()[i] * Math.max(1.0, AutopilotEstimates.routeFactor("SECRET:" + Autopilot.keyOf(cands.get(i)),
                     candRoutes.get(i), m.work()[i] / 20.0));
-            totals[i] = m.fromHere()[i] + work + m.between()[i][q];
+            double there = clear != null ? clear[0] : m.fromHere()[i];
+            totals[i] = there + work + m.between()[i][q];
             unfound[i] = cands.get(i).unfound();
-            why.append(String.format(Locale.US, "%s %.0f+%.0f+%.0f=%.0f%s; ", cands.get(i).name(), m.fromHere()[i],
+            why.append(String.format(Locale.US, "%s %s%.0f+%.0f+%.0f=%.0f%s; ", cands.get(i).name(), clear != null ? "clear " : "", there,
                     work, m.between()[i][q], totals[i], totals[i] + QUIZ_GAP_CLEAR_SPARE_TICKS <= left ? ""
                             : totals[i] + QUIZ_GAP_LOOSE_SPARE_TICKS <= left ? " (only without the spare)" : " (too long)"));
         }
         int pick = quizGapPick(totals, unfound, left, false);
+        // The room he stands in (its clear just done by the gap) keeps its route now if it fits: never a second visit.
+        for (int i = 0; i < q; i++) {
+            if (cands.get(i).room() == layout.currentRoom() && totals[i] + QUIZ_GAP_CLEAR_SPARE_TICKS <= left) {
+                pick = i;
+            }
+        }
         int loose = pick < 0 ? quizGapPick(totals, unfound, left, true) : -1;
         quizGapLoose = loose < 0 ? null : cands.get(loose);
         quizGapLooseTotal = loose < 0 ? 0 : totals[loose];
@@ -1826,6 +1844,31 @@ public final class AutoSecretFeature {
             }
         }
         return null;
+    }
+
+    /** quizGapRoom's rooms whose round trip includes their clear: cleared first, the route follows on the next decision. */
+    private static final Set<String> quizGapClear = new HashSet<>();
+
+    /** The trip to {@code r} and its clear ({@link AutoClearFeature#estimateClearOrGuess}), when the Quiz gap clears it on
+     *  the same visit: a mob room still to clear that Auto Clear can take (Party without Clear Room Before Secreting leaves
+     *  route rooms' clears to the team). Null otherwise. */
+    private static double[] quizGapClearCost(DungeonLayout layout, RoomStatus.Room r, net.minecraft.world.phys.Vec3 from) {
+        AutoSecretConfig cfg = AutoSecretConfig.getInstance();
+        if (!needsClear(layout, r) || !AutoClearFeature.isAvailable() || !cfg.isAutoClearRooms()
+                || cfg.getRunMode() == AutoSecretConfig.RunMode.PARTY && !cfg.isClearBeforeSecret()) {
+            return null;
+        }
+        return AutoClearFeature.estimateClearOrGuess(from, r.name(), layout);
+    }
+
+    /** The Quiz gap's pick still to clear: cleared now, and its route is taken from inside on the next decision. */
+    private static boolean quizGapClearsFirst(DungeonLayout layout, RoomStatus.Room r, Map<Integer, Integer> dist) {
+        if (!quizGapClear.contains(r.name()) || !needsClear(layout, r)) {
+            return false;
+        }
+        LOGGER.info("[AutoSecret] Quiz: {} is cleared on the same visit as its route", r.name());
+        goClear(layout, r, dist, "Quiz gap: ");
+        return true;
     }
 
     /** Spare a Quiz-gap route needs when nothing else fills the countdown: half the usual (1017 sim 11-22: an exact fit came back 22 late). */
