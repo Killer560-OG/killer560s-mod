@@ -93,7 +93,7 @@ public final class ScoreCalculatorFeature {
     public static final Pattern TAB_PUZZLE = Pattern.compile("^\\s*(\\w+(?: \\w+)*|\\?\\?\\?): \\[([✖✔✦])] ?(?:\\((\\w+)\\))?\\s*$");
 
     // ---- sidebar ----
-    private static final Pattern SIDEBAR_CLEARED = Pattern.compile("Cleared: (\\d+)%");
+    private static final Pattern SIDEBAR_CLEARED = Pattern.compile("Cleared: (\\d+)%(?: \\((\\d+)\\))?");
     private static final Pattern SIDEBAR_ELAPSED = Pattern.compile("Time Elapsed: (?:(\\d+)h ?)?(?:(\\d+)m ?)?(?:(\\d+)s)?");
 
     /** Public for Auto Routes' crypt node, which counts a prince kill of its own by the same line. */
@@ -147,6 +147,8 @@ public final class ScoreCalculatorFeature {
     /** Lower-case names of the players whose Murkbat bonus this run is known: his own Hypixel line, a mate's party
      *  call. Written by the chat listener and read by the tick and the HUD, all on the client thread. */
     private static final Set<String> batKillers = new java.util.LinkedHashSet<>();
+    /** Hypixel's own score from the sidebar's "Cleared: 100% (304)" (0 = none read); exact once the boss is entered. */
+    private static int sidebarScore;
     private static boolean said270 = false;
     private static boolean said300 = false;
     private static boolean loggedTabMiss = false;
@@ -262,6 +264,7 @@ public final class ScoreCalculatorFeature {
         mimicKilled = false;
         princeKilled = false;
         batKillers.clear();
+        sidebarScore = 0;
         said270 = false;
         said300 = false;
         ScoreWarnings.reset();
@@ -276,12 +279,16 @@ public final class ScoreCalculatorFeature {
 
     /** The reference {@code DungeonListener.getBoss}: per-floor "past the room grid" coordinates, latched for the run. */
     private static void updateBoss(Minecraft client) {
+        // Nothing latches in the run's first 2 s: the world-change placeholder position settles, and LiveMap drops the
+        // LAST run's boss latch on its own tick, which runs after this one. Going straight from one boss into the next run
+        // (a held run dropped) read that stale latch here, so the whole new run counted as in the boss and Color Portal
+        // never tinted the Watcher's portal (portaltint3-1130).
+        if (runTicks < 40) {
+            return;
+        }
         if (LiveMapFeature.isInBoss()) {
             setInBoss("livemap");
             return;
-        }
-        if (runTicks < 40) {
-            return; // world-change placeholder position settles first
         }
         Vec3 pos = client.player.position();
         if (pos.x == 0.0 && pos.y == 100.0 && pos.z == 0.0) return;
@@ -450,6 +457,7 @@ public final class ScoreCalculatorFeature {
                     LOGGER.info("[ScoreCalc] Blood room counted as cleared ({}% -> {}%)", clearedPercent, value);
                 }
                 clearedPercent = value;
+                sidebarScore = parseInt(cleared.group(2), 0);
                 continue;
             }
             if (plain.contains("Time Elapsed")) {
@@ -618,6 +626,13 @@ public final class ScoreCalculatorFeature {
                 completedRooms, clearedPercent, deaths, puzzleCount, puzzlesCompleted, puzzlesFailed, seconds,
                 bloodDone, inBoss, mimicKilled, princeKilled, batKillers.size(), isPaul(cfg), cfg.isAssumeSpiritPet());
         ScoreCalculator.Result result = ScoreCalculator.calculate(inputs);
+        if (inBoss && clearedPercent >= 100 && sidebarScore > 0 && sidebarScore != result.total()) {
+            // In the boss Hypixel shows its exact live score in the sidebar (304, then 301 = the end screen's 301, 11-30);
+            // the estimate misses bonus kills nobody here saw, so the total is Hypixel's and the bonus takes up the gap.
+            result = new ScoreCalculator.Result(sidebarScore, result.skill(), result.explore(), result.roomScore(),
+                    result.secretScore(), result.speed(), result.bonus() + sidebarScore - result.total(), result.totalRooms(),
+                    result.totalSecrets(), result.secretsNeeded(), result.secretsRemaining(), ScoreCalculator.rank(sidebarScore));
+        }
         lastInputs = inputs;
         lastResult = result;
         if (!tabDataSeen) {
