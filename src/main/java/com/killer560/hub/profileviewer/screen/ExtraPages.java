@@ -249,10 +249,7 @@ final class ExtraPages {
     }
 
     private void scrollbar(GuiGraphicsExtractor g, int x, int y, int h, int totalRows, int visibleRows) {
-        if (totalRows <= visibleRows) return;
-        int thumbH = Math.max(8, h * visibleRows / totalRows);
-        int thumbY = y + (h - thumbH) * s.pageScroll / Math.max(1, totalRows - visibleRows);
-        com.killer560.hub.gui.ScreenChrome.scrollbar(g, x - 1, y, 4, h, thumbY, thumbH, false);
+        s.scrollbar.draw(g, ProfileViewerScreen.BAR_PAGE, x + 3, y, h, s.pageScroll, totalRows, visibleRows);
     }
 
     private void progressBar(GuiGraphicsExtractor g, int x, int y, int w, double progress, boolean maxed) {

@@ -695,6 +695,10 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (com.killer560.hub.compat.McInput.button(event) == 0 && scrollbar.press(event.x(), event.y())) {
+            applyScrollbar();
+            return true;
+        }
         if (page == PAGE_BASIC && subView == 0 && neuPage() && com.killer560.hub.compat.McInput.button(event) <= 1) {
             neuPanorama.pressed((int) event.x(), (int) event.y()); // the drag, before the player model takes the click
         }
@@ -865,6 +869,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         syncTheme(); // first: the palette sets the shadow, which the SkyBlockPv styles then turn off
+        scrollbar.frame(mouseX, mouseY);
         boolean shadow = MenuStyle.TEXT_SHADOW;
         if (pvStyle != ProfileViewerConfig.Style.DEFAULT && pvStyle != ProfileViewerConfig.Style.NEU) {
             MenuStyle.TEXT_SHADOW = false;
@@ -2327,8 +2332,30 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     /** Testkit: the NEU Basic panorama's set, whether it is up, frames drawn. */
     String panoramaForTest() { return neuPanorama.stateForTest(); }
 
+    /** The one themed 8 px scrollbar every list page registers while it draws (drag, track click, hover). */
+    final com.killer560.hub.gui.DragScrollbar scrollbar = new com.killer560.hub.gui.DragScrollbar();
+    static final int BAR_INV = 0, BAR_PETS = 1, BAR_PAGE = 2;
+
+    private void applyScrollbar() {
+        switch (scrollbar.id()) {
+            case BAR_INV -> invScroll = scrollbar.value();
+            case BAR_PETS -> petScroll = scrollbar.value();
+            default -> pageScroll = scrollbar.value();
+        }
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (scrollbar.drag(event.y())) {
+            applyScrollbar();
+            return true;
+        }
+        return super.mouseDragged(event, dragX, dragY);
+    }
+
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (scrollbar.release()) return true;
         neuPanorama.released((int) event.x());
         return super.mouseReleased(event);
     }
@@ -3209,10 +3236,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         }
 
         if (maxScrollRow > 0) {
-            int trackX = rx + rw - 4;
-            int thumbH = Math.max(8, visibleH * (panelRows - maxScrollRow) / panelRows);
-            int thumbY = top + (visibleH - thumbH) * invScroll / Math.max(1, maxScrollRow);
-            ScreenChrome.scrollbar(g, trackX - 1, top, 4, visibleH, thumbY, thumbH, false);
+            scrollbar.draw(g, BAR_INV, rx + rw, top, visibleH, invScroll, panelRows, panelRows - maxScrollRow);
         }
     }
 
@@ -3374,11 +3398,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             hotspots.add(new Hotspot(x, y, cell, cell, () -> pinnedPet = pinnedPet == pet ? null : pet));
         }
         if (totalRows > visibleRows) {
-            int trackX = gx + gw - 4;
-            int trackH = visibleRows * cell;
-            int thumbH = Math.max(8, trackH * visibleRows / totalRows);
-            int thumbY = startY + (trackH - thumbH) * petScroll / Math.max(1, totalRows - visibleRows);
-            ScreenChrome.scrollbar(g, trackX - 1, startY, 4, trackH, thumbY, thumbH, false);
+            scrollbar.draw(g, BAR_PETS, gx + gw, startY, visibleRows * cell, petScroll, totalRows, visibleRows);
         }
 
         int ix = contentX + contentW - infoW;

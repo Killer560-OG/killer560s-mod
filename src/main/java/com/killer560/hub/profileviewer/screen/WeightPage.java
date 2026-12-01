@@ -184,13 +184,7 @@ final class WeightPage {
             }
         }
         if (rows.size() > visible) {
-            int trackX = x + w - 4;
-            int trackH = visible * ROW_H;
-
-            int thumbH = Math.max(8, trackH * visible / rows.size());
-            int maxScroll = Math.max(1, rows.size() - visible);
-            int thumbY = listTop + (trackH - thumbH) * Math.min(start, maxScroll) / maxScroll;
-            com.killer560.hub.gui.ScreenChrome.scrollbar(g, trackX - 1, listTop, 4, trackH, thumbY, thumbH, false);
+            s.scrollbar.draw(g, ProfileViewerScreen.BAR_PAGE, x + w, listTop, visible * ROW_H, start, rows.size(), visible);
         }
     }
 

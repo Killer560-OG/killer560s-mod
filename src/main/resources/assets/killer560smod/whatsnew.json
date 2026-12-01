@@ -12,7 +12,8 @@
      "Blood Mobs highlight: a blood mob that walks out of the Blood Room or out of range, such as a Livid, stays highlighted, and a mob of another room is no longer taken as a blood mob.",
      "Score Calculator: in the boss the map and HUD score now follow Hypixel's own live score from the sidebar, so bonus kills you did not see no longer leave it low, and a run joined straight from the last run's boss is no longer counted as already in the boss.",
      "Rejoining a dungeon run after a disconnect now keeps the run when Hypixel's sidebar has lost its server line, so the timer, score, map, waypoints and run summary carry on instead of resetting.",
-     "Auto Restart Failed Puzzles now resets a failed puzzle with the draft whether or not that puzzle's auto is on (auto off: the reset is all); every stand-down logs why."
+     "Auto Restart Failed Puzzles now resets a failed puzzle with the draft whether or not that puzzle's auto is on (auto off: the reset is all); every stand-down logs why.",
+     "Profile Viewer: every scrollbar (pets, inventories, sacks, weight and the other list pages) is now the same wider bar as the Best Friends list: it lights up when you hover it and you can drag it or click the track."
     ]
    }
   ]
