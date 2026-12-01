@@ -150,6 +150,11 @@ public final class P3SectionTracker {
             LOGGER.info("[LeverAura] P3 sections: Goldor's opening line - new run");
             resetRun();
             sawGoldorStart = true;
+            // The mod's boss sim can start a fight at any section with the player standing in it (as Floor7Tracker does).
+            Floor7Tracker.Stage at = DungeonState.isSimBoss() ? Floor7Tracker.getStageAt() : Floor7Tracker.Stage.UNKNOWN;
+            if (at.number >= 2 && at.number <= 4) {
+                setSection(at.number);
+            }
             return;
         }
         if (CORE_OPENING.equals(plain)) {
