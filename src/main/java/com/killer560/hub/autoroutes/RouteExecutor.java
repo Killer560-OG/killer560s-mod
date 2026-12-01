@@ -5704,6 +5704,14 @@ public final class RouteExecutor {
     private static boolean tickCryptSeek(Minecraft client, LocalPlayer player, RouteNode node) {
         releaseUse(client);
         net.minecraft.world.entity.LivingEntity target = cryptTarget >= 0 ? cryptMobOwed(client, player, cryptTarget) : null;
+        if (target == null && cryptTarget >= 0 && !cryptBats.isEmpty() && !cryptMobGone(client, cryptTarget)) {
+            // A sceptre bat steers toward where he looks, so turning to the next mob sends the last one's bats after it
+            // (96-ar-1015-cryptaim "2 mobs": the first mob lived, its bats went off toward the second): the look stays
+            // until they land.
+            logHold("cryptbats:" + traceIndex(node), "node {} CRYPT: keeping the look on mob {} until its {} bat(s) land",
+                    nodeTag(node), cryptTarget, cryptBats.size());
+            return true;
+        }
         if (target == null) {
             double best = Double.MAX_VALUE;
             for (int id : cryptShots.keySet()) {
