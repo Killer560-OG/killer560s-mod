@@ -45,8 +45,11 @@ import java.util.Set;
  *       of a mob room, a puzzle whose Auto Puzzles auto is on, a room the map has not identified yet.</li>
  *   <li><b>Party</b>: routes first; puzzles, clears and unexplored rooms only when no route is left, and never one a
  *       teammate is standing in.</li>
- *   <li>Nothing reachable left: a wither door with something behind it (Auto Secret's door rule), then - Solo only -
- *       the blood door, the last thing it does: it starts the Watcher, so the run is handed back at blood camp.</li>
+ *   <li>Solo, the blood door goes at whatever moment saves the most time (autopilot-pauses-1130, killer560 11-30: "it
+ *       does not have to open blood room last it can do it at any point during the clear whatever is most optimal"):
+ *       the Watcher's mobs take ~56 s, so with the key held it opens the door once that overlap is worth the detour
+ *       ({@code bloodNow}). Nothing reachable left: a wither door with something behind it (Auto Secret's door rule),
+ *       then - Solo only - the blood door if it is still shut.</li>
  * </ol>
  */
 final class Autopilot {
@@ -365,6 +368,13 @@ final class Autopilot {
             LOGGER.info("[Autopilot] {} {}: {}", qc.pick().kind(), qc.pick().room(), qc.why());
             c = qc;
         }
+        Order bloodNow = party || cfg.isBloodFirst() || c == null ? null : bloodNow(layout, rooms, c, blood, bloodLocked,
+                secreted);
+        if (bloodNow != null) {
+            LOGGER.info("{} | pick DOOR cell {} (blood) - {}", head, blood, bloodNow.why());
+            setHud("Opening the blood door", bloodNow.why());
+            return bloodNow;
+        }
         // Clear First with no mob room left on this side, or Party with no secret left on it: a wither door with that work
         // behind it goes before the other phase (acplan2-1121: it secreted, or cleared, while clears or routes waited
         // behind a door).
@@ -394,6 +404,69 @@ final class Autopilot {
         }
         LOGGER.info("{} | nothing left it can reach ({} candidate(s), none worth score)", head, cands.size());
         return finish(!party || !AutopilotScore.reached300(s), "nothing left it can reach");
+    }
+
+    /** The Watcher's mobs: seconds from the blood door opening to "That will be enough for now" (his 34 F7 runs of
+     *  11-26..30: 48-66, median 56). */
+    static final double WATCHER_SECONDS = 56;
+
+    /**
+     * Solo, the blood door at its best moment rather than last ({@link AutopilotPlanner#bloodOpenAt}): with the blood key
+     * held and the door reachable, the door goes now when no later place on the tour saves more. A room step of detour is
+     * priced as a trip's room step ({@link #travelSeconds}); the stop at the door is the same wherever it goes. Null to
+     * carry on with the pick.
+     */
+    private static Order bloodNow(DungeonLayout layout, List<RoomStatus.Room> rooms, AutopilotPlanner.Choice c, int blood,
+                                  boolean bloodLocked, Set<String> secreted) {
+        int here = layout.currentRoom();
+        if (bloodOpened || blood < 0 || !bloodLocked || here < 0 || DungeonKeys.bloodKey() == 0
+                || secreted.contains(AutoSecretFeature.doorName(blood))
+                || DungeonMapPathfinder.getDistToDoor(layout, here, blood, false) == Integer.MAX_VALUE) {
+            return null;
+        }
+        List<AutopilotPlanner.Candidate> tour = c.tour().isEmpty() ? List.of(c.pick()) : c.tour();
+        Map<String, Integer> roomOf = new java.util.HashMap<>();
+        for (RoomStatus.Room r : rooms) {
+            roomOf.put(keyOf(r), r.room());
+        }
+        int n = tour.size();
+        double[] steps = new double[n];
+        int[] at = new int[n + 1];
+        at[0] = here;
+        for (int i = 0; i < n; i++) {
+            steps[i] = tour.get(i).seconds();
+            at[i + 1] = roomOf.getOrDefault(tour.get(i).room(), at[i]);
+        }
+        double step = (4 + 2 * 32 * 1.25 / Math.max(1.0, ClearExecutor.hopRange())) / 20.0;
+        double[] detour = new double[n + 1];
+        for (int i = 0; i <= n; i++) {
+            int toDoor = DungeonMapPathfinder.getDistToDoor(layout, at[i], blood, false);
+            int back = i == n ? 0 : DungeonMapPathfinder.getDistToDoor(layout, at[i + 1], blood, false);
+            int direct = i == n ? 0 : roomSteps(layout, at[i], at[i + 1]);
+            detour[i] = toDoor == Integer.MAX_VALUE || back == Integer.MAX_VALUE || direct == Integer.MAX_VALUE ? Double.NaN
+                    : step * (toDoor + back - direct);
+        }
+        int best = AutopilotPlanner.bloodOpenAt(steps, detour, WATCHER_SECONDS);
+        if (best != 0) {
+            return null;
+        }
+        double left = 0;
+        for (double s : steps) {
+            left += s;
+        }
+        String why = String.format(Locale.US, "blood any time: the Watcher's ~%.0f s run beside the ~%.0f s of clear left"
+                + " (%+.1f s of trip against opening it last)", WATCHER_SECONDS, left,
+                detour[0] - (Double.isNaN(detour[n]) ? 0 : detour[n]));
+        return new Order(Type.DOOR, null, blood, true, false, false, why, null);
+    }
+
+    /** Room steps between two rooms over open doors, 0 for the same room, {@code Integer.MAX_VALUE} for none. */
+    private static int roomSteps(DungeonLayout layout, int a, int b) {
+        if (a == b) {
+            return 0;
+        }
+        List<DungeonMapPathfinder.RoomStep> p = DungeonMapPathfinder.findPath(layout, a, b, false);
+        return p == null ? Integer.MAX_VALUE : p.size();
     }
 
     private static Order finish(boolean tryWither, String why) {

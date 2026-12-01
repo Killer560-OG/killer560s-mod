@@ -29,7 +29,8 @@
      "Best Friends (/bestfriends): the scrollbar on the right is now wider, lights up when you hover it, and scrolls with the mouse wheel and by dragging or clicking it.",
      "Enchant Colors: Strong, Hardened, Vampiric and Vivacious Vitality at level 10 now show as maxed (Perfect color) again, for both the new Vitality names and old Mana lore.",
      "Fast Leap (cheat build): new commands /hee2 /aee2 /mee2 /bee2 /tee2 and /hee3 /aee3 /mee3 /bee3 /tee3 point the EE2 or EE3 leap at that class (the letter), on every Set Class page or on the Universal page, whichever Targets is on.",
-     "Dungeons Autopilot: when the room behind a wither door was insta cleared as the door opened and no Wither Key is left to get, it says so once and carries on or stops instead of waiting at the next wither door; the sim no longer keeps a Wither Key counted from the run before."
+     "Dungeons Autopilot: when the room behind a wither door was insta cleared as the door opened and no Wither Key is left to get, it says so once and carries on or stops instead of waiting at the next wither door; the sim no longer keeps a Wither Key counted from the run before.",
+     "Dungeons Autopilot (Solo) now opens the blood door at whatever point in the clear saves the most time, not always last, so the Watcher's mobs come out while the rest of the floor is cleared; it also never cuts a secret route short (300 score reached, or no more secrets needed) while you are in the air or on a block no etherwarp can leave, and lets the route carry you to a spot you can get out of first."
     ]
    }
   ]

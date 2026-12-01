@@ -912,6 +912,35 @@ public final class AutopilotPlanner {
         return out;
     }
 
+    /**
+     * Blood any time (autopilot-pauses-1130, killer560 11-30: "it does not have to open blood room last it can do it at any
+     * point during the clear whatever is most optimal"). The Watcher sends mobs for about {@code watcher} seconds after the
+     * blood door opens, and blood camp waits for the last of them: opened at the end, all of it is waited out; opened
+     * before tour step i, it runs beside the min(watcher, seconds of tour left) after it and costs that place's trip.
+     * @param steps  seconds of each tour step, in order
+     * @param detour seconds the door's visit costs before step i (0 = now .. steps.length = after the last step, the old
+     *               place), NaN where it cannot go
+     * @return the place that saves the most time over the end, or -1 when none saves any
+     */
+    public static int bloodOpenAt(double[] steps, double[] detour, double watcher) {
+        double left = 0;
+        for (double s : steps) {
+            left += s;
+        }
+        double atEnd = detour[steps.length];
+        int best = -1;
+        double bestGain = 0;
+        for (int i = 0; i < steps.length; i++) {
+            double gain = Math.min(watcher, left) - (detour[i] - (Double.isNaN(atEnd) ? 0 : atEnd));
+            if (!Double.isNaN(detour[i]) && gain > bestGain + 1e-9) {
+                bestGain = gain;
+                best = i;
+            }
+            left -= steps[i];
+        }
+        return best;
+    }
+
     /** Blood First: the uncleared room furthest back on the rush path (a teammate's room left to them), or null. */
     public static Choice chooseBloodFirst(List<Candidate> all) {
         List<Candidate> rush = new ArrayList<>();

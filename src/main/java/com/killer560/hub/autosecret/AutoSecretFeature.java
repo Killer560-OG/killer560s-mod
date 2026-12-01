@@ -549,6 +549,9 @@ public final class AutoSecretFeature {
         if (r == null || r.total() < 300) {
             return;
         }
+        if (!routeMayStopHere("300 score reached")) {
+            return;
+        }
         LOGGER.info("[AutoSecret] 300 score reached ({}) during {} {} in {} - stopping it for the finish", r.total(),
                 phase, phase == Phase.TRAVEL ? trip : "", target);
         if (RouteExecutor.isRunning()) {
@@ -579,6 +582,17 @@ public final class AutoSecretFeature {
         if (!pilot || phase != Phase.ROUTE || !RouteExecutor.isRunning()
                 || AutoSecretConfig.getInstance().getRunMode() == AutoSecretConfig.RunMode.PARTY
                 || !Autopilot.currentIsSecretRoute()) {
+            needStopHeld = false;
+            return;
+        }
+        if (needStopHeld) {
+            if (routeMayStopHere("the S+ needs no more secrets")) {
+                needStopHeld = false;
+                LOGGER.info("[AutoSecret] out of the pocket - stopping the route in {} for the secrets found", target);
+                RouteExecutor.stop("Auto Secret: secrets for 300 found");
+                Autopilot.notePaused();
+                setPhase(Phase.DECIDE);
+            }
             return;
         }
         com.killer560.hub.scorecalc.ScoreCalculator.Inputs in = com.killer560.hub.scorecalc.ScoreCalculatorFeature.currentInputs();
@@ -591,11 +605,71 @@ public final class AutoSecretFeature {
         if (!AutopilotScore.routeDoneAtNeed(s, false, RouteExecutor.cryptNodesLeft())) {
             return;
         }
+        if (!routeMayStopHere("the S+ needs no more secrets")) {
+            needStopHeld = true;
+            return;
+        }
         LOGGER.info("[AutoSecret] the S+ needs no more secrets ({} found, score {}) - stopping the route in {}",
                 s.secretsFound(), s.currentTotal(), target);
         RouteExecutor.stop("Auto Secret: secrets for 300 found");
         Autopilot.notePaused();
         setPhase(Phase.DECIDE);
+    }
+
+    /** A {@link #stopAtSecretNeed} stop that waits for the route to carry him out of a pocket. */
+    private static boolean needStopHeld;
+    /** The stand block of the last way-out check and its answer: one ray fan a block, asked only while a stop waits. */
+    private static BlockPos escapeBlock;
+    private static boolean escapeOk;
+    private static boolean escapeHeld;
+    private static int pocketHolds;
+
+    /**
+     * Never cut a route where he cannot get out (autopilot-pauses-1130, killer560 11-30: "make sure it can never stop a
+     * secret route in a spot that it cannot get out of"): a route stops early (300, or the S+ needs no more secrets) only
+     * with him on the ground on a block an etherwarp leaves ({@link com.killer560.hub.livemap.autoclear.TeleportUtils#hasWayOut}); in the air or in a pocket
+     * the route runs on to its next spot and the stop is asked again there. Auto Clear and trips plan their own landings
+     * the same way, so only route phases are held.
+     */
+    private static boolean routeMayStopHere(String why) {
+        if (phase != Phase.ROUTE && phase != Phase.AWAIT_ROUTE || !RouteExecutor.isRunning()) {
+            escapeHeld = false;
+            return true;
+        }
+        boolean ok = standEscapable(Minecraft.getInstance());
+        if (!ok && !escapeHeld) {
+            pocketHolds++;
+            LOGGER.info("[AutoSecret] {} in {} - not stopping the route here (in the air or no way out of {}), it runs on"
+                    + " to a spot he can leave", why, target, escapeBlock);
+        }
+        escapeHeld = !ok;
+        return ok;
+    }
+
+    /** On the ground on a block some etherwarp leaves; true with no player. */
+    private static boolean standEscapable(Minecraft client) {
+        if (client.player == null) {
+            return true;
+        }
+        if (!client.player.onGround()) {
+            return false;
+        }
+        BlockPos stand = BlockPos.containing(client.player.getX(), client.player.getY() - 0.2, client.player.getZ());
+        if (!stand.equals(escapeBlock)) {
+            escapeBlock = stand.immutable();
+            escapeOk = com.killer560.hub.livemap.autoclear.TeleportUtils.hasWayOut(stand);
+        }
+        return escapeOk;
+    }
+
+    /** Testkit: whether a route could be cut where he stands now, and how many route stops were held for a pocket. */
+    public static boolean routeStopEscapableHere() {
+        escapeBlock = null;
+        return standEscapable(Minecraft.getInstance());
+    }
+
+    public static int pocketHolds() {
+        return pocketHolds;
     }
 
     /** Trips to a room's own work, which 300 makes pointless (never the blood door, a key or the Quiz). */
@@ -3248,10 +3322,10 @@ public final class AutoSecretFeature {
         }
         int blood = layout.bloodDoor();
         if (o.openBlood() && blood >= 0 && layout.isLocked(blood) && !secreted.contains(doorName(blood))) {
-            LOGGER.info("[AutoSecret] autopilot: {} - the blood door is the last thing (it starts the Watcher)", o.why());
+            LOGGER.info("[AutoSecret] autopilot: {} - the blood door is still shut at the end", o.why());
             note(ModChat.text(o.why() + " - "), ModChat.value("opening the blood door"),
-                    ModChat.dim(" (the last step: it starts the Watcher)"));
-            goToDoor(layout, blood, true, o.why() + ": the blood door last");
+                    ModChat.dim(" (still shut at the end)"));
+            goToDoor(layout, blood, true, o.why() + ": the blood door at the end");
             return;
         }
         String why = o.why() + (Autopilot.bloodOpened() ? " - blood door open, over to you for the blood camp"
