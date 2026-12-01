@@ -14,7 +14,8 @@
      "Rejoining a dungeon run after a disconnect now keeps the run when Hypixel's sidebar has lost its server line, so the timer, score, map, waypoints and run summary carry on instead of resetting.",
      "Auto Restart Failed Puzzles now resets a failed puzzle with the draft whether or not that puzzle's auto is on (auto off: the reset is all); every stand-down logs why.",
      "Profile Viewer: every scrollbar (pets, inventories, sacks, weight and the other list pages) is now the same wider bar as the Best Friends list: it lights up when you hover it and you can drag it or click the track.",
-     "Auto Routes: deleting one path node no longer re-pairs and re-plans the other paths; the surviving half is marked missing a path and the next new path node takes the missing half's place."
+     "Auto Routes: deleting one path node no longer re-pairs and re-plans the other paths; the surviving half is marked missing a path and the next new path node takes the missing half's place.",
+     "Hide Players: the phase rows now read P1 to P5 with their boss names, and with P3 on four rows S1 to S4 choose which P3 sections hide players."
     ]
    }
   ]

@@ -112,6 +112,8 @@ public final class ObjectHiderConfig {
     private boolean hidePlayersPhases = false;
     /** Chosen boss phases P1..P5 (index 0..4) for {@link #hidePlayersPhases}. */
     private final boolean[] hidePlayersPhase = new boolean[5];
+    /** Chosen P3 sections S1..S4 (index 0..3), used while P3 is chosen; default on so P3 alone hides in all four. */
+    private final boolean[] hidePlayersSection = {true, true, true, true};
 
     private ObjectHiderConfig() {
     }
@@ -187,7 +189,11 @@ public final class ObjectHiderConfig {
             .add("hidePlayersP2", false, c -> c.hidePlayersPhase[1], (c, v) -> c.hidePlayersPhase[1] = v)
             .add("hidePlayersP3", false, c -> c.hidePlayersPhase[2], (c, v) -> c.hidePlayersPhase[2] = v)
             .add("hidePlayersP4", false, c -> c.hidePlayersPhase[3], (c, v) -> c.hidePlayersPhase[3] = v)
-            .add("hidePlayersP5", false, c -> c.hidePlayersPhase[4], (c, v) -> c.hidePlayersPhase[4] = v);
+            .add("hidePlayersP5", false, c -> c.hidePlayersPhase[4], (c, v) -> c.hidePlayersPhase[4] = v)
+            .add("hidePlayersS1", true, c -> c.hidePlayersSection[0], (c, v) -> c.hidePlayersSection[0] = v)
+            .add("hidePlayersS2", true, c -> c.hidePlayersSection[1], (c, v) -> c.hidePlayersSection[1] = v)
+            .add("hidePlayersS3", true, c -> c.hidePlayersSection[2], (c, v) -> c.hidePlayersSection[2] = v)
+            .add("hidePlayersS4", true, c -> c.hidePlayersSection[3], (c, v) -> c.hidePlayersSection[3] = v);
 
     public static void load() {
         ObjectHiderConfig cfg = new ObjectHiderConfig();
@@ -520,4 +526,9 @@ public final class ObjectHiderConfig {
     public boolean isHidePlayersPhase(int phase) { return hidePlayersPhase[phase - 1]; }
 
     public void setHidePlayersPhase(int phase, boolean v) { hidePlayersPhase[phase - 1] = v; }
+
+    /** @param section 1..4, the P3 section (S1..S4) */
+    public boolean isHidePlayersSection(int section) { return hidePlayersSection[section - 1]; }
+
+    public void setHidePlayersSection(int section, boolean v) { hidePlayersSection[section - 1] = v; }
 }

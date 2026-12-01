@@ -519,6 +519,10 @@ public final class ObjectHiderFeature {
             phaseTick = now;
             int p = Floor7Tracker.getPhase().ordinal(); // UNKNOWN 0, P1..P5 1..5
             phaseHides = p > 0 && cfg.isHidePlayersPhase(p);
+            if (phaseHides && p == 3) { // P3: only in the chosen sections S1..S4 (the core, S5, follows P3 itself)
+                int s = com.killer560.hub.ap3.Ap3Feature.currentSectionNumber();
+                phaseHides = s < 1 || s > 4 || cfg.isHidePlayersSection(s);
+            }
         }
         return phaseHides;
     }

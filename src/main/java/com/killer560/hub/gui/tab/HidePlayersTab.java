@@ -68,13 +68,22 @@ public class HidePlayersTab extends BaseTab {
                 for (int phase = 1; phase <= 5; phase++) {
                     int p = phase;
                     ObjectHiderTab.toggle(widgets, contentX + 24, contentWidth - 24, y, cfg, requestRebuild,
-                            "Phase " + p, () -> cfg.isHidePlayersPhase(p), v -> cfg.setHidePlayersPhase(p, v));
+                            PHASE_LABELS[p - 1], () -> cfg.isHidePlayersPhase(p), v -> cfg.setHidePlayersPhase(p, v));
+                    if (p == 3 && (cfg.isHidePlayersPhase(3) || isSearchScan())) {
+                        for (int section = 1; section <= 4; section++) {
+                            int s = section;
+                            ObjectHiderTab.toggle(widgets, contentX + 36, contentWidth - 36, y, cfg, requestRebuild,
+                                    "S" + s, () -> cfg.isHidePlayersSection(s), v -> cfg.setHidePlayersSection(s, v));
+                        }
+                    }
                 }
             }
         }
 
         return widgets;
     }
+
+    private static final String[] PHASE_LABELS = {"P1 (Maxor)", "P2 (Storm)", "P3 (Goldor)", "P4 (Necron)", "P5 (Wither King)"};
 
     private static Component distanceText(ObjectHiderConfig cfg) {
         int distance = cfg.getHidePlayersDistance();
