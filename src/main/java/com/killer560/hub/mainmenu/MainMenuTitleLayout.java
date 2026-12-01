@@ -31,7 +31,7 @@ import com.killer560.hub.compat.McCompat;
  *   Dungeon Sim
  *   [other mods' full-width column buttons, dev "Create Test World"]
  *   ------------
- *   Mod Settings, Mods, What's New
+ *   Mods, Mod Settings, What's New
  *   Swap Accounts
  *   ------------
  *   Options... | Quit Game
@@ -181,7 +181,7 @@ public final class MainMenuTitleLayout {
         }
     }
 
-    /** "Mods": the built-in mod list ({@code modlist.ModsScreen}), under Mod Settings while its switch is ON. */
+    /** "Mods": the built-in mod list ({@code modlist.ModsScreen}), above Mod Settings while its switch is ON. */
     public static final class ModsButton extends Button.Plain {
         private ModsButton(int x, int y, int width, int height, Component message, OnPress onPress) {
             super(x, y, width, height, message, onPress, DEFAULT_NARRATION);
@@ -368,10 +368,9 @@ public final class MainMenuTitleLayout {
                 }
             }
             modSettings.visible = true;
-            column.add(modSettings);
 
             // The built-in mod list (killer560, 2026-11-04: "add another button for mods that opens a browser to see all
-            // of their mods"), right under Mod Settings; its own switch in the Mods Screen card.
+            // of their mods"), the top of the Mod Settings section; its own switch in the Mods Screen card.
             AbstractWidget modsList = null;
             for (AbstractWidget w : widgets) {
                 if (w instanceof ModsButton) {
@@ -392,6 +391,8 @@ public final class MainMenuTitleLayout {
             } else if (modsList != null) {
                 removeWidget(screen, widgets, modsList);
             }
+            // Mods takes the top slot and Mod Settings sits under it (killer560, 2026-12-01: flip them); no Mods, no gap.
+            column.add(modSettings);
 
             AbstractWidget whatsNew = null;
             for (AbstractWidget w : widgets) {
@@ -415,7 +416,7 @@ public final class MainMenuTitleLayout {
             int rows = column.size();
             // Three sections (killer560, 2026-11-13): play rows up to Dungeon Sim, then Mod Settings to Swap Accounts,
             // then Options | Quit, each break the same divider gap and rule.
-            int split = column.indexOf(modSettings);
+            int split = Math.max(0, column.indexOf(modSettings) - (column.contains(modsList) ? 1 : 0));
             int breaks = split > 0 ? 1 : 0;
             int base = screen.height / 4 + 48;
             int start = Math.max(LOGO_BOTTOM, base - (ROW_STEP / 2) * Math.max(0, rows - VANILLA_ROWS));
@@ -443,7 +444,7 @@ public final class MainMenuTitleLayout {
                 w.setWidth(COLUMN_WIDTH);
             }
             int rowY = column.get(rows - 1).getY() + gap;
-            sectionRuleY = breaks > 0 ? (column.get(split - 1).getY() + ROW_HEIGHT + modSettings.getY()) / 2 : 0;
+            sectionRuleY = breaks > 0 ? (column.get(split - 1).getY() + ROW_HEIGHT + column.get(split).getY()) / 2 : 0;
 
             // Other mods' widgets that sat on the old Options row move with it.
             int dy = rowY - oldRowY;
@@ -516,8 +517,8 @@ public final class MainMenuTitleLayout {
 
     /** Themed menu OFF (killer560, 2026-11-16: "move the swap account buttons and the dungeon sim button and other stuff
      *  that is needed onto the normal lines and make it fit the default minecraft theme"): plain vanilla Buttons in the
-     *  vanilla column, under whatever vanilla (and other mods) put above Options. Rows: Dungeon Sim | Mod Settings,
-     *  What's New | Mods (What's New alone when Mod Menu owns Mods), Swap Accounts with the account name. The lower
+     *  vanilla column, under whatever vanilla (and other mods) put above Options. Rows: Dungeon Sim | Mods,
+     *  What's New | Mod Settings (Dungeon Sim | Mod Settings and What's New alone when Mod Menu owns Mods), Swap Accounts with the account name. The lower
      *  vanilla rows move down by the rows added; a short window first lifts the column, then tightens the row step. */
     private static void applyVanilla(Screen screen) {
         try {
@@ -561,7 +562,7 @@ public final class MainMenuTitleLayout {
             if (swap.getMessage().getString().equals("Swap Accounts")) {
                 swap.setTooltip(Tooltip.create(Component.literal("Playing as " + playerName())));
             }
-            Button[][] rows = {{sim, settings}, {news, mods}, {swap}};
+            Button[][] rows = mods == null ? new Button[][] {{sim, settings}, {news}, {swap}} : new Button[][] {{sim, mods}, {news, settings}, {swap}};
             int n = rows.length;
             int step = ROW_STEP;
             int limit = screen.height - 14;
@@ -603,8 +604,8 @@ public final class MainMenuTitleLayout {
         }
     }
 
-    /** A window too short for extra rows under the column: Dungeon Sim and Mod Settings go right of Singleplayer and
-     *  Multiplayer, What's New, Mods and Swap Accounts (name in its tooltip) left of the first three rows. False when the
+    /** A window too short for extra rows under the column: Dungeon Sim and Mods (Mod Settings when Mods is hidden) go right of Singleplayer and
+     *  Multiplayer, What's New, Mod Settings and Swap Accounts (name in its tooltip) left of the first three rows. False when the
      *  column has fewer than three rows or the sides are too narrow. */
     private static boolean sideRows(Screen screen, List<AbstractWidget> widgets, AbstractWidget options,
             List<AbstractWidget> above, int left, Button sim, Button settings, Button news, Button mods, Button swap) {
@@ -618,8 +619,8 @@ public final class MainMenuTitleLayout {
         if (col.size() < 3 || xl < 2 || xr + HALF_WIDTH > screen.width - 2) return false;
         swap.setMessage(Component.literal("Swap Accounts"));
         swap.setTooltip(Tooltip.create(Component.literal("Playing as " + playerName())));
-        Button[] right = {sim, settings};
-        Button[] lefts = {news, mods, swap};
+        Button[] right = {sim, mods != null ? mods : settings};
+        Button[] lefts = {news, mods != null ? settings : null, swap};
         int at = widgets.indexOf(options);
         for (int i = 0, j = 0; i < lefts.length; i++) {
             if (lefts[i] == null) continue;
