@@ -1,5 +1,6 @@
 package com.killer560.hub.social;
 
+import com.killer560.hub.gui.DragScrollbar;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.ScreenChrome;
@@ -44,8 +45,7 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
     private int panelX, panelY, panelW, panelH;
     private int listX, listY, listW, listH;
     private int scroll = 0;
-    private boolean draggingScroll;
-    private double dragGrabY;
+    private final DragScrollbar bar = new DragScrollbar();
 
     public BestFriendsScreen(Screen parent) {
         super(Component.literal("Best Friends"));
@@ -182,12 +182,8 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (com.killer560.hub.compat.McInput.button(event) == 0 && overTrack(event.x(), event.y())) {
-            int ty = thumbY(), th = thumbHeight();
-            // On the thumb: grab it where it was clicked. On the track: jump the thumb's center there.
-            dragGrabY = event.y() >= ty && event.y() < ty + th ? event.y() - ty : th / 2.0;
-            draggingScroll = true;
-            dragScrollTo(event.y());
+        if (com.killer560.hub.compat.McInput.button(event) == 0 && bar.press(event.x(), event.y())) {
+            scroll = bar.value();
             return true;
         }
         if (selected == null && com.killer560.hub.compat.McInput.button(event) == 0) {
@@ -204,29 +200,10 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
 
     private int trackX() { return listX + listW - SCROLLBAR_W; }
 
-    private int contentH() { return Math.max(1, contentHeight(selected != null ? detailLines(selected) : null)); }
-
-    private int thumbHeight() { return Math.min(listH, Math.max(10, listH * listH / contentH())); }
-
-    private int thumbY() {
-        int max = maxScroll();
-        return max <= 0 ? listY : listY + (listH - thumbHeight()) * scroll / max;
-    }
-
-    private boolean overTrack(double mx, double my) {
-        return maxScroll() > 0 && mx >= trackX() && mx <= listX + listW && my >= listY && my < listY + listH;
-    }
-
-    private void dragScrollTo(double my) {
-        int travel = listH - thumbHeight();
-        if (travel <= 0) return;
-        scroll = (int) Math.round(Math.max(0, Math.min(1, (my - dragGrabY - listY) / travel)) * maxScroll());
-    }
-
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (draggingScroll) {
-            dragScrollTo(event.y());
+        if (bar.drag(event.y())) {
+            scroll = bar.value();
             return true;
         }
         return super.mouseDragged(event, dragX, dragY);
@@ -234,10 +211,7 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (draggingScroll) {
-            draggingScroll = false;
-            return true;
-        }
+        if (bar.release()) return true;
         return super.mouseReleased(event);
     }
 
@@ -290,13 +264,8 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
         } finally {
             graphics.disableScissor();
         }
-        int maxScroll = Math.max(0, contentHeight(lines) - listH);
-        if (maxScroll > 0) {
-            int thumbH = Math.max(10, listH * listH / Math.max(1, contentHeight(lines)));
-            int thumbY = listY + (listH - thumbH) * scroll / maxScroll;
-            boolean hot = draggingScroll || (mouseX >= trackX() && mouseX < listX + listW && mouseY >= thumbY && mouseY < thumbY + thumbH);
-            ScreenChrome.scrollbar(graphics, trackX(), listY, SCROLLBAR_W, listH, thumbY, thumbH, hot);
-        }
+        bar.frame(mouseX, mouseY);
+        bar.draw(graphics, 0, listX + listW, listY, listH, scroll, contentHeight(lines), listH);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 

@@ -9,10 +9,16 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  */
 public final class DragScrollbar {
     public static final int W = 8;
+    private final int w;
     private int mx, my, id = -1, x, y, h, thumbH, max;
     private boolean drag;
     private double grab;
     private int value, cur;
+
+    public DragScrollbar() { this(W); }
+
+    /** A bar of its own width (the Account Switcher's is 6 px). */
+    public DragScrollbar(int width) { w = width; }
 
     /** Start of a frame: forget last frame's bar and remember the mouse. */
     public void frame(int mouseX, int mouseY) {
@@ -25,7 +31,7 @@ public final class DragScrollbar {
     public void draw(GuiGraphicsExtractor g, int barId, int right, int top, int height, int scroll, int total, int visible) {
         if (total <= visible) return;
         id = barId;
-        x = right - W;
+        x = right - w;
         y = top;
         h = height;
         max = total - visible;
@@ -33,7 +39,7 @@ public final class DragScrollbar {
         cur = Math.max(0, Math.min(scroll, max));
         int ty = thumbY(cur);
         boolean hot = drag || (mx >= x && mx < right && my >= ty && my < ty + thumbH);
-        ScreenChrome.scrollbar(g, x, y, W, h, ty, thumbH, hot);
+        ScreenChrome.scrollbar(g, x, y, w, h, ty, thumbH, hot);
     }
 
     private int thumbY(int scroll) { return y + (h - thumbH) * scroll / max; }
@@ -46,7 +52,7 @@ public final class DragScrollbar {
 
     /** A left press; true when it landed on the registered bar (thumb: grab it there, track: center the thumb there). */
     public boolean press(double px, double py) {
-        if (id < 0 || px < x || px > x + W || py < y || py >= y + h) return false;
+        if (id < 0 || px < x || px > x + w || py < y || py >= y + h) return false;
         int ty = thumbY(cur);
         grab = py >= ty && py < ty + thumbH ? py - ty : thumbH / 2.0;
         drag = true;

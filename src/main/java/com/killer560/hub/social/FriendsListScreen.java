@@ -1,6 +1,7 @@
 package com.killer560.hub.social;
 
 import com.killer560.hub.gui.CommitEditBox;
+import com.killer560.hub.gui.DragScrollbar;
 import com.killer560.hub.gui.DropdownWidget;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.MenuThemedScreen;
@@ -68,9 +69,7 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
     private int panelX, panelY, panelW, panelH;
     private int listX, listY, listW, listH;
     private int scroll = 0;
-    /** Dragging the scrollbar thumb; {@link #dragGrabY} is where on the thumb it was grabbed. */
-    private boolean draggingScroll = false;
-    private double dragGrabY = 0;
+    private final DragScrollbar bar = new DragScrollbar();
 
     public FriendsListScreen(Screen parent) {
         super(Component.literal("Friends List"));
@@ -363,28 +362,6 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
     /** Right edge of a row's content: the scrollbar's column is always kept clear. */
     private int rowRight() { return trackX() - 2; }
 
-    private int thumbHeight() {
-        int contentH = Math.max(1, visible.size() * ROW_H);
-        return Math.min(listH, Math.max(THUMB_MIN_H, listH * listH / contentH));
-    }
-
-    private int thumbY() {
-        int max = maxScroll();
-        return max <= 0 ? listY : listY + (listH - thumbHeight()) * scroll / max;
-    }
-
-    private boolean overTrack(double mx, double my) {
-        return maxScroll() > 0 && mx >= trackX() && mx <= listX + listW && my >= listY && my < listY + listH;
-    }
-
-    /** Moves the thumb so its grab point sits at {@code my}. */
-    private void dragScrollTo(double my) {
-        int travel = listH - thumbHeight();
-        if (travel <= 0) return;
-        double frac = (my - dragGrabY - listY) / travel;
-        scroll = (int) Math.round(Math.max(0, Math.min(1, frac)) * maxScroll());
-    }
-
     private boolean overPv(int rowIndex, double mx, double my) {
         int rowY = listY + rowIndex * ROW_H - scroll;
         int bx = rowRight() - 3 - INVITE_W - PV_GAP - PV_W;
@@ -402,13 +379,8 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (DropdownWidget.clickOpen(event)) return true;
-        if (selected == null && com.killer560.hub.compat.McInput.button(event) == 0 && overTrack(event.x(), event.y())) {
-            int ty = thumbY();
-            int th = thumbHeight();
-            // On the thumb: grab it where it was clicked. On the track: jump the thumb's center there.
-            dragGrabY = event.y() >= ty && event.y() < ty + th ? event.y() - ty : th / 2.0;
-            draggingScroll = true;
-            dragScrollTo(event.y());
+        if (selected == null && com.killer560.hub.compat.McInput.button(event) == 0 && bar.press(event.x(), event.y())) {
+            scroll = bar.value();
             return true;
         }
         if (selected == null && com.killer560.hub.compat.McInput.button(event) == 0) {
@@ -433,8 +405,8 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (draggingScroll) {
-            dragScrollTo(event.y());
+        if (bar.drag(event.y())) {
+            scroll = bar.value();
             return true;
         }
         return super.mouseDragged(event, dragX, dragY);
@@ -442,10 +414,7 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (draggingScroll) {
-            draggingScroll = false;
-            return true;
-        }
+        if (bar.release()) return true;
         return super.mouseReleased(event);
     }
 
@@ -494,14 +463,8 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
         } finally {
             graphics.disableScissor();
         }
-        if (selected == null && maxScroll() > 0) {
-            int trackX = trackX();
-            int thumbH = thumbHeight();
-            int thumbY = thumbY();
-            boolean hot = draggingScroll || (mouseX >= trackX && mouseX <= trackX + SCROLLBAR_W
-                    && mouseY >= thumbY && mouseY < thumbY + thumbH);
-            ScreenChrome.scrollbar(graphics, trackX, listY, SCROLLBAR_W, listH, thumbY, thumbH, hot);
-        }
+        bar.frame(mouseX, mouseY);
+        if (selected == null) bar.draw(graphics, 0, listX + listW, listY, listH, scroll, visible.size() * ROW_H, listH);
         String status = statusText();
         if (!status.isEmpty()) {
             ScreenChrome.text(graphics, this.font.plainSubstrByWidth(status, listW), statusX(), statusY(),

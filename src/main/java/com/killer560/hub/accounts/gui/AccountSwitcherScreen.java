@@ -11,6 +11,7 @@ import com.killer560.hub.accounts.core.LauncherAccounts;
 import com.killer560.hub.accounts.core.SharedBanStatusStore;
 import com.killer560.hub.accounts.core.StoredBanStatus;
 import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.gui.DragScrollbar;
 import com.killer560.hub.gui.MenuAnim;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.MenuThemedScreen;
@@ -115,8 +116,7 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
      *  shown value easing toward it. */
     private int scroll;
     private final MenuAnim.Tween scrollAnim = new MenuAnim.Tween(MenuAnim.SCROLL_MS, true);
-    private boolean draggingScroll;
-    private double dragGrabY;
+    private final DragScrollbar bar = new DragScrollbar(SCROLLBAR_W);
     /** When the list first drew (the rows' staggered entrance); {@link Long#MIN_VALUE} until then. */
     private long openNanos = Long.MIN_VALUE;
 
@@ -617,39 +617,12 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
         return this.listH - 8;
     }
 
-    private int thumbH() {
-        int content = Math.max(1, contentHeight());
-        return Math.min(trackH(), Math.max(16, trackH() * this.listH / content));
-    }
-
-    private int thumbY(int shown) {
-        int max = maxScroll();
-        return max <= 0 ? trackY() : trackY() + (trackH() - thumbH()) * Math.max(0, Math.min(max, shown)) / max;
-    }
-
-    private boolean overTrack(double x, double y) {
-        return maxScroll() > 0 && x >= trackX() - 1 && x < trackX() + SCROLLBAR_W + 1 && y >= trackY()
-                && y < trackY() + trackH();
-    }
-
-    private void dragTo(double y) {
-        int travel = trackH() - thumbH();
-        if (travel <= 0) {
-            return;
-        }
-        double t = (y - this.dragGrabY - trackY()) / travel;
-        this.scroll = (int) Math.round(Math.max(0, Math.min(1, t)) * maxScroll());
-        this.scrollAnim.snap(this.scroll);
-    }
-
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         MenuAnim.input();
-        if (com.killer560.hub.compat.McInput.button(event) == 0 && overTrack(event.x(), event.y())) {
-            int ty = thumbY(this.scroll);
-            this.dragGrabY = event.y() >= ty && event.y() < ty + thumbH() ? event.y() - ty : thumbH() / 2.0;
-            this.draggingScroll = true;
-            dragTo(event.y());
+        if (com.killer560.hub.compat.McInput.button(event) == 0 && bar.press(event.x(), event.y())) {
+            this.scroll = bar.value();
+            this.scrollAnim.snap(this.scroll);
             return true;
         }
         if (inList(event.x(), event.y())) {
@@ -675,8 +648,9 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (this.draggingScroll) {
-            dragTo(event.y());
+        if (bar.drag(event.y())) {
+            this.scroll = bar.value();
+            this.scrollAnim.snap(this.scroll);
             layoutRows();
             return true;
         }
@@ -685,10 +659,7 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (this.draggingScroll) {
-            this.draggingScroll = false;
-            return true;
-        }
+        if (bar.release()) return true;
         return super.mouseReleased(event);
     }
 
@@ -873,7 +844,7 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
 
         // the list
         ScreenChrome.well(graphics, listX, listY, listW, listH);
-        boolean mouseInList = inList(mouseX, mouseY) && !this.draggingScroll;
+        boolean mouseInList = inList(mouseX, mouseY) && !bar.dragging();
         int mx = mouseInList ? mouseX : -1;
         int my = mouseInList ? mouseY : -1;
         graphics.enableScissor(listX + 1, listY + 1, listX + listW - 1, listY + listH - 1);
@@ -912,12 +883,8 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
         } finally {
             graphics.disableScissor();
         }
-        if (maxScroll() > 0) {
-            int shown = Math.round(this.scrollAnim.get());
-            int ty = thumbY(shown);
-            boolean hot = this.draggingScroll || overTrack(mouseX, mouseY);
-            ScreenChrome.scrollbar(graphics, trackX(), trackY(), SCROLLBAR_W, trackH(), ty, thumbH(), hot);
-        }
+        bar.frame(mouseX, mouseY);
+        bar.draw(graphics, 0, trackX() + SCROLLBAR_W, trackY(), trackH(), Math.round(this.scrollAnim.get()), contentHeight(), this.listH);
 
         // status line and the footer's rule
         String status = this.statusMessage != null ? this.statusMessage : "";
