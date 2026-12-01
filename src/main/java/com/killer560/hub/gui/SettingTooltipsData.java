@@ -1985,6 +1985,7 @@ final class SettingTooltipsData {
         d.put("party commands/invite", "!invite <name> invites that player; a !invite sent to you in a DM invites whoever sent it.");
         d.put("party commands/kick", "!kick <name> removes that player from the party.");
         d.put("party commands/reinvite", "!reinv kicks the teammate who typed it and invites them back 5 seconds later.");
+        d.put("party commands/leave and rejoin when not leader", "When you type !reinv in party chat and someone else leads: waits 1.5 s for their kick, else leaves once and accepts that leader's next invite within 60 s. Not in a run, and not when the leader runs this mod.");
         d.put("party commands/demote", "!demote applies to the teammate who typed it.");
         d.put("party commands/promote", "!promote applies to the teammate who typed it.");
         d.put("party commands/boop", "!boop <name> sends /boop to that player.");

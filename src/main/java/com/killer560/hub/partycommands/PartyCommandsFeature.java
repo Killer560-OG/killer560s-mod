@@ -77,6 +77,9 @@ public final class PartyCommandsFeature {
     /** lower-case name -> when "X has left the party." was last read (at most a party's worth). */
     private static final Map<String, Long> LEFT = new java.util.concurrent.ConcurrentHashMap<>();
     private static final String REINVITE_KEY = "reinvite:";
+    private static final String SELF_REINV_KEY = "self-reinv";
+    /** Own !reinv as a member: how long to wait for the leader's kick before leaving. */
+    private static final long SELF_REINV_WAIT_MS = 1_500L;
     private static final String QUEUE_KEY = "queue-instance";
 
 
@@ -127,6 +130,9 @@ public final class PartyCommandsFeature {
                 LEFT.values().removeIf(t -> now - t > 30_000L);
                 LEFT.put(left.group(1).toLowerCase(Locale.US), now);
             }
+        }
+        if (isPending(SELF_REINV_KEY) && (plain.startsWith("You have been kicked") || plain.contains(" has kicked you from the party"))) {
+            cancelPending(SELF_REINV_KEY);   // the leader runs !reinv: the kick (and the re-invite) is theirs
         }
         // A party that disbands (kicking its last other member does) must not drop a queued !reinv: the invite starts a new one.
         if (!REJOIN.isEmpty() && plain.contains(" has invited you to join ")) {
@@ -184,7 +190,11 @@ public final class PartyCommandsFeature {
         if (command == Command.REINVITE && channel == Channel.PARTY && selfName != null && selfName.equalsIgnoreCase(sender)) {
             // My own !reinv: a member leaves (Reparty), the leader does nothing (it would kick itself).
             if (PartyTracker.knownNotLeader()) {
-                com.killer560.hub.reparty.RepartyFeature.selfReinv(System.currentTimeMillis());
+                if (cfg.isLeaveWhenNotLeader()) {
+                    leaveForReinv();
+                } else {
+                    com.killer560.hub.reparty.RepartyFeature.selfReinv(System.currentTimeMillis());
+                }
             }
             return false;
         }
@@ -457,6 +467,30 @@ public final class PartyCommandsFeature {
             schedule(delayMs, key, () -> reinviteStillValid(level, wasInDungeon), () -> {
                 toServer("p invite " + sender);
                 log(sender, "re-invited");
+            });
+        });
+    }
+
+    /**
+     * My own {@code !reinv} while another player leads (Leave And Rejoin When Not Leader): wait a moment for the leader's
+     * kick, else {@code /p leave} once and accept that leader's next invite within a minute. Never in a run, and not when
+     * the leader is in my relay room (their mod answers the !reinv).
+     */
+    private static void leaveForReinv() {
+        String leader = PartyTracker.leader();
+        if (leader == null || DungeonState.isInDungeon() || isPending(SELF_REINV_KEY)
+                || RelayClient.online().stream().anyMatch(leader::equalsIgnoreCase)) return;
+        ClientLevel level = Minecraft.getInstance().level;
+        schedule(SELF_REINV_WAIT_MS, SELF_REINV_KEY, () -> level != null && Minecraft.getInstance().level == level
+                && PartyTracker.knownNotLeader() && !DungeonState.isInDungeon(), () -> {
+            if (!toServer("p leave")) return;
+            REJOIN.clear();
+            REJOIN.put(leader.toLowerCase(Locale.US), System.currentTimeMillis() + REJOIN_WINDOW_MS);
+            ModChat.send("Party Commands", ModChat.text("Left the party to be re-invited; " + leader + "'s next invite is accepted automatically."));
+            schedule(REJOIN_WINDOW_MS, null, null, () -> {
+                if (REJOIN.remove(leader.toLowerCase(Locale.US)) != null) {
+                    ModChat.send("Party Commands", ModChat.text(leader + " did not invite you back within 60 seconds."));
+                }
             });
         });
     }
