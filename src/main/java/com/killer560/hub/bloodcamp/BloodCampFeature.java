@@ -1625,6 +1625,8 @@ public final class BloodCampFeature {
     private static final Set<Integer> BLOOD_IDS = new java.util.HashSet<>();
     /** A trip's mob is taken when it is due within this many ticks (or later): the moment it lands. */
     private static final double TAG_WITHIN_TICKS = 10.0;
+    /** A blood mob's id is kept this long while the client holds no entity for it (it walked out of range). */
+    private static final long BLOOD_KEEP_TICKS = 1200L;
     private static int lineOfFireBlocks;
     /** What last stood in the line of fire, and the tick that was last logged. */
     private static String lastLineOfFireBlocker = "none";
@@ -1673,6 +1675,12 @@ public final class BloodCampFeature {
         BLOOD_IDS.removeIf(id -> {
             Entity e = client.level.getEntity(id);
             if (e != null && !e.isRemoved() && e.isAlive() && !DEAD_IDS.contains(id) && isAttackableMob(e)) {
+                return false;
+            }
+            // bloodhl-1130 (his 2026-11-30 camp: a Livid tagged at 21:58:53 and 21:58:56 was dropped in between while the
+            // client had no entity for the id, walked out of the Blood Room tile and could never be tagged again, so it was
+            // never drawn): an id the client simply does not hold yet is kept for a while; only a dead mob or an expired id goes.
+            if (e == null && !DEAD_IDS.contains(id) && now - taggedAt(id) < BLOOD_KEEP_TICKS) {
                 return false;
             }
             if (e != null && (!e.isAlive() || DEAD_IDS.contains(id))) {
@@ -1775,6 +1783,10 @@ public final class BloodCampFeature {
                 continue;
             }
             if (owedElsewhere(c, data.endVector, now)) {
+                continue;
+            }
+            // Only a mob in the landing spot's own room tile (bloodhl-1130: a mob of another room that merely stood near).
+            if (roomTile(c.getX()) != roomTile(data.endVector.x) || roomTile(c.getZ()) != roomTile(data.endVector.z)) {
                 continue;
             }
             if (BLOOD_IDS.contains(c.getId())) {

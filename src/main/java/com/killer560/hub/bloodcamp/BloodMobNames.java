@@ -65,7 +65,7 @@ public final class BloodMobNames {
     /** The blood mob a matching name-tag stand belongs to, or null. */
     static Entity mobFor(Minecraft client, ArmorStand stand) {
         Entity byId = client.level.getEntity(stand.getId() - 1);
-        if (isMob(client, byId)) {
+        if (isMob(client, byId) && tagBelongsTo(stand, byId)) {
             return byId;
         }
         List<Entity> below = client.level.getEntities(stand, stand.getBoundingBox().inflate(0.3, 0.0, 0.3)
@@ -76,6 +76,15 @@ public final class BloodMobNames {
             }
         }
         return null;
+    }
+
+    /** A mob one id below a name tag is that tag's only when the tag stands on it (bloodhl-1130: ids run in order across the
+     *  whole floor, so the entity just before a tag can be a mob of another room). Giants carry the tag 12 blocks up. */
+    static boolean tagBelongsTo(ArmorStand stand, Entity mob) {
+        double dx = stand.getX() - mob.getX();
+        double dz = stand.getZ() - mob.getZ();
+        double dy = stand.getY() - mob.getY();
+        return dx * dx + dz * dz <= 9.0 && dy > -1.0 && dy < 16.0;
     }
 
     /** A player-model NPC named exactly as a blood mob. */
