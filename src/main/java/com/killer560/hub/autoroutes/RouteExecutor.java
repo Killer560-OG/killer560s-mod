@@ -4489,7 +4489,7 @@ public final class RouteExecutor {
                         + "(a block click is unpaired), {} tick(s) so far", what, warpTurnFirstTicks);
                 return false;
             }
-            if (com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv()) {
+            if (com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(player.getMainHandItem())) {
                 logHold("mana:" + traceIndex(node), "Etherwarp ({}): held - not enough mana for Aspect of the Void (the "
                         + "action bar says so); the use goes once mana is back", what);
                 return false;

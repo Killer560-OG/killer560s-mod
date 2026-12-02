@@ -64,6 +64,9 @@ public abstract class RightClickSendMixin {
                 if (mc.player == null || !mc.isSameThread()) {
                     return;
                 }
+                if (packet instanceof ServerboundUseItemPacket) {
+                    com.killer560.hub.playerstats.PlayerStatsFeature.onUseSent(mc.player.getMainHandItem(), mc.player.isShiftKeyDown());
+                }
                 if (packet instanceof ServerboundMovePlayerPacket move) {
                     RightClick.onMove(mc.player, move);
                 } else if (packet instanceof ServerboundUseItemOnPacket useOn) {

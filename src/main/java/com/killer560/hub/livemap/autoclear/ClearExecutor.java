@@ -2655,7 +2655,7 @@ public final class ClearExecutor {
         // No mana: the hop waits for it unsent (doInteract) and the server refuses one already sent, so neither is a warp
         // that "never landed": the clock stands still while a hop is held, and a refused one is not banned (pipesnoland-1202:
         // 12-01 23:00 Pipes, four plans from the same spot each timed out, banned its first hop and ended in "no etherwarp path").
-        boolean noMana = com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv();
+        boolean noMana = com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(client.player == null ? net.minecraft.world.item.ItemStack.EMPTY : client.player.getMainHandItem());
         if (noMana && pendingInteract != null) {
             ticksSinceProgress = 0;
             return true;
@@ -3146,7 +3146,7 @@ public final class ClearExecutor {
         final float pitch = pitch1;
         // A block click with the item this warp uses went under two ticks ago: Hypixel drops a warp one tick after such a
         // click (45 of 69 on 2026-10-19), so the hop waits, as Auto Routes' click-gap hold does.
-        if (com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv()) {
+        if (com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(player.getMainHandItem())) {
             waitReason = "mana (not enough for Aspect of the Void - the action bar says so)";
             pendingHeldTicks++;
             return;

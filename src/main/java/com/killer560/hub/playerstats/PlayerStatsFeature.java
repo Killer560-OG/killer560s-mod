@@ -329,6 +329,7 @@ public final class PlayerStatsFeature {
         Matcher m = MANA_REGEX.matcher(raw);
         if (m.find()) {
             manaShort = false;
+            manaSpent = 0;
             manaSeen = num(m.group(1));
             manaSeenMax = num(m.group(2));
         }
@@ -397,6 +398,7 @@ public final class PlayerStatsFeature {
 
     public static void resetManaReading() {
         manaShort = false;
+        manaSpent = 0;
         manaSeen = -1;
         manaSeenMax = -1;
     }
@@ -408,9 +410,47 @@ public final class PlayerStatsFeature {
     /** The maximum mana the action bar last showed, -1 before any figure. */
     public static long manaMaxNow() { return manaSeenMax; }
 
-    /** True while an Aspect of the Void would fail for lack of mana: the action bar says so, or the last mana figure is
-     *  under its cost. Etherwarp holds on this (no use is sent into a refusal). */
-    public static boolean manaTooLowForAotv() { return manaShort || manaSeen >= 0 && manaSeen < AOTV_MANA; }
+    /** Mana our uses spent since the bar last printed a figure (the bar lags ~10 ticks behind a warp, so three warps in a row
+     *  were sent on one stale 204 and the third was refused, 2026-12-01); counted only for {@link #SPENT_MS}. */
+    private static long manaSpent;
+    private static long manaSpentAt;
+    private static final long SPENT_MS = 2000;
+
+    /** An item use left this client: its lore's mana cost (the sneak ability's while sneaking) is spent until the bar says. */
+    public static void onUseSent(net.minecraft.world.item.ItemStack held, boolean sneak) {
+        long cost = abilityCost(held, sneak);
+        if (cost <= 0) return;
+        long now = System.currentTimeMillis();
+        manaSpent = (now - manaSpentAt > SPENT_MS ? 0 : manaSpent) + cost;
+        manaSpentAt = now;
+    }
+
+    /** The "Mana Cost: N" under the item's SNEAK RIGHT CLICK ability (sneak) or its other one; 0 when the lore has none. */
+    public static long abilityCost(net.minecraft.world.item.ItemStack held, boolean sneak) {
+        net.minecraft.world.item.component.ItemLore lore = held == null || held.isEmpty() ? null
+                : held.get(net.minecraft.core.component.DataComponents.LORE);
+        if (lore == null) return 0;
+        boolean sneakAbility = false;
+        for (net.minecraft.network.chat.Component line : lore.lines()) {
+            String t = net.minecraft.ChatFormatting.stripFormatting(line.getString()).trim();
+            if (t.startsWith("Ability: ")) {
+                sneakAbility = t.contains("SNEAK");
+            } else if (t.startsWith("Mana Cost: ") && sneakAbility == sneak) {
+                return num(t.substring(11));
+            }
+        }
+        return 0;
+    }
+
+    /** True while an etherwarp with {@code held} would fail for lack of mana: the action bar says so, or the last mana
+     *  figure less what our uses spent since is under the lore's cost (50 when the lore has none). Etherwarp holds on this. */
+    public static boolean manaTooLowForAotv(net.minecraft.world.item.ItemStack held) {
+        if (manaShort) return true;
+        if (manaSeen < 0) return false;
+        long cost = abilityCost(held, true);
+        long spent = System.currentTimeMillis() - manaSpentAt > SPENT_MS ? 0 : manaSpent;
+        return manaSeen - spent < (cost > 0 ? cost : AOTV_MANA);
+    }
 
     private static void read(String raw) {
 
