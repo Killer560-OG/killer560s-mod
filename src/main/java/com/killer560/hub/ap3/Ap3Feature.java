@@ -747,10 +747,6 @@ public final class Ap3Feature {
         }
         Ap3Store store = Ap3Store.getInstance();
         Ap3Chain chain = store.forAreaOrCreate(area, Ap3Config.getInstance().getEditClassFilter());
-        if (chain.nodes().size() >= Ap3Store.MAX_NODES) {
-            chatBad(chain.label() + " already has " + Ap3Store.MAX_NODES + " nodes.");
-            return false;
-        }
         node.roundToSaved();
         chain.nodes().add(node);
         Ap3History.added(chain, node);

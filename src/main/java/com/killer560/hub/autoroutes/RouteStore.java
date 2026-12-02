@@ -57,7 +57,6 @@ public final class RouteStore {
 
     // Proportionate caps for a friend's file, not a network input.
     public static final int MAX_ROUTES = 500;
-    public static final int MAX_NODES = 200;
     /** 30 minutes at 20 ticks/s - far beyond any real room route. */
     public static final int MAX_SAMPLES = 36_000;
     public static final int MAX_BREAKER_BLOCKS = 20;
@@ -342,10 +341,6 @@ public final class RouteStore {
         int skipped = 0;
         if (nodes != null) {
             for (JsonElement el : nodes) {
-                if (route.nodes().size() >= MAX_NODES) {
-                    LOGGER.warn("[AutoRoutes] Route \"{}\" has more than {} nodes - the rest were ignored", name, MAX_NODES);
-                    break;
-                }
                 if (el == null || !el.isJsonObject()) {
                     skipped++;
                     continue;

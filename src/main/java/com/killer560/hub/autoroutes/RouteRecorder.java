@@ -453,9 +453,6 @@ public final class RouteRecorder {
         if (!recording) {
             warnIfSimRotationUncertain(f.roomName(), false);
         }
-        if (target.nodes().size() >= RouteStore.MAX_NODES) {
-            return bad("This route already has " + RouteStore.MAX_NODES + " nodes.");
-        }
         Vec3 rel = RouteCoords.toRelative(f, snappedFeet(player));
         int anchor;
         if (recording) {

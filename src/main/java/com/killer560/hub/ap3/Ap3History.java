@@ -176,7 +176,7 @@ final class Ap3History {
                         new Removed(chain, a.node(), i));
             }
             case Removed r -> {
-                if (!live(chain) || chain.contains(r.node()) || chain.nodes().size() >= Ap3Store.MAX_NODES) {
+                if (!live(chain) || chain.contains(r.node())) {
                     yield null;
                 }
                 int i = Math.max(0, Math.min(r.index(), chain.nodes().size()));

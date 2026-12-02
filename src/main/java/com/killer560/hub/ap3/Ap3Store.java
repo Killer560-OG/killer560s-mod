@@ -84,7 +84,6 @@ public final class Ap3Store {
     /** 1 area x (1 class-less + 5 classes) = 6 real chains; the rest is headroom for hand edits and for the
      *  per-area keys an older file still uses before they are merged on load. */
     public static final int MAX_CHAINS = 64;
-    public static final int MAX_NODES = 200;
     public static final int MAX_IGN = 16;
     /** The boss arena is well inside +-300; anything past this is garbage. */
     public static final double MAX_ABS_COORD = 1024.0;
@@ -361,14 +360,7 @@ public final class Ap3Store {
                                 if (existing == null) {
                                     store.chains.put(chain.key(), chain);
                                 } else {
-                                    int room = MAX_NODES - existing.nodes().size();
-                                    List<Ap3Node> add = chain.nodes();
-                                    if (add.size() > room) {
-                                        LOGGER.warn("[AP3] {} + {} is past {} nodes - {} were dropped",
-                                                existing.key(), key, MAX_NODES, add.size() - Math.max(0, room));
-                                        add = add.subList(0, Math.max(0, room));
-                                    }
-                                    existing.nodes().addAll(add);
+                                    existing.nodes().addAll(chain.nodes());
                                     store.migrationNotes.add(
                                             "merged \"" + key + "\" into " + existing.key() + " (one chain for the whole boss room)");
                                 }
@@ -535,10 +527,6 @@ public final class Ap3Store {
         if (nodes != null) {
             int position = 0;
             for (JsonElement el : nodes) {
-                if (chain.nodes().size() >= MAX_NODES) {
-                    LOGGER.warn("[AP3] Chain {} has more than {} nodes - the rest were ignored", chain.key(), MAX_NODES);
-                    break;
-                }
                 if (el == null || !el.isJsonObject()) {
                     continue;
                 }
