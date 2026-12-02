@@ -86,6 +86,10 @@ public final class CheatUtilsConfig {
     private double auraSkullRange = MAX_AURA_SKULL_RANGE;  // The reference default, eye to block center
     private int auraCooldownMs = 150;     // The reference "Click delay" default
     private boolean auraSwing = true;
+    /** Secret and Lever Aura never turn for a click (flags Grim); default OFF = turn first (zero flags). */
+    private boolean auraNoRotate = false;
+    /** ...and only in the boss (clear keeps turning). */
+    private boolean auraNoRotateBossOnly = false;
     private boolean auraPauseWhileSneaking = true;
     /** Comma-separated; matched case-insensitively against the held item's Skyblock id and display name. */
     private String auraPauseHolding = "";
@@ -162,6 +166,8 @@ public final class CheatUtilsConfig {
                 cfg.setAuraSkullRange(ConfigJson.getDouble(o, "auraSkullRange", 4.7));
                 cfg.setAuraCooldownMs(integer(o, "auraCooldownMs", 150));
                 cfg.auraSwing = bool(o, "auraSwing", true);
+                cfg.auraNoRotate = bool(o, "auraNoRotate", false);
+                cfg.auraNoRotateBossOnly = bool(o, "auraNoRotateBossOnly", false);
                 cfg.auraPauseWhileSneaking = bool(o, "auraPauseWhileSneaking", true);
                 cfg.auraPauseHolding = str(o, "auraPauseHolding", "");
 
@@ -219,6 +225,8 @@ public final class CheatUtilsConfig {
         o.addProperty("auraSkullRange", auraSkullRange);
         o.addProperty("auraCooldownMs", auraCooldownMs);
         o.addProperty("auraSwing", auraSwing);
+        o.addProperty("auraNoRotate", auraNoRotate);
+        o.addProperty("auraNoRotateBossOnly", auraNoRotateBossOnly);
         o.addProperty("auraPauseWhileSneaking", auraPauseWhileSneaking);
         o.addProperty("auraPauseHolding", auraPauseHolding);
 
@@ -308,6 +316,15 @@ public final class CheatUtilsConfig {
     public void setAuraCooldownMs(int v) { auraCooldownMs = clamp(v, MIN_AURA_COOLDOWN_MS, MAX_AURA_COOLDOWN_MS); }
     public boolean isAuraSwing() { return auraSwing; }
     public void setAuraSwing(boolean v) { auraSwing = v; }
+    public boolean isAuraNoRotate() { return auraNoRotate; }
+    public void setAuraNoRotate(boolean v) { auraNoRotate = v; }
+    public boolean isAuraNoRotateBossOnly() { return auraNoRotateBossOnly; }
+    public void setAuraNoRotateBossOnly(boolean v) { auraNoRotateBossOnly = v; }
+    /** True when an aura click goes on the look the server already has (no turn): No Rotate, in the boss only if asked. */
+    public boolean auraSkipsTurn() {
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && auraNoRotate
+                && (!auraNoRotateBossOnly || com.killer560.hub.livemap.LiveMapFeature.isInBoss());
+    }
     public boolean isAuraPauseWhileSneaking() { return auraPauseWhileSneaking; }
     public void setAuraPauseWhileSneaking(boolean v) { auraPauseWhileSneaking = v; }
     public String getAuraPauseHolding() { return auraPauseHolding; }

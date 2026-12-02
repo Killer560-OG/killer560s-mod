@@ -252,6 +252,9 @@ public final class LeverAuraFeature {
     private static long askedTick = Long.MIN_VALUE;
 
     private static boolean preTurn(Minecraft client, BlockPos pos, Vec3 eyeNext) {
+        if (com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance().auraSkipsTurn()) {
+            return true; // No Rotate: nothing is turned or asked of a packet
+        }
         BlockHitResult hit = bestHit(client, pos, eyeNext);
         if (hit != null && (com.killer560.hub.ap3.Ap3Executor.isRunning()
                 || com.killer560.hub.util.PacketLook.keysHeld(client.player))) {
@@ -290,7 +293,8 @@ public final class LeverAuraFeature {
         // A lever the look the server was told about does not reach (behind him) gets the BODY turned to it first,
         // the camera held: Secret Aura's identical click drew GrimAC RotationPlace from behind (testkit 419).
         double reach = eye.distanceTo(hit.getLocation()) + 1.0;
-        if (!TURN.readyBlock(client.player, client.level, pos, hit.getLocation(), reach)) {
+        if (!com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance().auraSkipsTurn()
+                && !TURN.readyBlock(client.player, client.level, pos, hit.getLocation(), reach)) {
             boolean packetLook = com.killer560.hub.ap3.Ap3Executor.isRunning() || com.killer560.hub.util.PacketLook.keysHeld(client.player);
             // No turn while AP3 runs or he walks: the aim rides one movement packet (util/PacketLook). A lever out of
             // reach next tick, or a tick that carries his use (a look in it is BadPacketsJ), has no packet to ride: it is clicked now on the heard look (owner exception, 2026-11-17

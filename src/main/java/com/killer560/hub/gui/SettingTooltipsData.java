@@ -2792,6 +2792,8 @@ final class SettingTooltipsData {
         d.put("secret aura/redstone key", "Lets Secret Aura pick up Redstone Key skulls, at the Skull Range. Only the real key's skin is clicked, never a decorative head.");
         d.put("secret aura/swing hand", "Plays your arm swing each time Secret Aura clicks something.");
         d.put("secret aura/pause while sneaking", "Stops Secret Aura while you hold sneak.");
+        d.put("secret aura/no rotate (flags grim)", "Off: Secret Aura and Lever Aura turn your body to a block before clicking it, which draws no flags. On: they never turn and click on the look the server already has, so a block you are not facing flags GrimAC.");
+        d.put("secret aura/only in boss", "No Rotate applies only in the boss. In rooms the auras turn to the block first.");
         d.put("secret aura/range", "Maximum distance in blocks this feature reaches.");
         d.put("secret aura/skull range", "How close a Wither Essence skull must be to be clicked, 2.1 to 4.7 blocks from your eyes. Default 4.7.");
         d.put("secret aura/click cooldown", "Minimum time between Secret Aura clicks, in ms (50-2000).");

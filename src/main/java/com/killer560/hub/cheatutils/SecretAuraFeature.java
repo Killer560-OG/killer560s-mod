@@ -523,7 +523,8 @@ public final class SecretAuraFeature {
                 return;
             }
         }
-        if (hit != null && !TURN.readyBlock(client.player, client.level, bestPos, hit.getLocation(),
+        // No Rotate (cheat, flags Grim): no turn at all, the click goes on the look the server already has.
+        if (hit != null && !cfg.auraSkipsTurn() && !TURN.readyBlock(client.player, client.level, bestPos, hit.getLocation(),
                 Math.sqrt(bestDist) + 2.0)) {
             noteStuck(bestPos);
             logHeld("turn", "body turning first (reported look does not reach) target=" + bestKind + "@" + xyz(bestPos)

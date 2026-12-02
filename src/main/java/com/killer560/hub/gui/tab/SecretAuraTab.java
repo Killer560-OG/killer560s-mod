@@ -77,6 +77,13 @@ public class SecretAuraTab extends BaseTab {
             y[0] += 24;
         }
 
+        // Secret Aura and Lever Aura turn the body before a click (zero flags); No Rotate sends no look at all (flags Grim).
+        header(w, contentX, y, contentWidth, "Aura Look");
+        toggle(w, contentX, y, "No Rotate (flags Grim)", cfg::isAuraNoRotate, cfg::setAuraNoRotate, requestRebuild);
+        if (cfg.isAuraNoRotate() || isSearchScan()) {
+            toggle(w, contentX, y, "Only In Boss", cfg::isAuraNoRotateBossOnly, cfg::setAuraNoRotateBossOnly, null);
+        }
+
         // Secret Triggerbot: its own card until killer560, 2026-11-09 ("merge secret aura and secret triggerbot into one red
         // secrets thing"). Same config; its toggle key keeps the old card id (ModuleKeybinds.SECRET_TRIGGERBOT_ID).
         triggerbot(w, contentX, y, contentWidth, half, requestRebuild);
