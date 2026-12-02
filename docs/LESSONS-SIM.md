@@ -78,6 +78,13 @@ Moved out of CLAUDE.md on 2026-10-24 to keep it under 300 lines. Read with [SIM.
   chunk load then waits on light forever (the server parks in a chunk load). `SimBuildQueue.FinishJob` now waits (polled
   once a tick, 200-tick cap with a WARN) for `waitForPendingTasks(cx, cz)` of every chunk it wrote before the build counts as
   done, and logs "light engine done with the build's N chunks after T tick(s)". 97 single rooms 133/133 on 26.3 and 26.2 cheat.
+- **A build's own chunks unloaded under their light work** (simlight-1202, testkit 1202-sim-light-step). The player waits at
+  the holding spot during a build, so its chunks had only `getChunk`'s one-tick tickets; on origin/26.3 140 fast builds
+  unloaded 503 of the room's chunks while they were sealed or lit. An unload's `updateChunkStatus` runs at priority 0, ahead
+  of the queued `propagateLightSources`. By code reading that is the light thread NPE of his 12-02 3:16 PM freeze (the server
+  then never stops, `chunkMap.hasWork()`); the NPE itself was not reproduced. `SimBuildQueue.holdChunks` now renews a ticket
+  on every chunk of the build each tick until its light is done, and `finishLight` finishes the light before the server
+  stops (5 s cap). With it: 0 such unloads, same build times.
 - **Blaze rooms land at the doorway's floor** (simchunk-1105): their spot was a column scan (Higher Blaze from the top), and
   on a generated floor with the room turned it stood him on a ledge 5 above the doorway (97 /goto, y259 vs 254). Their
   `Spawn` now carries the doorway offset (15), so `openingFloor` sets the height, with `doorwaySpot` as the fallback.

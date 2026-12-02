@@ -168,7 +168,7 @@ public final class SimBuildQueue {
         private final net.minecraft.server.MinecraftServer server;
         private final java.util.List<Long> chunks;
         private int index;
-        /** Done once the light thread has run every task queued for these chunks; null until the last is queued. */
+        /** Done once the light thread has run every task queued for these chunks; null until the first is queued. */
         private java.util.concurrent.CompletableFuture<?> lit;
         private int litWait;
         private boolean finished;
@@ -199,15 +199,8 @@ public final class SimBuildQueue {
                 // with no light bookkeeping; a light source pasted into a section the engine still held as empty
                 // then has no DataLayer, propagateIncreases throws on Worker-Main, the light executor never runs
                 // again, and the next sync getChunk (ServerPlayer.isInWall) waits forever (testkit 97 single rooms).
-                if (lit == null) {
-                    var lights = level.getChunkSource().getLightEngine();
-                    var waits = new java.util.concurrent.CompletableFuture<?>[chunks.size()];
-                    for (int i = 0; i < waits.length; i++) {
-                        long k = chunks.get(i);
-                        waits[i] = lights.waitForPendingTasks((int) (k >> 32), (int) k);
-                    }
-                    lit = java.util.concurrent.CompletableFuture.allOf(waits);
-                } else if (lit.isDone()) {
+                // holdChunks keeps the chunks loaded meanwhile: see there for the rest of it (simlight-1202).
+                if (lit == null || lit.isDone()) {
                     finished = true;
                     LOGGER.info("[SimPhase] light engine done with the build's {} chunks after {} tick(s)", chunks.size(),
                             litWait);
@@ -223,9 +216,8 @@ public final class SimBuildQueue {
                 long k = chunks.get(index++);
                 int cx = (int) (k >> 32);
                 int cz = (int) k;
-                var chunk = level.getChunkSource().getChunkNow(cx, cz);
+                var chunk = level.getChunk(cx, cz);   // held since it was written, so this never loads (holdChunks)
                 did++;
-                if (chunk == null) continue;
                 var lights = level.getChunkSource().getLightEngine();
                 var chunkPos = new net.minecraft.world.level.ChunkPos(cx, cz);
                 var sections = chunk.getSections();
@@ -252,6 +244,9 @@ public final class SimBuildQueue {
                 // Only once the sections are registered is it safe to ask for light to be propagated.
                 lights.setLightEnabled(chunkPos, true);
                 lights.propagateLightSources(chunkPos);
+                var wait = lights.waitForPendingTasks(cx, cz);
+                lit = lit == null ? wait : java.util.concurrent.CompletableFuture.allOf(lit, wait);
+                lighting = lit;
                 chunk.markUnsaved();
                 // NO chunk packet here, on purpose.
                 //
@@ -269,6 +264,52 @@ public final class SimBuildQueue {
             return did;
         }
     }
+
+    /**
+     * Keeps every chunk of the running build loaded until the light thread is done with it (simlight-1202). Server thread,
+     * every tick of a build.
+     *
+     * <p>The player waits far away, so only the one-tick ticket of the last {@code getChunk} held these. A chunk that
+     * unloads tells the light engine its sections are empty at priority 0, AHEAD of the propagateLightSources FinishJob
+     * had queued for it at the chunk's own level, and {@code getChunkForLighting} still finds the chunk until the server
+     * thread next promotes its chunk map. The light sources then land in sections with no DataLayer, the NPE kills the
+     * light thread, and the server can never stop: a frozen game (killer560, 2026-12-02, /next every second). Big rooms
+     * hit it, because their light work outlives the tick; and a chunk gone before FinishJob was left without light.
+     *
+     * <p>PLAYER_SPAWN loads without simulating and ends by itself a second after the last renewal, so an abandoned
+     * build leaves nothing behind, and the landing's own tickets take over before it does.
+     */
+    private static void holdChunks(net.minecraft.server.MinecraftServer server) {
+        var source = server.overworld().getChunkSource();
+        touchedChunks.forEach(k -> hold(source, k));
+        for (Job job : JOBS) {
+            if (job instanceof FinishJob finish) finish.chunks.forEach(k -> hold(source, k));
+        }
+    }
+
+    private static void hold(net.minecraft.server.level.ServerChunkCache source, long k) {
+        source.addTicketWithRadius(net.minecraft.server.level.TicketType.PLAYER_SPAWN,
+                new net.minecraft.world.level.ChunkPos((int) (k >> 32), (int) k), 0);
+    }
+
+    /** The light work the last {@link FinishJob} queued, for {@link #finishLight}. */
+    private static volatile java.util.concurrent.CompletableFuture<?> lighting;
+
+    /**
+     * The world is closing: closing drops every ticket at once, which is the unload {@link #holdChunks} prevents, so the
+     * light work already queued runs first. Nothing to wait for unless he left in the middle of the lighting stage.
+     */
+    private static void finishLight(net.minecraft.server.MinecraftServer server) {
+        var pending = lighting;
+        lighting = null;
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        while (pending != null && !pending.isDone() && System.nanoTime() < deadline) {
+            if (!server.overworld().getChunkSource().pollTask()) {
+                java.util.concurrent.locks.LockSupport.parkNanos(200_000L);
+            }
+        }
+    }
+
     private static Runnable onDone;
     private static int placedTotal;
     private static int jobsTotal;
@@ -276,7 +317,10 @@ public final class SimBuildQueue {
     private SimBuildQueue() {
     }
 
-    public static void register() { ServerTickEvents.END_SERVER_TICK.register(SimBuildQueue::tick); }
+    public static void register() {
+        ServerTickEvents.END_SERVER_TICK.register(SimBuildQueue::tick);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPING.register(SimBuildQueue::finishLight);
+    }
 
     /** Whether anything is still being placed. */
     public static synchronized boolean isBusy() { return !JOBS.isEmpty(); }
@@ -732,6 +776,8 @@ public final class SimBuildQueue {
                 STAGE_NANOS.clear();
                 placedTotal = 0;
                 jobsTotal = 0;
+            } else {
+                holdChunks(server);
             }
         }
         if (done != null) {
