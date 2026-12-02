@@ -12,7 +12,8 @@
      "Auto Clear and the Interactive Map no longer give up a trip when you are out of mana: the warp waits for mana and goes on, instead of counting as lost and planning again.",
      "Etherwarp in Auto Clear and Auto Routes now reads the real mana cost from the item and counts the warps already sent, so a warp is held when mana is short instead of being refused with NOT ENOUGH MANA. |",
      "AP3: a boss lever Secret Aura flicks while an AP3 route runs no longer waits out the click delay, so S3's low lever is clicked in the few ticks it is in reach.",
-     "Dungeon sim: punching a fire no longer puts it out, so the two blocks under it stay unbreakable, as on Hypixel. |"
+     "Dungeon sim: punching a fire no longer puts it out, so the two blocks under it stay unbreakable, as on Hypixel. |",
+     "Dungeon sim: leaving the sim world now drops its floor height shift, so room identification on a real server no longer reads every room as unknown after using the sim."
     ]
    }
   ]

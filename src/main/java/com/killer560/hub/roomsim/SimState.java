@@ -96,6 +96,9 @@ public final class SimState {
 
     public static void leave() {
         generatedFloor = false;
+        // The floor's y shift belongs to the sim world: RoomDatabase.getCore adds it to every scan, so one left over
+        // read every room of a real server (or a plain test world) as unidentified (argrimcombo-1202).
+        SimAltitude.reset();
         SimWitherDoors.clear();
         com.killer560.hub.livemap.autoclear.LevelEtherGrid.dropMirror();
         active = false;
