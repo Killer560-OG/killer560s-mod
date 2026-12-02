@@ -407,7 +407,9 @@ public final class InventoryWalkFeature {
                 sendRaw(new ServerboundPlayerInputPacket(owed));
             }
             LocalPlayer p = Minecraft.getInstance().player;
-            if (owedSprint != null && p != null) {
+            // Not when vanilla's own sprint command already told the server (his 26.3 logger 12-01 15:12:56: a click's
+            // still tick in a server menu sent STOP_SPRINTING twice before one move, a repeat of the server's state).
+            if (owedSprint != null && p != null && !owedSprint.equals(serverSprinting)) {
                 // Keep Input held his sprint changes back: the server hears where it stands now, as vanilla sends it
                 // (before the movement packet).
                 sendRaw(new ServerboundPlayerCommandPacket(p, owedSprint ? ServerboundPlayerCommandPacket.Action.START_SPRINTING
@@ -883,6 +885,64 @@ public final class InventoryWalkFeature {
         }
         lookKeyWasDown = down;
         return lookToggledIn == screen;
+    }
+
+    /** Arrow Keys Turn: the part of a mouse count not yet turned (yaw, pitch), and the frames that turned (testkit). */
+    private static double arrowCarryX;
+    private static double arrowCarryY;
+    private static long arrowTurns;
+
+    /**
+     * Arrow Keys Turn (invwalk-main-1201, killer560 2026-12-01: "Nor is there a way to turn when I'm actually in that
+     * menu"): once a frame (InventoryWalkLookMixin, HEAD of {@code handleAccumulatedMovement}), while Inventory Walk is on
+     * in this screen with no text box focused, the arrow keys turn him at the set speed. The turn is made of whole mouse
+     * counts at his sensitivity and goes through {@code player.turn} exactly as vanilla's mouse look does (pitch held to
+     * -90..90 there, yaw never wrapped), so the server sees an ordinary mouse turn; the rest of a count waits for the
+     * next frame.
+     */
+    public static void arrowTurn(Minecraft mc, double seconds) {
+        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || !active) {
+            return;
+        }
+        InventoryWalkConfig cfg = InventoryWalkConfig.getInstance();
+        Screen screen = McCompat.screen(mc);
+        if (!cfg.isArrowTurn() || mc.player == null || !mc.isWindowActive() || screen == null
+                || screen.getFocused() instanceof EditBox) {
+            return;
+        }
+        var w = mc.getWindow();
+        int dx = (com.killer560.hub.util.KeyUtil.isKeyDown(w, com.killer560.hub.util.Keys.RIGHT) ? 1 : 0)
+                - (com.killer560.hub.util.KeyUtil.isKeyDown(w, com.killer560.hub.util.Keys.LEFT) ? 1 : 0);
+        int dy = (com.killer560.hub.util.KeyUtil.isKeyDown(w, com.killer560.hub.util.Keys.DOWN) ? 1 : 0)
+                - (com.killer560.hub.util.KeyUtil.isKeyDown(w, com.killer560.hub.util.Keys.UP) ? 1 : 0);
+        if (dx == 0 && dy == 0) {
+            arrowCarryX = 0;
+            arrowCarryY = 0;
+            return;
+        }
+        double f = mc.options.sensitivity().get() * 0.6 + 0.2;
+        double perCount = f * f * f * 8.0; // vanilla turnPlayer's factor; Entity.turn then takes 0.15 of it in degrees
+        double counts = cfg.getArrowTurnSpeed() * Math.min(Math.max(seconds, 0), 0.1) / (perCount * 0.15);
+        arrowCarryX += dx * counts;
+        arrowCarryY += dy * counts;
+        int cx = (int) arrowCarryX;
+        int cy = (int) arrowCarryY;
+        arrowCarryX -= cx;
+        arrowCarryY -= cy;
+        if (cx != 0 || cy != 0) {
+            mc.player.turn(cx * perCount, cy * perCount);
+            arrowTurns++;
+        }
+    }
+
+    /** The Look Key started or stopped turning him: one line each, so his log shows the key reached the game. */
+    public static void noteLooking(boolean on) {
+        LOGGER.info("[InvWalk] Look Key: {}", on ? "mouse turns the view" : "mouse moves the cursor again");
+    }
+
+    /** Frames Arrow Keys Turn turned him (testkit). */
+    public static long arrowTurns() {
+        return arrowTurns;
     }
 
     /**

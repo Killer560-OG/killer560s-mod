@@ -38,6 +38,8 @@ public final class InventoryWalkConfig {
     }
 
     public static final int MAX_PAUSE_TICKS = 20;
+    public static final int MIN_ARROW_TURN_SPEED = 30;
+    public static final int MAX_ARROW_TURN_SPEED = 720;
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-invwalk.json");
 
@@ -58,6 +60,9 @@ public final class InventoryWalkConfig {
     private LookMode lookMode = LookMode.HOLD;
     /** Menu Walk: in a Hypixel menu that closes on movement the server keeps the keys he walked in with (invwalkmenu-1111). */
     private boolean menuWalk = false;
+    /** Arrow Keys Turn (invwalk-main-1201): with a menu open the arrow keys turn his view, at this many degrees a second. */
+    private boolean arrowTurn = false;
+    private int arrowTurnSpeed = 180;
 
     private InventoryWalkConfig() {
     }
@@ -83,6 +88,8 @@ public final class InventoryWalkConfig {
             cfg.carryInChests = ConfigJson.getBool(obj, "carryInChests", cfg.carryInChests);
             cfg.lookMode = ConfigJson.getEnum(obj, "lookMode", LookMode.class, cfg.lookMode);
             cfg.menuWalk = ConfigJson.getBool(obj, "menuWalk", cfg.menuWalk);
+            cfg.arrowTurn = ConfigJson.getBool(obj, "arrowTurn", cfg.arrowTurn);
+            cfg.setArrowTurnSpeed(ConfigJson.getInt(obj, "arrowTurnSpeed", cfg.arrowTurnSpeed));
         }
         instance = cfg;
     }
@@ -99,6 +106,8 @@ public final class InventoryWalkConfig {
         obj.addProperty("carryInChests", carryInChests);
         obj.addProperty("lookMode", lookMode.name());
         obj.addProperty("menuWalk", menuWalk);
+        obj.addProperty("arrowTurn", arrowTurn);
+        obj.addProperty("arrowTurnSpeed", arrowTurnSpeed);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -108,6 +117,22 @@ public final class InventoryWalkConfig {
 
     public void setMenuWalk(boolean on) {
         this.menuWalk = on;
+    }
+
+    public boolean isArrowTurn() {
+        return arrowTurn;
+    }
+
+    public void setArrowTurn(boolean on) {
+        this.arrowTurn = on;
+    }
+
+    public int getArrowTurnSpeed() {
+        return arrowTurnSpeed;
+    }
+
+    public void setArrowTurnSpeed(int degreesPerSecond) {
+        this.arrowTurnSpeed = Math.max(MIN_ARROW_TURN_SPEED, Math.min(MAX_ARROW_TURN_SPEED, degreesPerSecond));
     }
 
     public boolean isEnabled() {

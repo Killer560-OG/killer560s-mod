@@ -40,7 +40,8 @@
      "Dungeon sim: a fire now protects only the two blocks under it from the Dungeon Breaker, not the blocks beside it or above it.",
      "Secret Aura and Lever Aura: new No Rotate switch (flags Grim, off by default) clicks without sending any look, with an Only In Boss option; by default they still turn first and draw no flags.",
      "Multi Warps' Auto Charge now charges only while clearing a dungeon and never in a boss fight; a charge held when the boss starts ends.",
-     "Swap Accounts: a Banned section under the list shows each banned account's time left and end date, fills itself from Hypixel's ban message, and moves an account back when its ban ends."
+     "Swap Accounts: a Banned section under the list shows each banned account's time left and end date, fills itself from Hypixel's ban message, and moves an account back when its ban ends.",
+     "Inventory Walk: new Arrow Keys Turn setting (off by default) lets the arrow keys turn you while a menu is open, at a speed you set, so you can steer while walking in a menu; Menu Walk no longer sends a doubled sprint stop when you click in a server menu."
     ]
    }
   ]

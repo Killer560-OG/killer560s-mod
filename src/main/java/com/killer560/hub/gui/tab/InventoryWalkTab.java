@@ -117,6 +117,24 @@ public class InventoryWalkTab extends BaseTab implements KeyCaptureTab {
         w.add(SettingsButtonWidget.cycleEnum(() -> Component.literal("Look Key Mode: " + cfg.getLookMode().label), cfg::getLookMode,
                 cfg::setLookMode, cfg::save).bounds(contentX, y, contentWidth, ROW).build());
         y += ROW + 4;
+        w.add(onOffButton("Arrow Keys Turn", cfg::isArrowTurn, cfg::setArrowTurn, cfg::save, null, contentX, y, contentWidth, ROW));
+        y += ROW + 4;
+        int min = InventoryWalkConfig.MIN_ARROW_TURN_SPEED;
+        double turnSpan = InventoryWalkConfig.MAX_ARROW_TURN_SPEED - min;
+        w.add(new ThemedSliderButton(contentX, y, contentWidth, ROW, turnSpeedText(cfg),
+                Math.max(0.0, Math.min(1.0, (cfg.getArrowTurnSpeed() - min) / turnSpan))) {
+            @Override
+            protected void updateMessage() {
+                setMessage(turnSpeedText(cfg));
+            }
+
+            @Override
+            protected void applyValue() {
+                cfg.setArrowTurnSpeed(min + (int) Math.round(this.value * turnSpan / 10) * 10);
+                saveOnRelease(() -> cfg.save());
+            }
+        });
+        y += ROW + 4;
         w.add(onOffButton("Carry In Chests", cfg::isCarryInChests, cfg::setCarryInChests, cfg::save, null, contentX, y, contentWidth, ROW));
         y += ROW + 6;
         w.add(SectionHeaders.row(contentX, y, contentWidth, "Cheat", true));
@@ -129,6 +147,10 @@ public class InventoryWalkTab extends BaseTab implements KeyCaptureTab {
 
     private static Component screensText(InventoryWalkConfig cfg) {
         return Component.literal("Screens: " + cfg.getScreens().label);
+    }
+
+    private static Component turnSpeedText(InventoryWalkConfig cfg) {
+        return Component.literal("Arrow Turn Speed: " + cfg.getArrowTurnSpeed() + " deg/s");
     }
 
     private static Component pauseText(InventoryWalkConfig cfg) {

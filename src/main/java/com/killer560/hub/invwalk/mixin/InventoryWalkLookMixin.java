@@ -44,14 +44,16 @@ public abstract class InventoryWalkLookMixin {
 
     @Inject(method = "handleAccumulatedMovement", at = @At("HEAD"), cancellable = true)
     private void killer560smod$look(CallbackInfo ci) {
+        double now = Blaze3D.getTime();
+        InventoryWalkFeature.arrowTurn(minecraft, now - lastHandleMovementTime);
         boolean want = InventoryWalkFeature.lookKeyHeld(minecraft);
         if (!want && !killer560smod$looking) {
             return;
         }
         ci.cancel();
-        double now = Blaze3D.getTime();
         if (want != killer560smod$looking) {
             killer560smod$looking = want;
+            InventoryWalkFeature.noteLooking(want);
             if (want) {
                 killer560smod$savedX = xpos;
                 killer560smod$savedY = ypos;
