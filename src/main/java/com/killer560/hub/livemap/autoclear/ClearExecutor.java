@@ -2652,8 +2652,16 @@ public final class ClearExecutor {
         // lost by RouteExecutor's ring (RouteExecutor.lostWarpTicks: the slowest recent landing + 3): Hypixel never answers a use it dropped, and
         // the old 20 ticks idled a whole second per lost warp (his acslow-1121 log, door 81).
         int deadline = confirmed < issued.size() ? com.killer560.hub.autoroutes.RouteExecutor.lostWarpTicks() : STALL_TICKS;
+        // No mana: the hop waits for it unsent (doInteract) and the server refuses one already sent, so neither is a warp
+        // that "never landed": the clock stands still while a hop is held, and a refused one is not banned (pipesnoland-1202:
+        // 12-01 23:00 Pipes, four plans from the same spot each timed out, banned its first hop and ended in "no etherwarp path").
+        boolean noMana = com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv();
+        if (noMana && pendingInteract != null) {
+            ticksSinceProgress = 0;
+            return true;
+        }
         if (ticksSinceProgress > deadline + ServerLag.ticksSince(progressLag)) {
-            if (confirmed < issued.size() && lastGood != null) {
+            if (confirmed < issued.size() && lastGood != null && !noMana) {
                 TripCache.refuseHop(lastGood, issued.get(confirmed));   // the plan from here must not send it again
             }
             offPath(confirmed < issued.size() ? "warp " + (confirmed + 1) + " never landed"
