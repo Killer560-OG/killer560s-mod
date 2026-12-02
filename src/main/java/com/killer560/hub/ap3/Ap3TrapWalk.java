@@ -50,6 +50,9 @@ public final class Ap3TrapWalk {
     /** Ap3RouteRunner's numbers, for the same reasons (see there). */
     private static final double DRIFT_LIMIT = 0.35;
     private static final double LOST_LIMIT = 1.5;
+    /** Ticks pushed against a block with no ground gained before a walk is dropped and planned again. */
+    private static final int PIN_TICKS = 3;
+    private static int pinTicks;
     private static final int PLAN_LATENCY = 6;
     private static final int REPLAN_EVERY = 20;
     private static final int RETRY_EVERY = 20;
@@ -159,6 +162,7 @@ public final class Ap3TrapWalk {
         lastSneak = false;
         retryIn = RETRY_EVERY;
         stalls = 0;
+        pinTicks = 0;
         acceptFrom = SEQ.get() + 1;
         Ap3RouteMath.RouteState from = Ap3RouteRunner.stateOf(player);
         LOGGER.info("[TrapWalk] {}: walk starts at ({}, {}, {}) to ({}, {}, {}), {} blocks, arriving within {} - AP3 path "
@@ -203,6 +207,17 @@ public final class Ap3TrapWalk {
      * ({@link #onCorrection}).
      */
     public static void beginAlign(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what) {
+        beginAlign(client, player, to, halfX, halfZ, what, false);
+    }
+
+    /**
+     * {@link #beginAlign} for the align that ends a route's own walk onto a node ({@code rewalk}): the align steers a
+     * straight line and knows no blocks, so one that a block holds (New Trap #6 in its pocket beside the chest,
+     * killer560 2026-11-28 and twice on 11-29: off its point for the whole 101 ticks, then refused) is planned as a walk
+     * from there, as a walk's own align is.
+     */
+    public static void beginAlign(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what,
+                                  boolean rewalk) {
         cancel(null);
         label = what == null ? "" : what;
         onPlanned = null;
@@ -214,7 +229,7 @@ public final class Ap3TrapWalk {
         ticks = 0;
         alignTicks = 0;
         settleTicks = 0;
-        rewalks = MAX_REWALKS;   // an ALIGN node has no walk to plan again
+        rewalks = rewalk ? 0 : MAX_REWALKS;   // an ALIGN node has no walk to plan again
         lastSneak = false;
         retryIn = RETRY_EVERY;
         acceptFrom = SEQ.get() + 1;
@@ -233,6 +248,13 @@ public final class Ap3TrapWalk {
      * Plays {@code saved} from where he stands when it fits (AP3's reuse rule: within {@link #SAVED_MAX_OFF} and
      * {@link #SAVED_MAX_SPEED_OFF} of where it was planned). @return false when it does not fit.
      */
+    /** He is off {@code from} (where a plan was asked from) by the drift limit in place or the saved-walk limit in speed. */
+    private static boolean movedSince(LocalPlayer player, Ap3RouteMath.RouteState from) {
+        Vec3 v = player.getDeltaMovement();
+        return Math.hypot(player.getX() - from.x, player.getZ() - from.z) > DRIFT_LIMIT
+                || Math.abs(v.horizontalDistance() - Math.hypot(from.vx, from.vz)) > SAVED_MAX_SPEED_OFF;
+    }
+
     private static boolean replay(LocalPlayer player, SavedWalk saved) {
         Ap3RouteMath.RouteState from = Ap3RouteRunner.stateOf(player);
         double off = Math.hypot(from.x - saved.x(), from.z - saved.z());
@@ -413,6 +435,15 @@ public final class Ap3TrapWalk {
             } else if (!wasFirst) {
                 stalls++;
             }
+            if (fresh != null && plan == null && !wasFirst && from != null && movedSince(player, from)) {
+                // trap-runs-1130 (his New Trap 11-30 07:13): a re-plan asked with no plan running starts at step 0 from
+                // where he stood when it was asked, but he coasted on while it ran (9-13 ticks) - played from here its
+                // keys overshot 3 blocks each way. Ask again from where he is now; at rest the next one fits.
+                LOGGER.info("[TrapWalk] {}: the re-plan was made from ({}, {}) - he has moved {} since; asking again from here",
+                        label, f(from.x), f(from.z), f(Math.hypot(player.getX() - from.x, player.getZ() - from.z)));
+                fresh = null;
+                retryIn = 0;
+            }
             if (fresh != null && (plan == null || stepIndex >= pendingAt)) {
                 int late = plan == null ? 0 : Math.max(0, stepIndex - pendingAt);
                 if (late < fresh.steps.length) {
@@ -472,6 +503,29 @@ public final class Ap3TrapWalk {
                 LOGGER.info("[TrapWalk] {}: {} blocks off the plan at step {} - re-planning{}", label, f(off), stepIndex,
                         lost ? " (lost - holding still)" : "");
             }
+        }
+        // trap-runs-1130: pinned on a wall or stair edge (no ground gained for PIN_TICKS while keys push): the saved or
+        // planned walk does not fit this world; drop it and plan from where he stands this very tick, no delay.
+        Ap3RoutePlanner.Step next = plan.steps[stepIndex];
+        boolean pushing = next.keys().fw() != 0 || next.keys().st() != 0;
+        if (pushing && player.horizontalCollision && Math.hypot(player.getX() - player.xo, player.getZ() - player.zo) < 0.02) {
+            pinTicks++;
+        } else {
+            pinTicks = 0;
+        }
+        if (pinTicks >= PIN_TICKS) {
+            pinTicks = 0;
+            LOGGER.info("[TrapWalk] {}: pinned at ({}, {}) at step {} - planning again from here", label,
+                    f(player.getX()), f(player.getZ()), stepIndex);
+            plan = null;
+            predicted = null;
+            planning = false;
+            acceptFrom = SEQ.get() + 1;
+            Ap3RouteMath.RouteState here = Ap3RouteRunner.stateOf(player);
+            if (readWorld(client, player, here, false)) {
+                startPlanning(player, here, 0, false);
+            }
+            return null;
         }
         boolean worth = drifted || !plan.complete || off > 0.05;
         if (!planning && worth && (drifted || stepIndex - lastPlanStep >= REPLAN_EVERY)) {
@@ -550,9 +604,11 @@ public final class Ap3TrapWalk {
                         alignTicks, err));
             } else {
                 LOGGER.info("[TrapWalk] {}: align gives up at ({}, {}, {}) onto ({}, {}), speed {}, against a block {}, on"
-                                + " the ground {}", label, f(player.getX()), f(player.getY()), f(player.getZ()), f(gate.x),
-                        f(gate.z), String.format(Locale.US, "%.4f", vel.horizontalDistance()), player.horizontalCollision,
-                        player.onGround());
+                                + " the ground {}, body yaw {}, sneak {}, closest {} at tick {}", label, f(player.getX()),
+                        f(player.getY()), f(player.getZ()), f(gate.x), f(gate.z),
+                        String.format(Locale.US, "%.4f", vel.horizontalDistance()), player.horizontalCollision,
+                        player.onGround(), f(player.getYRot()), lastSneak, String.format(Locale.US, "%.4f", alignBest),
+                        alignBestAt);
                 refuse(String.format(Locale.US, "couldn't align on the node (%.4f blocks off after %d ticks)",
                         err, alignTicks));
             }

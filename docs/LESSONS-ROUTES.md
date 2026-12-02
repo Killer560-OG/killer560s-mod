@@ -51,6 +51,24 @@ and Auto Clear are in [LESSONS-AUTOCLEAR.md](LESSONS-AUTOCLEAR.md). Problem, the
   good (trapawait-1122): vanilla queues a mouse click only on the press, but `KeyboardHandler` calls `KeyMapping.click`
   on every key REPEAT too, so a keyboard-bound attack held down (or a 20 CPS clicker) is queued each tick. After 40
   given-back ticks the node now fires from where he stands (62-argrim-1123-trapwalkalign-attack-every-tick).
+- **A trap walk whose node lies against a wall runs into the wall instead of aligning** (newtrap-corner-1129, killer560
+  2026-11-29: "instead of having it align up high can it just run fully into the corner by the chest? that way it isnt as
+  slow"). New Trap #6 sits in a 1-wide pocket beside the chest (room x 27, z 14, y 90; the chest's box ends at x 26.9375);
+  the align onto its mid-pocket point took 10-24 ticks and twice stalled 101 ticks 0.2-0.6 off on 11-29. Its point is now
+  27.5 / 14.3 against the pocket's north wall and #5's walk yaw -173.1 (0.12 east a block: less snags the 1-block nook at
+  x 28 z 18 from a pearl landing at x 27.1, more misses the hole from x 26.3). `RouteExecutor.walkAlignOnto` keeps the held
+  walk while a box at the node's point, 0.05 further along the walk's main axis, collides (`wallAhead`); he slides into the
+  NE corner (27.7 / 14.3, whole box over the 1x1 hole) and the node fires once he is still inside it, else the align runs
+  as before. Sim #4 -> #6: 46-48 ticks before, 41-42 after, no align (1121-sim-trap-routes asserts the spot and no align;
+  1129-sim-trap-pearl-spread's 12 landings all fired within 0.18 of the corner). The capture in `rooms/New_Trap.json` is
+  stored turned: route (x, z) is capture (z, 30 - x).
+  A bundled route edit never reaches a player with his OWN Auto Routes route for the room (AutoTrap.overlayFor hands the
+  bundled one over only while he has none): his 26.3 kept #6 at 27.5 / 14.5 (0.2 short of the wall) and the 0.05 probe
+  from that point aligned him there for 67 ticks (trap-beams-again-1129). `wallAhead` now probes from the point by the room
+  his box has inside the node's ring plus 0.05, and a still stop fires the node only against the wall and inside it.
+  The probe box sits on HIS line across the walk, not the point's: in r0 the corner wall lies beside the point's line
+  (he slides to x 27.7), and a probe on the point's x aligned 0.775 off once. Testkit 1129-sim-trap-ownroute installs
+  his values as his own route.
 - **An await in a bundled trap route waits for HIS secret; the sim case must take one** (trapawait-1122): New Trap's #6
   awaits 1 secret (his route, 4a639361c). In the sim nobody takes it, so 1121-sim-trap-routes on the old case sat at #6 on
   every rotation: the await was right, the case was wrong. The case now checks #6 holds 80 ticks, then counts a lever click
@@ -695,3 +713,5 @@ and Auto Clear are in [LESSONS-AUTOCLEAR.md](LESSONS-AUTOCLEAR.md). Problem, the
 
 - Map/Auto Clear path warps and no mana (pipesnoland-1202, 12-01 23:00 Pipes): `ClearExecutor` holds a queued hop unsent while `PlayerStatsFeature.manaTooLowForAotv()`, but its stall clock kept counting and called the held hop "never landed" nine ticks later; `TripCache.refuseHop` banned it and four replans from the same spot ended in "no etherwarp path". The clock now stands still while a hop is held for mana, and a hop the server refused for mana is not banned. Testkit 1202-hx-mana-hold. A log line "never landed" with no `use_item` out beside it is a held hop, not a lost warp.
 - Etherwarp mana gate (manacost-1202, 2026-12-02): an Aspect of the Void costs what its lore says (his: Mana Cost 90 under the SNEAK RIGHT CLICK ability, 23 for the plain one), not a fixed 50, and the action bar lags ~10 ticks behind a use, so three warps in a row went out on one stale 204 and the third drew NOT ENOUGH MANA (Auto Clear, 2026-12-01). `PlayerStatsFeature.manaTooLowForAotv(held)` reads the cost from the held lore and subtracts the mana our own uses spent since the bar last printed a figure (`onUseSent`, called from RightClickSendMixin for every sent use; counted for 2 s only). Testkit 1202-logic-mana-lore-cost.
+- **Trap walks: a saved walk that pins him is dropped and planned again that tick; never adopt a re-plan made from where he no longer is** (trap-runs-1130, his New Trap of 11-30 07:13: #7 to #8 took 89 ticks against its saved 23). The saved walk pinned him on the stairs; two re-plans asked mid-coast arrived 9-13 ticks later and were played from step 0 (3 blocks of overshoot each way), so `Ap3TrapWalk.movedSince` asks again. A pre-check that simulated the saved walk from the begin() snapshot was tried and removed: the snapshot keeps one surface per column, so it rejected the good New Trap #1 to #2 walk that climbs 6 blocks (ended 5.98 off, 1122-sim-trapstart). Pin rule: PIN_TICKS (3) ticks of horizontal collision with keys pushing and under 0.02 moved drop the plan and plan from the current state at once.
+- **A start warp that lands short inside a trap room is walked, not stopped** (trap-runs-1130, his Old Trap of 11-30 07:11:58: the start etherwarp landed 3.6 short inside the room, no warp works there, Autopilot's trip failed and Auto Secret stopped). Auto Secret's decide now walks onto the trap route's start node (within 12 flat, 1.5 up or down) through `RouteExecutor.startByWalk` (testkit 1130-sim-trap-startwalk).

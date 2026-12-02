@@ -1271,6 +1271,14 @@ public final class AutoSecretFeature {
         if (here >= 0 && layout.entry(here) != null && "TRAP".equalsIgnoreCase(layout.entry(here).type)) {
             // killer560 (docs/SIM.md "Trap rooms take your abilities"): no etherwarp, teleport or ability works in a trap
             // room, so no trip can start here - waiting would be forever. His trap routes are meant to end outside it.
+            String trapName = layout.name(here);
+            if (!secreted.contains(trapName) && AutoRoutesFeature.walkOntoTrapStart(layout, here)) {
+                // Off the trap route's start node inside the room (a start warp that landed short): the route walks onto
+                // it and runs (trap-runs-1130, his Old Trap 11-30 07:11:58).
+                target = trapName;
+                beginRoute();
+                return;
+            }
             stop("in " + layout.name(here) + ", a trap room: no etherwarp or ability works in one, so it can't warp out -"
                     + " walk out and start it again (a trap route should end outside the room)", false);
             return;
@@ -4866,7 +4874,16 @@ public final class AutoSecretFeature {
                 // (acwaits-1121: Pipes stood 112 t on "next #13 ETHERWARP (walk to it)" until he pressed S).
                 boolean walk = walkWaitTicks >= WALK_WAIT_TICKS;
                 walkWaitTicks = 0;
-                if (walk && walkWarps++ < MAX_WALK_WARPS && AutoRoutesFeature.warpOntoWalkNode()) {
+                boolean trap = walk && com.killer560.hub.autotrap.AutoTrap.isTrapRoom(RouteExecutor.runningRoom());
+                if (trap && walkWarps++ < MAX_WALK_WARPS && RouteExecutor.walkGapInTrapRoom()) {
+                    // No ability works in a trap room: the route walks him onto the node itself, never a warp
+                    // (ac-trap-nowarp-1129: the warp was refused and the run stopped inside New Trap).
+                    LOGGER.info("[AutoSecret] route {}: its next node needs a walk - the route walks onto it (trap room)",
+                            target);
+                    routeIdleTicks = 0;
+                    return;
+                }
+                if (walk && !trap && walkWarps++ < MAX_WALK_WARPS && AutoRoutesFeature.warpOntoWalkNode()) {
                     // The walk is a warp onto that node, and the route goes on from it (ap-stop289-1122: his Atlas,
                     // Archway, Bridges and Market routes were left here with 13 of the S+'s secrets in them).
                     LOGGER.info("[AutoSecret] route {}: its next node needs a walk - warping onto it", target);

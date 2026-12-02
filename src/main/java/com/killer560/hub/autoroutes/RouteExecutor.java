@@ -972,6 +972,27 @@ public final class RouteExecutor {
     /** Starts playback of {@code route} from {@code startNode} (a node of that route). Only the feature's arming
      *  logic calls this, after every interlock in {@link AutoRoutesFeature} has passed. */
     static boolean start(Route r, RouteCoords.Frame f, RouteNode startNode) {
+        return start(r, f, startNode, true);
+    }
+
+    /**
+     * Starts {@code r} in a TRAP room he stands in, off its start node: the route walks him onto the node first and fires
+     * it on arrival, as a gap walk does mid-route (trap-runs-1130: his Old Trap 11-30 07:11:58 - the start-node warp landed
+     * 3.6 short inside the door, nothing warps out of or inside a trap room, and Dungeon Autopilot stopped there).
+     * @return true when the walk started
+     */
+    public static boolean startByWalk(Route r, RouteCoords.Frame f, RouteNode startNode) {
+        if (!start(r, f, startNode, false)) {
+            return false;
+        }
+        if (walkGapInTrapRoom()) {
+            return true;
+        }
+        stop("could not walk onto the start node");
+        return false;
+    }
+
+    private static boolean start(Route r, RouteCoords.Frame f, RouteNode startNode, boolean fireNow) {
         justFinished = false;
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
@@ -1070,6 +1091,11 @@ public final class RouteExecutor {
         // the second I hit that node it should go off"). This used to wait for the next tick's walk step to find
         // him inside the ring again, and on a path-less route a player still walking could be out of it by then.
         // Every node stacked on the start node's tile goes with it.
+        if (!fireNow) {
+            pearlUntil = 0;
+            planSneak(null); // the start node is the walk's target (not in place): awaitingWalk() holds
+            return true;
+        }
         beginStack(startNode);
         // tick() does this for every later tick; the firing tick runs from the arming code instead.
         applyFallbackKeys(client);
@@ -2230,16 +2256,30 @@ public final class RouteExecutor {
             double hz = node.halfRealZ(rot);
             double half = player.getBbWidth() / 2.0;
             Vec3 v = player.getDeltaMovement();
-            if (Math.abs(player.getX() - nodeAt.x) <= hx - half && Math.abs(player.getZ() - nodeAt.z) <= hz - half
-                    && v.x * v.x + v.z * v.z < 0.05 * 0.05) {
+            boolean still = v.x * v.x + v.z * v.z < 0.05 * 0.05;
+            if (Math.abs(player.getX() - nodeAt.x) <= hx - half && Math.abs(player.getZ() - nodeAt.z) <= hz - half && still) {
                 return false;
+            }
+            if (wallAhead(player, nodeAt, hx - half, hz - half)) {
+                // A wall inside the node's ring stops the walk (killer560, 2026-11-29, New Trap #6 in the pocket by the chest:
+                // "instead of having it align up high can it just run fully into the corner by the chest? that way it isnt
+                // as slow"): the walk runs on into it, and the node fires once he stands still against it in the node (else
+                // the align, as before). Within the ring, not only at the point: his own route's #6 is 0.2 short of that
+                // wall, so a probe from the point alone aligned there (trap-beams-again-1129).
+                if (!still) {
+                    return true;
+                }
+                if (wallAhead(player, player.position(), 0.0, 0.0)
+                        && node.contains(frame, nodeAt, AutoRoutesConfig.getInstance().getHeight(), feetBox(player))) {
+                    return false;
+                }
             }
             walkAlignNode = node;
             walkAligns++;
             walkAlignYields = 0;
             trapWalk = true; // Ap3TrapWalk is driving: stop(), endWalkHold and the node's beginAction cancel it
             Ap3TrapWalk.beginAlign(client, player, nodeAt, hx, hz,
-                    "Walk onto #" + (route.indexOf(node) + 1) + " in " + frame.roomName());
+                    "Walk onto #" + (route.indexOf(node) + 1) + " in " + frame.roomName(), true);
             LOGGER.info("[AutoRoutes] walk reached node #{} {} off its point - aligning onto it before it fires",
                     route.indexOf(node) + 1, String.format(Locale.US, "%.3f",
                             Math.hypot(nodeAt.x - player.getX(), nodeAt.z - player.getZ())));
@@ -2260,17 +2300,101 @@ public final class RouteExecutor {
             trapWalk = false;
             return false;
         }
-        Ap3TrapWalk.Drive d = Ap3TrapWalk.tick(client, player);
-        Ap3TrapWalk.Phase phase = Ap3TrapWalk.phase();
-        if (phase == Ap3TrapWalk.Phase.ARRIVED || phase == Ap3TrapWalk.Phase.REFUSED) {
-            LOGGER.info("[AutoRoutes] walk onto node #{}: {} at ({}, {}) - firing it", route.indexOf(node) + 1,
-                    phase == Ap3TrapWalk.Phase.ARRIVED ? "on the point" : "align refused (" + Ap3TrapWalk.refusal() + ")",
+        if (walkGapWalk && player.onGround()
+                && node.contains(frame, nodeAt, AutoRoutesConfig.getInstance().getHeight(), feetBox(player))) {
+            // A gap walk only has to bring him into the node, as his own walk would: standing in it, it fires (an align
+            // carried down a drop stood 0.28 off at the bottom until the 5 s timeout, 1129-sim-trap-nowarp r90).
+            LOGGER.info("[AutoRoutes] walk onto node #{}: in the node at ({}, {}) - firing it", route.indexOf(node) + 1,
                     String.format(Locale.US, "%.3f", player.getX()), String.format(Locale.US, "%.3f", player.getZ()));
             walkAlignNode = null;
+            walkGapWalk = false;
+            Ap3TrapWalk.cancel("in the node");
             trapWalk = false;
             return false;
         }
+        Ap3TrapWalk.Drive d = Ap3TrapWalk.tick(client, player);
+        Ap3TrapWalk.Phase phase = Ap3TrapWalk.phase();
+        if (phase == Ap3TrapWalk.Phase.ARRIVED || phase == Ap3TrapWalk.Phase.REFUSED) {
+            // A gap walk fires the node only from inside it: one that ends over a drop onto the node (or was refused)
+            // goes back to the walk step, which fires the node when he lands in it.
+            boolean fire = !walkGapWalk || node.contains(frame, nodeAt, AutoRoutesConfig.getInstance().getHeight(), feetBox(player));
+            LOGGER.info("[AutoRoutes] walk onto node #{}: {} at ({}, {}) - {}", route.indexOf(node) + 1,
+                    phase == Ap3TrapWalk.Phase.ARRIVED ? "on the point" : "align refused (" + Ap3TrapWalk.refusal() + ")",
+                    String.format(Locale.US, "%.3f", player.getX()), String.format(Locale.US, "%.3f", player.getZ()),
+                    fire ? "firing it" : "not in the node yet, it fires when he is");
+            walkAlignNode = null;
+            walkGapWalk = false;
+            trapWalk = false;
+            return !fire;
+        }
         applyDrive(player, d);
+        return true;
+    }
+
+    /**
+     * A block stops a walk along the held yaw's main axis within the node's ring at {@code at}: his box at its line, moved on
+     * by the room he has inside the ring on that axis ({@code roomX}/{@code roomZ}) plus 0.05, collides.
+     */
+    private static boolean wallAhead(LocalPlayer player, Vec3 at, double roomX, double roomZ) {
+        double r = Math.toRadians(walkHoldYaw);
+        double dx = -Math.sin(r);
+        double dz = Math.cos(r);
+        boolean alongX = Math.abs(dx) > Math.abs(dz);
+        // His own line across the walk (not the node's): the walk keeps it, and a corner beside the point stops him where
+        // the point's line has no wall (his own route's r0 aligned 0.775 off, 1129-sim-trap-ownroute).
+        net.minecraft.world.phys.AABB box = player.getBoundingBox().move(alongX ? at.x - player.getX() : 0.0,
+                at.y + 0.01 - player.getY(), alongX ? 0.0 : at.z - player.getZ());
+        double on = Math.max(0.0, alongX ? roomX : roomZ) + 0.05;
+        return !player.level().noCollision(player, box.move(alongX ? Math.signum(dx) * on : 0.0, 0.0,
+                alongX ? 0.0 : Math.signum(dz) * on));
+    }
+
+    /** {@link #walkAlignNode} is a gap walk ({@link #walkGapInTrapRoom}), not the end of a held walk. */
+    private static boolean walkGapWalk;
+    /** Gap walks begun, ever - read by the testkit. */
+    private static int trapGapWalks;
+    /** A node this close (flat) is aligned onto, also when it lies down a drop; further out AP3's walk planner goes. */
+    private static final double GAP_ALIGN_REACH = 1.5;
+
+    public static int trapGapWalks() {
+        return trapGapWalks;
+    }
+
+    /**
+     * Auto Secret / Dungeon Autopilot in a TRAP room (ac-trap-nowarp-1129): a path-less route stands between nodes
+     * because its next node needs a walk. No ability works in a trap room, so the warp other rooms get
+     * ({@link AutoRoutesFeature#warpOntoWalkNode}) was refused by the server and the run stopped (killer560's run 9,
+     * 2026-11-29 01:45:02: New Trap #6 fired 0.61 beside the hole it drops through, and #7 lies at its bottom). The
+     * route walks him onto the node itself: AP3's align when the node is close (his feet reach the hole and he drops
+     * onto it), AP3's walk planner otherwise - the same discrete keys and body turn as every trap-room walk.
+     * @return true when the walk was started
+     */
+    public static boolean walkGapInTrapRoom() {
+        Minecraft client = Minecraft.getInstance();
+        LocalPlayer player = client.player;
+        if (!awaitingWalk() || !inTrapRoom() || player == null || nextNode >= ordered.size()) {
+            return false;
+        }
+        RouteNode node = ordered.get(nextNode);
+        Vec3 to = RouteCoords.toReal(frame, node.relativePos());
+        int rot = frame.rotation();
+        double hx = node.halfRealX(rot);
+        double hz = node.halfRealZ(rot);
+        double flat = Math.hypot(to.x - player.getX(), to.z - player.getZ());
+        String what = "Walk gap onto #" + (route.indexOf(node) + 1) + " in " + frame.roomName();
+        walkAlignNode = node;
+        walkGapWalk = true;
+        walkAlignYields = 0;
+        trapWalk = true; // Ap3TrapWalk is driving: stop(), endWalkHold and the node's beginAction cancel it
+        trapGapWalks++;
+        LOGGER.info("[AutoRoutes] walk gap in a trap room: walking onto #{} ({}) {} off ({} below) - no warp works here",
+                route.indexOf(node) + 1, node.type, String.format(Locale.US, "%.3f", flat),
+                String.format(Locale.US, "%.2f", player.getY() - to.y));
+        if (flat <= GAP_ALIGN_REACH) {
+            Ap3TrapWalk.beginAlign(client, player, to, hx, hz, what, true);
+        } else {
+            Ap3TrapWalk.begin(client, player, to, Math.min(hx, hz) * 0.8, what, null, null);
+        }
         return true;
     }
 
@@ -2295,6 +2419,7 @@ public final class RouteExecutor {
     private static void endWalkHold() {
         if (walkAlignNode != null) {
             walkAlignNode = null;
+            walkGapWalk = false;
             if (trapWalk) {
                 Ap3TrapWalk.cancel("the walk ended");
                 trapWalk = false;
@@ -5177,6 +5302,36 @@ public final class RouteExecutor {
         return true;
     }
 
+    /** The look the USE_ITEM node being fired uses: its saved one, or {@link PearlAim}'s for an ender pearl. */
+    private static float useYaw;
+    private static float usePitch;
+
+    /**
+     * An ender pearl node throws with the look near its saved one that best survives the server's random throw spread
+     * (New Trap's saved look struck the lip of its hole about one throw in ten). The landing it is judged by is the
+     * next node in order that is not on this tile; with none, or no better look, the saved look stays.
+     */
+    private static void aimPearl(LocalPlayer player, RouteNode node) {
+        int at = node.item == null || !node.item.toUpperCase(Locale.ROOT).contains("PEARL") ? -1 : ordered.indexOf(node);
+        for (int k = at + 1; at >= 0 && k < ordered.size(); k++) {
+            RouteNode n = ordered.get(k);
+            Vec3 land = RouteCoords.toReal(frame, n.x, n.y, n.z);
+            if (land.distanceToSqr(player.position()) > 9) {
+                long t0 = System.nanoTime();
+                float[] look = PearlAim.pick(player, useYaw, usePitch, land);
+                LOGGER.info("[AutoRoutes] Node {} pearl look {} / {}: lands on node {} with a spread score of {} of {} (saved "
+                                + "look {} / {}: {}) - {} look(s) flown in {} ms", nodeTag(node),
+                        String.format(Locale.ROOT, "%.2f", look[0]), String.format(Locale.ROOT, "%.2f", look[1]), nodeTag(n),
+                        (int) look[2], PearlAim.FULL, String.format(Locale.ROOT, "%.2f", useYaw),
+                        String.format(Locale.ROOT, "%.2f", usePitch), (int) look[3], (int) look[4],
+                        (System.nanoTime() - t0) / 1_000_000);
+                useYaw = look[0];
+                usePitch = look[1];
+                return;
+            }
+        }
+    }
+
     private static void tickUseItem(Minecraft client, LocalPlayer player, RouteNode node) {
         if (step != Step.CONFIRM && useYieldsToHisAttack(client, player, node)) {
             return; // before PREP's hotbar swap too: his attack is made with his own item
@@ -5204,7 +5359,10 @@ public final class RouteExecutor {
             // instead of transmitting, a chest or lever is not opened with an item in hand).
             forceSneak = false;
             wantSneak = false;
-            aimAt(node);
+            useYaw = RouteCoords.toRealYaw(frame, node.yaw);
+            usePitch = node.pitch;
+            aimPearl(player, node);
+            aimAt(useYaw, usePitch, node);
             step = Step.AIM;
             stepTicks = 0;
         }
@@ -5226,7 +5384,7 @@ public final class RouteExecutor {
                 return;
             }
             // A block click may be unpaired on the server (util/RightClick): the use's look reaches it first.
-            if (turnFirst(player, RouteCoords.toRealYaw(frame, node.yaw), node.pitch, "[AutoRoutes] Use node")) {
+            if (turnFirst(player, useYaw, usePitch, "[AutoRoutes] Use node")) {
                 logHold("useturn:" + traceIndex(node), "node {} USE_ITEM: waiting for the server to hear the look first "
                         + "(a block click is unpaired)", nodeTag(node));
                 return;
@@ -5236,10 +5394,10 @@ public final class RouteExecutor {
             }
             actionOrigin = player.position();
             teleportPacketSeen = false;
-            useHeldItem(client, player, RouteCoords.toRealYaw(frame, node.yaw), node.pitch, true);
+            useHeldItem(client, player, useYaw, usePitch, true);
             BlockPos useAt = traceTarget(node);
             RouteTrace.sent(traceIndex(node), "USE_ITEM " + node.item, actionOrigin, node.hasLanding ? useAt : null,
-                    node.hasLanding ? blockName(useAt) : null, RouteCoords.toRealYaw(frame, node.yaw), node.pitch);
+                    node.hasLanding ? blockName(useAt) : null, useYaw, usePitch);
             logActed(node, " (" + node.item + ")");
             step = Step.CONFIRM;
             stepTicks = 0;

@@ -739,6 +739,31 @@ public final class AutoRoutesFeature {
         return start == null ? null : new RoomRoute(frame, route, start);
     }
 
+    /** How far (flat) from a trap route's start node he may stand inside the room for the route to walk onto it. */
+    private static final double TRAP_START_WALK_REACH = 12.0;
+
+    /**
+     * He stands in TRAP room {@code room}, off its route's start node, with the route not running: nothing warps there, so
+     * the route walks onto its start node and fires it ({@link RouteExecutor#startByWalk}). @return true when it started
+     */
+    public static boolean walkOntoTrapStart(DungeonLayout layout, int room) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        RoomRoute rr = roomRoute(layout, room);
+        if (player == null || rr == null || RouteExecutor.isRunning() || !AutoRoutesConfig.getInstance().isEnabled()
+                || !com.killer560.hub.autotrap.AutoTrap.isTrapRoom(rr.frame().roomName()) || !player.onGround()) {
+            return false;
+        }
+        Vec3 at = RouteCoords.toReal(rr.frame(), rr.start().relativePos());
+        double flat = Math.hypot(at.x - player.getX(), at.z - player.getZ());
+        if (flat > TRAP_START_WALK_REACH || Math.abs(at.y - player.getY()) > 1.5) {
+            return false;
+        }
+        RouteExecutor.clearStoppedByUser();
+        LOGGER.info("[AutoRoutes] {}: {} off its start node #{} inside the trap room - walking onto it (no warp works here)",
+                rr.frame().roomName(), String.format(java.util.Locale.US, "%.2f", flat), rr.route().indexOf(rr.start()) + 1);
+        return RouteExecutor.startByWalk(rr.route(), rr.frame(), rr.start());
+    }
+
     public static boolean warpToStartNode(DungeonLayout layout, int room) {
         // Asking to be taken to the start node is as deliberate as typing /ar start: a stop the player made
         // earlier must not make the route refuse to arm when they land (2026-09-16 review).

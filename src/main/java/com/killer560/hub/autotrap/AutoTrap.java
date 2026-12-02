@@ -257,8 +257,28 @@ public final class AutoTrap {
                 ModChat.send("Auto Trap", ModChat.dim("Left " + left + " - trap done"));
             }
         }
+        if (inTrap == null || !inTrap.equals(now)) {
+            standTicks = 0;
+            standWalks = 0;
+        } else if (isEnabled() && client.player.onGround() && RouteExecutor.awaitingWalk()
+                && now.equals(RouteExecutor.runningRoom())) {
+            // The trap route stands short of its next node (a pearl the server's throw spread carried beside it): nothing
+            // warps in here, so the route walks itself onto the node (ac-trap-1129).
+            if (++standTicks >= STAND_TICKS && standWalks < STAND_WALKS && RouteExecutor.walkGapInTrapRoom()) {
+                standWalks++;
+                standTicks = 0;
+            }
+        } else {
+            standTicks = 0;
+        }
         inTrap = now;
     }
+
+    /** Ticks the trap route has stood waiting for a walk, and the gap walks started for it in this trap room. */
+    private static int standTicks;
+    private static int standWalks;
+    private static final int STAND_TICKS = 6; // under Dungeon Autopilot's 10-tick walk-wait guard
+    private static final int STAND_WALKS = 3;
 
     /**
      * Blocks past a trap room's edge he must be before he has left it. The map's room edge and the server's are not the
