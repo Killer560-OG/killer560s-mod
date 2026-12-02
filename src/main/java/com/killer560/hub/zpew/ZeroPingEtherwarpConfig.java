@@ -233,7 +233,7 @@ public final class ZeroPingEtherwarpConfig {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && multiWarps && autoCharge && !noBlink
                 && (tickSplit && multiWarpsFor.get(ZpewSource.Group.MANUAL) || multiWarpsFor.get(ZpewSource.Group.AUTO_ROUTES)
                 || multiWarpsFor.get(ZpewSource.Group.INTERACTIVE_MAP))
-                && com.killer560.hub.secrets.DungeonState.isInDungeon();
+                && com.killer560.hub.secrets.DungeonState.isInDungeon() && !com.killer560.hub.livemap.LiveMapFeature.isInBoss();
     }
 
     /** Multi Warp Mode as it applies: Tick Split only in a cheat build (a legit build folds it to Burst). */
