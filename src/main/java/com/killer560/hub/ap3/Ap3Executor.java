@@ -1292,6 +1292,7 @@ public final class Ap3Executor {
             prePlanAfterAlignX = activeNode.x;
             prePlanAfterAlignZ = activeNode.z;
             prePlanAfterAlign = true;
+            dropMoversBefore(activeNode);
         }
         if (activeNode != null && activeNode.type == Ap3Node.Type.CRYSTAL) {
             com.killer560.hub.dungeonalerts.SpringBootsOverlay.setCountForAp3(false);
@@ -1350,6 +1351,31 @@ public final class Ap3Executor {
      * every queued mover fires and the last one wins (ap3setback-1116: an align crossed WALK #38 then RUN #39, and RUN
      * #39's direction from the align spot ran him off the platform). Such a mover yields to a queued one he still stands in.
      */
+    /**
+     * An align just landed: a WALK / RUN that comes BEFORE it in the chain and was queued on the way in (its box crossed
+     * while the align owned movement) is spent, not a walk to start from the align point. ap3-eeend-jitter-1201: his EE3
+     * ended on Fast Align #118 entered through RUN #116's box; #116 fired when the align ended, and its walk, steered back
+     * at the align point by fallSteer, threw him back and forth 0.5 blocks every tick until he took over.
+     */
+    private static void dropMoversBefore(Ap3Node align) {
+        if (chain == null) {
+            return;
+        }
+        int at = chain.nodes().indexOf(align);
+        if (at < 0) {
+            return;
+        }
+        queue.removeIf(q -> {
+            int qi = q.type.isMover() ? chain.nodes().indexOf(q) : -1;
+            boolean stale = qi >= 0 && qi < at;
+            if (stale) {
+                LOGGER.info("[AP3] {} #{} dropped: crossed on the way into align #{}, which it comes before",
+                        q.type.label(), number(q), number(align));
+            }
+            return stale;
+        });
+    }
+
     private static Ap3Node moverHeIsIn(Ap3Node node, Vec3 pos) {
         if (node.contains(pos)) return null;
         for (Ap3Node q : queue) {

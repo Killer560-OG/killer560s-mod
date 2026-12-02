@@ -43,7 +43,8 @@
      "Swap Accounts: a Banned section under the list shows each banned account's time left and end date, fills itself from Hypixel's ban message, and moves an account back when its ban ends.",
      "Inventory Walk: new Arrow Keys Turn setting (off by default) lets the arrow keys turn you while a menu is open, at a speed you set, so you can steer while walking in a menu; Menu Walk no longer sends a doubled sprint stop when you click in a server menu.",
      "Dungeons Autopilot now opens a closed pocket it cannot warp out of (Melon's blood spot): one thin wall block with the Dungeon Breaker when it has charges, else a Superboom, then it plans the warps through the hole",
-     "Sharp Shooter (i4): the Solver alone now highlights only the blocks you hit, in a new Hit Color; a new Show Predictions switch (off by default) shows the aim dots in Prediction Color, and hides a spot once either block beside it is hit."
+     "Sharp Shooter (i4): the Solver alone now highlights only the blocks you hit, in a new Hit Color; a new Show Predictions switch (off by default) shows the aim dots in Prediction Color, and hides a spot once either block beside it is hit.",
+     "AP3: a run node you cross on the way into an align no longer walks you back and forth after the align has put you on its point (seen at the end of EE3). |"
     ]
    }
   ]
