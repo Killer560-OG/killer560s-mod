@@ -1418,6 +1418,15 @@ public final class EtherwarpPathfinder {
         return ok ? again : null;
     }
 
+    /** Room by room first is tried this long for a trip through a shut gate (acplay2-1201: his 12-01 Entrance to Atlas trip
+     *  spent 670 ms failing it before the 1.2 s exact search that found the way; a success took 10 ms, testkit 1101-prerun-trip). */
+    public static final long GATE_LEGACY_NANOS = 150_000_000L;
+
+    /** The room-by-room planner's time budget: the config's, or {@link #GATE_LEGACY_NANOS} at most when a gate is read as air. */
+    public static long legacyBudgetNanos(long timeoutNanos, boolean gate) {
+        return gate ? Math.min(timeoutNanos, GATE_LEGACY_NANOS) : timeoutNanos;
+    }
+
     private static List<Node> legacyLegs(Vec3 from, BlockPos to, PathConfig cfg, double dist,
                                          DungeonLayout layout, java.util.Set<Long> air) {
         Level level = Minecraft.getInstance().level;
@@ -1471,7 +1480,7 @@ public final class EtherwarpPathfinder {
             lastRefusal = "every door on the way reads as locked";
             return null;
         }
-        long deadline = searchStart + cfg.timeout() * 1_000_000L;
+        long deadline = searchStart + legacyBudgetNanos(cfg.timeout() * 1_000_000L, air != null && !air.isEmpty());
         EtherSearch.CellTest cover = coverTest(view, level);
         EtherSearch.CellTest dead = deadEnds(layout);
         List<EtherSearch.Hop> path = new ArrayList<>();

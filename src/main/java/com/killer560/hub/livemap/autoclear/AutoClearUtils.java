@@ -195,7 +195,10 @@ public final class AutoClearUtils {
                 ? DungeonMapPathfinder.getDoorPos(layout, layout.currentRoom(), door) : null;
         if (goal != null && !TeleportUtils.landable(goal)) {
             // Not a block to land on (a slab, stairs, a missing floor): the nearest one that is, per the landing rules.
-            goal = TeleportUtils.nearestEtherwarpable(goal);
+            // A stand in a chunk the client does not have reads as air (a door far from the Entrance at the run's start, acplay2-1201:
+            // the blood door was dropped after three failed trips, so the first trip was lost): ask the planner's own view then.
+            BlockPos near = TeleportUtils.nearestEtherwarpable(goal);
+            goal = near != null ? near : TeleportUtils.nearestEtherwarpablePlanned(goal);
         }
         if (goal == null) {
             ModChat.send(ClearExecutor.CHAT, ModChat.bad("Could not find door coordinates"));

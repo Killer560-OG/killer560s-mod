@@ -1576,6 +1576,10 @@ public final class AutoSecretFeature {
             if (pick != null && quizGapClearsFirst(layout, pick, dist)) {
                 return true;
             }
+            if (pick != null && quizTripSparesInsta(quizGapSlack)
+                    && instaOnTheWay(layout, rooms, dist, pick, "the Quiz gap trip to " + pick.name())) {
+                return true;
+            }
             if (pick != null && goSecret(layout, pick, dist, "-", "-")) {
                 return true;
             }
@@ -1604,6 +1608,9 @@ public final class AutoSecretFeature {
         status = "At the Quiz: " + com.killer560.hub.puzzlesolvers.QuizState.describe();
         if (here && (AutoPuzzlesFeature.quizAnswerSpot() == null || atQuizSpot())) {
             beginQuizWait();
+            return true;
+        }
+        if (quizTripSparesInsta(left - quizTripBackTicks()) && instaOnTheWay(layout, rooms, dist, quiz, "the trip back to the Quiz")) {
             return true;
         }
         LOGGER.info("[AutoSecret] Quiz: question {} opens in {} tick(s) - back to the Quiz (the trip back ~{}, work left {})",
@@ -1665,6 +1672,54 @@ public final class AutoSecretFeature {
 
     /** Ticks kept in hand when a clear fills a Quiz gap (the clear's estimate is a straight-line one). */
     public static final int QUIZ_GAP_CLEAR_SPARE_TICKS = 20;
+    /**
+     * A countdown trip (the Quiz gap's room, the trip back) that would show a room worth an insta clear on the map clears
+     * it first (acplay2-1201, his 12-01 runs: Catwalk before the Quiz, Layers): the planner's own rule for a priority trip
+     * ({@link Autopilot#instaOnTheWay}), taken only with {@link #QUIZ_GAP_PART_MIN_LEFT} ticks of the countdown to spare,
+     * since an insta clear takes a few seconds. Autopilot only.
+     */
+    private static boolean instaOnTheWay(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
+                                         RoomStatus.Room target, String what) {
+        if (!pilot) {
+            return false;
+        }
+        Autopilot.Order o = Autopilot.instaOnTheWay(layout, rooms, dist, secreted, clearsDone, puzzlesDone, target, what);
+        if (o == null || o.room() == null) {
+            return false;
+        }
+        LOGGER.info("[AutoSecret] Quiz countdown: {} first - on the way ({})", o.room().name(), what);
+        goClear(layout, o.room(), dist, "Quiz countdown: ");
+        return true;
+    }
+
+    /**
+     * A Quiz-gap room's round trip: the trip there, its route's work and the trip back. A room still to clear is cleared on
+     * the same visit ({@code clear} = {@link AutoClearFeature#estimateClearOrGuess}'s trip and clear), so the clear REPLACES the
+     * walk there (acplay-1201, his 12-01 run 3: Quartz Knight, Withermancer and Red Blue were secreted in the gaps and
+     * visited again for their clears).
+     */
+    static double quizGapTotal(double[] clear, double fromHere, double work, double back) {
+        return (clear != null ? clear[0] : fromHere) + work + back;
+    }
+
+    /** For the testkit (1201-logic-acplay2-samevisit): {@link #quizGapTotal}. */
+    public static double quizGapTotalForTest(double[] clear, double fromHere, double work, double back) {
+        return quizGapTotal(clear, fromHere, work, back);
+    }
+
+    /** A countdown trip may stop for an insta clear when this much of the countdown is left over after the trip itself. */
+    static boolean quizTripSparesInsta(double leftOver) {
+        return leftOver >= QUIZ_GAP_PART_MIN_LEFT;
+    }
+
+    /** For the testkit (1201-logic-acplay2-instatrip). */
+    public static boolean quizTripSparesInstaForTest(double leftOver) {
+        return quizTripSparesInsta(leftOver);
+    }
+
+    /** Ticks quizGapRoom's pick leaves free in the countdown (left less its round trip), 0 with no pick. */
+    private static double quizGapSlack;
+
     /** A clear that does not fit whole is started only with this much of the countdown left (a clear is finished once started). */
     private static final int QUIZ_GAP_PART_MIN_LEFT = 100;
     /**
@@ -1812,7 +1867,7 @@ public final class AutoSecretFeature {
             double work = m.work()[i] * Math.max(1.0, AutopilotEstimates.routeFactor("SECRET:" + Autopilot.keyOf(cands.get(i)),
                     candRoutes.get(i), m.work()[i] / 20.0));
             double there = clear != null ? clear[0] : m.fromHere()[i];
-            totals[i] = there + work + m.between()[i][q];
+            totals[i] = quizGapTotal(clear, m.fromHere()[i], work, m.between()[i][q]);
             unfound[i] = cands.get(i).unfound();
             why.append(String.format(Locale.US, "%s %s%.0f+%.0f+%.0f=%.0f%s; ", cands.get(i).name(), clear != null ? "clear " : "", there,
                     work, m.between()[i][q], totals[i], totals[i] + QUIZ_GAP_CLEAR_SPARE_TICKS <= left ? ""
@@ -1827,6 +1882,7 @@ public final class AutoSecretFeature {
         }
         int loose = pick < 0 ? quizGapPick(totals, unfound, left, true) : -1;
         quizGapLoose = loose < 0 ? null : cands.get(loose);
+        quizGapSlack = pick < 0 ? 0 : left - totals[pick];
         quizGapLooseTotal = loose < 0 ? 0 : totals[loose];
         LOGGER.info("[AutoSecret] Quiz: {} tick(s) until question {} opens; round trips (there + route + back): {}-> {}",
                 left, com.killer560.hub.puzzlesolvers.QuizState.nextQuestion(), why, pick >= 0 ? cands.get(pick).name()
