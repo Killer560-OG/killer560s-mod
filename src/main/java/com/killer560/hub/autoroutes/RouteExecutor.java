@@ -5564,6 +5564,13 @@ public final class RouteExecutor {
         String KIND = bat ? "BAT" : "CRYPT";
         AutoRoutesConfig.CryptWeapon weapon = bat ? AutoRoutesConfig.getInstance().getBatWeapon()
                 : AutoRoutesConfig.getInstance().getCryptWeapon();
+        if (weapon == AutoRoutesConfig.CryptWeapon.BOTH) {
+            // Chosen once when the node starts (ArWeaponChoice), kept for its whole run.
+            if (step == Step.PREP) {
+                bothPick = pickBoth(client, player, bat);
+            }
+            weapon = bothPick;
+        }
         if (step == Step.PREP && RouteRunMemory.givenUp(RouteRunMemory.nodeKey(route, node))) {
             LOGGER.info("[AutoRoutes] Node #{} {}: given up on earlier this run - not attacking", route.indexOf(node) + 1, KIND);
             finishAction();
@@ -5801,6 +5808,45 @@ public final class RouteExecutor {
             }
             holdUse(client, player, node);
         }
+    }
+
+    /** What Both chose for the running crypt / bat node. */
+    private static AutoRoutesConfig.CryptWeapon bothPick = AutoRoutesConfig.CryptWeapon.HYPERION;
+
+    /**
+     * Crypt / Bat Weapon Both: the Hyperion or the Spirit Sceptre for the mobs this node can see, by
+     * {@link ArWeaponChoice#pick}. One line through ModChat.log, never chat.
+     */
+    private static AutoRoutesConfig.CryptWeapon pickBoth(Minecraft client, LocalPlayer player, boolean bat) {
+        List<? extends net.minecraft.world.entity.LivingEntity> mobs;
+        if (bat) {
+            var b = nearestSecretBat(client, player);
+            mobs = b == null ? List.of() : List.of(b);
+        } else {
+            mobs = CryptMobs.near(client, player, CRYPT_SEEK_RANGE);
+        }
+        int n = mobs.size();
+        boolean[] hits = new boolean[n];
+        boolean[] reaches = new boolean[n];
+        int[] ticks = new int[n];
+        Vec3 eye = player.getEyePosition();
+        for (int i = 0; i < n; i++) {
+            AABB box = mobs.get(i).getBoundingBox();
+            hits[i] = com.killer560.hub.autoclear.WeaponReach.hyperionHits(player.position(), box);
+            reaches[i] = sceptreReaches(client, player, mobs.get(i));
+            ticks[i] = com.killer560.hub.autoclear.WeaponReach.BAT_LAUNCH_TICKS
+                    + (int) Math.ceil(eye.distanceTo(box.getCenter()) / com.killer560.hub.autoclear.WeaponReach.BAT_BLOCKS_PER_TICK);
+        }
+        int hypeSlot = ItemIdentity.findHotbarSlot(player, "HYPERION");
+        int sceptreSlot = ItemIdentity.findHotbarSlot(player, "BAT_WAND");
+        int held = player.getInventory().getSelectedSlot();
+        ArWeaponChoice.Pick pick = ArWeaponChoice.pick(hypeSlot >= 0, sceptreSlot >= 0, hypeSlot == held, sceptreSlot == held,
+                hits, reaches, ticks,
+                com.killer560.hub.playerstats.PlayerStatsFeature.manaNow(),
+                com.killer560.hub.playerstats.PlayerStatsFeature.manaMaxNow());
+        ModChat.log("AutoRoutes", ModChat.dim((bat ? "Bat" : "Crypt") + " node, Both: " + pick.weapon().label() + " - "
+                + pick.why() + " (" + n + " mob(s))"));
+        return pick.weapon();
     }
 
     /** Where a Spirit Sceptre crypt node is with the crypt mobs it has seen. */

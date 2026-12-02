@@ -911,9 +911,9 @@ final class SettingTooltipsData {
         d.put("auto routes/master mode", "In a Master Mode floor, each crypt, Mimic and Prince kill step uses its weapon once and the route moves on, dead or not. Skip Kills (shown while One Try is on) skips those steps with no use at all. Other floors are unchanged.");
         d.put("auto routes/kill mimic", "After you click a trapped chest, kills the mimic straight down: the Hyperion once, the Spirit Sceptre until it dies (5 s at most).");
         // Auto Clear's rows are on the Dungeons Autopilot tab (dungeons autopilot/ keys).
-        d.put("auto routes/bat weapon", "What a bat node (/ar add bat) uses straight down, again and again, until a secret bat dies near you after one of your uses.");
+        d.put("auto routes/bat weapon", "What a bat node (/ar add bat) uses straight down, again and again, until a secret bat dies near you after one of your uses. Both picks per node: the Hyperion when every bat is inside its blast, the Spirit Sceptre when one is out of range or your mana is low (needs both in the hotbar).");
         d.put("auto routes/bat attack time", "How long a bat node keeps using the Bat Weapon without a bat kill before the route moves on.");
-        d.put("auto routes/crypt weapon", "What a crypt node (/ar add crypt) uses straight down until a crypt or prince of yours dies.");
+        d.put("auto routes/crypt weapon", "What a crypt node (/ar add crypt) uses straight down until a crypt or prince of yours dies. Both picks per node: the Hyperion when every crypt mob is inside its blast, the Spirit Sceptre when one is out of range or your mana is low (needs both in the hotbar).");
         d.put("recording", "Cheat build: record a route with /ar start record and /ar stop record, or the keys under the buttons.");
         d.put("start recording", "Starts recording your movement, camera and actions in this room (/ar start record).");
         d.put("stop recording", "Stops recording and saves it as this room's route (/ar stop record).");

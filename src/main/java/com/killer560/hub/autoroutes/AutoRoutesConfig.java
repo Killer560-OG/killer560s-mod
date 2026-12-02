@@ -77,10 +77,13 @@ public final class AutoRoutesConfig {
     }
 
     public enum CryptWeapon {
-        HYPERION, SPIRIT_SCEPTRE;
+        HYPERION, SPIRIT_SCEPTRE,
+        /** Per node, the better of the two for the mobs in sight ({@link ArWeaponChoice}); the node itself only ever
+         *  runs one of the other two. */
+        BOTH;
 
         public String label() {
-            return this == HYPERION ? "Hyperion" : "Spirit Sceptre";
+            return this == HYPERION ? "Hyperion" : this == BOTH ? "Both" : "Spirit Sceptre";
         }
 
         /** As {@link KillMimic#itemId}. */
