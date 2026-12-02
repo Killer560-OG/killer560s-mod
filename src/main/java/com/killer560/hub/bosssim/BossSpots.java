@@ -30,7 +30,7 @@ public final class BossSpots {
             new Spot("coffee3", 18.5, 121.5, 91.5, 0f, 3, true),                            // killer560's own F3 spot in section 3
             new Spot("i4", 63.5, 127.0, 35.5, 0f, 4, false),                                // BossDevices.TARGET_PLATE, the S4 device's pressure plate; the targets are south (z 50)
             new Spot("sharpshooter", 63.5, 127.0, 35.5, 0f, 4, false),                      // same spot, the device's other name
-            new Spot("outcore", 54.5, 115.0, 50.5, 0f, 4, true),                            // Posmsg "Outcore"
+            new Spot("outcore", 54.5, 115.0, 50.5, 180f, 4, true),                          // Posmsg "Outcore"
             new Spot("storm", 73.5, Double.NaN, 53.5, 0f, 0, false),                        // centre of Storm's route (73, 53), ground scan
             new Spot("maxor", 73.5, BossArena.P1_FLOOR + 1, 14.5, 0f, 0, false),            // BossFight.P1_SPAWN
             new Spot("p5", 54.5, BossArena.P5_FLOOR + 1, 76.5, 180f, 0, false),             // BossFight.P5_SPAWN, Posmsg "P5"
