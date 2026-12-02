@@ -7,7 +7,8 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Dungeon sim: the Section 4 start spot now faces the other way, both when you reset to Section 4 and when you leap to the Mage there. |"
+     "Dungeon sim: the Section 4 start spot now faces the other way, both when you reset to Section 4 and when you leap to the Mage there. |",
+     "AP3: S2 no longer stalls on the quartz stair when Lights Aura holds its lever click; in S3 Breaker Aura leaves standing the shaft walls the route slides along, so the lava bounce reaches the terminal ledge; Breaker Aura no longer swaps back over the leap item when S3 finishes, and never turns your body off a running AP3 walk to aim a dig, so the S3 walk past the low lever no longer bends sideways. |"
     ]
    }
   ]

@@ -139,6 +139,8 @@ public final class TurnFirst {
     private int foreignWait;
     /** A no-look click is being held for GrimAC RotationPlace's buffer (logged once per hold). */
     private boolean placeHeld;
+    /** This ask (not an earlier one) held a no-look click and moved no look. */
+    private boolean heldNow;
 
     public TurnFirst() { this(() -> { }); }
 
@@ -248,6 +250,9 @@ public final class TurnFirst {
 
     public boolean isTurned() { return turned; }
 
+    /** The last ask held a no-look click (GrimAC's place buffer is up) and moved no look: nothing went out for it. */
+    public boolean clickHeld() { return heldNow; }
+
     /** The turned-for action will not go out (its target left reach): the next {@link #tick} gives the body back. */
     public void drop() { pending = false; }
 
@@ -309,6 +314,7 @@ public final class TurnFirst {
     private boolean settle(LocalPlayer player, boolean hits, Vec3 aimPoint, java.util.function.BiPredicate<Vec3, Vec3> ray,
                            java.util.function.BiPredicate<Vec3, Vec3> keysRay, AABB target,
                            double reach, String what) {
+        heldNow = false;
         if (hits) {
             pending = false; // acting now; the body (if turned) is still held this tick and given back the next
             foreignWait = 0;
@@ -373,6 +379,7 @@ public final class TurnFirst {
                             GrimHitBuffer.placeValue());
                 }
                 placeHeld = true;
+                heldNow = true;
                 method = "deferred";
                 return false;
             }

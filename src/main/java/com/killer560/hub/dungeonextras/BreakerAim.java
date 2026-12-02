@@ -53,6 +53,7 @@ public final class BreakerAim {
     private static boolean yawOurs;
     /** Set by every {@link #turn} and {@link #keep}; an aim not renewed for a whole tick is released. */
     private static boolean renewed;
+    private static boolean turnedTick;
     /** Steps of 45 degrees the body's yaw is on from his view's this tick, with his keys turned to match (0 = none). */
     private static int keySteps;
     /** The last walkYaws answer was his own keys (turned by the input mixin), not an AP3 held walk's yaws. */
@@ -107,6 +108,7 @@ public final class BreakerAim {
         LocalPlayer player = client.player;
         boolean wasRenewed = renewed;
         renewed = false;
+        turnedTick = false;
         keySteps = 0;
         if (!aiming) {
             return;
@@ -122,8 +124,9 @@ public final class BreakerAim {
             yawOurs = false;
             return;
         }
-        if (!yawOurs || walking(client, player)) {
-            // The body's yaw is his view's, before anything moves him this tick.
+        if ((!yawOurs || walking(client, player)) && TurnFirst.yawConstraint() == null) {
+            // The body's yaw is his view's, before anything moves him this tick. Not under an AP3 held walk: its yaw is the
+            // walk's, and his view's (the camera's) turned the body off it every tick and bent the walk (s3walk-1201).
             float yaw = player.getYRot() + Mth.wrapDegrees(viewYaw - player.getYRot());
             player.setYRot(yaw);
             player.setYHeadRot(yaw);
@@ -178,7 +181,7 @@ public final class BreakerAim {
         Vec3 now = player.position();
         double eyeH = player.getEyeHeight();
         float yaw = player.getYRot();
-        if (aiming && !yawOurs) {
+        if (aiming && !yawOurs && TurnFirst.yawConstraint() == null) {
             float viewYaw = ViewFreeze.viewYaw();
             if (!Float.isNaN(viewYaw)) {
                 yaw = player.getYRot() + Mth.wrapDegrees(viewYaw - player.getYRot());
@@ -303,6 +306,9 @@ public final class BreakerAim {
         freeLookOk = true;
         float[] held = TurnFirst.yawConstraint();
         if (held != null) {
+            // Never a look off an AP3 held walk, urgent or not: the walk would bend (side 0.33 blocks past the S3 low lever,
+            // 1201-sim-s3-realbreaker-autocharge; killer560: "My auras can never affect my movement"). The pick waits.
+            freeLookOk = false;
             float[] out = new float[held.length + 1];
             out[0] = yaw;
             for (int i = 0; i < held.length; i++) {
@@ -399,6 +405,7 @@ public final class BreakerAim {
         keySteps = 0;
         aiming = true;
         renewed = true;
+        turnedTick = true;
         yawOurs = ownYaw;
         player.setYRot(yaw);
         player.setYHeadRot(yaw);
@@ -407,6 +414,12 @@ public final class BreakerAim {
 
     static boolean aiming() {
         return aiming;
+    }
+
+    /** This tick's body look is an aimed dig's (an AP3 held walk must not snap its yaw back to the walk's, or the look sent
+     *  is not the one the aim struck from: aimed digs never fired under it, 1201-sim-s3-realbreaker-autocharge). */
+    public static boolean turnedThisTick() {
+        return turnedTick;
     }
 
     /** Pitch-only aims, yaw turns, and picks that waited because a yaw turn would have steered his walk (only go up). */

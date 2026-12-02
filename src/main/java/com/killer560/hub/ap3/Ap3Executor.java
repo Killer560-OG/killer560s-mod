@@ -6463,7 +6463,7 @@ public final class Ap3Executor {
         boolean ground = player.onGround();
         double push = ground ? player.getSpeed() : player.isSprinting() ? Ap3AlignMath.AIR_SPEED_SPRINTING : Ap3AlignMath.AIR_SPEED;
         double friction = ground ? 0.6 * Ap3AlignMath.FRICTION_SCALE : Ap3AlignMath.FRICTION_SCALE;
-        boolean digTurn = com.killer560.hub.util.HandDigAim.turnedThisTick();
+        boolean digTurn = com.killer560.hub.util.HandDigAim.turnedThisTick() || com.killer560.hub.dungeonextras.BreakerAim.turnedThisTick();
         // A jump under an aura's turn made on an EARLIER tick: the keys were already re-picked at the turned yaw, so the
         // yaw looks unchanged here, but the sprint-jump boost would still follow it (leverjump-1111: Lever Aura turned
         // him at tick 274, flicked at 275 as node 23's jump went, and the jump at yaw 88.7 put him in the lava).

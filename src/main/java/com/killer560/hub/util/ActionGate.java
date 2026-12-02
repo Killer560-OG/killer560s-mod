@@ -376,6 +376,9 @@ public final class ActionGate {
     private static long lastClaimTick = Long.MIN_VALUE / 4;
     private static Actor lastWorldActor = null;
     private static Actor lastScreenActor = null;
+    /** What a WORLD claim replaced this tick, so {@link #unclaim} can put it back. */
+    private static long undoClaimedTick, undoLastClaimTick, undoActionNanos, undoSpacingNanos, undoWorldTick;
+    private static Actor undoClaimant, undoWorldActor;
     private static long settleUntilTick = Long.MIN_VALUE;
     private static long teleportSettleUntilTick = Long.MIN_VALUE;
     private static int prevPackets;
@@ -738,6 +741,13 @@ public final class ActionGate {
         long now = System.nanoTime();
         if (now - lastActionNanos < spacingNanos) return deny(actor, "min spacing");
         if (armed && shouldYield(actor)) return deny(actor, "yielding one tick to a higher-priority action");
+        undoClaimedTick = claimedTick;
+        undoClaimant = claimant;
+        undoLastClaimTick = lastClaimTick;
+        undoActionNanos = lastActionNanos;
+        undoSpacingNanos = spacingNanos;
+        undoWorldTick = lastWorldTick;
+        undoWorldActor = lastWorldActor;
         claimedTick = tick;
         claimant = actor;
         lastClaimTick = tick;
@@ -752,6 +762,24 @@ public final class ActionGate {
             lastScreenActor = actor;
         }
         return true;
+    }
+
+    /**
+     * Gives back a WORLD claim taken this tick when nothing went out after all and no look was moved for it (a click held
+     * while GrimAC's place buffer is up): the tick goes to the next actor, and no lower actor yields to it next tick.
+     * Lights Aura held its no-look click for 6 ticks after an S2 start mid-route and Breaker Aura's wall picks waited
+     * that long, so AP3 ran him into the wall (ap3-s2s3-1201).
+     */
+    public static void unclaim(Actor actor) {
+        WANTED_THIS_TICK[actor.ordinal()] = false;
+        if (actor.kind != Kind.WORLD || claimant != actor || claimedTick != tick) return;
+        claimedTick = undoClaimedTick;
+        claimant = undoClaimant;
+        lastClaimTick = undoLastClaimTick;
+        lastActionNanos = undoActionNanos;
+        spacingNanos = undoSpacingNanos;
+        lastWorldTick = undoWorldTick;
+        lastWorldActor = undoWorldActor;
     }
 
     private static boolean sameFlow(Actor a, Actor b) { return b != null && a.flow != null && a.flow.equals(b.flow); }

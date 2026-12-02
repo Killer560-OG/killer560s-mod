@@ -265,6 +265,10 @@ public final class LightsDeviceFeature {
             return;
         }
         if (!auraClick(client, cfg, target, reason, s2Open, rangeSq)) {
+            if (TURN.clickHeld()) {
+                ActionGate.unclaim(ActionGate.Actor.LIGHTS_AURA); // nothing went out and no look moved: the tick is free
+                return;
+            }
             // The body was turned to it this tick (or no hit yet): the flick goes next tick.
             if (turnStartTick < 0) {
                 turnStartTick = tick;

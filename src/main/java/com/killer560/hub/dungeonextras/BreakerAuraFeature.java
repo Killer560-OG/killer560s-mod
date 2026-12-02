@@ -225,6 +225,8 @@ public final class BreakerAuraFeature {
     // then break them"). A slot change and a block break on the same tick is not a thing a hand does, so the swap
     // arms a configurable delay and the first break only goes out once that delay has run down.
     private static int swappedFromSlot = -1;
+    /** The slot Auto Swap put the breaker in; a hand moved off it by anything else is not swapped back. */
+    private static int swappedToSlot = -1;
     private static int swapArmedTicks = 0;
     /** Blocks sent so far in the current Multi Break run (back to back, one a tick); 0 between runs. */
     private static int multiBreakRun = 0;
@@ -598,6 +600,7 @@ public final class BreakerAuraFeature {
         if (swappedFromSlot < 0) {
             swappedFromSlot = selected;
         }
+        swappedToSlot = breakerSlot;
         // START_CLIENT_TICK, so HotbarSelect sends it now, ahead of this tick's movement packet. Were it ever called
         // outside a tick the slot would go out at the start of the next one, so that tick waits too: no dig shares a
         // tick with a deferred swap.
@@ -1168,7 +1171,10 @@ public final class BreakerAuraFeature {
         if (back < 0 || back > 8 || player == null || player.connection == null) {
             return;
         }
-        if (player.getInventory().getSelectedSlot() == back) {
+        int held = player.getInventory().getSelectedSlot();
+        // Something else moved the hand off the breaker (Fast Leap to the leap item, his own key): leave it there
+        // (ap3-s2s3-1201: the swap back undid AP3's leap swap on the tick S3 finished, "leap item no longer held").
+        if (held == back || held != swappedToSlot) {
             return;
         }
         HotbarSelect.select(client, player, back);
@@ -1337,6 +1343,10 @@ public final class BreakerAuraFeature {
                 // route he runs every time and the blocks outlive the run that cleared them.
                 continue;
             }
+            // A pick the running AP3 route slides along stays: breaking it moves him off the walk (ap3-s2s3-1201, S3 shaft).
+            if (com.killer560.hub.ap3.Ap3RouteLean.keeps(level, pos)) {
+                continue;
+            }
             // RECENT: tried a moment ago; give the server time to answer
             if (!RECENT.containsKey(pos) && isValidTarget(level, pos)) {
                 out.add(pos);
@@ -1358,7 +1368,7 @@ public final class BreakerAuraFeature {
         // Only a block he has actually picked is one the route may count on being gone - the aura breaks nothing
         // else. Treating every breakable block as air would let a route plan straight through a wall the aura will
         // never touch.
-        return isPicked(pos) && isValidTarget(level, pos);
+        return isPicked(pos) && isValidTarget(level, pos) && !com.killer560.hub.ap3.Ap3RouteLean.keeps(level, pos);
     }
 
     /**
