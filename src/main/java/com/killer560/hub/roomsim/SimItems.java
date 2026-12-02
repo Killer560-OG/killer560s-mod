@@ -685,7 +685,8 @@ public final class SimItems {
             for (BlockPos here : targets) {
                 // What a blast never takes, whichever group brought it in: a secret, and anything unbreakable.
                 BlockState was = level.getBlockState(here);
-                if (was.isAir() || isSecretBlock(level, here) || was.getDestroySpeed(level, here) < 0 || SimDoors.isLockedDoorBlock(here)) continue;
+                if (was.isAir() || isSecretBlock(level, here) || was.getDestroySpeed(level, here) < 0 || SimDoors.isLockedDoorBlock(here)
+                        || was.getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock) continue; // a fire stays, so what it protects stays
                 // The prince: the golden crypt that was already in the room. Blowing one opens it and drops
                 // its zombie; only the FIRST prince of the run scores, on his word "multiple princes still
                 // the first one only gives 1 score".

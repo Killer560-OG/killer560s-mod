@@ -21,7 +21,7 @@ import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /**
- * What the Dungeon Breaker cannot break in the sim (killer560, 2026-11-12): smooth (polished) granite, pistons, dispensers, the two blocks under a fire, and any block a
+ * What the Dungeon Breaker cannot break in the sim (killer560, 2026-11-12): smooth (polished) granite, pistons, dispensers, a fire (punching it changes nothing, so its protection never lapses), the two blocks under a fire, and any block a
  * button, torch, lever, sign, ladder or the like hangs on. Asked by the sim's server-side break and, through
  * {@code BreakerGuard.protects}, by Zero Ping, Breaker Aura and Auto Routes while the sim runs. Hypixel is not touched.
  */
@@ -36,12 +36,12 @@ public final class SimBreakRules {
         if (SimDoors.isLockedDoorBlock(pos)) {
             return true; // wither and blood doors open only with the key
         }
-        if (b == Blocks.POLISHED_GRANITE || b == Blocks.DISPENSER || b instanceof PistonBaseBlock || b instanceof PistonHeadBlock
+        if (b instanceof BaseFireBlock || b == Blocks.POLISHED_GRANITE || b == Blocks.DISPENSER || b instanceof PistonBaseBlock || b instanceof PistonHeadBlock
                 || b instanceof MovingPistonBlock) {
             return true;
         }
         BlockPos.MutableBlockPos n = new BlockPos.MutableBlockPos();
-        // fire protects the two blocks directly under it, never its sides
+        // fire itself cannot be put out (a punch leaves it, so the two blocks under it stay protected), and it protects the two blocks directly under it, never its sides
         if (level.getBlockState(n.setWithOffset(pos, 0, 1, 0)).getBlock() instanceof BaseFireBlock
                 || level.getBlockState(n.setWithOffset(pos, 0, 2, 0)).getBlock() instanceof BaseFireBlock) {
             return true;
