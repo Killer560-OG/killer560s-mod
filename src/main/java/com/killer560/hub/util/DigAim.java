@@ -46,4 +46,22 @@ public final class DigAim {
         Vec3 end = eye.add(Vec3.directionFromRotation(pitch, yaw).scale(REACH));
         return box.clip(eye, end).isPresent();
     }
+
+    /**
+     * Where the body turns for a dig on {@code pos}: the block's center, unless the ray to it enters the cube past
+     * {@link #REACH} while the cube's nearest point is within it (a block 4.3 away by its box whose center ray enters at
+     * 4.6: the heard look never struck it and the node left it standing, ar-breaker-linger-stall-1129). Then the nearest
+     * point of the cube, pulled 0.02 inside it so the ray does not graze an edge.
+     */
+    public static Vec3 aimPoint(Vec3 eye, BlockPos pos) {
+        Vec3 centre = Vec3.atCenterOf(pos);
+        AABB box = new AABB(pos);
+        Vec3 dir = centre.subtract(eye);
+        if (dir.lengthSqr() < 1e-6 || box.clip(eye, eye.add(dir.normalize().scale(REACH))).isPresent()) {
+            return centre;
+        }
+        return new Vec3(Math.max(box.minX + 0.02, Math.min(box.maxX - 0.02, eye.x)),
+                Math.max(box.minY + 0.02, Math.min(box.maxY - 0.02, eye.y)),
+                Math.max(box.minZ + 0.02, Math.min(box.maxZ - 0.02, eye.z)));
+    }
 }

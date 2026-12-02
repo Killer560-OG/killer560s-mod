@@ -529,7 +529,7 @@ public final class RouteExecutor {
 
     /** Obvious mode turns the body to the obsidian before each of its dig packets (GrimAC RotationBreak); legit, nothing. */
     private static java.util.function.Consumer<BlockPos> obsidianAim(LocalPlayer player) {
-        return AutoRoutesConfig.getInstance().isLegitMode() ? null : p -> turnBodyToward(player, Vec3.atCenterOf(p));
+        return AutoRoutesConfig.getInstance().isLegitMode() ? null : p -> turnBodyToward(player, digPoint(player, p));
     }
     private static BlockPos boomTarget;
     /** The block (and face) a boom node's recorded look meets from the node's own standing eye - the block it was recorded
@@ -1041,6 +1041,7 @@ public final class RouteExecutor {
         stackQueue.clear();
         stackTrigger = null;
         firedInRun.clear();
+        breakerRerunWarp = null;
         if (carry) {
             firedInRun.addAll(carryFired);
             LOGGER.info("[AutoRoutes] \"{}\" carries on the run before it: {} node(s) already fired are not run again",
@@ -4436,6 +4437,9 @@ public final class RouteExecutor {
             // A block that was not there when the node was placed, standing in its line: his rule is to wait for it to
             // move (newBlockInLine), not to aim round it - so this goes before the landing check below.
             if (hopIndex < 0 && !warpForced && newBlockInLine(client, player, node)) {
+                if (activeNode != node) {
+                    return false; // a breaker node runs again first (rerunBreakerFor); the warp is stacked after it
+                }
                 if (!takeSkipClick(client)) {
                     return false; // no time limit (his rule): only his click sends it past the block
                 }
@@ -4943,6 +4947,51 @@ public final class RouteExecutor {
      *
      * @return true while waiting (send nothing)
      */
+    /** The warp {@link #rerunBreakerFor} last ran a breaker node again for, and how often (bounded per warp). */
+    private static RouteNode breakerRerunWarp;
+    private static int breakerReruns;
+    private static final int BREAKER_RERUNS_MAX = 3;
+
+    /**
+     * ar-breaker-linger-stall-1129: Hypixel puts a Dungeon Breaker's blocks back about 10 s after they broke, one a tick
+     * in the order they went. On his Spider run 9 node #14 found a slab air, finished, and the slab grew back in node
+     * #15's warp line: the warp then waited 148 ticks, with no limit, for a block of its own route ("was not there when
+     * the node was placed" is his rule for a block that is not the route's). A block in the line that belongs to a
+     * breaker node that already fired this run and is in the breaker's reach is that node's to break: it runs again,
+     * then the warp (stacked first). At most {@link #BREAKER_RERUNS_MAX} times per warp, so a block that will not
+     * break leaves the old wait.
+     */
+    private static boolean rerunBreakerFor(LocalPlayer player, RouteNode warp, BlockPos in) {
+        if (route == null || frame == null) {
+            return false;
+        }
+        if (breakerRerunWarp != warp) {
+            breakerRerunWarp = warp;
+            breakerReruns = 0;
+        }
+        if (breakerReruns >= BREAKER_RERUNS_MAX
+                || com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(), in) > BREAKER_RANGE_SQ) {
+            return false;
+        }
+        for (RouteNode n : route.nodes()) {
+            if (n.type != RouteNode.Type.DUNGEON_BREAKER || !firedInRun.contains(n)) {
+                continue;
+            }
+            for (BlockPos rel : n.breakerBlocks) {
+                if (in.equals(RouteCoords.toRealBlock(frame, rel))) {
+                    breakerReruns++;
+                    LOGGER.info("[AutoRoutes] Etherwarp node #{}: {} in its line is breaker node #{}'s block, grown back -"
+                            + " node #{} runs again first ({} of {})", route.indexOf(warp) + 1, in.toShortString(),
+                            route.indexOf(n) + 1, route.indexOf(n) + 1, breakerReruns, BREAKER_RERUNS_MAX);
+                    stackQueue.addFirst(warp);
+                    beginAction(n);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private static boolean newBlockInLine(Minecraft client, LocalPlayer player, RouteNode node) {
         if (node.type != RouteNode.Type.ETHERWARP || !node.hasPlaceEye || warpTarget == null || client.level == null) {
             return false;
@@ -4970,6 +5019,9 @@ public final class RouteExecutor {
             lineWaitTicks = 0;
             lineWaitBlock = null;
             return false;
+        }
+        if (rerunBreakerFor(player, node, in)) {
+            return true;
         }
         lineWaitTicks++;
         lineWaitTicksTotal++;
@@ -6573,7 +6625,7 @@ public final class RouteExecutor {
                                 + "turn(s) (left to the linger)", pos.toShortString(), AIM_TRIES);
                         continue;
                     }
-                    turnBodyToward(player, Vec3.atCenterOf(pos));
+                    turnBodyToward(player, digPoint(player, pos));
                     logHold("breakeraim:" + traceIndex(node), "node {} DUNGEON_BREAKER: turning to {} - dug next tick on"
                             + " the look the server then has", nodeTag(node), pos.toShortString());
                     return;
@@ -6598,7 +6650,7 @@ public final class RouteExecutor {
                     BlockPos next = nextBreakerTarget(client, eye);
                     if (next != null && !com.killer560.hub.util.DigAim.strikes(player.position(), player.getEyeHeight(),
                             player.getYRot(), player.getXRot(), next)) {
-                        turnBodyToward(player, Vec3.atCenterOf(next));
+                        turnBodyToward(player, digPoint(player, next));
                     }
                 }
                 if (!breakerQueue.isEmpty()) {
@@ -6657,7 +6709,7 @@ public final class RouteExecutor {
                         && !com.killer560.hub.util.DigAim.heardLookStrikes(player, pos) && aimTurns(pos) <= AIM_TRIES) {
                     // Started only on a look the server has already processed (rbcause-1102): turn now, start next tick.
                     breakerObsidian.add(0, pos);
-                    turnBodyToward(player, Vec3.atCenterOf(pos));
+                    turnBodyToward(player, digPoint(player, pos));
                     return;
                 }
                 select(client, player, slot);
@@ -6829,7 +6881,7 @@ public final class RouteExecutor {
             if (!AutoRoutesConfig.getInstance().isLegitMode()
                     && !com.killer560.hub.util.DigAim.heardLookStrikes(player, pos)) {
                 // Dug next tick on the look the server then has (rbcause-1102: never on a look still in flight).
-                turnBodyToward(player, Vec3.atCenterOf(pos));
+                turnBodyToward(player, digPoint(player, pos));
                 return true;
             }
             LOGGER.info("[AutoRoutes] Breaker: {} ({}) still standing {} tick(s) after its dig (round trip {}) - digging it "
@@ -6844,7 +6896,7 @@ public final class RouteExecutor {
         if (burst && sent > 0) {
             swingAfterDig(player);
         } else if (burstTurn != null) {
-            turnBodyToward(player, Vec3.atCenterOf(burstTurn));
+            turnBodyToward(player, digPoint(player, burstTurn));
             return true;
         }
         noteSecretGap("re-dug " + sent + " breaker block(s) the server had not broken");
@@ -7128,7 +7180,7 @@ public final class RouteExecutor {
             // Aimed as GrimAC's RotationBreak judges it (util/DigAim): only on a look the server has already processed;
             // otherwise turn now and dig it next tick (rbcause-1102).
             if (!legitMode && !com.killer560.hub.util.DigAim.heardLookStrikes(player, pos)) {
-                turnBodyToward(player, Vec3.atCenterOf(pos));
+                turnBodyToward(player, digPoint(player, pos));
                 return;
             }
             if (com.killer560.hub.dungeonbreaker.ObsidianDig.isObsidian(client.level.getBlockState(pos))) {
@@ -7152,12 +7204,12 @@ public final class RouteExecutor {
                 BlockPos next = inReach.get(inReach.indexOf(pos) + 1 < inReach.size() ? inReach.indexOf(pos) + 1 : 0);
                 if (!next.equals(pos) && !com.killer560.hub.util.DigAim.strikes(player.position(),
                         player.getEyeHeight(), player.getYRot(), player.getXRot(), next)) {
-                    turnBodyToward(player, Vec3.atCenterOf(next));
+                    turnBodyToward(player, digPoint(player, next));
                 }
             }
         }
         if (sentNow == 0 && lingerTurn != null) {
-            turnBodyToward(player, Vec3.atCenterOf(lingerTurn));
+            turnBodyToward(player, digPoint(player, lingerTurn));
             return;
         }
         swingAfterDig(player);
@@ -7235,12 +7287,17 @@ public final class RouteExecutor {
         if (pendingTurn != null && !breakerQueue.isEmpty() && breakerChargesLeft > 0) {
             if (aimTurns(pendingTurn) <= AIM_TRIES) {
                 // The rest of the burst goes next tick on the look this tick's movement packet carries.
-                turnBodyToward(player, Vec3.atCenterOf(pendingTurn));
+                turnBodyToward(player, digPoint(player, pendingTurn));
                 return;
             }
-            LOGGER.info("[AutoRoutes] Breaker: {} burst block(s) never on the look the server had - left to the linger",
-                    breakerQueue.size());
-            breakerQueue.clear();
+            // Only the block the turns never struck is given up: clearing the whole queue here left every block queued
+            // behind it standing too (ar-breaker-linger-stall-1129, his Spider #14).
+            LOGGER.info("[AutoRoutes] Breaker: burst block {} never on the look the server had - left to the linger",
+                    pendingTurn.toShortString());
+            breakerQueue.remove(pendingTurn);
+            if (!breakerQueue.isEmpty()) {
+                return;
+            }
         }
         step = Step.CONFIRM;
         stepTicks = 0;
@@ -7473,6 +7530,11 @@ public final class RouteExecutor {
     /** {@link #turnBody} for Kill Mimic's aimed uses: the body turned, camera held, no packet sent. */
     static void aimBody(LocalPlayer player, float yaw, float pitch) {
         turnBody(player, yaw, pitch);
+    }
+
+    /** Where the body turns for a dig on {@code pos}: {@link com.killer560.hub.util.DigAim#aimPoint}. */
+    private static Vec3 digPoint(LocalPlayer player, BlockPos pos) {
+        return com.killer560.hub.util.DigAim.aimPoint(player.getEyePosition(), pos);
     }
 
     /** {@link #turnBody} toward a point (the center of a block a breaker or boom node acts on). */
