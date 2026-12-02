@@ -17,15 +17,15 @@ import java.util.regex.Pattern;
 /**
  * The Dungeon Breaker's charges, tracked on the client because the item's lore does not change while digs go out.
  * Every reader (the click guard, Breaker Aura, Auto Routes' breaker node, the HUD) asks here. A new lore object from the
- * server resyncs the count to its "Charges: N/M" line; between resyncs it regenerates +2 every 333 ms up to the lore's
+ * server resyncs the count to its "Charges: N/M" line; between resyncs it regenerates 2 a second (+1 every 500 ms, the sim's rate and Hypixel's own) up to the lore's
  * max (20 by default) and loses 1 per START_DESTROY_BLOCK the client sends on a block the breaker can break, but only once
  * the run has started (the server spends nothing before). A new world resets it.
  */
 public final class BreakerCharges {
 
     private static final Pattern CHARGES = Pattern.compile("Charges: (\\d+)/(\\d+)");
-    private static final long REGEN_MS = 333L;
-    private static final int REGEN = 2;
+    private static final long REGEN_MS = 500L;
+    private static final int REGEN = 1;
     private static final int DEFAULT_MAX = 20;
 
     private static WeakReference<Object> world = new WeakReference<>(null);
