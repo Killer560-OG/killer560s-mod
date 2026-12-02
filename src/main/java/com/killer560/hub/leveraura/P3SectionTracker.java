@@ -191,7 +191,7 @@ public final class P3SectionTracker {
                     sectionCurrent, sectionTotal, cur, tot);
             setSection(section + 1);
         }
-        int ls = lineSection(tot);
+        int ls = lineSection(m.group(1), tot);
         if (ls == section) {
             sectionCurrent = cur;
             sectionTotal = tot;
@@ -220,17 +220,23 @@ public final class P3SectionTracker {
     /**
      * The section an objective line belongs to. A section can be worked ahead of the gate (the sim and Hypixel both count
      * it for ITS section, with that section's total): S2's total is 8, every other one 7, so an 8 is S2, and a 7 while
-     * the tracker still sits in S1 or S2 is the S3/S4 the player stands in.
+     * the tracker still sits in S1 or S2 is the S3/S4 the player stands in. In S1 a teammate's 7 is S1's, wherever this
+     * player stands: it read as S3's while he waited there early, so S1 never finished (ap3flake-1202).
      */
-    private static int lineSection(int tot) {
+    private static int lineSection(String name, int tot) {
         if (tot == 8 && section <= 2) {
             return 2;
         }
-        if (tot == 7 && section <= 2) {
+        if (tot == 7 && (section == 2 || section == 1 && isSelf(name))) {
             int at = Floor7Tracker.getStageAt().number;
             return at >= 3 && at <= 4 ? at : section;
         }
         return section;
+    }
+
+    private static boolean isSelf(String name) {
+        Minecraft client = Minecraft.getInstance();
+        return client.player != null && client.player.getGameProfile().name().equalsIgnoreCase(name);
     }
 
     private static void checkSectionAdvance() {
