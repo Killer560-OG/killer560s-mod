@@ -356,6 +356,10 @@ public final class SecretAuraFeature {
         seenNow.clear();
         // A route node standing on its await for this very click (ar-confirm-1129): no in-range wait before the first click.
         boolean routeWaits = com.killer560.hub.autoroutes.RouteExecutor.awaitsSecretClick();
+        // A boss lever while an AP3 route runs has no time for the click delay: it is in reach for about three ticks, and the
+        // delay (real time, 100 ms by default) ate two of them, so S3's low lever 2,122,55 went out of reach unclicked
+        // (s3lowlever-1202). One interaction a tick (ActionGate) and the attempt retry still pace it.
+        boolean ap3Running = inBoss && com.killer560.hub.ap3.Ap3Executor.isRunning();
         // Ask each chunk section under the cube whether it can hold anything classify() answers for, the way Secret
         // Waypoints' lever scan does: a section that cannot is skipped block by block, in the same order as before, so
         // the pick (and its tie-break) is unchanged while ~1,300 block reads a tick become a few palette checks.
@@ -403,7 +407,7 @@ public final class SecretAuraFeature {
             }
             seenNow.add(key);
             long first = firstSeenMs.computeIfAbsent(key, k -> now);
-            if (!routeWaits && now - first < cfg.getAuraCooldownMs()) {
+            if (!routeWaits && !(ap3Running && "bossLever".equals(kind)) && now - first < cfg.getAuraCooldownMs()) {
                 logCand(key, "inRangeWaitingClickDelay", kind, pos, distSq, "inRangeMs=" + (now - first)
                         + " needMs=" + cfg.getAuraCooldownMs());
                 continue;
@@ -437,7 +441,7 @@ public final class SecretAuraFeature {
             LOGGER.info("[SecretAura] chosen: kind={} pos={} distToBox={} attempts={} room={} tick={}", bestKind,
                     xyz(bestPos), fmt(Math.sqrt(bestDist)), pa == null ? 0 : pa.count(), roomName, tickNow());
         }
-        if (now - lastClickMs < cfg.getAuraCooldownMs()) {
+        if (now - lastClickMs < cfg.getAuraCooldownMs() && !(ap3Running && "bossLever".equals(bestKind))) {
             logHeld("cooldown", "global click cooldown: sinceLastClickMs=" + (now - lastClickMs) + " cooldownMs="
                     + cfg.getAuraCooldownMs() + " target=" + bestKind + "@" + xyz(bestPos));
             return;

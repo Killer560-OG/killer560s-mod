@@ -10,7 +10,8 @@
      "Dungeon sim: the Section 4 start spot now faces the other way, both when you reset to Section 4 and when you leap to the Mage there. |",
      "AP3: S2 no longer stalls on the quartz stair when Lights Aura holds its lever click; in S3 Breaker Aura leaves standing the shaft walls the route slides along, so the lava bounce reaches the terminal ledge; Breaker Aura no longer swaps back over the leap item when S3 finishes, and never turns your body off a running AP3 walk to aim a dig, so the S3 walk past the low lever no longer bends sideways. |",
      "Auto Clear and the Interactive Map no longer give up a trip when you are out of mana: the warp waits for mana and goes on, instead of counting as lost and planning again.",
-     "Etherwarp in Auto Clear and Auto Routes now reads the real mana cost from the item and counts the warps already sent, so a warp is held when mana is short instead of being refused with NOT ENOUGH MANA. |"
+     "Etherwarp in Auto Clear and Auto Routes now reads the real mana cost from the item and counts the warps already sent, so a warp is held when mana is short instead of being refused with NOT ENOUGH MANA. |",
+     "AP3: a boss lever Secret Aura flicks while an AP3 route runs no longer waits out the click delay, so S3's low lever is clicked in the few ticks it is in reach."
     ]
    }
   ]
