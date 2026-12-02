@@ -279,6 +279,8 @@ public final class Ap3Executor {
 
     private static int selfCompletions;
     private static int terminalBaseline;
+    /** Completions when a Term Aura opened a terminal (-1 none): a node between the aura and its TERMINAL (a Blink Charge banking while it is solved) must not make the terminal done before TERMINAL looks. */
+    private static int termAuraOpenedAt = -1;
 
     // ---- leap / leap counter / look ----
     private static long leapStartMs;
@@ -407,10 +409,12 @@ public final class Ap3Executor {
         blinkFreezeNext = false;
         blinkHoldPaused = false;
         releaseWaiting = false;
-        // A charge AP3's Blink nodes started survives AP3 stopping (a leap, a death, a screen, his movement): it is handed
-        // back to his Charge key with its bank, so a later Blink Release node, his key, or Charge switching off releases it
-        // (killer560 2026-10-27: "the blink should always be saved through leaps"). Only switching AP3 off ends it.
-        if (reason != null && reason.contains("AP3 turned off")) {
+        // A charge AP3's Blink nodes started survives AP3 stopping (a leap, a death, a screen, his movement) only while a
+        // later Blink Release node in the chain can spend it (killer560 2026-10-27: "the blink should always be saved
+        // through leaps"): it is handed back to his Charge key with its bank until AP3 takes it back. With no release ahead
+        // it ends here and the held answers go out: a charge handed to a Toggle key that was on held every answer ~1 s for
+        // the rest of his route (his 26.3, 2026-12-01 14:55; Boom and Fast Align failed behind it).
+        if (reason != null && reason.contains("AP3 turned off") || !releaseFollows(lastBlinkNode)) {
             com.killer560.hub.blink.BlinkCharge.endFor(BLINK_OWNER, "AP3 stopped (" + reason + ")");
         } else {
             com.killer560.hub.blink.BlinkCharge.handBack(BLINK_OWNER, "AP3 stopped (" + reason + ")");
@@ -507,6 +511,7 @@ public final class Ap3Executor {
     static void disarm(String reason) {
         stop(reason);
         chain = null;
+        lastBlinkNode = null;
         inside.clear();
         unfired.clear();
         ssWaiting.clear();
@@ -3728,6 +3733,7 @@ public final class Ap3Executor {
                 endAim(player);
             }
             termAuraScreen = screen;
+            termAuraOpenedAt = selfCompletions;
             termAuraByFeature = false;
             termAuraFinish(player);
             return;
@@ -4893,7 +4899,8 @@ public final class Ap3Executor {
                 skipForTest(node);
                 return;
             }
-            terminalBaseline = selfCompletions;
+            terminalBaseline = termAuraOpenedAt >= 0 ? termAuraOpenedAt : selfCompletions;
+            termAuraOpenedAt = -1;
             step = Step.CONFIRM;
             return;
         }
@@ -5088,6 +5095,7 @@ public final class Ap3Executor {
         if (skipBlinkNode(node)) {
             return;
         }
+        lastBlinkNode = node;
         blinkFreezeNext = false;
         blinkHoldPaused = false;
         if (node.blinkStop) {
@@ -5245,6 +5253,7 @@ public final class Ap3Executor {
         if (skipBlinkNode(node)) {
             return;
         }
+        lastBlinkNode = node;
         if (step == Step.PREP && stepTicks == 1) {
             blinkWaitSaid = false;
         }
@@ -5284,6 +5293,7 @@ public final class Ap3Executor {
                 finishNode();
                 return;
             }
+            com.killer560.hub.blink.BlinkCharge.takeBack(BLINK_OWNER); // a charge kept through a leap is AP3's again
             int k = com.killer560.hub.blink.BlinkCharge.shootFor(BLINK_OWNER, node.blinkTicks);
             blinkReleaseFrom = player.position();
             LOGGER.info("[AP3] blinkrelease #{}: release asked for {} - {} banked, {} fire at the next tick start along "
@@ -5390,12 +5400,32 @@ public final class Ap3Executor {
     }
 
     private static void endReleaseWatch(int left) {
+        Ap3Node node = releaseWatch;
         releaseWatch = null;
         releaseResumeBy = -1L;
-        if (left <= 0) {
-            // The bank is spent: AP3's charge ends, so the server's pings are answered on time again.
-            com.killer560.hub.blink.BlinkCharge.endFor(BLINK_OWNER, "the bank is spent");
+        if (left <= 0 || !releaseFollows(node)) {
+            // The bank is spent, or no later Blink Release can spend what is left: AP3's charge ends, so the server's
+            // pings are answered on time again (a partial release once kept holding for the rest of his route).
+            com.killer560.hub.blink.BlinkCharge.endFor(BLINK_OWNER, left <= 0 ? "the bank is spent"
+                    : "no Blink Release follows, " + left + " banked tick(s) not owed");
         }
+    }
+
+    /** The last Blink Charge or Release node AP3 ran (stop and a finished release ask whether a release follows it). */
+    private static Ap3Node lastBlinkNode;
+
+    /** Whether a Blink Release node follows {@code from} in the armed chain, across sections. */
+    private static boolean releaseFollows(Ap3Node from) {
+        if (chain == null || from == null) {
+            return false;
+        }
+        List<Ap3Node> nodes = chain.nodes();
+        for (int i = nodes.indexOf(from) + 1; i > 0 && i < nodes.size(); i++) {
+            if (nodes.get(i).type == Ap3Node.Type.BLINK_RELEASE) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

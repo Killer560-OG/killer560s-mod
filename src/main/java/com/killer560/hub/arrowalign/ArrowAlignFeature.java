@@ -162,6 +162,9 @@ public final class ArrowAlignFeature {
 
     public static void register() {
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("ArrowAlignFeature.tick", ArrowAlignFeature::tick));
+        // A Blink Charge shot's ticks run the aura too, as real ticks would: a release that carried him past the device
+        // left it unsolved (blink-release-path-1201, sim S3 blink4). Its delays read BlinkCharge.nowMs() for the same reason.
+        com.killer560.hub.blink.BlinkCharge.addShotTickHook(ArrowAlignFeature::tick);
         LevelRenderEvents.COLLECT_SUBMITS.register(com.killer560.hub.util.FeatureGuard.collectFeatures(
                 com.killer560.hub.util.FeatureBits.register("Arrow Align render", () -> ArrowAlignConfig.getInstance().isSolverEnabledRaw()), ArrowAlignFeature::onWorldRender));
         // Trigger Bot and Aura click only from tick() (START_CLIENT_TICK). They also ran from the world-render hook for
@@ -200,7 +203,7 @@ public final class ArrowAlignFeature {
                     com.killer560.hub.util.ActionGate.currentTick());
         }
         active = true;
-        long now = System.currentTimeMillis();
+        long now = com.killer560.hub.blink.BlinkCharge.nowMs();
         scanFrames(client.level, now);
         updateSolveTimer(cfg, now);
         tickAutomation(client);
@@ -397,7 +400,7 @@ public final class ArrowAlignFeature {
                     index, observed[index], pending[index], solution[index], com.killer560.hub.util.ActionGate.currentTick());
             return true;
         }
-        noteClick(index, System.currentTimeMillis());
+        noteClick(index, com.killer560.hub.blink.BlinkCharge.nowMs());
         LOGGER.info("[ArrowAlign] player click booked: frame {} observed {} pending {} needed now {} sneak={} tick={}", index,
                 observed[index], pending[index], clicksNeeded(index), shiftDown, com.killer560.hub.util.ActionGate.currentTick());
         return false;
@@ -508,7 +511,7 @@ public final class ArrowAlignFeature {
             lastAutomationGate = null;
             LOGGER.info("[ArrowAlign] automation running: triggerBot={} aura={} needed {}", trigger, aura, neededSummary());
         }
-        long now = System.currentTimeMillis();
+        long now = com.killer560.hub.blink.BlinkCharge.nowMs();
         if (trigger) {
             tickTriggerBot(client, cfg, now);
         } else {

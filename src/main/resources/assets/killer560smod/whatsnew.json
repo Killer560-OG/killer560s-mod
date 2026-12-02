@@ -13,7 +13,8 @@
      "Etherwarp in Auto Clear and Auto Routes now reads the real mana cost from the item and counts the warps already sent, so a warp is held when mana is short instead of being refused with NOT ENOUGH MANA. |",
      "AP3: a boss lever Secret Aura flicks while an AP3 route runs no longer waits out the click delay, so S3's low lever is clicked in the few ticks it is in reach.",
      "Dungeon sim: punching a fire no longer puts it out, so the two blocks under it stay unbreakable, as on Hypixel. |",
-     "Dungeon sim: leaving the sim world now drops its floor height shift, so room identification on a real server no longer reads every room as unknown after using the sim."
+     "Dungeon sim: leaving the sim world now drops its floor height shift, so room identification on a real server no longer reads every room as unknown after using the sim.",
+     "AP3 Blink: a charge AP3 started now ends when AP3 stops (a leap, a stop, the end of the route) or a release finishes, unless a later Blink Release node in the route can still spend it, so held answers never stay held behind a Toggle Charge key; Arrow Align Aura and Trigger Bot now also act inside a Blink release, so a release that carries you past the arrows device still solves it."
     ]
    }
   ]

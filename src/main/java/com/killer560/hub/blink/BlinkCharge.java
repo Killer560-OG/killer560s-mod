@@ -2356,6 +2356,7 @@ public final class BlinkCharge {
             return;
         }
         handedBackCap = ownerCap;
+        handedBackBy = who;
         owner = null;
         if (inShotLoop) {
             // Inside a shot the bank is in the shot: what it does not fire is re-banked when it ends (AP3's stop ends it
@@ -2366,6 +2367,24 @@ public final class BlinkCharge {
         }
         BlinkLog.event("charge handed back to the Charge key by %s (%s): bank kept (%d of %d)", who, why, banked,
                 handedBackCap);
+    }
+
+    /** Who last handed the charge back ({@link #handBack}); null once anyone drives it again. */
+    private static String handedBackBy;
+
+    /**
+     * {@code who} takes back a charge it handed back, bank and cap kept, so its {@link #endFor} ends it again (an AP3
+     * release after a leap fired, then the charge stayed with his Toggle Charge key, holding every answer; 2026-12-01).
+     * No-op unless {@code who} handed it back and nobody drives it now.
+     */
+    public static void takeBack(String who) {
+        if (who == null || owner != null || !who.equals(handedBackBy) || !active) {
+            return;
+        }
+        owner = who;
+        ownerCap = handedBackCap > 0 ? handedBackCap : ownerCap;
+        handedBackBy = null;
+        BlinkLog.event("charge taken back by %s: %d banked (cap %d)", who, banked, ownerCap);
     }
 
     /** Ends charging. What is banked is simply not owed: the server only saw a client a little behind. */
@@ -2383,6 +2402,7 @@ public final class BlinkCharge {
             shotWanted = 0;
             owner = null;
             handedBackCap = 0;
+            handedBackBy = null;
             lastShotTickStamp = -1;
             armed = false;
             offAfterShot = false;
@@ -2480,6 +2500,7 @@ public final class BlinkCharge {
         }
         int cap = ticks <= 0 ? settingsCap() : Math.min(MAX_TICKS, ticks);
         handedBackCap = 0;
+        handedBackBy = null;
         String was = owner;
         boolean wasActive = active;
         ownerCap = cap;
