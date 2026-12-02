@@ -21,7 +21,7 @@ import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /**
- * What the Dungeon Breaker cannot break in the sim (killer560, 2026-11-12): smooth (polished) granite, pistons, dispensers, a block with fire on it, and any block a
+ * What the Dungeon Breaker cannot break in the sim (killer560, 2026-11-12): smooth (polished) granite, pistons, dispensers, the two blocks under a fire, and any block a
  * button, torch, lever, sign, ladder or the like hangs on. Asked by the sim's server-side break and, through
  * {@code BreakerGuard.protects}, by Zero Ping, Breaker Aura and Auto Routes while the sim runs. Hypixel is not touched.
  */
@@ -41,11 +41,13 @@ public final class SimBreakRules {
             return true;
         }
         BlockPos.MutableBlockPos n = new BlockPos.MutableBlockPos();
+        // fire protects the two blocks directly under it, never its sides
+        if (level.getBlockState(n.setWithOffset(pos, 0, 1, 0)).getBlock() instanceof BaseFireBlock
+                || level.getBlockState(n.setWithOffset(pos, 0, 2, 0)).getBlock() instanceof BaseFireBlock) {
+            return true;
+        }
         for (Direction d : SIDES) {
             n.setWithOffset(pos, d);
-            if (level.getBlockState(n).getBlock() instanceof BaseFireBlock) {
-                return true; // fire or soul fire burning on it
-            }
             Direction hang = support(level.getBlockState(n));
             if (hang != null && n.relative(hang).equals(pos)) {
                 return true;
