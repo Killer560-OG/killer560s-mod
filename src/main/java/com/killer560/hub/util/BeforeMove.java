@@ -23,8 +23,11 @@ public final class BeforeMove {
 
     private static final Identifier HEAD = Identifier.fromNamespaceAndPath("killer560smod", "before_move_head");
     private static final List<Runnable> QUEUE = new ArrayList<>();
+    /** Sends for the head of {@code LocalPlayer.tick}: see {@link #beforeTravel}. */
+    private static final List<Runnable> EARLY = new ArrayList<>();
     private static int sentAtMove;
     private static int sentLate;
+    private static int sentBeforeTravel;
 
     private BeforeMove() {
     }
@@ -33,9 +36,10 @@ public final class BeforeMove {
         ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(HEAD, Event.DEFAULT_PHASE);
         ClientTickEvents.START_CLIENT_TICK.register(HEAD, client -> {
             HandDigAim.tick(client);
-            if (!QUEUE.isEmpty()) {
-                sentLate += QUEUE.size();
-                flush();
+            if (!EARLY.isEmpty() || !QUEUE.isEmpty()) {
+                sentLate += EARLY.size() + QUEUE.size();
+                flush(EARLY);
+                flush(QUEUE);
             }
         });
     }
@@ -57,7 +61,7 @@ public final class BeforeMove {
             holdFlush = true;
             flushOwed = true;
             try {
-                flush();
+                flush(QUEUE);
             } finally {
                 holdFlush = false;
             }
@@ -92,10 +96,44 @@ public final class BeforeMove {
         }
     }
 
-    private static void flush() {
-        if (!Minecraft.getInstance().isSameThread()) return;
-        List<Runnable> now = new ArrayList<>(QUEUE);
-        QUEUE.clear();
+    /**
+     * {@code send} at the head of this tick's {@code LocalPlayer.tick}: behind his own clicks ({@code handleKeybinds}) and
+     * ahead of this tick's travel, where a vanilla dig goes. For a block that breaks in one hit, aimed by a look the server
+     * already heard: sent after travel, the move that follows was made with the block still standing and can claim ground
+     * on it, while GrimAC took it out with the dig (GroundSpoof, Simulation; digspeed-1201).
+     */
+    public static void beforeTravel(Runnable send) {
+        if (flushing) {
+            send.run();
+        } else {
+            EARLY.add(send);
+        }
+    }
+
+    /** {@code send} behind the digs queued this tick: before travel when one goes there and none at the movement packet. */
+    public static void afterDigs(Runnable send) {
+        if (!EARLY.isEmpty() && QUEUE.isEmpty()) {
+            beforeTravel(send);
+        } else {
+            atMove(send);
+        }
+    }
+
+    /** From {@code Ap3RotationSendMixin} at the head of {@code LocalPlayer.tick}. */
+    public static void atPlayerTick() {
+        if (!EARLY.isEmpty()) {
+            sentBeforeTravel += EARLY.size();
+            flush(EARLY);
+        }
+    }
+
+    /** Sends that went ahead of the tick's travel (only goes up) - read by the testkit. */
+    public static int sentBeforeTravel() { return sentBeforeTravel; }
+
+    private static void flush(List<Runnable> queue) {
+        if (queue.isEmpty() || !Minecraft.getInstance().isSameThread()) return;
+        List<Runnable> now = new ArrayList<>(queue);
+        queue.clear();
         flushing = true;
         try {
             for (Runnable r : now) {
@@ -108,7 +146,7 @@ public final class BeforeMove {
         } finally {
             flushing = false;
         }
-        DigWindow.clearPending(); // a queued dig that was refused never went
+        if (EARLY.isEmpty() && QUEUE.isEmpty()) DigWindow.clearPending(); // a queued dig that was refused never went
     }
 
     private static boolean flushing;
@@ -132,6 +170,7 @@ public final class BeforeMove {
 
     /** Drops anything queued (world change). */
     public static void clear() {
+        EARLY.clear();
         QUEUE.clear();
         DigWindow.clearPending();
     }

@@ -44,6 +44,12 @@ public abstract class Ap3RotationSendMixin {
     /** The yaw {@link PlaceRotationGuard} moved for this send, to put back at RETURN; NaN when none. */
     @Unique private float killer560smod$unNudgedYaw = Float.NaN;
 
+    /** A one-hit dig goes ahead of the tick's travel, as a vanilla one does (util/BeforeMove.beforeTravel). */
+    @Inject(method = "tick", at = @At("HEAD"), require = 0)
+    private void killer560smod$digsBeforeTravel(CallbackInfo ci) {
+        com.killer560.hub.util.BeforeMove.atPlayerTick();
+    }
+
     @Inject(method = "sendPosition", at = @At("HEAD"), require = 0)
     private void killer560smod$ap3HoldRotation(CallbackInfo ci) {
         // A dig aimed by a look turned this tick goes here, right ahead of the packet that carries the look

@@ -331,6 +331,21 @@ Key rooms, and Blink, Inventory Walk, Zero Ping Etherwarp and Zero Ping Chain (t
   them nearest first (`tickBreakerLinger`), asserted by the same cases at 0/50/100/150 ms and a stall. The measured
   table (ping vs ground-over-server-air ticks vs GrimAC for origin, nearest-first, nearest-first + early air) is in
   killer560s-mod-logs/newtrap-fall-flag-1127-state.md (FALLTABLE lines in the run logs).
+  BUT on Hypixel the Dungeonbreaker breaks in one hit by vanilla's rules in a dungeon (digspeed-1201, his 12-01 log: the
+  server updates of his hand mine-down read `was=air`, his client had already removed each block): his New Trap fall took
+  about 23 ticks, the route's visit 1 about 34 (landed at 78.00, 75.00, 72.00, a correction each). The 1127 test used a
+  shovel, not instant. Two parts, both needed: `startDig` calls `gameMode.destroyBlock` inside the prediction exactly when
+  `getDestroyProgress >= 1`, and such a dig goes at the head of `LocalPlayer.tick` (`BeforeMove.beforeTravel`), behind his
+  own clicks and AHEAD of the tick's travel as vanilla's does. Sent at sendPosition, the tick's move had already landed on
+  the block GrimAC then took out with the dig: GroundSpoof "claimed true" + Simulation .001596 + a setback, on origin too.
+  Tried and taken out: turning a tick before the first block comes into reach; not needed for a 7-high column, and
+  62-argrim-1201-digspeed-same-useclick drew 9 RotationPlace lines with it, 7 without, the same 7 on origin. Those 7 are
+  OPEN (job heldclick-1202): his right clicks land on the wall in his held view while the route's body look is down at the
+  column. With the block predicted away, two of three default runs then drew 13: after a canceled click he jumped from 75.4
+  back up to 76.97 mid-fall and clicked the wall two ticks more (GrimAC's cancel acknowledges the click's sequence from its
+  netty thread, read in its source, not traced), so a dig in a tick his block click went out is not predicted. Each separate left click of his on an entity takes that tick's dig (24 ticks for 13 blocks, not 19). Read FALLTABLE's grim= or cases/<case>.log for Grim lines, never a second-PC
+  client.log: it holds them only when the case prints them itself. Testkit 62-argrim-1201-digspeed* (a tool component of
+  speed 500).
 - **Hotbar swaps go through `util/HotbarSelect.select`, never `setSelectedSlot`.** A swap sent by hand
   (`ServerboundSetCarriedItemPacket` after `setSelectedSlot`) leaves the game mode's `carriedIndex` stale, and its `tick()`
   then sends the same slot again: GrimAC BadPacketsA. Swap through `MultiPlayerGameModeInvoker.invokeEnsureHasSentCarriedItem`

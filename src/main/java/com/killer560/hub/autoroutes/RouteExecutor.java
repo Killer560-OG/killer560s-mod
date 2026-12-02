@@ -7364,7 +7364,14 @@ public final class RouteExecutor {
         BlockPos at = pos.immutable();
         int held = player.getInventory().getSelectedSlot();
         com.killer560.hub.util.DigWindow.reserve(at);
-        com.killer560.hub.util.BeforeMove.atMove(() -> startDig(client, player, at, face, held));
+        // A one-hit break on a look already heard goes ahead of this tick's travel instead, still behind his own clicks: the
+        // move that follows must be made without the block (BeforeMove.beforeTravel, digspeed-1201).
+        if (client.level.getBlockState(at).getDestroyProgress(player, client.level, at) >= 1.0f
+                && com.killer560.hub.util.DigAim.heardLookStrikes(player, at)) {
+            com.killer560.hub.util.BeforeMove.beforeTravel(() -> startDig(client, player, at, face, held));
+        } else {
+            com.killer560.hub.util.BeforeMove.atMove(() -> startDig(client, player, at, face, held));
+        }
     }
 
     /** One Dungeon Breaker dig on {@code pos} for a caller outside a route (Auto Secret's pocket break-out): {@link #sendBreak}
@@ -7374,9 +7381,9 @@ public final class RouteExecutor {
         swingAfterDig(player);
     }
 
-    /** The swing that goes with {@link #sendBreak}'s digs, behind them at the movement packet's head. */
+    /** The swing that goes with {@link #sendBreak}'s digs, behind them. */
     private static void swingAfterDig(LocalPlayer player) {
-        com.killer560.hub.util.BeforeMove.atMove(() -> com.killer560.hub.compat.McCompat.swingAttack(player));
+        com.killer560.hub.util.BeforeMove.afterDigs(() -> com.killer560.hub.compat.McCompat.swingAttack(player));
     }
 
     /** {@link #sendBreak}'s packet. Not sent when his hotbar key moved off the breaker since (his use in that tick
@@ -7391,6 +7398,16 @@ public final class RouteExecutor {
         if (client.gameMode instanceof MultiPlayerGameModeInvoker invoker) {
             invoker.killer560smod$invokeStartPrediction(client.level, sequence -> {
                 breakerSentSeq.put(pos.immutable(), sequence);
+                // A break vanilla makes in one hit (the Dungeonbreaker in a dungeon) leaves his world with the dig, as his
+                // own click's does (startDestroyBlock -> destroyBlock) and as GrimAC assumes (handleDigging, instant). Kept
+                // standing until the server's update, a mine-down fall landed on each column block a round trip
+                // (digspeed-1201: 34 ticks for New Trap's fall against his 23 by hand). Never for a slower break: GrimAC
+                // applies that only after the server's update (newtrap-fall-1127). Nor in a tick his own block click went out:
+                // a server that cancels that click acknowledges its sequence at once, ahead of the dig, and vanilla then
+                // puts the block back and him up where he dug it.
+                if (itemClickAtTickEnds != tickEndsSent && client.level.getBlockState(pos).getDestroyProgress(player, client.level, pos) >= 1.0f) {
+                    client.gameMode.destroyBlock(pos);
+                }
                 return new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, pos, face,
                         sequence);
             });
