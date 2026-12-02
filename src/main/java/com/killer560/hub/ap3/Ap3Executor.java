@@ -2208,6 +2208,15 @@ public final class Ap3Executor {
         if (turned && tickCounter <= termAuraTurnTick) {
             return;
         }
+        // A USE goes along the look the server last HEARD in a movement packet (Hypixel's 1.8 server, and the sim, fire a
+        // Bonzo / Jerry staff along it; a use_item_on carries no look at all), so a USE whose aim has not been reported
+        // yet waits one tick: this tick's movement packet reports it, the use goes at the head of the next one (still
+        // ahead of a movement packet carrying the same look: BadPacketsJ). Sent at once, the Bonzo ball of his S4 route
+        // flew along the walk's yaw and pitch 0 instead of the node's -225/-20 (s4-ap3-use-look-1201).
+        if (actNode.type == Ap3Node.Type.USE && actWaitTicks < 2 && com.killer560.hub.util.RightClick.heardLook() != null
+                && !com.killer560.hub.util.RightClick.heard(player, player.getYRot(), player.getXRot())) {
+            return;
+        }
         // His own click, dig or use held the act back last tick: this tick it goes and his hand waits (holdHisHand).
         if (handWaited) {
             handWaited = false;
@@ -2450,6 +2459,12 @@ public final class Ap3Executor {
                     r = b != null
                             ? client.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, b)
                             : client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+                    // A block the item does nothing to (a staff at a wall): vanilla's right click then sends the use half
+                    // too, which the server pairs with the block click. Without it the click stayed unpaired, and the
+                    // server could take the route's NEXT use as its second half and drop it.
+                    if (b != null && !r.consumesAction() && !(r instanceof net.minecraft.world.InteractionResult.Fail)) {
+                        r = client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+                    }
                 } finally {
                     com.killer560.hub.zpew.ZeroPingEtherwarp.done(zpew);
                 }
