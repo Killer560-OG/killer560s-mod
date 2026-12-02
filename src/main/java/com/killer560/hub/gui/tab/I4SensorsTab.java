@@ -42,9 +42,22 @@ public class I4SensorsTab extends BaseTab {
         widgets.add(onOffButton("Solver", cfg::isSolverEnabled, cfg::setSolverEnabled, cfg::save,
                 null, col2aX, y, col2W, 18));
 
-        widgets.add(SettingsButtonWidget.builder(com.killer560.hub.gui.ColorSwatch.label("Aim Marker Color", cfg.getSolverColor()), btn -> {
+        widgets.add(SettingsButtonWidget.builder(com.killer560.hub.gui.ColorSwatch.label("Hit Color", cfg.getSolverHitColor()), btn -> {
                     Minecraft client = Minecraft.getInstance();
-                    McCompat.setScreen(client, new com.killer560.hub.gui.ColorPickerScreen(McCompat.screen(client), "Aim Marker Color",
+                    McCompat.setScreen(client, new com.killer560.hub.gui.ColorPickerScreen(McCompat.screen(client), "Hit Color",
+                            cfg.getSolverHitColor(), I4SensorsConfig.DEFAULT_HIT_COLOR, argb -> {
+                        cfg.setSolverHitColor(argb);
+                        cfg.save();
+                    }));
+                }).bounds(col2bX, y, col2W, 18).build());
+        y += 22;
+
+        widgets.add(onOffButton("Show Predictions", cfg::isSolverShowPredictions, cfg::setSolverShowPredictions, cfg::save,
+                null, col2aX, y, col2W, 18));
+
+        widgets.add(SettingsButtonWidget.builder(com.killer560.hub.gui.ColorSwatch.label("Prediction Color", cfg.getSolverColor()), btn -> {
+                    Minecraft client = Minecraft.getInstance();
+                    McCompat.setScreen(client, new com.killer560.hub.gui.ColorPickerScreen(McCompat.screen(client), "Prediction Color",
                             cfg.getSolverColor(), I4SensorsConfig.DEFAULT_SOLVER_COLOR, argb -> {
                         cfg.setSolverColor(argb);
                         cfg.save();

@@ -203,11 +203,16 @@ public final class I4SolverFeature {
         if (!wasActive) {
             return; // the tick keeps this current; re-running the whole gate every frame only rebuilt strings
         }
-        // Hit targets: filled orange (killer560: "you can keep the correct highlight orange").
+        I4SensorsConfig cfg = I4SensorsConfig.getInstance();
+        // Hit targets in Hit Color (killer560 12-01: the solver alone shows only the blocks you got right).
+        float[] hit = WorldRenderUtils.argbToFloats(cfg.getSolverHitColor());
         for (BlockPos pos : hits) {
             AABB box = new AABB(pos).inflate(0.03);
-            WorldRenderUtils.renderFilledBox(context, box, 1f, 0.5f, 0f, 0.75f);
-            WorldRenderUtils.renderOutlineBox(context, box, 1f, 0.6f, 0.1f, 1f, 3f);
+            WorldRenderUtils.renderFilledBox(context, box, hit[0], hit[1], hit[2], 0.75f);
+            WorldRenderUtils.renderOutlineBox(context, box, hit[0], hit[1], hit[2], 1f, 3f);
+        }
+        if (!cfg.isSolverShowPredictions()) {
+            return;
         }
         List<BlockPos> dev = I4SensorsFeature.DEV_BLOCKS;
         // Targets still to shoot: a vivid purple fill so they stand out against the blacked-out wall (2026-09-14,
@@ -222,13 +227,15 @@ public final class I4SolverFeature {
             }
             WorldRenderUtils.renderFilledBox(context, new AABB(pos).inflate(0.02), 0.72f, 0.2f, 1f, 0.7f);
         }
-        float[] rgba = WorldRenderUtils.argbToFloats(I4SensorsConfig.getInstance().getSolverColor());
+        float[] rgba = WorldRenderUtils.argbToFloats(cfg.getSolverColor());
         for (int row = 0; row < 3; row++) {
             boolean col0 = !hits.contains(dev.get(row * 3));
             boolean col1 = !hits.contains(dev.get(row * 3 + 1));
             boolean col2 = !hits.contains(dev.get(row * 3 + 2));
-            boolean left = col0 || (col1 && !col2);   // x 67.5 covers x68 + x66
-            boolean right = col2 || (col1 && !left);  // x 65.5 covers x66 + x64
+            // A spot between two blocks is shown only while both are unhit: with either hit it can no longer catch both
+            // (killer560 12-01: "I'll just shoot the actual block").
+            boolean left = spotShown(col0, col1);   // x 67.5 covers x68 + x66
+            boolean right = spotShown(col1, col2);  // x 65.5 covers x66 + x64
             // Centered on the row's blocks (2026-09-14, killer560: "in the middle of the blocks, right now they are
             // at the very top of them") - Auto i4's own aim height (131 - 2*row) includes arrow-drop compensation;
             // a manual player just needs to see which gap to aim at, so the marker sits at the block's center.
@@ -240,6 +247,11 @@ public final class I4SolverFeature {
                 dot(context, 65.5, y, rgba);
             }
         }
+    }
+
+    /** A between-blocks spot is worth showing only while both blocks beside it are still unhit. */
+    public static boolean spotShown(boolean unhitA, boolean unhitB) {
+        return unhitA && unhitB;
     }
 
     private static void dot(LevelRenderContext context, double x, double y, float[] rgba) {

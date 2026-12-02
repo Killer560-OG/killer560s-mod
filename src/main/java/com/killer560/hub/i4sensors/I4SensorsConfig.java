@@ -90,6 +90,10 @@ public final class I4SensorsConfig {
     public static final int DEFAULT_SOLVER_COLOR = 0xFFFFFF00;
     private static final int PREVIOUS_DEFAULT_SOLVER_COLOR = 0xFF00FFFF;
     private int solverColor = DEFAULT_SOLVER_COLOR;
+    /** Correct (hit) blocks: filled in this color; the old fixed orange is the default. */
+    public static final int DEFAULT_HIT_COLOR = 0xFFFF8000;
+    private int solverHitColor = DEFAULT_HIT_COLOR;
+    private boolean solverShowPredictions = false;
     private boolean autoI4Enabled = false;
     // Same Rotate / No Rotate split as Simon Says (killer560's own request, 2026-09-14): Rotate turns the
     // real camera to each target before shooting; No Rotate aims server-side only for the shot.
@@ -153,6 +157,8 @@ public final class I4SensorsConfig {
         if (cfg.solverColor == PREVIOUS_DEFAULT_SOLVER_COLOR) {
             cfg.solverColor = DEFAULT_SOLVER_COLOR; // saved only because it was the old default, not a real pick
         }
+        cfg.solverHitColor = ConfigJson.getInt(obj, "solverHitColor", DEFAULT_HIT_COLOR);
+        cfg.solverShowPredictions = ConfigJson.getBool(obj, "solverShowPredictions", false);
         cfg.autoI4Enabled = ConfigJson.getBool(obj, "autoI4Enabled", false);
         cfg.autoI4Rotate = ConfigJson.getBool(obj, "autoI4Rotate", true);
         cfg.setAutoI4RotationTimeMs(ConfigJson.getInt(obj, "autoI4RotationTimeMs", 170));
@@ -184,6 +190,8 @@ public final class I4SensorsConfig {
         obj.addProperty("enabled", legacyVerboseEnabled);
         obj.addProperty("solverEnabled", solverEnabled);
         obj.addProperty("solverColor", solverColor);
+        obj.addProperty("solverHitColor", solverHitColor);
+        obj.addProperty("solverShowPredictions", solverShowPredictions);
         obj.addProperty("autoI4Enabled", autoI4Enabled);
         obj.addProperty("autoI4Rotate", autoI4Rotate);
         obj.addProperty("autoI4RotationTimeMs", autoI4RotationTimeMs);
@@ -235,6 +243,22 @@ public final class I4SensorsConfig {
 
     public void setSolverColor(int solverColor) {
         this.solverColor = solverColor;
+    }
+
+    public int getSolverHitColor() {
+        return solverHitColor;
+    }
+
+    public void setSolverHitColor(int color) {
+        this.solverHitColor = color;
+    }
+
+    public boolean isSolverShowPredictions() {
+        return solverShowPredictions;
+    }
+
+    public void setSolverShowPredictions(boolean on) {
+        this.solverShowPredictions = on;
     }
 
     public void setSolverEnabled(boolean solverEnabled) {

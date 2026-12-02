@@ -1217,7 +1217,9 @@ final class SettingTooltipsData {
         d.put("voice to text", "Turns your speech into text and sends it to party or guild chat, by Push To Talk or Open Mic.");
         d.put("push-to-talk key", "Key to hold while speaking; releasing it sends the message.");
         d.put("solver", "Shows the solution for this puzzle or device.");
-        d.put("aim marker color", "Color of the i4 Solver's aim dots.");
+        d.put("hit color", "Color of the i4 blocks you have already hit.");
+        d.put("show predictions", "Also shows the aim dots between blocks; a spot disappears once a block beside it is hit.");
+        d.put("prediction color", "Color of the i4 Solver's aim dots.");
         d.put("auto i4", "Cheat build: aims at and shoots each target on the i4 device while you hold your bow.");
         d.put("auto swap to bow", "Cheat build: swaps your hotbar to the selected weapon while on the i4 device.");
         d.put("auto mask", "Cheat build: puts on your next death item (Phoenix, then the mask in Order) after Storm dies.");
@@ -2330,7 +2332,7 @@ final class SettingTooltipsData {
         d.put("held item transform/y rotation", "Turns the held item left or right, -180 to 180 degrees.");
         d.put("held item transform/z rotation", "Rolls the held item sideways, -180 to 180 degrees.");
         d.put("held item transform/reset to defaults", "Puts every slider and option on this page back to normal.");
-        d.put("sharp shooter (i4)/solver", "Highlights the i4 targets you still need to hit and draws dots showing where to aim.");
+        d.put("sharp shooter (i4)/solver", "Highlights the i4 blocks you have hit, in Hit Color.");
         d.put("sharp shooter (i4)/mode", "Rotate turns your camera to each target before shooting; No Rotate only sends the aim with the shot (cheat build only).");
         d.put("sharp shooter (i4)/weapon", "Which bow Auto i4 uses: Terminator or Machine Gun Shortbow (cheat build only).");
         d.put("sharp shooter (i4)/terror aim", "While you wear Terror Armor (2+ pieces) at 10 Hydra Strike stacks, your Terminator or Machine Gun Shortbow fires 2 extra arrows: Auto i4 then aims the wider spread to cover the most targets still needed, never missing the lit one. Detected by itself; without Terror or stacks it aims as usual (cheat build only).");
