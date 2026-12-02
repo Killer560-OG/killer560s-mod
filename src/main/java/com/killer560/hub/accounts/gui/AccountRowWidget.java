@@ -44,6 +44,8 @@ final class AccountRowWidget extends net.minecraft.client.gui.components.Abstrac
     String ban1;
     String ban2;
     boolean banned;
+    /** Right-click on a banned row ("Not banned"); null on rows that are not in the Banned section. */
+    Consumer<PrismAccount> onNotBanned;
     /** Where the row's buttons begin: text stops short of it. */
     int textRight;
     /** Where the card is drawn: the screen clips the widget's own box to the list (so a card scrolled half under the
@@ -85,7 +87,17 @@ final class AccountRowWidget extends net.minecraft.client.gui.components.Abstrac
     }
 
     @Override
+    protected boolean isValidClickButton(net.minecraft.client.input.MouseButtonInfo info) {
+        int b = com.killer560.hub.compat.McInput.button(info);
+        return b == 0 || b == 1 && onNotBanned != null;
+    }
+
+    @Override
     public void onClick(MouseButtonEvent event, boolean doubleClick) {
+        if (com.killer560.hub.compat.McInput.button(event) == 1) {
+            onNotBanned.accept(account);
+            return;
+        }
         if (onPress != null) {
             onPress.accept(account);
         }

@@ -39,7 +39,8 @@
      "Dungeons Autopilot: the room holding the Blood Key is cleared early when the blood door can then open while the rest is cleared, fast rooms the map has not shown are insta cleared instead of killed later, a Quiz countdown trip clears its room on the same visit as its secrets, no half-second wait for a key already picked up, and the Quiz Solver knows the Hub has 81 Fairy Souls (291 in all).",
      "Dungeon sim: a fire now protects only the two blocks under it from the Dungeon Breaker, not the blocks beside it or above it.",
      "Secret Aura and Lever Aura: new No Rotate switch (flags Grim, off by default) clicks without sending any look, with an Only In Boss option; by default they still turn first and draw no flags.",
-     "Multi Warps' Auto Charge now charges only while clearing a dungeon and never in a boss fight; a charge held when the boss starts ends."
+     "Multi Warps' Auto Charge now charges only while clearing a dungeon and never in a boss fight; a charge held when the boss starts ends.",
+     "Swap Accounts: a Banned section under the list shows each banned account's time left and end date, fills itself from Hypixel's ban message, and moves an account back when its ban ends."
     ]
    }
   ]

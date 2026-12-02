@@ -42,7 +42,7 @@ public final class SharedBanStatusStore {
                 Long expiry = obj.has("estimatedExpiryEpochMillis") && !obj.get("estimatedExpiryEpochMillis").isJsonNull()
                         ? obj.get("estimatedExpiryEpochMillis").getAsLong() : null;
                 long recordedAt = obj.get("recordedAtEpochMillis").getAsLong();
-                result.put(entry.getKey(), new StoredBanStatus(status, rawMessage, expiry, recordedAt));
+                result.put(com.killer560.hub.accounts.AccountActivity.key(entry.getKey()), new StoredBanStatus(status, rawMessage, expiry, recordedAt));
             }
         } catch (Exception ignored) {
             // Corrupt or unreadable file - treat as empty rather than failing the whole screen.
@@ -53,7 +53,7 @@ public final class SharedBanStatusStore {
     public static synchronized void recordStatus(String uuid, HypixelBanStatus status) {
         Map<String, StoredBanStatus> all = load();
         Long expiryMillis = status.estimatedExpiry() == null ? null : status.estimatedExpiry().toEpochMilli();
-        all.put(uuid, new StoredBanStatus(status.status(), status.rawMessage(), expiryMillis, Instant.now().toEpochMilli()));
+        all.put(com.killer560.hub.accounts.AccountActivity.key(uuid), new StoredBanStatus(status.status(), status.rawMessage(), expiryMillis, HypixelBanStatus.clock.getAsLong()));
         save(all);
     }
 

@@ -36,33 +36,41 @@ public record HypixelBanStatus(Status status, String rawMessage, Instant estimat
         return new HypixelBanStatus(Status.BANNED, message, expiry);
     }
 
+    /** The clock the ban length is added to (a test sets it; real time otherwise). */
+    public static volatile java.util.function.LongSupplier clock = System::currentTimeMillis;
+
+    private static final java.util.regex.Pattern FOR_SEGMENT = java.util.regex.Pattern
+            .compile("banned for\\s+(.+?)\\s+from", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern SHORT_UNIT = java.util.regex.Pattern
+            .compile("(\\d+)\\s*(d|h|m|s)(?:ays?|ours?|ins?|inutes?|ecs?|econds?)?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern WORD_UNIT = java.util.regex.Pattern
+            .compile("(\\d+)\\s*(day|hour|minute|second)s?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+
     /**
-     * Hypixel doesn't expose a structured expiry timestamp, only free text like
-     * "Length: 29 days 23 hours 12 minutes" in the kick message - this parses that if present.
-     * Returns null (permanent ban, or a format that didn't match) rather than guessing.
+     * Hypixel writes "You are temporarily banned for 29d 23h 59m 58s from this server!" (older text: "Length: 29 days 23
+     * hours"). Days, hours, minutes and seconds are added to now; null (permanent, or no length found) rather than guessing.
      */
     private static Instant estimateExpiry(String message) {
-        java.util.regex.Matcher dayMatch = java.util.regex.Pattern
-                .compile("(\\d+)\\s*day", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(message);
-        java.util.regex.Matcher hourMatch = java.util.regex.Pattern
-                .compile("(\\d+)\\s*hour", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(message);
-        java.util.regex.Matcher minuteMatch = java.util.regex.Pattern
-                .compile("(\\d+)\\s*minute", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(message);
-
+        java.util.regex.Matcher seg = FOR_SEGMENT.matcher(message);
+        java.util.regex.Matcher m = seg.find() ? SHORT_UNIT.matcher(seg.group(1)) : WORD_UNIT.matcher(message);
         long totalSeconds = 0;
         boolean found = false;
-        if (dayMatch.find()) {
-            totalSeconds += Long.parseLong(dayMatch.group(1)) * 86400L;
+        while (m.find()) {
+            long n = Long.parseLong(m.group(1));
+            totalSeconds += n * switch (Character.toLowerCase(m.group(2).charAt(0))) {
+                case 'd' -> 86400L;
+                case 'h' -> 3600L;
+                case 'm' -> 60L;
+                default -> 1L;
+            };
             found = true;
         }
-        if (hourMatch.find()) {
-            totalSeconds += Long.parseLong(hourMatch.group(1)) * 3600L;
-            found = true;
-        }
-        if (minuteMatch.find()) {
-            totalSeconds += Long.parseLong(minuteMatch.group(1)) * 60L;
-            found = true;
-        }
-        return found ? Instant.now().plusSeconds(totalSeconds) : null;
+        return found ? Instant.ofEpochMilli(clock.getAsLong()).plusSeconds(totalSeconds) : null;
+    }
+
+    /** Whether a stored status is a ban still in force at {@code nowMs}: no known end (permanent) or an end in the future. */
+    public static boolean inForce(StoredBanStatus s, long nowMs) {
+        return s != null && s.status() == Status.BANNED
+                && (s.estimatedExpiryEpochMillis() == null || s.estimatedExpiryEpochMillis() > nowMs);
     }
 }

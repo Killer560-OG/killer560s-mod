@@ -8,6 +8,7 @@ import com.killer560.hub.accounts.core.AuthException;
 import com.killer560.hub.accounts.core.MicrosoftAuthFlow;
 import com.killer560.hub.accounts.core.PrismAccount;
 import com.killer560.hub.accounts.core.LauncherAccounts;
+import com.killer560.hub.accounts.core.HypixelBanStatus;
 import com.killer560.hub.accounts.core.SharedBanStatusStore;
 import com.killer560.hub.accounts.core.StoredBanStatus;
 import com.killer560.hub.compat.McCompat;
@@ -37,10 +38,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 
 import java.io.IOException;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -68,8 +67,7 @@ import java.util.concurrent.Executors;
 public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
 
     private static final MicrosoftAuthFlow AUTH_FLOW = new MicrosoftAuthFlow();
-    private static final ZoneId CENTRAL = ZoneId.of("America/Chicago");
-    private static final DateTimeFormatter BAN_TIME_FORMAT = DateTimeFormatter.ofPattern("MMM d, yyyy h:mm a", Locale.US);
+    private static final DateTimeFormatter BAN_TIME_FORMAT = DateTimeFormatter.ofPattern("MMM d, yyyy h:mm a z", Locale.US);
 
     /** Only used for the swap action itself now - ban status is read from disk, not fetched here. */
     private static final ExecutorService AUTH_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
@@ -108,6 +106,10 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
     private ThemedEditBox searchBox;
     private String searchQuery = "";
     private final List<AccountRowWidget> rows = new ArrayList<>();
+    /** Index of the first row in the Banned section (a header sits above it), -1 with none. */
+    private int bannedStart = -1;
+    private int banTickN;
+    private static final int BAN_HDR = 16;
     private final List<AbstractWidget> rowButtons = new ArrayList<>();
     /** Hover tweens by account, kept across a row rebuild (a search, a status change). */
     private final Map<String, MenuAnim.Tween> hoverState = new HashMap<>();
@@ -154,6 +156,7 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
             }
         }
         this.banStatuses = SharedBanStatusStore.load();
+        this.bannedStart = -1;
         this.activity = AccountActivity.snapshot();
         this.universalActive = ProxyConfig.isUniversalActive();
 
@@ -396,7 +399,15 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
         this.rows.clear();
         this.rowButtons.clear();
         UUID signedIn = Minecraft.getInstance().getUser().getProfileId();
-        for (PrismAccount account : visibleAccounts()) {
+        long now = HypixelBanStatus.clock.getAsLong();
+        List<PrismAccount> ordered = new ArrayList<>();
+        List<PrismAccount> banned = new ArrayList<>();
+        for (PrismAccount a : visibleAccounts()) {
+            (HypixelBanStatus.inForce(this.banStatuses.get(AccountActivity.key(a.uuid())), now) ? banned : ordered).add(a);
+        }
+        this.bannedStart = banned.isEmpty() ? -1 : ordered.size();
+        ordered.addAll(banned);
+        for (PrismAccount account : ordered) {
             AccountRowWidget row = new AccountRowWidget(account,
                     signedIn != null && signedIn.equals(AccountRowWidget.parseUuid(account.uuid())), this::onAccountSelected);
             MenuAnim.Tween old = this.hoverState.get(account.uuid());
@@ -409,6 +420,10 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
                     ? "Signed in as " + account.displayName() + " now. Click to sign in again."
                     : "Click to sign in as " + account.displayName() + ".")));
             fillBanStatus(row);
+            if (row.banned && this.bannedStart >= 0 && this.rows.size() >= this.bannedStart) {
+                row.onNotBanned = this::onNotBanned;
+                row.setTooltip(Tooltip.create(Component.literal(account.displayName() + " is banned until the time shown. Click to sign in anyway; right-click if it is not banned (the ban was lifted).")));
+            }
 
             // A plain click copies the public UUID. The session token (Direct Session Login takes one) is a full login
             // for about a day, so it only goes to the clipboard on an explicit Shift-click, with the warning below.
@@ -446,7 +461,7 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
     }
 
     private int contentHeight() {
-        return this.rows.isEmpty() ? 0 : this.rows.size() * STRIDE - ROW_GAP + 8;
+        return this.rows.isEmpty() ? 0 : this.rows.size() * STRIDE - ROW_GAP + 8 + (this.bannedStart >= 0 ? BAN_HDR : 0);
     }
 
     private int maxScroll() {
@@ -478,7 +493,7 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
         int top = this.listY + 4;
         for (int i = 0; i < this.rows.size(); i++) {
             AccountRowWidget row = this.rows.get(i);
-            int y = top + i * STRIDE - shown + entranceOffset(i);
+            int y = top + i * STRIDE - shown + entranceOffset(i) + (this.bannedStart >= 0 && i >= this.bannedStart ? BAN_HDR : 0);
             row.setX(x);
             row.setWidth(w);
             row.drawY = y;
@@ -533,6 +548,30 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
         this.universalActive = ProxyConfig.isUniversalActive();
         refreshUniversalLabel();
         refreshProxyStatus();
+        if (this.bannedStart >= 0 && ++this.banTickN >= 20) {
+            this.banTickN = 0;
+            refreshBans();
+        }
+    }
+
+    /** Once a second: counts the Banned rows down, and a ban whose time has passed moves back to the normal list. */
+    private void refreshBans() {
+        long now = HypixelBanStatus.clock.getAsLong();
+        for (int i = this.bannedStart; i < this.rows.size(); i++) {
+            AccountRowWidget row = this.rows.get(i);
+            if (!HypixelBanStatus.inForce(this.banStatuses.get(AccountActivity.key(row.account.uuid())), now)) {
+                rebuildRows();
+                return;
+            }
+            fillBanStatus(row);
+        }
+    }
+
+    /** Right-click on a banned row: the player says it is not banned (or the ban was lifted). */
+    private void onNotBanned(PrismAccount account) {
+        SharedBanStatusStore.recordStatus(account.uuid(), HypixelBanStatus.notBanned());
+        this.banStatuses = SharedBanStatusStore.load();
+        rebuildRows();
     }
 
     private void refreshProxyStatus() {
@@ -551,33 +590,43 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
     }
 
     private void fillBanStatus(AccountRowWidget row) {
-        StoredBanStatus info = this.banStatuses.get(row.account.uuid());
+        StoredBanStatus info = this.banStatuses.get(AccountActivity.key(row.account.uuid()));
+        long now = HypixelBanStatus.clock.getAsLong();
         // Per killer560's "remove the not checked yet portion" (2026-09-09): an account with no recorded status at all
         // shows nothing, instead of a "Not checked yet" placeholder.
         if (info == null) {
             return;
         }
         if (info.status() == com.killer560.hub.accounts.core.HypixelBanStatus.Status.BANNED) {
+            if (!HypixelBanStatus.inForce(info, now)) {
+                row.ban1 = "Ban ended";
+                row.ban2 = "Ended " + relativeTime(info.estimatedExpiryEpochMillis());
+                return;
+            }
             row.banned = true;
             if (info.estimatedExpiryEpochMillis() != null) {
-                Instant expiry = Instant.ofEpochMilli(info.estimatedExpiryEpochMillis());
-                double daysFromNow = Duration.between(Instant.now(), expiry).toMillis() / 86400000.0;
-                if (daysFromNow <= 0) {
-                    row.ban1 = "Banned (length likely elapsed)";
-                    row.ban2 = "Last checked " + relativeTime(info.recordedAtEpochMillis());
-                } else {
-                    ZonedDateTime central = expiry.atZone(CENTRAL);
-                    row.ban1 = "Banned until " + BAN_TIME_FORMAT.format(central) + " CST";
-                    row.ban2 = String.format(Locale.US, "%.2f days from now", daysFromNow);
-                }
+                row.ban1 = timeLeft(info.estimatedExpiryEpochMillis() - now) + " left";
+                row.ban2 = "Ends " + BAN_TIME_FORMAT.format(Instant.ofEpochMilli(info.estimatedExpiryEpochMillis()).atZone(ZoneId.systemDefault()));
             } else {
-                row.ban1 = "Banned";
-                row.ban2 = truncate(info.rawMessage(), 60);
+                row.ban1 = "Banned permanently";
+                row.ban2 = "Right-click: not banned";
             }
         } else {
             row.ban1 = "Unbanned";
             row.ban2 = "Checked " + relativeTime(info.recordedAtEpochMillis());
         }
+    }
+
+    /** "29d 23h", "5h 12m", "12m 3s" or "42s": the two largest units of the time left. */
+    static String timeLeft(long ms) {
+        long s = Math.max(0, ms / 1000);
+        if (s >= 86400) {
+            return s / 86400 + "d " + s % 86400 / 3600 + "h";
+        }
+        if (s >= 3600) {
+            return s / 3600 + "h " + s % 3600 / 60 + "m";
+        }
+        return s >= 60 ? s / 60 + "m " + s % 60 + "s" : s + "s";
     }
 
     private static String relativeTime(long epochMillis) {
@@ -855,6 +904,10 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
                         : this.statusMessage != null ? this.statusMessage : "No accounts.";
                 ScreenChrome.centered(graphics, MenuStyle.ellipsize(msg, listW - 16), listX + listW / 2,
                         listY + listH / 2 - 4, MenuStyle.DIM);
+            }
+            if (this.bannedStart >= 0) {
+                int hy = this.listY + 4 + this.bannedStart * STRIDE - Math.round(this.scrollAnim.get()) + 3;
+                ScreenChrome.text(graphics, "Banned (" + (this.rows.size() - this.bannedStart) + ")", this.listX + 8, hy, MenuStyle.RED);
             }
             for (int i = 0; i < this.rows.size(); i++) {
                 AccountRowWidget row = this.rows.get(i);
