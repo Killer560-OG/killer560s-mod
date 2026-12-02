@@ -7310,6 +7310,13 @@ public final class RouteExecutor {
         com.killer560.hub.util.BeforeMove.atMove(() -> startDig(client, player, at, face, held));
     }
 
+    /** One Dungeon Breaker dig on {@code pos} for a caller outside a route (Auto Secret's pocket break-out): {@link #sendBreak}
+     *  and its swing, the caller holds the breaker and has turned the body to the block. */
+    public static void digBlock(Minecraft client, LocalPlayer player, BlockPos pos) {
+        sendBreak(client, player, pos);
+        swingAfterDig(player);
+    }
+
     /** The swing that goes with {@link #sendBreak}'s digs, behind them at the movement packet's head. */
     private static void swingAfterDig(LocalPlayer player) {
         com.killer560.hub.util.BeforeMove.atMove(() -> com.killer560.hub.compat.McCompat.swingAttack(player));

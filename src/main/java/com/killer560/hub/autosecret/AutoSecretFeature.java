@@ -369,6 +369,7 @@ public final class AutoSecretFeature {
         clearsDone.clear();
         tripFailures.clear();
         doorSealed.clear();
+        PocketBreakOut.reset();
         doorRevives = 0;
         noPathFrom = null;
         noWayOver();
@@ -701,8 +702,9 @@ public final class AutoSecretFeature {
      * and a first warp held for the room's last secrets is let go the tick they count.
      */
     private static void tickStart(Minecraft client) {
-        if (WalkOut.active() && (phase != Phase.TRAVEL || trip != Trip.RECOVER)) {
+        if ((WalkOut.active() || PocketBreakOut.active()) && (phase != Phase.TRAVEL || trip != Trip.RECOVER)) {
             WalkOut.end(client.player, "Auto Secret moved on");
+            PocketBreakOut.end(client.player, "Auto Secret moved on");
         }
         if (phase == Phase.IDLE || client.player == null) {
             return;
@@ -712,6 +714,12 @@ public final class AutoSecretFeature {
             if (w != WalkOut.DONE_NOT) {
                 // Out of the post: decided below in this tick, so the next trip's sneak goes in this tick's input.
                 setPhase(w == WalkOut.DONE_DECIDE ? Phase.DECIDE : Phase.SETTLE);
+            }
+        }
+        if (PocketBreakOut.active()) {
+            int w = PocketBreakOut.tick(client);
+            if (w != PocketBreakOut.DONE_NOT) {
+                setPhase(w == PocketBreakOut.DONE_DECIDE ? Phase.DECIDE : Phase.SETTLE);
             }
         }
         if (leaveWaitRoom != null) {
@@ -4369,7 +4377,7 @@ public final class AutoSecretFeature {
     private static boolean tripQuizStarted;
 
     private static void tickTravel(Minecraft client) {
-        if (WalkOut.active()) {
+        if (WalkOut.active() || PocketBreakOut.active()) {
             return;   // walking out of a spot no warp leaves (tickStart drives it)
         }
         if (trip == Trip.QUIZ && !tripQuizStarted && com.killer560.hub.puzzlesolvers.QuizState.started()) {
@@ -4555,8 +4563,14 @@ public final class AutoSecretFeature {
         if (!counted) {
             return;
         }
-        if (!NO_PATH.equals(why) || goalSealed(why) || mc.player == null
-                || mc.player.blockPosition().equals(recoverFrom)) {
+        if (!NO_PATH.equals(why) || goalSealed(why) || mc.player == null) {
+            return;
+        }
+        if (mc.player.blockPosition().equals(recoverFrom)) {
+            // The walk and the warp back did not lead out: a sealed pocket is opened with the breaker or a Superboom.
+            if (PocketBreakOut.begin(mc)) {
+                beginTravel(Trip.RECOVER);
+            }
             return;
         }
         // Back one warp to where Auto Clear's last trip left from (it got in that way), else to where the last trip ended.
@@ -4578,6 +4592,9 @@ public final class AutoSecretFeature {
             if (!ClearExecutor.etherDirectFast(on, null)) {
                 ClearExecutor.etherPath(on, null);
             }
+            beginTravel(Trip.RECOVER);
+        } else if (PocketBreakOut.begin(mc)) {
+            recoverFrom = at;
             beginTravel(Trip.RECOVER);
         }
     }

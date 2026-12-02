@@ -41,7 +41,8 @@
      "Secret Aura and Lever Aura: new No Rotate switch (flags Grim, off by default) clicks without sending any look, with an Only In Boss option; by default they still turn first and draw no flags.",
      "Multi Warps' Auto Charge now charges only while clearing a dungeon and never in a boss fight; a charge held when the boss starts ends.",
      "Swap Accounts: a Banned section under the list shows each banned account's time left and end date, fills itself from Hypixel's ban message, and moves an account back when its ban ends.",
-     "Inventory Walk: new Arrow Keys Turn setting (off by default) lets the arrow keys turn you while a menu is open, at a speed you set, so you can steer while walking in a menu; Menu Walk no longer sends a doubled sprint stop when you click in a server menu."
+     "Inventory Walk: new Arrow Keys Turn setting (off by default) lets the arrow keys turn you while a menu is open, at a speed you set, so you can steer while walking in a menu; Menu Walk no longer sends a doubled sprint stop when you click in a server menu.",
+     "Dungeons Autopilot now opens a closed pocket it cannot warp out of (Melon's blood spot): one thin wall block with the Dungeon Breaker when it has charges, else a Superboom, then it plans the warps through the hole"
     ]
    }
   ]
