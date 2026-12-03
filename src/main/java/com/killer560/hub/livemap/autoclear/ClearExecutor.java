@@ -2351,7 +2351,8 @@ public final class ClearExecutor {
     private static void spentHop(Minecraft client) {
         itemUsesAtTickStart = com.killer560.hub.util.RightClick.itemUsesSent();
         globalDelay = 0; // Ticks Between Etherwarps: a banked tick is a tick for the server
-        if (canNext() && nodes != null) {
+        // position is null while a hop's teleport is in flight (handleQueue clears it): a banked tick then has no spot to hop from
+        if (canNext() && nodes != null && position != null) {
             handleQueue(position, nodes);
         }
         if (pendingInteract != null) {
