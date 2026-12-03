@@ -86,7 +86,7 @@ public final class TerrorAim {
     }
 
     /** Terror pieces worn, by Skyblock id. */
-    static int pieces(LocalPlayer player) {
+    public static int pieces(LocalPlayer player) {
         int n = 0;
         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
             String id = I4SensorsFeature.skyblockId(player.getItemBySlot(slot));

@@ -823,11 +823,7 @@ final class AutoBlaze {
             // target were not there. Only one arrow is needed to kill it, and an arrow flies straight through a
             // blaze that is already dying: when one of a shot's three arrows killed the target, a sibling that had
             // been judged safe because it "hit the target" flew on up the shaft into the next blaze.
-            if (!clearOfOthers(client, player, origin, dir[0], dir[1], hitboxes)) {
-                continue;
-            }
-            if (terminator && (!clearOfOthers(client, player, origin, dir[0] + 5f, dir[1], hitboxes)
-                    || !clearOfOthers(client, player, origin, dir[0] - 5f, dir[1], hitboxes))) {
+            if (!volleyClear(client, player, origin, dir[0], dir[1], hitboxes, terminator)) {
                 continue;
             }
             return dir;
@@ -853,9 +849,7 @@ final class AutoBlaze {
             }
             for (float side : new float[]{5f, -5f}) {
                 float fire = dir[0] - side; // the side arrow flies at fire + side = dir[0]
-                if (!clearOfOthers(client, player, origin, fire, dir[1], hitboxes)
-                        || !clearOfOthers(client, player, origin, fire + 5f, dir[1], hitboxes)
-                        || !clearOfOthers(client, player, origin, fire - 5f, dir[1], hitboxes)) {
+                if (!volleyClear(client, player, origin, fire, dir[1], hitboxes, true)) {
                     continue;
                 }
                 return new float[]{fire, dir[1]};
@@ -935,17 +929,39 @@ final class AutoBlaze {
     }
 
     /**
+     * Whether every arrow of the shot clears every blaze but the target. 2+ Terror pieces: Hydra Strike adds an arrow 5
+     * degrees outside each end and speeds them up by as much as 30%, so those lanes and both ends of the speed range are
+     * checked too (acalpha-1202: a +10 degree arrow at 3.9 killed blaze 8 when 6 was due and Higher Blaze failed).
+     */
+    private static boolean volleyClear(Minecraft client, LocalPlayer player, Vec3 from, float yaw, float pitch,
+                                       List<BlazeHitbox> hitboxes, boolean terminator) {
+        boolean terror = com.killer560.hub.i4sensors.TerrorAim.pieces(player) >= 2;
+        int side = (terminator ? 1 : 0) + (terror ? 1 : 0);
+        for (int lane = -side; lane <= side; lane++) {
+            if (!clearOfOthers(client, player, from, yaw + lane * 5f, pitch, hitboxes, 3.0)
+                    || terror && !clearOfOthers(client, player, from, yaw + lane * 5f, pitch, hitboxes, HYDRA_SPEED)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Arrow speed at 10 Hydra Strike stacks. */
+    private static final double HYDRA_SPEED = 3.0 * (1 + com.killer560.hub.roomsim.SimArmor.HYDRA_STACKS
+            * com.killer560.hub.roomsim.SimArmor.HYDRA_ARROW_SPEED_PER_STACK);
+
+    /**
      * Whether an arrow fired with this yaw and pitch touches no blaze but the target from leaving the bow until it
      * lands in a block. The target is ignored rather than counted as the end of the flight - see {@link #canHit}.
      */
     private static boolean clearOfOthers(Minecraft client, LocalPlayer player, Vec3 from, float yaw, float pitch,
-                                         List<BlazeHitbox> hitboxes) {
+                                         List<BlazeHitbox> hitboxes, double speed) {
         double px = from.x, py = from.y, pz = from.z;
         double yawRad = Math.toRadians(yaw);
         double pitchRad = Math.toRadians(pitch);
-        double mx = -Math.sin(yawRad) * Math.cos(pitchRad) * 3.0;
-        double my = -Math.sin(pitchRad) * 3.0;
-        double mz = Math.cos(yawRad) * Math.cos(pitchRad) * 3.0;
+        double mx = -Math.sin(yawRad) * Math.cos(pitchRad) * speed;
+        double my = -Math.sin(pitchRad) * speed;
+        double mz = Math.cos(yawRad) * Math.cos(pitchRad) * speed;
         for (int tick = 0; tick <= 100; tick++) {
             Vec3 currPos = new Vec3(px, py, pz);
             Vec3 nextPos = new Vec3(px + mx, py + my, pz + mz);

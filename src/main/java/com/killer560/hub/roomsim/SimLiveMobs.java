@@ -132,7 +132,9 @@ public final class SimLiveMobs {
             String name = layout.name(i);
             if (e == null || name == null || !"TRAP".equalsIgnoreCase(e.type)) continue;
             int secrets = Math.max(0, e.secrets);
-            SimScore.creditRoomSecrets(name, secrets);
+            // Once a floor: GO can come twice on one floor (a second start), and each paid the 4 again (Old Trap 8/4, so
+            // the score read 4 secrets that were never found; acalpha-1202).
+            SimScore.creditRoomSecrets(name, secrets - SimScore.foundInRoom(name));
             if (SimRoomState.markCleared(name)) {
                 SimScore.roomCleared();
             }
