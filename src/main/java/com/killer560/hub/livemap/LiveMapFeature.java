@@ -1443,6 +1443,11 @@ public final class LiveMapFeature {
         return resetGeneration;
     }
 
+    /** A new run inside the same world (the boss sim restarting its fight): everything keyed to the run generation starts over. */
+    public static void newRun() {
+        resetGeneration++;
+    }
+
     /** See {@link #mapVersion}. Rebuilds the grouping first if it is due, as every reader of it does. */
     static int mapVersion() {
         ensureGroups();
