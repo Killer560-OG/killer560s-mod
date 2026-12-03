@@ -121,8 +121,8 @@ public final class AutoSecretFeature {
     private static int doorLastClickTick;
     private static String lastDoorSaid;
     private static boolean noKeySaid;
-    /** The wait for the room behind the door to show on the map was logged (KeyRooms.unseenBehind). */
-    private static boolean unseenSaid;
+    /** The wait for the mobs behind the door was logged (KeyRooms.unmadeBehind). */
+    private static boolean unmadeSaid;
     /** The door's lock block (read every DOOR tick for Hypixel's barriers), or null. */
     private static BlockPos doorCenter;
     /** The phase tick the door's blocks turned to barriers after our click (Hypixel took it), or -1. */
@@ -4445,7 +4445,7 @@ public final class AutoSecretFeature {
         doorClickKeys = Integer.MIN_VALUE;
         doorLastClickTick = -1000;
         noKeySaid = false;
-        unseenSaid = false;
+        unmadeSaid = false;
         doorCenter = null;
         doorOpeningTick = -1;
     }
@@ -4473,7 +4473,10 @@ public final class AutoSecretFeature {
      * it was three clicks 40 ticks apart.
      */
     private static final int DOOR_CLICKS = 12;
-    private static final int DOOR_CLICK_GAP_TICKS = 5;
+    /** Ticks a click needs for the server's blocks to show: 4-6 on a zero-ping server (which tick it lands on), plus the round trip;
+     *  a retry sooner clicked a door that was already opening (1122-sim-ap-door-go, 6 ticks: two clicks). */
+    private static final int DOOR_CLICK_GAP_TICKS = 7;
+    private static int doorGapTicks() { return DOOR_CLICK_GAP_TICKS + (com.killer560.hub.util.PingTracker.automationMs() + 49) / 50; }
     /** Ticks after our click spent the key that the door is taken to be on its way out, not "no key". */
     private static final int DOOR_OPENING_TICKS = 40;
 
@@ -4541,21 +4544,21 @@ public final class AutoSecretFeature {
             doorClicks = 0;
             noKeySaid = false;
         }
-        if (key && doorClicks == 0 && !doorBlood && phaseTicks < KeyRooms.UNSEEN_WAIT_TICKS
-                && KeyRooms.unseenBehind(doorCell)) {
-            // Opened now, the room behind would be insta cleared and its key lost (KeyRooms.unseenBehind).
-            status = "Waiting for the map to show the room behind the wither door";
-            if (!unseenSaid) {
-                unseenSaid = true;
-                LOGGER.info("[AutoSecret] the room behind the wither door at cell {} is not on the map yet - clicking once"
-                        + " it shows (an open door now would insta clear it and lose its key)", doorCell);
+        if (key && doorClicks == 0 && !doorBlood && phaseTicks < KeyRooms.UNMADE_WAIT_TICKS
+                && KeyRooms.unmadeBehind(doorCell)) {
+            // Opened now, the room behind would be insta cleared and its key lost (KeyRooms.unmadeBehind).
+            status = "Waiting for the mobs behind the wither door";
+            if (!unmadeSaid) {
+                unmadeSaid = true;
+                LOGGER.info("[AutoSecret] the room behind the wither door at cell {} has no mobs yet - clicking once"
+                        + " it does (an open door now would insta clear it and lose its key)", doorCell);
             }
             return;
         }
-        if (key && doorClicks < DOOR_CLICKS && phaseTicks - doorLastClickTick >= DOOR_CLICK_GAP_TICKS) {
-            if (unseenSaid && doorClicks == 0) {
+        if (key && doorClicks < DOOR_CLICKS && phaseTicks - doorLastClickTick >= doorGapTicks()) {
+            if (unmadeSaid && doorClicks == 0) {
                 LOGGER.info("[AutoSecret] the room behind the wither door at cell {} {} after {} tick(s) - clicking", doorCell,
-                        KeyRooms.unseenBehind(doorCell) ? "is still not on the map" : "is on the map", phaseTicks);
+                        KeyRooms.unmadeBehind(doorCell) ? "still shows no mobs" : "has its mobs", phaseTicks);
             }
             doorClicks++;
             doorClickKeys = keys;
@@ -4588,7 +4591,7 @@ public final class AutoSecretFeature {
                 say(ModChat.bad("No " + kind + " key"), ModChat.dim(" - waiting at the " + kind
                         + " door for a key or a teammate"));
             }
-        } else if (doorClicks >= DOOR_CLICKS && phaseTicks - doorLastClickTick >= DOOR_CLICK_GAP_TICKS) {
+        } else if (doorClicks >= DOOR_CLICKS && phaseTicks - doorLastClickTick >= doorGapTicks()) {
             status = "Waiting at " + kind + " door";
             if (!noKeySaid) {
                 noKeySaid = true;

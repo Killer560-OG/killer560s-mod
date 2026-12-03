@@ -38,10 +38,12 @@ public final class SimKeyRoom {
     /** A move longer than this in one server tick is a teleport, not a step (sprint-jumping covers under 1). */
     static final double TELEPORT_BLOCKS = 2.5;
     /**
-     * Server ticks he stands in the room before a key room until Hypixel shows the key room on its map (his 11-22 runs:
-     * the room he warped into flipped 392-756 ms after the landing). A wither door into the key room opened before that
-     * insta clears it and loses its key (ap-witherkey-1122: Skull, Catwalk, Slime; the sidebar's Cleared rose at the open).
+     * Server ticks he stands in the TILE in front of a key room's door until Hypixel has made the key room's mobs
+     * (keyroom-insta-1202: it looks every 10 ticks). A wither door opened before that finds no mob behind it: the room
+     * counts as cleared and its key is lost. Each armed room draws 1 to this many.
      */
+    static final int MADE_TICKS_MAX = 11;
+    /** Server ticks he stands next door until Hypixel's map shows a room (his 11-22 runs: 392-756 ms after the landing). */
     static final int SEEN_TICKS = 8;
     /** The longest of those flips (756 ms): each armed room draws its own delay in SEEN_TICKS..SEEN_TICKS_MAX. */
     static final int SEEN_TICKS_MAX = 15;
@@ -61,12 +63,16 @@ public final class SimKeyRoom {
         int doorIn = -1;
         /** Discovered: he has stood in the room before it with the door between open (the map would show it). */
         volatile boolean discovered;
-        /** Seen: Hypixel has placed him in the room before it ({@link #SEEN_TICKS} there), so its map shows this room. */
-        volatile boolean seen;
+        /** Made: he has stood {@link #madeAfter} ticks in the tile in front of its door, so its mobs exist. */
+        volatile boolean made;
+        int madeAfter = java.util.concurrent.ThreadLocalRandom.current().nextInt(1, MADE_TICKS_MAX + 1);
+        /** The tile of the room before it that {@link #doorIn} opens from, or null. */
+        int[] front;
+        int frontTicks;
         int beforeTicks;
         /** The door between read open last tick (null before the first tick). */
         Boolean doorWasOpen;
-        /** This room's map delay, and the server ticks it showed and its door was first clicked with a key (-1: not yet). */
+        /** This room's map delay, and the server ticks its mobs were made and its door was first clicked with a key (-1: not yet). */
         final int seenAfter = java.util.concurrent.ThreadLocalRandom.current().nextInt(SEEN_TICKS, SEEN_TICKS_MAX + 1);
         volatile long revealTick = -1;
         volatile long clickTick = -1;
@@ -149,6 +155,12 @@ public final class SimKeyRoom {
         if (beforeRoom != null) {
             armed.before = boxes(layout, beforeRoom);
             armed.doorIn = doorIn;
+            for (int c : com.killer560.hub.autoclear.KeyRooms.sideCells(doorIn)) {
+                BlockPos at = c < 0 ? null : DungeonLayout.cellCenter(c);
+                if (at != null && armed.insideBefore(at.getX(), at.getZ())) {
+                    armed.front = new int[]{at.getX() - 15, at.getZ() - 15, at.getX() + 16, at.getZ() + 16};
+                }
+            }
         }
         ARMED.put(key(roomName), armed);
         lastPos = null;
@@ -216,12 +228,25 @@ public final class SimKeyRoom {
     }
 
     /**
-     * The client's map read in the sim, which has no map item ({@code KeyRooms.unseenBehind}): true while this armed key
-     * room is not yet shown, so a door into it opened now would insta clear it.
+     * For {@code KeyRooms.unmadeBehind}: whether this armed key room's mobs are made (the sim's stand there from the
+     * start, so the client cannot tell by looking), or null when it is not armed with a door in.
      */
-    public static boolean unseen(String roomName) {
+    public static Boolean made(String roomName) {
         Armed a = roomName == null || ARMED.isEmpty() ? null : ARMED.get(key(roomName));
-        return a != null && a.doorIn >= 0 && !a.seen && !a.entered && !a.lost && !a.dropped;
+        if (a == null || a.doorIn < 0) {
+            return null;
+        }
+        return a.made || a.entered || a.lost || a.dropped;
+    }
+
+    /**
+     * For tests (keyroom-insta-1202): this armed room's mobs are made {@code ticks} server ticks after he enters the tile in front of its door.
+     */
+    public static boolean madeAfterForTest(String roomName, int ticks) {
+        Armed a = roomName == null ? null : ARMED.get(key(roomName));
+        if (a == null || a.front == null) return false;
+        a.madeAfter = ticks;
+        return true;
     }
 
     /** {@code room|entered|enteredBy|lost|dropped} for tests (the first armed room), or null when none is armed. */
@@ -245,7 +270,7 @@ public final class SimKeyRoom {
 
     /**
      * The door with these blocks was clicked open with a key (SimDoors, server thread): the first click on an armed room's
-     * door is stamped and logged against the tick the map showed that room.
+     * door is stamped and logged against the tick that room's mobs were made.
      */
     static void doorClicked(MinecraftServer server, List<BlockPos> blocks) {
         for (Armed a : ARMED.values()) {
@@ -253,9 +278,9 @@ public final class SimKeyRoom {
             BlockPos c = DungeonLayout.cellCenter(a.doorIn);
             if (blocks.stream().noneMatch(p -> p.getX() == c.getX() && p.getZ() == c.getZ())) continue;
             a.clickTick = server.getTickCount();
-            LOGGER.info("Sim key room: the wither door into {} clicked {} the map showed it (click tick {}, shown tick {})",
+            LOGGER.info("Sim key room: the wither door into {} clicked {} its mobs were made (click tick {}, made tick {})",
                     a.name, a.revealTick >= 0 ? "after" : "BEFORE", a.clickTick, a.revealTick);
-            if ((!a.seen || flipAtClickForTest) && !a.entered && !a.lost && !a.dropped) {
+            if ((!a.made || flipAtClickForTest) && !a.entered && !a.lost && !a.dropped) {
                 // Hypixel judges the insta clear at the click, not when the blocks go a few ticks later.
                 a.lost = true;
                 SimRoomState.markCleared(a.name);
@@ -267,9 +292,8 @@ public final class SimKeyRoom {
     private static volatile boolean flipAtClickForTest;
 
     /**
-     * Test hook (testkit 1129-sim-ap-keylost): an armed room is insta cleared at its door's click even when the map had
-     * shown it, as Hypixel did to 2 of the 46 wither doors of his 11-29 runs (Criss Cross, Pedestal: UNOPENED on the map,
-     * cleared in the map update of the open). What decides it there is not known, so the sim does it only when asked.
+     * Test hook (testkit 1129-sim-ap-keylost): an armed room is insta cleared at its door's click even when its mobs
+     * were made, so a case can judge what the mod does after such a loss.
      */
     public static void flipAtClickForTest(boolean on) {
         flipAtClickForTest = on;
@@ -342,20 +366,21 @@ public final class SimKeyRoom {
             for (Armed a : ARMED.values()) {
                 if (a.doorIn >= 0 && !a.lost) {
                     boolean open = SimDoors.isOpenAtCell(server.overworld(), a.doorIn);
-                    if (!a.seen) {
-                        a.beforeTicks = a.insideBefore(pos.x, pos.z) ? a.beforeTicks + 1 : 0;
-                        if (a.beforeTicks >= a.seenAfter) {
-                            a.seen = true;
+                    if (!a.made) {
+                        a.frontTicks = a.front != null && pos.x >= a.front[0] && pos.x < a.front[2] && pos.z >= a.front[1]
+                                && pos.z < a.front[3] ? a.frontTicks + 1 : 0;
+                        if (a.frontTicks >= a.madeAfter) {
+                            a.made = true;
                             a.revealTick = server.getTickCount();
-                            LOGGER.info("Sim key room: {} shown on the map (he has been in the room before it {} ticks)",
-                                    a.name, a.seenAfter);
+                            LOGGER.info("Sim key room: {}'s mobs made ({} tick(s) in the tile in front of its door)", a.name,
+                                    a.madeAfter);
                         }
                     }
-                    if (Boolean.FALSE.equals(a.doorWasOpen) && open && !a.seen && !a.entered && !a.dropped) {
+                    if (Boolean.FALSE.equals(a.doorWasOpen) && open && !a.made && !a.entered && !a.dropped) {
                         a.lost = true;
                         SimRoomState.markCleared(a.name);
-                        LOGGER.info("Sim key room: {} insta cleared - the wither door into it opened before the map showed"
-                                + " it ({} tick(s) in the room before it); its {} is lost", a.name, a.beforeTicks,
+                        LOGGER.info("Sim key room: {} insta cleared - the wither door into it opened before its mobs were"
+                                + " made ({} tick(s) in the tile in front); its {} is lost", a.name, a.frontTicks,
                                 a.blood ? "Blood Key" : "Wither Key");
                     }
                     a.doorWasOpen = open;

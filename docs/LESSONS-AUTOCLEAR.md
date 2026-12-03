@@ -471,12 +471,22 @@ pick is now cut when only the trip back is left, see "Quiz return" below); it st
   clicked it ~110 ms after landing, but Hypixel puts the room he stands in on the map 392-756 ms late, so the room BEHIND
   the door was still undiscovered; a door opened into an undiscovered room makes Hypixel count it cleared at once (map
   lines `undiscovered->cleared` at five door opens, sidebar +3/+4 tiles at the click), its mobs stand and its key never
-  drops. Every good open showed `unopened->discovered`. Fix: `KeyRooms.unseenBehind(door)` - Auto Secret's `tickDoor` and
+  drops. Every good open showed `unopened->discovered`. First fix (replaced, see CAUSE): `KeyRooms.unseenBehind(door)` - Auto Secret's `tickDoor` and
   Auto Clear's `openDoor` hold the first click on a wither door while a side room reads UNDISCOVERED, at most
   `UNSEEN_WAIT_TICKS` (40), then click anyway. In the sim (no map item) `SimKeyRoom.unseen` answers: a key room armed with
   its door in counts as shown after `SEEN_TICKS` (8) server ticks in the room before it, and that door opening sooner
   insta clears it. Testkit 1122-sim-ac-witherkey-unseen / 1122-sim-ap-witherkey-unseen.
-- A SHOWN key room can still be insta cleared at its door's open, and why is NOT known (ac-keyroom-1129; his 16 runs of
+- CAUSE (keyroom-insta-1202; replaces the map reading above and the open question below): Hypixel checks every 10 server
+  ticks which map TILE each player stands in and makes the mobs of the rooms next to that tile. A wither door opened before
+  the first check after someone entered the tile in front of it finds no mob: the room counts cleared, its key is lost and
+  its mobs appear 1-5 ticks later (Mural, 12-02: tile entered 288 ms before the click, mob entity ids above the door's own).
+  Logger, 1,188 wither doors: no loss over 500 ms in the tile, none with a mob of the room seen before the click; Supertall
+  (open 3.4 s in, changed 2 s later) is the one unexplained. What the map shows is no proxy (he had been in other tiles of
+  Buttons for 72 s). Fix: `KeyRooms.unmadeBehind(door)` replaces `unseenBehind`: the first click goes the tick a mob is
+  loaded behind, or after 11 lag-free ticks in the tile in front (`BlockInstaClear.stood`), at once when that was earlier
+  in the run; blood, fairy, puzzle and cleared rooms never wait. The sim makes an armed room's mobs 1-11 ticks after he
+  enters that tile (`SimKeyRoom.made`). Testkit 1202-sim-ap-keyroom-unmade, 1202-sim-ac-keyroom-unmade.
+- History: a SHOWN key room could still be insta cleared at its door's open (ac-keyroom-1129; his 16 runs of
   11-29, 46 wither door opens): twice (run 7 Criss Cross, run 11 Pedestal) the map took the never-entered room behind the
   door from `unopened` straight to `cleared` in the map update of the Autopilot's own open, 3 ticks after the click; the
   mobs stood, the key never dropped, and the Autopilot then stood at the next wither door "No wither key" until he stopped

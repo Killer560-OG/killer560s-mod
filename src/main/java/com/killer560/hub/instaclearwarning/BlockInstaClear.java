@@ -1,5 +1,6 @@
 package com.killer560.hub.instaclearwarning;
 
+import com.killer560.hub.BuildVariant;
 import com.killer560.hub.autoclear.AutoClearTargets;
 import com.killer560.hub.autoclear.KeyRooms;
 import com.killer560.hub.dungeonalerts.DungeonAlertsFeature;
@@ -7,6 +8,7 @@ import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.FeatureGuard;
+import com.killer560.hub.util.ServerLag;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -14,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -31,8 +34,9 @@ import java.util.Arrays;
  *
  * <p>Only the mixin on {@code Minecraft.startAttack / continueAttack / startUseItem} asks ({@link #holds}), and those run
  * for his own mouse only: Auto Clear, Auto Door Opener and Autopilot click through {@code gameMode.useItemOn}, which this
- * never sees. Per tick it counts who stands in which room tile (a handful of players, 121 ints), and only while the
- * option is on in a dungeon; the entity scan runs per door click, never per frame.
+ * never sees (Auto Clear and Autopilot ask {@code KeyRooms.unmadeBehind}, which reads the same counts and mob scan). Per
+ * tick it counts who stands in which room tile (a handful of players, 121 ints), only in a dungeon before the boss with
+ * the option on or in the cheat build; the entity scan runs per door click, or per tick while an automation holds one.
  */
 public final class BlockInstaClear {
 
@@ -43,6 +47,8 @@ public final class BlockInstaClear {
     private static final int[] STOOD = new int[GRID * GRID];
     private static final boolean[] READY = new boolean[GRID * GRID];
     private static final boolean[] HERE = new boolean[GRID * GRID];
+    /** {@link ServerLag#mark()} at the first of those ticks: a tick the server did not run is no tick of standing. */
+    private static final long[] SINCE = new long[GRID * GRID];
     private static Object lastLevel;
     private static int lastGeneration = Integer.MIN_VALUE;
     private static long lastTitleMs;
@@ -57,8 +63,16 @@ public final class BlockInstaClear {
     }
 
     private static boolean active() {
+        return optionOn() && inClear();
+    }
+
+    private static boolean optionOn() {
         InstaClearWarningConfig cfg = InstaClearWarningConfig.getInstance();
-        return cfg.isBlockDoors() && cfg.isEnabled() && DungeonState.isInDungeon() && !LiveMapFeature.isInBoss();
+        return cfg.isBlockDoors() && cfg.isEnabled();
+    }
+
+    private static boolean inClear() {
+        return DungeonState.isInDungeon() && !LiveMapFeature.isInBoss();
     }
 
     private static void tick(Minecraft client) {
@@ -68,7 +82,8 @@ public final class BlockInstaClear {
             Arrays.fill(STOOD, 0);
             Arrays.fill(READY, false);
         }
-        if (client.player == null || client.level == null || !active()) {
+        if (client.player == null || client.level == null
+                || !(BuildVariant.CHEAT_FEATURES_ENABLED || optionOn()) || !inClear()) {
             return;
         }
         Arrays.fill(HERE, false);
@@ -82,7 +97,10 @@ public final class BlockInstaClear {
         }
         for (int i = 0; i < HERE.length; i++) {
             STOOD[i] = HERE[i] ? STOOD[i] + 1 : 0;
-            if (STOOD[i] >= STAND_TICKS) {
+            if (STOOD[i] == 1) {
+                SINCE[i] = ServerLag.mark();
+            }
+            if (!READY[i] && stood(i, STAND_TICKS)) {
                 READY[i] = true;
             }
         }
@@ -141,11 +159,10 @@ public final class BlockInstaClear {
         if (sides[0] < 0 || sides[1] < 0) {
             return false;
         }
-        boolean firstFront = distSq(client, sides[0]) <= distSq(client, sides[1]);
-        int front = sides[firstFront ? 0 : 1];
-        int room = layout.roomOfCell(sides[firstFront ? 1 : 0]);
+        int side = frontSide(client, sides);
+        int room = layout.roomOfCell(sides[1 - side]);
         if (room < 0 || !KeyRooms.mayHoldKey(layout, room) || AutoClearTargets.isClearedOnMap(layout, room)
-                || READY[front] || STOOD[front] >= STAND_TICKS || mobBehind(client, layout, room)) {
+                || stood(sides[side], STAND_TICKS) || mobBehind(client, layout, room)) {
             letThrough++;
             return false;
         }
@@ -161,6 +178,16 @@ public final class BlockInstaClear {
         return true;
     }
 
+    /** Which of a door's two {@code sides} he is on: the index of the tile in front of it. */
+    public static int frontSide(Minecraft client, int[] sides) {
+        return distSq(client, sides[0]) <= distSq(client, sides[1]) ? 0 : 1;
+    }
+
+    /** Someone has stood {@code ticks} server ticks in {@code cell} now, or {@link #STAND_TICKS} earlier this run. */
+    public static boolean stood(int cell, int ticks) {
+        return READY[cell] || STOOD[cell] >= ticks && STOOD[cell] - ServerLag.ticksSince(SINCE[cell]) >= ticks;
+    }
+
     private static double distSq(Minecraft client, int cell) {
         BlockPos c = DungeonLayout.cellCenter(cell);
         double dx = client.player.getX() - c.getX();
@@ -168,10 +195,10 @@ public final class BlockInstaClear {
         return dx * dx + dz * dz;
     }
 
-    /** A mob entity or a starred name stand is loaded inside {@code room}. */
-    private static boolean mobBehind(Minecraft client, DungeonLayout layout, int room) {
+    /** A mob entity (no bat: those are secrets) or a starred name stand is loaded inside {@code room}. */
+    public static boolean mobBehind(Minecraft client, DungeonLayout layout, int room) {
         for (Entity e : client.level.entitiesForRendering()) {
-            boolean mob = e instanceof Mob
+            boolean mob = e instanceof Mob && !(e instanceof Bat)
                     || e instanceof ArmorStand s && s.hasCustomName() && s.getName().getString().contains("✯");
             if (mob) {
                 int cell = roomCell(e.getX(), e.getZ());

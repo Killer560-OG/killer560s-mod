@@ -1,5 +1,6 @@
 package com.killer560.hub.autoclear;
 
+import com.killer560.hub.instaclearwarning.BlockInstaClear;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.livemap.autoclear.DungeonMapPathfinder;
@@ -84,9 +85,8 @@ public final class KeyRooms {
     // ---- a room that flips to cleared as a wither door into it opens (ac-keyroom-1129) ----
     // His 11-29 runs: 2 of 46 wither doors Autopilot opened (Criss Cross, Pedestal) took the room behind from UNOPENED
     // straight to cleared in the map update of the open, its mobs standing and its key never dropped. The other 44 went
-    // unopened -> discovered with the same click timing; what decides it on Hypixel is NOT known (ticks at the door,
-    // seconds on the map, trip length, held packets and earlier nearness were all compared and none separates the two).
-    // So nothing here prevents it: the flip is only recorded the moment it shows, for the log and the no-key decision.
+    // unopened -> discovered with the same click timing. The cause is in unmadeBehind, which holds our own clicks; a
+    // teammate's early open still does it, so the flip is recorded the moment it shows, for the log and the no-key decision.
 
     /** A clicked door's room nobody had been in, watched for {@link #DOOR_WATCH_TICKS}. */
     private record DoorWatch(int door, String room, int tick) {
@@ -303,36 +303,40 @@ public final class KeyRooms {
         return -1;
     }
 
-    /** The longest a wither door click waits for {@link #unseenBehind} (2 s; the map showed the room 8-15 ticks late). */
-    public static final int UNSEEN_WAIT_TICKS = 40;
+    /** The longest a wither door click waits for {@link #unmadeBehind} (2 s; a check comes every 10 server ticks). */
+    public static final int UNMADE_WAIT_TICKS = 40;
+    /** Server ticks in the tile in front of a door after which the room behind it has its mobs, seen or not. */
+    private static final int MADE_TICKS = 11;
 
     /**
-     * True while a room {@code door} joins is still UNDISCOVERED on the map (the sim: an armed key room it has not shown
-     * yet). Hypixel counts that room cleared the moment a wither door into it opens, its starred mobs left standing and
-     * its key never dropped (ap-witherkey-1122, his 11-22 runs: an etherwarp to Fairy's far door and a click 110 ms after
-     * landing, before Hypixel had placed him in Fairy - Skull, Catwalk and Slime went "undiscovered->cleared" on the map
-     * and the sidebar's Cleared jumped with him still at the door). The map shows the room once Hypixel has him in the
-     * room he stands in, 8-15 ticks after a warp. Two map reads, no allocation beyond the side pair.
+     * True while the mobs behind {@code door} may not exist yet, so opening it now would clear that room with its key
+     * lost (keyroom-insta-1202). Hypixel looks every 10 server ticks which map TILE each player stands in and makes the
+     * mobs of the rooms next to it then; a wither door opened before that look finds no mob behind it. In the logger's
+     * 1,188 wither doors none with a mob of the room behind seen before the click was lost, and every loss but one
+     * (unexplained) came within 500 ms of entering the tile in front. What the map shows does not matter: it shows the
+     * room once he is anywhere in the room before it. So the click goes the tick a mob is loaded behind, or someone has
+     * stood {@link #MADE_TICKS} in the tile in front (at once when that was earlier this run). The sim's armed rooms
+     * always hold their mobs, so there the sim answers for them.
      */
-    public static boolean unseenBehind(int door) {
-        if (door < 0) {
+    public static boolean unmadeBehind(int door) {
+        Minecraft client = Minecraft.getInstance();
+        int[] c = door < 0 || client.player == null ? null : sideCells(door);
+        if (c == null || c[0] < 0 || c[1] < 0) {
             return false;
         }
-        boolean sim = com.killer560.hub.roomsim.SimState.isActive();
-        for (int c : sideCells(door)) {
-            if (c < 0) {
-                continue;
-            }
-            if (sim) {
-                RoomEntry e = LiveMapFeature.roomEntryAt(c);
-                if (e != null && com.killer560.hub.roomsim.SimKeyRoom.unseen(e.name)) {
-                    return true;
-                }
-            } else if (LiveMapFeature.mapStateAt(c) == LiveMapFeature.MAP_UNDISCOVERED) {
-                return true;
-            }
+        DungeonLayout layout = DungeonLayout.current();
+        int side = BlockInstaClear.frontSide(client, c);
+        int room = layout.roomOfCell(c[1 - side]);
+        if (room >= 0 && (!mayHoldKey(layout, room) || AutoClearTargets.isClearedOnMap(layout, room))) {
+            return false;
         }
-        return false;
+        Boolean sim = com.killer560.hub.roomsim.SimState.isActive() && room >= 0
+                ? com.killer560.hub.roomsim.SimKeyRoom.made(layout.name(room)) : null;
+        if (sim != null) {
+            return !sim;
+        }
+        return !BlockInstaClear.stood(c[side], MADE_TICKS)
+                && (room < 0 || !BlockInstaClear.mobBehind(client, layout, room));
     }
 
     /** A room whose mobs can drop a key: not the Entrance, a puzzle, the Blood or Fairy room (an unknown one may). */
