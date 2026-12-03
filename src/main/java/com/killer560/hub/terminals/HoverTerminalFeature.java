@@ -50,28 +50,82 @@ public final class HoverTerminalFeature {
      *  uses (+ cooldown pair), since a real column match
      *  stays true for several consecutive frames before the indicator moves on. */
     private static final long MELODY_SAME_ROW_GUARD_MS = 250;
-
-    private static final Random RANDOM = new Random();
-
-    /** The terminal-grid slot the mouse is over, or -1. */
-    private static int hoveredSlot = -1;
-    /** When the last hover click went out (0 = none yet this terminal). The Hover Delay is the least time between two
-     *  hover clicks, NOT a dwell (killer560, 2026-11-01: "It should be how long between clicks it should have to wait not
-     *  how long i have to be on the item for it to click"): a correct slot under the mouse clicks as soon as that much
-     *  time has passed since the previous hover click, the first one at once. */
-    private static long lastHoverClickAtMs;
-    /** Melody only: when the pointer arrived on the button it rests on. */
-    private static long hoverStartedAtMs;
     /** Melody's least rest on a row button before it may click, whatever the delay (0 included). */
     private static final long MELODY_MIN_REST_MS = 100;
-    /** Rolled once per click (see {@link #rollDelayMs}), so the jitter varies click to click. */
-    private static int armedDelayMs;
-    /** Melody's once-per-row guard, shared with Hold To Click: the button last clicked, when, and where the moving pane
-     *  was then. The same button is not clicked again while the pane has not moved off that slot (a click's answer can
-     *  take longer than any fixed guard on a slow connection) or within {@link #MELODY_SAME_ROW_GUARD_MS}. */
-    private static int lastMelodyClickedSlot = -1;
-    private static long lastMelodyClickAtMs;
-    private static int lastMelodyClickLimeSlot = -1;
+    private static final Random RANDOM = new Random();
+
+    /** The hover pacing and the click decision, shared by the real terminal (the static {@link #REAL}) and each Termism
+     *  board (its own), so both read the same settings by the same rules. The Hover Delay is the least time between two
+     *  hover clicks, NOT a dwell (killer560, 2026-11-01: "It should be how long between clicks it should have to wait not
+     *  how long i have to be on the item for it to click"): a correct slot under the mouse clicks as soon as that much
+     *  time has passed since the previous hover click, the first one at once. Melody's once-per-row guard is shared with
+     *  Hold To Click: the same button is not clicked again while the pane has not moved off that slot or within 250 ms. */
+    public static final class Session {
+        private int hoveredSlot = -1;
+        private long hoverStartedAtMs;
+        private long lastClickAtMs;
+        private int armedDelayMs;
+        private int lastMelodySlot = -1;
+        private long lastMelodyAtMs;
+        private int lastMelodyLime = -1;
+
+        public void reset() {
+            hoveredSlot = -1;
+            hoverStartedAtMs = 0;
+            lastClickAtMs = 0;
+            armedDelayMs = 0;
+            lastMelodySlot = -1;
+            lastMelodyAtMs = 0;
+            lastMelodyLime = -1;
+        }
+
+        public boolean melodyBlocks(int slot, long now, int limeSlot) {
+            return slot == lastMelodySlot && (now - lastMelodyAtMs < MELODY_SAME_ROW_GUARD_MS || limeSlot == lastMelodyLime);
+        }
+
+        public void noteMelody(int slot, long now, int limeSlot) {
+            lastMelodySlot = slot;
+            lastMelodyAtMs = now;
+            lastMelodyLime = limeSlot;
+        }
+
+        /** What a hover on {@code slot} should click right now, or null. Moves only the hover tracking; the caller checks
+         *  its own gates, sends the click and then calls {@link #clicked}.
+         *  @param melodyMatched the row button whose pane lines up with the target (Melody), else -1
+         *  @param limeSlot where the moving pane is (Melody's same-row guard) */
+        public TerminalSolverFeature.AutoClickTarget pick(TerminalType type, int slot,
+                Map<Integer, TerminalSolverFeature.SlotHighlight> highlights, int melodyMatched, int limeSlot, long now) {
+            TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
+            if (slot != hoveredSlot) {
+                hoveredSlot = slot;
+                hoverStartedAtMs = now;
+            }
+            if (slot < 0) return null;
+            if (type == TerminalType.MELODY) {
+                // Melody keeps the rest on the button as its arming (the delay, then the click fires on the row's match): a
+                // click the instant the pointer reached the next row's button read a board the last click had not finished
+                // changing and was wrong (testkit 271 on 26.2, doc-terms-1101: row 3 judged wrong 2 ticks after the move).
+                if (now - hoverStartedAtMs < Math.max(MELODY_MIN_REST_MS, cfg.getHoverDelayMs())
+                        || !cfg.isHoverMelodyEnabled() || melodyMatched != slot || melodyBlocks(slot, now, limeSlot)) return null;
+                return new TerminalSolverFeature.AutoClickTarget(slot, 0, ContainerInput.CLONE);
+            }
+            if (lastClickAtMs != 0 && now - lastClickAtMs < armedDelayMs) return null;
+            TerminalSolverFeature.SlotHighlight highlight = highlights.get(slot);
+            if (highlight == null) return null;
+            // Single-entry map on purpose: this asks "is THIS slot clickable right now?" rather than "what would you click
+            // next?". Numbers: a hovered slot that is not the next in order returns null; Rubix: the real signed direction.
+            return TerminalSolverFeature.pickAutoClickTarget(type, Map.of(slot, highlight));
+        }
+
+        /** The click {@link #pick} returned went out. */
+        public void clicked(TerminalType type, int slot, int limeSlot, long now) {
+            if (type == TerminalType.MELODY) noteMelody(slot, now, limeSlot);
+            lastClickAtMs = now;
+            armedDelayMs = rollDelayMs(TerminalSolverConfig.getInstance());
+        }
+    }
+
+    private static final Session REAL = new Session();
 
     private HoverTerminalFeature() {
     }
@@ -80,26 +134,17 @@ public final class HoverTerminalFeature {
      *  quick reopen, and when tracking ends (screen closed). A dwell can never survive the terminal it
      *  was started in. */
     static void reset() {
-        hoveredSlot = -1;
-        hoverStartedAtMs = 0;
-        lastHoverClickAtMs = 0;
-        armedDelayMs = 0;
-        lastMelodyClickedSlot = -1;
-        lastMelodyClickAtMs = 0;
-        lastMelodyClickLimeSlot = -1;
+        REAL.reset();
     }
 
     /** @return whether a Melody click on {@code slot} now would be a second click for the same pass of the pane. */
     static boolean melodyGuardBlocks(int slot, long now) {
-        return slot == lastMelodyClickedSlot && (now - lastMelodyClickAtMs < MELODY_SAME_ROW_GUARD_MS
-                || TerminalSolverFeature.melodyLastLimeSlot == lastMelodyClickLimeSlot);
+        return REAL.melodyBlocks(slot, now, TerminalSolverFeature.melodyLastLimeSlot);
     }
 
     /** Records a Melody click on {@code slot} (hover, hold, or his own press under Hold To Click). */
     static void noteMelodyClick(int slot, long now) {
-        lastMelodyClickedSlot = slot;
-        lastMelodyClickAtMs = now;
-        lastMelodyClickLimeSlot = TerminalSolverFeature.melodyLastLimeSlot;
+        REAL.noteMelody(slot, now, TerminalSolverFeature.melodyLastLimeSlot);
     }
 
     /** One frame of hover handling. Called from {@link TerminalSolverFeature#refreshState()} only after
@@ -126,70 +171,24 @@ public final class HoverTerminalFeature {
 
         long now = System.currentTimeMillis();
         int slot = resolveHoveredSlot(screen);
-        if (slot != hoveredSlot) {
-            hoveredSlot = slot;
-            hoverStartedAtMs = now;
-        }
-        if (slot < 0) return;
-
-        if (type == TerminalType.MELODY) {
-            // Melody keeps the rest on the button as its arming (the delay, then the click fires on the row's match): a
-            // click the instant the pointer reached the next row's button read a board the last click had not finished
-            // changing and was wrong (testkit 271 on 26.2, doc-terms-1101: row 3 judged wrong 2 ticks after the move).
-            if (now - hoverStartedAtMs < Math.max(MELODY_MIN_REST_MS, cfg.getHoverDelayMs())) return;
-            tickMelody(screen, items, slot, now, cfg);
-            return;
-        }
-        if (lastHoverClickAtMs != 0 && now - lastHoverClickAtMs < armedDelayMs) return;
-
-        TerminalSolverFeature.SlotHighlight highlight = highlights.get(slot);
-        if (highlight == null) return;
-        // Single-entry map on purpose: this asks "is THIS slot clickable right now?" rather than "what
-        // would you click next?". For Numbers that means a hovered slot which isn't the next one in
-        // order returns null (its primary() check fails) and nothing is sent - exactly the ordered-type
-        // rule asked for. For Rubix it returns the real signed direction the highlight's own label
-        // encodes, so a hover sends the same left/right click a manual click on it would.
-        TerminalSolverFeature.AutoClickTarget target =
-                TerminalSolverFeature.pickAutoClickTarget(type, Map.of(slot, highlight));
+        int matched = type == TerminalType.MELODY && slot >= 0 ? TerminalSolverFeature.melodyMatchedButtonSlot(items) : -1;
+        TerminalSolverFeature.AutoClickTarget target = REAL.pick(type, slot, highlights, matched,
+                TerminalSolverFeature.melodyLastLimeSlot, now);
         if (target == null) return;
-        // Dedupe: one click per slot in flight, ever. A slot already sent and not yet confirmed by the
-        // server is never clicked again (Panes would toggle straight back to wrong), and once it IS
-        // confirmed the solver simply stops highlighting it, so a solved slot can't be re-clicked either.
-        // Rubix is the one type where the same slot legitimately needs several clicks - it stays
-        // highlighted with a lower remaining count after each confirm, and the dwell restart below paces
-        // those at the configured delay instead of one per frame.
-        if (TerminalSolverFeature.isHoverClickBlocked(slot, now)) return;
-
-        // Mod-wide one-interaction-per-tick gate. This runs per RENDER FRAME, so at high FPS the dwell can
-        // come due on several frames inside one client tick; the gate is checked before the click is
-        // registered and before the dwell is re-armed, so a denied frame changes nothing and the same hover
-        // simply clicks on a later tick.
+        // Dedupe: one click per slot in flight, ever. A slot already sent and not yet confirmed by the server is never
+        // clicked again (Panes would toggle straight back to wrong). Rubix is the one type where the same slot needs
+        // several clicks; the pacing delay spaces those.
+        if (type != TerminalType.MELODY && TerminalSolverFeature.isHoverClickBlocked(slot, now)) return;
+        // Mod-wide one-interaction-per-tick gate. This runs per RENDER FRAME, so the click can come due on several frames
+        // inside one client tick; a denied frame changes nothing and the same hover clicks on a later tick (for Melody
+        // it must not consume the row's one allowed click).
         if (TerminalSolverFeature.clickLimited() || !ActionGate.tryAct(ActionGate.Actor.TERMINAL_SOLVER, screen)) return;
-        ItemStack snapshot = slot < items.size() ? items.get(slot).copy() : ItemStack.EMPTY;
-        TerminalSolverFeature.registerHoverClick(slot, snapshot, now);
+        if (type != TerminalType.MELODY) {
+            ItemStack snapshot = slot < items.size() ? items.get(slot).copy() : ItemStack.EMPTY;
+            TerminalSolverFeature.registerHoverClick(slot, snapshot, now);
+        }
+        REAL.clicked(type, slot, TerminalSolverFeature.melodyLastLimeSlot, now);
         TerminalSolverFeature.sendTerminalClick(screen, target.slot(), target.button(), target.clickType());
-        lastHoverClickAtMs = now;
-        armedDelayMs = rollDelayMs(cfg);
-        hoverClicks++;
-    }
-
-    /** Melody has no solved/correct set at all (see {@link TerminalSolverFeature#solve}), so "a button
-     *  that needs to be pressed" there is purely a timing question: the row button is correct only while
-     *  its own moving indicator is lined up with the target column. The dwell therefore ARMS the button
-     *  (hover it for the configured delay) and the click then fires on the first frame that row actually
-     *  lines up - never on a timer, which would miss by definition. */
-    private static void tickMelody(ContainerScreen screen, List<ItemStack> items, int slot, long now,
-                                   TerminalSolverConfig cfg) {
-        if (!cfg.isHoverMelodyEnabled()) return;
-        if (TerminalSolverFeature.melodyMatchedButtonSlot(items) != slot) return;
-        if (melodyGuardBlocks(slot, now)) return;
-        // Gate before the same-row guard fields move - a denied frame must not consume this row's one
-        // allowed click, or the indicator would move past the match while the guard says "already clicked".
-        if (TerminalSolverFeature.clickLimited() || !ActionGate.tryAct(ActionGate.Actor.TERMINAL_SOLVER, screen)) return;
-        noteMelodyClick(slot, now);
-        TerminalSolverFeature.sendTerminalClick(screen, slot, 0, ContainerInput.CLONE);
-        lastHoverClickAtMs = now;
-        armedDelayMs = rollDelayMs(cfg);
         hoverClicks++;
     }
 
@@ -232,7 +231,7 @@ public final class HoverTerminalFeature {
      *  defaults to 0 (pure, predictable delay); it exists because a perfectly constant hover-to-click gap
      *  is a trivially detectable signature, and is cheap here since the dwell is already re-armed on
      *  every hover change. */
-    private static int rollDelayMs(TerminalSolverConfig cfg) {
+    static int rollDelayMs(TerminalSolverConfig cfg) {
         int jitter = cfg.getHoverJitterMs();
         return cfg.getHoverDelayMs() + (jitter <= 0 ? 0 : RANDOM.nextInt(jitter + 1));
     }

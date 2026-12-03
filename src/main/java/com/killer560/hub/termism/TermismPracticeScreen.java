@@ -3,6 +3,7 @@ package com.killer560.hub.termism;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.terminals.HoverTerminalFeature;
 import com.killer560.hub.terminals.TerminalSolverConfig;
 import com.killer560.hub.terminals.TerminalSolverFeature;
 import com.killer560.hub.terminals.TerminalType;
@@ -243,6 +244,15 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
     /** Melody lookahead clicks queued by a proper click, {fire at ms, chest row}, in order (the real terminal's
      *  scheduledMelodyClicks: one row 50 ms after another, dropped once the pane is off the target). */
     private final java.util.ArrayDeque<long[]> melodyBurst = new java.util.ArrayDeque<>();
+    /** Hover Terminals and Hold To Click on this board: the real terminal's own pacing and decision
+     *  ({@link HoverTerminalFeature.Session}), fed by the cell under the mouse as drawn. */
+    private final HoverTerminalFeature.Session hover = new HoverTerminalFeature.Session();
+    private boolean leftDown;
+    /** Testkit probes (1202-menu-termism-*): clicks Hover Terminals and Hold To Click's repeats made here; nothing reads them. */
+    int hoverClicks;
+    int holdClicks;
+    private boolean holdHeld;
+    private long holdNextAtMs;
     /** Where Stream Safe's hand finds a slot (chest-style index) on this board, as drawn. */
     private final com.killer560.hub.terminals.FakeCursor.SlotLocator slotLocator = this::locateSlot;
 
@@ -296,6 +306,8 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
         lastMelodyAutoClickedRow = -1;
         lastMelodyAutoClickAtMs = 0;
         melodyBurst.clear();
+        hover.reset();
+        holdHeld = false;
         // Stream Safe: a fresh hand from the window center and a fresh click-order habit, as for a new real terminal.
         com.killer560.hub.terminals.PracticeCursor.begin();
         switch (type) {
@@ -401,10 +413,13 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
     /** See the doc comment on {@link #nextAutoClickAllowedAtMs} - only ever runs with Custom GUI on. With Stream Safe on
      *  (2026-11-02, "auto terms stream safe doesnt show in termism") the board is played the way a real terminal is: the
      *  human cursor drawn and the clock, the human click order, the opening settle, and Melody's skip rule. */
+    private boolean autoRunning(TerminalSolverConfig cfg) {
+        return cfg.isAutoTerminalsEnabled() && customGuiOn() && !solved && TerminalSolverFeature.isAutoTypeEnabled(type, cfg);
+    }
+
     private void tickAutoClick() {
         TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
-        boolean auto = cfg.isAutoTerminalsEnabled() && customGuiOn() && !solved
-                && TerminalSolverFeature.isAutoTypeEnabled(type, cfg);
+        boolean auto = autoRunning(cfg);
         boolean streamSafe = auto && cfg.isAutoStreamSafe();
         com.killer560.hub.terminals.PracticeCursor.setShowing(streamSafe);
         if (!auto) {
@@ -540,6 +555,82 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
         com.killer560.hub.terminals.PracticeCursor.expectRepeat(more);
         handleCellClick(cell, target.button() == 0);
         com.killer560.hub.terminals.PracticeCursor.clicked(slot, more);
+    }
+
+    /** The moving pane's place, for Melody's once-per-row guard (it changes only when the pane moves or the row advances). */
+    private int melodyPaneSlot() { return melodyCurrentRow * 16 + melodyLimeColumn; }
+
+    /** The row button whose pane lines up with the target now, or -1 (the real terminal's melodyMatchedButtonSlot). */
+    private int melodyMatchedButton() {
+        return melodyLimeColumn == melodyMagentaColumn ? melodyCurrentRow * columns + MELODY_BUTTON_COLUMN : -1;
+    }
+
+    /** Hover Terminals and Hold To Click, as the real terminal runs them (HoverTerminalFeature.Session decides, same
+     *  settle, same stand-down while Auto Terminals plays this type); clicks stay on this screen, nothing is sent. */
+    private void tickPointer(int mouseX, int mouseY) {
+        TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
+        boolean hoverOn = cfg.isHoverTerminalsEnabled();
+        boolean holdOn = cfg.isHoldToClickEnabled();
+        if (solved || (!hoverOn && !holdOn) || autoRunning(cfg)) {
+            hover.reset();
+            holdHeld = false;
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - startedAtMs < TerminalSolverFeature.INITIAL_CLICK_SETTLE_MS) return;
+        int cell = cellAt(mouseX, mouseY);
+        Map<Integer, TerminalSolverFeature.SlotHighlight> highlights = highlights();
+        if (hoverOn) {
+            TerminalSolverFeature.AutoClickTarget target = hover.pick(type, cell, highlights,
+                    type == TerminalType.MELODY ? melodyMatchedButton() : -1, melodyPaneSlot(), now);
+            if (target != null) {
+                hover.clicked(type, cell, melodyPaneSlot(), now);
+                hoverClicks++;
+                handleCellClick(target.slot(), target.button() == 0);
+            }
+        }
+        if (holdOn) tickHold(cell, now, cfg, highlights);
+    }
+
+    /** Hold To Click's repeats (the real HoldToClickFeature): his own press went out through mouseClicked; the first repeat
+     *  waits the first delay, the rest the repeat delay, each on the correct cell under the mouse. */
+    private void tickHold(int cell, long now, TerminalSolverConfig cfg,
+                          Map<Integer, TerminalSolverFeature.SlotHighlight> highlights) {
+        if (!leftDown) {
+            holdHeld = false;
+            return;
+        }
+        if (!holdHeld) {
+            holdHeld = true;
+            holdNextAtMs = now + cfg.getHoldToClickFirstDelayMs();
+            if (type == TerminalType.MELODY && cell >= 0) hover.noteMelody(cell, now, melodyPaneSlot());
+            return;
+        }
+        if (now < holdNextAtMs || cell < 0) return;
+        if (type == TerminalType.MELODY) {
+            if (melodyMatchedButton() != cell || hover.melodyBlocks(cell, now, melodyPaneSlot())) return;
+            hover.noteMelody(cell, now, melodyPaneSlot());
+            handleCellClick(cell, true);
+        } else {
+            TerminalSolverFeature.SlotHighlight highlight = highlights.get(cell);
+            TerminalSolverFeature.AutoClickTarget target = highlight == null ? null
+                    : TerminalSolverFeature.pickAutoClickTarget(type, Map.of(cell, highlight));
+            if (target == null) return;
+            handleCellClick(target.slot(), target.button() == 0);
+        }
+        holdClicks++;
+        holdNextAtMs = now + cfg.getHoldToClickRepeatMs();
+    }
+
+    /** The non-empty cell drawn at this screen position (the layout #extractRenderState draws, Custom GUI scale included), or -1. */
+    private int cellAt(double x, double y) {
+        double localX = (x - gridOriginX) / (double) scale();
+        double localY = (y - gridOriginY) / (double) scale();
+        int col = (int) Math.floor(localX / CELL_SIZE);
+        int row = (int) Math.floor(localY / CELL_SIZE);
+        if (col < 0 || col >= columns || row < 0 || row >= rows) return -1;
+        int index = row * columns + col;
+        return index < cells.size() && !cells.get(index).isEmpty() ? index : -1;
     }
 
     private void generatePanes() {
@@ -809,6 +900,7 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
             updateMelodyAnimation();
         }
         tickAutoClick();
+        tickPointer(mouseX, mouseY);
         // The menu theme round the board (screen sweep, 2026-10-13): a panel with the title in its header bar and the
         // hint under the board. The board itself keeps the terminal's own look (the solver's panel with Custom GUI on,
         // vanilla's gray with it off), since that is what is being practiced.
@@ -969,20 +1061,22 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (!solved && (com.killer560.hub.compat.McInput.button(event) == 0 || com.killer560.hub.compat.McInput.button(event) == 1)) {
-            double localX = (event.x() - gridOriginX) / (double) scale();
-            double localY = (event.y() - gridOriginY) / (double) scale();
-            int col = (int) Math.floor(localX / CELL_SIZE);
-            int row = (int) Math.floor(localY / CELL_SIZE);
-            if (col >= 0 && col < columns && row >= 0 && row < rows) {
-                int index = row * columns + col;
-                if (index < cells.size() && !cells.get(index).isEmpty()) {
-                    handleCellClick(index, com.killer560.hub.compat.McInput.button(event) == 0);
-                    return true;
-                }
+        int button = com.killer560.hub.compat.McInput.button(event);
+        if (button == 0) leftDown = true;
+        if (!solved && (button == 0 || button == 1)) {
+            int index = cellAt(event.x(), event.y());
+            if (index >= 0) {
+                handleCellClick(index, button == 0);
+                return true;
             }
         }
         return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (com.killer560.hub.compat.McInput.button(event) == 0) leftDown = false;
+        return super.mouseReleased(event);
     }
 
     private List<Integer> randomIndices(int total, int count) {

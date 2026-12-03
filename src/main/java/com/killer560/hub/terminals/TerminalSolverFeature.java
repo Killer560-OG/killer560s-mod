@@ -149,7 +149,7 @@ public final class TerminalSolverFeature {
     // FIRST click of a freshly-opened terminal waits out that reopen window instead of racing it.
     // (2026-09-14: now timed from #clickContentStabilized flipping true, which a quick reopen re-arms.)
     private static long stabilizedAtMs;
-    static final long INITIAL_CLICK_SETTLE_MS = 500;
+    public static final long INITIAL_CLICK_SETTLE_MS = 500;
     // Auto-click's own content-stability gate, separate from the render-only #hasStabilizedOnce: a quick
     // same-type reopen (Hypixel's double-open, see #refreshState) swaps in a fresh container whose items
     // may not have arrived yet, so clicking must re-stabilize against THAT container (and restart the
