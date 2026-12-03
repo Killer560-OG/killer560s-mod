@@ -3,6 +3,7 @@ package com.killer560.hub.sharesite;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.killer560.hub.autoupdate.BuildInfo;
+import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.relay.RelayCalls;
 import com.killer560.hub.runsummary.RunHistoryStore;
 import com.killer560.hub.runsummary.RunRecord;
@@ -116,6 +117,12 @@ final class BoardTimes {
         JsonArray party = new JsonArray();
         uuids(r).forEach(party::add);
         b.add("party", party);
+        JsonObject classes = new JsonObject();
+        for (RunRecord.PartyMember m : r.party()) {
+            DungeonClass dc = m.uuid() == null || m.dungeonClass() == null ? null : DungeonClass.byName(m.dungeonClass());
+            if (dc != null) classes.addProperty(m.uuid(), dc.displayName());
+        }
+        if (!classes.isEmpty()) b.add("classes", classes);
         b.addProperty("version", FabricLoader.getInstance().getModContainer("killer560smod")
                 .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("unknown"));
         b.addProperty("commit", BuildInfo.shortCommit());

@@ -54,6 +54,7 @@ public class ShareToWebsiteTab extends BaseTab {
             "§7- your own terminal solve times",
             "§eAnyone can look up your page by your Minecraft name. It never shows:",
             "§7- other players' names, your IP or anything else",
-            "§eTurning it off deletes your page from the website."
+            "§eTurning it off deletes your page and your own board rows.",
+            "§7Your name and class can still show in a teammate's shared run; ask in the Discord to have that removed too."
     };
 }

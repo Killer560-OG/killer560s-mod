@@ -189,7 +189,8 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
             case SHARE_WEBSITE -> ShareToWebsiteConfig.getInstance().isEnabled()
                     ? "{Share To Website} is on: after each dungeon run, your floor times, secrets and terminal times go to "
                     + "your page on my website, so you and your friends can look them up. Never anyone else's name. "
-                    + "Turn it off anytime in {Home > " + ShareToWebsiteTab.NAME + "}; that deletes your page."
+                    + "Turn it off anytime in {Home > " + ShareToWebsiteTab.NAME + "}; that deletes your page and your own board rows "
+                    + "(your name can still show in a teammate's shared run)."
                     : "{Share To Website} is off: nothing is sent, and your page on my website is deleted. You can turn it "
                     + "back on anytime in {Home > " + ShareToWebsiteTab.NAME + "}.";
             case MENUS -> "Every feature has a card, sorted into the categories on the left. Open a card for its "
