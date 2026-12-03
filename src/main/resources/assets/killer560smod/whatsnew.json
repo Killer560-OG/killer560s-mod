@@ -23,7 +23,8 @@
      "Auto Routes: Crypt Weapon and Bat Weapon get a Both value that picks the Hyperion or the Spirit Sceptre for each crypt or bat node from the mobs in sight and your mana.",
      "Five small quality-of-life features, each its own card and off by default: Calculator (/calc), Wiki Lookup, Chat Mention Alert, Reminders (/remind) and Item Pickup Log.",
      "Dungeons Autopilot in Solo no longer stops at 300 score: it keeps going until nothing is left, a plan that ran dry short of 300 does the same, and a crypt no longer overshoots 300 once the needed secrets are found.",
-     "Auto Clear: with a room's mobs dead, a prince tomb standing in or beside the room is blown open with a Superboom and the prince killed, while the score still needs its bonus point (never in Blood Rush Split)."
+     "Auto Clear: with a room's mobs dead, a prince tomb standing in or beside the room is blown open with a Superboom and the prince killed, while the score still needs its bonus point (never in Blood Rush Split).",
+     "Live Map: the old dungeon's grid no longer takes the next dungeon's map cells between \"Sending to server\" and the world change."
     ]
    }
   ]

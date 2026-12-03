@@ -250,7 +250,20 @@ public final class LiveMapFeature {
         }
     }
 
+    /** The tick of a "Sending to server" line seen in the current world, or -1 (mapgrid-transfer-1202). */
+    private static int transferTick = -1;
+    private static final int TRANSFER_HOLD_TICKS = 200;
+    private static final java.util.regex.Pattern TRANSFER = java.util.regex.Pattern.compile("^\\s*Sending to server (mini|mega)\\w{1,8}\\.\\.\\.\\s*$");
+
     public static void register() {
+        // Hypixel says this up to a second before the world changes; until then the old world's map must not take cells
+        // of the next dungeon (3 of 289 recorded floors), so the scan waits for the world change (or 10 s).
+        com.killer560.hub.util.ChatObserver.subscribe(m -> {
+            String plain = com.killer560.hub.util.ChatObserver.strip(m);
+            if (plain != null && TRANSFER.matcher(plain).matches()) {
+                transferTick = tickCounter;
+            }
+        });
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("LiveMapFeature", client -> tick()));
         InteractiveMapFeature.register();
     }
@@ -333,6 +346,7 @@ public final class LiveMapFeature {
             // Real bug found and fixed (2026-09-14): dungeon -> dungeon warps can keep isInDungeon()
             // true across the server switch, leaving the previous run's rooms/rotations in the grid.
             lastLevel = client.level;
+            transferTick = -1;
             bossLatchGraceTicks = BOSS_LATCH_GRACE_TICKS;
             if ((inDungeon || wasInDungeon) && !keep) {
                 resetGrid("World changed");
@@ -362,10 +376,13 @@ public final class LiveMapFeature {
         // The consumer list (fifteen config reads and a string) is only built where a scan could happen at all: it
         // used to be built every tick in every world (FPS sweep, 2026-10-07). isInBoss is a plain read, so the order
         // of the tests changes nothing else.
-        boolean scanning = inDungeon && !isInBoss() && !sim && !scanConsumers().isEmpty();
+        if (transferTick >= 0 && tickCounter - transferTick > TRANSFER_HOLD_TICKS) {
+            transferTick = -1;
+        }
+        boolean scanning = inDungeon && !isInBoss() && !sim && transferTick < 0 && !scanConsumers().isEmpty();
         // Logged on change only. The consumer list is read again only at a change (pure config reads).
         String scanState = scanning ? "scanning" : !inDungeon ? "not in a dungeon" : isInBoss() ? "in boss"
-                : sim ? "sim (floor is published, not scanned)" : "no feature needs the scan";
+                : sim ? "sim (floor is published, not scanned)" : transferTick >= 0 ? "waiting for the server transfer" : "no feature needs the scan";
         if (!scanState.equals(loggedScanState)) {
             loggedScanState = scanState;
             LOGGER.info("[MapScan] world scan state: {}{}", scanState,
