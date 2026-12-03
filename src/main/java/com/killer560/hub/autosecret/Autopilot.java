@@ -1250,8 +1250,9 @@ final class Autopilot {
             }
             // A room whose route ran short of its secrets: weighed like any other secret room, priced by only the nodes
             // that missed, and only while the S+ still needs secrets (goback-weigh-1127; was an endgame-only nearest pick).
-            AutoSecretFeature.GoBack gb = routes && useful > 0 && secreted.contains(r.name()) ? AutoSecretFeature.goBackNodes(r)
-                    : null;
+            // From 300 (Solo's sweep) any room the map still shows short, run or not (AutoSecretFeature.sweepBack).
+            AutoSecretFeature.GoBack gb = routes && useful > 0 && (secreted.contains(r.name()) || AutopilotScore.sweeping())
+                    ? AutoSecretFeature.goBackNodes(r) : null;
             if (gb != null) {
                 int crypts = 0;
                 for (com.killer560.hub.autoroutes.RouteNode n : gb.nodes()) {
@@ -1479,7 +1480,7 @@ final class Autopilot {
     private static void trapCandidate(List<AutopilotPlanner.Candidate> out, RoomStatus.Room r, String key, double travel,
                                       AutopilotScore.State s, boolean party, boolean routes, Set<String> secreted,
                                       boolean mate, int rushIndex, double offStart) {
-        if (!routes || secreted.contains(r.name()) || !com.killer560.hub.autotrap.AutoTrap.isEnabled()) {
+        if (!routes || secreted.contains(r.name()) && !trapAgain(r) || !com.killer560.hub.autotrap.AutoTrap.isEnabled()) {
             return;
         }
         com.killer560.hub.autotrap.AutoTrap.Mode full = com.killer560.hub.autotrap.AutoTrap.Mode.FULL;
@@ -1512,6 +1513,15 @@ final class Autopilot {
         }
         out.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.SECRET, key, gain,
                 travel + AutopilotEstimates.routeWork(key, e.route(), offStart), mate, rushIndex));
+    }
+
+    /**
+     * A trap room whose route already ran is gone to once more only in Solo's sweep from 300 and only while the map still
+     * shows it uncleared: the route was cut short (killer560's rule stands otherwise: a trap room's route takes the one
+     * secret that clears it, never a trip back for the rest; afterblood-1203).
+     */
+    static boolean trapAgain(RoomStatus.Room r) {
+        return AutopilotScore.sweeping() && !r.cleared() && !AutoSecretFeature.sweptAgain(r.name());
     }
 
     /** Blocks from him to the start node of {@code r}'s route while he is inside {@code r} (2 with no route), else -1. */

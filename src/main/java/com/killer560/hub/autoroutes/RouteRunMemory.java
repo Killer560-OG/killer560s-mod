@@ -352,6 +352,34 @@ public final class RouteRunMemory {
         return out;
     }
 
+    /**
+     * The nodes the sweep from 300 runs again (afterblood-1203): {@link #missedNodes}, or with none to name every node not
+     * given up on - a wait met by a click that never registered, or a last node just out of reach, names no node.
+     */
+    public static List<RouteNode> sweepNodes(Route route) {
+        List<RouteNode> out = missedNodes(route);
+        if (out.isEmpty() && route != null) {
+            for (RouteNode n : route.nodes()) {
+                if (!givenUpNodes.contains(nodeKey(route, n))) {
+                    out.add(n);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Nodes of {@code route} given up on this run (each a bat or crypt it will not go back for). */
+    public static int givenUpCount(Route route) {
+        check();
+        int n = 0;
+        if (route != null) {
+            for (RouteNode node : route.nodes()) {
+                n += givenUpNodes.contains(nodeKey(route, node)) ? 1 : 0;
+            }
+        }
+        return n;
+    }
+
     /** Whether this node's await (or bat node's kill) was met earlier this run. */
     static boolean metThisRun(String nodeKey) {
         check();

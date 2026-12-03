@@ -73,10 +73,10 @@ public final class AutoSecretFeature {
     private static final Logger LOGGER = ModLog.get("killer560smod-autosecret");
 
     enum Phase { IDLE, DECIDE, TRAVEL, AWAIT_ROUTE, ROUTE, ICE_FILL, PUZZLE_WAIT, SETTLE, AUTO_CLEAR, WAITING, DOOR,
-        KEY_WAIT, QUIZ }
+        KEY_WAIT, QUIZ, FETCH_WAIT }
 
     /** What a TRAVEL is for, so its arrival knows what comes next. */
-    enum Trip { START_NODE, WALK_NODE, ICE_FILL, INSTA_FROM, INSTA_INTO, PUZZLE, CLEAR, FINAL, DOOR, EXPLORE, KEY, QUIZ, RECOVER }
+    enum Trip { START_NODE, WALK_NODE, ICE_FILL, INSTA_FROM, INSTA_INTO, PUZZLE, CLEAR, FINAL, DOOR, EXPLORE, KEY, QUIZ, RECOVER, FETCH }
 
     /** Ticks to wait for a route to arm once he has landed on its start node. */
     private static final int ARM_TIMEOUT_TICKS = 40;
@@ -354,6 +354,8 @@ public final class AutoSecretFeature {
         lastRoomName = null;
         secreted.clear();
         revisited.clear();
+        sweptAgain.clear();
+        fetchTried.clear();
         missingItem.clear();
         planSaid.clear();
         skippedSecrets.clear();
@@ -517,6 +519,7 @@ public final class AutoSecretFeature {
             }
             case DOOR -> tickDoor();
             case KEY_WAIT -> tickKeyWait();
+            case FETCH_WAIT -> tickFetchWait();
             case WAITING -> {
                 if (phaseTicks >= 20) {
                     setPhase(Phase.DECIDE);
@@ -757,6 +760,10 @@ public final class AutoSecretFeature {
                         + " tick ({})", room, counted[0], counted[1], countWhy(room));            }
             leaveWaitRoom = null;
             ClearExecutor.setHold(false);
+            permitLeaveHere();
+            if (fetchNext(client, room)) {
+                return;   // Solo from 300: what still lies in the room is fetched before the next trip
+            }
         } else {
             LOGGER.info("[AutoSecret] {}: {} secret(s) counted at the route's end, and {} is close and still being taken"
                     + " - the next warp waits for it to register (up to {} tick(s))", room,
@@ -2978,6 +2985,9 @@ public final class AutoSecretFeature {
      */
     private static boolean goSecret(DungeonLayout layout, RoomStatus.Room r, Map<Integer, Integer> dist, String openText,
                                     String blockedText) {
+        if (pilot && r.isType("TRAP") && AutopilotScore.sweeping() && secreted.remove(r.name())) {
+            sweptAgain.add(r.name());   // the sweep's one more go at a trap its route left uncleared (Autopilot.trapCandidate)
+        }
         Route route = RouteStore.getInstance().forRoom(r.name());
         if (route == null || route.startNode() == null) {
             secreted.add(r.name());
@@ -3469,6 +3479,7 @@ public final class AutoSecretFeature {
         }
         String why = o.why() + (Autopilot.bloodOpened() ? " - blood door open, over to you for the blood camp"
                 : " - over to you");
+        logLeft(rooms);
         stop(why, false);
     }
 
@@ -3867,6 +3878,9 @@ public final class AutoSecretFeature {
      * #worthGoingBack} refuses, one with every secret counted, or one where no node can be named for what is missing.
      */
     static GoBack goBackNodes(RoomStatus.Room r) {
+        if (pilot && AutopilotScore.sweeping()) {
+            return sweepBack(r);
+        }
         // Never the room whose last secret is still being taken where he stands (leaveWaitRoom): Deathmite, Staircase
         // and Melon ran their whole route again for a chest that registered 9 ticks later (acrun-1126-pm).
         if (!secreted.contains(r.name()) || revisited.contains(r.name()) || r.secrets() <= 0 || r.isType("TRAP")
@@ -3891,30 +3905,69 @@ public final class AutoSecretFeature {
         return new GoBack(counted[1] - counted[0], missed);
     }
 
+    /**
+     * Solo from 300 (afterblood-1203, killer560 12-03: "it should have opened blood then gone to do more secrets left after
+     * getting the 300"): a room the map still shows short of its secrets is gone back to once more in the sweep, whatever
+     * ran before - for the nodes that missed, else its whole route (a click that never registered still counted its wait
+     * as met: his Staircase skull, 12-03; a chest just out of reach of the crouched last node: his Chains), else, with no
+     * route (a finished puzzle such as Tic Tac Toe), the room alone; what still lies there is then fetched
+     * ({@link #fetchNext}). Once a room a sweep ({@link #sweptAgain}), never the blood room, the entrance or a trap room
+     * (Autopilot.trapCandidate retries an uncleared one), nor a room short only of bats or crypts its route gave up on.
+     * Counted from the map alone: {@link #roomCount}'s trip-start part is the last room left's.
+     */
+    static GoBack sweepBack(RoomStatus.Room r) {
+        String n = r.name();
+        if (r.unfound() <= 0 || sweptAgain.contains(n) || n.equals(leaveWaitRoom) || "Unknown".equals(n)
+                || r.isType("TRAP") || r.isType("BLOOD") || r.isType("ENTRANCE") || !worthGoingBack(r)
+                || r.isType("PUZZLE") && !Autopilot.puzzleFinished(r)) {
+            return null;
+        }
+        Route route = RouteStore.getInstance().forRoom(n);
+        boolean routed = route != null && route.startNode() != null;
+        if (!secreted.contains(n) && !r.isType("PUZZLE")
+                || r.unfound() <= com.killer560.hub.autoroutes.RouteRunMemory.givenUpCount(route)) {
+            return null;   // never run or tried (a fresh secret pick, or no way known), or short only of what it gave up on
+        }
+        return new GoBack(r.unfound(), routed ? com.killer560.hub.autoroutes.RouteRunMemory.sweepNodes(route) : List.of());
+    }
+
+    /** Whether the sweep from 300 already went back to {@code room} once (see {@link #sweepBack}). */
+    static boolean sweptAgain(String room) {
+        return sweptAgain.contains(room);
+    }
+
     /** Sends him back to {@code r} for its missed nodes, once ({@code by}: "endgame" or "autopilot", for the log). */
     private static boolean goBack(DungeonLayout layout, RoomStatus.Room r, Map<Integer, Integer> dist, String by,
                                   String why) {
+        GoBack gb = goBackNodes(r);
+        List<RouteNode> redo = gb != null ? gb.nodes() : com.killer560.hub.autoroutes.RouteRunMemory.missedNodes(
+                RouteStore.getInstance().forRoom(r.name()));
+        boolean sweep = pilot && AutopilotScore.sweeping() && sweptAgain.add(r.name());
         revisited.add(r.name());
         secreted.remove(r.name());
-        LOGGER.info("[AutoSecret] {}: {} ended its route short of its secrets - going back for them ({} room(s) away; {})",
-                by, r.name(), dist.get(r.room()), why);
+        LOGGER.info("[AutoSecret] {}: {} ended its route short of its secrets - going back for them ({} room(s) away; {}){}",
+                by, r.name(), dist.get(r.room()), why, sweep ? " - the sweep's one more visit" : "");
         note(ModChat.text("Going back for the missed secrets in "), ModChat.value(r.name()));
-        return goMissed(layout, r, dist);
+        return goMissed(layout, r, dist, redo);
     }
 
     /**
      * The go-back trip: only the nodes of the room's route that missed (never fired, or a secret wait never met), from the
      * nearest of them, never the whole route again (killer560, 11-27: "itll miss a secret and redo the whole room wasting
-     * a bunch of time").
+     * a bunch of time"); the sweep's {@code redo} may be the whole route, or none (the room alone, then {@link #fetchNext}).
      */
-    private static boolean goMissed(DungeonLayout layout, RoomStatus.Room r, Map<Integer, Integer> dist) {
-        List<RouteNode> redo = com.killer560.hub.autoroutes.RouteRunMemory.missedNodes(
-                RouteStore.getInstance().forRoom(r.name()));
+    private static boolean goMissed(DungeonLayout layout, RoomStatus.Room r, Map<Integer, Integer> dist,
+                                    List<RouteNode> redo) {
         target = r.name();
         targetRoomId = r.room();
         LOGGER.info("[AutoSecret] target {}: {} unfound, {} room(s) away; going back for {} node(s) of its route: {}",
                 r.name(), r.unfound(), dist.get(r.room()), redo.size(), redo.stream().map(n -> n.type.name()).toList());
         status = "Secreting " + r.name() + " (" + r.unfound() + " unfound)";
+        if (redo.isEmpty()) {
+            secreted.add(r.name());   // no node to run: only what lies there is fetched
+            return layout.currentRoom() == r.room() ? fetchNext(Minecraft.getInstance(), r.name())
+                    : pathToRoom(layout, r, Trip.FETCH);
+        }
         AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");
         routeCompletionsSeen = RouteExecutor.completions();
         routeStartsSeen = RouteExecutor.starts();
@@ -3928,6 +3981,161 @@ public final class AutoSecretFeature {
         }
         beginTravel(Trip.WALK_NODE);
         return true;
+    }
+
+    /** Rooms the sweep from 300 went back to (once each, {@link #sweepBack}). */
+    private static final Set<String> sweptAgain = new HashSet<>();
+    /** Secret spots ({@link BlockPos#asLong}) the sweep went to this run: each once. */
+    private static final Set<Long> fetchTried = new HashSet<>();
+    /** The spot of the secret being fetched ({@link #fetchNext}), or null for a trip into the room first. */
+    private static BlockPos fetchSpot;
+    /** Ticks a fetched secret is waited for at its stand: Secret Aura's re-try comes 1 s after a click that did not take. */
+    private static final int FETCH_WAIT_TICKS = 40;
+    /** Feet to an item's position for a pickup, and feet to a chest's or skull's center for Secret Aura's click. */
+    private static final double FETCH_ITEM_REACH = 1.0;
+    private static final double FETCH_NEAR_ROUTE = 6.0;
+    private static final double FETCH_CLICK_REACH = 2.8;
+
+    /**
+     * Solo from 300, at the end of a route in a room the map still shows short (afterblood-1203): the nearest secret of
+     * the room that still lies there - an item on the floor (his Staircase item 5 blocks from its stand, picked up by hand
+     * after the stop), a shut secret chest or an essence skull Secret Aura has not seen taken - is gone to, a warp onto the
+     * nearest stand in reach (the key trip's {@link com.killer560.hub.doorkeys.DungeonKeys#standWithin}) or none when it is
+     * already in reach, and the pickup or Secret Aura takes it ({@link Phase#FETCH_WAIT}). Each spot once a run, never a
+     * stand outside the room. False when nothing is left to fetch.
+     */
+    /** Real positions of the nodes of {@code room}'s route while he stands in it; empty with no route. */
+    private static List<net.minecraft.world.phys.Vec3> routeNodesHere(String room) {
+        Route route = RouteStore.getInstance().forRoom(room);
+        com.killer560.hub.autoroutes.RouteCoords.Frame f = com.killer560.hub.autoroutes.RouteCoords.Frame.current();
+        if (route == null || f == null || !room.equals(f.roomName())) {
+            return List.of();
+        }
+        List<net.minecraft.world.phys.Vec3> out = new ArrayList<>();
+        for (RouteNode n : route.nodes()) {
+            out.add(com.killer560.hub.autoroutes.RouteCoords.toReal(f, n.x(), n.y(), n.z()));
+        }
+        return out;
+    }
+
+    /**
+     * A secret his route passes near (within {@link #FETCH_NEAR_ROUTE} of a node), or any secret in a room with no route.
+     * A secret his route keeps away from is one he leaves on purpose (Bridges' far chest, killer560 12-02: "i will never do
+     * that chest"), so the sweep never detours for it.
+     */
+    private static boolean nearRoute(List<net.minecraft.world.phys.Vec3> nodes, BlockPos at) {
+        net.minecraft.world.phys.Vec3 c = net.minecraft.world.phys.Vec3.atCenterOf(at);
+        return nodes.isEmpty() || nodes.stream().anyMatch(v -> v.distanceToSqr(c) <= FETCH_NEAR_ROUTE * FETCH_NEAR_ROUTE);
+    }
+
+    private static boolean fetchNext(Minecraft client, String room) {
+        fetchSpot = null;
+        RoomStatus.Room r = roomNamed(room);
+        if (!pilot || !AutopilotScore.sweeping() || r == null || r.unfound() <= 0 || client.player == null
+                || client.level == null) {
+            return false;
+        }
+        DungeonLayout layout = DungeonLayout.capture();
+        if (layout.currentRoom() != r.room()) {
+            return false;
+        }
+        net.minecraft.world.phys.Vec3 feet = client.player.position();
+        List<BlockPos> items = com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomItemSecrets();
+        List<BlockPos> spots = new ArrayList<>(items);
+        spots.addAll(com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomSecretSpots());
+        List<net.minecraft.world.phys.Vec3> nodes = routeNodesHere(room);
+        BlockPos best = null;
+        net.minecraft.world.phys.Vec3 bestAt = null;
+        for (BlockPos at : spots) {
+            net.minecraft.world.phys.Vec3 lies = fetchTried.contains(at.asLong()) || !nearRoute(nodes, at) ? null
+                    : leftAt(client, at, items.contains(at));
+            if (lies != null && (bestAt == null || feet.distanceToSqr(lies) < feet.distanceToSqr(bestAt))) {
+                best = at;
+                bestAt = lies;
+            }
+        }
+        if (best == null) {
+            return false;
+        }
+        fetchTried.add(best.asLong());
+        fetchSpot = best;
+        target = room;
+        targetRoomId = r.room();
+        status = "Fetching a secret left in " + room;
+        double reach = items.contains(best) ? FETCH_ITEM_REACH : FETCH_CLICK_REACH;
+        if (feet.distanceTo(bestAt) <= reach) {
+            LOGGER.info("[AutoSecret] sweep: {} still has the secret at {} in reach ({} unfound) - waiting for it", room,
+                    best.toShortString(), r.unfound());
+            setPhase(Phase.FETCH_WAIT);
+            return true;
+        }
+        BlockPos stand = com.killer560.hub.doorkeys.DungeonKeys.standWithin(bestAt, reach, feet);
+        if (stand == null || layout.roomAtWorld(stand.getX() + 0.5, stand.getZ() + 0.5) != r.room()) {
+            LOGGER.info("[AutoSecret] sweep: no stand in {} within {} of the secret at {} - left", room, reach,
+                    best.toShortString());
+            return fetchNext(client, room);
+        }
+        LOGGER.info("[AutoSecret] sweep: {} still has the secret at {} ({} unfound) - warping onto {} for it", room,
+                best.toShortString(), r.unfound(), stand.toShortString());
+        AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");
+        ClearExecutor.setExternalOwner(true);
+        ClearExecutor.etherPathWithin(stand, bestAt, reach, false, null);
+        beginTravel(Trip.FETCH);
+        return true;
+    }
+
+    /** Where the secret of {@code at} still lies to be taken, or null: an item not picked up, a shut chest, a skull. */
+    private static net.minecraft.world.phys.Vec3 leftAt(Minecraft client, BlockPos at, boolean item) {
+        net.minecraft.world.phys.Vec3 c = net.minecraft.world.phys.Vec3.atCenterOf(at);
+        if (item) {
+            List<net.minecraft.world.entity.item.ItemEntity> lying = com.killer560.hub.autoroutes.RouteRunMemory.gotNear(
+                    "item", c, 2.5) ? List.of() : client.level.getEntitiesOfClass(
+                    net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(2.0));
+            return lying.isEmpty() ? null : lying.get(0).position();
+        }
+        if (!client.level.isLoaded(at) || com.killer560.hub.cheatutils.SecretAuraFeature.isDone(at)) {
+            return null;
+        }
+        net.minecraft.world.level.block.state.BlockState s = client.level.getBlockState(at);
+        boolean chest = s.is(net.minecraft.world.level.block.Blocks.CHEST)
+                || s.is(net.minecraft.world.level.block.Blocks.TRAPPED_CHEST);
+        boolean skull = s.is(net.minecraft.world.level.block.Blocks.PLAYER_HEAD)
+                || s.is(net.minecraft.world.level.block.Blocks.PLAYER_WALL_HEAD);
+        if (chest && client.level.getBlockEntity(at) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity e
+                && e.getOpenNess(1f) > 0f) {
+            return null;
+        }
+        return chest || skull ? c : null;
+    }
+
+    /** At a fetched secret's stand: the next one once it is taken, or after {@link #FETCH_WAIT_TICKS}. */
+    private static void tickFetchWait() {
+        Minecraft mc = Minecraft.getInstance();
+        boolean taken = fetchSpot == null || mc.level == null || leftAt(mc, fetchSpot,
+                com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomItemSecrets().contains(fetchSpot)) == null;
+        if (!taken && phaseTicks <= FETCH_WAIT_TICKS) {
+            return;
+        }
+        LOGGER.info("[AutoSecret] sweep: the secret at {} in {} {} after {} tick(s)", fetchSpot == null ? "-"
+                : fetchSpot.toShortString(), target, taken ? "is taken" : "was not taken - left", phaseTicks);
+        if (!fetchNext(mc, target)) {
+            setPhase(Phase.SETTLE);
+        }
+    }
+
+    /** The rooms the map still shows short at the Autopilot's stop, and what was done there (afterblood-1203). */
+    private static void logLeft(List<RoomStatus.Room> rooms) {
+        List<String> left = new ArrayList<>();
+        for (RoomStatus.Room r : rooms) {
+            if (r.unfound() > 0 && !"Unknown".equals(r.name())) {
+                left.add(r.name() + " " + (r.secrets() - r.unfound()) + "/" + r.secrets() + " (" + r.type().toLowerCase(Locale.ROOT)
+                        + (secreted.contains(r.name()) ? ", route done" : "") + (sweptAgain.contains(r.name())
+                        ? ", gone back after 300" : "") + (r.cleared() ? "" : ", not cleared") + ")");
+            }
+        }
+        if (!left.isEmpty()) {
+            LOGGER.info("[AutoSecret] autopilot: stopping with secrets left in {}", String.join(", ", left));
+        }
     }
 
     /**
@@ -4581,6 +4789,13 @@ public final class AutoSecretFeature {
             case FINAL -> stop("in " + target + ", which is left to clear - over to you", false);
             case EXPLORE -> setPhase(Phase.SETTLE);
             case KEY -> beginKeyWait();
+            case FETCH -> {
+                if (fetchSpot != null) {
+                    setPhase(Phase.FETCH_WAIT);
+                } else if (!fetchNext(mc, target)) {
+                    setPhase(Phase.SETTLE);
+                }
+            }
             default -> setPhase(Phase.DECIDE);
         }
     }

@@ -28,7 +28,8 @@
      "Dungeon sim: in Stairs the upper of its two minibosses is no longer a target for Mob ESP or Auto Clear; the lower one still is, even after it walks upstairs.",
      "Auto Clear no longer crashes and turns itself off when a banked Blink tick comes while a hop's teleport is still in flight.",
      "Multi Warp: an Auto Routes warp whose secret await was already met this run no longer splits the chain; the next warp goes in the same burst.",
-     "Auto Routes: a start-node warp is no longer refused for having no way out when the start node's own first action opens it (Mushroom), and Dungeons Autopilot no longer takes a near landing in a closed pocket (Banners) as arrived, searches once per room from a spot with no way out, and tries a room it could not reach again from another spot instead of leaving it out."
+     "Auto Routes: a start-node warp is no longer refused for having no way out when the start node's own first action opens it (Mushroom), and Dungeons Autopilot no longer takes a near landing in a closed pocket (Banners) as arrived, searches once per room from a spot with no way out, and tries a room it could not reach again from another spot instead of leaving it out.",
+     "Dungeons Autopilot (Solo): after 300 it opens the blood door without stepping into the blood room, then goes back once to every room still short of its secrets that it can reach (runs its route again, takes a chest, skull or item still lying near the route, takes a cut-short trap room again) and stops only when nothing reachable is left."
     ]
    }
   ]
