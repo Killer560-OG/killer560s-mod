@@ -63,6 +63,15 @@ public final class RoomDatabase {
     private static final long MAX_ZIP_BYTES = 64L * 1024 * 1024;
     private static final long MAX_EXTRACTED_BYTES = 256L * 1024 * 1024;
 
+    /** Cores Hypixel produced that the downloaded database lacks, by room name: Ice Fill's layouts change blocks in the
+     *  tile's center column, and killer560's 12-03 F7 had a third core (640497648, one block from a known one). */
+    private static final Map<Integer, String> EXTRA_CORES = Map.of(640497648, "Ice Fill");
+    /** Inverse of 31 mod 2^32, to take one block's share back out of a core hash. */
+    private static final int INV31 = -1108378657;
+    private static final int NEAR_MIN_Y = 60;
+    private static final int NEAR_MAX_Y = 100;
+    private static Set<Integer> blockTokens;
+
     private static volatile Map<Integer, RoomEntry> byCoreHash;
     /** Same entries as {@link #byCoreHash}, keyed by {@link RoomEntry#name} instead - added for
      *  {@code com.killer560.hub.livemap.PartyMapIntel} (2026-09-21), which resolves a teammate-REPORTED room
@@ -149,6 +158,12 @@ public final class RoomDatabase {
                     map.put(core, entry);
                 }
             }
+            EXTRA_CORES.forEach((core, name) -> {
+                RoomEntry extra = nameMap.get(name);
+                if (extra != null) {
+                    map.putIfAbsent(core, extra);
+                }
+            });
             byCoreHash = map;
             byName = nameMap;
             consecutiveFailures = 0;
@@ -231,11 +246,52 @@ public final class RoomDatabase {
         for (int y = 140; y >= 12; y--) {
             pos.setY(y + dy);
             Block block = level.getBlockState(pos).getBlock();
-            int tokenHash = tokenHashCache.computeIfAbsent(block, RoomDatabase::computeTokenHash);
-            hash = hash * 31 + tokenHash;
+            hash = hash * 31 + tokenHash(block);
         }
         return hash;
     }
+
+    /**
+     * The room whose known core is ONE block away from {@code core} in this column (y 60..100), when it is a PUZZLE
+     * room and no other room is: a puzzle's layout changes single blocks in the tile's center column, so a layout the
+     * database never saw leaves the room unknown for the whole run (Ice Fill, 12-03). The other 126 blocks must hash
+     * to a known core and the one changed block must be a real block, so a different room cannot match by accident.
+     * Only runs for a core that matched nothing, once per core and tile.
+     */
+    public static RoomEntry lookupNear(Level level, int x, int z, int core) {
+        Map<Integer, RoomEntry> map = byCoreHash;
+        if (map == null) {
+            return null;
+        }
+        if (blockTokens == null) {
+            Set<Integer> tokens = new java.util.HashSet<>();
+            BuiltInRegistries.BLOCK.forEach(b -> tokens.add(tokenHash(b)));
+            blockTokens = tokens;
+        }
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, 0, z);
+        int dy = com.killer560.hub.roomsim.SimAltitude.offset();
+        RoomEntry found = null;
+        int weightInverse = 1;   // 31^-(y - 12): y's block is multiplied by 31^(y - 12) in the core
+        for (int y = 12; y <= NEAR_MAX_Y; y++, weightInverse *= INV31) {
+            if (y < NEAR_MIN_Y) {
+                continue;
+            }
+            pos.setY(y + dy);
+            int token = tokenHash(level.getBlockState(pos).getBlock());
+            for (Map.Entry<Integer, RoomEntry> e : map.entrySet()) {
+                int need = token + (e.getKey() - core) * weightInverse;
+                if (need != token && "PUZZLE".equals(e.getValue().type) && blockTokens.contains(need)) {
+                    if (found != null && found != e.getValue()) {
+                        return null;
+                    }
+                    found = e.getValue();
+                }
+            }
+        }
+        return found;
+    }
+
+    private static int tokenHash(Block block) { return tokenHashCache.computeIfAbsent(block, RoomDatabase::computeTokenHash); }
 
     private static int computeTokenHash(Block block) { return tokenHashOf(BuiltInRegistries.BLOCK.getKey(block).toString()); }
 

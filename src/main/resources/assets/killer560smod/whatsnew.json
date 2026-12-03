@@ -18,7 +18,8 @@
      "Auto Blaze with two or more Terror pieces now checks the two extra Hydra Strike arrows and their higher speed, so a side arrow no longer kills a blaze out of order. Dungeon sim: starting twice on one floor no longer counts the trap room's secrets twice.",
      "Dungeons Autopilot: standing in a room, Allow Insta Clearing no longer swaps to a credited room next door, since the map already shows it from there.",
      "Auto Routes and Auto Clear: etherwarp paths keep going one warp a tick after a chest, lever or essence click instead of waiting for each landing",
-     "Auto Routes: Secret Aura turns to a waiting node's secret in the tick you land and clicks the next tick, a path whose saved landing block is gone is planned again at once, and an Auto Secret wait with no secret left near it lets go sooner"
+     "Auto Routes: Secret Aura turns to a waiting node's secret in the tick you land and clicks the next tick, a path whose saved landing block is gone is planned again at once, and an Auto Secret wait with no secret left near it lets go sooner",
+     "The live map now identifies an Ice Fill whose floor layout the room database never listed, so Auto Routes, Auto Ice Fill and the puzzle solvers work in it."
     ]
    }
   ]

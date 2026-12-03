@@ -648,16 +648,24 @@ public final class LiveMapFeature {
         }
         int core = RoomDatabase.getCore(client.level, wx, wz);
         RoomEntry entry = RoomDatabase.lookup(core);
-        if (entry != null) {
-            roomEntryGrid[idx] = entry;
-            groupsDirty = true;
-            LOGGER.info("[MapScan] tile {},{} identified: {} (core {} at {},{}, type={} shape={})", idx % GRID, idx / GRID,
-                    entry.name, core, wx, wz, entry.type, entry.shape);
-        } else if (loggedUnmatchedCore[idx] != core) {
+        String how = "";
+        if (entry == null) {
+            if (loggedUnmatchedCore[idx] == core) {
+                return;   // this core was already tried (an exact miss, then one block away)
+            }
             loggedUnmatchedCore[idx] = core;
-            LOGGER.info("[MapScan] tile {},{} not identified: core {} at {},{} has no room database match", idx % GRID,
-                    idx / GRID, core, wx, wz);
+            entry = RoomDatabase.lookupNear(client.level, wx, wz, core);   // a puzzle layout the database never saw
+            how = " one block from a known core,";
+            if (entry == null) {
+                LOGGER.info("[MapScan] tile {},{} not identified: core {} at {},{} has no room database match", idx % GRID,
+                        idx / GRID, core, wx, wz);
+                return;
+            }
         }
+        roomEntryGrid[idx] = entry;
+        groupsDirty = true;
+        LOGGER.info("[MapScan] tile {},{} identified:{} {} (core {} at {},{}, type={} shape={})", idx % GRID, idx / GRID, how,
+                entry.name, core, wx, wz, entry.type, entry.shape);
     }
 
     /** Port of the {@code UniqueRoom.findRotation}: Fairy has no marker (fixed corner, rotation 0);
