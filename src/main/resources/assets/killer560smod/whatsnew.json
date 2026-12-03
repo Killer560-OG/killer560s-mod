@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-03",
+  "summary": "Cheat autos (Auto Routes, AP3, auras, auto puzzles): when on",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Cheat autos (Auto Routes, AP3, auras, auto puzzles): when one hands your view back, your character now always faces where you moved your mouse during it, instead of sometimes staying on the last thing it aimed at."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-02",
   "summary": "Dungeon sim: the Section 4 start spot now faces the other wa",
   "sections": [

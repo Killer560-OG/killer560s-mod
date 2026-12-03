@@ -128,6 +128,9 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.util.ScreenRestore.init();
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.criticalStart("ActionGate.onClientTick",
                 com.killer560.hub.util.ActionGate::onClientTick));
+        // Right after it: a camera lease nobody renewed gives the body back under the view (viewback-1201).
+        ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.criticalStart("ViewFreeze.startTick",
+                com.killer560.hub.util.ViewFreeze::startTick));
 
         // Before anything reads a config: a setting whose meaning changed between builds has to be fixed
         // before a feature loads it, not after.

@@ -3539,7 +3539,7 @@ public final class Ap3Executor {
         }
         alignPhase = String.format(Locale.US, "fast align %d press(es), rest in %d, %.1e", r.presses, r.ticks, r.error);
         if (Float.isNaN(viewYaw) && freezeViewWanted()) {
-            viewYaw = player.getYRot();
+            viewYaw = seenYaw(player);
         }
         Ap3DiscretePlanner.Action a = r.action;
         if (!a.none()) {
@@ -3634,7 +3634,7 @@ public final class Ap3Executor {
     private static void driveRouteStep(LocalPlayer player, Ap3RoutePlanner.Step s) {
         // Freeze View, same as an align or a walk: the route turns the REAL yaw, his screen keeps the view he had.
         if (Float.isNaN(viewYaw) && freezeViewWanted()) {
-            viewYaw = player.getYRot();
+            viewYaw = seenYaw(player);
         }
         float delta = Mth.wrapDegrees(s.yaw() - player.getYRot());
         if (Math.abs(delta) > 1e-4f) {
@@ -4313,6 +4313,13 @@ public final class Ap3Executor {
         lookView = false;
     }
 
+    /** The yaw on his screen when AP3's view freeze starts: an aura's held camera (util/ViewFreeze) if one is up, since
+     *  its body is turned to the aura's target (viewback-1201: AP3's camera jumped to the aim and kept it), else the body. */
+    private static float seenYaw(LocalPlayer player) {
+        float v = com.killer560.hub.util.ViewFreeze.viewYaw();
+        return Float.isNaN(v) ? player.getYRot() : v;
+    }
+
     /** Takes the sent yaw over for a Sent-Yaw align (seeded from the live yaw when it is not already ours). */
     private static void engageYawLock(LocalPlayer player) {
         if (!mixinApplied || !rotationMixinApplied) {
@@ -4375,7 +4382,7 @@ public final class Ap3Executor {
             // (RouteRotation), never an assignment - so the yaw the server receives is the real yaw, and it is the
             // frame the keys go out in. With Freeze View on his SCREEN keeps the view he had (see tickView).
             if (Float.isNaN(viewYaw) && freezeViewWanted()) {
-                viewYaw = player.getYRot();
+                viewYaw = seenYaw(player);
             }
             float delta = Mth.clamp(Mth.wrapDegrees(plan.yaw - player.getYRot()), -(float) ALIGN_YAW_STEP, (float) ALIGN_YAW_STEP);
             if (Math.abs(delta) > 1e-4f) {
@@ -4544,7 +4551,7 @@ public final class Ap3Executor {
 
     private static void tickWallSlide(LocalPlayer player, Vec3 wall, Vec3 tan, double eT, double vT, boolean touching) {
         if (Float.isNaN(viewYaw) && freezeViewWanted()) {
-            viewYaw = player.getYRot();
+            viewYaw = seenYaw(player);
         }
         Ap3DiscretePlanner.Model m = modelFor(player, true);
         float yaw = player.getYRot();
@@ -5524,7 +5531,7 @@ public final class Ap3Executor {
         float pitch = Mth.clamp(node.pitch, -90f, 90f);
         if (!Float.isNaN(viewYaw) || (holdDir != null && viewMixinApplied)) {
             if (Float.isNaN(viewYaw)) {
-                viewYaw = player.getYRot();
+                viewYaw = seenYaw(player);
             }
             viewYaw += Mth.wrapDegrees(node.yaw - viewYaw);
             viewPitch = pitch;
@@ -5645,11 +5652,12 @@ public final class Ap3Executor {
         aiming = true;
         if (holdView || freezeViewWanted() || !Float.isNaN(viewYaw)) {
             if (Float.isNaN(viewYaw)) {
-                viewYaw = player.getYRot();
+                viewYaw = seenYaw(player);
                 aimOwnsView = holdView;
             }
             if (Float.isNaN(viewPitch)) {
-                viewPitch = player.getXRot(); // a LOOK's frozen pitch stays what he sees
+                viewPitch = Float.isNaN(com.killer560.hub.util.ViewFreeze.viewPitch()) ? player.getXRot()
+                        : com.killer560.hub.util.ViewFreeze.viewPitch(); // a LOOK's frozen pitch stays what he sees
             }
         }
     }
@@ -6167,7 +6175,7 @@ public final class Ap3Executor {
      */
     private static void applyHoldRealYaw(LocalPlayer player) {
         if (Float.isNaN(viewYaw) && freezeViewWanted()) {
-            viewYaw = player.getYRot();
+            viewYaw = seenYaw(player);
         }
         if (applyAimedHold(player)) {
             return; // a Block / Boom owns the yaw this tick - keys chosen to stay on the walk line

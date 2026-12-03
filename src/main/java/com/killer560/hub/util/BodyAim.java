@@ -71,14 +71,7 @@ public final class BodyAim {
     /** Now: the body back to the held view (his mouse movement included) and the camera released; nothing if not held. */
     public void giveBack(LocalPlayer player) {
         if (!held || player == null) return;
-        float viewYaw = ViewFreeze.viewYaw();
-        float viewPitch = ViewFreeze.viewPitch();
-        if (!Float.isNaN(viewYaw)) {
-            float yaw = player.getYRot() + Mth.wrapDegrees(viewYaw - player.getYRot());
-            player.setYRot(yaw);
-            player.setYHeadRot(yaw);
-            player.setXRot(Mth.clamp(viewPitch, -90f, 90f));
-        }
+        ViewFreeze.giveBackBody(player);
         ViewFreeze.release();
         held = false;
         onWrite.run();

@@ -107,19 +107,9 @@ final class FreeCam {
         engagedCount = Math.max(0, engagedCount - 1);
         float viewYaw = ViewFreeze.viewYaw();
         float viewPitch = ViewFreeze.viewPitch();
-        if (player != null && !Float.isNaN(viewYaw)) {
-            float yaw = player.getYRot() + Mth.wrapDegrees(viewYaw - player.getYRot());
-            player.setYRot(yaw);
-            player.setYHeadRot(yaw);
-            player.setXRot(Mth.clamp(viewPitch, -90f, 90f));
-            // The body stays on its own running yaw, so it can land a whole turn away from the held view's number
-            // (93-solve-higherblaze: body 267.9 against a view of -92.1) - the same picture on screen, but the hand
-            // sway has been chasing the view's number and would spin round to catch up. Shift it by the same whole
-            // turns, as AP3's releaseView does.
-            float shift = yaw - viewYaw;
-            player.yBob += shift;
-            player.yBobO += shift;
-        }
+        // The body stays on its own running yaw (93-solve-higherblaze: body 267.9 against a view of -92.1); giveBackBody
+        // shifts the hand sway by the same whole turns, as AP3's releaseView does.
+        ViewFreeze.giveBackBody(player);
         ViewFreeze.release();
         LOGGER.info("[AutoPuzzles] {}: free camera released (body turned back under view {}/{}, {} still engaged) tick={}",
                 tag, String.format(java.util.Locale.ROOT, "%.1f", viewYaw),

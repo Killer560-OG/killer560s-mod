@@ -204,11 +204,14 @@ public final class TurnFirst {
         }
         float toYaw = prevYaw;
         float toPitch = prevPitch;
-        if (ownsHold) {
-            float vy = ViewFreeze.viewYaw();
+        if (ownsHold || !ViewFreeze.isHeld()) {
+            // Our own hold: back under the view he steered. A hold we only joined that has ENDED since (Auto Routes or Auto
+            // Clear gave the body back under the view and let go): the body before our turn was that owner's turned aim,
+            // so it goes to the view the hold ended on, or the camera fell onto the stale aim (viewback-1201).
+            float vy = ViewFreeze.lastViewYaw();
             if (!Float.isNaN(vy)) {
                 toYaw = vy;
-                toPitch = ViewFreeze.viewPitch();
+                toPitch = ViewFreeze.lastViewPitch();
             }
         }
         // A held walk drives (AP3): the yaw from before the turn (or the view's) is the OLD walk's when a node changed
