@@ -293,7 +293,10 @@ public final class RightClick {
             }
             return true;
         }
-        BlockHitResult ray = serverRay(player, feet, sentYaw, sentPitch);
+        // No Blink (mwsplit-1203): the use carries its own look and Hypixel honors it, so that look is the ray, not the last heard
+        // one (his 12-03 log: 37 map-path hops and most Auto Routes chains split where the heard look met a wall beside a landing).
+        boolean ownLook = com.killer560.hub.blink.BlinkCharge.inNoBlink();
+        BlockHitResult ray = ownLook ? serverRay(player, feet, yaw, pitch) : serverRay(player, feet, sentYaw, sentPitch);
         if (ray == null) {
             return false; // the bare use is a right click in the air: it fires, and the click stays unpaired
         }
