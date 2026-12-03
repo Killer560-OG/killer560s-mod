@@ -81,6 +81,12 @@ public final class ShortWalk {
     private static boolean wantJump;
     private static boolean wantSprint;
     private static boolean sprintAllowed = true;
+    /** This walk's ticks with keys pressed, and of those the ticks he was sprinting (the walk end line says both). */
+    private static int walkedTicks;
+    private static int sprintTicks;
+    /** For the testkit: the same over every walk, ever (only go up). */
+    private static long walkedTotal;
+    private static long sprintTotal;
     /** What the next input tick presses instead of the walk's keys: {@link #YIELD_NONE}, KEYLESS or REPEAT. */
     private static int yieldOnce;
     public static final int YIELD_NONE = 0;
@@ -174,13 +180,17 @@ public final class ShortWalk {
         clearKeys();
         pressed = false;
         walksStarted++;
-        LOGGER.info("[ShortWalk] {}: walking to {} - {}", who, plan.goal().toShortString(), plan.describe());
+        walkedTicks = 0;
+        sprintTicks = 0;
+        LOGGER.info("[ShortWalk] {}: walking to {} - {}, sprinting {} (sprint pressed from the first tick)", who,
+                plan.goal().toShortString(), plan.describe(), sprinting() ? "already" : "not yet");
     }
 
     /** Ends the walk (any reason); the keys go up on the next input tick. */
     public static void stop(String why) {
         if (active != null) {
-            LOGGER.info("[ShortWalk] {}: walk to {} ended - {}", owner, active.goal().toShortString(), why);
+            LOGGER.info("[ShortWalk] {}: walk to {} ended - {} (sprinted {} of {} tick(s))", owner,
+                    active.goal().toShortString(), why, sprintTicks, walkedTicks);
         }
         active = null;
         yieldOnce = YIELD_NONE;
@@ -188,6 +198,17 @@ public final class ShortWalk {
     }
 
     public static boolean isActive() { return active != null; }
+
+    /** For the testkit and the logs: this walk's ticks so far and the ticks he was sprinting in them. */
+    public static int walkedTicks() { return walkedTicks; }
+    public static int sprintTicks() { return sprintTicks; }
+    public static long walkedTotal() { return walkedTotal; }
+    public static long sprintTotal() { return sprintTotal; }
+
+    private static boolean sprinting() {
+        LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
+        return p != null && p.isSprinting();
+    }
 
     /** The mixin asks: is a walk driving the keys right now. */
     public static boolean isDriving() { return active != null; }
@@ -219,6 +240,12 @@ public final class ShortWalk {
             return Status.WALKING;
         }
         pressed = true;
+        walkedTicks++;
+        walkedTotal++;
+        if (player.isSprinting()) {
+            sprintTicks++;
+            sprintTotal++;
+        }
         Vec3 pos = player.position();
         List<Vec3> pts = plan.points();
         while (next < pts.size() - 1 && Math.hypot(pts.get(next).x - pos.x, pts.get(next).z - pos.z) < PASSED) {

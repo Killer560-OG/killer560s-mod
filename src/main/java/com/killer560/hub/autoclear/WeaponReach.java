@@ -76,7 +76,10 @@ public final class WeaponReach {
     /**
      * One Hyperion hop toward the mob: candidate looks around the direction to it, each landing predicted by the same
      * dash model the sim's server uses ({@code SimAbilities.dashTarget}, measured against 52 Hypixel teleports), and the
-     * one landing closest to the mob kept. Null when no candidate gets him at least 2 blocks closer.
+     * one landing closest to the mob kept. Null when no candidate gets him at least 2 blocks closer, or into the blast.
+     * A landing in the blast always counts (acwalk-vs-hype-1126: a mob under 2 blocks outside it had every landing that
+     * reached it refused, so it was walked to or etherwarped to); steeper looks down give the short dashes a mob just
+     * out of range needs when the flat ones run past it or into a wall.
      */
     public static Aim hyperionHop(Level level, Player player, Vec3 feet, AABB mob) {
         // The standing eye, not the pose's: on the tick a kill is seen he may still crouch from the sneak held for a warp
@@ -88,14 +91,17 @@ public final class WeaponReach {
         double now = hyperionShortfall(feet, mob);
         Aim best = null;
         double bestShort = now - 2.0;
-        float[] yawOffsets = {0f, -12f, 12f, -25f, 25f, -40f, 40f};
-        float[] pitches = {direct.pitch(), 0f, -8f, 8f, 18f, -18f};
-        for (float dy : yawOffsets) {
-            for (float p : pitches) {
+        // Pass 1, the old rule unchanged: the deepest landing 2+ blocks closer (it also reaches the plan's other mobs
+        // more often - a shallow "just in range" landing there cost Steps a trip in 1122-sim-ac-killplan).
+        Aim fallback = null;
+        double fallShort = 1.0e-9;
+        for (float dy : HOP_YAWS) {
+            for (int pi = 0; pi <= FLAT_PITCHES.length; pi++) {
+                float p = pi == 0 ? direct.pitch() : FLAT_PITCHES[pi - 1];
                 float yaw = direct.yaw() + dy;
                 float pitch = Mth.clamp(p, -89f, 89f);
-                Vec3 look = TeleportUtils.getLook(yaw, pitch);
-                Vec3 land = com.killer560.hub.roomsim.SimAbilities.dashTarget(level, player, feet, look, HYPERION_TELEPORT);
+                Vec3 land = com.killer560.hub.roomsim.SimAbilities.dashTarget(level, player, feet,
+                        TeleportUtils.getLook(yaw, pitch), HYPERION_TELEPORT);
                 if (land == null || land.distanceToSqr(feet) < 1.0) {
                     continue;
                 }
@@ -104,13 +110,36 @@ public final class WeaponReach {
                     bestShort = s;
                     best = new Aim(yaw, pitch, land, s <= 0 ? "Wither Impact hop onto the mob" : "Wither Impact hop toward it");
                 }
+                if (s < fallShort) {
+                    fallShort = s;
+                    fallback = new Aim(yaw, pitch, land, "Wither Impact hop onto the mob");
+                }
                 if (s <= 0 && dy == 0f) {
-                    return best;   // the straight line lands in range: no need to look further
+                    return best != null ? best : fallback;   // the straight line lands in range: no need to look further
                 }
             }
         }
-        return best;
+        if (best != null || fallback != null) {
+            return best != null ? best : fallback;
+        }
+        // Pass 2, only when nothing flat helps: steep looks down, whose dash stops on the floor short.
+        for (float dy : HOP_YAWS) {
+            for (float p : STEEP_PITCHES) {
+                float yaw = direct.yaw() + dy;
+                Vec3 land = com.killer560.hub.roomsim.SimAbilities.dashTarget(level, player, feet,
+                        TeleportUtils.getLook(yaw, p), HYPERION_TELEPORT);
+                if (land != null && land.distanceToSqr(feet) >= 1.0 && hyperionShortfall(land, mob) <= 0) {
+                    return new Aim(yaw, p, land, "Wither Impact hop onto the mob");
+                }
+            }
+        }
+        return null;
     }
+
+    private static final float[] HOP_YAWS = {0f, -12f, 12f, -25f, 25f, -40f, 40f};
+    /** Tried only when no flat look helps: the dash stops on the floor short of a mob just out of range. */
+    private static final float[] FLAT_PITCHES = {0f, -8f, 8f, 18f, -18f};
+    private static final float[] STEEP_PITCHES = {30f, 45f, 60f};
 
     /** One Wither Impact look and the mobs ({@code mask}, bit i = mobs[i]) and known spawn spots its landing blast reaches. */
     public record Cast(Aim aim, long mask, int mobs, int spots, int fall) {
@@ -210,7 +239,12 @@ public final class WeaponReach {
 
     /** Hops a greedy chain of {@link #hyperionHop}s needs to get the mob in range, or -1 past {@code maxHops}. */
     public static int hyperionHopsNeeded(Level level, Player player, Vec3 feet, AABB mob, int maxHops) {
-        return hyperionHopChain(level, player, feet, mob, maxHops)[0];
+        return hyperionHopChain(level, player, feet, mob, maxHops).hops();
+    }
+
+    /** A hop chain: hops (-1 none), the ticks fallen between them, and where the last one lands (its blast is the kill). */
+    public record Chain(int hops, int fall, Vec3 end) {
+        static final Chain NONE = new Chain(-1, 0, null);
     }
 
     /**
@@ -221,12 +255,12 @@ public final class WeaponReach {
      * ground in 24 blocks under such a landing there is no chain (-1). The last hop's blast goes off where it lands,
      * so a fall after it is not counted.
      */
-    public static int[] hyperionHopChain(Level level, Player player, Vec3 feet, AABB mob, int maxHops) {
+    public static Chain hyperionHopChain(Level level, Player player, Vec3 feet, AABB mob, int maxHops) {
         Vec3 at = feet;
         int fall = 0;
         for (int hops = 0; hops <= maxHops; hops++) {
             if (hyperionHits(at, mob)) {
-                return new int[]{hops, fall};
+                return new Chain(hops, fall, at);
             }
             Aim next = hyperionHop(level, player, at, mob);
             if (next == null || next.expectFeet() == null) {
@@ -241,11 +275,11 @@ public final class WeaponReach {
                 fall += fallTicks(level, player, at);
                 at = new Vec3(at.x, top, at.z);
                 if (hyperionHits(at, mob)) {
-                    return hops + 2 <= maxHops ? new int[]{hops + 2, fall} : new int[]{-1, 0};   // a cast in place after the fall
+                    return hops + 2 <= maxHops ? new Chain(hops + 2, fall, at) : Chain.NONE;   // a cast in place after the fall
                 }
             }
         }
-        return new int[]{-1, 0};
+        return Chain.NONE;
     }
 
     /**

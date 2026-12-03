@@ -422,6 +422,8 @@ public final class AutoClearFeature {
     private static int cachedHops = -1;
     /** Ticks falling between the hops of that chain (WeaponReach.hyperionHopChain), part of its price. */
     private static int cachedHopFall = 0;
+    /** Where that chain lands last (its blast is the kill), for the plan check of a chain of 2+. */
+    private static Vec3 cachedHopEnd = null;
     /** The best single Wither Impact for the target (hyperionBest), worked out once per plan key; null = none reaches it. */
     private static WeaponReach.Cast cachedCast = null;
     private static boolean cachedCastDone = false;
@@ -4164,9 +4166,10 @@ public final class AutoClearFeature {
             // Coming down onto a block, counted from where he will stand: from the air the dash lands elsewhere, so a hop
             // was chosen, waited 3 ticks to land, and the trip went then anyway (4 a run on 1020-sim-ac-speed).
             Vec3 from = canHop ? settledFeet(player, feet) : feet;
-            int[] chain = canHop ? WeaponReach.hyperionHopChain(client.level, player, from, box, MAX_HOPS) : null;
-            cachedHops = chain == null ? -1 : chain[0];
-            cachedHopFall = chain == null ? 0 : chain[1];
+            WeaponReach.Chain chain = canHop ? WeaponReach.hyperionHopChain(client.level, player, from, box, MAX_HOPS) : null;
+            cachedHops = chain == null ? -1 : chain.hops();
+            cachedHopFall = chain == null ? 0 : chain.fall();
+            cachedHopEnd = chain == null ? null : chain.end();
             if (from != feet && cachedHops != WeaponReach.hyperionHopsNeeded(client.level, player, feet, box, MAX_HOPS)) {
                 settledHopCounts++;   // the count from the air would have been another
             }
@@ -4315,6 +4318,13 @@ public final class AutoClearFeature {
         boolean noLand = noLandStands.contains(spot);
         if (walkInsteadOfTrip(client, player, spot, inReach, targetName + " at " + target.blockPosition().toShortString(),
                 false, noLand)) {
+            if (weapon == AutoClearConfig.Weapon.HYPERION) {
+                // Why no hop went (killer560 11-26: "walking is almost always less optimal than ... hyping").
+                LOGGER.info("[AutoClear] walking to {}: no Wither Impact instead - {}", targetName, killStand != null
+                        ? "the room plan's step" : !canHop ? "no hops (off or no Hyperion)" : cachedHops < 0
+                        ? "no hop line reaches it" : hypeTicks > etherKill ? cachedHops + " hops ~" + hypeTicks
+                        : "the hop misses the plan block's other mobs or has no way out");
+            }
             return;
         }
         if (lastTripGoal != null && BlockPos.containing(feet).below().equals(lastTripGoal)) {
@@ -5377,7 +5387,7 @@ public final class AutoClearFeature {
             return false;
         }
         bodyWanted = true;
-        float pitch = Mth.clamp(player.getXRot(), -90f, 90f);
+        float pitch = walkForMob && readyCastOnWalk(client, player) ? 90f : Mth.clamp(player.getXRot(), -90f, 90f);
         ShortWalk.Status status = ShortWalk.tick(client.level, player, yaw -> BODY.turn(player, yaw, pitch));
         if (status == ShortWalk.Status.WALKING) {
             return true;
@@ -5414,6 +5424,36 @@ public final class AutoClearFeature {
         }
         tripEnded(player, failed);
         return false;
+    }
+
+    /**
+     * A walk to a mob with the Hyperion: the Hyperion goes in hand and the body looks straight down while he walks (the
+     * walk steers by yaw alone), so the in-place Wither Impact goes the tick he is in reach. His 11-26 run arrived with the
+     * Aspect of the Void in hand and swapped and turned first: the use went 2-3 ticks after arriving. Nothing changes on a
+     * tick a use, click or attack went out (PacketOrderE / BadPacketsJ) or while his own use click waits.
+     * @return true when the look may go straight down this tick
+     */
+    private static boolean readyCastOnWalk(Minecraft client, LocalPlayer player) {
+        if (AutoClearConfig.getInstance().getWeapon() != AutoClearConfig.Weapon.HYPERION
+                || com.killer560.hub.util.HotbarSelect.swapWouldFlag() || hisUseClicksQueued(client) > 0) {
+            return false;
+        }
+        int slot = ItemIdentity.findHotbarSlot(player, AutoClearConfig.Weapon.HYPERION.itemId());
+        if (slot < 0) {
+            return false;
+        }
+        if (player.getInventory().getSelectedSlot() != slot) {
+            select(client, player, slot);
+        }
+        walkReadyTicks++;
+        return true;
+    }
+
+    private static long walkReadyTicks = 0;
+
+    /** For the testkit: walk ticks to a mob with the Hyperion in hand and the look down for its cast, ever. */
+    public static long walkReadyTicks() {
+        return walkReadyTicks;
     }
 
     private static void endWalk(String why) {
@@ -7323,11 +7363,13 @@ public final class AutoClearFeature {
     }
 
     /**
-     * Whether one Hyperion hop does what the plan's block for {@code target} does: a single hop (no chain) whose landing
-     * reaches, with the blast, every live mob that block reaches. Always true when that block reaches the target alone.
+     * Whether a Hyperion hop does what the plan's block for {@code target} does: the chain's last landing (the hop itself
+     * for one) reaches, with the blast, every live mob that block reaches. Always true when that block reaches the target
+     * alone. A chain of 2+ was always refused before acwalk-vs-hype-1126 (its landing was never checked), so a room entry
+     * etherwarped to the plan block and cast where two hops' blast already reached the same mobs.
      */
     private static boolean hopKeepsPlan(Minecraft client, WeaponReach.Aim hop, Entity target) {
-        return landingKeepsPlan(client, cachedHops == 1 ? hop.expectFeet() : null, target);
+        return landingKeepsPlan(client, cachedHops == 1 ? hop.expectFeet() : cachedHopEnd, target);
     }
 
     /** Whether a cast landing at {@code feet} (null: unknown) reaches every live mob the plan's block for target reaches. */
