@@ -163,7 +163,7 @@ public final class CryptScanner {
     }
 
     /** Whether a member block of a {@link Found} is still standing. */
-    static boolean stillThere(Level level, Type type, BlockPos pos) {
+    public static boolean stillThere(Level level, Type type, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         if (type == Type.CRYPT) return state.is(Blocks.SMOOTH_STONE_SLAB);
         return state.is(Blocks.GOLD_BLOCK) || state.is(Blocks.SEA_LANTERN) || state.is(Blocks.POLISHED_ANDESITE)

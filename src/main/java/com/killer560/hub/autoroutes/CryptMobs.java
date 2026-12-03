@@ -63,6 +63,19 @@ public final class CryptMobs {
      * floating over it.
      */
     static List<LivingEntity> near(Minecraft client, LocalPlayer player, double range) {
+        return near(client, player, range, false);
+    }
+
+    /** {@link #near} but only a Prince (prince-step-1202: Auto Clear kills the prince a tomb it opened gives). */
+    public static List<LivingEntity> princeNear(Minecraft client, LocalPlayer player, double range) {
+        return near(client, player, range, true);
+    }
+
+    private static boolean named(String raw, boolean princeOnly) {
+        return isCryptName(raw) && (!princeOnly || ChatFormatting.stripFormatting(raw).contains("Prince"));
+    }
+
+    private static List<LivingEntity> near(Minecraft client, LocalPlayer player, double range, boolean princeOnly) {
         List<LivingEntity> out = new ArrayList<>();
         if (client.level == null) {
             return out;
@@ -73,8 +86,8 @@ public final class CryptMobs {
                 continue;
             }
             LivingEntity mob = (LivingEntity) e;
-            if (isCryptName(mob.getName().getString()) || (mob.hasCustomName() && isCryptName(
-                    mob.getCustomName().getString())) || tagOver(client, mob)) {
+            if (named(mob.getName().getString(), princeOnly) || (mob.hasCustomName() && named(
+                    mob.getCustomName().getString(), princeOnly)) || tagOver(client, mob, princeOnly)) {
                 out.add(mob);
             }
         }
@@ -82,11 +95,11 @@ public final class CryptMobs {
     }
 
     /** A named armor stand over the mob (Hypixel's name tag) that reads as a crypt mob. */
-    private static boolean tagOver(Minecraft client, LivingEntity mob) {
+    private static boolean tagOver(Minecraft client, LivingEntity mob, boolean princeOnly) {
         AABB box = mob.getBoundingBox();
         AABB over = new AABB(box.minX - 0.4, box.minY, box.minZ - 0.4, box.maxX + 0.4, box.maxY + 1.5, box.maxZ + 0.4);
         for (ArmorStand stand : client.level.getEntitiesOfClass(ArmorStand.class, over, ArmorStand::hasCustomName)) {
-            if (isCryptName(stand.getCustomName().getString())) {
+            if (named(stand.getCustomName().getString(), princeOnly)) {
                 return true;
             }
         }

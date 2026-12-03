@@ -6153,8 +6153,8 @@ public final class RouteExecutor {
         LocalPlayer player = client.player;
         Vec3 eye = player.getEyePosition();
         Vec3 look = TeleportUtils.getLook(player.getYRot(), player.getXRot()).scale(player.blockInteractionRange());
-        return client.level.clip(new ClipContext(eye, eye.add(look), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE,
-                player));
+        return com.killer560.hub.autoclear.AutoClearFeature.airOverAnsweringBlock(client, client.level.clip(
+                new ClipContext(eye, eye.add(look), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player)));
     }
 
 

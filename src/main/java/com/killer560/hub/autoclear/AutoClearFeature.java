@@ -674,6 +674,8 @@ public final class AutoClearFeature {
         resetQuiz();
         resetRoam();
         midasFor = null;
+        princeFor = null;
+        princeTried.clear();
         seenMobs.clear();
         edgeLogged.clear();
         doomed.clear();
@@ -1216,7 +1218,7 @@ public final class AutoClearFeature {
         }
 
         int room = AutoClearTargets.roomByName(layout, roomName);
-        if (room >= 0 && AutoClearTargets.isCleared(layout, room)) {
+        if (room >= 0 && AutoClearTargets.isCleared(layout, room) && !princeHolds(client, layout, room)) {
             roomsCleared++;
             RoomClock.end("cleared");
             LOGGER.info("[AutoClear] room cleared: {}{}", roomName, AutoClearTargets.isClearedOnMap(layout, room) ? ""
@@ -1298,7 +1300,7 @@ public final class AutoClearFeature {
             }
             if (layout.currentRoom() == room) {
                 releaseUse(client);
-                if (midasAltar(client, player, layout, room)) {
+                if (midasAltar(client, player, layout, room) || princeStep(client, player, layout, room)) {
                     // King Midas: its mob is not there until the altar is open, so the mob-less wait starts after it.
                     noMobTicks = 0;
                     return;
@@ -1615,7 +1617,7 @@ public final class AutoClearFeature {
      */
     private static boolean moveOnAtLastDeath(Minecraft client, DungeonLayout layout, int room) {
         if (!LiveMapFeature.hasRoomStates() || roomName == null || MidasAltar.ROOM.equals(roomName)
-                || singleRoom != null && KeyRooms.guardOf(layout, room) != null) {
+                || princeHolds(client, layout, room) || singleRoom != null && KeyRooms.guardOf(layout, room) != null) {
             return false;
         }
         if (client.player == null) {
@@ -3123,7 +3125,7 @@ public final class AutoClearFeature {
         long tick = ClearExecutor.clientTick();
         java.util.Map<Integer, String> tags = new java.util.HashMap<>();
         Set<Integer> now = new HashSet<>();
-        for (Entity mob : MobEspFeature.starredMobs(client, tags)) {
+        for (Entity mob : starredAndPrince(client, tags)) {
             Seen before = seenMobs.get(mob.getId());
             String room = mobRoom(layout, mob, before);
             if (room == null) {
@@ -3681,75 +3683,7 @@ public final class AutoClearFeature {
         if (midasCheckOpened(client)) {
             return false;
         }
-        if (midasWait >= 0) {
-            if (midasWait++ == 0) {
-                midasLag = com.killer560.hub.util.ServerLag.mark();
-            }
-            if (midasWait <= com.killer560.hub.autoroutes.RouteExecutor.boomSettleTicks()
-                    + com.killer560.hub.util.ServerLag.ticksSince(midasLag)) {
-                action = "waiting for the King Midas altar to break";
-                return true;
-            }
-            LOGGER.info("[AutoClear] King Midas: Superboom {} changed nothing within {} tick(s)", midasBooms, midasWait);
-            midasWait = -1;
-            if (midasBooms >= MIDAS_MAX_BOOMS) {
-                giveUpRoom("the King Midas altar did not break after " + midasBooms + " Superbooms");
-                return true;
-            }
-        }
-        int slot = com.killer560.hub.autoroutes.RouteExecutor.superboomSlot(player);
-        if (slot < 0) {
-            giveUpRoom("no Superboom in the hotbar to open the King Midas altar");
-            return true;
-        }
-        double reach = player.blockInteractionRange();
-        net.minecraft.world.phys.BlockHitResult hit = altarHit(client, player, player.getEyePosition(), reach);
-        if (hit == null) {
-            if (!player.onGround()) {
-                action = "landing";
-                return true;
-            }
-            BlockPos spot = altarStandSpot(client, player, reach - 0.5);
-            if (spot == null) {
-                giveUpRoom("no block to Superboom the King Midas altar from");
-                return true;
-            }
-            action = "etherwarp to the King Midas altar";
-            startTrip(client, player, () -> {
-                ClearExecutor.etherPath(spot, null);
-                return true;
-            });
-            if (phase == Phase.TRAVEL) {
-                LOGGER.info("[AutoClear] King Midas: etherwarp to {} to reach the altar", spot.toShortString());
-            }
-            return true;
-        }
-        if (player.getInventory().getSelectedSlot() != slot) {
-            select(client, player, slot);
-            action = "Superboom in hand";
-            return true;
-        }
-        Vec3 eye = player.getEyePosition();
-        TeleportUtils.Rotation r = TeleportUtils.getDirection(eye, hit.getLocation());
-        float yaw = player.getYRot() + Mth.wrapDegrees(r.yaw() - player.getYRot());
-        float pitch = Mth.clamp(r.pitch(), -90f, 90f);
-        bodyWanted = true;
-        if (!BODY.isHeld() || Math.abs(yaw - player.getYRot()) > 0.5f || Math.abs(pitch - player.getXRot()) > 0.5f) {
-            // Turn first: the tap goes out a tick later, from a body a movement packet has already reported.
-            BODY.turn(player, yaw, pitch);
-            action = "turning to the King Midas altar";
-            return true;
-        }
-        com.killer560.hub.autoroutes.RouteExecutor.sendBoomTap(client, player, hit.getBlockPos(), hit.getDirection());
-        com.killer560.hub.compat.McCompat.swingAttack(player);
-        midasBooms++;
-        midasWait = 0;
-        action = "Superboom on the King Midas altar";
-        ModChat.log(CHAT, ModChat.text("Superboom on the King Midas altar"));
-        LOGGER.info(String.format(Locale.US, "[AutoClear] King Midas: Superboom %d on the altar at %s face %s from %s (%.2f"
-                        + " blocks)", midasBooms, hit.getBlockPos().toShortString(), hit.getDirection(), fmt(eye),
-                Math.sqrt(com.killer560.hub.util.BlockHits.boxDistanceSq(eye, hit.getBlockPos()))));
-        return true;
+        return tombBoom(client, player, "the King Midas altar", "the altar", "King Midas", AutoClearFeature::giveUpRoom);
     }
 
     /**
@@ -3842,6 +3776,235 @@ public final class AutoClearFeature {
             }
         }
         return best;
+    }
+
+    /**
+     * The Superboom sequence both tomb steps share (King Midas's altar, a prince's tomb): a tap on the blocks in
+     * {@link #midasLid} from where he stands or from a block one etherwarp away, then a wait on the structure breaking
+     * (the server's answer, {@link #midasWait}). {@code fail} gets the reason when it cannot go on.
+     *
+     * @return true while the step owns this tick
+     */
+    private static boolean tombBoom(Minecraft client, LocalPlayer player, String what, String on, String tag,
+                                    Consumer<String> fail) {
+        if (midasWait >= 0) {
+            if (midasWait++ == 0) {
+                midasLag = com.killer560.hub.util.ServerLag.mark();
+            }
+            if (midasWait <= com.killer560.hub.autoroutes.RouteExecutor.boomSettleTicks()
+                    + com.killer560.hub.util.ServerLag.ticksSince(midasLag)) {
+                action = "waiting for " + what + " to break";
+                return true;
+            }
+            LOGGER.info("[AutoClear] {}: Superboom {} changed nothing within {} tick(s)", tag, midasBooms, midasWait);
+            midasWait = -1;
+            if (midasBooms >= MIDAS_MAX_BOOMS) {
+                fail.accept(what + " did not break after " + midasBooms + " Superbooms");
+                return true;
+            }
+        }
+        int slot = com.killer560.hub.autoroutes.RouteExecutor.superboomSlot(player);
+        if (slot < 0) {
+            fail.accept("no Superboom in the hotbar to open " + what);
+            return true;
+        }
+        double reach = player.blockInteractionRange();
+        net.minecraft.world.phys.BlockHitResult hit = altarHit(client, player, player.getEyePosition(), reach);
+        if (hit == null) {
+            if (!player.onGround()) {
+                action = "landing";
+                return true;
+            }
+            BlockPos spot = altarStandSpot(client, player, reach - 0.5);
+            if (spot == null) {
+                fail.accept("no block to Superboom " + what + " from");
+                return true;
+            }
+            action = "etherwarp to " + what;
+            startTrip(client, player, () -> {
+                ClearExecutor.etherPath(spot, null);
+                return true;
+            });
+            if (phase == Phase.TRAVEL) {
+                LOGGER.info("[AutoClear] {}: etherwarp to {} to reach {}", tag, spot.toShortString(), on);
+            }
+            return true;
+        }
+        if (player.getInventory().getSelectedSlot() != slot) {
+            select(client, player, slot);
+            action = "Superboom in hand";
+            return true;
+        }
+        Vec3 eye = player.getEyePosition();
+        TeleportUtils.Rotation r = TeleportUtils.getDirection(eye, hit.getLocation());
+        float yaw = player.getYRot() + Mth.wrapDegrees(r.yaw() - player.getYRot());
+        float pitch = Mth.clamp(r.pitch(), -90f, 90f);
+        bodyWanted = true;
+        if (!BODY.isHeld() || Math.abs(yaw - player.getYRot()) > 0.5f || Math.abs(pitch - player.getXRot()) > 0.5f) {
+            // Turn first: the tap goes out a tick later, from a body a movement packet has already reported.
+            BODY.turn(player, yaw, pitch);
+            action = "turning to " + what;
+            return true;
+        }
+        com.killer560.hub.autoroutes.RouteExecutor.sendBoomTap(client, player, hit.getBlockPos(), hit.getDirection());
+        com.killer560.hub.compat.McCompat.swingAttack(player);
+        midasBooms++;
+        midasWait = 0;
+        action = "Superboom on " + what;
+        ModChat.log(CHAT, ModChat.text("Superboom on " + what));
+        LOGGER.info(String.format(Locale.US, "[AutoClear] %s: Superboom %d on %s at %s face %s from %s (%.2f"
+                        + " blocks)", tag, midasBooms, on, hit.getBlockPos().toShortString(), hit.getDirection(), fmt(eye),
+                Math.sqrt(com.killer560.hub.util.BlockHits.boxDistanceSq(eye, hit.getBlockPos()))));
+        return true;
+    }
+
+    // ---- Prince step (prince-step-1202). killer560 2026-12-02: princes were missed in his floors (11 found, 3 fell) and no
+    // Auto Clear step went for one. Once a room's own mobs are dead, a standing prince tomb in or within PRINCE_BESIDE blocks
+    // of the room ({@link com.killer560.hub.secretwaypoints.CryptScanner}, read once per room visit) is Superbooms open with
+    // the Midas step's sequence ({@link #tombBoom}) and the prince it gives is killed as a mob of the room. Only while the
+    // score still needs the point (the prince is not killed yet and the calculator reads under 300), never in Blood Rush Split.
+
+    /** How far outside the room's tiles a tomb still counts as beside it. */
+    static final int PRINCE_BESIDE = 8;
+    /** Ticks (plus server lag) the prince gets to appear after its tomb opened. */
+    static final int PRINCE_SPAWN_TICKS = 30;
+    private static String princeFor = null;
+    private static boolean princeDone = true;
+    private static boolean princeHunt = false;
+    private static boolean princeSeen = false;
+    private static long princeOpenedAt = 0L;
+    private static long princeLag = 0L;
+    private static BlockPos princeAnchor = null;
+    /** Tombs given a step this run (one try each); cleared when a run starts. */
+    private static final Set<Long> princeTried = new HashSet<>();
+
+    /** Whether the score still wants the prince's bonus point and Blood Rush Split is not what is running. */
+    private static boolean princeNeeded() {
+        if (com.killer560.hub.scorecalc.ScoreCalculatorFeature.isPrinceKilled()
+                || AutoClearConfig.getInstance().getMode() == AutoClearConfig.Mode.BLOOD_RUSH_SPLIT || doorOnly) {
+            return false;
+        }
+        var res = com.killer560.hub.scorecalc.ScoreCalculatorFeature.currentResult();
+        return res == null || res.total() < 300;
+    }
+
+    /** The starred mobs, plus the prince while its tomb has been opened by this step (it carries no star). */
+    private static List<Entity> starredAndPrince(Minecraft client, java.util.Map<Integer, String> tags) {
+        List<Entity> out = MobEspFeature.starredMobs(client, tags);
+        if (princeHunt && client.player != null) {
+            for (Entity p : com.killer560.hub.autoroutes.CryptMobs.princeNear(client, client.player, 64)) {
+                if (!out.contains(p)) {
+                    out.add(p);
+                    homeRooms.putIfAbsent(p.getId(), roomName);
+                    princeSeen = true;
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Reads this room visit's prince once, when he stands in the room. True while the step still has work (the room is not left). */
+    private static boolean princeHolds(Minecraft client, DungeonLayout layout, int room) {
+        if (roomName == null || client.level == null || client.player == null || layout.currentRoom() != room) {
+            return false;
+        }
+        if (!roomName.equals(princeFor)) {
+            princeInit(client, layout, room);
+        }
+        return !princeDone;
+    }
+
+    private static void princeInit(Minecraft client, DungeonLayout layout, int room) {
+        princeFor = roomName;
+        princeDone = true;
+        princeHunt = false;
+        princeSeen = false;
+        midasBooms = 0;
+        midasWait = -1;
+        if (!princeNeeded()) {
+            return;
+        }
+        com.killer560.hub.secretwaypoints.CryptScanner.Found best = null;
+        double bestSq = Double.MAX_VALUE;
+        for (int tile : layout.tiles(room)) {
+            int[] b = LiveMapFeature.roomWorldBounds(tile);
+            if (b == null) {
+                continue;
+            }
+            int[] wide = {b[0] - PRINCE_BESIDE, b[1] - PRINCE_BESIDE, b[2] + PRINCE_BESIDE, b[3] + PRINCE_BESIDE};
+            for (var f : com.killer560.hub.secretwaypoints.CryptScanner.scan(client.level, wide)) {
+                double sq = client.player.distanceToSqr(f.anchor().getX(), f.anchor().getY(), f.anchor().getZ());
+                if (f.type() == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE && sq < bestSq
+                        && !princeTried.contains(f.anchor().asLong()) && princeStanding(client, f.blocks()) == f.blocks().size()) {
+                    best = f;
+                    bestSq = sq;
+                }
+            }
+        }
+        if (best == null) {
+            return;
+        }
+        princeTried.add(best.anchor().asLong());
+        princeAnchor = best.anchor();
+        midasLid = best.blocks();
+        princeDone = false;
+        LOGGER.info("[AutoClear] Prince: tomb of {} blocks at {} in or beside {} - opening it (the bonus point is still wanted)",
+                midasLid.size(), princeAnchor.toShortString(), roomName);
+    }
+
+    private static int princeStanding(Minecraft client, List<BlockPos> blocks) {
+        int n = 0;
+        for (BlockPos p : blocks) {
+            if (com.killer560.hub.secretwaypoints.CryptScanner.stillThere(client.level,
+                    com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE, p)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /**
+     * With no starred mob left in the room: Superboom the prince's tomb, then wait for its prince to appear; once it does
+     * ({@link #starredAndPrince}) the ordinary clear kills it.
+     *
+     * @return true while the step owns this tick
+     */
+    private static boolean princeStep(Minecraft client, LocalPlayer player, DungeonLayout layout, int room) {
+        if (princeDone || !roomName.equals(princeFor)) {
+            return false;
+        }
+        if (!princeNeeded()) {
+            princeDone = true;
+            return false;
+        }
+        if (princeHunt) {
+            if (princeSeen || com.killer560.hub.scorecalc.ScoreCalculatorFeature.isPrinceKilled()
+                    || ClearExecutor.clientTick() - princeOpenedAt
+                    > PRINCE_SPAWN_TICKS + com.killer560.hub.util.ServerLag.ticksSince(princeLag)) {
+                LOGGER.info("[AutoClear] Prince: {}", princeSeen || com.killer560.hub.scorecalc.ScoreCalculatorFeature.isPrinceKilled()
+                        ? "killed or gone - on with the clear" : "none appeared after its tomb opened - on with the clear");
+                princeHunt = false;
+                princeDone = true;
+                return false;
+            }
+            releaseUse(client);
+            action = "waiting for the prince";
+            return true;
+        }
+        if (princeStanding(client, midasLid) < midasLid.size()) {
+            princeHunt = true;
+            princeOpenedAt = ClearExecutor.clientTick();
+            princeLag = com.killer560.hub.util.ServerLag.mark();
+            LOGGER.info("[AutoClear] Prince: tomb at {} opened ({} of {} blocks gone{})", princeAnchor.toShortString(),
+                    midasLid.size() - princeStanding(client, midasLid), midasLid.size(), midasBooms > 0 ? ", " + midasWait
+                            + " tick(s) after Superboom " + midasBooms : ", not by Auto Clear");
+            midasWait = -1;
+            return true;
+        }
+        return tombBoom(client, player, "the prince's tomb", "the tomb", "Prince", why -> {
+            LOGGER.info("[AutoClear] Prince: {} - leaving it", why);
+            princeDone = true;
+        });
     }
 
     private static void attack(Minecraft client, LocalPlayer player, Entity target, AutoClearConfig cfg) {
@@ -6070,17 +6233,38 @@ public final class AutoClearFeature {
         } else {
             hit = client.hitResult;
         }
-        if (hit instanceof net.minecraft.world.phys.BlockHitResult bh && hit.getType() == HitResult.Type.BLOCK
-                && isSecretBlock(client.level.getBlockState(bh.getBlockPos()).getBlock())) {
-            if (!bh.getBlockPos().equals(lastSecretMissed)) {
-                lastSecretMissed = bh.getBlockPos().immutable();
-                LOGGER.info("[AutoClear] held use: the look meets the secret {} at {} - used in the air instead, the "
-                                + "secret is left for the route", client.level.getBlockState(bh.getBlockPos()).getBlock(),
-                        bh.getBlockPos().toShortString());
-            }
-            return net.minecraft.world.phys.BlockHitResult.miss(hit.getLocation(), bh.getDirection(), bh.getBlockPos());
+        HitResult air = airOverAnsweringBlock(client, hit);
+        if (air != hit) {
+            return air;
         }
         return BODY.isHeld() ? hit : null;
+    }
+
+    /**
+     * A held use whose ray meets a block that answers a right click (secret block, button, door, trapdoor, fence gate)
+     * becomes a miss there: vanilla's {@code startUseItem} sends only the block click for it and the item never acts
+     * (killmiss-1202: his Mines crypt node held Hyperion over a lever for 35 ticks, nine block clicks, "This lever has
+     * already been used", no use_item). Returns {@code hit} itself when nothing needs changing. Shared with Auto Routes'
+     * crypt and bat nodes.
+     */
+    public static HitResult airOverAnsweringBlock(Minecraft client, HitResult hit) {
+        if (!(hit instanceof net.minecraft.world.phys.BlockHitResult bh) || hit.getType() != HitResult.Type.BLOCK
+                || !answersRightClick(client.level.getBlockState(bh.getBlockPos()))) {
+            return hit;
+        }
+        if (!bh.getBlockPos().equals(lastSecretMissed)) {
+            lastSecretMissed = bh.getBlockPos().immutable();
+            LOGGER.info("[AutoClear] held use: the look meets {} at {} - used in the air instead, it is left for the route",
+                    client.level.getBlockState(bh.getBlockPos()).getBlock(), bh.getBlockPos().toShortString());
+        }
+        return net.minecraft.world.phys.BlockHitResult.miss(hit.getLocation(), bh.getDirection(), bh.getBlockPos());
+    }
+
+    /** A block a right click would take as a secret or a switch: chest, lever, skull, button, door, trapdoor, gate. */
+    public static boolean answersRightClick(net.minecraft.world.level.block.state.BlockState st) {
+        return isSecretBlock(st.getBlock()) || st.is(net.minecraft.tags.BlockTags.BUTTONS)
+                || st.is(net.minecraft.tags.BlockTags.DOORS) || st.is(net.minecraft.tags.BlockTags.TRAPDOORS)
+                || st.is(net.minecraft.tags.BlockTags.FENCE_GATES);
     }
 
     /** The last secret block a held use was turned away from (logged once per block). */
@@ -6333,7 +6517,7 @@ public final class AutoClearFeature {
 
     private static List<Entity> starredIn(Minecraft client, DungeonLayout layout, int room) {
         List<Entity> out = new java.util.ArrayList<>();
-        for (Entity mob : MobEspFeature.starredMobs(client)) {
+        for (Entity mob : starredAndPrince(client, null)) {
             if (skippedMobs.contains(mob.getId()) || doomed.containsKey(mob.getId())) {
                 continue;
             }
