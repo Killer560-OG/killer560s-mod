@@ -45,8 +45,9 @@ import java.util.Set;
  *       of a mob room, a puzzle whose Auto Puzzles auto is on, a room the map has not identified yet.</li>
  *   <li><b>Party</b>: routes first; puzzles, clears and unexplored rooms only when no route is left, and never one a
  *       teammate is standing in.</li>
- *   <li>Solo, the blood door goes at whatever moment saves the most time (autopilot-pauses-1130, killer560 11-30: "it
- *       does not have to open blood room last it can do it at any point during the clear whatever is most optimal"):
+ *   <li>Solo 300 without Blood First plans no blood door, blood key or Watcher time at all ({@link #bloodInPlan}).</li>
+ *   <li>Clear Then Secret / Secret Then Clear: the blood door goes at whatever moment saves the most time
+ *       (autopilot-pauses-1130, killer560 11-30: "it does not have to open blood room last it can do it at any point during the clear whatever is most optimal"):
  *       the Watcher's mobs take ~56 s, so with the key held it opens the door once that overlap is worth the detour
  *       ({@code bloodNow}). Nothing reachable left: a wither door with something behind it (Auto Secret's door rule),
  *       then - Solo only - the blood door if it is still shut.</li>
@@ -115,6 +116,8 @@ final class Autopilot {
 
     static void reset() {
         bloodOpened = false;
+        sweepLatch = false;
+        AutopilotScore.setSweep(false);
         explored.clear();
         keysGivenUp.clear();
         keyTries.clear();
@@ -225,20 +228,6 @@ final class Autopilot {
         return null;
     }
 
-    /** The key of the room holding the blood door's key (KeyRooms' blood guard), or null. */
-    private static String bloodKeyRoom(DungeonLayout layout, List<RoomStatus.Room> rooms) {
-        for (com.killer560.hub.autoclear.KeyRooms.Guard g : com.killer560.hub.autoclear.KeyRooms.guards(layout)) {
-            if (g.blood()) {
-                for (RoomStatus.Room r : rooms) {
-                    if (r.room() == g.room()) {
-                        return keyOf(r);
-                    }
-                }
-            }
-        }
-        return null;
-    }
-
     /**
      * Allow Insta Clearing on a priority trip (autopilot-instaclear-roomcost-1126, killer560 2026-11-26: "if there is
      * something like quiz only or ice fill prio on, then it still needs to think about insta-clearing ... it should
@@ -289,6 +278,13 @@ final class Autopilot {
         }
 
         lastDist = dist;
+        // Solo's second phase: from 300, or once the plan ran dry short of it, every secret and room left counts.
+        boolean was = AutopilotScore.sweeping();
+        AutopilotScore.setSweep(!party && (sweepLatch || s.currentTotal() >= 300));
+        if (!was && AutopilotScore.sweeping()) {
+            LOGGER.info("[Autopilot] {} - carrying on with everything left that it can reach",
+                    sweepLatch ? "the plan is used up short of 300" : "300 reached");
+        }
         List<AutopilotPlanner.Candidate> cands = candidates(layout, rooms, dist, secreted, clearsDone, puzzlesDone, s, party);
         String head = String.format(Locale.US, "[Autopilot] decide (%s%s): %s, useful secrets %d, room %.2f, secret %.2f,"
                         + " clear ~%.1fs", party ? "PARTY" : "SOLO", cfg.isBloodFirst() ? "+BLOOD_FIRST" : "",
@@ -336,10 +332,12 @@ final class Autopilot {
             }
         }
 
-        // ---- Solo: done at 300 ----
-        if (!party && AutopilotScore.reached300(s)) {
-            LOGGER.info("{} | 300 reached - finishing", head);
-            return finish(false, "300 score reached");
+        // At 300 Solo without the blood door in its plan opens it now (the finish used to), then carries on.
+        Order bloodAt300 = !party && AutopilotScore.reached300(s) ? bloodAtThreeHundred(layout, blood, bloodLocked, secreted)
+                : null;
+        if (bloodAt300 != null) {
+            LOGGER.info("{} | {}", head, bloodAt300.why());
+            return bloodAt300;
         }
         Order puzzleWay = puzzleDoor(layout, rooms, dist, secreted);
         if (puzzleWay != null) {
@@ -353,8 +351,8 @@ final class Autopilot {
         AutoSecretConfig.Mode mode = cfg.getMode();
         AutopilotPlanner.Shape shape = shape(layout, rooms, cands, s, party, true);
         boolean clearsPhase = cfg.clearsFirst() && AutopilotPlanner.clearsLeft(cands);
-        boolean ordered = clearsPhase || mode == AutoSecretConfig.Mode.CLEAR_THEN_SECRET
-                || mode == AutoSecretConfig.Mode.SECRET_THEN_CLEAR;
+        boolean ordered = !AutopilotScore.sweeping() && (clearsPhase || mode == AutoSecretConfig.Mode.CLEAR_THEN_SECRET
+                || mode == AutoSecretConfig.Mode.SECRET_THEN_CLEAR);
         AutopilotPlanner.Choice c = ordered
                 ? AutopilotPlanner.chooseOrdered(clearsPhase || mode == AutoSecretConfig.Mode.CLEAR_THEN_SECRET,
                         clearsPhase ? cands.stream().filter(k -> k.kind() == AutopilotPlanner.Kind.CLEAR
@@ -414,18 +412,8 @@ final class Autopilot {
             LOGGER.info("[Autopilot] {} {}: {}", qc.pick().kind(), qc.pick().room(), qc.why());
             c = qc;
         }
-        if (!party && !ordered && !cfg.isBloodFirst() && c != null && bloodLocked && !bloodOpened && laterRooms.isEmpty()
-                && DungeonKeys.bloodKey() != 1) {
-            AutopilotPlanner.Choice kc = AutopilotPlanner.bloodKeyFirst(c, bloodKeyRoom(layout, rooms), tourTravel(),
-                    WATCHER_SECONDS);
-            if (kc != c) {
-                LOGGER.info("[Autopilot] {} {}: {}", kc.pick().kind(), kc.pick().room(), kc.why());
-                clearedFirst = kc.pick().room();
-                c = kc;
-            }
-        }
-        Order bloodNow = party || cfg.isBloodFirst() || c == null ? null : bloodNow(layout, rooms, c, blood, bloodLocked,
-                secreted);
+        Order bloodNow = party || cfg.isBloodFirst() || !bloodInPlan(mode, false) || c == null ? null
+                : bloodNow(layout, rooms, c, blood, bloodLocked, secreted);
         if (bloodNow != null) {
             LOGGER.info("{} | pick DOOR cell {} (blood) - {}", head, blood, bloodNow.why());
             setHud("Opening the blood door", bloodNow.why());
@@ -461,6 +449,16 @@ final class Autopilot {
             clearsDone.removeAll(held);
             LOGGER.info("{} | nothing else left, but {} still uncleared on the map - planning again", head, held);
             return decide(layout, rooms, dist, secreted, clearsDone, puzzlesDone);
+        }
+        if (!party && !AutopilotScore.sweeping() && s.currentTotal() >= 0) {
+            // Short of 300 with the plan used up: its need formula assumed work that is not there. Every secret left now
+            // counts (rooms skipped or left partly done, never a trap again), then the finish.
+            sweepLatch = true;
+            return decide(layout, rooms, dist, secreted, clearsDone, puzzlesDone);
+        }
+        Order key = endBloodKey(layout, bloodLocked);
+        if (key != null) {
+            return key;
         }
         LOGGER.info("{} | nothing left it can reach ({} candidate(s), none worth score)", head, cands.size());
         return finish(!party || !AutopilotScore.reached300(s), "nothing left it can reach");
@@ -503,6 +501,49 @@ final class Autopilot {
             return o;
         }
         return null;
+    }
+
+    /**
+     * Whether the plan weighs the blood door, its key and the Watcher's mobs. Never Solo 300 without Blood First: that is the
+     * fastest way to 300 score and nothing else (killer560, 2026-12-02: "It does not need to factor blood camp if I wanted
+     * it to factor blood camp, I would put it on blood first mode"). The score calculator counts the blood room as done
+     * until its clear registers, so 300 is read without it.
+     */
+    static boolean bloodInPlan(AutoSecretConfig.Mode mode, boolean bloodFirst) {
+        return bloodFirst || mode != AutoSecretConfig.Mode.SOLO_300;
+    }
+
+    /** Set once the plan ran dry short of 300: the sweep (every secret left counts) runs as it does from 300. */
+    private static boolean sweepLatch;
+
+    /**
+     * Solo at 300, the blood door still shut and not part of the plan: its key, then the door (what the 300 finish did),
+     * and the run goes on afterwards.
+     */
+    private static Order bloodAtThreeHundred(DungeonLayout layout, int blood, boolean bloodLocked, Set<String> secreted) {
+        AutoSecretConfig cfg = AutoSecretConfig.getInstance();
+        int here = layout.currentRoom();
+        if (bloodInPlan(cfg.getMode(), cfg.isBloodFirst()) || bloodOpened || !bloodLocked || blood < 0) {
+            return null;
+        }
+        if (DungeonKeys.bloodKey() != 1) {
+            return endBloodKey(layout, bloodLocked);
+        }
+        if (here < 0 || secreted.contains(AutoSecretFeature.doorName(blood))
+                || DungeonMapPathfinder.getDistToDoor(layout, here, blood, false) == Integer.MAX_VALUE) {
+            return null;
+        }
+        return new Order(Type.DOOR, null, blood, true, false, false, "300 reached: the blood door", null);
+    }
+
+    /** Solo 300 at its end, the blood door still shut and no blood key held: one lying in reach (candidates leave it out). */
+    private static Order endBloodKey(DungeonLayout layout, boolean bloodLocked) {
+        AutoSecretConfig cfg = AutoSecretConfig.getInstance();
+        if (bloodInPlan(cfg.getMode(), cfg.isBloodFirst()) || !bloodLocked || bloodOpened || DungeonKeys.bloodKey() == 1) {
+            return null;
+        }
+        DungeonKeys.Dropped k = reachableKey(layout, true);
+        return k == null ? null : keyOrder(k, "scoring done: the blood key for the blood door");
     }
 
     /** The Watcher's mobs: seconds from the blood door opening to "That will be enough for now" (his 34 F7 runs of
@@ -1262,10 +1303,12 @@ final class Autopilot {
         // between it and the rooms behind a door), half a room as a spare; the trip is a warp onto the nearest block.
         lyingKeys = DungeonKeys.dropped(Minecraft.getInstance());
         Minecraft client = Minecraft.getInstance();
+        boolean bloodCounts = bloodInPlan(AutoSecretConfig.getInstance().getMode(), AutoSecretConfig.getInstance().isBloodFirst());
         for (DungeonKeys.Dropped k : lyingKeys) {
             int room = layout.roomAtWorld(k.x(), k.z());
             Integer steps = room < 0 ? null : dist.get(room);
-            if (keysGivenUp.contains(k.id()) || steps == null || client.player == null) {
+            if (keysGivenUp.contains(k.id()) || steps == null || client.player == null
+                    || k.blood() && !bloodCounts) {
                 continue;
             }
             boolean none = k.blood() ? DungeonKeys.bloodKey() != 1 : DungeonKeys.witherKeys() <= 0;
@@ -1441,7 +1484,7 @@ final class Autopilot {
         if (party) {
             m = com.killer560.hub.autotrap.AutoTrap.selectedMode(r.name());
         } else {
-            boolean wantSecrets = AutopilotScore.usefulSecrets(s) > 0 && r.unfound() > 0
+            boolean wantSecrets = !AutopilotScore.sweeping() && AutopilotScore.usefulSecrets(s) > 0 && r.unfound() > 0
                     && com.killer560.hub.autotrap.AutoTrap.hasRoute(r.name(), full);
             m = wantSecrets ? full : com.killer560.hub.autotrap.AutoTrap.hasRoute(r.name(), cleared) ? cleared : full;
         }
@@ -1454,7 +1497,8 @@ final class Autopilot {
             crypts += n.type() == com.killer560.hub.autoroutes.RouteNode.Type.CRYPT ? 1 : 0;
         }
         double gain = (r.cleared() ? 0 : AutopilotScore.roomValue(s))
-                + (m == full ? AutopilotScore.secretGain(s, r.unfound(), party) : 0) + AutopilotScore.cryptGain(s, crypts);
+                + (m == full && !AutopilotScore.sweeping() ? AutopilotScore.secretGain(s, r.unfound(), party) : 0)
+                + AutopilotScore.cryptGain(s, crypts);
         if (gain <= 0) {
             return;
         }
@@ -1550,7 +1594,7 @@ final class Autopilot {
             neighbours.put(keyOf(r), next);
         }
         Map<String, Double> insta = cfg.isInstaClear() ? instaSavings(layout, rooms, cands) : Map.of();
-        Set<String> plan = withSkipPlan && !party && cfg.isSkipUnneededSecrets() ? skipPlan(rooms, cands, s) : null;
+        Set<String> plan = withSkipPlan && !party && !AutopilotScore.sweeping() && cfg.isSkipUnneededSecrets() ? skipPlan(rooms, cands, s) : null;
         return new AutopilotPlanner.Shape(cfg.getSecretOrder(), size, neighbours, root, insta, plan);
     }
 

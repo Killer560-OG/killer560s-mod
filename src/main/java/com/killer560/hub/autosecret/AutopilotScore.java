@@ -49,8 +49,15 @@ public final class AutopilotScore {
     /** Crypts the bonus still pays for (it counts five). */
     public static final int CRYPT_CAP = 5;
 
-    /** What a route with {@code cryptNodes} crypt nodes adds in crypt bonus: one a crypt, up to the five left. */
+    /**
+     * What a route with {@code cryptNodes} crypt nodes adds in crypt bonus: one a crypt, up to the five left. A crypt only
+     * pays by replacing secrets, so once the S+ needs none (below 300, not sweeping) it is spare work that overshoots 300
+     * (his 12-02 run: Red Blue's one crypt was picked at "useful secrets 0", finishing at 305).
+     */
     public static double cryptGain(State s, int cryptNodes) {
+        if (!sweep && s.totalSecrets() > 0 && s.currentTotal() >= 0 && usefulSecrets(s) <= 0) {
+            return 0;
+        }
         return Math.max(0, Math.min(cryptNodes, CRYPT_CAP - Math.max(0, s.crypts())));
     }
 
@@ -70,9 +77,27 @@ public final class AutopilotScore {
         return 40.0 / required;
     }
 
-    /** Secrets still worth score: what an S+ needs (plus the margin) less what is found. */
+    /**
+     * Solo's second phase (killer560, 2026-12-02: "once it has 300 score, it should continue working ... until it has
+     * nothing left"): set by the Autopilot while the score reads 300 or more, or when the plan ran dry short of 300. Every
+     * secret left then counts, whatever the S+ need says. This is the one place "stop at 300" lives (it no longer stops).
+     */
+    private static boolean sweep;
+
+    public static void setSweep(boolean on) {
+        sweep = on;
+    }
+
+    public static boolean sweeping() {
+        return sweep;
+    }
+
+    /** Secrets still worth score: what an S+ needs (plus the margin) less what is found; every one left while sweeping. */
     public static int usefulSecrets(State s) {
         int left = Math.max(0, s.totalSecrets() - s.secretsFound());
+        if (sweep) {
+            return left;
+        }
         if (s.totalSecrets() <= 0) {
             return left;
         }
@@ -100,14 +125,14 @@ public final class AutopilotScore {
     }
 
     /**
-     * Solo: a running secret route can stop now (ap-score-overshoot-1129, killer560 11-30: "why does it keep finishing so far
+     * Solo: a running secret route can stop now (below 300 only: from 300 the Autopilot sweeps every secret left) (ap-score-overshoot-1129, killer560 11-30: "why does it keep finishing so far
      * above 300 score?"). The S+ needs none of its remaining secrets (the margin included) and none of its crypt nodes left
      * still pays. A route used to run to its end: of 28 Solo runs in his 11-26..29 logs the 301-306 finishes were the
      * last secret route taking 3-6 secrets past the need (Spider 9 for 6, Cathedral 8 for 2, Gravel 6 for 1), about 0.7
      * score each on F7.
      */
     public static boolean routeDoneAtNeed(State s, boolean party, int cryptNodesLeft) {
-        return !party && s.currentTotal() >= 0 && s.totalSecrets() > 0 && usefulSecrets(s) <= 0
+        return !party && s.currentTotal() >= 0 && s.currentTotal() < 300 && s.totalSecrets() > 0 && usefulSecrets(s) <= 0
                 && cryptGain(s, cryptNodesLeft) <= 0;
     }
 

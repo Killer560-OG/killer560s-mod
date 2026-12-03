@@ -498,7 +498,6 @@ public final class AutoSecretFeature {
         if (keyTarget != null && (phase == Phase.TRAVEL || phase == Phase.KEY_WAIT) && keyGone(client)) {
             return;
         }
-        finishAt300();
         stopAtSecretNeed();
         Phase entry = phase;
         switch (phase) {
@@ -541,49 +540,13 @@ public final class AutoSecretFeature {
         }
     }
 
-    /**
-     * Solo's 300 check on every tick of a room's step, not only at decisions (killer560 2026-11-29: "it keeps finishing rooms
-     * when it has 300 score instead of stopping mid auto route to clear rooms to finish the run"; his 17:09 F7 ran Cathedral's
-     * route on from 283 to its end at 303): the tick the Score Calculator reads 300 the route, clear or trip to one stops
-     * and the decision this tick is the finish. Party is not done at 300 (as {@link Autopilot#decide}).
-     */
-    private static void finishAt300() {
-        if (!pilot || AutoSecretConfig.getInstance().getRunMode() == AutoSecretConfig.RunMode.PARTY
-                || !(phase == Phase.ROUTE || phase == Phase.AWAIT_ROUTE || phase == Phase.AUTO_CLEAR
-                || phase == Phase.TRAVEL && trip != null && STEP_TRIPS.contains(trip))) {
-            return;
-        }
-        com.killer560.hub.scorecalc.ScoreCalculator.Result r = com.killer560.hub.scorecalc.ScoreCalculatorFeature.currentResult();
-        if (r == null || r.total() < 300) {
-            return;
-        }
-        if (!routeMayStopHere("300 score reached")) {
-            return;
-        }
-        LOGGER.info("[AutoSecret] 300 score reached ({}) during {} {} in {} - stopping it for the finish", r.total(),
-                phase, phase == Phase.TRAVEL ? trip : "", target);
-        if (RouteExecutor.isRunning()) {
-            RouteExecutor.stop("Auto Secret: 300 score reached");
-        }
-        if (phase == Phase.AUTO_CLEAR && AutoClearFeature.isBusy()) {
-            AutoClearFeature.cancel();
-        }
-        if (phase == Phase.TRAVEL) {
-            if (ClearExecutor.isBusy()) {
-                ClearExecutor.cancel();
-            }
-            ClearExecutor.setExternalOwner(false);
-        }
-        setPhase(Phase.DECIDE);
-    }
-
     /** Found secrets and route actions at the last {@link #stopAtSecretNeed} check: it reads the floor only when one moves. */
     private static long needCheckKey = -1;
 
     /**
      * Solo: a secret route stops the tick the S+ needs no more of its secrets (ap-score-overshoot-1129, killer560 11-30:
      * "why does it keep finishing so far above 300 score?"). The calculator reads under 300 then (blood, a puzzle or a clear
-     * still to come), so {@link #finishAt300} waited while the route took 3-6 spare secrets to its end. A route with a crypt
+     * still to come), so the route waited while the route took 3-6 spare secrets to its end. A route with a crypt
      * node left that the bonus still pays for runs on; a trap room's Auto Trap route always does.
      */
     private static void stopAtSecretNeed() {
@@ -3868,7 +3831,7 @@ public final class AutoSecretFeature {
     static GoBack goBackNodes(RoomStatus.Room r) {
         // Never the room whose last secret is still being taken where he stands (leaveWaitRoom): Deathmite, Staircase
         // and Melon ran their whole route again for a chest that registered 9 ticks later (acrun-1126-pm).
-        if (!secreted.contains(r.name()) || revisited.contains(r.name()) || r.secrets() <= 0
+        if (!secreted.contains(r.name()) || revisited.contains(r.name()) || r.secrets() <= 0 || r.isType("TRAP")
                 || r.name().equals(leaveWaitRoom)
                 || com.killer560.hub.autoroutes.RouteRunMemory.givenUpIn(r.name()) || !worthGoingBack(r)) {
             return null;

@@ -21,7 +21,8 @@
      "Auto Trap: a pearl thrown in New Trap now picks the look that still lands on the next node despite the server's random throw spread (it used to hit the lip of the hole and drop you in the pit), and a walk gap in a trap room is walked by the route itself instead of a warp the room refuses.",
      "Dungeon sim: a build keeps its chunks loaded until their light is done, so stepping rooms quickly with /next should no longer freeze the game",
      "Auto Routes: Crypt Weapon and Bat Weapon get a Both value that picks the Hyperion or the Spirit Sceptre for each crypt or bat node from the mobs in sight and your mana.",
-     "Five small quality-of-life features, each its own card and off by default: Calculator (/calc), Wiki Lookup, Chat Mention Alert, Reminders (/remind) and Item Pickup Log."
+     "Five small quality-of-life features, each its own card and off by default: Calculator (/calc), Wiki Lookup, Chat Mention Alert, Reminders (/remind) and Item Pickup Log.",
+     "Dungeons Autopilot in Solo no longer stops at 300 score: it keeps going until nothing is left, a plan that ran dry short of 300 does the same, and a crypt no longer overshoots 300 once the needed secrets are found."
     ]
    }
   ]
