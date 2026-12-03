@@ -818,11 +818,13 @@ public final class AutopilotPlanner {
             return null;
         }
         java.util.Set<String> shown = shownOnTheWay(sh.neighbours(), from, at);
+        // Standing in a room shows its neighbours already (autopilot-insta-swap-standing-1127): no swap can save those.
+        java.util.List<String> here = from == null ? java.util.List.of() : sh.neighbours().getOrDefault(from, java.util.List.of());
         Candidate best = null;
         double bestNet = 0;
         for (Candidate k : all) {
             Double save = sh.instaSaving().get(k.room());
-            if (k.kind() != Kind.CLEAR || save == null || k.room().equals(at) || k.teammateInside() || !shown.contains(k.room())) {
+            if (k.kind() != Kind.CLEAR || save == null || k.room().equals(at) || k.teammateInside() || !shown.contains(k.room()) || here.contains(k.room())) {
                 continue;
             }
             double net = instaNet(k, at, all, t, sh, from, shown);
