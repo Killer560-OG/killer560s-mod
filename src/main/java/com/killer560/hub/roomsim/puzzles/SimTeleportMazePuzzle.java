@@ -533,6 +533,9 @@ public final class SimTeleportMazePuzzle {
     }
 
     /** Pad ticking for the bound room. */
+    /** testkit (mazestuck-1202): the next this-many steps onto the way-out pad do nothing, as on Hypixel when it needs a step off and back on. */
+    public static volatile int endPadIgnore = 0;
+
     private static void tickBound(Minecraft client) {
         tickBound(client, client.player.getUUID(), client.player.blockPosition(), client.player.getYRot());
         // Every co-op guest walks the same maze with his own landing lock (coopsim-p5); the host's server moves him.
@@ -558,6 +561,11 @@ public final class SimTeleportMazePuzzle {
             // should take me back right to the same block I would tp to into the room". Landing on it from the
             // exit pad locks it like any other landing, so it fires once he has stepped off it and back on.
             BlockPos back = returnSpot;
+            if (endPadIgnore > 0) {
+                endPadIgnore--;
+                lock[0] = END;
+                return;
+            }
             if (back != null) {
                 lock[0] = END;
                 lock[1] = 5;

@@ -101,6 +101,30 @@ public final class AutoPuzzleUtil {
         return id != null ? id : String.valueOf(held.getItem());
     }
 
+    /** testkit: movement key names treated as physically held. */
+    public static volatile java.util.Set<String> heldForTest;
+
+    /** Whether he holds a movement key himself (the real keyboard, not what an auto set), for the walks that must hand over to him. */
+    public static boolean userMoving(Minecraft client) {
+        java.util.Set<String> forced = heldForTest;
+        for (net.minecraft.client.KeyMapping m : new net.minecraft.client.KeyMapping[]{client.options.keyUp,
+                client.options.keyDown, client.options.keyLeft, client.options.keyRight, client.options.keyJump}) {
+            if (forced != null) {
+                if (forced.contains(m.getName())) {
+                    return true;
+                }
+                continue;
+            }
+            com.mojang.blaze3d.platform.InputConstants.Key key = com.mojang.blaze3d.platform.InputConstants.getKey(m.saveString());
+            if (key != null && key != com.mojang.blaze3d.platform.InputConstants.UNKNOWN
+                    && key.getType() != com.mojang.blaze3d.platform.InputConstants.Type.MOUSE
+                    && com.killer560.hub.compat.McInput.isNativeKeyDown(client.getWindow(), key.getValue())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private AutoPuzzleUtil() {
     }
 

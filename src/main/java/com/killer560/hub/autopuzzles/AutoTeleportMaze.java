@@ -48,6 +48,8 @@ final class AutoTeleportMaze {
     private static final String ROOM = "Teleport Maze";
     private static final long WALK_TIMEOUT_MS = 3000L;
     private static final long FINISH_WALK_TIMEOUT_MS = 5000L;
+    /** Ticks on the end pad's walk with no teleport before it steps off and back on, again and again (mazestuck-1202). */
+    private static final int PAD_RETRY_AFTER = 30;
     /** The measured block reach, squared - was 36.0 (6.0 blocks) measured to the center. */
     private static final double AURA_REACH_SQ = AutoPuzzleUtil.BLOCK_REACH_SQ;
     private static final double ARRIVE_SQ = 2.25; // 1.5 blocks - "close enough", same feel own pad hops
@@ -173,7 +175,39 @@ final class AutoTeleportMaze {
         client.options.keySprint.setDown(on);
     }
 
+    /** This floor's maze is finished (walked out after the last cell): no start-pad or entrance walk again (mazestuck-1202). */
+    private static boolean mazeFinished = false;
+
+    private static boolean mazeDone() {
+        if (mazeFinished) {
+            return true;
+        }
+        com.killer560.hub.livemap.DungeonLayout layout = com.killer560.hub.livemap.DungeonLayout.current();
+        for (int r = 0; layout != null && r < layout.roomCount(); r++) {
+            if (ROOM.equals(layout.name(r))) {
+                return com.killer560.hub.autoclear.AutoClearTargets.isClearedOnMap(layout, r);
+            }
+        }
+        return false;
+    }
+
+    /** His own movement key ends every walk of this auto at once; the walk is not retried this visit (mazestuck-1202). */
+    private static void takeOver(Minecraft client) {
+        LOGGER.info("[AutoPuzzles] TeleportMaze: he took over with his own movement key - walk stopped (startWalking={}"
+                + " walking={} finishStage={}) tick={}", startWalking, walking, finishStage, nowTick());
+        client.options.keyDown.setDown(false);
+        client.options.keyJump.setDown(false);
+        stop(client);
+        pendingTicks = -1;
+        entranceTried = true;
+        if (finishStage != FinishStage.NONE) {
+            finishStage = FinishStage.DONE;
+        }
+        disengage();
+    }
+
     static void levelChanged(Minecraft client) {
+        mazeFinished = false;
         GUARD.levelChanged();
         CAMERA.drop();
         reset(client);
@@ -189,10 +223,15 @@ final class AutoTeleportMaze {
         if (visited != null) {
             GUARD.observe(visited.isEmpty());
         }
+        if ((walking || startWalking || finishStage == FinishStage.CHEST || finishStage == FinishStage.STEP_ON_END_PAD
+                || finishStage == FinishStage.WALK_OUT) && client.player != null && AutoPuzzleUtil.userMoving(client)) {
+            takeOver(client);
+            return;
+        }
         // The walk onto the start pad after a map arrival runs before the room test: the map's spot for this room
         // is its doorway (AutoClearUtils' relative 15,68,-2), which the live map can file under the corridor or the
         // room next door rather than the maze.
-        if (cfg.isAutoTeleportMazeEnabled() && finishStage == FinishStage.NONE && visited.isEmpty()
+        if (cfg.isAutoTeleportMazeEnabled() && finishStage == FinishStage.NONE && visited.isEmpty() && !mazeFinished
                 && com.killer560.hub.util.ModScreens.automationMayRun(client) && client.player != null) {
             tickStartWalk(client, client.player);
         } else if (startWalking) {
@@ -221,6 +260,7 @@ final class AutoTeleportMaze {
                         || finishStage == FinishStage.DONE;
                 reset(client);
                 if (finished) {
+                    mazeFinished = true;
                     LOGGER.info("[AutoPuzzles] TeleportMaze: out after the last cell - done tick={}", nowTick());
                     AutoPuzzleActivity.ended();
                 }
@@ -414,6 +454,10 @@ final class AutoTeleportMaze {
                 return; // not settled yet - the 3 s window allows for it
             }
             consumedArrival = arrival;
+            if (mazeDone()) {
+                LOGGER.info("[AutoPuzzles] TeleportMaze: map arrival {} ignored - this maze is already done", arrival);
+                return;
+            }
             Vec3 arrivedAt = com.killer560.hub.livemap.autoclear.ClearExecutor.arrivalPos();
             int[] cr = mazeClayRotation();
             if (cr == null || arrivedAt == null || arrivedAt.distanceToSqr(player.position()) > 9.0) {
@@ -500,6 +544,11 @@ final class AutoTeleportMaze {
             return;
         }
         if (entranceTried) {
+            return;
+        }
+        if (mazeDone()) {
+            entranceTried = true;
+            LOGGER.info("[AutoPuzzles] TeleportMaze: not walking onto the start pad - this maze is already done");
             return;
         }
         String why = null;
@@ -632,6 +681,7 @@ final class AutoTeleportMaze {
                 if (done && finishStage == FinishStage.DONE) {
                     ModChat.log(AutoPuzzlesFeature.CHAT, ModChat.text("Teleport Maze: "), ModChat.good("done"),
                             ModChat.text("."));
+                    mazeFinished = true;
                     AutoPuzzleActivity.ended(); // walked out: the last step is over
                 }
             }
@@ -806,19 +856,12 @@ final class AutoTeleportMaze {
         boolean jumped = finishLastPos != null && here.distanceTo(finishLastPos) > 1.5;
         finishLastPos = here;
         boolean sentOut = pad == null || jumped || here.distanceToSqr(Vec3.atCenterOf(pad)) > SENT_OUT_SQ;
-        boolean timedOut = com.killer560.hub.util.ServerLag.serverMsSince(finishStageStartMs, finishStageLag) > FINISH_WALK_TIMEOUT_MS;
-        if (sentOut || timedOut) {
-            if (timedOut && !sentOut) {
-                LOGGER.warn("[AutoPuzzles] TeleportMaze: the end pad did not send me out - continuing anyway: pad={}"
-                                + " dist={} elapsedTicks={}", AutoPuzzleUtil.fmt(pad),
-                        String.format(java.util.Locale.ROOT, "%.2f",
-                                Math.sqrt(player.position().distanceToSqr(Vec3.atCenterOf(pad)))),
-                        nowTick() - finishStageStartTick);
-            } else {
-                LOGGER.info("[AutoPuzzles] TeleportMaze: the end pad sent me out ({}) - now at {}, walking out"
-                                + " elapsedTicks={}", pad == null ? "room rotation not known, assumed" : "teleported",
-                        AutoPuzzleUtil.fmt(player.blockPosition()), nowTick() - finishStageStartTick);
-            }
+        if (sentOut) {
+            LOGGER.info("[AutoPuzzles] TeleportMaze: the end pad sent me out ({}) - now at {}, walking out"
+                            + " elapsedTicks={}", pad == null ? "room rotation not known, assumed" : "teleported",
+                    AutoPuzzleUtil.fmt(player.blockPosition()), nowTick() - finishStageStartTick);
+            client.options.keyDown.setDown(false);
+            client.options.keyJump.setDown(false);
             forward(client, false);
             walking = false;
             finishStageStartTick = nowTick();
@@ -829,7 +872,21 @@ final class AutoTeleportMaze {
         }
         float[] dir = AutoPuzzleUtil.direction(player.getEyePosition(), Vec3.atCenterOf(pad));
         AutoPuzzleUtil.rotateCamera(player, dir[0], dir[1]);
-        forward(client, true);
+        // mazestuck-1202: the pad did not fire on his walk back (two alpha floors; a step of his own backwards fired it) and
+        // the walk used to give up after 5 s and carry on from the sealed center cell. Never: after PAD_RETRY_AFTER ticks
+        // with no teleport, cycle 6 ticks of back, then forward onto the pad's middle with a jump at its start (the frame is
+        // above step height), until a teleport is seen.
+        long waited = nowTick() - finishStageStartTick;
+        int phase = waited < PAD_RETRY_AFTER ? -1 : (int) ((waited - PAD_RETRY_AFTER) % 26);
+        boolean back = phase >= 0 && phase < 6;
+        if (phase == 0) {
+            LOGGER.warn("[AutoPuzzles] TeleportMaze: the end pad has not sent me out after {} ticks - stepping off and back on"
+                            + " (at {}, dist {})", waited, AutoPuzzleUtil.fmt(player.blockPosition()),
+                    String.format(java.util.Locale.ROOT, "%.2f", Math.sqrt(player.position().distanceToSqr(Vec3.atCenterOf(pad)))));
+        }
+        client.options.keyDown.setDown(back);
+        client.options.keyJump.setDown(phase >= 6 && phase < 9);
+        forward(client, !back);
         walking = true;
     }
 
