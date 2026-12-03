@@ -3386,7 +3386,8 @@ public final class RouteExecutor {
 
     private static void tickAwait(Minecraft client, LocalPlayer player, RouteNode node) {
         boolean delay = node.awaitCondition == RouteNode.AwaitCondition.DELAY;
-        if (step == Step.PREP) {
+        boolean waitBegins = step == Step.PREP;
+        if (waitBegins) {
             awaitStartMs = System.currentTimeMillis();
             awaitLogSecond = 0;
             awaitGaveUpBase = com.killer560.hub.cheatutils.SecretAuraFeature.gaveUpCount();
@@ -3456,6 +3457,9 @@ public final class RouteExecutor {
             actionFromTick = AwaitEvents.now();
             step = Step.PREP;
             stepTicks = 0;
+        } else if (waitBegins && awaitsSecretClick() && !com.killer560.hub.util.HotbarSelect.swapWouldFlag()
+                && !com.killer560.hub.blink.BlinkCharge.isActive()) {
+            com.killer560.hub.cheatutils.SecretAuraFeature.turnAhead(client);
         }
     }
 
@@ -3469,6 +3473,8 @@ public final class RouteExecutor {
     static final int REFUSED_CLICKS_LET_GO = 3;
     /** Ticks an await Auto Secret drives waits with nothing in reach that could count before it lets go (see below). */
     static final int NOTHING_IN_REACH_LET_GO_TICKS = 40;
+    /** The same when the room database has no untaken secret near the stand: a click's own answer comes inside it. */
+    static final int NO_SECRET_NEAR_LET_GO_TICKS = 10;
     /** Blocks round him an item secret of the room's database is taken as this await's. */
     private static final double AWAIT_ITEM_RANGE = 6.0;
     /** For the testkit: treat the route as driven by Auto Secret (a sim arena has no dungeon for it to run in). */
@@ -3496,10 +3502,15 @@ public final class RouteExecutor {
             return false;
         }
         String item = itemLetGo(client, player, ticks);
-        if (item == null && (ticks < NOTHING_IN_REACH_LET_GO_TICKS || now - nothingInReachCheckMs < 500L)) {
+        // Water #2 (51 and 52 ticks a visit): the room database has no secret left near the stand, so nothing is coming here
+        // and the wait is only the look round below. Asked at most every 10 ticks, like it.
+        if (item == null && (ticks < NO_SECRET_NEAR_LET_GO_TICKS || now - nothingInReachCheckMs < 500L)) {
             return false;
         }
         nothingInReachCheckMs = now;
+        if (item == null && ticks < NOTHING_IN_REACH_LET_GO_TICKS && !noSecretLeftNear(player)) {
+            return false;
+        }
         if (com.killer560.hub.cheatutils.SecretAuraFeature.takingInReach(client, false) != null) {
             return false;
         }
@@ -3523,6 +3534,24 @@ public final class RouteExecutor {
                         + "is left uncollected", index, node.type, have, Math.max(1, node.awaitAmount), ticks,
                 item != null ? item : "nothing in reach could count", AwaitEvents.BAT_SPAWN_RANGE);
         secretLeftThisRun = true;
+        return true;
+    }
+
+    /** The room database knows this room and has no chest, essence, item or bat secret left near his stand this run. */
+    private static boolean noSecretLeftNear(LocalPlayer player) {
+        List<BlockPos> spots = itemSecretsForTest != null ? itemSecretsForTest
+                : com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomSecretSpots();
+        if (spots.isEmpty()) {
+            return false; // no database for this room (or it lists none): wait as ever
+        }
+        double range = AwaitEvents.BAT_SPAWN_RANGE;
+        for (BlockPos at : spots) {
+            if (com.killer560.hub.autosecret.AutoSecretFeature.bodyDistanceSq(player.getBoundingBox(), at) <= range * range
+                    && !RouteRunMemory.gotNear("block", Vec3.atCenterOf(at), 1.5)
+                    && !RouteRunMemory.gotNear("item", Vec3.atCenterOf(at), 2.5)) {
+                return false;
+            }
+        }
         return true;
     }
 
@@ -4008,8 +4037,9 @@ public final class RouteExecutor {
 
     /** Ticks a path hop holds when no look lands before the rest of the pair is planned again. */
     private static final int REPLAN_AFTER = 3;
-    /** The same for a missing landing block: a second, so a block the server is still sending gets its wait first. */
-    private static final int REPLAN_AFTER_LANDING = 20;
+    /** The same for a missing landing block. At once: landingBlockThere calls it missing only in a chunk he has, so nothing
+     *  is still arriving (20 ticks until arwarp20-1202; his 12-02 13:31:26 waited them all and then flew the replan). */
+    private static final int REPLAN_AFTER_LANDING = 1;
     /** Ticks a path hop holds on a standing breaker pick before the pair is planned round it (the pick kept solid). */
     private static final int PICK_REPLAN_AFTER = 10;
     /** Ticks a path hop holds on a standing breaker pick before the warp goes anyway, as his left click would send it. */
@@ -4766,7 +4796,10 @@ public final class RouteExecutor {
                     // The server has HANDLED the use (its ack is in) and no teleport came before the ack: refused, not
                     // slow. Without it a landing 5 ticks late was taken for a refusal and the warp went twice, 8 blocks
                     // past the node (testkit 96-ar-1015-earlyskip, failing since f1226757).
+                    // An ack a tick before a teleport (a loaded server) is not a refusal: not before the slowest recent
+                    // landing has had its tick and one more (arwarpb-1203: hop 6 landed 5 ticks on, was sent again at 4).
                     && (com.killer560.hub.util.ChestWindows.acked(warpUseSeq)
+                    && (recentLandingCount == 0 || stepTicks > slowestRecentLanding() + 1)
                     // Hypixel never acks a bare use (see NO_ACK_ROUND_TRIPS): without this the retry waited for one of
                     // his own block clicks to bring an ack in, and otherwise never came. Past twice the slowest recent
                     // landing it is refused, not slow (refusedRetryTicks); three round trips cost 13-22 ticks after
@@ -7915,6 +7948,14 @@ public final class RouteExecutor {
             turnBody(player, player.getYRot() + Mth.wrapDegrees(yaw - player.getYRot()), Mth.clamp(pitch, -90f, 90f));
         }
         return true;
+    }
+
+    /** Secret Aura is about to turn for the click this node waits on: gives the body back now, as {@link #tickView} does later
+     *  in the same tick. Never in a tick that carried a use or click (its look must be the one the next move reports). */
+    public static void handBackForAwait(Minecraft client) {
+        if (awaitHeld && BODY.isHeld() && awaitsSecretClick() && !com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
+            tickView(client);
+        }
     }
 
     /** The route's body turns, camera held ({@link com.killer560.hub.util.BodyAim}, shared with the Interactive Map's

@@ -824,7 +824,7 @@ public final class SecretWaypointsFeature {
      * for an item it stands by (an item secret appears only once he has been near it a moment, and is picked up a moment
      * after that). Client thread.
      */
-    public static List<BlockPos> currentRoomItemSecrets() { return currentRoomSecrets(true); }
+    public static List<BlockPos> currentRoomItemSecrets() { return currentRoomSecrets(c -> c.item, true); }
 
     /**
      * The room database's CHEST secrets of the room he stands in, as world blocks (the same rooms, corner and rotation as
@@ -832,9 +832,20 @@ public final class SecretWaypointsFeature {
      * near it a moment (killer560, 2026-10-18: chests spawn in like bats), so at a route's end one in reach can still be
      * air. Client thread.
      */
-    public static List<BlockPos> currentRoomChestSecrets() { return currentRoomSecrets(false); }
+    public static List<BlockPos> currentRoomChestSecrets() { return currentRoomSecrets(c -> c.chest, false); }
 
-    private static List<BlockPos> currentRoomSecrets(boolean items) {
+    /** Every chest, item, essence, bat and redstone key spot of the room he stands in, as world blocks. Client thread. */
+    public static List<BlockPos> currentRoomSecretSpots() {
+        List<BlockPos> out = currentRoomItemSecrets();
+        out.addAll(currentRoomChestSecrets());
+        out.addAll(currentRoomSecrets(c -> c.wither, false));
+        out.addAll(currentRoomSecrets(c -> c.bat, false));
+        out.addAll(currentRoomSecrets(c -> c.redstoneKey, false));
+        return out;
+    }
+
+    private static List<BlockPos> currentRoomSecrets(
+            java.util.function.Function<RoomEntry.SecretCoords, List<RoomEntry.Pos>> kind, boolean items) {
         List<BlockPos> out = new ArrayList<>();
         int currentIdx = LiveMapFeature.currentRoomIndex();
         if (currentIdx < 0) return out;
@@ -851,7 +862,7 @@ public final class SecretWaypointsFeature {
                     ? com.killer560.hub.roomsim.SimRoomIndex.roomHasCell(room[0], currentIdx)
                     : roomHasCell(room[0], currentIdx);
             List<RoomEntry.Pos> list = entry == null || entry.secretCoords == null ? null
-                    : items ? entry.secretCoords.item : entry.secretCoords.chest;
+                    : kind.apply(entry.secretCoords);
             if (list == null || !hasCell) continue;
             for (RoomEntry.Pos relative : list) {
                 BlockPos at = RoomDatabase.toRealCoord(relative, room[1], room[2], room[3]).above(shift);

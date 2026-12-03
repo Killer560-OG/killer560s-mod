@@ -232,9 +232,33 @@ public final class SecretAuraFeature {
     private static final com.killer560.hub.util.TurnFirst TURN = new com.killer560.hub.util.TurnFirst(() -> { },
             com.killer560.hub.livemap.autoclear.ClearExecutor::heldAtStart).aura();
 
+    /** {@link #turnAhead} is asking: turn for the click, send and book nothing. */
+    private static boolean lookOnly;
+
+    /**
+     * Auto Routes landed on a node that awaits a secret (arwarp20-1202). This aura ticks before the route, so it saw the node
+     * a tick later, waited one more for the route's camera hold, turned and clicked the tick after (his 12-02 floors: 81 of
+     * 156 turned clicks held 2 ticks, all on such a node). The body turns in the landing's own tick and the click goes the
+     * next. Not with keys held: those looks go by {@code PacketLook}. Client thread.
+     */
+    public static void turnAhead(Minecraft client) {
+        if (com.killer560.hub.util.TurnFirst.anyTurnOut() || com.killer560.hub.util.PacketLook.keysHeld(client.player)
+                || com.killer560.hub.ap3.Ap3Executor.isRunning()) {
+            return;
+        }
+        lookOnly = true;
+        try {
+            tick(client);
+        } finally {
+            lookOnly = false;
+        }
+    }
+
     static void tick(Minecraft client) {
         // First, always: a body turned for a click is held for it and given back the tick after, whatever gates below.
-        TURN.tick(client.player);
+        if (!lookOnly) {
+            TURN.tick(client.player);
+        }
         CheatUtilsConfig cfg = CheatUtilsConfig.getInstance();
         // A NEW RUN, not only a new world. The done-set is keyed by block position, and a rebuilt room puts its
         // secrets back on exactly the same blocks. killer560 (2026-10-06, Map Logger, sim): "I would regenerate
@@ -496,7 +520,7 @@ public final class SecretAuraFeature {
         }
         // Shared one-interaction-per-tick gate. Must sit above the attempt/cooldown bookkeeping below so a refused
         // tick costs nothing - the same (nearest) secret is simply re-picked next tick.
-        if (!com.killer560.hub.util.ActionGate.tryAct(com.killer560.hub.util.ActionGate.Actor.SECRET_AURA)) {
+        if (!lookOnly && !com.killer560.hub.util.ActionGate.tryAct(com.killer560.hub.util.ActionGate.Actor.SECRET_AURA)) {
             logHeld("actionGate", "ActionGate refused SECRET_AURA (another actor this tick or world-change settle) target="
                     + bestKind + "@" + xyz(bestPos));
             return;
@@ -526,6 +550,16 @@ public final class SecretAuraFeature {
                 logHeld("entry", "no look enters the block within " + fmt(reachCap) + " target=" + bestKind + "@" + xyz(bestPos));
                 return;
             }
+        }
+        if (!cfg.auraSkipsTurn()) {
+            // The route's own camera hold is over while it waits for this click: given back now, not waited out as a stranger's.
+            com.killer560.hub.autoroutes.RouteExecutor.handBackForAwait(client);
+        }
+        if (lookOnly) {
+            if (hit != null && !cfg.auraSkipsTurn()) {
+                TURN.turnAhead(client.player, client.level, bestPos, hit.getLocation(), Math.sqrt(bestDist) + 2.0);
+            }
+            return;
         }
         // No Rotate (cheat, flags Grim): no turn at all, the click goes on the look the server already has.
         if (hit != null && !cfg.auraSkipsTurn() && !TURN.readyBlock(client.player, client.level, bestPos, hit.getLocation(),

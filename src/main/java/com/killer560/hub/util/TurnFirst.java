@@ -281,6 +281,18 @@ public final class TurnFirst {
         return settle(player, ray.test(eye, end), aimPoint, ray, cubeRay(cube, range), cube, reach, pos.toShortString());
     }
 
+    /** The turn of {@link #readyBlock} alone, a tick before its click is asked for: nothing is claimed ready by it. */
+    public void turnAhead(LocalPlayer player, BlockGetter level, BlockPos pos, Vec3 aimPoint, double reach) {
+        ahead = true;
+        try {
+            readyBlock(player, level, pos, aimPoint, reach);
+        } finally {
+            ahead = false;
+        }
+    }
+
+    private boolean ahead;
+
     private static java.util.function.BiPredicate<Vec3, Vec3> cubeRay(AABB cube, double range) {
         return (a, b) -> cube.contains(a) || cube.clip(a, a.add(b.subtract(a).normalize().scale(range))).isPresent();
     }
@@ -318,6 +330,9 @@ public final class TurnFirst {
                            java.util.function.BiPredicate<Vec3, Vec3> keysRay, AABB target,
                            double reach, String what) {
         heldNow = false;
+        if (hits && ahead) {
+            return true;
+        }
         if (hits) {
             pending = false; // acting now; the body (if turned) is still held this tick and given back the next
             foreignWait = 0;
