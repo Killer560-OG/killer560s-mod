@@ -8091,7 +8091,7 @@ public final class RouteExecutor {
             return false; // the last node: its landing is waited for, as ever
         }
         RouteNode next = ordered.get(n);
-        if (next.type != RouteNode.Type.ETHERWARP || next.awaitEnabled || route.stackOf(next).size() != 1) {
+        if (!bareEtherwarp(next)) {
             return false;
         }
         net.minecraft.world.phys.AABB box = player.getBoundingBox().move(predicted.subtract(player.position()));
@@ -8226,7 +8226,14 @@ public final class RouteExecutor {
             return null;
         }
         RouteNode next = ordered.get(n);
-        return next.type == RouteNode.Type.ETHERWARP && !next.awaitEnabled && route.stackOf(next).size() == 1 ? next : null;
+        return bareEtherwarp(next) ? next : null;
+    }
+
+    /** An etherwarp with nothing stacked and no await left to wait for: an await already met this run (secrets met from
+     *  memory, mwsplit2-1203) leaves it bare; his 12-03 log split 2 of 99 chained pairs there. */
+    private static boolean bareEtherwarp(RouteNode node) {
+        return node.type == RouteNode.Type.ETHERWARP && (!node.awaitEnabled || RouteRunMemory.metThisRun(RouteRunMemory.nodeKey(route, node)))
+                && route.stackOf(node).size() == 1;
     }
 
     /** Every tick: a warp in flight the server never answered is a correction (reported, chain dropped, never fought). */

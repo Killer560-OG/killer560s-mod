@@ -26,7 +26,8 @@
      "Dungeons Autopilot: a room whose rotation is not known yet (a map tile not loaded) is travelled to first and then its route runs, instead of being skipped for the whole run.",
      "Multi Warp No Blink: map paths and Auto Routes chains no longer wait a tick at a block click left unpaired when only the last heard look met a wall, so more of a path goes out in one tick.",
      "Dungeon sim: in Stairs the upper of its two minibosses is no longer a target for Mob ESP or Auto Clear; the lower one still is, even after it walks upstairs.",
-     "Auto Clear no longer crashes and turns itself off when a banked Blink tick comes while a hop's teleport is still in flight."
+     "Auto Clear no longer crashes and turns itself off when a banked Blink tick comes while a hop's teleport is still in flight.",
+     "Multi Warp: an Auto Routes warp whose secret await was already met this run no longer splits the chain; the next warp goes in the same burst."
     ]
    }
   ]
