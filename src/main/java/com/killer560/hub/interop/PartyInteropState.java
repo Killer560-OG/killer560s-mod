@@ -187,10 +187,12 @@ public final class PartyInteropState {
             long now = System.currentTimeMillis();
             if (held != null) {
                 boolean stale = now - held.atMs() > STALE_MS;
-                if (!stale && source.rank() < held.source().rank()) {
+                // Secrets found only climb within a run, and each client sends a count once: a higher one is taken from
+                // any source, a lower one never from a teammate.
+                if (found < held.value().found() && (!stale || source != InteropSource.SELF)) {
                     return false;
                 }
-                if (!stale && found < held.value().found()) {
+                if (!stale && source.rank() < held.source().rank() && found == held.value().found()) {
                     return false;
                 }
             }

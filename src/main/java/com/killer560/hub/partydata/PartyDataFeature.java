@@ -19,11 +19,10 @@ import net.minecraft.core.BlockPos;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 
@@ -90,7 +89,7 @@ public final class PartyDataFeature {
     private static final Map<WitherDragon, WitherDragon.State> LAST_DRAGON_STATE = new EnumMap<>(WitherDragon.class);
 
     // ---- outgoing rate limit: conservative next to the relay's own 20-burst/4-per-sec bucket ----
-    private static final Deque<JsonObject> QUEUE = new ArrayDeque<>();
+    private static final LinkedList<JsonObject> QUEUE = new LinkedList<>();
     private static double tokens = 8.0;
     private static long lastRefillMs = System.currentTimeMillis();
 
@@ -113,6 +112,7 @@ public final class PartyDataFeature {
             PartyRoomIntel.reset();
             PartyLoop.reset();
             loopSentMs = 0;
+            loopSentTasks = "";
         }
         drainQueue();
         if (!inDungeon || !(publishActive() || melodyPublishActive() || loopPublishActive())) return;
@@ -129,8 +129,10 @@ public final class PartyDataFeature {
     }
 
     private static long loopSentMs;
+    private static String loopSentTasks = "";
 
-    /** His pilot state, on a change and at least every 5 s (a member not heard from for 12 s is dropped). */
+    /** His pilot state: a new task or phase at once, a step into another map cell at most every 2 s (each one took a token
+     *  from the facts behind it), and at least every 5 s (a member not heard from for 12 s is dropped). */
     private static void publishLoop() {
         if (!loopPublishActive()) {
             return;
@@ -141,9 +143,14 @@ public final class PartyDataFeature {
         }
         JsonObject payload = PartyDataProtocol.loopPayload(self);
         String json = payload.toString();
+        JsonObject noCell = payload.deepCopy();
+        noCell.remove("cell");
+        String tasks = noCell.toString();
         long now = System.currentTimeMillis();
-        if ((!json.equals(SENT.get("loop")) || now - loopSentMs >= 5_000L) && enqueue(KEY_LOOP, payload)) {
+        long wait = json.equals(SENT.get("loop")) ? 5_000L : tasks.equals(loopSentTasks) ? 2_000L : 0L;
+        if (now - loopSentMs >= wait && enqueue(KEY_LOOP, payload)) {
             SENT.put("loop", json);
+            loopSentTasks = tasks;
             loopSentMs = now;
         }
     }
@@ -332,14 +339,30 @@ public final class PartyDataFeature {
 
     // ------------------------------------------------------------------ publish: send queue
 
-    /** @return true if the packet was queued (i.e. will be sent) - callers only mark a fact "sent" once this
+    /** What goes out first: his pilot's state (0), then what changes as the run is played (1), then the map's rooms and
+     *  doors (2), which fill the queue at the run's start and take it ~30 s to send. */
+    private static int rank(String key) {
+        return KEY_LOOP.equals(key) ? 0 : KEY_ROOM.equals(key) || KEY_DOOR.equals(key) ? 2 : 1;
+    }
+
+    /** Queued in {@link #rank} order; a pilot state still waiting is replaced by the new one.
+     *  @return true if the packet was queued (i.e. will be sent) - callers only mark a fact "sent" once this
      *  returns true, so a full queue does not silently drop a dedupe entry for a fact that never went out. */
     private static boolean enqueue(String key, JsonObject payload) {
-        if (QUEUE.size() >= MAX_QUEUE) return false;
+        int rank = rank(key);
+        if (rank == 0) {
+            QUEUE.removeIf(p -> KEY_LOOP.equals(p.get("key").getAsString()));
+        } else if (QUEUE.size() >= (rank == 1 ? 2 * MAX_QUEUE : MAX_QUEUE)) {
+            return false;
+        }
         JsonObject packet = new JsonObject();
         packet.addProperty("key", key);
         packet.add("payload", payload);
-        QUEUE.add(packet);
+        int at = QUEUE.size();
+        while (at > 0 && rank(QUEUE.get(at - 1).get("key").getAsString()) > rank) {
+            at--;
+        }
+        QUEUE.add(at, packet);
         return true;
     }
 

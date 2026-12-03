@@ -450,10 +450,8 @@ public final class RouteExecutor {
      *  and the SAME look landed 1 tick after that resend). */
     private static boolean retryAim(LocalPlayer player) {
         Vec3 at = player.position();
-        Vec3 eye = new Vec3(at.x, at.y + TeleportUtils.eyeHeight(true), at.z);
-        double range = com.killer560.hub.livemap.autoclear.ClearExecutor.hopRange() + 1.0;
-        TeleportUtils.Rotation rot = TeleportUtils.getEtherwarpDirection(eye, warpTarget, range);
-        if (rot == null || !TeleportUtils.holdsOn(eye, rot.yaw(), rot.pitch(), range, warpTarget)) {
+        TeleportUtils.Rotation rot = clearLook(player);
+        if (rot == null) {
             LOGGER.info("[AutoRoutes] Etherwarp: no landing {} tick(s) after the use and he has not moved - the server "
                             + "refused it; no other look from {} holds on {}, so the same look ({} / {}) goes once more "
                             + "(refusal called past {} tick(s), server lag {})", stepTicks, fmt(at),
@@ -479,6 +477,14 @@ public final class RouteExecutor {
         warpAimFrom = at;
         refusedRetries++;
         return true;
+    }
+
+    /** The crouched look onto {@link #warpTarget} from where he stands, or null when none holds on it. */
+    private static TeleportUtils.Rotation clearLook(LocalPlayer player) {
+        Vec3 eye = player.position().add(0.0, TeleportUtils.eyeHeight(true), 0.0);
+        double range = com.killer560.hub.livemap.autoclear.ClearExecutor.hopRange() + 1.0;
+        TeleportUtils.Rotation rot = TeleportUtils.getEtherwarpDirection(eye, warpTarget, range);
+        return rot != null && TeleportUtils.holdsOn(eye, rot.yaw(), rot.pitch(), range, warpTarget) ? rot : null;
     }
 
     /** A warp is being sent on this tick: where the pace puts the next one. */
@@ -1041,6 +1047,9 @@ public final class RouteExecutor {
         // gets the landing-tick retry too.
         lastLandingAt = 0;
         boomSentAt = Long.MIN_VALUE / 2;
+        hisBoomAt = Long.MIN_VALUE / 2;
+        boomUnblown = null;
+        boomRerun = null;
         secretMetAt = -1;
         secretMetNode = null;
         secretGapWhy.setLength(0);
@@ -1261,7 +1270,7 @@ public final class RouteExecutor {
      * <ul>
      * <li>During a warp's CONFIRM (etherwarp node or path hop) a packet that does not leave him on the landing: the warp
      * is flown again from here - a path picks the hop that starts nearest him; an etherwarp re-fires when he is still in
-     * its ring, else the node is let go and the route goes on (a path-less route fires the next node he stands in, a
+     * its ring, waits for its own answer when the packet came within a tick of the use, else the node is let go and the route goes on (a path-less route fires the next node he stands in, a
      * recorded one rejoins its path).</li>
      * <li>While walking a recorded path: the cursor is put on the nearest sample of the whole path (a replan of where he
      * is on it), so the drift check measures from there rather than from a sample the correction left behind.</li>
@@ -1278,6 +1287,10 @@ public final class RouteExecutor {
         if (ServerCorrections.lastMoveDistance() < ServerCorrections.MIN_MOVE_BLOCKS) {
             LOGGER.debug("[AutoRoutes] position packet moved {} (< {}) - rotation-only, not a correction",
                     ServerCorrections.lastMoveDistance(), ServerCorrections.MIN_MOVE_BLOCKS);
+            if (activeNode != null && activeNode.type == RouteNode.Type.ETHERWARP && awaitPhaseDone && step == Step.CONFIRM
+                    && warpLanding != null && player.position().distanceTo(warpLanding) > LANDING_TOLERANCE) {
+                teleportPacketSeen = false; // not this warp's landing: the refused-warp retry stays open
+            }
             return; // rotation-only: he is where he was
         }
         serverMovedAt = execTicks;
@@ -1348,6 +1361,17 @@ public final class RouteExecutor {
                 step = Step.PREP;
                 stepTicks = 0;
                 return; // this tick's tickAction re-aims from here (the PREP branch) and fires as usual
+            }
+            if (stepTicks <= 1 && warpRetries < MAX_REFUSED_RETRIES && warpTarget != null && clearLook(player) != null) {
+                // Too soon to be this use's own answer: something sent before it moved him off the ring (twoautos-1202, a
+                // teammate's Redstone Crypt #4, one block, 1 tick after the use). Let go, the node was never entered again
+                // and the route stood until the 20 s stall. The use is waited for from here instead; if it never moves him
+                // the refused-warp retry below (tickWarp) aims again from where the server put him.
+                reportCorrection(String.format(Locale.US,
+                        "during etherwarp #%d (%.1f from its landing) - waiting for it from here", route.indexOf(node) + 1, off));
+                actionOrigin = feet(player);
+                teleportPacketSeen = false;
+                return;
             }
             reportCorrection(String.format(Locale.US,
                     "during etherwarp #%d (%.1f from its landing) - carrying on from here", route.indexOf(node) + 1, off));
@@ -4449,6 +4473,15 @@ public final class RouteExecutor {
                         + "your view for it, the warp goes after", nodeTag(node));
                 return false;
             }
+            // A warp sent again goes after his own queued right click, not before it in one tick (GrimAC PacketOrderN and
+            // RotationPlace, 62-argrim-1202-pushwarp-same-use).
+            if (!AutoRoutesConfig.getInstance().isLegitMode() && warpRetries > 0
+                    && com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyUse)) {
+                BODY.giveBack(player);
+                logHold("hisuse:" + traceIndex(node), "Etherwarp ({}): your right click goes out this tick - the warp is sent "
+                        + "again after it", nodeTag(node));
+                return false;
+            }
             // A right click on a block may be waiting on the server for its second half (util/RightClick): the server
             // must hear this warp's look before the use, or the use is taken as that click's end and nothing happens.
             // Turned here, while the sneak is still on its way to the server, it costs no tick.
@@ -5117,6 +5150,30 @@ public final class RouteExecutor {
         return false;
     }
 
+    /**
+     * A boom that changed nothing is read as "nothing left to blow", but Hypixel also drops one sent a few ticks after
+     * another (twoautos-1202: Spider's #5 went 5 ticks after #4, its blocks stood and etherwarp #7 waited out the 20 s
+     * stall; the same boom 20 s later blew 16 blocks). When the block in the warp's line stands in that boom's blast it goes
+     * once more, then the warp: from the same block, and no sooner than a block change already on its way would have come.
+     */
+    private static boolean rerunBoomFor(LocalPlayer player, RouteNode warp, BlockPos in) {
+        RouteNode boom = boomUnblown;
+        if (boom == null || route == null || !route.nodes().contains(boom) || !player.blockPosition().equals(boomUnblownFrom)
+                || in.distChessboard(boomUnblownAt) > BOOM_WATCH_RADIUS
+                || execTicks - boomSentAt < Math.max(BOOM_RETRY_GAP_TICKS, 2 * boomSettleTicks())
+                + com.killer560.hub.util.ServerLag.ticksSince(boomSentLag)) {
+            return false;
+        }
+        boomUnblown = null;
+        boomRerun = boom;
+        LOGGER.info("[AutoRoutes] Etherwarp node #{}: {} in its line stands in the blast of boom node #{}, which changed nothing"
+                + " {} tick(s) ago - sent once more first", route.indexOf(warp) + 1, in.toShortString(),
+                route.indexOf(boom) + 1, execTicks - boomSentAt);
+        stackQueue.addFirst(warp);
+        beginAction(boom);
+        return true;
+    }
+
     private static boolean newBlockInLine(Minecraft client, LocalPlayer player, RouteNode node) {
         if (node.type != RouteNode.Type.ETHERWARP || !node.hasPlaceEye || warpTarget == null || client.level == null) {
             return false;
@@ -5145,7 +5202,7 @@ public final class RouteExecutor {
             lineWaitBlock = null;
             return false;
         }
-        if (rerunBreakerFor(player, node, in)) {
+        if (rerunBreakerFor(player, node, in) || rerunBoomFor(player, node, in)) {
             return true;
         }
         lineWaitTicks++;
@@ -6270,6 +6327,14 @@ public final class RouteExecutor {
                 BODY.giveBack(player); // his click carries his view, not the body turned for the boom (RotationPlace)
                 logHold("boomuse:" + traceIndex(node),"node {} BOOM: your right click goes out this tick - the boom goes after",
                         nodeTag(node));
+                if (com.killer560.hub.util.ActionGate.hisUseGoesThisTick(client)) {
+                    hisBoomAt = execTicks;
+                }
+                return;
+            }
+            // His click may be the one that blows the wall: a resend waits for the server's answer, or it digs at air
+            // (GrimAC AirLiquidBreak, 62-argrim-1202-boomlid-same-use).
+            if (node == boomRerun && execTicks - hisBoomAt <= boomSettleTicks() + serverLagTicks()) {
                 return;
             }
             if (boomCrackedResend && !crackedStandsInBlast(client)) { // a resend whose wall went while it waited (his own boom): nothing to dig, a dig at air flags (AirLiquidBreak)
@@ -6279,6 +6344,9 @@ public final class RouteExecutor {
             }
             BlockHitResult hit = AutoRoutesConfig.getInstance().isLegitMode() ? blockInSight(client, player, node, 4.5)
                     : boomHitFromHere(client, player, node);
+            if (hit != null && node == boomRerun && client.level.getBlockState(hit.getBlockPos()).isAir()) {
+                hit = null; // his click opened it while the resend waited: the planned block is named even when it is gone
+            }
             if (hit == null) {
                 // Nothing in reach along the recorded look: on a stack of booms that is usually the wall an earlier
                 // boom (or an earlier run) already blew. Nothing to blow is not a reason to strand the rest of the
@@ -6353,6 +6421,7 @@ public final class RouteExecutor {
                 com.killer560.hub.compat.McCompat.swingAttack(player);
             }
             boomSentAt = execTicks;
+            boomSentLag = com.killer560.hub.util.ServerLag.mark();
             boomCrackedResend = false;
             LOGGER.info("[AutoRoutes] Node #{} BOOM: START+ABORT dig sent at {} ({}) face {} from {} at tick {} - watching "
                             + "{} block(s) within {} for a change", route.indexOf(node) + 1, boomTarget.toShortString(),
@@ -6423,6 +6492,9 @@ public final class RouteExecutor {
                 LOGGER.info("[AutoRoutes] Boom: nothing changed within {} tick(s) of the click - nothing left to blow, "
                         + "moving on", stepTicks);
                 boomEmptyAt = player.blockPosition().equals(boomOpenedAt) ? null : player.blockPosition();
+                boomUnblown = node == boomRerun ? null : node; // sent again at most once (rerunBoomFor)
+                boomUnblownAt = boomTarget;
+                boomUnblownFrom = player.blockPosition();
                 finishAction();
             }
         }
@@ -6982,6 +7054,9 @@ public final class RouteExecutor {
      *  its one retry. */
     private static long lastLandingAt = Long.MIN_VALUE / 2;
     private static long boomSentAt = Long.MIN_VALUE / 2;
+    /** execTicks of his last right click a boom waited for. */
+    private static long hisBoomAt = Long.MIN_VALUE / 2;
+    private static long boomSentLag;
     private static int boomRetries;
     /** The pending PREP/AIM is the resend for cracked brick still standing (it may be gone by the time the dig goes). */
     private static boolean boomCrackedResend;
@@ -6995,6 +7070,11 @@ public final class RouteExecutor {
      *  to kill. Pipes' crypt boom opens nothing in one room rotation, 3 runs of 3 (reledger-1127pm item 8). */
     private static BlockPos boomEmptyAt;
     private static BlockPos boomOpenedAt;
+    /** The last boom that changed nothing, the block it hit and his block then; {@link #rerunBoomFor}'s one resend. */
+    private static RouteNode boomUnblown;
+    private static BlockPos boomUnblownAt;
+    private static BlockPos boomUnblownFrom;
+    private static RouteNode boomRerun;
     /** A boom sent within this many ticks of a landing is sent once more if it changed nothing. */
     private static final int BOOM_LANDING_TICKS = 2;
 

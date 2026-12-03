@@ -116,6 +116,9 @@ public final class SelfDerivation {
         if (name.isEmpty()) {
             return; // a count with no room to attach it to tells us nothing another feature can use
         }
+        if (total != room.secrets) {
+            return; // the last room's bar, still up after a warp (LiveMapFeature.onActionBar checks the same)
+        }
         if (name.equals(lastRoomReported) && found == lastFoundReported) {
             return;
         }

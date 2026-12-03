@@ -1558,6 +1558,9 @@ public final class AutoSecretFeature {
             return true;
         }
         if (left > 0) {
+            if (pilot) {
+                PartyLoop.plan(layout, rooms);
+            }
             RoomStatus.Room pick = quizGapRoom(layout, rooms, dist, quiz, left);
             if (pick != null && quizGapClearsFirst(layout, pick, dist)) {
                 return true;
@@ -1567,6 +1570,7 @@ public final class AutoSecretFeature {
                 return true;
             }
             if (pick != null && goSecret(layout, pick, dist, "-", "-")) {
+                tellParty("SECRET:" + Autopilot.keyOf(pick));
                 return true;
             }
             if (quizGapMobClear(layout, rooms, dist, quiz, left) || quizGapDoor(layout, rooms, dist, left)) {
@@ -1578,7 +1582,11 @@ public final class AutoSecretFeature {
                         + " the Quiz", left, com.killer560.hub.puzzlesolvers.QuizState.nextQuestion(), quizGapLoose.name(),
                         quizGapLooseTotal <= left ? "fits only without the spare"
                                 : "is back " + Math.round(quizGapLooseTotal - left) + " tick(s) late");
-                if (quizGapClearsFirst(layout, quizGapLoose, dist) || goSecret(layout, quizGapLoose, dist, "-", "-")) {
+                if (quizGapClearsFirst(layout, quizGapLoose, dist)) {
+                    return true;
+                }
+                if (goSecret(layout, quizGapLoose, dist, "-", "-")) {
+                    tellParty("SECRET:" + Autopilot.keyOf(quizGapLoose));
                     return true;
                 }
             }
@@ -1589,6 +1597,7 @@ public final class AutoSecretFeature {
                     && (needsClear(layout, r) || eligibleForSecrets(r) && r.unfound() > 0);
         }
         quizWorkLeft |= WitherDoorOpener.haveKey(Minecraft.getInstance().player) && witherDoorPick(layout, rooms, dist, 0) != null;
+        tellParty("PUZZLE:Quiz");
         target = quiz.name();
         targetRoomId = quiz.room();
         status = "At the Quiz: " + com.killer560.hub.puzzlesolvers.QuizState.describe();
@@ -1654,6 +1663,18 @@ public final class AutoSecretFeature {
         note(ModChat.text("Opening the way to the "), ModChat.value("Quiz"), ModChat.dim(" first"));
         goToDoor(layout, o.door(), false, o.why());
         return true;
+    }
+
+    /** Another Autopilot in the Party Inner Loop has {@code r}: a Quiz gap leaves it to them, as the decisions between do. */
+    private static boolean gapTheirs(String kind, RoomStatus.Room r) {
+        return pilot && PartyLoop.takenByOther(kind + Autopilot.keyOf(r));
+    }
+
+    /** What a Quiz gap does now, for the Party Inner Loop; the Quiz stays his next task. */
+    private static void tellParty(String task) {
+        if (pilot) {
+            PartyLoop.setTask(task, "PUZZLE:Quiz".equals(task) ? List.of() : List.of("PUZZLE:Quiz"));
+        }
     }
 
     /** Ticks kept in hand when a clear fills a Quiz gap (the clear's estimate is a straight-line one). */
@@ -1803,7 +1824,7 @@ public final class AutoSecretFeature {
         List<RoomStatus.Room> cands = new ArrayList<>();
         List<Route> candRoutes = new ArrayList<>();
         for (RoomStatus.Room r : rooms) {
-            if (!eligibleForSecrets(r) || !dist.containsKey(r.room())) {
+            if (!eligibleForSecrets(r) || !dist.containsKey(r.room()) || gapTheirs("SECRET:", r)) {
                 continue;
             }
             Route route = RouteStore.getInstance().forRoom(r.name());
@@ -1918,6 +1939,7 @@ public final class AutoSecretFeature {
         }
         LOGGER.info("[AutoSecret] Quiz: {} is cleared on the same visit as its route", r.name());
         goClear(layout, r, dist, "Quiz gap: ");
+        tellParty("CLEAR:" + Autopilot.keyOf(r));
         return true;
     }
 
@@ -2003,7 +2025,7 @@ public final class AutoSecretFeature {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
         boolean routeRooms = cfg.getRunMode() != AutoSecretConfig.RunMode.PARTY || cfg.isClearBeforeSecret();
         for (RoomStatus.Room r : rooms) {
-            if (r.room() == quiz.room() || !dist.containsKey(r.room()) || !needsClear(layout, r)) {
+            if (r.room() == quiz.room() || !dist.containsKey(r.room()) || !needsClear(layout, r) || gapTheirs("CLEAR:", r)) {
                 continue;
             }
             double[] est = AutoClearFeature.estimateClearOrGuess(client.player.position(), r.name(), layout);
@@ -2039,6 +2061,7 @@ public final class AutoSecretFeature {
                 com.killer560.hub.puzzlesolvers.QuizState.nextQuestion(), pick.name(),
                 pick == best || pick == team && teamOver <= 0 ? "back in time" : "finishing it before going back");
         goClear(layout, pick, dist, "Quiz gap: ");
+        tellParty("CLEAR:" + Autopilot.keyOf(pick));
         return true;
     }
 
