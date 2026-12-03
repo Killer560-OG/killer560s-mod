@@ -370,6 +370,7 @@ public final class AutoSecretFeature {
         tripFailures.clear();
         doorSealed.clear();
         PocketBreakOut.reset();
+        shutInOver();
         doorRevives = 0;
         noPathFrom = null;
         noWayOver();
@@ -681,8 +682,22 @@ public final class AutoSecretFeature {
         }
         if (PocketBreakOut.active()) {
             int w = PocketBreakOut.tick(client);
-            if (w != PocketBreakOut.DONE_NOT) {
+            if (w == PocketBreakOut.DONE_MOVE) {
+                recoverTo(PocketBreakOut.moveTo(), true);
+            } else if (w != PocketBreakOut.DONE_NOT) {
+                if (w == PocketBreakOut.DONE_DECIDE) {
+                    forgetNoWay();
+                    // What was counted or left out while he was shut in gets its tries again.
+                    shutIn.forEach(tripFailures::remove);
+                    secreted.removeAll(shutInLeft);
+                    instaTried.removeAll(shutInLeft);
+                    shutInOver();
+                }
+                // What still finds no way from here goes straight to the next block to open, not back to the warp first.
+                recoverFrom = client.player.blockPosition();
                 setPhase(w == PocketBreakOut.DONE_DECIDE ? Phase.DECIDE : Phase.SETTLE);
+                // Nothing here to open: still the settle of the trip that found no way, which a block change ends early.
+                settleNoWay = w == PocketBreakOut.DONE_FAILED && noWayAt != null;
             }
         }
         if (leaveWaitRoom != null) {
@@ -4515,13 +4530,20 @@ public final class AutoSecretFeature {
         // each recover to the other retry the same unreachable room forever (argrim-origin-fails-1125).
         noWayOver();
         if (t != Trip.RECOVER) {
+            shutInOver();
             tripFailures.remove(target);
             if (mc.player != null) {
                 lastArrival = mc.player.blockPosition();
             }
         }
         switch (t) {
-            case RECOVER -> setPhase(Phase.SETTLE);
+            case RECOVER -> {
+                if (PocketBreakOut.landed(mc.player)) {
+                    beginTravel(Trip.RECOVER);   // on the stand the pocket opens from: the digging is the rest of this trip
+                } else {
+                    setPhase(Phase.SETTLE);
+                }
+            }
             case START_NODE, WALK_NODE -> setPhase(Phase.AWAIT_ROUTE);
             case ICE_FILL -> beginIceFill();
             case INSTA_FROM -> etherPathTo(instaLanding, Trip.INSTA_INTO);
@@ -4593,11 +4615,10 @@ public final class AutoSecretFeature {
         if (!NO_PATH.equals(why) || goalSealed(why) || mc.player == null) {
             return;
         }
-        if (mc.player.blockPosition().equals(recoverFrom)) {
-            // The walk and the warp back did not lead out: a sealed pocket is opened with the breaker or a Superboom.
-            if (PocketBreakOut.begin(mc)) {
-                beginTravel(Trip.RECOVER);
-            }
+        // The walk and the warp back did not lead out: a sealed pocket is opened with the breaker or a Superboom. So it is
+        // when the warp onto the stand to open it from failed, or was answered too late: never back away from there.
+        boolean again = mc.player.blockPosition().equals(recoverFrom);
+        if ((again || PocketBreakOut.moveTo() != null) && breakOut(mc) || again) {
             return;
         }
         // Back one warp to where Auto Clear's last trip left from (it got in that way), else to where the last trip ended.
@@ -4612,18 +4633,34 @@ public final class AutoSecretFeature {
         } else if (back != null) {
             recoverFrom = at;
             LOGGER.info("[AutoSecret] no warp chain out of {} - going back to {} first", at, back);
-            AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");
-            ClearExecutor.setExternalOwner(true);
-            // The stands are feet blocks; the warp goes onto the block under them.
-            BlockPos on = back.below();
-            if (!ClearExecutor.etherDirectFast(on, null)) {
+            recoverTo(back, false);
+        } else if (breakOut(mc)) {
+            recoverFrom = at;
+        }
+    }
+
+    /** The recovery warp onto the block under {@code feet} (the stands are feet blocks); {@code exact}: no near landing. */
+    private static void recoverTo(BlockPos feet, boolean exact) {
+        AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");
+        ClearExecutor.setExternalOwner(true);
+        BlockPos on = feet.below();
+        if (!ClearExecutor.etherDirectFast(on, null)) {
+            if (exact) {
+                ClearExecutor.etherPathExact(on, null);
+            } else {
                 ClearExecutor.etherPath(on, null);
             }
-            beginTravel(Trip.RECOVER);
-        } else if (PocketBreakOut.begin(mc)) {
-            recoverFrom = at;
-            beginTravel(Trip.RECOVER);
         }
+        beginTravel(Trip.RECOVER);
+    }
+
+    /** Opens the closed pocket he stands in: the search, the warp onto the stand it opens from, the dig. */
+    private static boolean breakOut(Minecraft mc) {
+        if (!PocketBreakOut.begin(mc)) {
+            return false;
+        }
+        beginTravel(Trip.RECOVER);
+        return true;
     }
 
     /** The block he stood on when a trip found no way out ({@link #wayMayHaveOpened}), and what was counted from it. */
@@ -4656,15 +4693,29 @@ public final class AutoSecretFeature {
         noWayRetries++;
         noWayHits = hits;
         noWayLeaveWait = false;
-        noWayTargets.forEach(tripFailures::remove);
-        noWayTargets.clear();
-        noPathFrom = null;
-        noPathTargets.clear();
+        forgetNoWay();
         recoverFrom = null;
         LOGGER.info("[AutoSecret] no way out of {} a moment ago, and {} - planning again now ({} tick(s) into the settle,"
                 + " early retry {}/{})", noWayAt.toShortString(), changed ? "a block near him changed"
                 : "the last-node wait is over", phaseTicks, noWayRetries, MAX_NO_WAY_RETRIES);
         return true;
+    }
+
+    /** Targets no warp chain led to since he last got anywhere, and those of them left out for it ({@link PocketBreakOut}). */
+    private static final Set<String> shutIn = new HashSet<>();
+    private static final Set<String> shutInLeft = new HashSet<>();
+
+    private static void shutInOver() {
+        shutIn.clear();
+        shutInLeft.clear();
+    }
+
+    /** The world around him changed: what found no way out of it before says nothing any more. */
+    private static void forgetNoWay() {
+        noWayTargets.forEach(tripFailures::remove);
+        noWayTargets.clear();
+        noPathFrom = null;
+        noPathTargets.clear();
     }
 
     /**
@@ -4733,6 +4784,10 @@ public final class AutoSecretFeature {
             }
             noPathTargets.add(target);
         }
+        boolean noChain = counted && target != null && NO_PATH.equals(why) && !goalSealed(why);
+        if (noChain) {
+            shutIn.add(target);
+        }
         int n = counted ? tripFailures.merge(String.valueOf(target), 1, Integer::sum) : 0;
         // A wither door's own stand refused as sealed: once more from a stand beside it (goToDoor) before it is left out.
         boolean giveUp = n > MAX_TRIP_FAILURES || goalSealed(why) && !(trip == Trip.DOOR && !doorBlood
@@ -4753,8 +4808,11 @@ public final class AutoSecretFeature {
         if (giveUp && trip == Trip.ICE_FILL) {
             iceFillTried = true;   // Ice Fill is a puzzle: left to the rest of the run, not to the secret list
         } else if (giveUp && target != null) {
-            secreted.add(target);
-            instaTried.add(target);
+            boolean left = secreted.add(target);
+            left |= instaTried.add(target);
+            if (noChain && left) {
+                shutInLeft.add(target);
+            }
         } else if (trip == Trip.ICE_FILL) {
             iceFillTried = false;
         } else if (trip == Trip.PUZZLE && target != null) {

@@ -822,6 +822,21 @@ public final class TeleportUtils {
         return false;
     }
 
+    /** The etherwarp view of {@code level}, for one caller's burst of {@link #landingWithout}. */
+    public static EtherSearch.Grid grid(Level level) {
+        return new LevelEtherGrid(level);
+    }
+
+    /** The block an etherwarp from {@code eye} along {@code look} lands on with {@code gone} broken, or null. */
+    public static BlockPos landingWithout(EtherSearch.Grid grid, java.util.List<BlockPos> gone, Vec3 eye, Vec3 look,
+                                          double range) {
+        java.util.Set<Long> air = new java.util.HashSet<>();
+        gone.forEach(b -> air.add(EtherSearch.pack(b.getX(), b.getY(), b.getZ())));
+        EtherSearch search = new EtherSearch(AirOverride.wrap(grid, air));
+        return search.cast(eye.x, eye.y, eye.z, eye.x + look.x * range, eye.y + look.y * range, eye.z + look.z * range)
+                == EtherSearch.LANDS ? new BlockPos(search.hitX, search.hitY, search.hitZ) : null;
+    }
+
     private static boolean leavesTo(Level level, BlockPos land, double x, double y, double z, float yaw, float pitch,
                                     double range) {
         Vec3 l = getLook(yaw, pitch);
