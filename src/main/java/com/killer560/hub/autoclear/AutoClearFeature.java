@@ -3633,6 +3633,9 @@ public final class AutoClearFeature {
     private static boolean midasSaidNone = false;
     private static boolean midasOpened = false;
     private static int midasBooms = 0;
+    /** Etherwarp trips and ticks spent on the tomb or altar in hand: both capped, so no step can repeat with no progress. */
+    private static int tombTrips = 0, tombTicks = 0;
+    private static final int TOMB_MAX_TRIPS = 3, TOMB_MAX_TICKS = 600;
     /** Ticks since the last Superboom on the altar while its answer is awaited, else -1. */
     private static int midasWait = -1;
     private static long midasLag = 0L;
@@ -3657,6 +3660,8 @@ public final class AutoClearFeature {
             midasSaidNone = false;
             midasOpened = false;
             midasBooms = 0;
+            tombTrips = 0;
+            tombTicks = 0;
             midasWait = -1;
         }
         if (midasOpened) {
@@ -3759,12 +3764,16 @@ public final class AutoClearFeature {
                 }
                 for (int dy = -4; dy <= 1; dy++) {
                     BlockPos pos = new BlockPos(x, y + dy, z);
-                    if (!TeleportUtils.landable(pos)) {
-                        continue;
+                    if (!TeleportUtils.landable(pos) || pos.equals(player.blockPosition().below())) {
+                        continue;   // never the block he stands on: his real eye found no face from here
                     }
                     Vec3 eye = new Vec3(x + 0.5, pos.getY() + 1.0 + com.killer560.hub.autopuzzles.AutoPuzzleUtil.EYE_STANDING,
                             z + 0.5);
-                    if (altarHit(client, player, eye, reach) == null) {
+                    // from the sneaking eye too: the trip ends with the sneak still down, and a stand only the standing eye sees
+                    // from is where he would stand with no face (the trip then repeated, "Already there")
+                    if (altarHit(client, player, eye, reach) == null
+                            || altarHit(client, player, eye.add(0, com.killer560.hub.autopuzzles.AutoPuzzleUtil.EYE_SNEAKING
+                                    - com.killer560.hub.autopuzzles.AutoPuzzleUtil.EYE_STANDING, 0), reach) == null) {
                         continue;
                     }
                     double d = player.distanceToSqr(x + 0.5, pos.getY() + 1.0, z + 0.5);
@@ -3787,6 +3796,10 @@ public final class AutoClearFeature {
      */
     private static boolean tombBoom(Minecraft client, LocalPlayer player, String what, String on, String tag,
                                     Consumer<String> fail) {
+        if (++tombTicks > TOMB_MAX_TICKS) {
+            fail.accept(what + " took over " + TOMB_MAX_TICKS + " ticks");
+            return true;
+        }
         if (midasWait >= 0) {
             if (midasWait++ == 0) {
                 midasLag = com.killer560.hub.util.ServerLag.mark();
@@ -3818,6 +3831,10 @@ public final class AutoClearFeature {
             BlockPos spot = altarStandSpot(client, player, reach - 0.5);
             if (spot == null) {
                 fail.accept("no block to Superboom " + what + " from");
+                return true;
+            }
+            if (++tombTrips > TOMB_MAX_TRIPS) {
+                fail.accept("no etherwarp spot reached " + what + " in " + TOMB_MAX_TRIPS + " trips");
                 return true;
             }
             action = "etherwarp to " + what;
@@ -3920,6 +3937,8 @@ public final class AutoClearFeature {
         princeHunt = false;
         princeSeen = false;
         midasBooms = 0;
+        tombTrips = 0;
+        tombTicks = 0;
         midasWait = -1;
         if (!princeNeeded()) {
             return;

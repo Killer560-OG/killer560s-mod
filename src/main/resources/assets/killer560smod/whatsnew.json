@@ -7,7 +7,8 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Cheat autos (Auto Routes, AP3, auras, auto puzzles): when one hands your view back, your character now always faces where you moved your mouse during it, instead of sometimes staying on the last thing it aimed at."
+     "Cheat autos (Auto Routes, AP3, auras, auto puzzles): when one hands your view back, your character now always faces where you moved your mouse during it, instead of sometimes staying on the last thing it aimed at.",
+     "Auto Clear: a prince tomb or King Midas altar it cannot reach is left after three etherwarp trips instead of trying again and again, and a stand spot must be seen from the sneaking eye too."
     ]
    }
   ]
