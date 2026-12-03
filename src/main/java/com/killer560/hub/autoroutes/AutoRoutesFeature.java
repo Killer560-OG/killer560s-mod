@@ -6,6 +6,7 @@ import com.killer560.hub.livemap.InteractiveMapFeature;
 import com.killer560.hub.livemap.InteractiveMapScreen;
 import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
+import com.killer560.hub.livemap.autoclear.EtherwarpPathfinder;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ModChat;
@@ -714,7 +715,9 @@ public final class AutoRoutesFeature {
         public BlockPos goal() {
             Vec3 real = RouteCoords.toReal(frame, start.relativePos());
             BlockPos below = BlockPos.containing(real.x, real.y - 0.5, real.z);
-            return TeleportUtils.etherwarpable(below) ? below : TeleportUtils.nearestEtherwarpable(below);
+            BlockPos goal = TeleportUtils.etherwarpable(below) ? below : TeleportUtils.nearestEtherwarpable(below);
+            markIfOpensItself(route, start, goal);
+            return goal;
         }
 
         /** Where a run of the route leaves him ({@link RouteExecutor#predictedEnd}). */
@@ -823,6 +826,7 @@ public final class AutoRoutesFeature {
         // with a block or item action (a breaker, a boom, a use) keeps the interact delay a route keeps after a landing:
         // a breaker fired on the landing tick broke nothing on the dedicated server (LESSONS-AUTOMATION, chain timing).
         RouteNode first = route.stackOf(start).get(0);
+        markIfOpensItself(route, start, goal);
         // A turn, a walk, a jump or an unsneak sends nothing the server has to have the landing for first either.
         boolean warpFirst = switch (first.type) {
             case ETHERWARP, PATH, ROTATE, WALK, JUMP, UNSNEAK -> true;
@@ -863,6 +867,16 @@ public final class AutoRoutesFeature {
     }
 
     /** The block a warp onto {@code node} aims at: the one under it, or the nearest etherwarpable one; null if none. */
+    /** A start stack that opens with a dig, boom or use leaves a pocket by itself: its goal is not refused for having no way out. */
+    private static void markIfOpensItself(Route route, RouteNode start, BlockPos goal) {
+        if (goal != null && switch (route.stackOf(start).get(0).type) {
+            case DUNGEON_BREAKER, BOOM, USE_ITEM -> true;
+            default -> false;
+        }) {
+            EtherwarpPathfinder.markOpensItself(goal);
+        }
+    }
+
     private static BlockPos nodeGoal(RouteCoords.Frame frame, RouteNode node) {
         Vec3 real = RouteCoords.toReal(frame, node.relativePos());
         BlockPos below = BlockPos.containing(real.x, real.y - 0.5, real.z);

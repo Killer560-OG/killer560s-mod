@@ -483,6 +483,18 @@ public final class EtherwarpPathfinder {
 
     /** {@link #lastRefusal} for a goal nothing warps back out of: the goal is the trouble, not where he stands. */
     public static final String NO_WAY_OUT = "no etherwarp leads back out of that block";
+    /** {@link #lastRefusal} for a plan that could only end near the goal, on a block nothing warps out of. */
+    public static final String NEAR_SEALED = "the nearest landing has no way out";
+
+    /** Goals whose own route digs, booms or uses its way out of a pocket (a route's start node): not refused for having no way out. */
+    private static final java.util.Set<BlockPos> OPENS_ITSELF = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    public static void markOpensItself(BlockPos goal) {
+        if (OPENS_ITSELF.size() > 64) {
+            OPENS_ITSELF.clear();
+        }
+        OPENS_ITSELF.add(goal.immutable());
+    }
 
     private static List<Node> planFloorAny(Vec3 from, BlockPos to, int tileIdx, PathConfig cfg, double dist,
                                            DungeonLayout layout, boolean exactWanted, long exactNanos, boolean onBlock,
@@ -507,7 +519,7 @@ public final class EtherwarpPathfinder {
             lastRefusal = "nothing to stand on at that block";
             return null;
         }
-        if (tileIdx < 0 && !TeleportUtils.hasWayOut(to)) {
+        if (tileIdx < 0 && !OPENS_ITSELF.contains(to) && !TeleportUtils.hasWayOut(to)) {
             // A trip there would be the last one (strand-cages-1126: a route's start node inside Cages' iron-bar cage).
             LOGGER.info("[Path] {} has no way out - no etherwarp from it lands anywhere else. Not going.", to);
             lastRefusal = NO_WAY_OUT;
@@ -622,6 +634,16 @@ public final class EtherwarpPathfinder {
                     legacy == null ? "nothing, keeping the graph's plan" : legacy.size() + " warp(s)");
             if (legacy != null) {
                 return legacy;
+            }
+            // Near is not there (banners-pocket-1202: "already there" from a closed pocket three blocks off his start node
+            // ended the trip short, and every trip after it failed from that pocket): a near end nothing leaves is no plan.
+            EtherSearch.Hop last = path.isEmpty() ? null : path.get(path.size() - 1);
+            BlockPos nearBlock = last == null ? BlockPos.containing(from.x, from.y - 0.5, from.z)
+                    : new BlockPos(last.bx, last.by, last.bz);
+            if (!onIt && !nearBlock.equals(to) && !TeleportUtils.hasWayOut(nearBlock)) {
+                LOGGER.info("[Path] the nearest end {} of the plan to {} has no way out - not taking it", nearBlock, to);
+                lastRefusal = NEAR_SEALED;
+                return null;
             }
         }
         if (path != null && path.isEmpty()) {

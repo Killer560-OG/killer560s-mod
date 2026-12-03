@@ -4589,6 +4589,9 @@ public final class AutoSecretFeature {
     /** The block he stood on when trips failed for want of a warp chain, and the targets that failed from it. */
     private static BlockPos noPathFrom;
     private static final Set<String> noPathTargets = new HashSet<>();
+    /** Targets kept for later (not left out) after failing from {@link #noPathFrom}; a stand that exhausts it leaves them out. */
+    private static int noPathDefers;
+    private static final int MAX_NO_PATH_DEFERS = 8;
 
     /** A trip to {@code key} already found no warp chain from the block he still stands on (see {@link #tripFailed}). */
     static boolean noPathFromHere(String key) {
@@ -4796,7 +4799,9 @@ public final class AutoSecretFeature {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (counted && pilot && target != null && mc.player != null && NO_PATH.equals(why) && !goalSealed(why)) {
+        boolean noPath = counted && pilot && target != null && mc.player != null && NO_PATH.equals(why) && !goalSealed(why);
+        boolean repeat = false;
+        if (noPath) {
             // The planner found no warp chain out of the spot he stands on: from here every retry of it fails the same way
             // (his 11-22 F7, 20:09:25-33: Hall three times in 2 s, then New Trap, Three Weirdos - all from one block in
             // Dome). The Autopilot plans around it until he stands somewhere else (Autopilot.candidates).
@@ -4804,17 +4809,33 @@ public final class AutoSecretFeature {
             if (!at.equals(noPathFrom)) {
                 noPathFrom = at;
                 noPathTargets.clear();
+                noPathDefers = 0;
             }
-            noPathTargets.add(target);
+            repeat = !noPathTargets.add(target);
         }
+        // Standing in a pocket nothing warps out of (banners-pocket-1202) is not the target's fault: the recovery below digs
+        // or walks him out first, and only a pocket it can no longer open counts against the room.
+        boolean pocket = counted && NO_PATH.equals(why) && !goalSealed(why) && mc.player != null && mc.player.onGround()
+                && !standEscapable(mc) && PocketBreakOut.canTry(mc.player);
         boolean noChain = counted && target != null && NO_PATH.equals(why) && !goalSealed(why);
         if (noChain) {
             shutIn.add(target);
         }
-        int n = counted ? tripFailures.merge(String.valueOf(target), 1, Integer::sum) : 0;
+        // The first no-path failure of a target from a stand is its one search (banners-pocket-1202: two to four identical
+        // searches per target from one pocket); the Autopilot plans around it while he stands there, a repeat counts.
+        int n = counted && !pocket && !(noPath && !repeat) ? tripFailures.merge(String.valueOf(target), 1, Integer::sum) : 0;
         // A wither door's own stand refused as sealed: once more from a stand beside it (goToDoor) before it is left out.
         boolean giveUp = n > MAX_TRIP_FAILURES || goalSealed(why) && !(trip == Trip.DOOR && !doorBlood
                 && doorSealed.add(doorCell));
+        if (giveUp && noPath && noPathDefers < MAX_NO_PATH_DEFERS) {
+            // No chain out of THIS block says nothing about the room (banners-pocket-1202: eleven rooms were left out for
+            // good from one pocket): it is tried again from wherever he stands next. A stand nothing works from falls
+            // back to leaving them out after a few.
+            noPathDefers++;
+            tripFailures.remove(String.valueOf(target));
+            giveUp = false;
+            LOGGER.info("[AutoSecret] trip to {} failed ({}) - kept for later, from another spot", target, why);
+        } else
         LOGGER.info("[AutoSecret] trip to {} failed ({}){}", target, why, giveUp ? " - leaving it out" : counted
                 ? " - trying again" : " - not counted: a secret here is still being taken, or a gate is opening, and may open the way");
         if (giveUp) { // a retry is logged above, not said (killer560, 2026-10-16: start/stop lines only)

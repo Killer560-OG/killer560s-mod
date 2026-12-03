@@ -130,6 +130,11 @@ final class PocketBreakOut {
         return level.getBlockState(b).getCollisionShape(level, b).isEmpty();
     }
 
+    /** Whether another pocket exit may still be tried this run, with a tool for it. */
+    static boolean canTry(LocalPlayer p) {
+        return !active && runs < MAX_RUNS && (breakerSlot(p) >= 0 || RouteExecutor.superboomSlot(p) >= 0);
+    }
+
     /** Starts the break-out (its search first) when he stands in a sealed pocket with a tool for it. False otherwise. */
     static boolean begin(Minecraft mc) {
         LocalPlayer p = mc.player;
