@@ -177,6 +177,8 @@ public final class MobEspFeature {
             standToMob.clear();
             KNOWN_STARRED.clear();
             MINI_HOME.clear();
+            STAIRS_UPPER.clear();
+            UPPER_SPOTS.clear();
             PREDICTED_FELS.clear();
             STARRED_ROOMS.clear();
             MIMIC_CHESTS_SPENT.clear();
@@ -622,13 +624,13 @@ public final class MobEspFeature {
 
     private static boolean isMiniboss(Minecraft client, Player p) {
         return p != client.player && p.getUUID().version() == 2 && MINIBOSS_NAMES.contains(p.getName().getString())
-                && !ignoresMinibossIn(homeRoom(p));
+                && !ignoredMini(p);
     }
 
     /** A miniboss (by name, any of the five) of an ignored room, however it was found: through its star stand or on its own. */
     private static boolean ignoredMiniboss(Minecraft client, Entity e) {
         return e instanceof Player p && p != client.player && p.getUUID().version() == 2
-                && MINIBOSS_NAMES.contains(p.getName().getString()) && ignoresMinibossIn(homeRoom(p));
+                && MINIBOSS_NAMES.contains(p.getName().getString()) && ignoredMini(p);
     }
 
     /** Miniboss entity id -> the room it was first seen in (its own: it spawns there). Cleared with the level. */
@@ -641,6 +643,53 @@ public final class MobEspFeature {
             MINI_HOME.put(p.getId(), home);
         }
         return home;
+    }
+
+    /** Whether this miniboss is left alone: its first-seen room is on the list, or it is Stairs' upper one ({@link #stairsUpper}). */
+    private static boolean ignoredMini(Player p) {
+        String room = homeRoom(p);
+        return "Stairs".equals(room) ? stairsUpper(p) : ignoresMinibossIn(room);
+    }
+
+    /** Stairs has two minibosses; only the lower one (floor height, y about 69) must die to clear it, the upper one (y about 83)
+     *  never (killer560 12-02). 18 sightings in his logs (11-15..12-02) stand at 69-71 or 83, none between. */
+    private static final double STAIRS_UPPER_MIN_Y = 80.0, STAIRS_UPPER_MAX_Y = 86.0;
+    /** A mini seen again under a new entity id this close (blocks) to a known upper one's spot is that one. */
+    private static final double SAME_SPOT = 3.0, SAME_ROOM = 48.0;
+    /** Stairs miniboss entity id -> true when it is the upper one: decided once at first sight and kept, so one that walks or is
+     *  teleported keeps its answer. Cleared with the level. */
+    private static final Map<Integer, Boolean> STAIRS_UPPER = new java.util.HashMap<>();
+    /** x, z of the upper ones found so far, for a mini back in view under a new id (at most a few: one per Stairs room). */
+    private static final List<double[]> UPPER_SPOTS = new java.util.ArrayList<>();
+
+    /**
+     * Whether a Stairs miniboss is the upper one, by where it first stood (never by name: any of the five can be either). Not
+     * ignored unless clearly upper: a height outside the upper band (the gap between the two included) decides lower for good; at upper height it is the upper one only
+     * where none is known yet or at a known upper spot, so a lower one that walked up and came back under a new id elsewhere
+     * in the room stays a target.
+     */
+    private static boolean stairsUpper(Player p) {
+        Boolean known = STAIRS_UPPER.get(p.getId());
+        if (known != null) {
+            return known;
+        }
+        double y = p.getY() - com.killer560.hub.roomsim.SimAltitude.offset();   // the capture's own height: the sim floor sits higher, Hypixel at 0
+        boolean upper = y >= STAIRS_UPPER_MIN_Y && y <= STAIRS_UPPER_MAX_Y;
+        if (upper) {
+            boolean near = false;
+            boolean anyHere = false;
+            for (double[] s : UPPER_SPOTS) {
+                double d = Math.hypot(s[0] - p.getX(), s[1] - p.getZ());
+                near |= d <= SAME_SPOT;
+                anyHere |= d <= SAME_ROOM;
+            }
+            upper = near || !anyHere;
+            if (upper && !near) {
+                UPPER_SPOTS.add(new double[]{p.getX(), p.getZ()});
+            }
+        }
+        STAIRS_UPPER.put(p.getId(), upper);
+        return upper;
     }
 
     /** Rooms whose miniboss is never a starred mob: not shown, never a clear target (killer560 2026-11-29: "layers has one
