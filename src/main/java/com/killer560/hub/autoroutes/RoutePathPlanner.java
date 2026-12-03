@@ -449,6 +449,7 @@ public final class RoutePathPlanner {
             return out;
         }
         int at = route.indexOf(src);
+        RouteNode dest = route.pathDestination(src);
         List<RouteNode> nodes = route.nodes();
         for (int i = 0; i < nodes.size(); i++) {
             RouteNode n = nodes.get(i);
@@ -456,9 +457,7 @@ public final class RoutePathPlanner {
                 continue;
             }
             boolean before = i < at;
-            boolean stacked = Math.floor(n.x) == Math.floor(src.x) && Math.floor(n.z) == Math.floor(src.z)
-                    && Math.abs(n.y - src.y) < 1.0;
-            if (!before && !stacked) {
+            if ((!before && !sameTile(n, src)) || onArrivalTile(n, dest)) {
                 continue;
             }
             for (BlockPos rel : n.breakerBlocks) {
@@ -466,6 +465,16 @@ public final class RoutePathPlanner {
             }
         }
         return out;
+    }
+
+    private static boolean sameTile(RouteNode n, RouteNode o) {
+        return Math.floor(n.x) == Math.floor(o.x) && Math.floor(n.z) == Math.floor(o.z) && Math.abs(n.y - o.y) < 1.0;
+    }
+
+    /** A breaker stacked on the pair's destination tile fires after the path arrives (evestalls-1202: Golden Oasis's
+     *  last path ends on the block its own breaker node breaks, which planned as "not etherwarpable"). */
+    private static boolean onArrivalTile(RouteNode n, RouteNode dest) {
+        return dest != null && sameTile(n, dest);
     }
 
     /** {@link #breakerBlocksBefore}, packed for the planner ({@code EtherSearch.pack}). */
@@ -484,12 +493,11 @@ public final class RoutePathPlanner {
             return h;
         }
         int at = route.indexOf(src);
+        RouteNode dest = route.pathDestination(src);
         List<RouteNode> nodes = route.nodes();
         for (int i = 0; i < nodes.size(); i++) {
             RouteNode n = nodes.get(i);
-            boolean stacked = Math.floor(n.x) == Math.floor(src.x) && Math.floor(n.z) == Math.floor(src.z)
-                    && Math.abs(n.y - src.y) < 1.0;
-            if (n.type == RouteNode.Type.DUNGEON_BREAKER && (i < at || stacked)) {
+            if (n.type == RouteNode.Type.DUNGEON_BREAKER && (i < at || sameTile(n, src)) && !onArrivalTile(n, dest)) {
                 for (BlockPos b : n.breakerBlocks) {
                     h = h * 31 + b.hashCode();
                 }
