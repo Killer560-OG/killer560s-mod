@@ -4672,7 +4672,14 @@ public final class RouteExecutor {
                     standingReaims++;
                 }
             }
-            if (turnFirst(player, warpYaw, warpPitch, "[AutoRoutes] Etherwarp")) {
+            // No Blink (mwnoblink-1201b): his Secret Aura leaves a block click unpaired before 194 of 426 warps (his 12-01
+            // log), and waiting on the server to hear the look kept every Auto Routes No Blink burst at 0 warps. A No Blink
+            // use carries its own look (Hypixel honors it), so it waits only when that look meets a block within reach of
+            // where the server has him.
+            boolean noBlinkUse = com.killer560.hub.blink.BlinkCharge.inNoBlink() && !AutoRoutesConfig.getInstance().isLegitMode();
+            if ((!noBlinkUse || com.killer560.hub.util.RightClick.mayPairFrom(player, zpFeet != null ? zpFeet
+                    : com.killer560.hub.util.RightClick.heardFeet(player),
+                    warpYaw, warpPitch)) && turnFirst(player, warpYaw, warpPitch, "[AutoRoutes] Etherwarp")) {
                 warpTurnFirstTicks++;
                 logHold("turnfirst:" + traceIndex(node), "Etherwarp ({}): waiting for the server to hear the look first "
                         + "(a block click is unpaired), {} tick(s) so far", what, warpTurnFirstTicks);
@@ -8188,13 +8195,21 @@ public final class RouteExecutor {
     }
 
     /**
-     * Charged Chain: a warp of a chain is in flight and the next node is a bare etherwarp, so one more executor tick fires
-     * the next warp from the predicted landing (Zero Ping Chain). AutoRoutesFeature then spends a banked Blink tick on it.
+     * Charged Chain: a warp of a chain is in flight and the next warp is a PATH node's next hop (mwnoblink-remove-1201: PATH
+     * hops never went in one tick, 501 of them in his 12-01 log, none burst) or a bare etherwarp node, so one more executor
+     * tick fires it from the predicted landing (Zero Ping Chain). AutoRoutesFeature then spends a banked Blink tick (Blink)
+     * or just runs the tick (No Blink) on it.
      */
     public static boolean chargedChainReady() {
-        return running && route != null && step == Step.CONFIRM && activeNode != null && hopIndex < 0
-                && activeNode.type == RouteNode.Type.ETHERWARP && route.path().isEmpty() && stackQueue.isEmpty()
-                && bareEtherwarpNext(activeNode) != null && AutoRoutesConfig.getInstance().isChargedChain();
+        if (!running || route == null || step != Step.CONFIRM || activeNode == null || !route.path().isEmpty()
+                || !AutoRoutesConfig.getInstance().isChargedChain()) {
+            return false;
+        }
+        if (activeNode.type == RouteNode.Type.PATH) {
+            return hopIndex >= 0 && hopIndex + 1 < hops(activeNode).size();
+        }
+        return hopIndex < 0 && activeNode.type == RouteNode.Type.ETHERWARP && stackQueue.isEmpty()
+                && bareEtherwarpNext(activeNode) != null;
     }
 
     /** The next node in order after {@code node} when it is a bare etherwarp (no await, nothing stacked), else null. */

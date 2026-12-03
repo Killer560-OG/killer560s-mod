@@ -106,13 +106,10 @@ public class ZeroPingEtherwarpTab extends BaseTab {
                         btn.setMessage(warpsPerTickText(cfg));
                     }).bounds(contentX, y, contentWidth, ROW).build());
             y += ROW + 4;
-            // Multi Warp Mode (mwtick-1111, killer560 2026-11-11: "make an option for the burst or to multiwarp"): Burst or
-            // Tick Split, for every source under Multi Warps For; No Blink (multiwarp-1130): chains without a bank.
+            // Multi Warp Mode (mwtick-1111, killer560 2026-11-11: "make an option for the burst or to multiwarp"): Blink
+            // (a banked Blink Charge tick per warp, never flags) or No Blink (flags), for every source under Multi Warps For.
             w.add(SettingsButtonWidget.cycling(multiWarpModeText(cfg), (btn, dir) -> {
-                        // Burst -> Tick Split -> No Blink (flags Grim), right click back (multiwarp-1130).
-                        int m = SettingsButtonWidget.step(cfg.isNoBlink() ? 2 : cfg.isTickSplit() ? 1 : 0, dir, 3);
-                        cfg.setTickSplit(m == 1);
-                        cfg.setNoBlink(m == 2);
+                        cfg.setNoBlink(SettingsButtonWidget.step(cfg.isNoBlink() ? 1 : 0, dir, 2) == 1);
                         cfg.save();
                         btn.setMessage(multiWarpModeText(cfg));
                     }).bounds(contentX, y, contentWidth, ROW).build());
@@ -140,8 +137,7 @@ public class ZeroPingEtherwarpTab extends BaseTab {
     }
 
     private static Component multiWarpModeText(ZeroPingEtherwarpConfig cfg) {
-        return Component.literal("Multi Warp Mode: " + (cfg.isNoBlink() ? "No Blink (flags Grim)"
-                : cfg.isTickSplit() ? "Tick Split" : "Burst"));
+        return Component.literal("Multi Warp Mode: " + (cfg.isNoBlink() ? "No Blink (flags)" : "Blink"));
     }
 
     private static Component warpsPerTickText(ZeroPingEtherwarpConfig cfg) {

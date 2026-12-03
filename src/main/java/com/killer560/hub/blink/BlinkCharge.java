@@ -2120,7 +2120,9 @@ public final class BlinkCharge {
      * @return false when there is no covered bank (nothing was run)
      */
     public static boolean splitTick(Runnable first) {
-        boolean ran = active && shotCovered() && spendTick(first) || noBlinkTick(first);
+        boolean banked = active && shotCovered() && spendTick(first);
+        boolean ran = banked || noBlinkTick(first);
+        noBlinkRan = ran && !banked;
         if (ran) {
             com.killer560.hub.zpew.ZeroPingEtherwarp.splitRan();
         }
@@ -2159,6 +2161,13 @@ public final class BlinkCharge {
     private static long noBlinkTicks;
 
     private static boolean inNoBlink;
+
+    private static boolean noBlinkRan;
+
+    /** Whether the last {@link #splitTick} ran as a No Blink tick (no tick on the wire), not a banked one. */
+    public static boolean noBlinkRan() {
+        return noBlinkRan;
+    }
 
     /** Whether a No Blink use is running now: it swaps nothing (the slot is held), so no PacketOrderE hold applies. */
     public static boolean inNoBlink() {

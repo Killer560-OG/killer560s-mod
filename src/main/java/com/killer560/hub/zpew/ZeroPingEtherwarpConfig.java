@@ -39,12 +39,10 @@ public final class ZeroPingEtherwarpConfig {
     private boolean aimedWarps = false;
     /** Multi Warps (killer560 2026-11-01 "Make a toggle for the multi warps"): the switch over everything below it. */
     private boolean multiWarps = false;
-    /** Multi Warp Mode (mwtick-1111): false = Burst (the warps in one tick), true = Tick Split (each warp in a banked tick of its
-     *  own while Blink Charge has a bank, then Burst; never a tick past the bank). Burst by default. */
-    private boolean tickSplit = false;
-    /** Multi Warp Mode No Blink (multiwarp-1130, killer560 2026-11-30): chains send one use per warp at its own look,
-     *  no bank and nothing between them (one GrimAC BadPacketsJ per extra warp), and Auto Charge never runs. Wins over
-     *  tickSplit. Off by default. */
+    /** Multi Warp Mode (killer560 2026-12-01: "one that works with blink and one that works without blink ... blink and no
+     *  blink (flags)"): false = Blink (each warp in a banked Blink Charge tick of its own, never a tick past the bank: no
+     *  flags), true = No Blink (multiwarp-1130: chains send one use per warp at its own look, no bank and nothing between
+     *  them, one GrimAC BadPacketsJ per extra warp, and Auto Charge never runs). A saved Burst or Tick Split is Blink. */
     private boolean noBlink = false;
     /** Auto Charge (mwautocharge-1126, killer560 2026-11-26 "tick split for multiwarp isnt working either"): Blink Charge
      *  charges by itself in a dungeon while Multi Warps has a use for its bank, no Charge key needed. Off by default
@@ -87,7 +85,6 @@ public final class ZeroPingEtherwarpConfig {
             cfg.setWarpsPerTick(ConfigJson.getInt(obj, "warpsPerTick", cfg.warpsPerTick));
             cfg.aimedWarps = ConfigJson.getBool(obj, "aimedWarps", cfg.aimedWarps);
             cfg.multiWarps = ConfigJson.getBool(obj, "multiWarps", cfg.warpsPerTick > 1 || cfg.aimedWarps);
-            cfg.tickSplit = ConfigJson.getBool(obj, "multiWarpTickSplit", false);
             cfg.noBlink = ConfigJson.getBool(obj, "multiWarpNoBlink", false);
             cfg.autoCharge = ConfigJson.getBool(obj, "multiWarpAutoCharge", false);
             cfg.dungeonsOnly = ConfigJson.getBool(obj, "dungeonsOnly", cfg.dungeonsOnly);
@@ -161,7 +158,6 @@ public final class ZeroPingEtherwarpConfig {
         obj.addProperty("warpsPerTick", warpsPerTick);
         obj.addProperty("aimedWarps", aimedWarps);
         obj.addProperty("multiWarps", multiWarps);
-        obj.addProperty("multiWarpTickSplit", tickSplit);
         obj.addProperty("multiWarpNoBlink", noBlink);
         obj.addProperty("multiWarpAutoCharge", autoCharge);
         obj.addProperty("dungeonsOnly", dungeonsOnly);
@@ -207,11 +203,6 @@ public final class ZeroPingEtherwarpConfig {
 
     public void setMultiWarps(boolean multiWarps) { this.multiWarps = multiWarps; }
 
-    /** The saved Multi Warp Mode (true = Tick Split), whatever the build. */
-    public boolean isTickSplit() { return tickSplit; }
-
-    public void setTickSplit(boolean tickSplit) { this.tickSplit = tickSplit; }
-
     public boolean isNoBlink() { return noBlink; }
 
     public void setNoBlink(boolean noBlink) { this.noBlink = noBlink; }
@@ -227,18 +218,18 @@ public final class ZeroPingEtherwarpConfig {
 
     /**
      * Whether Auto Charge wants Blink Charge on here: cheat build, Multi Warps and Auto Charge on, in a dungeon (the sim
-     * counts), and something that spends the bank switched on (Tick Split for his own warps, or a chain under Multi Warps For).
+     * counts), and something that spends the bank switched on (his own warps, or a chain under Multi Warps For).
      */
     public boolean wantsAutoCharge() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && multiWarps && autoCharge && !noBlink
-                && (tickSplit && multiWarpsFor.get(ZpewSource.Group.MANUAL) || multiWarpsFor.get(ZpewSource.Group.AUTO_ROUTES)
+                && (multiWarpsFor.get(ZpewSource.Group.MANUAL) || multiWarpsFor.get(ZpewSource.Group.AUTO_ROUTES)
                 || multiWarpsFor.get(ZpewSource.Group.INTERACTIVE_MAP))
                 && com.killer560.hub.secrets.DungeonState.isInDungeon() && !com.killer560.hub.livemap.LiveMapFeature.isInBoss();
     }
 
-    /** Multi Warp Mode as it applies: Tick Split only in a cheat build (a legit build folds it to Burst). */
-    public boolean effectiveTickSplit() {
-        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && tickSplit && !noBlink;
+    /** Multi Warp Mode Blink as it applies: cheat build only (a legit build sends the plain warps), never under No Blink. */
+    public boolean effectiveBlinkMode() {
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && !noBlink;
     }
 
     public boolean isDungeonsOnly() { return dungeonsOnly; }

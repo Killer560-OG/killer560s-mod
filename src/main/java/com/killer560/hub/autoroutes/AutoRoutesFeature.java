@@ -1326,8 +1326,11 @@ public final class AutoRoutesFeature {
             if (RouteExecutor.zeroPingChained() > before) {
                 fired++;
                 idle = 0;
-            } else if (++idle >= 3) {
-                break; // the chain is waiting on something else - keep the rest of the bank
+            } else if (++idle >= 3 || com.killer560.hub.blink.BlinkCharge.noBlinkRan()) {
+                // The chain is waiting on something else - keep the rest of the bank. A No Blink tick puts no tick on the
+                // wire, so a second executor tick that sends nothing only runs its clock ahead (his 12-01 log: 0-warp
+                // No Blink bursts of 3 executor ticks while a node waited on its await).
+                break;
             }
         }
         if (spent > 0) {

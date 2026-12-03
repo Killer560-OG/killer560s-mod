@@ -190,7 +190,11 @@ public final class RightClick {
         checkLevel(player);
         usesSent++;
         itemUsesSent++;
-        BlockHitResult ray = serverRay(player, sentYaw, sentPitch);
+        // A No Blink use carries its own look and Hypixel honors it (mwnoblink-1203): the ray is that look, not the last heard one,
+        // else a chained warp's turn met the wall beside the landing it was judged from and ended the burst at 7 of 10.
+        boolean ownLook = com.killer560.hub.blink.BlinkCharge.inNoBlink();
+        BlockHitResult ray = ownLook ? serverRay(player, McPackets.useItemYRot(p), McPackets.useItemXRot(p))
+                : serverRay(player, sentYaw, sentPitch);
         String rayText = ray == null ? "meets nothing in " + SERVER_TRACE + " (a right click in the air)"
                 : "meets " + blockName(player, ray.getBlockPos()) + " at " + ray.getBlockPos().toShortString()
                 + String.format(Locale.US, " %.2f away", ray.getLocation().distanceTo(sentEye(player, ray)));
@@ -644,6 +648,12 @@ public final class RightClick {
      *  the first block it meets from any eye height the server may use, or null. */
     private static BlockHitResult serverRay(LocalPlayer player, float yaw, float pitch) {
         return serverRay(player, sentFeet(player), yaw, pitch);
+    }
+
+    /** A block click is unpaired and a bare use from {@code feet} along {@code yaw}/{@code pitch} may meet a block (it may
+     *  be taken as that click's second half). */
+    public static boolean mayPairFrom(LocalPlayer player, Vec3 feet, float yaw, float pitch) {
+        return unpaired && player != null && serverRay(player, feet, yaw, pitch) != null;
     }
 
     /** Where the last movement packet (or teleport answer) put him for the server; his position when none is known. */

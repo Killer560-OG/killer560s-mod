@@ -431,14 +431,14 @@ public final class ZeroPingEtherwarp {
     /** A covered split tick ran: the next fallback is news again. */
     public static void splitRan() { fallbackSaid = false; }
 
-    /** Tick Split is chosen but {@code what} went without a covered Blink Charge bank: one chat line says why (never
-     *  Tick Split without the bank: GrimAC Timer). Nothing while Burst is chosen. */
+    /** Blink mode is chosen but {@code what} went without a covered Blink Charge bank: one chat line says why (never a
+     *  tick without the bank: GrimAC Timer). Nothing under No Blink. */
     public static void splitFellBack(String what) {
-        if (fallbackSaid || !ZeroPingEtherwarpConfig.getInstance().effectiveTickSplit()) return;
+        if (fallbackSaid || !ZeroPingEtherwarpConfig.getInstance().effectiveBlinkMode()) return;
         fallbackSaid = true;
         fallbackLines++;
-        com.killer560.hub.util.ModChat.send("ZPEW", com.killer560.hub.util.ModChat.text("Tick Split needs Blink Charge on with "
-                + "a covered bank, " + what + " went without it (one warp per tick, or Burst)."));
+        com.killer560.hub.util.ModChat.send("ZPEW", com.killer560.hub.util.ModChat.text("Multi Warp Mode Blink needs Blink Charge on "
+                + "with a covered bank, " + what + " went without it (one warp per tick, or at one look)."));
     }
 
     private static ZpewSource singleSource;
@@ -472,25 +472,9 @@ public final class ZeroPingEtherwarp {
         lastChainSingleWhy = why;
         chainSingleLines++;
         com.killer560.hub.util.ModChat.log("ZPEW", com.killer560.hub.util.ModChat.text("Multi Warps: " + source.label()
-                + " chain went one warp a tick: " + why
-                + (ZeroPingEtherwarpConfig.getInstance().effectiveTickSplit() ? "" : BURST_CHAIN)));
+                + " chain went one warp a tick: " + why));
     }
 
-    /**
-     * Why Burst does not multi-warp a chain (burst-noblink-1129, killer560 2026-11-29: "burst isnt working to multiwarp me if
-     * i have blink off"): each chain warp has its own look, and GrimAC 2.3.74 BadPacketsJ flags a second use_item whose look
-     * differs from the one before it with no movement packet between (javap); a movement packet per look without the bank
-     * is Timer (mwnoblink-1110, on the wire). So a chain spends Blink Charge's bank in both modes.
-     */
-    private static final String BURST_CHAIN = ". Burst mode does not change this: Burst sends only your own warps at one look"
-            + " without a bank, and a chain turns to a new look for every warp, which needs Blink Charge's bank in both modes"
-            + " (switch Auto Charge on)";
-
-    /** One warp's whole tick ({@code first} sends its use): {@code BlinkCharge.splitTick} in Tick Split, else a banked tick. */
-    public static boolean warpTick(Runnable first) {
-        return ZeroPingEtherwarpConfig.getInstance().effectiveTickSplit() ? com.killer560.hub.blink.BlinkCharge.splitTick(first)
-                : com.killer560.hub.blink.BlinkCharge.spendTick(first);
-    }
 
     /**
      * Warps Per Tick (cheat build; {@code mixin/ZpewUseItemMixin}, when his use's {@code useItem} returns): sends the extra
@@ -524,7 +508,7 @@ public final class ZeroPingEtherwarp {
             return;
         }
         if (held("Warps Per Tick: " + n + " extra warp(s)")) return;
-        boolean split = ZeroPingEtherwarpConfig.getInstance().effectiveTickSplit();
+        boolean split = ZeroPingEtherwarpConfig.getInstance().effectiveBlinkMode();
         int sent = 0;
         String stop = null;
         extraSending = true;
@@ -555,7 +539,7 @@ public final class ZeroPingEtherwarp {
                 final InteractionHand hand = owedHand;
                 final float yaw = owedYaw;
                 final float pitch = owedPitch;
-                if (split && !warpTick(() -> { })) {
+                if (split && !com.killer560.hub.blink.BlinkCharge.splitTick(() -> { })) {
                     split = false; // the bank ran out: the rest go as Burst, in this tick at his look
                     splitShort++;
                     splitFellBack("Warps Per Tick's extra warps");
@@ -580,7 +564,7 @@ public final class ZeroPingEtherwarp {
         }
         LOGGER.info(String.format(Locale.ROOT, "[ZPEW] Warps Per Tick: %d extra warp(s) sent in tick %d at yaw %.2f pitch %.2f "
                         + "(%d owed, %s)%s; %d etherwarp use(s) this tick", sent, clientTick, Mth.wrapDegrees(owedYaw), owedPitch, n,
-                split ? "Tick Split" : "Burst",
+                split ? "Blink" : "one look",
                 stop == null ? "" : " - stopped: " + stop, usesThisTick));
     }
 
@@ -749,7 +733,7 @@ public final class ZeroPingEtherwarp {
                             sequence -> new ServerboundUseItemPacket(hand, sequence, yaw, pitch));
                 };
                 if (i < n - 1) {
-                    if (!warpTick(use)) {
+                    if (!com.killer560.hub.blink.BlinkCharge.splitTick(use)) {
                         dropped += n - i;
                         splitFellBack("Aimed Warps");
                         break;
