@@ -4178,6 +4178,7 @@ public final class RouteExecutor {
      * look as its PREP and {@link #reaimIfMoved} will work it out from this landing.
      */
     public static void beforeTeleportAnswer(LocalPlayer player, Vec3 target) {
+        breakerLookInAnswer(player, target);
         RouteNode node = activeNode;
         if (!running || node == null || step != Step.CONFIRM || player == null || target == null || warpLanding == null
                 || AutoRoutesConfig.getInstance().isLegitMode() || !com.killer560.hub.util.RightClick.unpaired()
@@ -6657,6 +6658,19 @@ public final class RouteExecutor {
         return com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack);
     }
 
+    /** {@link #hisClickGoesThisTick} for a breaker dig. Burst: the body turned to the blocks goes back to his view first, or
+     *  his hit reports a look away from what he clicks (GrimAC Hitboxes, 62-argrim-1202-burstlooks-same-attack). */
+    private static boolean breakerYieldsToClick(Minecraft client, LocalPlayer player) {
+        if (!hisClickGoesThisTick(client)) {
+            return false;
+        }
+        AutoRoutesConfig cfg = AutoRoutesConfig.getInstance();
+        if (!cfg.isLegitMode() && cfg.breakBurst()) {
+            BODY.giveBack(player);
+        }
+        return true;
+    }
+
     /** A queued block whose dig is already on its way (the linger's, a tick or two ago): the node waits for it in CONFIRM
      *  (re-dug there if the server never took it) instead of finishing with it standing under a stacked etherwarp. */
     private static void awaitInFlight(RouteNode node, BlockPos pos) {
@@ -6824,7 +6838,7 @@ public final class RouteExecutor {
             if (stepTicks % delay != 0) {
                 return;
             }
-            if (hisClickGoesThisTick(client)) {
+            if (breakerYieldsToClick(client, player)) {
                 logHold("breakeruse:" + traceIndex(node), "node {} DUNGEON_BREAKER: his left click goes this tick - the"
                         + " dig goes next tick (GrimAC MultiBreak)", nodeTag(node));
                 return;
@@ -7102,7 +7116,7 @@ public final class RouteExecutor {
      * @return true when a dig went this tick
      */
     private static boolean redigStanding(Minecraft client, LocalPlayer player, RouteNode node) {
-        if (hisClickGoesThisTick(client)) {
+        if (breakerYieldsToClick(client, player)) {
             return false; // the re-dig waits a tick for his click
         }
         long wait = com.killer560.hub.util.RightClick.eatenRetryTicks() + serverLagTicks();
@@ -7136,7 +7150,7 @@ public final class RouteExecutor {
         select(client, player, slot);
         int sent = 0;
         boolean burst = AutoRoutesConfig.getInstance().breakBurst();
-        BlockPos burstTurn = null;
+        List<BlockPos> burstTurn = new ArrayList<>();
         for (BlockPos pos : again) {
             // One dig a tick (GrimAC MultiBreak), aimed by the look the server already has (util/DigAim, RotationBreak);
             // Burst Multi Break (owner exception, MultiBreak only): every one the heard look strikes, as many as there
@@ -7146,8 +7160,8 @@ public final class RouteExecutor {
                     break;
                 }
                 if (!AutoRoutesConfig.getInstance().isLegitMode()
-                        && !com.killer560.hub.util.DigAim.heardLookStrikes(player, pos)) {
-                    burstTurn = burstTurn == null ? pos : burstTurn;
+                        && !com.killer560.hub.util.DigAim.heardLookStrikesAnyEye(player, pos)) {
+                    burstTurn.add(pos);
                     continue;
                 }
                 sendBreak(client, player, pos);
@@ -7179,8 +7193,8 @@ public final class RouteExecutor {
         }
         if (burst && sent > 0) {
             swingAfterDig(player);
-        } else if (burstTurn != null) {
-            turnBodyToward(player, digPoint(player, burstTurn));
+        } else if (!burstTurn.isEmpty()) {
+            turnForMost(player, burstTurn);
             return true;
         }
         noteSecretGap("re-dug " + sent + " breaker block(s) the server had not broken");
@@ -7398,7 +7412,7 @@ public final class RouteExecutor {
         boolean legitMode = AutoRoutesConfig.getInstance().isLegitMode();
         boolean multi = AutoRoutesConfig.getInstance().breakMulti();
         int delay = legitMode && !multi ? Math.max(1, AutoRoutesConfig.getInstance().getInteractDelayTicks()) : 1;
-        if (lingerTicks % delay != 0 || hisClickGoesThisTick(client)) {
+        if (lingerTicks % delay != 0 || breakerYieldsToClick(client, player)) {
             return; // his click goes first
         }
         Vec3 eye = player.getEyePosition();
@@ -7435,16 +7449,16 @@ public final class RouteExecutor {
         select(client, player, slot);
         int sentNow = 0;
         boolean burst = AutoRoutesConfig.getInstance().breakBurst();
-        BlockPos lingerTurn = null;
+        List<BlockPos> lingerTurn = new ArrayList<>();
         for (BlockPos pos : inReach) {
             if (burst && !com.killer560.hub.dungeonbreaker.ObsidianDig.isObsidian(client.level.getBlockState(pos))) {
                 // Burst Multi Break (owner exception, MultiBreak only): every block in reach the heard look strikes this
-                // tick, charges the only limit (RotationBreak, util/DigAim); with none struck, turn to the first.
+                // tick, charges the only limit (RotationBreak, util/DigAim); the rest after a turn to the look for most.
                 if (sentNow >= charges[0]) {
                     break;
                 }
-                if (!legitMode && !com.killer560.hub.util.DigAim.heardLookStrikes(player, pos)) {
-                    lingerTurn = lingerTurn == null ? pos : lingerTurn;
+                if (!legitMode && !com.killer560.hub.util.DigAim.heardLookStrikesAnyEye(player, pos)) {
+                    lingerTurn.add(pos);
                     continue;
                 }
                 sendBreak(client, player, pos);
@@ -7492,9 +7506,11 @@ public final class RouteExecutor {
                 }
             }
         }
-        if (sentNow == 0 && lingerTurn != null) {
-            turnBodyToward(player, digPoint(player, lingerTurn));
-            return;
+        if (!lingerTurn.isEmpty()) {
+            turnForMost(player, lingerTurn); // rides this tick's movement packet, so they go next tick
+            if (sentNow == 0) {
+                return;
+            }
         }
         swingAfterDig(player);
         LOGGER.info("[AutoRoutes] Breaker linger: {} block(s) broken {} tick(s) after the node, eye y {}", sentNow,
@@ -7511,8 +7527,7 @@ public final class RouteExecutor {
     private static void burstBreak(Minecraft client, LocalPlayer player, RouteNode node, boolean legitMode) {
         Vec3 eye = player.getEyePosition();
         int sentNow = 0;
-        boolean turned = false;
-        BlockPos pendingTurn = null;
+        List<BlockPos> unaimed = new ArrayList<>();
         List<BlockPos> burst = new ArrayList<>();
         java.util.Iterator<BlockPos> it = breakerQueue.iterator();
         while (it.hasNext()) {
@@ -7542,13 +7557,10 @@ public final class RouteExecutor {
                 breakerChargesLeft--;
                 continue; // dug alone after the others (CONFIRM)
             }
-            if (!legitMode && !com.killer560.hub.util.DigAim.heardLookStrikes(player, pos)) {
+            if (!legitMode && !com.killer560.hub.util.DigAim.heardLookStrikesAnyEye(player, pos)) {
                 // Burst digs are aimed too (killer560, 2026-11-02): only blocks the look the server has already
                 // processed strikes go in this tick's burst; the rest wait for the turn below and go next tick.
-                if (!turned) {
-                    turned = true;
-                    pendingTurn = pos;
-                }
+                unaimed.add(pos);
                 continue;
             }
             it.remove();
@@ -7568,10 +7580,11 @@ public final class RouteExecutor {
             swingAfterDig(player);
             LOGGER.info("[AutoRoutes] Breaker: {} block(s) on one tick (burst multi break)", sentNow);
         }
-        if (pendingTurn != null && !breakerQueue.isEmpty() && breakerChargesLeft > 0) {
+        if (!unaimed.isEmpty() && !breakerQueue.isEmpty() && breakerChargesLeft > 0) {
+            BlockPos pendingTurn = unaimed.get(0);
             if (aimTurns(pendingTurn) <= AIM_TRIES) {
                 // The rest of the burst goes next tick on the look this tick's movement packet carries.
-                turnBodyToward(player, digPoint(player, pendingTurn));
+                turnForMost(player, unaimed);
                 return;
             }
             // Only the block the turns never struck is given up: clearing the whole queue here left every block queued
@@ -7583,8 +7596,105 @@ public final class RouteExecutor {
                 return;
             }
         }
+        if (!legitMode && sentNow > 0 && breakerObsidian.isEmpty() && com.killer560.hub.util.RightClick.unpaired()) {
+            turnToStackedWarp(player);
+        }
         step = Step.CONFIRM;
         stepTicks = 0;
+    }
+
+    /** The body turned to the look that strikes the most of {@code blocks} from where this tick's movement packet puts him
+     *  (util/DigAim, breakerburst-1202), else to the first of them. */
+    private static void turnForMost(LocalPlayer player, List<BlockPos> blocks) {
+        Vec3 feet = player.position();
+        if (!player.onGround() && player.level().noCollision(player, player.getBoundingBox().move(player.getDeltaMovement()))) {
+            feet = feet.add(player.getDeltaMovement());
+        }
+        float[] look = com.killer560.hub.util.DigAim.lookForMost(feet, blocks);
+        if (look == null || aimTurnCount == AIM_TRIES && blocks.get(0).equals(aimTurnPos)) {
+            turnBodyToward(player, digPoint(player, blocks.get(0)));
+            return;
+        }
+        turnBody(player, player.getYRot() + Mth.wrapDegrees(look[0] - player.getYRot()), look[1]);
+    }
+
+    /** The burst's last digs go on the look already heard, so this tick's movement packet can carry the look of the warp
+     *  stacked after the node: with a block click unpaired its use waited a tick for the server to hear it. */
+    private static void turnToStackedWarp(LocalPlayer player) {
+        RouteNode next = stackQueue.peek();
+        if (next == null || next.awaitEnabled) {
+            return;
+        }
+        if (next.type == RouteNode.Type.ETHERWARP) {
+            turnBody(player, player.getYRot() + Mth.wrapDegrees(RouteCoords.toRealYaw(frame, next.yaw) - player.getYRot()), next.pitch);
+        } else if (next.type == RouteNode.Type.PATH && next.pathHops != null && !next.pathHops.isEmpty() && !inTrapRoom()) {
+            RouteNode.PathHop h = next.pathHops.get(0);
+            turnBody(player, player.getYRot() + Mth.wrapDegrees(RouteCoords.toRealYaw(frame, h.yaw()) - player.getYRot()), h.pitch());
+        }
+    }
+
+    /** Burst nodes whose first look went out inside the landing's own teleport answer - read by the testkit. */
+    private static int breakerAnswerTurns;
+
+    public static int breakerAnswerTurns() {
+        return breakerAnswerTurns;
+    }
+
+    /** {@link #beforeTeleportAnswer} for a landing in the ring of a Burst breaker node that fires on it: the answer carries
+     *  the look that strikes the most of its blocks, so the first digs go on the landing tick (breakerburst-1202). */
+    private static void breakerLookInAnswer(LocalPlayer player, Vec3 target) {
+        AutoRoutesConfig cfg = AutoRoutesConfig.getInstance();
+        if (player == null || target == null || cfg.isLegitMode() || !cfg.breakBurst()) {
+            return;
+        }
+        RouteNode first;
+        RouteCoords.Frame in;
+        net.minecraft.world.phys.AABB box = player.getBoundingBox().move(target.subtract(player.position()));
+        if (!running) {
+            AutoRoutesFeature.RoomRoute to = AutoRoutesFeature.warpingToStart();
+            if (to == null || !to.start().containsIn(to.frame(), cfg.getHeight(), box)) {
+                return;
+            }
+            in = to.frame();
+            first = to.route().stackOf(to.start()).get(0);
+        } else {
+            RouteNode node = activeNode;
+            if (route == null || ordered.isEmpty() || !inFlight.isEmpty() || zpFeet != null || !stackQueue.isEmpty()
+                    || node != null && (step != Step.CONFIRM || node.type == RouteNode.Type.DUNGEON_BREAKER
+                    || hopIndex >= 0 && hopIndex + 1 < hops(node).size())) {
+                return;
+            }
+            int n = node == null ? nextNode : (stackTrigger == null ? ordered.indexOf(node) : ordered.indexOf(stackTrigger)) + 1;
+            while (n < ordered.size() && firedInRun.contains(ordered.get(n))) {
+                n++;
+            }
+            if (n >= ordered.size() || !ordered.get(n).contains(frame, RouteCoords.toReal(frame, ordered.get(n).relativePos()),
+                    cfg.getHeight(), box)) {
+                return;
+            }
+            in = frame;
+            first = stackFor(ordered.get(n)).get(0);
+        }
+        if (first.type != RouteNode.Type.DUNGEON_BREAKER || first.awaitEnabled) {
+            return;
+        }
+        List<BlockPos> blocks = new ArrayList<>();
+        Vec3 eye = target.add(0, player.getEyeHeight(), 0);
+        for (BlockPos rel : first.breakerBlocks) {
+            BlockPos pos = RouteCoords.toRealBlock(in, rel);
+            if (player.level().isLoaded(pos) && !player.level().getBlockState(pos).isAir()
+                    && com.killer560.hub.util.BlockHits.boxDistanceSq(eye, pos) <= BREAKER_RANGE_SQ
+                    && !com.killer560.hub.dungeonbreaker.ObsidianDig.isObsidian(player.level().getBlockState(pos))) {
+                blocks.add(pos);
+            }
+        }
+        float[] look = com.killer560.hub.util.DigAim.lookForMost(target, blocks);
+        if (look != null) {
+            turnBody(player, player.getYRot() + Mth.wrapDegrees(look[0] - player.getYRot()), look[1]);
+            breakerAnswerTurns++;
+            LOGGER.info("[AutoRoutes] Breaker look ({} / {}) inside the teleport answer for {} block(s)",
+                    String.format(Locale.US, "%.2f", look[0]), String.format(Locale.US, "%.2f", look[1]), blocks.size());
+        }
     }
 
     /** Turns made toward one dig target in a row (reset when the target changes); a dig whose look the server never
@@ -7651,7 +7761,7 @@ public final class RouteExecutor {
         // A one-hit break on a look already heard goes ahead of this tick's travel instead, still behind his own clicks: the
         // move that follows must be made without the block (BeforeMove.beforeTravel, digspeed-1201).
         if (client.level.getBlockState(at).getDestroyProgress(player, client.level, at) >= 1.0f
-                && com.killer560.hub.util.DigAim.heardLookStrikes(player, at)) {
+                && com.killer560.hub.util.DigAim.heardLookStrikesAnyEye(player, at)) {
             com.killer560.hub.util.BeforeMove.beforeTravel(() -> startDig(client, player, at, face, held));
         } else {
             com.killer560.hub.util.BeforeMove.atMove(() -> startDig(client, player, at, face, held));

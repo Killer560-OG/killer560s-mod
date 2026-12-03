@@ -12,7 +12,8 @@
      "Dungeon Autopilot now gets out of a closed hall no warp leaves (the upper hall in Buttons): it warps to where the wall is thinnest, opens it with the Dungeon Breaker or a Superboom and goes on.",
      "Auto Routes: a path whose last warp lands on a block its own Dungeon Breaker node breaks, as in Golden Oasis, is now planned with that block still standing instead of stopping the route with no etherwarp path.",
      "Dungeons Auto Teleport Maze no longer gets stuck on the way-out pad, stops at once when you press a movement key, and never walks into a maze that is already done.",
-     "Two Autopilots with Party Inner Loop: the state of a run and its secret counts go out before the map's rooms and doors, a teammate's higher secret count is kept, and a Quiz gap leaves a teammate's rooms to them. Auto Routes: a Superboom the server dropped is sent once more when its wall holds up an etherwarp, and a server move right after an etherwarp's use no longer leaves the route standing."
+     "Two Autopilots with Party Inner Loop: the state of a run and its secret counts go out before the map's rooms and doors, a teammate's higher secret count is kept, and a Quiz gap leaves a teammate's rooms to them. Auto Routes: a Superboom the server dropped is sent once more when its wall holds up an etherwarp, and a server move right after an etherwarp's use no longer leaves the route standing.",
+     "Auto Routes: a Burst breaker node turns to the look that breaks the most of its blocks at once, and after an etherwarp lands on it the first blocks go on the landing tick"
     ]
    }
   ]

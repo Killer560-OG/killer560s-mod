@@ -237,6 +237,14 @@ Key rooms, and Blink, Inventory Walk, Zero Ping Etherwarp and Zero Ping Chain (t
   experimental Grim's MultiBreak (and RotationBreak on an off-look pick) flags it and cancels the extras, which re-dig on a
   later tick. Kept from later work: path ordering, keepChargesForHisPath, vanilla-instant prediction, the PENDING air draw.
   Auto Routes' breaker-node burst (`RouteExecutor.burstBreak`) is unchanged (aimed in obvious mode).
+- **An Auto Routes Burst breaker node turns to the look that strikes the most blocks (breakerburst-1202).** It turned to one
+  block at a time and counted only his own eye's ray: 38 nodes of a recorded run took 227 ticks from fire to last dig (await
+  holds in that count). `DigAim.lookForMost` picks the look whose rays from GrimAC's three eye heights (see burstmax-1108)
+  strike the most; by calculation those nodes need 50 looks in all, and 8 of the 38 (blocks round a corner) still need 2 to 4
+  (a first count of 47 looks and 6 nodes had no margin and took rays that only graze an edge as hits). An etherwarp landing on the node carries the first look in its own teleport answer
+  (`RouteExecutor.breakerLookInAnswer`), so there is no turn tick; a node reached on foot or after an await keeps one, since
+  the tick held after a Secret Aura click must keep the click's look (RotationPlace). RotationBreak judges only an any-eye
+  ray, so a dig may go that his real eye would not strike. Testkit 96-ar-1202-burst-looks, 62-argrim-1202-burstlooks*.
 - **Inventory Walk's held close went out with the route's sneak down (iwcause-1102, GrimAC MultiActionsD).** With Stop To
   Click on, Inventory Walk holds a container close until a still tick, but lets a held close out AHEAD of any use (a
   use may open the next menu). A chest the route's await counted opened and was closed between two ticks, so the route

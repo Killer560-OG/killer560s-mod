@@ -739,6 +739,13 @@ public final class AutoRoutesFeature {
         return start == null ? null : new RoomRoute(frame, route, start);
     }
 
+    private static RoomRoute startTrip;
+
+    /** The room route whose start node a map warp is on its way to, or null. */
+    static RoomRoute warpingToStart() {
+        return externalTeleport ? startTrip : null;
+    }
+
     /** How far (flat) from a trap route's start node he may stand inside the room for the route to walk onto it. */
     private static final double TRAP_START_WALK_REACH = 12.0;
 
@@ -803,6 +810,7 @@ public final class AutoRoutesFeature {
         }
         mapArrivalGuard = true;
         externalTeleport = true;
+        startTrip = new RoomRoute(frame, route, start);
         ClearExecutor.setExternalOwner(true);
         // EXACT (2026-10-07, testkit 102-sim-autosecret): the start node arms only inside its ring, so a landing NEAR the
         // block is worth nothing here. With the plain request the floor graph's near landing (its 2x2 buckets missed the
@@ -828,6 +836,7 @@ public final class AutoRoutesFeature {
         ClearExecutor.etherPathArrive(goal, () -> {
             ClearExecutor.setExternalOwner(false);
             externalTeleport = false;
+            startTrip = null;
             latchedNode = null; // landing ON the start node must arm it
             // Obvious mode holds nothing (killer560, 2026-10-19: "the very next tick the start node goes off"): a breaker
             // or boom start node re-sends what the server did not take (RouteExecutor.tickBreaker / tickBoom), which is
