@@ -274,3 +274,7 @@ trips are all one straight warp, so without it no search ran and the late start 
 `roomsim/puzzles/SimBlazePuzzle.stageLabelsForTest(lateCount, lateTicks)` sends the sim blaze chain's labels again in two parts (all but the `lateCount` blazes due first at once, those `lateTicks` server ticks later), as Hypixel sends a blaze room after a teleport in; the Blaze solver then lists a part of the room first (testkit 93-solve-lowerblaze-latelist).
 `SimBlazePuzzle.killLastDueForTest()` kills the blaze due last (the room fails as from a shot out of order); `autopuzzles/PuzzleRestart.restartsForTest()` counts completed Auto Restart Failed Puzzles restarts (testkit 93-solve-lowerblaze-restart).
 `SimBlazePuzzle.lingerLabelsForTest(ticks)` keeps a dead blaze's label up that many server ticks, as Hypixel sometimes does (testkit 93-solve-lowerblaze-linger; 0 = off). `roomsim/SimAbilities.setTestDropWarpAfterClick(on)` drops a sneaking AOTV use one server tick or less after a block click, as Hypixel did on 2026-11-30, and `warpsDroppedAfterClick()` counts them (testkit 93-solve-waterboard-afterclick).
+
+## Hidden rotation (`livemap/DungeonLayout.rotationHiddenForTest`)
+
+Set the public static `rotationHiddenForTest` to a room name and `DungeonLayout.clayRotation(room)` returns null for that room, as when one of its tiles is not loaded yet; set it back to null to reveal it. Used by testkit `1203-sim-ap-unknown-rotation`. Nothing in the mod sets it.

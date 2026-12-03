@@ -22,7 +22,8 @@
      "The live map now identifies an Ice Fill whose floor layout the room database never listed, so Auto Routes, Auto Ice Fill and the puzzle solvers work in it.",
      "Multi Warp Mode has two values, Blink (each warp in a banked Blink Charge tick, never flags) and No Blink (flags, no Blink Charge needed); Burst is gone and a saved Burst or Tick Split loads as Blink. No Blink now really multi-warps Auto Routes: paths of several warps go in one tick, and a lever or chest your Secret Aura just clicked no longer stops the chain unless the next warp itself looks at a block within reach.",
      "Dungeon sim: restarting a boss fight now resets Secret Aura's done levers and chests, so the low lever is clicked again on the next run.",
-     "Share To Website's card, first-launch tour and feature text now say plainly that turning it off removes your page and your own leaderboard rows, but your Minecraft name and class can still show in a teammate's shared run."
+     "Share To Website's card, first-launch tour and feature text now say plainly that turning it off removes your page and your own leaderboard rows, but your Minecraft name and class can still show in a teammate's shared run.",
+     "Dungeons Autopilot: a room whose rotation is not known yet (a map tile not loaded) is travelled to first and then its route runs, instead of being skipped for the whole run."
     ]
    }
   ]

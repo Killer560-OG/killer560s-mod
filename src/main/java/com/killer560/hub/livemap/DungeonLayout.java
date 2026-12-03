@@ -447,9 +447,13 @@ public final class DungeonLayout {
         return room >= 0 ? entries[room] : null;
     }
 
+    /** Testkit only (docs/TESTING-HOOKS.md): a room of this name reads as having no known rotation until set back to null. */
+    public static volatile String rotationHiddenForTest;
+
     /** @return {@code [clayX, clayZ, rotation]} or null. */
     public int[] clayRotation(int room) {
-        return room >= 0 ? clayRotation[room] : null;
+        return room >= 0 && !(rotationHiddenForTest != null && rotationHiddenForTest.equals(names[room])) ? clayRotation[room]
+                : null;
     }
 
     public int[] tiles(int room) {

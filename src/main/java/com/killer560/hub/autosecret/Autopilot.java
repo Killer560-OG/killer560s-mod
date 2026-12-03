@@ -1239,9 +1239,13 @@ final class Autopilot {
                     for (com.killer560.hub.autoroutes.RouteNode n : route.nodes()) {
                         crypts += n.type() == com.killer560.hub.autoroutes.RouteNode.Type.CRYPT ? 1 : 0;
                     }
-                    into.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.SECRET, key,
-                            AutopilotScore.secretGain(s, r.unfound(), party) + AutopilotScore.cryptGain(s, crypts), secs,
-                            mate, rushIndex));
+                    // Its rotation is not known yet (a tile not loaded: Pipes with 3 of 4, ap-unknown-rotation-1202): no start
+                    // node to warp to, so go there once to load it - this pick is then a plain trip, the secret comes next.
+                    boolean unknownRot = layout.clayRotation(r.room()) == null && !explored.contains(r.mainTile());
+                    into.add(new AutopilotPlanner.Candidate(unknownRot ? AutopilotPlanner.Kind.EXPLORE
+                            : AutopilotPlanner.Kind.SECRET, key,
+                            AutopilotScore.secretGain(s, r.unfound(), party) + AutopilotScore.cryptGain(s, crypts),
+                            unknownRot ? travel : secs, mate, rushIndex));
                 }
             }
             // A room whose route ran short of its secrets: weighed like any other secret room, priced by only the nodes
