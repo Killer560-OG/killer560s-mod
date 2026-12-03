@@ -2267,12 +2267,9 @@ public final class ClearExecutor {
             }
         }
         handleQueue(position, nodes);
-        // Never early while a block click may still be waiting on the server for its second half (util/RightClick): the
-        // hop would go while the previous landing is still on its way, judged from the planned spot, and the server -
-        // tracing from where it last had him - took it as the click's second half ("warp 5 never landed", testkit
-        // 1015-sim-clickgap, 2026-10-16). It goes next tick instead, through doInteract's own turn-first check.
-        if (sendNow && pendingInteract != null && (!hasSwappedThisTick || swappedInTickOn == clientTicks)
-                && !com.killer560.hub.util.RightClick.unpaired()) {
+        // With a block click unpaired too (util/RightClick; held a tick until arwarp20-1202): doInteract asks for the turn
+        // from the landing the server will have him on, this tick rather than next.
+        if (sendNow && pendingInteract != null && (!hasSwappedThisTick || swappedInTickOn == clientTicks)) {
             // A queue planned ahead sends each hop on the tick it is worked out rather than the next: the same START slot,
             // ahead of this tick's movement packet, as the hop that would have gone next tick - one tick sooner, and the
             // pace between hops unchanged. A swap to the warp item sent earlier in this START (the trip's start, handleQueue)
@@ -3154,6 +3151,13 @@ public final class ClearExecutor {
         if (com.killer560.hub.autoroutes.RouteExecutor.clickGapPending(player)) {
             waitReason = "the click-gap (a block click with this item went under two ticks ago)";
             pendingHeldTicks++;
+            // The server hears the hop's look during the gap, so no extra tick is spent on the turn after it. Not under a
+            // click of his that goes out this tick.
+            if (!com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)
+                    && com.killer560.hub.autoclear.AutoClearFeature.hisUseClicksQueued(client) == 0
+                    && com.killer560.hub.util.RightClick.mustTurnFirst(player, serverFeet, yaw, pitch, "[Path] Warp", true)) {
+                BODY.turn(player, yaw, pitch);
+            }
             return;
         }
         if (com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)) {
@@ -3216,7 +3220,7 @@ public final class ClearExecutor {
         int usesBefore = com.killer560.hub.util.RightClick.usesSent();
         int eatenBefore = com.killer560.hub.util.RightClick.barePairedUses();
         try {
-            sendHop(client, player, yaw, pitch);
+            com.killer560.hub.util.RightClick.sendFrom(serverFeet, () -> sendHop(client, player, yaw, pitch));
         } finally {
             ownUses += com.killer560.hub.util.RightClick.usesSent() - usesBefore;
         }

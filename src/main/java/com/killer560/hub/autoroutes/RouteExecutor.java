@@ -5552,8 +5552,8 @@ public final class RouteExecutor {
         boolean legit = AutoRoutesConfig.getInstance().isLegitMode();
         float yaw = legit ? player.getYRot() : player.getYRot() + Mth.wrapDegrees(warpYaw - player.getYRot());
         float pitch = legit ? player.getXRot() : Mth.clamp(warpPitch, -90f, 90f);
-        if (!com.killer560.hub.util.RightClick.unpaired()) {
-            return false;
+        if (!com.killer560.hub.util.RightClick.unpaired() || zpFeet != null) {
+            return false; // warps in flight: turnFirst let this one go as a right click in the air, which pairs with nothing
         }
         // A block click left unpaired (Secret Aura's click on a Wither Essence skull with the Aspect of the Void in hand,
         // say) is taken by Hypixel as the first half of the warp's use: his Mod Only Test log 2026-10-19 15:47:15 - the
@@ -7832,7 +7832,8 @@ public final class RouteExecutor {
         // Zero Ping Etherwarp's Works For: this use is Auto Routes'.
         com.killer560.hub.zpew.ZpewSource zpew = com.killer560.hub.zpew.ZeroPingEtherwarp.sending(com.killer560.hub.zpew.ZpewSource.AUTO_ROUTES);
         try {
-            sendHeldItemUse(client, player, targetYaw, targetPitch, blockInteraction);
+            com.killer560.hub.util.RightClick.sendFrom(zpFeet,
+                    () -> sendHeldItemUse(client, player, targetYaw, targetPitch, blockInteraction));
         } finally {
             routeUsing = false;
             com.killer560.hub.zpew.ZeroPingEtherwarp.done(zpew);
@@ -7906,7 +7907,7 @@ public final class RouteExecutor {
      */
     static boolean turnFirst(LocalPlayer player, float yaw, float pitch, String who) {
         boolean legit = AutoRoutesConfig.getInstance().isLegitMode();
-        if (!com.killer560.hub.util.RightClick.mustTurnFirst(player, legit ? player.getYRot() : yaw,
+        if (!com.killer560.hub.util.RightClick.mustTurnFirst(player, zpFeet, legit ? player.getYRot() : yaw,
                 legit ? player.getXRot() : pitch, who)) {
             return false;
         }
@@ -7991,10 +7992,12 @@ public final class RouteExecutor {
      * rely on zero ping it should always be 1 tick"; until then only with Zero Ping Etherwarp working for Auto Routes, and
      * never for a path's hops: 144 ticks over 73 pairs in his run that night). Only the aim uses the prediction: he is
      * never moved, his position stays the server's. Obvious mode, a path-less route, at least a tick after its own use
-     * (one use per tick, BadPacketsJ), no block click unpaired (util/RightClick), the predicted ray lands on the planned
-     * block, and what fires next is this path's next hop, or (an etherwarp node, nothing stacked) a bare etherwarp node
+     * (one use per tick, BadPacketsJ), the predicted ray lands on the planned block, and what fires next is this path's next hop, or (an etherwarp node, nothing stacked) a bare etherwarp node
      * (no await, nothing stacked on it) whose ring holds the predicted landing. A pair's last hop and a chain's last node
      * wait for the server. The warp goes on the in-flight list; {@link #zeroPingPacket} checks it when the teleport comes.
+     * <p>A block click unpaired on the server does not stop the chain (arwarp20-1202: 206 of the 208 ticks his 12-02 paths lost
+     * between hops): the next hop's own {@link #turnFirst}, asked from the predicted landing, holds it only when the server's
+     * look meets a block there - a tick for the turn, or the landing when only a block half could pair the use.
      */
     private static boolean zeroPingChainNow(LocalPlayer player, RouteNode node) {
         AutoRoutesConfig cfg = AutoRoutesConfig.getInstance();
@@ -8002,7 +8005,7 @@ public final class RouteExecutor {
         if (cfg.isLegitMode() || stepTicks < 1 || execTicks < chainHoldUntil
                 || !(hop || hopIndex < 0 && node.type == RouteNode.Type.ETHERWARP && stackQueue.isEmpty())
                 || route == null || !route.path().isEmpty() || warpTarget == null
-                || actionOrigin == null || warpEaten || com.killer560.hub.util.RightClick.unpaired()) {
+                || actionOrigin == null || warpEaten) {
             return false;
         }
         if (inFlight.size() >= MAX_IN_FLIGHT) {

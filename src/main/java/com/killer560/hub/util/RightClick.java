@@ -316,6 +316,7 @@ public final class RightClick {
      */
     public static boolean beforeUse(Minecraft client, LocalPlayer player, float yaw, float pitch, String who) {
         if (!unpaired || player == null || client.level == null || client.gameMode == null) return false;
+        if (flightFeet != null) return false; // he is not there yet to click a block: mustTurnFirst let the use go as one in the air
         checkLevel(player);
         if (!unpaired || !sameLook(player, yaw, pitch)) {
             return false; // not told yet: mustTurnFirst said its ray meets nothing, so the use goes as one in the air
@@ -648,7 +649,27 @@ public final class RightClick {
     /** Where the last movement packet (or teleport answer) put him for the server; his position when none is known. */
     public static Vec3 heardFeet(LocalPlayer player) { return sentFeet(player); }
 
-    private static Vec3 sentFeet(LocalPlayer player) { return sentKnown ? new Vec3(sentX, sentY, sentZ) : player.position(); }
+    private static Vec3 sentFeet(LocalPlayer player) {
+        return flightFeet != null ? flightFeet : sentKnown ? new Vec3(sentX, sentY, sentZ) : player.position();
+    }
+
+    /** Where the server has him for the use being sent right now, warps still in flight; null = where he last reported. */
+    private static Vec3 flightFeet;
+
+    /**
+     * Runs {@code send} with every judgment of this class made from {@code feet}, the landing of the warps still in flight
+     * (null: the last reported spot, as ever). Without it a chained hop was judged from the stand it left: a block beside
+     * that old spot got the hop's block half while the server had him 10-30 blocks on, and the hop never happened (his
+     * 2026-12-02 run, 13:33:57, 13:34:10, 13:38:14: "warp 2 put you 35.1 blocks from where it was aimed").
+     */
+    public static void sendFrom(Vec3 feet, Runnable send) {
+        flightFeet = feet;
+        try {
+            send.run();
+        } finally {
+            flightFeet = null;
+        }
+    }
 
     private static BlockHitResult serverRay(LocalPlayer player, Vec3 feet, float yaw, float pitch) {
         return serverRay(player, feet, yaw, pitch, false);
@@ -711,10 +732,7 @@ public final class RightClick {
     private static final float[] NUDGE_DEGREES = {0.05f, 0.15f, 0.4f};
 
     private static Vec3 sentEye(LocalPlayer player, BlockHitResult ray) {
-        double x = sentKnown ? sentX : player.getX();
-        double y = sentKnown ? sentY : player.getY();
-        double z = sentKnown ? sentZ : player.getZ();
-        return new Vec3(x, y + (player.getLastSentInput().shift() ? 1.27 : 1.62), z);
+        return sentFeet(player).add(0, player.getLastSentInput().shift() ? 1.27 : 1.62, 0);
     }
 
     /** A block a right click without sneaking would open or flip instead of using the item. */
@@ -732,8 +750,8 @@ public final class RightClick {
 
     private static String sentLook() {
         if (!sentKnown) return "(none yet)";
-        return String.format(Locale.US, "%.2f/%.2f from (%.2f, %.2f, %.2f)", Mth.wrapDegrees(sentYaw), sentPitch, sentX,
-                sentY, sentZ);
+        return String.format(Locale.US, "%.2f/%.2f from (%.2f, %.2f, %.2f)%s", Mth.wrapDegrees(sentYaw), sentPitch, sentX,
+                sentY, sentZ, flightFeet == null ? "" : " (in flight to " + flightFeet + ")");
     }
 
     private static String itemId(LocalPlayer player, InteractionHand hand) {
