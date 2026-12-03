@@ -145,6 +145,7 @@ final class SettingTooltipsData {
         part3(d);
         mining(d);
         SettingTooltipsMining3.register(d);
+        SettingTooltipsQol.register(d);
         invSortAndAutoSell(d);
         autoKick(d);
         customPartyFinder(d);

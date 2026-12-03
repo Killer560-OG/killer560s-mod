@@ -61,6 +61,11 @@ final class CardBlurbsData {
         d.put("BreakerChargesTab", "Dungeon Breaker charges HUD.");
         d.put("CreationCooldownTab", "Dungeon join timer.");
         d.put("KickRejoinTab", "Rejoin wait after a kick.");
+        d.put("CalculatorTab", "/calc and sums on signs.");
+        d.put("RemindersTab", "/remind 10m and a note.");
+        d.put("MentionAlertTab", "Ping when named in chat.");
+        d.put("WikiLookupTab", "Opens the wiki page for an item.");
+        d.put("PickupLogTab", "Items gained and lost.");
         d.put("InstaClearWarningTab", "Lost-key alert.");
         d.put("BloodRushHelperTab", "Rush mob kill spots.");
         d.put("GyroOverlayTab", "Shows the Gyro wand's pull ring.");

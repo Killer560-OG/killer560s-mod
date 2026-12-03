@@ -452,6 +452,12 @@ public class Killer560ModClient implements ClientModInitializer {
         HudElementRegistry.register(com.killer560.hub.creationcooldown.CreationCooldownFeature.HUD);
         com.killer560.hub.kickrejoin.KickRejoinFeature.register();
         HudElementRegistry.register(com.killer560.hub.kickrejoin.KickRejoinFeature.HUD);
+        com.killer560.hub.qol.CalculatorFeature.register();
+        com.killer560.hub.qol.WikiLookupFeature.register();
+        com.killer560.hub.qol.MentionAlertFeature.register();
+        com.killer560.hub.qol.RemindersFeature.register();
+        com.killer560.hub.qol.PickupLogFeature.register();
+        HudElementRegistry.register(com.killer560.hub.qol.PickupLogFeature.HUD);
         com.killer560.hub.instaclearwarning.InstaClearWarningFeature.register();
         com.killer560.hub.instaclearwarning.BlockInstaClear.register();
         com.killer560.hub.bloodrush.BloodRushHelperFeature.register();

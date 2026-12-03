@@ -28,7 +28,8 @@ public class HudElementsTab extends FolderTab {
                 new SpringBootsTab(),
                 new CustomScoreboardTab(),
                 new LagDisplayTab(),
-                new PositionTab()
+                new PositionTab(),
+                new PickupLogTab()
                 // Trail moved to the Cosmetics category (2026-10-08).
         ));
     }

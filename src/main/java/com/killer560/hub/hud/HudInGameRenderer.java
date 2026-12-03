@@ -55,7 +55,9 @@ public final class HudInGameRenderer {
             // Collection Tracker (colltrack-1104).
             "collection_tracker",
             // Current Room Name (featE-1108).
-            "room_name");
+            "room_name",
+            // Item Pickup Log (qol-port-1126).
+            "qol_pickup_log");
 
     private HudInGameRenderer() {
     }

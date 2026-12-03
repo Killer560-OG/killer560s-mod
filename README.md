@@ -14,7 +14,7 @@ Join the [Discord server](https://discord.gg/hkQMF5fE84) for releases, support, 
 
 Open the menu in game with `/killer560` or the Open Menu Key (backslash by default, set in Home > Mod & HUD): every feature is a card with its own on/off switch in its category (Dungeons, Mining, Foraging, HUD, Chat, Items, Social, Cosmetics, Misc), clicking a card opens its settings, and Ctrl F searches every feature and setting. Features marked † have extra automation or through-walls options in the cheat build.
 
-**Chat** - Auto Correct, Auto Meow, Chat Channel Indicator, Chat Emotes, Chat Hider, Chat History, Chat Keybinds, Chat Tabs, Click Translate, Command Auto Correct, Command Prefixes, Copy Chat, Cringe, Image Preview, Mod Chat, Party Commands, Peek Chat, Song Tag, Spotify Lyrics, Translate, Voice To Text
+**Chat** - Auto Correct, Auto Meow, Chat Channel Indicator, Chat Mention Alert, Chat Emotes, Chat Hider, Chat History, Chat Keybinds, Chat Tabs, Click Translate, Command Auto Correct, Command Prefixes, Copy Chat, Cringe, Image Preview, Mod Chat, Party Commands, Peek Chat, Song Tag, Spotify Lyrics, Translate, Voice To Text
 
 **Social & Supporters** - Auto Accept Invites, Best Friends, Friends List, Profile Viewer
 
@@ -26,8 +26,7 @@ Open the menu in game with `/killer560` or the Open Menu Key (backslash by defau
 
 **Foraging** - Agatha Contest Overlay, Beacon Ready Alert, Beacon Tuner, Beeheemoth Highlight (ESP in the cheat build), Highlight Optimal Blocks, Invisibug Highlight, Regenerating Trees, Sweep Overlay, Tree Gift Messages
 
-**HUDs & Helpers** - Ability Cooldowns, Ability Keybinds, Advanced Position, Auto Join Skyblock, Auto Sprint, Chocolate Factory Helper, Collection Tracker, Custom Scoreboard, Discord Rich Presence, DVD, Ender Nodes, Etherwarp Overlay, Etherwarp Waypoints, Fairy Souls †, GIF Player, Health and Mana Bars, Kick Rejoin Timer, Map Logger, No Fire, Object Hider, Performance HUD, Quiver Display, Real Time, Screenshot Copy, Session Recorder, Smooth Teleport, Trajectories, Waypoint Routes, Video Browser
-
+**HUDs & Helpers** - Ability Cooldowns, Ability Keybinds, Advanced Position, Auto Join Skyblock, Auto Sprint, Calculator, Chocolate Factory Helper, Collection Tracker, Custom Scoreboard, Discord Rich Presence, DVD, Ender Nodes, Etherwarp Overlay, Etherwarp Waypoints, Fairy Souls †, GIF Player, Health and Mana Bars, Item Pickup Log, Kick Rejoin Timer, Map Logger, No Fire, Object Hider, Performance HUD, Quiver Display, Real Time, Reminders, Screenshot Copy, Session Recorder, Smooth Teleport, Trajectories, Waypoint Routes, Wiki Lookup, Video Browser
 **Dungeon: Solvers & Secrets** - Architect's First Draft †, Arrow Align †, Blaze Solver, Boulder Solver, Creeper Beams Solver, Door Keys †, Ice Fill Solver, Ice Path Solver, Livid Solver, Mapping, Quiz Solver, Secret Clicked (Secret tab, with Secret Sound and the Secrets HUD), Secret Waypoints (with Community Routes), Simon Says †, Teleport Maze Solver, Terminal Solver † (with Hold To Click, Terminal Sounds and Terminal Click Path), Termism †, Tic Tac Toe Solver, Water Board Solver, Weirdos Solver, Wither Doors
 
 **Dungeon: Map, Leap & Party** - Chunk Cache, Class Colors, Creation Cooldown, Custom Leap Menu, Custom Party Finder, Blood Rush Helper, Dungeon Map (with Predictive Rooms), Dungeon Queue, Insta Clear Warning, Kit Check, Leap Counter, Leap Message, Leap Order, Milestone Display, Posmsg, Salvage Helper

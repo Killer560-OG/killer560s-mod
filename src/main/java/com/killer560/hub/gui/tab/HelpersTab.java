@@ -30,7 +30,9 @@ public class HelpersTab extends FolderTab {
                 // Ender Nodes (The End): in Misc, not Mining (killer560, 2026-11-28).
                 new EnderNodesTab(),
                 // The Kick Duration: the wait to rejoin SkyBlock after a kick (killer560, 2026-11-03).
-                new KickRejoinTab()
+                new KickRejoinTab(),
+                new CalculatorTab(),
+                new RemindersTab()
         ));
         // The autonomous Experimentation Table macro got its own section here 2026-09-30, per killer560:
         // "Move the auto etable stuff into its own red header in the same helpers tab but different area."

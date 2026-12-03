@@ -57,6 +57,8 @@ public final class ProfileManager {
             "killer560smod-session-login.json",
             // Profile Viewer forge reminders (records, not settings).
             "killer560smod-profileviewer-reminders.json",
+            // Reminders' pending notes (qol-port-1126): the player's own data, not a setting.
+            "killer560smod-qol-reminder-list.json",
             // Downloaded community route file (a cache, refreshed daily).
             "killer560smod-communityroutes.json",
             // Mining history (chport-1104): Lobby Tracker's lobby visits, Nucleus Run Profit's runs, Profit Per Hour's
@@ -542,6 +544,11 @@ public final class ProfileManager {
                 com.killer560.hub.dungeonqueue.DungeonQueueConfig::load,
                 com.killer560.hub.creationcooldown.CreationCooldownConfig::load,
                 com.killer560.hub.kickrejoin.KickRejoinConfig::load,
+                com.killer560.hub.qol.CalculatorConfig::load,
+                com.killer560.hub.qol.WikiLookupConfig::load,
+                com.killer560.hub.qol.MentionAlertConfig::load,
+                com.killer560.hub.qol.RemindersConfig::load,
+                com.killer560.hub.qol.PickupLogConfig::load,
                 com.killer560.hub.instaclearwarning.InstaClearWarningConfig::load,
                 com.killer560.hub.bloodrush.BloodRushConfig::load,
                 com.killer560.hub.gyrooverlay.GyroOverlayConfig::load,
