@@ -1089,7 +1089,7 @@ public final class Ap3Executor {
             boolean was = inside.contains(node);
             boolean in = node.contains(pos) || node.type == Ap3Node.Type.FAST_ALIGN && (was
                     ? tickNode == node && tickCounter < tickEntryEnd // fired ahead of its box: still on its way in
-                    : entersNextTick(player, node) || preSteerFires(player, node));
+                    : !alignJustLanded(player, handsOn) && (entersNextTick(player, node) || preSteerFires(player, node)));
             if (in && !was) {
                 inside.add(node);
                 if (node.type.isAlign() && Ap3Config.getInstance().isAlignTimerDev()) {
@@ -1124,6 +1124,20 @@ public final class Ap3Executor {
                 }
             }
         }
+    }
+
+    /** The tick an align last finished (it stopped him on its point). */
+    private static long alignLandedTick = Long.MIN_VALUE;
+
+    /**
+     * The look-ahead reads the keys of the tick just played, but the keys of an align that has just landed him are its
+     * braking keys, not a walk: stopped on its point with no walk held and no key down, nothing is approaching, so no other
+     * align may fire from outside its box on them (ap3fwdback-1204: after Fast Align #289 stopped him at 53.3 the stale
+     * keys "entered" Fast Align #248 1.5 blocks behind him, steered him back to it, and Run #290 never ran).
+     */
+    private static boolean alignJustLanded(LocalPlayer p, boolean handsOn) {
+        return tickCounter - alignLandedTick <= 1 && holdDir == null && !handsOn
+                && p.getDeltaMovement().horizontalDistanceSqr() < 1.0e-3;
     }
 
     /** Two overlapping WALK / RUN boxes this close in {@link Ap3Node#edgeFraction} count as equally centered. */
@@ -1374,6 +1388,7 @@ public final class Ap3Executor {
             prePlanAfterAlignZ = activeNode.z;
             prePlanAfterAlign = true;
             dropMoversBefore(activeNode);
+            alignLandedTick = tickCounter;
         }
         if (activeNode != null && activeNode.type == Ap3Node.Type.CRYSTAL) {
             com.killer560.hub.dungeonalerts.SpringBootsOverlay.setCountForAp3(false);
@@ -1719,6 +1734,9 @@ public final class Ap3Executor {
     /** The node to begin this tick: aligns only while the gate holds; a node with an uncounted leapcounter: engages it. */
     private static Ap3Node nextToBegin(LocalPlayer player) {
         if (leapGate != null) {
+            if (!crystalsOk(leapGate)) {
+                return null; // a crystal wait holds him on its pad: no align behind it may walk him off (ap3crystalgate-1204)
+            }
             for (int i = 0; i < queue.size(); i++) {
                 if (queue.get(i).type.isAlign()) {
                     return queue.remove(i);
