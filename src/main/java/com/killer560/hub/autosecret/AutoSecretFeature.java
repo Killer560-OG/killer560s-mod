@@ -4534,14 +4534,17 @@ public final class AutoSecretFeature {
             return;
         }
         String kind = doorBlood ? "blood" : "wither";
-        if (doorClicks > 0 && phaseTicks - doorLastClickTick < DOOR_OPENING_TICKS && client.level != null
+        if ((doorClicks > 0 ? phaseTicks - doorLastClickTick : phaseTicks) < DOOR_OPENING_TICKS && client.level != null
                 && client.level.getBlockState(doorCenter).is(net.minecraft.world.level.block.Blocks.BARRIER)) {
             // Hypixel took our click: the door's blocks are barriers for ~14 ticks before they go (his log 11-22: click,
-            // barriers 3 ticks on, air 14 after that). No second click; the next warp is made ready meanwhile.
+            // barriers 3 ticks on, air 14 after that). No second click; the next warp is made ready meanwhile. Barriers
+            // on arrival with no click of ours: the door was opened on the way in (his 12-03 15:55:20, a key spent while
+            // the trip flew; 14 ticks "No wither key" with the next warp not made ready) - the same wait.
             if (doorOpeningTick < 0) {
                 doorOpeningTick = phaseTicks;
-                LOGGER.info("[AutoSecret] the {} door at cell {} is opening ({} tick(s) after our click) - the next warp"
-                        + " goes the tick it clears", kind, doorCell, phaseTicks - doorLastClickTick);
+                LOGGER.info("[AutoSecret] the {} door at cell {} is opening ({}) - the next warp goes the tick it clears",
+                        kind, doorCell, doorClicks > 0 ? (phaseTicks - doorLastClickTick) + " tick(s) after our click"
+                                : "opened before he got there");
             }
             status = "Opening the " + kind + " door";
             if (!clickComing(client)) {

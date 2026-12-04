@@ -964,16 +964,25 @@ public final class AutoRoutesFeature {
     /**
      * One warp of {@link #warpOntoWalkNode}. A long flat warp made right on a landing can come down a block short of the
      * node (62-argrim-1123-walkgap-same-again: 12 blocks, landed on the block before it), and the node then never fires
-     * (tickAddedNode wants him in its ring), so a landing off the goal warps again, twice at most.
+     * (tickAddedNode wants him in its ring), so a landing off the goal warps again, twice at most. Only a landing within
+     * {@link #WALK_GAP_RETRY_BLOCKS} of the goal: one farther off is where the plan itself ended (the goal can only be
+     * landed near), and asking again only answered "already there" twice, 2 s (acperfect-1204, his 12-03 Buttons go-back).
      */
+    private static final int WALK_GAP_RETRY_BLOCKS = 2;
+
     private static void walkGapWarp(RouteExecutor.WalkGap gap, BlockPos goal, int tries) {
         ClearExecutor.etherPathArrive(goal, () -> {
             LocalPlayer p = Minecraft.getInstance().player;
-            if (p != null && tries < 2 && !p.blockPosition().below().equals(goal)) {
+            BlockPos on = p == null ? null : p.blockPosition().below();
+            if (on != null && tries < 2 && !on.equals(goal) && on.distChessboard(goal) <= WALK_GAP_RETRY_BLOCKS) {
                 LOGGER.info("[AutoRoutes] walk gap warp landed at {}, not on {} - warping again",
                         p.blockPosition().toShortString(), goal.toShortString());
                 walkGapWarp(gap, goal, tries + 1);
                 return;
+            }
+            if (on != null && !on.equals(goal)) {
+                LOGGER.info("[AutoRoutes] walk gap warp landed at {}, {} block(s) off {} - where the plan ends, not warping again",
+                        on.toShortString(), on.distChessboard(goal), goal.toShortString());
             }
             ClearExecutor.setExternalOwner(false);
             externalTeleport = false;
