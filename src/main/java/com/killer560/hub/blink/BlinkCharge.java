@@ -150,6 +150,12 @@ public final class BlinkCharge {
     private static final long SPLIT_WAIT_MAX_MS = 300L;
     private static final int SPLIT_WAIT_PINGS = 2;
     /**
+     * s4charge-1203 (killer560 12-03: "0 pauses"): a shot paused at a wall goes on the moment the server's break is back
+     * and answered, with no split wait after it. The break came from a dig inside the first part, so the server has read
+     * that part and ticked since (its update and a ping after it are in): the rest lands in a later server tick.
+     */
+    private static boolean pauseBackNow;
+    /**
      * The answers to the server's pings, each sent {@link #ANSWER_DELAY_MS} after it was made while Charge is on (killer560,
      * 2026-10-25: the charge must never be dropped for time). GrimAC measures how far behind real time he may be from the
      * last ping he answered when a tick next arrives (Timer / TimerLimit lastMovementPlayerClock, javap 2.3.74): answered
@@ -1671,6 +1677,7 @@ public final class BlinkCharge {
                 LOGGER.info("[Blink] charge SHOT paused {} ms ({}) - the server has done it and GrimAC heard; going on",
                         waited, pausedWhy);
                 pausedWhy = null;
+                pauseBackNow = answersHeldTotal - pongsAtSplit >= 1;
             } else if (waited > SHOT_PAUSE_MAX_MS) {
                 int c;
                 synchronized (LOCK) {
@@ -1683,9 +1690,9 @@ public final class BlinkCharge {
                 pausedWhy = null;
             }
         }
-        boolean splitWaiting = shotLeft > 0 && (pausedWhy != null || tickStamp < shotLeftAt + 2
+        boolean splitWaiting = shotLeft > 0 && (pausedWhy != null || !pauseBackNow && (tickStamp < shotLeftAt + 2
                 || (answersHeldTotal - pongsAtSplit < SPLIT_WAIT_PINGS
-                && System.currentTimeMillis() - splitAtMs < SPLIT_WAIT_MAX_MS));
+                && System.currentTimeMillis() - splitAtMs < SPLIT_WAIT_MAX_MS)));
         if (splitWaiting) {
             if (!splitWaitSaid) {
                 splitWaitSaid = true;
@@ -1985,6 +1992,7 @@ public final class BlinkCharge {
                     shotLeftWhy = why;
                     shotLeftAt = tickStamp;
                     pongsAtSplit = answersHeldTotal;
+                    pauseBackNow = false;
                     splitAtMs = System.currentTimeMillis();
                     splitWaitSaid = false;
                     if (pausedWhy == null) {
@@ -2007,6 +2015,7 @@ public final class BlinkCharge {
                     shotLeftWhy = why;
                     shotLeftAt = tickStamp;
                     pongsAtSplit = answersHeldTotal;
+                    pauseBackNow = false;
                     splitAtMs = System.currentTimeMillis();
                     splitWaitSaid = false;
                     break;

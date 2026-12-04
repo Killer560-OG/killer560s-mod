@@ -43,7 +43,8 @@
      "Auto Clear no longer stands still after warping into a room: each trip ends on the landing the server confirmed instead of about 9 ticks later, and a room cleared while Tic Tac Toe waits for the computer starts at once instead of up to 2 s late.",
      "Auto Routes Multi Warp (No Blink): a path node or a run of etherwarp nodes now sends its first warp in the same tick as the rest, one tick sooner every chain; Auto Secret no longer stands 2 seconds on a route start it landed beside and can never reach.",
      "Dungeon sim: a Superboom leaves the cracked brick beside Waterfall's wall that Hypixel leaves standing, so a warp through it is blocked in the sim too, and Auto Routes no longer sends a boom again for a lone cracked brick beside a wall that already opened.",
-     "Blink Charge: a Blink shot paused at a Breaker Aura wall goes on as soon as the server breaks it, and a leap's teleport after a shot is no longer reported as the server setting the shot back."
+     "Blink Charge: a Blink shot paused at a Breaker Aura wall goes on as soon as the server breaks it, and a leap's teleport after a shot is no longer reported as the server setting the shot back.",
+     "AP3: a Blink Charge placed behind a terminal now banks while the terminal is being done, so the route no longer stands a second at the S4 terminal after finishing it; a Blink shot paused at a Breaker Aura wall goes on the moment the break is back."
     ]
    }
   ]

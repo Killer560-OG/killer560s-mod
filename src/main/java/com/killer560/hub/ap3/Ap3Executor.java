@@ -2066,7 +2066,7 @@ public final class Ap3Executor {
             }
             case LEAP -> tickLeap(client, player, node);
             case LEAP_COUNTER -> tickLeapCounter(client, player, node);
-            case TERMINAL -> tickTerminal(node);
+            case TERMINAL -> tickTerminal(player, node);
             case STOP -> tickStop(player);
             case LOOK -> tickLook(player, node);
             case BOOM -> tickBoom(client, player, node);
@@ -4903,7 +4903,7 @@ public final class Ap3Executor {
 
     // ---- TERMINAL: only a completion by YOU, never a GUI close --------------------------------------------
 
-    private static void tickTerminal(Ap3Node node) {
+    private static void tickTerminal(LocalPlayer player, Ap3Node node) {
         if (step == Step.PREP) {
             if (testMode) {
                 skipForTest(node);
@@ -4923,9 +4923,36 @@ public final class Ap3Executor {
                 chat(ModChat.good("Terminal done"), ModChat.dim(" - #" + number(node)));
             }
             finishNode();
-        } else if (terminalSolved(node)) {
+            return;
+        }
+        if (terminalSolved(node)) {
             LOGGER.info("[AP3] Terminal #{}: the terminal here is already solved, nothing to wait for", number(node));
             finishNode();
+            return;
+        }
+        chargeUnderTerminal(player, node);
+    }
+
+    /**
+     * A Blink Charge waiting behind this terminal in a box he stands in banks WHILE he does the terminal (killer560,
+     * 2026-12-03: "it should be charging Blink as it does the terminal in S4"); it used to start only once the terminal
+     * was done and cost a second there. He stands still in the terminal, so the still ticks bank with no physics paused;
+     * once done, the charge node finds its bank full and the route goes on in that same tick.
+     */
+    private static void chargeUnderTerminal(LocalPlayer player, Ap3Node terminal) {
+        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || !com.killer560.hub.blink.BlinkConfig.getInstance().isEnabled()
+                || (com.killer560.hub.blink.BlinkCharge.isActive() && BLINK_OWNER.equals(com.killer560.hub.blink.BlinkCharge.owner()))) {
+            return;
+        }
+        for (Ap3Node n : queue) {
+            if (n.type == Ap3Node.Type.BLINK_CHARGE && !n.blinkStop && !n.skippedForBlinkOff() && n.contains(player.position())) {
+                String why = com.killer560.hub.blink.BlinkCharge.beginFor(BLINK_OWNER, blinkChargeTarget(n));
+                if (why == null) {
+                    LOGGER.info("[AP3] blinkcharge #{}: charge started under terminal #{} - banking while the terminal is done",
+                            number(n), number(terminal));
+                }
+                return;
+            }
         }
     }
 
