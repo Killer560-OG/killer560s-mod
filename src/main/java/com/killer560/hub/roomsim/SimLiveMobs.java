@@ -346,23 +346,37 @@ public final class SimLiveMobs {
             BlockPos feet = standable(level, c);
             if (feet != null) return feet;
         }
+        // No tile center is standable: the nearest standable cell can be a ledge or a pillar top (Temple, Cages), whose small
+        // island reached no mob spot at all and made Auto Clear give both rooms up (acsim-giveup-1203). Try the standable
+        // cells around the centers (each island once) and start from the one that reaches the most floor.
+        BlockPos best = null;
+        int bestSize = 0;
+        Set<Long> done = new HashSet<>();
+        int floods = 0;
         for (BlockPos c : centers) {
-            for (int r = 1; r <= 11; r++) {
-                for (int dx = -r; dx <= r; dx++) {
-                    for (int dz = -r; dz <= r; dz++) {
+            for (int r = 1; r <= 11 && floods < 16; r++) {
+                for (int dx = -r; dx <= r && floods < 16; dx++) {
+                    for (int dz = -r; dz <= r && floods < 16; dz++) {
                         if (Math.max(Math.abs(dx), Math.abs(dz)) != r
                                 || layout.roomAtWorld(c.getX() + dx + 0.5, c.getZ() + dz + 0.5) != room) continue;
                         BlockPos feet = standable(level, c.offset(dx, 0, dz));
-                        if (feet != null) {
-                            LOGGER.info("[Sim] live mobs: no tile center of {} can be stood on - its walk check starts at {}",
-                                    layout.name(room), feet.toShortString());
-                            return feet;
+                        if (feet == null || done.contains(feet.asLong())) continue;
+                        Set<Long> island = reachable(level, layout, room, feet);
+                        done.addAll(island);
+                        floods++;
+                        if (island.size() > bestSize) {
+                            bestSize = island.size();
+                            best = feet;
                         }
                     }
                 }
             }
         }
-        return null;
+        if (best != null) {
+            LOGGER.info("[Sim] live mobs: no tile center of {} can be stood on - its walk check starts at {} and reaches {} cell(s)",
+                    layout.name(room), best.toShortString(), bestSize);
+        }
+        return best;
     }
 
     /** Where a mob stands in the room-relative spawn box {@code bx}: the standable cell nearest its middle (a box can be tall, over

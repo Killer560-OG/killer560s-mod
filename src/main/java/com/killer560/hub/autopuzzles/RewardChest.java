@@ -484,8 +484,9 @@ final class RewardChest {
                         + " {} of {} done elapsedTicks={}", tag, AutoPuzzleUtil.fmt(chest), why, clicks, sinceClick,
                 opened.size(), maxChests, elapsed());
         target = null;
-        ownWindow = why.startsWith("its window")
-                && !com.killer560.hub.autoclosechest.AutoCloseChestConfig.getInstance().isEnabled() ? OWN_WINDOW_WAIT : 0;
+        // Only Auto Close Chest's cheat Auto mode refuses the window; its plain mode waits for a key, so the window stays open.
+        var acc = com.killer560.hub.autoclosechest.AutoCloseChestConfig.getInstance();
+        ownWindow = why.startsWith("its window") && !(acc.isEnabled() && acc.isAuto()) ? OWN_WINDOW_WAIT : 0;
         if (opened.size() >= maxChests && ownWindow == 0) {
             finish("done");
         }

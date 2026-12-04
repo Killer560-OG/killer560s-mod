@@ -18,7 +18,8 @@
      "AP3 with Blink Charge: S4's first shot no longer slides out the side into the lava when your sneak was still held from the etherwarp onto the charge node (the charge now waits one tick standing, so the shot's first tick is not at sneak speed), and a shot paused at a Breaker Aura wall no longer freezes about a second when the wall's break comes back while something sent between ticks kept the tick open",
      "AP3: after a Fast Align lands you on its point, another Fast Align behind you no longer fires from outside its box and walks you back to it, which kept the next Run from ever starting.",
      "Inventory Sorter (cheat): new Sell/Drop Listed Items Before Sorting switch, off by default: before a sort it sells what is on Auto Sell's sell list through /trades and throws out what is on its drop list, never an Item Protect item, and says so in chat if the Trades menu will not open.",
-     "Dungeons Autopilot: a wither door a teammate already opened on the way in is now waited out as opening with the next warp made ready (about 2 ticks sooner, no false \"No wither key\"), and a go-back warp onto a node it can only land near no longer warps twice more saying \"Already there\" (about 2 s)"
+     "Dungeons Autopilot: a wither door a teammate already opened on the way in is now waited out as opening with the next warp made ready (about 2 ticks sooner, no false \"No wither key\"), and a go-back warp onto a node it can only land near no longer warps twice more saying \"Already there\" (about 2 s)",
+     "Auto Puzzles no longer leave the Ice Fill reward chest window open (and Auto Clear standing still) when Auto Close Chest is on in its plain mode, and the dungeon sim now puts starred mobs into Temple and Cages so Auto Clear no longer gives those rooms up."
     ]
    }
   ]
