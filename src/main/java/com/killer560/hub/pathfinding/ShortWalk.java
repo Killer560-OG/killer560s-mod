@@ -295,8 +295,10 @@ public final class ShortWalk {
         double allowed = Math.max(0.05, WalkPhysics.speedToStopWithin(remaining, model.friction) + 0.04);
         double ux = horizontal < 1.0e-6 ? 0 : dx / horizontal;
         double uz = horizontal < 1.0e-6 ? 0 : dz / horizontal;
-        chooseKeys(model, player.getYRot(), ux * allowed, uz * allowed,
-                sprintAllowed && !player.isInWater() && remaining > 1.5);
+        wantX = ux * allowed;
+        wantZ = uz * allowed;
+        sprintOk = sprintAllowed && !player.isInWater() && remaining > 1.5;
+        chooseKeys(model, player.getYRot(), wantX, wantZ, sprintOk);
         // ---- a jump: AutoWalker's rule, an obstacle in front this jump clears
         double heading = Math.toRadians(player.getYRot());
         double hx = -Math.sin(heading);
@@ -323,6 +325,17 @@ public final class ShortWalk {
         wantLeft = st > 0;
         wantRight = st < 0;
         wantSprint = bestSprint;
+    }
+
+    private static double wantX, wantZ;
+    private static boolean sprintOk;
+
+    /** His own click turned the body after this tick's keys were picked (util/HandDigAim): the same move from the new yaw.
+     *  A jump waits a tick, since a sprint jump's push goes along the facing. */
+    public static void rekey(LocalPlayer player) {
+        if (!isDriving() || !pressed) return;
+        wantJump = false;
+        chooseKeys(WalkPhysics.read(player), player.getYRot(), wantX, wantZ, sprintOk);
     }
 
     private static double offLine(Vec3 p, Vec3 a, Vec3 b) {

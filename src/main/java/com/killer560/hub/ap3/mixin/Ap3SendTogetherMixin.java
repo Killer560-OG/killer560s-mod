@@ -2,6 +2,7 @@ package com.killer560.hub.ap3.mixin;
 
 import com.killer560.hub.ap3.Ap3Executor;
 import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.Packet;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -21,13 +22,13 @@ public abstract class Ap3SendTogetherMixin {
 
     @ModifyVariable(method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;Z)V",
             at = @At("HEAD"), argsOnly = true, require = 0)
-    private boolean killer560smod$ap3HoldFlush(boolean flush) {
+    private boolean killer560smod$ap3HoldFlush(boolean flush, Packet<?> packet) {
         if (flush && Ap3Executor.holdFlush()) {
             Ap3Executor.noteHeldFlush();
             return false;
         }
         // The same for util/BeforeMove's turned digs and clicks (rbcause-1102: GrimAC RotationBreak's 15 ms lend).
-        if (flush && com.killer560.hub.util.BeforeMove.holdFlush()) {
+        if (flush && com.killer560.hub.util.BeforeMove.holdFlush(packet)) {
             com.killer560.hub.util.BeforeMove.noteHeldFlush();
             return false;
         }

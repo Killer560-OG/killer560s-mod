@@ -1962,6 +1962,7 @@ public final class ClearExecutor {
         confirmed = 0;
         nodes = null;
         position = null;
+        pendingInteract = null;   // a held hop left queued went ticks later, with the next owner's body on the move: GrimAC BadPacketsJ (hopclick-flags-1203)
         compDelay = 2;
         onComplete = null;
         pendingCompletion = null;
@@ -1984,9 +1985,19 @@ public final class ClearExecutor {
         positionPackets++;
     }
 
+    /** The queue's hops whose use went out: {@link #issued} counts the one still held too, and no landing of that one can be late. */
+    private static int sentHops() {
+        return issued.size() - (pendingInteract != null ? 1 : 0);
+    }
+
+    /** The tick's movement packet still has to report a hop's look: the body is not given back before it (BadPacketsJ). */
+    private static boolean hopWentThisTick() {
+        return !hopSendTicks.isEmpty() && hopSendTicks.get(hopSendTicks.size() - 1) == clientTicks;
+    }
+
     /** The unanswered warps of a queue being dropped: their landings are ours, not corrections, for a couple of s. */
     private static void noteStrayWarps() {
-        int unanswered = issued.size() - confirmed;
+        int unanswered = sentHops() - confirmed;
         if (unanswered > 0) {
             strayWarps = (strayDue() ? strayWarps : 0) + unanswered;
             strayUntilMs = System.currentTimeMillis() + 2000L;
@@ -2455,7 +2466,7 @@ public final class ClearExecutor {
      * @return true when the trip ended here
      */
     public static boolean finishArrivalEarly(Minecraft client) {
-        if (!goalFastArrival || syncDelay == 0 || client.player == null || pendingInteract != null
+        if (!goalFastArrival || syncDelay == 0 || client.player == null || pendingInteract != null || hopWentThisTick()
                 || (nodes != null && !nodes.isEmpty()) || issued.isEmpty()) {
             return false;
         }
@@ -2486,7 +2497,7 @@ public final class ClearExecutor {
      */
     public static boolean landingOnly(LocalPlayer player) {
         if (!goalFastArrival || pendingInteract != null || (nodes != null && !nodes.isEmpty()) || issued.isEmpty()
-                || confirmed >= issued.size()) {
+                || confirmed >= issued.size() || hopWentThisTick()) {
             return false;
         }
         BODY.giveBack(player);
@@ -2657,7 +2668,9 @@ public final class ClearExecutor {
         // the server keeps time, so the normal case is exactly STALL_TICKS). A warp in flight with no answer is judged
         // lost by RouteExecutor's ring (RouteExecutor.lostWarpTicks: the slowest recent landing + 3): Hypixel never answers a use it dropped, and
         // the old 20 ticks idled a whole second per lost warp (his acslow-1121 log, door 81).
-        int deadline = confirmed < issued.size() ? com.killer560.hub.autoroutes.RouteExecutor.lostWarpTicks() : STALL_TICKS;
+        // A hop still held (his clicks go first) has not been sent, so it is never judged lost nor banned.
+        boolean inFlight = confirmed < sentHops();
+        int deadline = inFlight ? com.killer560.hub.autoroutes.RouteExecutor.lostWarpTicks() : STALL_TICKS;
         // No mana: the hop waits for it unsent (doInteract) and the server refuses one already sent, so neither is a warp
         // that "never landed": the clock stands still while a hop is held, and a refused one is not banned (pipesnoland-1202:
         // 12-01 23:00 Pipes, four plans from the same spot each timed out, banned its first hop and ended in "no etherwarp path").
@@ -2667,10 +2680,10 @@ public final class ClearExecutor {
             return true;
         }
         if (ticksSinceProgress > deadline + ServerLag.ticksSince(progressLag)) {
-            if (confirmed < issued.size() && lastGood != null && !noMana) {
+            if (inFlight && lastGood != null && !noMana) {
                 TripCache.refuseHop(lastGood, issued.get(confirmed));   // the plan from here must not send it again
             }
-            offPath(confirmed < issued.size() ? "warp " + (confirmed + 1) + " never landed"
+            offPath(inFlight ? "warp " + (confirmed + 1) + " never landed"
                     : waitReason != null ? waitReason : "nothing moved for a second", null);
             return false;
         }
@@ -3025,6 +3038,17 @@ public final class ClearExecutor {
             return;
         }
         LocalPlayer player = client.player;
+        // With the warp item the trip swapped to still in hand, his click would ride it (a stick's click went out as
+        // an AOTV use, 1126-hx-greenwarp-same-use wire t195): his slot goes back first, in vanilla's order (slot, then
+        // his use), and the hop's own swap goes with the hop next tick. Whatever else the hop waits for below: held for a
+        // server teleport, it left his clicks on the warp item (1202-hx-hopclick-held-tp).
+        int slot = handBefore;
+        if (slot >= 0 && slot != player.getInventory().getSelectedSlot() && pendingItems != null && holdingAny(pendingItems)
+                && com.killer560.hub.autoclear.AutoClearFeature.hisUseClicksQueued(client) > 0 && !hasSwappedThisTick
+                && com.killer560.hub.util.HotbarSelect.inTick() && !com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
+            com.killer560.hub.util.HotbarSelect.select(client, player, slot);
+            hasSwappedThisTick = true;
+        }
         // An etherwarp goes only while the server has him sneaking. A screen of his opened and shut inside the tick (his
         // inventory, a click) releases every key, and the player_input saying so leaves before a hop sent late in that
         // tick: the server took the use as an Instant Transmission and nothing landed (62-argrim-1122-same-plan-openclick,
@@ -3180,16 +3204,6 @@ public final class ClearExecutor {
             // His right click goes out in this tick's handleKeybinds, after us, on his crosshair: a block click of his after
             // the hop's bare use_item in one tick is GrimAC PacketOrderN (experimental, 62-argrim-1122-same-plan-use).
             waitReason = "letting his right click go first";
-            // With the warp item the trip swapped to still in hand, his click would ride it (a stick's click went out as
-            // an AOTV use, 1126-hx-greenwarp-same-use wire t195): his slot goes back first, in vanilla's order (slot, then
-            // his use), and the hop's own swap goes with the hop next tick.
-            int slot = handBefore;
-            if (slot >= 0 && slot != player.getInventory().getSelectedSlot() && pendingItems != null
-                    && holdingAny(pendingItems) && !hasSwappedThisTick && com.killer560.hub.util.HotbarSelect.inTick()
-                    && !com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
-                com.killer560.hub.util.HotbarSelect.select(client, player, slot);
-                hasSwappedThisTick = true;
-            }
             LOGGER.info("[Path] hop held a tick: his right click goes first");
             pendingHeldTicks++;
             return;

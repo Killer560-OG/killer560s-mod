@@ -147,6 +147,7 @@ public final class RightClick {
         sentY = player.getY();
         sentZ = player.getZ();
         sentYaw = player.getYRot();
+        PlaceRotationGuard.onTeleportAnswered(sentYaw);
         sentPitch = player.getXRot();
         sentKnown = true;
     }

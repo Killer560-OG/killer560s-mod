@@ -58,6 +58,11 @@ Key rooms, and Blink, Inventory Walk, Zero Ping Etherwarp and Zero Ping Chain (t
   The guard now keeps the turns of the last clicks and misses all of them back to one surely judged (4 back, older than
   1 s, met no accept), and on 26.3 counts a teleport accept's look as a turn heard (GrimAC runs it through handleFlying).
   Read a server's `[testkit-gap] place ->` lines first: a click with no such line was dropped.
+  GrimAC judges ITEM USES (`use_item`) as places too, and a place with a movement packet within 15 ms behind it
+  ('lends its rotation') is judged by THAT packet's turn, not the one before. The guard records both: every
+  `use_item_on` and `use_item` is a click, and the turn of the move that follows within 50 ms is kept next to it
+  (`CLICK_ALT`). Before, two uses in one cycle both got the same nudge (180.03 and 180.03, x=0.0) and
+  62-argrim-1127-same-decide-use flagged 5 to 11 times on origin too (decideuse-dup-1203).
   AP3's BLOCK click goes at the head of sendPosition, BEFORE the move that carries its aim, and the guard's nudge rides
   that move: this is by design and clean (ap3blockturn-1117). GrimAC lends the place the move's look (testkit-gap probe:
   "place -> movement packet: 1 ms, lends its rotation"), and every passing 1105-ap3-same-block-* run has the same wire

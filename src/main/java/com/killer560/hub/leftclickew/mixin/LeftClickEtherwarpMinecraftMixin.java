@@ -57,7 +57,16 @@ public abstract class LeftClickEtherwarpMinecraftMixin {
     /** His held or clicked right click waits while AP3's held-back act has this tick (ap3holddig-1110). */
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void killer560smod$ap3HoldsUse(CallbackInfo ci) {
-        if (com.killer560.hub.ap3.Ap3Executor.holdsHisHand()) ci.cancel();
+        if (com.killer560.hub.ap3.Ap3Executor.holdsHisHand()) {
+            ci.cancel();
+            return;
+        }
+        com.killer560.hub.util.BeforeMove.holdHisUse((Minecraft) (Object) this); // his block click rides this tick's move packet
+    }
+
+    @Inject(method = "startUseItem", at = @At("RETURN"))
+    private void killer560smod$hisUseSent(CallbackInfo ci) {
+        com.killer560.hub.util.BeforeMove.releaseHisUse();
     }
 
     @Inject(method = "continueAttack", at = @At("RETURN"))

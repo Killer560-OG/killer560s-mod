@@ -1,9 +1,7 @@
 package com.killer560.hub.util;
 
-import com.killer560.hub.compat.McPackets;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 
@@ -42,6 +40,14 @@ public final class PlaceRotationGuard {
     private static final float[] CLICK_TURN = new float[8];
     private static final long[] CLICK_AT = new long[8];
     private static final boolean[] CLICK_DROPPABLE = new boolean[8];
+    /**
+     * The turn of the movement packet that followed the click within {@link #LEND_NS}: GrimAC lends the click that packet's
+     * look, so the click may be judged by this turn instead of {@link #CLICK_TURN} (62-argrim-1127-same-decide-use: two
+     * clicks in a row both judged 180.01, the second nudged off the first's stale 180.00 onto it). NaN when none followed.
+     */
+    private static final float[] CLICK_ALT = new float[8];
+    /** GrimAC lends a click the next movement packet's look within 15 ms; a margin on top for client versus server timing. */
+    private static final long LEND_NS = 50_000_000L;
     private static int clicks;
     /** A click newer than this when a teleport accept leaves may have met that teleport unanswered at the server. */
     private static final long TELEPORT_WINDOW_NS = 1_000_000_000L;
@@ -62,19 +68,32 @@ public final class PlaceRotationGuard {
         }
         if (p instanceof ServerboundMovePlayerPacket move && move.hasRotation()) {
             heard(move.getYRot(sentYaw));
-        } else if (p instanceof ServerboundAcceptTeleportationPacket accept) {
+            // Every click just before this packet (his click is followed by an off-hand one, and GrimAC may judge either).
             long now = System.nanoTime();
-            for (int i = Math.max(0, clicks - CLICK_AT.length); i < clicks; i++) {
-                if (now - CLICK_AT[i % CLICK_AT.length] < TELEPORT_WINDOW_NS) CLICK_DROPPABLE[i % CLICK_AT.length] = true;
+            for (int c = clicks - 1; c >= Math.max(0, clicks - CLICK_AT.length) && now - CLICK_AT[c % CLICK_AT.length] < LEND_NS; c--) {
+                CLICK_ALT[c % CLICK_AT.length] = lastTurn;
             }
-            float yaw = McPackets.acceptYRot(accept);
-            if (!Float.isNaN(yaw)) heard(yaw);
-        } else if (p instanceof ServerboundUseItemOnPacket) {
+        } else if (p instanceof ServerboundUseItemOnPacket || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket) {
+            // GrimAC judges an item use as a place too (decide-use: two uses in a row, both turned 180.03, flagged x=0.0)
             int i = clicks++ % CLICK_TURN.length;
             CLICK_TURN[i] = lastTurn; // a click with no turn since the last one leaves GrimAC's count where it was: the same turn
             CLICK_AT[i] = System.nanoTime();
             CLICK_DROPPABLE[i] = false;
+            CLICK_ALT[i] = Float.NaN;
         }
+    }
+
+    /**
+     * From {@code RightClick.onTeleportAnswered}: the teleport answer (26.3's accept, 26.2's movement packet behind it) told the
+     * server this yaw. Vanilla sends it on the Connection itself, so the send tap never sees it: until hopclick-flags-1203 a turn
+     * after a nudged look and a teleport was counted from the nudged yaw (guard 179.99, GrimAC 180.00, DuplicateRotPlace).
+     */
+    static void onTeleportAnswered(float yaw) {
+        long now = System.nanoTime();
+        for (int i = Math.max(0, clicks - CLICK_AT.length); i < clicks; i++) {
+            if (now - CLICK_AT[i % CLICK_AT.length] < TELEPORT_WINDOW_NS) CLICK_DROPPABLE[i % CLICK_AT.length] = true;
+        }
+        heard(yaw);
     }
 
     private static void heard(float yaw) {
@@ -91,7 +110,7 @@ public final class PlaceRotationGuard {
         long now = System.nanoTime();
         for (int k = 0; k < Math.min(clicks, CLICK_TURN.length); k++) {
             int i = (clicks - 1 - k) % CLICK_TURN.length;
-            if (Math.abs(turn - CLICK_TURN[i]) < 10 * SAME) return true;
+            if (Math.abs(turn - CLICK_TURN[i]) < 10 * SAME || Math.abs(turn - CLICK_ALT[i]) < 10 * SAME) return true;
             if (k >= 3 && !CLICK_DROPPABLE[i] && now - CLICK_AT[i] > TELEPORT_WINDOW_NS) return false;
         }
         return false;
@@ -151,7 +170,7 @@ public final class PlaceRotationGuard {
         if (yaw == yRotLast || turn <= MIN_TURN || !repeats(turn)) return Float.NaN;
         float step = yaw >= from ? NUDGE : -NUDGE;
         float nudged = yaw + step;
-        for (int k = 2; k <= CLICK_TURN.length + 1 && repeats(Math.abs(nudged - from)); k++) nudged = yaw + k * step;
+        for (int k = 2; k <= 2 * CLICK_TURN.length + 1 && repeats(Math.abs(nudged - from)); k++) nudged = yaw + k * step;
         self.setYRot(nudged);
         nudges++;
         if (nudges <= 20 || nudges % 100 == 0) {

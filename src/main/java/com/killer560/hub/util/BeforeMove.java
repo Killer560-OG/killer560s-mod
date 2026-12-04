@@ -2,6 +2,7 @@ package com.killer560.hub.util;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.event.Event;
+import com.killer560.hub.BuildVariant;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
@@ -33,6 +34,8 @@ public final class BeforeMove {
     }
 
     public static void register() {
+        ClientTickEvents.END_CLIENT_TICK.register(BeforeMove::flushIfOwed);
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> clear()); // a held write never outlives its connection
         ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(HEAD, Event.DEFAULT_PHASE);
         ClientTickEvents.START_CLIENT_TICK.register(HEAD, client -> {
             HandDigAim.tick(client);
@@ -43,6 +46,26 @@ public final class BeforeMove {
             }
         });
     }
+
+    private static int stranded;
+
+    /**
+     * END of every tick: a held write still owed its flush (no movement packet went this tick: a screen or a state that
+     * skips sendPosition) goes out now, in the order it was written, never left for a later tick. True when it flushed.
+     */
+    public static boolean flushIfOwed(Minecraft client) {
+        if (!flushOwed || holdFlush) return false;
+        if (client.player == null) {
+            flushOwed = false;
+            return false;
+        }
+        stranded++;
+        afterSendPosition(client.player);
+        return true;
+    }
+
+    /** Held writes flushed at a tick's end because no movement packet carried them (only goes up) - read by the testkit. */
+    public static int strandedFlushes() { return stranded; }
 
     /** Queues {@code send} for the head of this tick's {@code sendPosition}. */
     public static void queue(Runnable send) { QUEUE.add(send); }
@@ -69,17 +92,54 @@ public final class BeforeMove {
     }
 
     private static boolean holdFlush;
-    private static boolean flushOwed;
+    private static volatile boolean flushOwed;
 
     /** {@link HandDigAim}: hold the flush of his dig's packets until this tick's movement packet carries their look. */
     static void holdUntilMove(boolean on) {
         holdFlush = on;
         flushOwed |= on;
     }
+    private static boolean hisUseHeld;
+
+    /**
+     * HEAD of his own right click on a block (hopclick-1202): a hop turns the body for its use and gives it back the next
+     * tick, so the look the server last heard is the hop's while his click lands the tick after; when that tick's movement
+     * packet (the look that aims the click) was read over GrimAC's 15 ms lend later, RotationPlace judged the click by the
+     * hop's look. Written without a flush, the click leaves in one write with the movement packet behind it, as vanilla's
+     * order (handleKeybinds, then sendPosition) means. Nothing is delayed, queued or dropped; cheat builds only.
+     */
+    public static void holdHisUse(Minecraft mc) {
+        var p = mc.player;
+        boolean held = holdFlush;
+        HandDigAim.beforeUse(mc); // his camera is held off the body: the body onto his block first
+        hisUseHeld = !held && holdFlush;
+        if (!BuildVariant.CHEAT_FEATURES_ENABLED || p == null || holdFlush || !(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult h)
+                || h.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK || RightClick.heard(p, p.getYRot(), p.getXRot())) return;
+        hisUseHeld = true;
+        holdUntilMove(true);
+    }
+
+    /** RETURN of his right click: the click's packets are written; this tick's movement packet flushes them. */
+    public static void releaseHisUse() {
+        if (!hisUseHeld) return;
+        hisUseHeld = false;
+        holdUntilMove(false);
+    }
+
     private static int heldFlushes;
 
     /** For {@code Ap3SendTogetherMixin}: hold this send's flush (only BeforeMove's own sends, render thread). */
     public static boolean holdFlush() { return holdFlush && Minecraft.getInstance().isSameThread(); }
+
+    /**
+     * Hold this send's flush too: it goes behind a held write and ahead of the movement packet that carries its look (a
+     * player_input, say), and one flush there would send the held write early, out of that packet's write. From any thread:
+     * the network thread answers a keep-alive itself, in the middle of a slow tick (hopclick-flags-1203); that answer goes
+     * with the same tick's movement packet.
+     */
+    public static boolean holdFlush(net.minecraft.network.protocol.Packet<?> packet) {
+        return holdFlush() || flushOwed && !(packet instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket);
+    }
 
     public static void noteHeldFlush() { heldFlushes++; }
 
@@ -170,6 +230,9 @@ public final class BeforeMove {
 
     /** Drops anything queued (world change). */
     public static void clear() {
+        holdFlush = false;
+        flushOwed = false;
+        hisUseHeld = false;
         EARLY.clear();
         QUEUE.clear();
         DigWindow.clearPending();

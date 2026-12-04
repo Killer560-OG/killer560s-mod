@@ -116,6 +116,9 @@ public final class GreenRoomStart {
             ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("GreenRoomStart.tick", GreenRoomStart::tick));
         }
         lastWait = null;
+        if (warping || walking) {
+            return;   // off and on again inside one tick: the warp or walk under way goes on (nulling its goal threw in tickWarp)
+        }
         done = false;
         warpTried = false;
         warpMisses = 0;
