@@ -5556,10 +5556,62 @@ public final class AutoClearFeature {
         travelStarted = false;
     }
 
+    /**
+     * He stands in a trap room: no ability works there and {@link AutoClearUtils#canPath} always refuses, so a trip that
+     * waited to "land" never ended (1129-sim-ac-stray-solved, a stray zombie of Museum two rooms into New Trap: 2337
+     * ticks held). The way a player gets out: on foot through the door toward {@code target}, ended the tick his feet are
+     * in the next room (the key room walk's end).
+     * @return true when a walk is running or was tried this tick
+     */
+    private static boolean walkOutOfTrap(Minecraft client, LocalPlayer player, DungeonLayout layout, int target) {
+        int here = layout.currentRoom();
+        if (here < 0 || here == target || !AutoClearUtils.isTrap(layout, here) || !player.onGround()
+                || !ShortWalk.mixinApplied()) {
+            return false;
+        }
+        List<DungeonMapPathfinder.RoomStep> path = DungeonMapPathfinder.findPath(layout, here, target, false);
+        if (path == null || path.size() < 2) {
+            return false;
+        }
+        int door = path.get(0).door();
+        int next = path.get(1).room();
+        int cell = KeyRooms.sideCell(layout, door, next);
+        if (cell < 0) {
+            return false;
+        }
+        BlockPos gap = DungeonLayout.doorBlock(door).below();
+        int dx = cell % DungeonLayout.GRID - door % DungeonLayout.GRID;
+        int dz = cell / DungeonLayout.GRID - door / DungeonLayout.GRID;
+        BlockPos goal = keyStand(layout, next, true, gap.offset(dx * KEY_GOAL_IN, 0, dz * KEY_GOAL_IN));
+        java.util.function.Predicate<Vec3> in = feet -> KeyRooms.inside(layout, next, feet.x, feet.z);
+        ShortWalk.Plan plan = goal == null ? null : ShortWalk.plan(client.level, player, goal.above(), in);
+        if (plan == null) {
+            return false;
+        }
+        tripPrice = plan.ticks();
+        walkForMob = false;
+        walkForDoor = false;
+        walkForKeyRoom = next;
+        walkWhat = layout.name(next);
+        walkDoneAt = in;
+        ShortWalk.start(plan, "Auto Clear");
+        phase = Phase.WALK;
+        bodyWanted = true;
+        travelStarted = true;
+        walks++;
+        action = "walking out of " + layout.name(here) + " (no ability works in a trap room)";
+        LOGGER.info("[AutoClear] in {}: walking out toward {} ({}), {}", layout.name(here), walkWhat, layout.name(target),
+                plan.describe());
+        stepWalk(client, player);
+        return true;
+    }
+
     private static void travelToRoom(Minecraft client, LocalPlayer player, DungeonLayout layout, int room) {
         releaseUse(client);
         if (!AutoClearUtils.canPath(layout)) {
-            action = "waiting to land before the trip to " + roomName;
+            if (!walkOutOfTrap(client, player, layout, room)) {
+                action = "waiting to land before the trip to " + roomName;
+            }
             return;
         }
         // A mob of the room last seen somewhere (it left the view while he was elsewhere): go where it was, not to the
