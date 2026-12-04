@@ -37,7 +37,8 @@
      "Auto Routes: a node added last on a tile where the route's stack moves you off it (a bat added to the end of a route) now fires with that stack instead of waiting for a return that never comes.",
      "Dungeon sim: P3's room now keeps the wall, glass panes, quartz and lava on S1's way in, as in the real P3, instead of removing them when P3 starts.",
      "Auto Routes: an await that Auto Secret drives lets go the same tick when nothing that could count is in reach, instead of waiting 40 ticks",
-     "Quiz Solver now learns a question you answer by hand (long questions were missed before) for the server you are on, and answers it automatically in your next Quiz there."
+     "Quiz Solver now learns a question you answer by hand (long questions were missed before) for the server you are on, and answers it automatically in your next Quiz there.",
+     "Auto Routes: Secret Aura now places the Redstone Key (and clicks the key and wither essence skulls) from your Dungeon Breaker, so the Aspect of the Void in hand no longer teleports you a block off the route's node (Redstone Crypt walked or teleported at random); a warp the server moves you off right after its use, or a server move that breaks an etherwarp chain, now waits for that warp and sends it again from where you stand instead of the route standing still."
     ]
    }
   ]

@@ -479,6 +479,26 @@ public final class RouteExecutor {
         return true;
     }
 
+    /** A refused warp after something moved him off the warp's spot, with no look from here that holds on its block: the
+     *  AIM step steps him back onto the spot and the saved look goes from there (the same look from here cannot land). */
+    private static boolean stepBackRetry(LocalPlayer player, RouteNode node) {
+        double off = warpSpot == null ? 0.0 : Math.hypot(warpSpot.x - player.getX(), warpSpot.z - player.getZ());
+        // A step, never a walk across the room: a click's Instant Transmission moves him about a block.
+        if (warpSpot == null || hopIndex >= 0 || clearLook(player) != null || off <= CENTRE_TOLERANCE || off > 2.5) {
+            return false;
+        }
+        LOGGER.info("[AutoRoutes] Etherwarp ({}): no landing {} tick(s) after the use, and no look from {} holds on {} - "
+                + "stepping back onto its spot {} and sending it from there", nodeTag(node), stepTicks, fmt(player.position()),
+                warpTarget.toShortString(), fmt(warpSpot));
+        noteSecretGap("no landing " + stepTicks + " tick(s) after the use, moved off its spot - stepping back, sent again");
+        warpYaw = warpSavedYaw;
+        warpPitch = warpSavedPitch;
+        warpAimFrom = warpSpot;
+        warpCentreTicks = 0;
+        refusedRetries++;
+        return true;
+    }
+
     /** The crouched look onto {@link #warpTarget} from where he stands, or null when none holds on it. */
     private static TeleportUtils.Rotation clearLook(LocalPlayer player) {
         Vec3 eye = player.position().add(0.0, TeleportUtils.eyeHeight(true), 0.0);
@@ -1362,11 +1382,13 @@ public final class RouteExecutor {
                 stepTicks = 0;
                 return; // this tick's tickAction re-aims from here (the PREP branch) and fires as usual
             }
-            if (stepTicks <= 1 && warpRetries < MAX_REFUSED_RETRIES && warpTarget != null && clearLook(player) != null) {
+            if (stepTicks <= 1 && warpRetries < MAX_REFUSED_RETRIES && warpTarget != null) {
                 // Too soon to be this use's own answer: something sent before it moved him off the ring (twoautos-1202, a
                 // teammate's Redstone Crypt #4, one block, 1 tick after the use). Let go, the node was never entered again
                 // and the route stood until the 20 s stall. The use is waited for from here instead; if it never moves him
-                // the refused-warp retry below (tickWarp) aims again from where the server put him.
+                // the refused-warp retry below (tickWarp) aims again from where the server put him, or steps back onto the
+                // node's spot when no look from here holds (his own Redstone Crypt #4, 2026-12-03 15:17: no look held from
+                // the block the key click's Instant Transmission put him on, the node was let go and stood 60+ ticks).
                 reportCorrection(String.format(Locale.US,
                         "during etherwarp #%d (%.1f from its landing) - waiting for it from here", route.indexOf(node) + 1, off));
                 actionOrigin = feet(player);
@@ -4790,7 +4812,7 @@ public final class RouteExecutor {
                     // landing it is refused, not slow (refusedRetryTicks); three round trips cost 13-22 ticks after
                     // every secret click on Hypixel (his 2026-10-19 16:17 log).
                     || stepTicks > refusedRetryTicks() + serverLagTicks())
-                    && retryAim(player)) {
+                    && (stepBackRetry(player, node) || retryAim(player))) {
                 // No landing a round trip on, and he has not moved: the server refused the warp (its ray stopped short -
                 // his Doors #13 hop 3 on a jungle log, fullclear-1016 run 019). Aimed again from where he stands with a
                 // look that holds, it goes once more; the 61-tick wait below then let the node go off every ring and the
@@ -8167,6 +8189,14 @@ public final class RouteExecutor {
         RouteNode node = activeNode;
         if (node != null && node.type == RouteNode.Type.PATH && hopIndex >= 0 && !hops(node).isEmpty()) {
             loadHop(node, nearestHopOrigin(player, node));
+        } else if (node != null && node.type == RouteNode.Type.ETHERWARP && step == Step.CONFIRM && warpTarget != null
+                && warpRetries < MAX_REFUSED_RETRIES) {
+            // Its use is waited for from here, as after any early correction: let go, he stood off every ring and the
+            // route sat until the stall (rcrypt-1203, testkit 62-argrim-1202-pushwarp with the chain in flight). If no
+            // landing comes, tickWarp's refused-warp retry aims again from here.
+            LOGGER.info("[AutoRoutes] chain broken during {}: waiting for its use from {}", nodeTag(node), fmt(player.position()));
+            actionOrigin = feet(player);
+            teleportPacketSeen = false;
         } else {
             letGoAfterCorrection(client, player);
         }

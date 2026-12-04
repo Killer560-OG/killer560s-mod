@@ -569,6 +569,17 @@ public final class SecretAuraFeature {
                     + " yaw=" + fmt(client.player.getYRot()) + " pitch=" + fmt(client.player.getXRot()));
             return;
         }
+        // A skull or the key's redstone block is no vanilla interaction, so Hypixel fires the held item's right click
+        // ability on it: with the Aspect of the Void that is Instant Transmission ("There are blocks in the way!"), which
+        // moved him a block off the route's node and ate the warp sent after it (his Redstone Crypt #4, 2026-12-03 15:17).
+        int safeSlot = skullClick(bestKind) ? safeClickSlot(client.player) : -1;
+        if (safeSlot >= 0 && safeSlot != client.player.getInventory().getSelectedSlot()
+                && com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
+            logHeld("swapOrder", "the swap off the held item would follow "
+                    + com.killer560.hub.util.HotbarSelect.orderConflict() + " this tick (GrimAC PacketOrderE) target="
+                    + bestKind + "@" + xyz(bestPos));
+            return;
+        }
         stuckLast = Long.MIN_VALUE / 2;
         long key = bestPos.asLong();
         Attempt prev = attempts.get(key);
@@ -593,14 +604,8 @@ public final class SecretAuraFeature {
                     xyz(bestPos), count, tickNow());
             return; // no outline to strike; skipping beats sending an impossible hit
         }
-        if ("essence".equals(bestKind)) {
-            // killer560, 2026-10-19: "whenever it has to click on a wither essence it swaps to my dungeon breaker" - the held
-            // Aspect of the Void would teleport him toward the skull. With no breaker in the hotbar the click stays as it was.
-            int breakerSlot = com.killer560.hub.autoroutes.ItemIdentity.findHotbarSlotById(client.player,
-                    com.killer560.hub.autoroutes.ItemIdentity.BREAKER_ID);
-            if (breakerSlot >= 0) {
-                com.killer560.hub.util.HotbarSelect.select(client, client.player, breakerSlot);
-            }
+        if (safeSlot >= 0) {
+            com.killer560.hub.util.HotbarSelect.select(client, client.player, safeSlot);
         }
         net.minecraft.world.InteractionResult result = client.gameMode.useItemOn(client.player, InteractionHand.MAIN_HAND, hit);
         LOGGER.info("[SecretAura] click sent: kind={} pos={} face={} hit={},{},{} distToBox={} attempt={}/{} lever={} held={} swing={} tick={}",
@@ -620,6 +625,19 @@ public final class SecretAuraFeature {
         if (cfg.isAuraSwing()) {
             com.killer560.hub.compat.McCompat.swingUse(client.player);
         }
+    }
+
+    /** Clicks Hypixel answers with the held item's ability too: wither essence, the Redstone Key's skull, its block. */
+    private static boolean skullClick(String kind) {
+        return "essence".equals(kind) || "redstoneKey".equals(kind) || "redstoneNode".equals(kind);
+    }
+
+    /** The slot such a click goes from (killer560, 2026-10-19: "whenever it has to click on a wither essence it swaps to
+     *  my dungeon breaker"): the Dungeon Breaker, else an empty slot, else -1 (the click stays on the held item). */
+    private static int safeClickSlot(net.minecraft.client.player.LocalPlayer player) {
+        int slot = com.killer560.hub.autoroutes.ItemIdentity.findHotbarSlotById(player,
+                com.killer560.hub.autoroutes.ItemIdentity.BREAKER_ID);
+        return slot >= 0 ? slot : com.killer560.hub.autoroutes.ItemIdentity.findEmptyHotbarSlot(player);
     }
 
     /** Every block {@link #classify} can answer for. A superset is fine; missing one would hide a secret. */
