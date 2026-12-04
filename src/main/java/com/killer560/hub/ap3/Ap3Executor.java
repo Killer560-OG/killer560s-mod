@@ -1438,7 +1438,7 @@ public final class Ap3Executor {
      * modifier always takes the normal path (its gate is the point), and so does everything behind a {@code wait:}.
      */
     private static boolean gated(Ap3Node node) {
-        return ((node.closeGate || node.sectionDone > 0 || node.crystalWait > 0) && !testMode)
+        return ((node.closeGate || node.sectionDone > 0 || node.crystalWait > 0 || node.phaseWait) && !testMode)
                 || (node.leapCounter > 0 && !leapCleared.contains(node));
     }
 
@@ -1674,7 +1674,7 @@ public final class Ap3Executor {
     }
 
     private static String gateKind(Ap3Node node) {
-        return node.leapCounter > 0 ? "leap" : node.closeGate ? "close" : node.sectionDone > 0 ? "section" : node.crystalWait > 0 ? "crystal" : "leap";
+        return node.leapCounter > 0 ? "leap" : node.closeGate ? "close" : node.sectionDone > 0 ? "section" : node.crystalWait > 0 ? "crystal" : node.phaseWait ? "phase" : "leap";
     }
 
     /** What a gate waits for, in words: "2 leaps", "a terminal to close", "section 3 to be done", joined by "and". */
@@ -1691,6 +1691,9 @@ public final class Ap3Executor {
         }
         if (node.crystalWait > 0) {
             parts.add(node.crystalWait + (node.crystalWait == 1 ? " crystal" : " crystals") + " to be placed");
+        }
+        if (node.phaseWait) {
+            parts.add("the next phase to finish");
         }
         return parts.isEmpty() ? "nothing" : String.join(" and ", parts);
     }
@@ -1745,7 +1748,7 @@ public final class Ap3Executor {
             return null;
         }
         Ap3Node next = queue.remove(0);
-        if ((next.leapCounter > 0 || ((next.closeGate || next.sectionDone > 0 || next.crystalWait > 0) && !testMode)) && !leapCleared.remove(next)) {
+        if ((next.leapCounter > 0 || ((next.closeGate || next.sectionDone > 0 || next.crystalWait > 0 || next.phaseWait) && !testMode)) && !leapCleared.remove(next)) {
             engageLeapGate(next, player);
             // A wait already met as he arrives (the section already done, a terminal already closed in the box) goes on
             // this tick, not the next: the owner's "if section N is already complete when he steps on the node, fire at
@@ -1764,6 +1767,24 @@ public final class Ap3Executor {
     /** The crystal suffix: a left click on the wait sets it; the finished phases come from MaxorCrystalsFeature (one "2/2 Energy Crystals are now active!" line each). */
     private static boolean gateCrystalSkipped;
 
+    /** Phases finished so far this run: P3 sections done (1-4) plus Maxor crystal phases. Never drops within a run. */
+    private static int phasesFinished() {
+        int n = com.killer560.hub.maxor.MaxorCrystalsFeature.phasesDone();
+        for (int s = 1; s <= 4; s++) {
+            if (com.killer560.hub.leveraura.P3SectionTracker.sectionDone(s)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** The phase suffix: {@link #phasesFinished()} when the gate engaged; any rise releases (a left click on the wait sets it too). */
+    private static int gatePhaseBase;
+
+    private static boolean phaseOk(Ap3Node node) {
+        return !node.phaseWait || gateCrystalSkipped || testMode || phasesFinished() > gatePhaseBase;
+    }
+
     private static boolean crystalsOk(Ap3Node node) {
         return node.crystalWait == 0 || gateCrystalSkipped || testMode
                 || com.killer560.hub.maxor.MaxorCrystalsFeature.phasesDone() >= node.crystalWait;
@@ -1780,6 +1801,7 @@ public final class Ap3Executor {
         gateSectionSkipped = false;
         gateSectionLogged = false;
         gateCrystalSkipped = false;
+        gatePhaseBase = phasesFinished();
         lastPositions.clear();
         counted.clear();
         Minecraft client = Minecraft.getInstance();
@@ -1841,7 +1863,7 @@ public final class Ap3Executor {
                     com.killer560.hub.leveraura.P3SectionTracker.sectionTotal());
         }
         if (leapGateArrived >= node.leapCounter && (!node.closeGate || gateCloseDone) && sectionOk
-                && crystalsOk(node)) {
+                && crystalsOk(node) && phaseOk(node)) {
             leapGate = null;
             droppedGate = null;
             leapCleared.add(node);

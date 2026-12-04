@@ -280,6 +280,8 @@ public final class Ap3Feature {
         public Integer sectionDone;
         /** {@code crystals:<n>}: wait for n (1-2) End Crystals to appear within 5 blocks (2026-11-09). */
         public Integer crystalWait;
+        /** {@code phase}: fire only after the next P3 section or Maxor crystal phase finishes (ap3phasewait-1204). */
+        public boolean phaseWait;
         /** {@code crouch:<n>}: hold sneak n ticks from the tick the node fires (ap3-newroutes-1203). */
         public Integer crouchTicks;
         /** BLINK_CHARGE / BLINK_RELEASE: the tick count typed after the type, null = the max. */
@@ -332,6 +334,7 @@ public final class Ap3Feature {
             if (crystalWait != null) {
                 node.crystalWait = Math.max(0, Math.min(2, crystalWait));
             }
+            node.phaseWait = phaseWait;
             if (crouchTicks != null) {
                 node.crouchTicks = Math.max(0, Math.min(Ap3Node.MAX_CROUCH_TICKS, crouchTicks));
             }

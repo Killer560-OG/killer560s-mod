@@ -143,7 +143,7 @@ public final class Ap3Commands {
             "blinkrelease", "crystal");
     /** Modifiers offered after any {@code /ap3 add <type>}. */
     private static final List<String> COMMON_MODS = List.of("w1", "l1", "wait:", "precise", "jump", "edge", "ss", "close",
-            "leapcounter:", "sectiondone:", "crystals:");
+            "leapcounter:", "sectiondone:", "crystals:", "phase");
     /** Extra words {@code /ap3 add path} takes: the speed window, the heading and the terminal stop. */
     private static final List<String> PATH_MODS =
             List.of("start", "end", "1", "2", "3", "4", "exact", "speed:", "dir:", "dirtol:", "term");
@@ -593,7 +593,7 @@ public final class Ap3Commands {
         for (String[] line : EDIT_HELP) {
             ModChat.send(FEATURE, ModChat.value(line[0]), ModChat.dim(" - " + line[1]));
         }
-        ModChat.send(FEATURE, ModChat.dim("Modifiers after any /ap3 add: w<n> l<n> (trigger box in blocks), wait:<ms>, precise, ss, close (after a terminal is closed), sectiondone:<1-4> (after that P3 section is done), crystals:<1-2> (after that many Maxor crystal phases are complete),"
+        ModChat.send(FEATURE, ModChat.dim("Modifiers after any /ap3 add: w<n> l<n> (trigger box in blocks), wait:<ms>, precise, ss, close (after a terminal is closed), sectiondone:<1-4> (after that P3 section is done), crystals:<1-2> (after that many Maxor crystal phases are complete), phase (after the next P3 section or Maxor crystal phase finishes, any one),"
                 + " leapcounter:<n> (wait for n leaps; only aligns run meanwhile)."));
         ModChat.send(FEATURE, ModChat.dim("<n> is the node's number from /ap3 list and its world label (first node = 1)."));
     }
@@ -722,6 +722,9 @@ public final class Ap3Commands {
                         return null;
                     }
                     spec.sectionDone = sec;
+                } else if (t.equals("phase") || t.equals("afterphase") || t.equals("phasewait")) {
+                    // killer560 (2026-12-04): the node goes only after the next phase or section finishes, any one.
+                    spec.phaseWait = true;
                 } else if (t.matches("(crystals|crystal_wait|cw|cr)[:=]\\d+")) {
                     // killer560 (2026-11-09): wait until 1 or 2 Maxor crystal phases are complete this run.
                     int cw = Integer.parseInt(t.substring(t.indexOf(t.contains(":") ? ':' : '=') + 1));
@@ -1209,6 +1212,9 @@ public final class Ap3Commands {
         }
         if (node.crystalWait > 0) {
             sb.append(" crystals:").append(node.crystalWait);
+        }
+        if (node.phaseWait) {
+            sb.append(" phase");
         }
         if (node.crouchTicks > 0) {
             sb.append(" crouch:").append(node.crouchTicks);

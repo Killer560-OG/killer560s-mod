@@ -105,6 +105,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
     private boolean ssGate;
     /** The {@code close} suffix: fire only after a terminal is closed. */
     private boolean closeGate;
+    private boolean phaseWait;
     private int crystalWait;
     /** USE: the Skyblock id to swap to, or null for "use whatever is held". */
     private String itemId;
@@ -158,6 +159,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
             precise = n.precise;
             ssGate = n.ssGate;
             closeGate = n.closeGate;
+            phaseWait = n.phaseWait;
             crystalWait = n.crystalWait;
             blinkStop = n.blinkStop;
             itemId =n.useItemId == null || n.useItemId.isBlank() ? null : n.useItemId;
@@ -289,6 +291,11 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
         // The leapcounter: suffix (2026-10-26): 0 = none; any node type. Beside it the close suffix (2026-10-27).
         cells.add(field("Leap counter", 70));
         cells.add(closeGateCell());
+        // The phase suffix (ap3phasewait-1204): waits for the next P3 section or Maxor crystal phase to finish.
+        cells.add((cx, cy, cw) -> button(onOff("After next phase", phaseWait).getString(), b -> {
+            phaseWait = !phaseWait;
+            b.setMessage(onOff("After next phase", phaseWait));
+        }, cx, cy, cw, rowH));
         // The sectiondone:<n> suffix (2026-10-27): 0 = none, 1-4 = wait for that P3 section to be done.
         cells.add(field("Section done", 70));
         if (type.usesBlinkTicks()) {
@@ -621,6 +628,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
             node.jumpMod = jumpMod;
             node.ssGate = ssGate;
             node.closeGate = closeGate;
+            node.phaseWait = phaseWait;
             node.crystalWait = crystalWait;
             if (newType.usesPrecise()) {
                 node.precise = precise;
