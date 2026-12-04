@@ -2277,6 +2277,9 @@ public final class AutoClearFeature {
             action = "etherwarp to the Quiz";
             LOGGER.info("[AutoClear] trip to the Quiz (tile {}) - walking in starts Oruo", tile);
             started = AutoClearUtils.pathToRoom(layout, quiz, tile, 0);
+            if (started) {
+                ClearExecutor.endOnLanding();   // walking in starts Oruo: no settle first (acwait-1203)
+            }
         }
         if (!started) {
             quizTripFails++;
@@ -5904,6 +5907,9 @@ public final class AutoClearFeature {
             }
             return;
         }
+        // Every Auto Clear trip ends on its server-confirmed landing (step()'s TRAVEL asks finishArrivalEarly), never
+        // after the ~9-tick arrival settle: he stood still in every room he warped into (acwait-1203, 16 trips in 30 min).
+        ClearExecutor.endOnLanding();
         travelStarted = true;
         phase = Phase.TRAVEL;
     }

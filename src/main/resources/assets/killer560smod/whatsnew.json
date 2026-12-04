@@ -39,7 +39,8 @@
      "Auto Routes: an await that Auto Secret drives lets go the same tick when nothing that could count is in reach, instead of waiting 40 ticks",
      "Quiz Solver now learns a question you answer by hand (long questions were missed before) for the server you are on, and answers it automatically in your next Quiz there.",
      "Auto Routes: Secret Aura now places the Redstone Key (and clicks the key and wither essence skulls) from your Dungeon Breaker, so the Aspect of the Void in hand no longer teleports you a block off the route's node (Redstone Crypt walked or teleported at random); a warp the server moves you off right after its use, or a server move that breaks an etherwarp chain, now waits for that warp and sends it again from where you stand instead of the route standing still.",
-     "AP3: running a section again fires every node the tick you step onto it, with no wait on a terminal that is already solved, and Terminal Aura opens a terminal while your eyes are inside its stand. Dungeon sim: starting a phase from the Change Phase menu waits until you stand on the new floor before AP3 starts, the Dungeon Breaker gets its charges back as fast as in a real party run, and Section 4 starts on the ground"
+     "AP3: running a section again fires every node the tick you step onto it, with no wait on a terminal that is already solved, and Terminal Aura opens a terminal while your eyes are inside its stand. Dungeon sim: starting a phase from the Change Phase menu waits until you stand on the new floor before AP3 starts, the Dungeon Breaker gets its charges back as fast as in a real party run, and Section 4 starts on the ground",
+     "Auto Clear no longer stands still after warping into a room: each trip ends on the landing the server confirmed instead of about 9 ticks later, and a room cleared while Tic Tac Toe waits for the computer starts at once instead of up to 2 s late."
     ]
    }
   ]

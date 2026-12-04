@@ -3178,6 +3178,7 @@ public final class AutoSecretFeature {
         }
         tttGapRoom = pick.name();
         tttGapStage = 0;
+        com.killer560.hub.autopuzzles.AutoPuzzleActivity.release("Tic Tac Toe gap: " + tttGapRoom + " meanwhile");
         Autopilot.notePaused();
         permitLeaveHere();
         setPhase(Phase.DECIDE);

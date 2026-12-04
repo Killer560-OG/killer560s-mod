@@ -172,12 +172,24 @@ public final class AutoPuzzleActivity {
      * Routes for two seconds of nothing (killer560's rule: no fixed waits). Anything that marks again afterward starts
      * a new spell.
      */
+    /**
+     * The working spell ends now because the player is leaving the puzzle mid-run on purpose ({@code why}, logged), not
+     * because its last step is done: the puzzle is not marked ended. A Tic Tac Toe gap's room clear stood 16-53 ticks
+     * behind the grace of the board's last click (acwait-1203).
+     */
+    public static void release(String why) {
+        if (why != null && isWorking()) {
+            LOGGER.info("[AutoPuzzles] Activity: {} released - {} (spell of {} tick(s))", what(), why, ticks - spellStart);
+        }
+        lastMark = Integer.MIN_VALUE / 2;
+    }
+
     static void ended() {
         if (isWorking()) {
             LOGGER.info("[AutoPuzzles] Activity: {} ended its last step - other automation may carry on now"
                     + " (spell of {} tick(s))", what(), ticks - spellStart);
         }
-        lastMark = Integer.MIN_VALUE / 2;
+        release(null);
         com.killer560.hub.roomdatabase.RoomEntry room = com.killer560.hub.livemap.LiveMapFeature.currentRoomEntry();
         if (room != null && room.name != null) {
             endedRooms.put(room.name, ticks);
