@@ -252,7 +252,6 @@ public final class InteractiveMapFeature {
         if (com.killer560.hub.autoroutes.AutoRoutesFeature.onMapRoomClicked(layout, room)) {
             return;
         }
-        quietPath();
         AutoClearUtils.pathToSpot(layout, room, tile, x, z);
     }
 
@@ -323,7 +322,6 @@ public final class InteractiveMapFeature {
         boolean busy = ClearExecutor.isBusy() || pendingGoal != null;
         if (!busy) {
             DungeonLayout layout = DungeonLayout.capture();
-            quietPath();
             goal.run(layout, layout.roomOfCell(cell), cell);
             return;
         }
@@ -356,7 +354,6 @@ public final class InteractiveMapFeature {
             MapGoal goal = pendingGoal;
             int cell = pendingGoalCell;
             clearPendingGoal();
-            quietPath();
             goal.run(layout, layout.roomOfCell(cell), cell);
             return;
         }
@@ -415,7 +412,6 @@ public final class InteractiveMapFeature {
                 ModChat.send(CHAT, ModChat.bad("Current room is unknown"));
                 return;
             }
-            quietPath();
             goal.run(layout, room, layout.tiles(room)[0]);
         });
     }
@@ -431,14 +427,8 @@ public final class InteractiveMapFeature {
                 ModChat.send(CHAT, ModChat.bad("No locked doors found."));
                 return;
             }
-            quietPath();
             AutoClearUtils.pathToDoor(layout, door, LiveMapConfig.getInstance().isFaceDoorOnArrival());
         });
-    }
-
-    /** A path started from the map draws no waypoint boxes or lines in the world (killer560, 2026-11-18). */
-    private static void quietPath() {
-        ClearExecutor.quietNextPath();
     }
 
     private static void trackClears(Minecraft client) {

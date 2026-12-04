@@ -1,10 +1,7 @@
 package com.killer560.hub.livemap.autoclear;
 
 import com.killer560.hub.util.ModChat;
-import com.killer560.hub.util.WorldRenderUtils;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -42,18 +39,6 @@ public abstract class ClearNode {
         double dy = playerPos[1] - pos.y;
         double dz = playerPos[2] - pos.z;
         return dx * dx + dy * dy + dz * dz <= 0.1;
-    }
-
-    public void render(LevelRenderContext ctx) {
-        double eye = TeleportUtils.eyeHeight(this instanceof EtherNode);
-        float r = ((colour >> 16) & 0xFF) / 255f;
-        float g = ((colour >> 8) & 0xFF) / 255f;
-        float b = (colour & 0xFF) / 255f;
-        WorldRenderUtils.renderFilledBox(ctx, new AABB(pos.x - 0.1, pos.y + 0.1, pos.z - 0.1, pos.x + 0.1, pos.y + eye, pos.z + 0.1),
-                r, g, b, 100 / 255f);
-        WorldRenderUtils.renderFilledBox(ctx, new AABB(pos.x - 0.5, pos.y, pos.z - 0.5, pos.x + 0.5, pos.y + 0.1, pos.z + 0.5),
-                0f, 1f, 0f, 100 / 255f);
-        WorldRenderUtils.renderLineStrip(ctx, points, r, g, b, 1f, 2f);
     }
 
     protected boolean cancel() {
