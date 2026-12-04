@@ -69,8 +69,9 @@ final class Ap3RouteMath {
     static void step(RouteState s, Ap3DiscretePlanner.Action a, float yaw, boolean jump, boolean sprint,
                      Ap3DiscretePlanner.Model m, Ap3RouteCollide.Shapes world) {
         // aiStep zeroes ANY axis under 0.003 before anything else - the vertical one included.
-        double vx = Math.abs(s.vx) < Ap3AlignMath.ZERO_VELOCITY ? 0.0 : s.vx;
-        double vz = Math.abs(s.vz) < Ap3AlignMath.ZERO_VELOCITY ? 0.0 : s.vz;
+        boolean still = Ap3AlignMath.horizontalZeroed(s.vx, s.vz); // players: whole length, not per axis
+        double vx = still ? 0.0 : s.vx;
+        double vz = still ? 0.0 : s.vz;
         double vy = Math.abs(s.vy) < Ap3AlignMath.ZERO_VELOCITY ? 0.0 : s.vy;
         boolean onGround = s.onGround;
         // LocalPlayer.aiStep does the sprint key FIRST and the stop check SECOND, so holding sprint does not save

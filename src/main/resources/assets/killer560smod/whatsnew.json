@@ -21,7 +21,8 @@
      "Dungeons Autopilot: a wither door a teammate already opened on the way in is now waited out as opening with the next warp made ready (about 2 ticks sooner, no false \"No wither key\"), and a go-back warp onto a node it can only land near no longer warps twice more saying \"Already there\" (about 2 s)",
      "Auto Puzzles no longer leave the Ice Fill reward chest window open (and Auto Clear standing still) when Auto Close Chest is on in its plain mode, and the dungeon sim now puts starred mobs into Temple and Cages so Auto Clear no longer gives those rooms up.",
      "Dungeon keys picked up by a ranked player (\"[MVP+] Name has obtained Wither Key!\") are now counted from chat the moment the line comes, so Auto Clear, Blood Rush and the Dungeons Autopilot no longer wait up to a second for the sidebar after each key; Auto Clear also prices its etherwarp trips at what they really take (they were priced 8-11% short), so its hop, walk and room plan choices are right more often.",
-     "Auto Clear no longer stands for good when a trip to the next room starts inside a trap room (no ability works there): it now walks out through the door toward that room."
+     "Auto Clear no longer stands for good when a trip to the next room starts inside a trap room (no ability works there): it now walks out through the door toward that room.",
+     "AP3 route planning now stops a slow slide the way the game does: sideways and forward speed are cut to zero together only when the whole slide is under 0.003, not each on its own."
     ]
    }
   ]
