@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-04",
+  "summary": "Auto Clear no longer stands still after warping into a room:",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Auto Clear no longer stands still after warping into a room: each trip ends on the landing the server confirmed instead of about 9 ticks later, and a room cleared while Tic Tac Toe waits for the computer starts at once instead of up to 2 s late."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-03",
   "summary": "Cheat autos (Auto Routes, AP3, auras, auto puzzles): when on",
   "sections": [
