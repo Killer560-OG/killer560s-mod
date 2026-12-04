@@ -2302,7 +2302,15 @@ public final class ClearExecutor {
         // goes down now in a tick of its own (forceSneakNow reads active), since only a pending hop pressed it before and
         // holding the hop then held the sneak too (the 5570371237 deadlock).
         int max = com.killer560.hub.zpew.ZeroPingEtherwarp.chainMax();
-        if ((sneakSentAt < 0 || clientTicks - sneakSentAt < SNEAK_HEARD_TICKS) && nodes.get(0) instanceof ClearNode.EtherNode
+        boolean sneakUnheard = sneakSentAt < 0 || clientTicks - sneakSentAt < SNEAK_HEARD_TICKS;
+        // Waiting SNEAK_HEARD_TICKS for the sneak only pays when the burst saves more than that: with fewer than
+        // BURST_MIN_HOPS warps ahead the hops go one a tick as without Multi Warp (acplan-mw-1203: every one- and two-warp
+        // trip waited 3 ticks for the sneak, 6 ticks a trip against 3 with Multi Warp off, so both Multi Warp modes ran the
+        // same full-floor plan 2-4 s slower than off).
+        if (sneakUnheard && etherHopsAhead(BURST_MIN_HOPS) < BURST_MIN_HOPS) {
+            return false;
+        }
+        if (sneakUnheard && nodes.get(0) instanceof ClearNode.EtherNode
                 && max > 1 && (com.killer560.hub.blink.BlinkCharge.banked() > 0
                 || com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink())) {
             active = true;
@@ -3289,6 +3297,19 @@ public final class ClearExecutor {
     /** {@link #clientTicks} at the start of which the sent input first carried the sneak, -1 while it does not. */
     private static long sneakSentAt = -1;
     private static final int SNEAK_HEARD_TICKS = 3;
+    /** Warps a burst must carry to be worth waiting SNEAK_HEARD_TICKS for the sneak (each hop alone takes ~2 ticks). */
+    static final int BURST_MIN_HOPS = 3;
+
+    /** Etherwarp hops at the head of the path, counted up to {@code cap}. */
+    private static int etherHopsAhead(int cap) {
+        int n = 0;
+        for (ClearNode node : nodes) {
+            if (!(node instanceof ClearNode.EtherNode) || ++n >= cap) {
+                break;
+            }
+        }
+        return n;
+    }
     /** {@link #clientTicks} when the newest path hop went out: its landing time feeds the refused-warp deadline. */
     private static long lastIssueTick;
     /** {@code RightClick.itemUsesSent()} when this tick began (before every START handler): one hop use per tick. */
