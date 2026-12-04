@@ -866,6 +866,19 @@ public final class AutoRoutesFeature {
         return start != null && start.containsIn(frame, AutoRoutesConfig.getInstance().getHeight(), p.getBoundingBox());
     }
 
+    /** The feet block of the start node of room {@code room} (as {@link #warpToStartNode} aims at it); null when there is none. */
+    public static BlockPos startNodeFeet(DungeonLayout layout, int room) {
+        String name = layout == null || room < 0 ? null : layout.name(room);
+        int[] cr = name == null ? null : layout.clayRotation(room);
+        Route route = cr == null ? null : RouteStore.getInstance().forRoom(name);
+        RouteNode start = route == null ? null : route.startNode();
+        if (start == null) {
+            return null;
+        }
+        Vec3 real = RouteCoords.toReal(new RouteCoords.Frame(name, cr[0], cr[1], cr[2]), start.relativePos());
+        return BlockPos.containing(real.x, real.y + 0.01, real.z);
+    }
+
     /** The block a warp onto {@code node} aims at: the one under it, or the nearest etherwarpable one; null if none. */
     /** A start stack that opens with a dig, boom or use leaves a pocket by itself: its goal is not refused for having no way out. */
     private static void markIfOpensItself(Route route, RouteNode start, BlockPos goal) {

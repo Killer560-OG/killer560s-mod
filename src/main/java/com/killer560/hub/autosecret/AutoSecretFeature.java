@@ -364,6 +364,7 @@ public final class AutoSecretFeature {
         puzzleHoldRoom = null;
         puzzleHoldsSaid.clear();
         noRouteSaid.clear();
+        noBoomSaid.clear();
         instaTried.clear();
         instaKeySaid.clear();
         keysSeenAtDoor.clear();
@@ -4706,7 +4707,9 @@ public final class AutoSecretFeature {
             // In the node's room is not on the node: a go-to with no warp chain onto it is a failed trip, not an arrival
             // that then waits 40 ticks for a start node he is not on (la-warpmiss-1126, his Pressure Plates ledge,
             // 2026-11-25 15:34:22: "did not arm - skipped" after four bare "Failed").
-            tripFailed(NO_PATH);
+            if (!boomStartWall(client)) {
+                tripFailed(NO_PATH);
+            }
             return;
         }
         if (!arrived) {
@@ -4726,8 +4729,14 @@ public final class AutoSecretFeature {
             // Off the start node it never arms, so nothing waits 40 ticks for it (ap-startnode-arm-1129). A chain that
             // stopped short is tried again from here (his Well 11-29 21:53:01: a hop could not be aimed, the chain ended
             // bare in the room, "did not arm - skipped" 2 s later); a landing the planner chose off it is left at once.
+            if (landed && client.player != null && !client.player.onGround()) {
+                return;   // a warp's landing is not on the ground yet: the wall check needs him standing
+            }
+            if (boomStartWall(client)) {
+                return;
+            }
             if (landed) {
-                startNodeSkipped("landed off its start node");
+                startNodeSkipped("landed off its start node (at " + client.player.blockPosition().toShortString() + ")");
             } else {
                 tripFailed("the warp ended short of the start node");
             }
@@ -5105,9 +5114,37 @@ public final class AutoSecretFeature {
             setPhase(Phase.SETTLE);
             return;
         }
-        if (phaseTicks > ARM_TIMEOUT_TICKS) {
+        if (phaseTicks == 3 && !AutoRoutesFeature.inStartNodeRing() && boomStartWall(Minecraft.getInstance())) {
+            return;   // landed near a start node that a cracked wall shuts in: no 40 ticks of waiting for it
+        }
+        if (phaseTicks > ARM_TIMEOUT_TICKS && !boomStartWall(Minecraft.getInstance())) {
             startNodeSkipped("landed, but its start node did not arm");
         }
+    }
+
+    private static final Set<String> noBoomSaid = new HashSet<>();
+
+    /**
+     * The start node of the room is shut in by a cracked-brick wall (Silver Sword): the Superboom opens it, then the trip is
+     * decided again. False when it is not, or he has no Superboom (said once; the room is then left out as before).
+     */
+    private static boolean boomStartWall(Minecraft mc) {
+        BlockPos goal = trip == Trip.START_NODE && target != null ? AutoRoutesFeature.startNodeFeet(DungeonLayout.capture(), targetRoomId) : null;
+        if (goal == null || !PocketBreakOut.beginWall(mc, goal)) {
+            if (goal != null && PocketBreakOut.lackedBoom && noBoomSaid.add(target)) {
+                LOGGER.info("[AutoSecret] {}: its start node is behind a cracked-brick wall and there is no Superboom in the hotbar",
+                        target);
+                say(ModChat.bad("The start node of "), ModChat.value(target),
+                        ModChat.dim(" is behind a cracked wall - put a Superboom in the hotbar"));
+            }
+            return false;
+        }
+        if (PocketBreakOut.moveTo() != null) {
+            recoverTo(PocketBreakOut.moveTo(), true);
+        } else {
+            beginTravel(Trip.RECOVER);
+        }
+        return true;
     }
 
     private static void startNodeSkipped(String why) {

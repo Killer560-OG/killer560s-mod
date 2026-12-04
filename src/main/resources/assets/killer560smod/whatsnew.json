@@ -32,7 +32,8 @@
      "Dungeons Autopilot (Solo): after 300 it opens the blood door without stepping into the blood room, then goes back once to every room still short of its secrets that it can reach (runs its route again, takes a chest, skull or item still lying near the route, takes a cut-short trap room again) and stops only when nothing reachable is left.",
      "Hover Terminals and Hold To Click now work in the Termism terminal simulator, with the same pacing and click rules as the real terminals.",
      "Auto Clear no longer etherwarps again and again toward a walking mob (a Shadow Assassin) after a trip ended where it began: it walks to it or moves on.",
-     "Auto Blaze no longer fires the same aim again at a blaze that did not move after a volley that hit nothing: it moves to another spot at once, and a sneak or a small fall no longer counts as a new spot."
+     "Auto Blaze no longer fires the same aim again at a blaze that did not move after a volley that hit nothing: it moves to another spot at once, and a sneak or a small fall no longer counts as a new spot.",
+     "Dungeons Autopilot and Auto Secret now blow open a cracked-brick wall that shuts in a route's start node (Silver Sword) with a Superboom from the hotbar and start the route, instead of landing next to it and skipping the room; with no Superboom they say so once."
     ]
    }
   ]

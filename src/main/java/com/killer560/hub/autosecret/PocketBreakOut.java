@@ -28,6 +28,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
@@ -197,6 +198,124 @@ final class PocketBreakOut {
         active = true;
         ticks = 0;
         return true;
+    }
+
+    /** The last {@link #beginWall} found the wall but he carries no Superboom. */
+    static boolean lackedBoom;
+
+    /**
+     * Starts the Superboom on the cracked-stone-brick wall that seals {@code goal} (a start node's feet block) off from
+     * him (boomwall-1203: Silver Sword's start node sits behind one, and a warp can only land near it). False, and
+     * nothing touched, when the goal is open to him, is not a closed pocket, no block of its shell is cracked brick in
+     * his reach, or he carries no Superboom.
+     */
+    static boolean beginWall(Minecraft mc, BlockPos goal) {
+        LocalPlayer p = mc.player;
+        Level level = mc.level;
+        if (p == null || level == null || active || runs >= MAX_RUNS || !p.onGround() || !open(level, goal)) {
+            LOGGER.info("[AutoSecret] wall check: no - active {} runs {} ground {} goalOpen {} goal {} state {} above {} below {} me {}", active, runs,
+                    p != null && p.onGround(), level != null && open(level, goal), goal,
+                    level == null ? null : level.getBlockState(goal), level == null ? null : level.getBlockState(goal.above()),
+                    level == null ? null : level.getBlockState(goal.below()), p == null ? null : p.blockPosition());
+            return false;
+        }
+        lackedBoom = false;
+        LongOpenHashSet pocket = new LongOpenHashSet();
+        List<BlockPos> cells = new ArrayList<>();
+        pocket.add(goal.asLong());
+        cells.add(goal);
+        Vec3 eye = p.getEyePosition();
+        Set<BlockPos> shell = new HashSet<>();   // the cracked bricks against the pocket
+        for (int i = 0; i < cells.size(); i++) {
+            for (Direction d : Direction.values()) {
+                BlockPos n = cells.get(i).relative(d);
+                if (pocket.contains(n.asLong())) {
+                    continue;
+                }
+                if (open(level, n)) {
+                    pocket.add(n.asLong());
+                    cells.add(n);
+                    if (cells.size() > MAX_POCKET || n.equals(p.blockPosition())) {
+                        LOGGER.info("[AutoSecret] wall check: no - pocket open to him or a room: {} cells at {}", cells.size(), n);
+                        return false;   // open to him, or a room
+                    }
+                } else if (level.getBlockState(n).is(Blocks.CRACKED_STONE_BRICKS)) {
+                    shell.add(n.immutable());
+                }
+            }
+        }
+        // The wall is the cracked bricks joined to the shell, up to its thickness; the tap goes on the one he can see.
+        Set<BlockPos> wallBlocks = new HashSet<>(shell);
+        for (int layer = 1; layer < MAX_WALLS; layer++) {
+            for (BlockPos w : List.copyOf(wallBlocks)) {
+                for (Direction d : Direction.values()) {
+                    BlockPos n = w.relative(d);
+                    if (!pocket.contains(n.asLong()) && level.getBlockState(n).is(Blocks.CRACKED_STONE_BRICKS)) {
+                        wallBlocks.add(n);
+                    }
+                }
+            }
+        }
+        BlockPos best = null;
+        for (BlockPos w : wallBlocks) {
+            if (!refused.contains(w) && BlockHits.boxDistanceSq(eye, w) <= REACH * REACH
+                    && BlockHits.exposedSurface(level, w, eye) != null
+                    && (best == null || BlockHits.boxDistanceSq(eye, w) < BlockHits.boxDistanceSq(eye, best))) {
+                best = w;
+            }
+        }
+        LOGGER.info("[AutoSecret] wall check: pocket {} cells, shell {}, wallBlocks {}, best {}", pocket.size(), shell.size(), wallBlocks.size(), best);
+        boolean boom = RouteExecutor.superboomSlot(p) >= 0;
+        moveTo = null;
+        if (best == null && boom) {
+            best = wallFrom(level, p, pocket, wallBlocks);   // none of it shows from here (he landed beside it): warp to where it does
+        }
+        lackedBoom = best != null && !boom;
+        if (best == null || lackedBoom) {
+            moveTo = null;
+            return false;
+        }
+        runs++;
+        started++;
+        behind.clear();
+        shell.remove(best);
+        behind.addAll(shell.stream().sorted().toList());   // what the wall's own blast leaves of the bricks against the pocket
+        wall = best;
+        breaker = false;
+        search = null;
+        sends = 0;
+        ticks = 0;
+        waiting = -1;
+        active = moveTo == null;   // else the warp onto the stand comes first ({@link #landed})
+        LOGGER.info("[AutoSecret] start node {} is shut in by a cracked-brick wall: Superboom on {} from {} (pocket of {} cell(s))",
+                goal.toShortString(), best.toShortString(), moveTo == null ? "here" : moveTo.toShortString(), pocket.size());
+        return true;
+    }
+
+    /** The wall block that shows from a cell next to it, and (in {@link #moveTo}) that cell: the nearest to him; null if none. */
+    private static BlockPos wallFrom(Level level, LocalPlayer p, LongOpenHashSet pocket, Set<BlockPos> wallBlocks) {
+        BlockPos stand = null;
+        BlockPos block = null;
+        for (BlockPos w : wallBlocks) {
+            for (Direction d : Direction.values()) {
+                BlockPos n = w.relative(d);
+                for (int dy = 0; dy <= 2 && !pocket.contains(n.asLong()) && open(level, n); dy++) {
+                    BlockPos c = n.below(dy);
+                    if (refused.contains(c) || pocket.contains(c.asLong()) || !open(level, c) || !open(level, c.above())
+                            || !TeleportUtils.landable(c.below())) {
+                        continue;
+                    }
+                    Vec3 eye = new Vec3(c.getX() + 0.5, c.getY() + p.getEyeHeight(), c.getZ() + 0.5);
+                    if (BlockHits.boxDistanceSq(eye, w) <= REACH * REACH && BlockHits.exposedSurface(level, w, eye) != null
+                            && (stand == null || c.distSqr(p.blockPosition()) < stand.distSqr(p.blockPosition()))) {
+                        stand = c.immutable();
+                        block = w;
+                    }
+                }
+            }
+        }
+        moveTo = stand;
+        return block;
     }
 
     /** The look for the way out, a few ms a tick: every stand for one block to open, then for two, then three. */
@@ -389,7 +508,7 @@ final class PocketBreakOut {
             return DONE_FAILED;
         }
         BODY.tick(p, true);
-        if (open(mc.level, wall)) {
+        while (open(mc.level, wall)) {   // a wall's blast may take the blocks behind it too
             if (behind.isEmpty()) {
                 end(p, "the block at " + wall.toShortString() + " is gone");
                 return DONE_DECIDE;
@@ -444,6 +563,9 @@ final class PocketBreakOut {
         if (Math.abs(yaw - p.getYRot()) > 0.5f || Math.abs(pitch - p.getXRot()) > 0.5f) {
             BODY.turn(p, yaw, pitch);   // the tap goes a tick later, from a body a movement packet has reported
             return DONE_NOT;
+        }
+        if (com.killer560.hub.util.ActionGate.hisAttackOrSwapQueued(mc)) {
+            return DONE_NOT;   // his attack goes after a dig of ours in this tick: experimental GrimAC PacketOrderI
         }
         if (breaker) {
             RouteExecutor.digBlock(mc, p, wall);
