@@ -1625,6 +1625,11 @@ public final class LiveMapFeature {
         groupsDirty = true;
     }
 
+    /** Test hook (testkit 1204-logic-map-corner): the start corner calibrating would pick, "x,z,size". */
+    public static String testCorner(int floor, int mx, int mz, int len) {
+        return DungeonMapScanner.testCorner(floor, mx, mz, len);
+    }
+
     /** Test hook (testkit 1121-logic-map-atlas-split): sets the map item's reading ({@link DungeonMapScanner#testSetCells}
      *  format) over the floor {@link #testLoadFloor} left, and returns the rebuilt grouping as "rooms|Name:tiles/cells ...". */
     public static String testLoadMap(String[] rows) {

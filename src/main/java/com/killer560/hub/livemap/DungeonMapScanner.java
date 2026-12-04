@@ -422,23 +422,16 @@ final class DungeonMapScanner {
         mapRoomSize = foundLength;
         int measuredX = (foundStart & 127) % (mapRoomSize + 4);
         int measuredZ = (foundStart >> 7) % (mapRoomSize + 4);
-        // Every floor's corner from a table, not just E-F3 (the reference measures F4 and up from the entrance run).
-        // His logs (26.1.2 Dungeons, 2026-10): F5/F6/F7/M5 calibrated at (5,5) 193 times and M4 at (5,16) 47 times, but
-        // two M5 runs on 2026-10-08 measured (16,5) - a 5-wide grid on a 6x6 floor - and that reading is used for the
-        // whole run. A floor's corner is fixed (its grid is centered on the 128px map), so the table cannot be wrong
-        // that way; the measurement is only used where the floor is unknown.
-        int[] known = knownCorner(floorNumber());
-        if (known != null) {
-            startCornerX = known[0];
-            startCornerZ = known[1];
-            mapRoomSize = known[2];
-            if (known[0] != measuredX || known[1] != measuredZ || known[2] != foundLength) {
-                LOGGER.info("[LiveMap] Dungeon map entrance run measured corner ({},{}) size {}; using the floor's ({},{}) size {}",
-                        measuredX, measuredZ, foundLength, known[0], known[1], known[2]);
-            }
-        } else {
-            startCornerX = measuredX;
-            startCornerZ = measuredZ;
+        // A floor's grid is centered on the 128px map, so its corner depends on how many cells THIS run's grid has (F5/M5
+        // are 5 or 6 wide per run: his 12-04 log measured (16,5) on three of four runs). The measurement is used when it is
+        // a centered corner for this floor, the table only when it is not (an ad or odd entrance reading).
+        int[] c = chooseCorner(floorNumber(), measuredX, measuredZ, foundLength);
+        startCornerX = c[0];
+        startCornerZ = c[1];
+        mapRoomSize = c[2];
+        if (c[0] != measuredX || c[1] != measuredZ || c[2] != foundLength) {
+            LOGGER.info("[LiveMap] Dungeon map entrance run measured corner ({},{}) size {}; using the floor's ({},{}) size {}",
+                    measuredX, measuredZ, foundLength, c[0], c[1], c[2]);
         }
         calibrated = true;
         calibratedLevel = Minecraft.getInstance().level;
@@ -446,6 +439,28 @@ final class DungeonMapScanner {
         LOGGER.info("[LiveMap] Dungeon map calibrated: roomSize={} startCorner=({},{}) floor={}",
                 mapRoomSize, startCornerX, startCornerZ, DungeonState.getFloor());
         return true;
+    }
+
+    /** The corner {x, z, size} to use: each measured axis when it is a centered corner of a 3-6 cell grid of this size
+     *  (within 1 px, Hypixel rounds oddly), else the floor's table value; the table whole when the size or floor differs (18px floors: the pixel run wraps, a corner of 22 reads 0). */
+    static int[] chooseCorner(int floor, int mx, int mz, int len) {
+        int[] k = knownCorner(floor);
+        if (k == null) {
+            return new int[]{mx, mz, len};
+        }
+        if (k[2] != len || len != 16) {
+            return k;
+        }
+        return new int[]{centered(mx, len) ? mx : k[0], centered(mz, len) ? mz : k[1], k[2]};
+    }
+
+    private static boolean centered(int m, int size) {
+        for (int n = 3; n <= 6; n++) {
+            if (Math.abs(m - (128 - (n * (size + 4) - 4)) / 2) <= 1) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The map's start corner and room size {x, z, size} for a floor number (0 = Entrance), or null when the floor is
@@ -460,6 +475,12 @@ final class DungeonMapScanner {
             case 5, 6, 7 -> new int[]{5, 5, 16};
             default -> null;
         };
+    }
+
+    /** Test hook (testkit 1204-logic-map-corner): the corner calibrate would use, as "x,z,size". */
+    static String testCorner(int floor, int mx, int mz, int len) {
+        int[] c = chooseCorner(floor, mx, mz, len);
+        return c[0] + "," + c[1] + "," + c[2];
     }
 
     /** Test hook (testkit 1121-logic-map-atlas-split): the map item's reading per cell as text rows, '.' nothing,
