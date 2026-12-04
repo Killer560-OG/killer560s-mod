@@ -72,7 +72,7 @@ public final class InventorySorterExecutor {
     /** Ticks the loadout swap may take (the menu has 5 s to open, then a click and a close). */
     private static final int LOADOUT_TIMEOUT_TICKS = 240;
 
-    private enum State { IDLE, WAITING_LOBBY, LOADOUT, STORAGE, SACKS, WAIT_SCREEN, SORTING }
+    private enum State { IDLE, WAITING_LOBBY, LOADOUT, STORAGE, SACKS, CLEAN, WAIT_SCREEN, SORTING }
 
     /** Hypixel will not open a backpack, the Ender Chest or the storage menu for about this long after a warp or server
      *  switch (killer560, 2026-11-03: "it needs to wait to open backpacks and stuff for 4 seconds after a warp"; his own
@@ -205,6 +205,20 @@ public final class InventorySorterExecutor {
             ModChat.log(InventorySorterCommands.FEATURE, ModChat.text(layout.name() + ": " + layout.looseSlots()
                     + " slot(s) were saved before exact items existed, so any copy of that item fills them. Save the layout again to pin the exact one."));
         }
+        clean = InventorySorterConfig.getInstance().isSellDropFirst() ? InvSortClean.create(client) : null;
+        if (clean != null) {
+            setState(State.CLEAN);
+            return;
+        }
+        afterClean(client);
+    }
+
+    /** The Sell/Drop Listed Items Before Sorting step of this run, null when off or nothing is listed. */
+    private static InvSortClean clean;
+
+    /** Listed items are gone (or there were none): the layout's loadout, then storage or the sort. */
+    private static void afterClean(Minecraft client) {
+        InventoryLayout layout = targetLayout;
         if (layout.loadout() > 0) {
             // The layout's Hypixel loadout first (killer560, 2026-11-04): a loadout swap can change what he carries, so
             // storage and the sort plan from the inventory it leaves, not the one it started with.
@@ -379,6 +393,15 @@ public final class InventorySorterExecutor {
                     LOGGER.info("[InvSort] Storage done: {} fetched, {} dumped, {} clicks, not found {}",
                             storage.fetched(), storage.dumped(), storage.clicks(), storage.notFound());
                     afterStorage(client);
+                }
+            }
+            case CLEAN -> {
+                boolean mayAct = pacedAndStill();
+                if (state == State.IDLE) {
+                    return;
+                }
+                if (clean.tick(client, mayAct)) {
+                    afterClean(client);
                 }
             }
             case SACKS -> {

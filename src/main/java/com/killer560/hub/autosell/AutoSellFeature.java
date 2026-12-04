@@ -294,7 +294,7 @@ public final class AutoSellFeature {
 
     /** Keep 50% Skeleton Master Chestplates: a max quality roll ({@code baseStatBoostPercentage} 50) gets an identity that is
      *  on no list, so it is skipped like any unlisted stack (never clicked, one "not on the sell list" line). */
-    static String keepOrIdentity(ItemStack stack, boolean keep) {
+    public static String keepOrIdentity(ItemStack stack, boolean keep) {
         String id = identityOf(stack);
         if (keep && "SKELETON_MASTER_CHESTPLATE".equals(id)) {
             net.minecraft.nbt.CompoundTag tag = com.killer560.hub.util.ItemNbt.view(stack);
@@ -305,6 +305,14 @@ public final class AutoSellFeature {
         return id;
     }
 
+
+    /** Whether Auto Sell would sell this stack in a sell menu: on the sell list, off the never-sell list, not an Item Protect item. */
+    public static boolean isSellListed(ItemStack stack) {
+        AutoSellConfig cfg = AutoSellConfig.getInstance();
+        String id = stack.isEmpty() ? null : keepOrIdentity(stack, cfg.isKeepMaxSkeletonMaster());
+        return id != null && cfg.getSellIdentities().contains(id) && !cfg.getNeverSellIdentities().contains(id)
+                && !com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(stack);
+    }
 
     private static List<AutoSellVisit.Stack> stacksOf(List<Slot> slots) {
         List<AutoSellVisit.Stack> out = new ArrayList<>(slots.size());
@@ -352,7 +360,7 @@ public final class AutoSellFeature {
         return out;
     }
 
-    static boolean isOwnInventorySlot(Slot slot) {
+    public static boolean isOwnInventorySlot(Slot slot) {
         return slot.container instanceof Inventory && slot.getContainerSlot() >= 0 && slot.getContainerSlot() < 36;
     }
 
@@ -384,7 +392,7 @@ public final class AutoSellFeature {
      * the trades menu") - it is a Hypixel NPC shop, told by the hopper in slot 49 whose lore says "Click items in your
      * inventory to sell" or ends "Click to buyback" (Item Protection's sell-menu test, from the reference).
      */
-    static boolean isSellScreen(AbstractContainerScreen<?> screen, AutoSellConfig cfg) {
+    public static boolean isSellScreen(AbstractContainerScreen<?> screen, AutoSellConfig cfg) {
         String title = titleOf(screen);
         if (BAZAAR_FLOW.matcher(title).find()) {
             return false;

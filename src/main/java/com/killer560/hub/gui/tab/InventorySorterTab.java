@@ -101,6 +101,10 @@ public class InventorySorterTab extends BaseTab implements KeyCaptureTab {
                 contentX, y, contentWidth, 18));
         y += 22;
 
+        widgets.add(onOffButton("Sell/Drop Listed Items Before Sorting", cfg::isSellDropFirst, cfg::setSellDropFirst, cfg::save,
+                requestRebuild, contentX, y, contentWidth, 18));
+        y += 22;
+
         // Dump Into Chest (killer560, 2026-11-04).
         widgets.add(onOffButton("Dump Button On Chests", cfg::isDumpButton, cfg::setDumpButton, cfg::save, requestRebuild,
                 contentX, y, contentWidth, 18));

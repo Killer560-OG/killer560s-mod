@@ -56,6 +56,8 @@ public final class InventorySorterConfig {
     private boolean dumpHotbar = true;
     /** Fetch Missing From Sacks (invsortsacks-1113): what no storage page holds is asked of the sacks with /gfs. */
     private boolean fetchSacks = true;
+    /** Sell/Drop Listed Items Before Sorting (invsort-selldrop-1204): Auto Sell's sell list is sold and its drop list thrown out first. */
+    private boolean sellDropFirst = false;
     /** Key (or mouse button) code that dumps into the open chest, KeyUtil.NONE for none. */
     private int dumpKey = KeyUtil.NONE;
 
@@ -94,6 +96,7 @@ public final class InventorySorterConfig {
             // Dump Hotbar became ON by default (dumpbtn-1105): a file without the version key gets it ON once.
             cfg.dumpHotbar = !obj.has("dumpHotbarV2") || ConfigJson.getBool(obj, "dumpHotbar", cfg.dumpHotbar);
             cfg.fetchSacks = ConfigJson.getBool(obj, "fetchSacks", cfg.fetchSacks);
+            cfg.sellDropFirst = ConfigJson.getBool(obj, "sellDropFirst", cfg.sellDropFirst);
             cfg.dumpKey = KeyUtil.sanitizeBind(ConfigJson.getInt(obj, "dumpKey", KeyUtil.NONE));
             if (obj.has("layoutOrder") && obj.get("layoutOrder").isJsonArray()) {
                 for (com.google.gson.JsonElement el : obj.getAsJsonArray("layoutOrder")) {
@@ -136,6 +139,7 @@ public final class InventorySorterConfig {
             obj.addProperty("dumpHotbar", dumpHotbar);
             obj.addProperty("dumpHotbarV2", true);
             obj.addProperty("fetchSacks", fetchSacks);
+            obj.addProperty("sellDropFirst", sellDropFirst);
             obj.addProperty("dumpKey", dumpKey);
             com.google.gson.JsonArray order = new com.google.gson.JsonArray();
             for (String name : layoutOrder) {
@@ -264,6 +268,14 @@ public final class InventorySorterConfig {
 
     public void setFetchSacks(boolean v) {
         this.fetchSacks = v;
+    }
+
+    public boolean isSellDropFirst() {
+        return sellDropFirst;
+    }
+
+    public void setSellDropFirst(boolean v) {
+        this.sellDropFirst = v;
     }
 
     public int getDumpKey() {

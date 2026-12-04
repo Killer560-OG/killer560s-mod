@@ -16,7 +16,8 @@
      "Dungeons Autopilot Solo 300 opens the blood door on the way before 300 when it holds the Blood Key and the door costs little, goes back at once to a room whose route ran without taking its secrets, and plans trips by Multi Warp bursts and the cheapest whole-room secret cover",
      "Dungeons Auto Clear with Multi Warp: a lone single warp goes one a tick again, a dropped bat no longer sends later bats back to the same two blocks, and Multi Warp is never priced above plain warps",
      "AP3 with Blink Charge: S4's first shot no longer slides out the side into the lava when your sneak was still held from the etherwarp onto the charge node (the charge now waits one tick standing, so the shot's first tick is not at sneak speed), and a shot paused at a Breaker Aura wall no longer freezes about a second when the wall's break comes back while something sent between ticks kept the tick open",
-     "AP3: after a Fast Align lands you on its point, another Fast Align behind you no longer fires from outside its box and walks you back to it, which kept the next Run from ever starting."
+     "AP3: after a Fast Align lands you on its point, another Fast Align behind you no longer fires from outside its box and walks you back to it, which kept the next Run from ever starting.",
+     "Inventory Sorter (cheat): new Sell/Drop Listed Items Before Sorting switch, off by default: before a sort it sells what is on Auto Sell's sell list through /trades and throws out what is on its drop list, never an Item Protect item, and says so in chat if the Trades menu will not open."
     ]
    }
   ]
@@ -29,6 +30,7 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
+     "Inventory Sorter (cheat): new Sell/Drop Listed Items Before Sorting switch (off by default): before a sort, what is on Auto Sell's sell list is sold through /trades and what is on its drop list is thrown out, never an Item Protect item; if the Trades menu will not open it says so and still drops.",
      "Cheat autos (Auto Routes, AP3, auras, auto puzzles): when one hands your view back, your character now always faces where you moved your mouse during it, instead of sometimes staying on the last thing it aimed at.",
      "Auto Clear: a prince tomb or King Midas altar it cannot reach is left after three etherwarp trips instead of trying again and again, and a stand spot must be seen from the sneaking eye too.",
      "Dungeon Autopilot now gets out of a closed hall no warp leaves (the upper hall in Buttons): it warps to where the wall is thinnest, opens it with the Dungeon Breaker or a Superboom and goes on.",

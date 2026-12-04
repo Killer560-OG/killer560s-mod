@@ -74,6 +74,36 @@ public final class QuickDropFeature {
         return thrownCount;
     }
 
+    /** The next own-inventory stack to throw out: its identity is on the drop list (or, with {@code alsoSell}, the sell list), is
+     *  not on the never-sell list, was not refused by the server and is not an Item Protect item (only when {@code honorProtect}: Quick Drop itself never asked, and the extra check made its throws bunch up on 26.2); null when none is left. */
+    public static Slot nextListed(AbstractContainerMenu menu, Set<Integer> skip, boolean alsoSell, boolean honorProtect) {
+        AutoSellConfig cfg = AutoSellConfig.getInstance();
+        Set<String> sell = alsoSell ? cfg.getSellIdentities() : Set.of();
+        boolean keep = cfg.isKeepMaxSkeletonMaster();
+        for (Slot slot : menu.slots) {
+            ItemStack stack = slot.getItem();
+            if (stack.isEmpty() || !AutoSellFeature.isOwnInventorySlot(slot) || skip.contains(slot.index)) {
+                continue;
+            }
+            String id = AutoSellFeature.keepOrIdentity(stack, keep);
+            if (id != null && !refused.contains(id) && !cfg.getNeverSellIdentities().contains(id)
+                    && (cfg.getDropIdentities().contains(id) || sell.contains(id))
+                    && !(honorProtect && com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(stack))) {
+                return slot;
+            }
+        }
+        return null;
+    }
+
+    /** Throws the whole stack in {@code slot} (one click, the caller holds the {@link ActionGate} turn) and marks it done in {@code skip}. */
+    public static void throwSlot(Minecraft client, AbstractContainerMenu menu, Slot slot, Set<Integer> skip) {
+        skip.add(slot.index);
+        lastThrown = AutoSellFeature.keepOrIdentity(slot.getItem(), AutoSellConfig.getInstance().isKeepMaxSkeletonMaster());
+        lastThrownTick = tickNo;
+        thrownCount++;
+        client.gameMode.handleContainerInput(menu.containerId, slot.index, 1, ContainerInput.THROW, client.player);
+    }
+
     private static void tick(Minecraft client) {
         tickNo++;
         if (!(McCompat.screen(client) instanceof InventoryScreen screen)) {
@@ -96,27 +126,9 @@ public final class QuickDropFeature {
         if (!menu.getCarried().isEmpty()) {
             return;
         }
-        Set<String> sell = cfg.isQuickDropAlsoSell() ? cfg.getSellIdentities() : Set.of();
-        boolean keep = cfg.isKeepMaxSkeletonMaster();
-        for (Slot slot : menu.slots) {
-            ItemStack stack = slot.getItem();
-            if (stack.isEmpty() || !AutoSellFeature.isOwnInventorySlot(slot) || thrown.contains(slot.index)) {
-                continue;
-            }
-            String id = AutoSellFeature.keepOrIdentity(stack, keep);
-            if (id == null || refused.contains(id) || cfg.getNeverSellIdentities().contains(id)
-                    || !cfg.getDropIdentities().contains(id) && !sell.contains(id)) {
-                continue;
-            }
-            if (!ActionGate.tryAct(ActionGate.Actor.QUICK_DROP, screen)) {
-                return;
-            }
-            thrown.add(slot.index);
-            lastThrown = id;
-            lastThrownTick = tickNo;
-            thrownCount++;
-            client.gameMode.handleContainerInput(menu.containerId, slot.index, 1, ContainerInput.THROW, client.player);
-            return;
+        Slot slot = nextListed(menu, thrown, cfg.isQuickDropAlsoSell(), false);
+        if (slot != null && ActionGate.tryAct(ActionGate.Actor.QUICK_DROP, screen)) {
+            throwSlot(client, menu, slot, thrown);
         }
     }
 }
