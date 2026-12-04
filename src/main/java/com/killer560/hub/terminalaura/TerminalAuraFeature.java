@@ -304,7 +304,12 @@ public final class TerminalAuraFeature {
                 || com.killer560.hub.util.BlockHits.boxDistanceSq(eyes, stand.getBoundingBox()) > range * range) {
             return null;
         }
-        return stand.getBoundingBox().inflate(TerminalStands.INFLATE).clip(eyes, TerminalStands.center(stand)).orElse(null);
+        return boxHit(stand.getBoundingBox().inflate(TerminalStands.INFLATE), eyes, TerminalStands.center(stand));
+    }
+
+    /** Where the line meets the box; the eye itself when it is inside it, as vanilla's own pick counts it (clip finds nothing from inside). */
+    private static Vec3 boxHit(AABB box, Vec3 eyes, Vec3 to) {
+        return box.contains(eyes) ? eyes : box.clip(eyes, to).orElse(null);
     }
 
     /** The interact and the swing; the caller has asked the ActionGate. */
@@ -347,11 +352,11 @@ public final class TerminalAuraFeature {
             // Aim the interact at where the line from your eyes actually meets the stand's box, the same
             // point a real right-click would report - not at the entity's origin.
             AABB box = stand.getBoundingBox().inflate(TerminalStands.INFLATE);
-            Vec3 hit = box.clip(eyes, center).orElse(null);
+            Vec3 hit = boxHit(box, eyes, center);
             if (hit == null) continue;
             // One per pass, so the delay actually paces them. The ActionGate is asked after the target is chosen
             // but before anything is sent or lastClickMs moves, so a denied tick costs nothing.
-            boolean lookHits = box.clip(eyes, eyes.add(look.scale(range + 1.0))).isPresent();
+            boolean lookHits = boxHit(box, eyes, eyes.add(look.scale(range + 1.0))) != null;
             return new Target(stand, hit, lookHits);
         }
         return null;

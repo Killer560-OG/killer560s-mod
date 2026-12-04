@@ -34,6 +34,25 @@ public final class TerminalStands {
                 TerminalStands::isInactiveTerminal);
     }
 
+    /** Hypixel's nametag for a terminal that is done. */
+    private static final String ACTIVE_TERMINAL = "Terminal Active";
+
+    /** True when the terminal nearest {@code at} (within {@code range}) is a solved one; false when none is loaded there. */
+    public static boolean nearestIsSolved(ClientLevel level, Vec3 at, double range) {
+        double best = range * range;
+        boolean solved = false;
+        for (ArmorStand stand : level.getEntitiesOfClass(ArmorStand.class, AABB.ofSize(at, range * 2, range * 2, range * 2))) {
+            double d = stand.distanceToSqr(at);
+            if (d >= best || stand.isRemoved() || stand.getDisplayName() == null) continue;
+            boolean done = stand.getDisplayName().getString().contains(ACTIVE_TERMINAL);
+            if (done || isInactiveTerminal(stand)) {
+                best = d;
+                solved = done;
+            }
+        }
+        return solved;
+    }
+
     /** "#id at x,y,z" for log lines (pure read). */
     public static String describe(ArmorStand stand) {
         if (stand == null) return "none";

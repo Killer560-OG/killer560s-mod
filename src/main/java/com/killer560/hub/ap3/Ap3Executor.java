@@ -885,7 +885,9 @@ public final class Ap3Executor {
             finishAct(player); // a USE / BLOCK / BOOM sent this tick (just ahead of the movement packet that carried its aim)
             // With a screen the active node did not ask for open (chat, inventory, the mod menu) nothing new is
             // entered or begun - a box is "walked into" when you can act; the edge is seen once the screen closes.
-            boolean canAct = !screenOpen || screenAllowed();
+            // The same while a sim landing is still settling: a node begun before the floor has reached the client falls a tick
+            // and is put back mid-start (s4menustart-1202).
+            boolean canAct = (!screenOpen || screenAllowed()) && !com.killer560.hub.roomsim.SimArrival.holding();
             triggeredThisTick.clear();
             if (canAct) {
                 scanBoxes(client, player);
@@ -901,6 +903,7 @@ public final class Ap3Executor {
                 waitUntilMs = 0L;
             }
             tickLeapGate(client, player);
+            dropLeftTerminal(client, player);
             if (canAct && leapGate == null) {
                 // LOOK, STOPWATCH, WALK / RUN, JUMP, EDGE and USE do not wait for the executor - see fireInstant.
                 fireInstant(client, player);
@@ -4909,7 +4912,9 @@ public final class Ap3Executor {
             terminalBaseline = termAuraOpenedAt >= 0 ? termAuraOpenedAt : selfCompletions;
             termAuraOpenedAt = -1;
             step = Step.CONFIRM;
-            return;
+            if (!terminalSolved(node)) {
+                return;
+            }
         }
         // killer560: "which will only go if it completed the terminal, not just if the terminal gets closed."
         // The counter only moves on Hypixel's own "<you> completed a terminal!" line (Ap3Feature.onChat).
@@ -4918,7 +4923,44 @@ public final class Ap3Executor {
                 chat(ModChat.good("Terminal done"), ModChat.dim(" - #" + number(node)));
             }
             finishNode();
+        } else if (terminalSolved(node)) {
+            LOGGER.info("[AP3] Terminal #{}: the terminal here is already solved, nothing to wait for", number(node));
+            finishNode();
         }
+    }
+
+    /** How far from a TERMINAL node its own terminal's stand can be. */
+    private static final double TERMINAL_STAND_RANGE = 6.0;
+    /** How far past a TERMINAL node's box he has to be to have left it for good (a slide out of the box is not leaving). */
+    private static final double TERMINAL_LEFT = 2.0;
+
+    /**
+     * No screen is open and the terminal nearest the node already reads "Terminal Active" (a rerun of a section he has done,
+     * or a teammate did it): no completion line can ever come. killer560 (2026-12-02): "there should be no reset needed ever
+     * it just runs whatever node it steps onto the tick it steps onto it" - it waited forever and held the USE behind it.
+     */
+    private static boolean terminalSolved(Ap3Node node) {
+        Minecraft client = Minecraft.getInstance();
+        return com.killer560.hub.util.ModScreens.automationMayRun(client) && client.level != null
+                && com.killer560.hub.terminalaura.TerminalStands.nearestIsSolved(client.level,
+                        new Vec3(node.x, node.y, node.z), TERMINAL_STAND_RANGE);
+    }
+
+    /** He walked on without doing the terminal and stepped onto another node: that node goes this tick, the wait is over. */
+    private static void dropLeftTerminal(Minecraft client, LocalPlayer player) {
+        if (activeNode == null || activeNode.type != Ap3Node.Type.TERMINAL || step != Step.CONFIRM
+                || triggeredThisTick.isEmpty() || com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
+            return;
+        }
+        Vec3 at = player.position();
+        if (Math.abs(at.x - activeNode.x) <= activeNode.width / 2.0 + TERMINAL_LEFT
+                && Math.abs(at.z - activeNode.z) <= activeNode.length / 2.0 + TERMINAL_LEFT
+                && Math.abs(at.y - activeNode.y) <= TERMINAL_LEFT) {
+            return;
+        }
+        LOGGER.info("[AP3] Terminal #{} dropped: you left it and stepped onto #{}", number(activeNode),
+                number(triggeredThisTick.get(0)));
+        finishNode();
     }
 
     private static void skipForTest(Ap3Node node) {
@@ -6507,7 +6549,8 @@ public final class Ap3Executor {
         // him at tick 274, flicked at 275 as node 23's jump went, and the jump at yaw 88.7 put him in the lava).
         boolean jumpUnderTurn = wantJump && !digTurn && com.killer560.hub.util.TurnFirst.anyTurnOut()
                 && Math.abs(Mth.wrapDegrees(walkYawDeg() - yaw)) > 1e-4f;
-        if (Math.abs(yaw - heldKeysYaw) < 1e-4f && !jumpUnderTurn) {
+        // Compared wrapped: a server correction hands the same look back 360 degrees away (228.5 -> -131.5), which is no turn.
+        if (Math.abs(Mth.wrapDegrees(yaw - heldKeysYaw)) < 1e-4f && !jumpUnderTurn) {
             steerOutDigBend(player, yaw, push, friction);
             return;
         }

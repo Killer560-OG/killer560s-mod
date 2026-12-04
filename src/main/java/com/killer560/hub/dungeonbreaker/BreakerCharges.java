@@ -17,15 +17,16 @@ import java.util.regex.Pattern;
 /**
  * The Dungeon Breaker's charges, tracked on the client because the item's lore does not change while digs go out.
  * Every reader (the click guard, Breaker Aura, Auto Routes' breaker node, the HUD) asks here. A new lore object from the
- * server resyncs the count to its "Charges: N/M" line; between resyncs it regenerates 2 a second (+1 every 500 ms, the sim's rate and Hypixel's own) up to the lore's
+ * server resyncs the count to its "Charges: N/M" line; between resyncs it regenerates +2 every 333 ms in a party and in the sim, +2 a second alone (both measured on Hypixel) up to the lore's
  * max (20 by default) and loses 1 per START_DESTROY_BLOCK the client sends on a block the breaker can break, but only once
  * the run has started (the server spends nothing before). A new world resets it.
  */
 public final class BreakerCharges {
 
     private static final Pattern CHARGES = Pattern.compile("Charges: (\\d+)/(\\d+)");
-    private static final long REGEN_MS = 500L;
-    private static final int REGEN = 1;
+    private static final long REGEN_MS_PARTY = 333L;
+    private static final long REGEN_MS_SOLO = 1000L;
+    private static final int REGEN = 2;
     private static final int DEFAULT_MAX = 20;
 
     private static WeakReference<Object> world = new WeakReference<>(null);
@@ -90,6 +91,11 @@ public final class BreakerCharges {
         max = DEFAULT_MAX;
     }
 
+    private static long regenMs() {
+        return com.killer560.hub.roomsim.SimState.isActive() || !com.killer560.hub.fastleap.Teammates.noSelf().isEmpty()
+                ? REGEN_MS_PARTY : REGEN_MS_SOLO;
+    }
+
     private static long nowMs() {
         return testClockMs >= 0 ? testClockMs : System.nanoTime() / 1_000_000L;
     }
@@ -126,9 +132,14 @@ public final class BreakerCharges {
                 }
             }
         } else if (lastLoreHasLine) {
-            long n = Math.max(0L, (now - anchorMs) / REGEN_MS);
+            if (charges >= max) {
+                anchorMs = now;
+                return true;
+            }
+            long step = regenMs();
+            long n = Math.max(0L, (now - anchorMs) / step);
             charges = (int) Math.min(max, charges + REGEN * n);
-            anchorMs = charges >= max ? now : anchorMs + n * REGEN_MS;
+            anchorMs = charges >= max ? now : anchorMs + n * step;
         }
         return lastLoreHasLine;
     }

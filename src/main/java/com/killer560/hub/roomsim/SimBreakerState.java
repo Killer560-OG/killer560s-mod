@@ -34,18 +34,21 @@ public final class SimBreakerState {
     private static final int MAX_CHARGES = 20;
 
     /**
-     * Server ticks to regain one charge.
+     * Charges come back two at a time, three times a second.
      *
-     * <p>Two a second, so one every ten ticks.
+     * <p>Measured on killer560's own Hypixel sessions (2026-11-27 to 12-01, simbrkregen-1202): in a party 16-20 broken blocks
+     * are all back 2.3-3.4 s after the first dig, about 6 a second in +2 steps; only alone is it the item page's 2 a second
+     * (+2 once a second). The sim is party practice, so it runs the party rate (it was 1 every 10 ticks).
      */
-    private static final int RECHARGE_TICKS = 10;
+    private static final int RECHARGES_A_SECOND = 3;
+    private static final int RECHARGE_STEP = 2;
 
     /**
      * Server ticks before a broken block comes back. Ten seconds.
      *
      * <p>From the item's own page, checked 2026-09-30: "While in The Catacombs, consume 1 charge to break a
      * block. 20 blocks can be broken at a time, and re-appear after 10s. 2 charges are regenerated each
-     * second." All three numbers here are that sentence.
+     * second." The 20 and the 10 s here are that sentence.
      *
      * <p>This was ONE tick, on his 2026-09-28 "for sim make it so it breaks but instantly comes back", and he
      * reversed it on 2026-09-30: "they insta come back and dont wait like they should". Ten seconds is the
@@ -143,8 +146,7 @@ public final class SimBreakerState {
      * A secret of his was found (chest, item, bat, essence - every path that reaches {@code SimScore}'s secret count):
      * {@link #secretCharges()} charges back, never past the maximum. The lore follows on the next server tick.
      *
-     * <p>The 2-a-second regeneration is the item page's own ("2 charges are regenerated each second"); the per-secret
-     * restore is the Wither shop perk above. It was a flat 2 on his word until the perk was found.
+     * <p>The per-secret restore is the Wither shop perk above. It was a flat 2 on his word until the perk was found.
      */
     public static synchronized void secretFound() {
         int before = charges;
@@ -176,9 +178,9 @@ public final class SimBreakerState {
         int chargesNow;
         synchronized (SimBreakerState.class) {
             tickCounter++;
-            if (charges < MAX_CHARGES && ++rechargeCounter >= RECHARGE_TICKS) {
-                rechargeCounter = 0;
-                charges++;
+            if (charges < MAX_CHARGES && (rechargeCounter += RECHARGES_A_SECOND) >= 20) {
+                rechargeCounter -= 20;
+                charges = Math.min(MAX_CHARGES, charges + RECHARGE_STEP);
             }
             while (!PENDING.isEmpty() && PENDING.peek().dueAtTick() <= tickCounter) {
                 if (due.isEmpty()) {

@@ -45,6 +45,12 @@ public final class SimArrival {
     private static boolean replaced;
     private static boolean showedScreen;
     private static boolean missedChunks;
+    /** After a wait for chunks: ticks in a row he has rested on the floor, and ticks spent waiting for that. */
+    private static int rest;
+    private static int settle;
+
+    /** Most ticks a landing with nothing to rest on is held for that. */
+    private static final int SETTLE_TICKS = 20;
     private static float fraction;
 
     private SimArrival() {
@@ -90,7 +96,7 @@ public final class SimArrival {
      */
     public static double[] clear(ServerLevel level, double x, double y, double z) {
         BlockPos at = BlockPos.containing(x, y, z);
-        if (standable(level, at)) return new double[]{x, y, z};
+        if (standable(level, at) || onThinFloor(level, at, y)) return new double[]{x, y, z};
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int r = 0; r <= 4; r++) {
             for (int dy : DY) {
@@ -109,6 +115,14 @@ public final class SimArrival {
         }
         LOGGER.warn("[SimPhase] no clear standing spot within 4 of {} - landing there anyway", at.toShortString());
         return new double[]{x, y, z};
+    }
+
+    /** Feet resting on a carpet-like block of their own cell (the P3 out core spot at y 115.0625): clear, not a block to rise over. */
+    private static boolean onThinFloor(ServerLevel level, BlockPos feet, double y) {
+        var shape = level.getBlockState(feet).getCollisionShape(level, feet);
+        return !shape.isEmpty() && Math.abs(feet.getY() + shape.max(net.minecraft.core.Direction.Axis.Y) - y) < 1e-6
+                && shape.max(net.minecraft.core.Direction.Axis.Y) <= 0.2
+                && open(level, feet.above());
     }
 
     private static final int[] DY = {0, 1, -1, 2, -2, 3, -3, 4, -4, 5, 6};
@@ -172,6 +186,8 @@ public final class SimArrival {
             waited = 0;
             replaced = false;
             missedChunks = false;
+            rest = 0;
+            settle = 0;
         }
         if (client.level == null || client.player == null) {
             pending = null;
@@ -212,7 +228,11 @@ public final class SimArrival {
         // Only after a wait for chunks (with them all there from the first tick he cannot have fallen), and only when he
         // is below the spot: one he left sideways was a later teleport (a test's /tp), not a fall.
         double dx = client.player.getX() - at[0], dz = client.player.getZ() - at[2];
-        if (missedChunks && client.player.getY() < at[1] - 0.2 && dx * dx + dz * dz < 4 && !timedOut) {
+        boolean near = dx * dx + dz * dz < 4 && !timedOut;
+        boolean ground = client.player.onGround();
+        double drop = at[1] - client.player.getY();
+        if (missedChunks && near && (drop > 0.2 || drop > 1e-3 && !ground)) {
+            rest = 0;
             if (replaced || server == null || uuid == null) return;   // the put-back is on its way
             // He fell while the chunks were on their way: put him back on the spot. The
             // rotation is kept relative, so his look is untouched.
@@ -225,6 +245,11 @@ public final class SimArrival {
             });
             return;
         }
+        // One tick of falling before the floor came in draws the server's own put-back a tick later: let go only once he has
+        // rested on the floor, or an AP3 start is thrown off by it (s4menustart-1202: S4 from the Change Phase menu). With the
+        // chunks there from the first tick only his first own move is waited for: until it the client reads onGround false.
+        rest = ground ? rest + 1 : 0;
+        if (near && rest < (missedChunks ? 2 : 1) && ++settle <= (missedChunks ? SETTLE_TICKS : 3)) return;
         if (pending == at) pending = null;
         LOGGER.info("[SimPhase] arrived at {} {} {} after {} tick(s) of waiting for chunks", Math.round(at[0]),
                 Math.round(at[1]), Math.round(at[2]), waited);
