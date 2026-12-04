@@ -5347,8 +5347,21 @@ public final class Ap3Executor {
             // velocity. Only when that tick will bank: a skipped tick that went out would tell the server he stood still
             // with his velocity unspent. Until Blink can bank (it settles about a second after a teleport) he brakes, as
             // the plain stop does, rather than run on past the node.
-            if (com.killer560.hub.blink.BlinkCharge.canBankNow()) {
+            // His last tick went crouched (his own sneak, still held from the etherwarp onto the node) and the route does not
+            // sneak here: vanilla decides a tick's crouch from the tick before, so frozen now, the shot's first tick ran at
+            // sneak speed, reached the jump a tick late and he slid off S4's step into the lava (killer560 12-04 02:13:33).
+            // One live tick without the sneak first, standing.
+            boolean crouchHeld = player.input.keyPresses.shift() && !wantSneak && !crouching();
+            if (com.killer560.hub.blink.BlinkCharge.canBankNow() && !crouchHeld) {
                 blinkFreezeNext = true;
+            } else if (crouchHeld) {
+                blinkHoldPaused = true;
+                clearMovement();
+                if (!blinkBrakeSaid) {
+                    blinkBrakeSaid = true;
+                    LOGGER.info("[AP3] blinkcharge #{}: his last tick was crouched - one tick standing before the bank, or the "
+                            + "shot's first tick would go at sneak speed", number(node));
+                }
             } else {
                 blinkHoldPaused = true;
                 clearMovement();

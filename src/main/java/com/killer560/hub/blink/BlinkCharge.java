@@ -70,6 +70,12 @@ public final class BlinkCharge {
      * Auto Routes sent its use at the start of the tick, then Blink's tick sent the due answers behind it).
      */
     private static boolean tickOpen;
+    /**
+     * A GrimAC Post packet (dig, use, swing, swap, click, entity action...) went out since the last tick end, so after his
+     * last move: a ping answer before the next move flags Post (1112-blink-ownbreak-swap, s4lava-1204). Only what keeps a
+     * tick open WITHOUT this (a chunk batch ack, keep-alive or ping request between ticks) lets a tick-start catch-up go.
+     */
+    private static boolean postOpen;
     /** Banked ticks a shot still has to run (it stopped at {@link #SHOT_BLOCKS_PER_TICK}); they run next tick. */
     private static int shotLeft;
     private static String shotLeftWhy = "";
@@ -644,6 +650,10 @@ public final class BlinkCharge {
                     releaseDueAnswersLocked(System.currentTimeMillis());
                 }
                 tickOpen = !(packet instanceof ServerboundClientTickEndPacket);
+                postOpen = tickOpen && !(packet instanceof ServerboundMovePlayerPacket) && (postOpen
+                        || !(packet instanceof net.minecraft.network.protocol.game.ServerboundChunkBatchReceivedPacket
+                        || packet instanceof net.minecraft.network.protocol.common.ServerboundKeepAlivePacket
+                        || packet instanceof net.minecraft.network.protocol.ping.ServerboundPingRequestPacket));
             }
             if (passing) {
                 // Held actions go before anything a shot tick sends: a held scroll sent after the aimed use's own fresh
@@ -1002,11 +1012,21 @@ public final class BlinkCharge {
         synchronized (LOCK) {
             long now = System.currentTimeMillis();
             Long at = ownDigs.get(pos);
-            if (at == null || now - at > OWN_DIG_MS || !active || tickOpen || answers.isEmpty()
+            if (at == null || now - at > OWN_DIG_MS || !active || answers.isEmpty()
                     || connection == null || !connection.isConnected()) {
                 return false;
             }
             ownDigs.remove(pos);
+            if (tickOpen) {
+                // Back while a packet sent between ticks (the chunk batch ack after a shot crosses chunks, a ping request, a
+                // frame click) keeps the tick open: answers never go mid-tick, so the catch-up goes at the next tick start
+                // (pumpDeferredBlocks), not with its ping's answer a second later (killer560 12-04 2:19 AM, S3 entry shot
+                // paused 1029 ms at -2,111,91).
+                if (ownCatchUpWantedMs == 0) {
+                    ownCatchUpWantedMs = now;
+                }
+                return false;
+            }
             if (ownDigOnItsWayLocked(now) && (ownCatchUpWantedMs == 0 || now - ownCatchUpWantedMs < OWN_GROUP_MS)) {
                 if (ownCatchUpWantedMs == 0) {
                     ownCatchUpWantedMs = now;
@@ -1199,19 +1219,30 @@ public final class BlinkCharge {
      * this tick's move), then the block changes they mark are applied, in order.
      */
     public static void pumpDeferredBlocks() {
+        pumpDeferredBlocks(false);
+    }
+
+    /**
+     * {@code tickStart}: at START_CLIENT_TICK, before his movement tick, his own break's catch-up goes even with the tick
+     * marked open by something sent since the last tick end that is not a GrimAC Post packet ({@link #postOpen}); due
+     * answers still wait.
+     */
+    private static void pumpDeferredBlocks(boolean tickStart) {
         java.util.List<Runnable> run = new java.util.ArrayList<>();
         int blocks = 0;
         synchronized (LOCK) {
             if (heldBlocks.isEmpty()) {
                 return;
             }
-            if (active && connection != null && connection.isConnected() && !tickOpen) {
+            if (active && connection != null && connection.isConnected() && (!tickOpen || tickStart && !postOpen)) {
                 long t = System.currentTimeMillis();
                 if (ownCatchUpWantedMs != 0 && !answers.isEmpty()
                         && (t - ownCatchUpWantedMs >= OWN_GROUP_MS || !ownDigOnItsWayLocked(t))) {
                     ownCatchUpLocked("(held " + (t - ownCatchUpWantedMs) + " ms for his next dig)");
                 }
-                releaseDueAnswersLocked(t);
+                if (!tickOpen) {
+                    releaseDueAnswersLocked(t);
+                }
             }
             if (answers.isEmpty()) {
                 ownCatchUpWantedMs = 0;
@@ -1534,7 +1565,7 @@ public final class BlinkCharge {
     static void tick(Minecraft client, boolean allowed, ClientPacketListener listener, boolean keys) {
         // Auto Charge never leaves a change near him held into a new tick (one held while a tick was open, multiwarp-1130).
         if (!autoOn || heldBlocks.isEmpty() || !catchUpForAuto(true)) {
-            pumpDeferredBlocks();
+            pumpDeferredBlocks(true);
         }
         BlinkConfig cfg = BlinkConfig.getInstance();
         boolean down = keys && chargeKeyDown(client, cfg);
@@ -2341,7 +2372,7 @@ public final class BlinkCharge {
             }
             stash = null;
             busy = false;
-            tickOpen = false;
+            tickOpen = postOpen = false;
             teleportMoveNext = false;
             banked += shotLeft;
             shotLeft = 0;
@@ -2439,7 +2470,7 @@ public final class BlinkCharge {
             lastShotTickStamp = -1;
             armed = false;
             offAfterShot = false;
-            tickOpen = false;
+            tickOpen = postOpen = false;
             busy = false;
             if (stash != null && connection != null && connection.isConnected()) {
                 sendLocked(stash);
