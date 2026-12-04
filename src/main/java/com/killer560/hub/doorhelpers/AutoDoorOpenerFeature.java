@@ -79,7 +79,7 @@ public final class AutoDoorOpenerFeature {
         // These were `contains`, so any player typing "has obtained Wither Key" in any channel armed a
         // 60-tick window in which the mod right-clicks the nearest locked door. That is a stranger causing an
         // automated interaction on his account - the exact shape of thing that gets people banned, triggered
-        // by someone else. Hypixel's real line is "<Name> has obtained Wither Key!" with nothing in front,
+        // by someone else. Hypixel's real line is "<Name> has obtained Wither Key!" with at most a rank in front,
         // and a player's message always carries their own name and a colon first.
         if (KEY_OBTAINED_WITHER.matcher(msg).matches() || WITHER_KEY_PICKED_UP.matcher(msg).matches()
                 || msg.startsWith("RIGHT CLICK on a WITHER door")) {

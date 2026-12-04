@@ -4962,18 +4962,20 @@ public final class AutoClearFeature {
     private static final double[] tripMeanAt = new double[12];
     private static final int[] tripSeenAt = new int[12];
     /**
-     * The last {@link #TRIP_SAMPLES} trips of each cell and each warp count; the price is their mean without the slowest
-     * one (acplan-mw-1203). The 0.7/0.3 running mean before it was blown up by one slow trip: in his 12-03 runs single
-     * 10-21 tick trips priced short one-warp trips at 11-21 ticks while the median trip took 3-4, so walks of 5-16 ticks
-     * won over them. A median instead priced the sim's trips 44% under what they took (most take 2 ticks, a tail 5-9):
-     * the mean keeps the tail, dropping only the one worst sample.
+     * The last {@link #TRIP_SAMPLES} trips of each cell and each warp count; the price is their mean with the slowest
+     * one capped at twice the mean of the rest (acplan-mw-1203, acperfect2-1204). The 0.7/0.3 running mean before it was
+     * blown up by one slow trip: in his 12-03 runs single 10-21 tick trips priced short one-warp trips at 11-21 ticks
+     * while the median trip took 3-4, so walks of 5-16 ticks won over them. A median instead priced the sim's trips 44%
+     * under what they took (most take 2 ticks, a tail 5-9). Dropping the slowest outright still priced 1127-sim-ac-hypehops'
+     * trips 8-11% under (a real tail of 4-12 use trips lost its top sample in every cell); capping it keeps the tail and
+     * still stops one stall from moving the price more than a mean's worth.
      */
     static final int TRIP_SAMPLES = 9;
     private static final int[][] tripRingAt = new int[12][TRIP_SAMPLES];
     private static final int[][] tripRing = new int[4][TRIP_SAMPLES];
 
     /** Puts trip {@code seen} (0-based) of {@code ticks} into {@code ring} and returns the mean of what it holds, the
-     *  slowest left out once there are three. */
+     *  slowest counted at most twice the mean of the rest once there are three. */
     static double learnTrip(int[] ring, int seen, int ticks) {
         ring[seen % TRIP_SAMPLES] = ticks;
         int n = Math.min(seen + 1, TRIP_SAMPLES);
@@ -4983,7 +4985,11 @@ public final class AutoClearFeature {
             sum += ring[i];
             max = Math.max(max, ring[i]);
         }
-        return n >= 3 ? (sum - max) / (double) (n - 1) : sum / (double) n;
+        if (n < 3) {
+            return sum / (double) n;
+        }
+        double rest = (sum - max) / (double) (n - 1);
+        return (sum - max + Math.min(max, 2 * rest)) / n;
     }
 
     /** Distance bands of a trip price: under 8, 16, 28 blocks, and more. */

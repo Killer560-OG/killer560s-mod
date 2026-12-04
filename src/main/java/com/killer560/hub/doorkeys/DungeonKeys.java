@@ -28,8 +28,12 @@ import java.util.regex.Pattern;
  */
 public final class DungeonKeys {
 
-    public static final Pattern WITHER_OBTAINED = Pattern.compile("^[A-Za-z0-9_]{1,16} has obtained Wither Key!?$");
-    public static final Pattern BLOOD_OBTAINED = Pattern.compile("^[A-Za-z0-9_]{1,16} has obtained Blood Key!?$");
+    /** A ranked player's pickup line carries the rank first ("[MVP+] Name has obtained Wither Key!", every one in his 12-03
+     *  logs): without it no pickup was ever counted from chat, so the count waited up to 1 s for the sidebar (acperfect2-1204).
+     *  A player's own chat has a colon after the name, so a rank in front does not open these to forging. */
+    private static final String RANK = "(?:\\[[A-Z+]{1,10}\\] )?";
+    public static final Pattern WITHER_OBTAINED = Pattern.compile("^" + RANK + "[A-Za-z0-9_]{1,16} has obtained Wither Key!?$");
+    public static final Pattern BLOOD_OBTAINED = Pattern.compile("^" + RANK + "[A-Za-z0-9_]{1,16} has obtained Blood Key!?$");
     /** Hypixel has been seen both with and without a leading "A ". */
     public static final Pattern WITHER_PICKED_UP = Pattern.compile("^(?:A )?Wither Key was picked up!?$");
     public static final Pattern BLOOD_PICKED_UP = Pattern.compile("^(?:A )?Blood Key was picked up!?$");
