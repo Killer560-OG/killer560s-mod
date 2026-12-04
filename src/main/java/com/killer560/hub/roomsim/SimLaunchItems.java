@@ -318,6 +318,13 @@ public final class SimLaunchItems {
         return jerryHead;
     }
 
+    /** A profile name vanilla can hash: letters, digits and underscore, at most 16 ("InfiniLeap™" threw on every click). */
+    static String profileName(String name) {
+        String n = name.replaceAll("[^A-Za-z0-9_]", "");
+        if (n.length() > 16) n = n.substring(0, 16);
+        return n.isEmpty() ? "SimHead" : n;
+    }
+
     static ItemStack head(String hash, String name) {
         String json = "{\"textures\":{\"SKIN\":{\"url\":\"http://textures.minecraft.net/texture/" + hash + "\"}}}";
         Multimap<String, Property> backing = LinkedHashMultimap.create();
@@ -325,7 +332,7 @@ public final class SimLaunchItems {
                 java.util.Base64.getEncoder().encodeToString(json.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
         ItemStack s = new ItemStack(Items.PLAYER_HEAD);
         s.set(DataComponents.PROFILE, ResolvableProfile.createResolved(
-                new GameProfile(UUID.nameUUIDFromBytes(hash.getBytes(java.nio.charset.StandardCharsets.UTF_8)), name,
+                new GameProfile(UUID.nameUUIDFromBytes(hash.getBytes(java.nio.charset.StandardCharsets.UTF_8)), profileName(name),
                         new PropertyMap(backing))));
         return s;
     }

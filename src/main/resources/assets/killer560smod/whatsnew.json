@@ -9,7 +9,8 @@
     "items": [
      "Auto Clear no longer stands still after warping into a room: each trip ends on the landing the server confirmed instead of about 9 ticks later, and a room cleared while Tic Tac Toe waits for the computer starts at once instead of up to 2 s late.",
      "The dungeon map no longer keeps part of the previous dungeon after a server transfer into a new dungeon: the new dungeon's map is no longer scanned into the old grid before the run is judged, and party room reports reset with the map.",
-     "AP3: when an align hands over to a run while still sprinting, the run's first move now goes at full sprint speed instead of walk speed"
+     "AP3: when an align hands over to a run while still sprinting, the run's first move now goes at full sprint speed instead of walk speed",
+     "Dungeon sim: InfiniLeap and the other sim head items can be moved around in the inventory again."
     ]
    }
   ]
