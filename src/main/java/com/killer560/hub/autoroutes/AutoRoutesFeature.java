@@ -1307,6 +1307,14 @@ public final class AutoRoutesFeature {
             gate("running");
             chargedChainBurst(client);
             RouteExecutor.tick(client);
+            // No Blink (acloss-1203, his 12-03 alpha runs: every multi-hop PATH node sent its first hop alone and the rest a
+            // tick later, 83 nodes): the chain is ready only once its first hop is out, which this tick's own executor tick
+            // just did, so the rest go now in the same tick. Never from a bank: a banked tick after this one's would put two
+            // whole ticks in the wrong order on the wire.
+            if (com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()
+                    && com.killer560.hub.blink.BlinkCharge.banked() == 0 && RouteExecutor.chargedChainReady()) {
+                chargedChainBurst(client);
+            }
             return;
         }
         if (tickAddedNode(client, player, frame, cfg)) {
@@ -1618,6 +1626,11 @@ public final class AutoRoutesFeature {
 
     /** Logs an arming decision once per change - every gate between "standing on a node" and "the route started"
      *  says which one it is, so a node that never fires names its own reason in the log. */
+    /** Whether the arm gate last said he stands in no node of the room's route (acloss-1203: Auto Secret's start-node wait). */
+    public static boolean standsInNoNode() {
+        return lastGate != null && lastGate.startsWith("in no node of ");
+    }
+
     private static void gate(String state) {
         if (!state.equals(lastGate)) {
             lastGate = state;

@@ -80,6 +80,8 @@ public final class AutoSecretFeature {
 
     /** Ticks to wait for a route to arm once he has landed on its start node. */
     private static final int ARM_TIMEOUT_TICKS = 40;
+    /** Ticks standing still outside every node of the route before its start is given up on (acloss-1203). */
+    private static final int ARM_STILL_TICKS = 6;
     /** A trip that has not finished in this long is given up on. */
     private static final int TRAVEL_TIMEOUT_TICKS = 30 * 20;
     private static final int ICE_FILL_TIMEOUT_TICKS = 60 * 20;
@@ -5118,8 +5120,13 @@ public final class AutoSecretFeature {
         if (phaseTicks == 3 && !AutoRoutesFeature.inStartNodeRing() && boomStartWall(Minecraft.getInstance())) {
             return;   // landed near a start node that a cracked wall shuts in: no 40 ticks of waiting for it
         }
-        if (phaseTicks > ARM_TIMEOUT_TICKS && !boomStartWall(Minecraft.getInstance())) {
-            startNodeSkipped("landed, but its start node did not arm");
+        // Landed and standing still outside every node of the route (acloss-1203, his 12-03 16:00 run: the trip to Buttons'
+        // start could only land 4 blocks above it): nothing will arm it, so do not stand out the whole timeout.
+        net.minecraft.client.player.LocalPlayer p = Minecraft.getInstance().player;
+        boolean stuck = phaseTicks > ARM_STILL_TICKS && p != null && p.onGround() && p.getDeltaMovement().horizontalDistanceSqr() < 1e-4
+                && AutoRoutesFeature.standsInNoNode();
+        if ((phaseTicks > ARM_TIMEOUT_TICKS || stuck) && !boomStartWall(Minecraft.getInstance())) {
+            startNodeSkipped(stuck ? "landed outside its start node" : "landed, but its start node did not arm");
         }
     }
 
