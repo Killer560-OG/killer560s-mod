@@ -42,13 +42,23 @@ public final class QuizSolverFeature {
     /** Answers learned from questions the bundled table could not answer (question line to the option text the player
      *  clicked when Oruo called it correct); they win over the bundled table. File killer560smod-quizsolver-learned.txt,
      *  one "question TAB answer" per line, never carried by a profile. */
-    private static final Map<String, String> LEARNED = loadLearned();
+    private static final Map<String, String> LEARNED = new java.util.LinkedHashMap<>();
+    /** Alpha (alpha.hypixel.net) asks the same questions with some different answers (his 12-03: total Fairy Souls is
+     *  295 there, 291 on main), so an answer learned on one server never answers on the other. */
+    private static final Map<String, String> LEARNED_ALPHA = new java.util.LinkedHashMap<>();
+    /** Only the questions whose alpha answer differs from {@link #ANSWERS}. */
+    private static final Map<String, List<String>> ALPHA_ANSWERS = SolverData.load("quiz-answers-alpha.json",
+            new TypeToken<Map<String, List<String>>>() { }.getType(), Map.of(), "killer560smod-puzzlesolvers", "[QuizSolver]",
+            "alpha answers resource missing", "alpha answers");
+    private static final String ALPHA_TAG = "#alpha\t";
+    static { loadLearned(); }
     private static final int MAX_LEARNED = 200;
     /** The question being asked, the three option texts, the option last clicked and whether no option matched. */
     private static String question;
     private static final String[] optionText = new String[3];
     private static int clickedOption = -1;
     private static boolean noAnswer;
+    private static boolean afterHeader;
 
     private static String letterOf(int index) { return index == 0 ? "a" : index == 1 ? "b" : index == 2 ? "c" : "?"; }
 
@@ -79,22 +89,59 @@ public final class QuizSolverFeature {
         return com.killer560.hub.util.ModPaths.config("killer560smod-quizsolver-learned.txt");
     }
 
-    private static Map<String, String> loadLearned() {
-        Map<String, String> map = new java.util.LinkedHashMap<>();
+    private static void loadLearned() {
         try {
             java.nio.file.Path file = learnedFile();
             if (java.nio.file.Files.isRegularFile(file)) {
                 for (String line : java.nio.file.Files.readAllLines(file)) {
-                    int tab = line.indexOf('\t');
-                    if (tab > 0 && map.size() < MAX_LEARNED && !isHeaderLine(line.substring(0, tab))) {
-                        map.put(line.substring(0, tab), line.substring(tab + 1));
+                    boolean alpha = line.startsWith(ALPHA_TAG);
+                    String body = alpha ? line.substring(ALPHA_TAG.length()) : line;
+                    int tab = body.indexOf('\t');
+                    Map<String, String> into = alpha ? LEARNED_ALPHA : LEARNED;
+                    if (tab > 0 && into.size() < MAX_LEARNED && !isHeaderLine(body.substring(0, tab))) {
+                        into.put(body.substring(0, tab), body.substring(tab + 1));
                     }
                 }
             }
         } catch (Exception e) {
             LOGGER.warn("[QuizSolver] learned answers could not be read: {}", e.toString());
         }
-        return map;
+        migrateAlpha(LEARNED, LEARNED_ALPHA, ANSWERS, ALPHA_ANSWERS);
+    }
+
+    /** An old unprefixed learned file is main's, except an entry that contradicts the main table and equals the alpha
+     *  table's answer: that one was learned on alpha and moves there. Public for the testkit. */
+    public static void migrateAlpha(Map<String, String> main, Map<String, String> alphaLearned,
+                                    Map<String, List<String>> mainTable, Map<String, List<String>> alphaTable) {
+        main.entrySet().removeIf(e -> {
+            List<String> bundled = tableAnswers(mainTable, e.getKey());
+            List<String> alt = tableAnswers(alphaTable, e.getKey());
+            if (bundled == null || alt == null || bundled.contains(e.getValue()) || !alt.contains(e.getValue())) return false;
+            alphaLearned.putIfAbsent(e.getKey(), e.getValue());
+            return true;
+        });
+    }
+
+    private static List<String> tableAnswers(Map<String, List<String>> table, String line) {
+        for (Map.Entry<String, List<String>> en : table.entrySet()) {
+            if (line.startsWith(en.getKey())) return en.getValue();
+        }
+        return null;
+    }
+
+    /** True on alpha.hypixel.net, the server whose Quiz answers differ from main's. */
+    private static boolean onAlpha() {
+        net.minecraft.client.multiplayer.ServerData server = net.minecraft.client.Minecraft.getInstance().getCurrentServer();
+        return server != null && server.ip != null && server.ip.toLowerCase(java.util.Locale.ROOT).contains("alpha.hypixel.net");
+    }
+
+    /** The answers for a question line on the given server: that server's learned answer, then (alpha only) the alpha
+     *  table, then the bundled main table; null when none knows it. Public for the testkit. */
+    public static List<String> answersFor(String line, boolean alpha) {
+        String learned = (alpha ? LEARNED_ALPHA : LEARNED).get(line);
+        if (learned != null) return List.of(learned);
+        List<String> found = alpha ? tableAnswers(ALPHA_ANSWERS, line) : null;
+        return found != null ? found : tableAnswers(ANSWERS, line);
     }
 
     private static final java.util.regex.Pattern HEADER = java.util.regex.Pattern.compile("(?i)(final )?question( #\\d+)?\\W*");
@@ -106,17 +153,28 @@ public final class QuizSolverFeature {
     }
 
     /** Oruo called the question correct and the table had no matching option: keep the option that was clicked. */
-    private static void learnFromClick() {
-        if (!noAnswer || question == null || clickedOption < 0 || optionText[clickedOption] == null) return;
-        LEARNED.put(question, optionText[clickedOption]);
-        if (LEARNED.size() > MAX_LEARNED) {
-            var it = LEARNED.keySet().iterator();
+    private static void learnFromClick(boolean alpha) {
+        if (!noAnswer || question == null || clickedOption < 0 || optionText[clickedOption] == null) {
+            if (noAnswer) LOGGER.info("[QuizSolver] not learned: question={} clicked={}", question, clickedOption);
+            return;
+        }
+        learn(alpha, question, optionText[clickedOption]);
+    }
+
+    /** Keeps an answer for one server and saves both servers' answers. Public for the testkit. */
+    public static void learn(boolean alpha, String q, String answer) {
+        Map<String, String> into = alpha ? LEARNED_ALPHA : LEARNED;
+        into.put(q, answer);
+        if (into.size() > MAX_LEARNED) {
+            var it = into.keySet().iterator();
             it.next();
             it.remove();
         }
-        LOGGER.info("[QuizSolver] learned: \"{}\" -> \"{}\"", question, optionText[clickedOption]);
-        String text = LEARNED.entrySet().stream().map(e -> e.getKey() + "\t" + e.getValue())
-                .collect(java.util.stream.Collectors.joining("\n", "", "\n"));
+        LOGGER.info("[QuizSolver] learned on {}: \"{}\" -> \"{}\"", alpha ? "alpha" : "main", q, answer);
+        StringBuilder sb = new StringBuilder();
+        LEARNED.forEach((k, v) -> sb.append(k).append('\t').append(v).append('\n'));
+        LEARNED_ALPHA.forEach((k, v) -> sb.append(ALPHA_TAG).append(k).append('\t').append(v).append('\n'));
+        String text = sb.toString();
         java.util.concurrent.CompletableFuture.runAsync(() -> {
             try {
                 java.nio.file.Files.writeString(com.killer560.hub.util.ModPaths.forWrite(learnedFile()), text);
@@ -187,7 +245,11 @@ public final class QuizSolverFeature {
 
     private static void onMessage(Component message) {
         if (!QuizSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) return;
-        String msg = ChatObserver.strip(message);
+        handleLine(ChatObserver.strip(message), onAlpha());
+    }
+
+    /** One chat line of the Quiz on the given server. Public for the testkit. */
+    public static void handleLine(String msg, boolean alpha) {
 
         // Oruo's three lock lines open a new question (clears the options on each): nothing
         // known about the last one applies to the next.
@@ -210,7 +272,7 @@ public final class QuizSolverFeature {
         }
 
         if (msg.startsWith("[STATUE] Oruo the Omniscient: ") && msg.endsWith("correctly!")) {
-            learnFromClick();
+            learnFromClick(alpha);
             if (msg.contains("answered the final question")) {
                 LOGGER.info("[QuizSolver] final question answered - solver reset, puzzle done");
                 reset();
@@ -226,8 +288,15 @@ public final class QuizSolverFeature {
         String trimmed = msg.trim();
         int slot = startsWithAnswerLetter(trimmed) ? "\u24d0\u24d1\u24d2".indexOf(Character.toLowerCase(trimmed.charAt(0))) : -1;
         if (slot >= 0) optionText[slot] = trimmed.substring(1).trim();
-        if (question == null && slot < 0 && msg.startsWith("          ") && QuizState.inProgress()
-                && !isHeaderLine(trimmed)) question = trimmed;
+        // The question is the line after Oruo's "Question #N" header (its centering padding shrinks with its length, so a
+        // long question has far fewer than ten spaces: his 12-03 alpha Quiz learned nothing for "...in Deep Caverns?").
+        if (isHeaderLine(trimmed) && !trimmed.isEmpty()) {
+            afterHeader = true;
+        } else {
+            if (question == null && slot < 0 && !trimmed.isEmpty()
+                    && (afterHeader || msg.startsWith("          ") && QuizState.inProgress())) question = trimmed;
+            afterHeader = false;
+        }
         if (startsWithAnswerLetter(trimmed) && triviaAnswers != null
                 && triviaAnswers.stream().anyMatch(trimmed::endsWith)) {
             char letter = Character.toLowerCase(trimmed.charAt(0));
@@ -267,19 +336,10 @@ public final class QuizSolverFeature {
         // line always starts with its channel, rank or "name: " prefix, so requiring the question at the very
         // start keeps anyone quoting a question from overwriting the answers. startsWith rather than equals:
         // some keys are only the first line of a question Hypixel wraps ("...who sells stained").
-        String learned = LEARNED.get(trimmed);
-        if (learned != null) {
-            triviaAnswers = List.of(learned);
-            LOGGER.info("[QuizSolver] question recognized from a learned answer: \"{}\" -> {}", trimmed, learned);
-            return;
-        }
-        for (Map.Entry<String, List<String>> entry : ANSWERS.entrySet()) {
-            if (trimmed.startsWith(entry.getKey())) {
-                triviaAnswers = entry.getValue();
-                LOGGER.info("[QuizSolver] question recognized: \"{}\" -> {} accepted answer(s) {}", entry.getKey(),
-                        entry.getValue() == null ? 0 : entry.getValue().size(), entry.getValue());
-                return;
-            }
+        List<String> known = answersFor(trimmed, alpha);
+        if (known != null) {
+            triviaAnswers = known;
+            LOGGER.info("[QuizSolver] question recognized: \"{}\" -> accepted answer(s) {}", trimmed, known);
         }
     }
 
@@ -385,6 +445,7 @@ public final class QuizSolverFeature {
         triviaAnswers = null;
         warnedThisQuestion = false;
         question = null;
+        afterHeader = false;
         noAnswer = false;
         clickedOption = -1;
         java.util.Arrays.fill(optionText, null);

@@ -36,7 +36,8 @@
      "Dungeons Autopilot and Auto Secret now blow open a cracked-brick wall that shuts in a route's start node (Silver Sword) with a Superboom from the hotbar and start the route, instead of landing next to it and skipping the room; with no Superboom they say so once.",
      "Auto Routes: a node added last on a tile where the route's stack moves you off it (a bat added to the end of a route) now fires with that stack instead of waiting for a return that never comes.",
      "Dungeon sim: P3's room now keeps the wall, glass panes, quartz and lava on S1's way in, as in the real P3, instead of removing them when P3 starts.",
-     "Auto Routes: an await that Auto Secret drives lets go the same tick when nothing that could count is in reach, instead of waiting 40 ticks"
+     "Auto Routes: an await that Auto Secret drives lets go the same tick when nothing that could count is in reach, instead of waiting 40 ticks",
+     "Quiz Solver now learns a question you answer by hand (long questions were missed before) for the server you are on, and answers it automatically in your next Quiz there."
     ]
    }
   ]
