@@ -626,6 +626,7 @@ public final class Ap3Store {
         n.setLeapCounter(ConfigJson.getInt(o, "leapCounter", 0));
         n.sectionDone = Math.max(0, Math.min(4, ConfigJson.getInt(o, "sectionDone", 0)));
         n.crystalWait = Math.max(0, Math.min(2, ConfigJson.getInt(o, "crystalWait", 0)));
+        n.crouchTicks = Math.max(0, Math.min(Ap3Node.MAX_CROUCH_TICKS, ConfigJson.getInt(o, "crouch", 0)));
         n.setBlinkTicks(ConfigJson.getInt(o, "blinkTicks", 0));
         if (type == Ap3Node.Type.CRYSTAL) {
             n.setCrystalHeight(ConfigJson.getDouble(o, "crystalHeight", 0));
@@ -725,6 +726,9 @@ public final class Ap3Store {
         }
         if (n.crystalWait > 0) {
             o.addProperty("crystalWait", n.crystalWait);
+        }
+        if (n.crouchTicks > 0) {
+            o.addProperty("crouch", n.crouchTicks);
         }
         if (n.leapCounter > 0) {
             o.addProperty("leapCounter", n.leapCounter);

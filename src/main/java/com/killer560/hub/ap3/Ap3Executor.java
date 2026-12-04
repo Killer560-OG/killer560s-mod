@@ -35,6 +35,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.witherdragons.ServerTickClock;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -326,6 +327,15 @@ public final class Ap3Executor {
     private static boolean wantLeft;
     private static boolean wantRight;
     private static boolean wantSneak;
+    /** Server ticks left of a node's {@code crouch:<n>} hold (sneak while above 0). A tick of {@link ServerTickClock}
+     *  counts only if a server ping came in since the last one counted: while the server stalls the clock falls back to
+     *  client ticks, and the hold then counts nothing, so lag only ever makes it longer (killer560 12-03: Spring Boots
+     *  charge per server tick, "so if it lags it wont mess up"). */
+    private static int crouchLeft;
+    private static boolean crouchPing;
+    /** A record with this hold's sneak has gone out: only a ping after that counts, so crouch:n always sends n sneak
+     *  records (ap3-newroutes-1203: a ping landing between the node and the next record used to end crouch:1 unsent). */
+    private static boolean crouchSent;
     private static boolean wantSprint;
 
     private Ap3Executor() {
@@ -434,6 +444,7 @@ public final class Ap3Executor {
         blockWatchPos = null;
         jumpPendingTicks = 0;
         edgeArmedTicks = 0;
+        crouchLeft = 0;
         releaseKeys();
         RouteRotation.clear();
         lastPositions.clear();
@@ -632,7 +643,7 @@ public final class Ap3Executor {
     /** Driving the player this tick (the mixin asks this). Sneak alone (braking / the last bit of an alignment)
      *  still counts. */
     public static boolean isDriving() {
-        return driving || wantSneak || wantJump;
+        return driving || wantSneak || wantJump || crouching();
     }
 
     /**
@@ -656,7 +667,63 @@ public final class Ap3Executor {
     /** The {@code Input} record the mixin installs: the 8-way keys nearest the analog direction, so the
      *  {@code ServerboundPlayerInputPacket} the server sees is the plausible one for the way we move. */
     public static Input drivenInput() {
-        return new Input(wantForward, wantBackward, wantLeft, wantRight, wantJump, wantSneak, wantSprint);
+        crouchSent |= crouchLeft > 0;
+        return new Input(wantForward, wantBackward, wantLeft, wantRight, wantJump, wantSneak || crouching(), wantSprint);
+    }
+
+    /**
+     * The server sends its copy of his shared flags byte back to him whenever any flag in it changes (ServerEntity
+     * sendDirtyEntityData goes to the player too), e.g. the sneak flag a tick after an align's crouch. That copy carries
+     * the server's sprint bit of that moment, so just after he stopped sprinting he reads {@code isSprinting()} again
+     * with no sprint speed modifier: vanilla then neither restarts the sprint ({@code canStartSprinting} needs it off)
+     * nor moves at sprint speed, and the first RUN move after such an align went at walk speed (r1trace-1203g: 0.531
+     * a tick instead of 0.690, route 1 fell at x83). From the input mixin, right before aiStep's sprint decision, while
+     * a RUN drives (never in an align: its tick replica plans with whatever the live speed is, and clearing the other
+     * case, the modifier left on under a flag the copy turned off, cost r1a5's align 5 ticks in r1trace-1203h): a sprint
+     * flag with no modifier is cleared, and vanilla decides the sprint from the keys as it does without the echo.
+     * Nothing is sent from here (aiStep's own sprint command goes out as usual).
+     */
+    public static void clearEchoedSprint() {
+        LocalPlayer p = Minecraft.getInstance().player;
+        if (p == null || !p.isSprinting() || p.isInWater() || isInputOverridden()) {
+            return;
+        }
+        AttributeInstance a = p.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (a != null && !a.hasModifier(SPRINT_MODIFIER)) {
+            p.setSprinting(false);
+            echoSprintClears++;
+        }
+    }
+
+    /** How often {@link #clearEchoedSprint} acted since boot (testkit: proof the repair ran). */
+    private static int echoSprintClears;
+
+    public static int echoSprintClears() {
+        return echoSprintClears;
+    }
+
+    private static boolean crouching() {
+        return crouchLeft > 0;
+    }
+
+    /** A node's {@code crouch:<n>}: sneak from this tick until n server ticks have passed (testkit 1203-logic-ap3-crouch-servertick). */
+    static void startCrouch(int serverTicks) {
+        crouchLeft = serverTicks;
+        crouchPing = false; // a ping from before the node fired is not one of its ticks
+        crouchSent = false;
+    }
+
+    /** {@link ServerTickClock#subscribeRawPing}: a server ping came in. */
+    static void onServerPing() {
+        crouchPing = crouchSent;
+    }
+
+    /** {@link ServerTickClock#subscribe}: one clock tick; it counts for the crouch hold only behind a real ping. */
+    static void onServerTick() {
+        if (crouchLeft > 0 && crouchPing) {
+            crouchLeft--;
+            crouchPing = false;
+        }
     }
 
     /** Analog input, LEFT positive (vanilla's {@code calculateImpulse(left, right)} order). NOT unit length - the
@@ -752,6 +819,7 @@ public final class Ap3Executor {
         queue.clear(); swHeld.clear();
         jumpPendingTicks = 0;
         edgeArmedTicks = 0;
+        crouchLeft = 0;
         clearMovement();
         releaseKeys();
     }
@@ -1143,6 +1211,11 @@ public final class Ap3Executor {
             if (q == node) {
                 return;
             }
+        }
+        if (node.crouchTicks > 0) {
+            // crouch:<n> (ap3-newroutes-1203): sneak from the next installed record on, the tick the node fires
+            startCrouch(node.crouchTicks);
+            LOGGER.info("[AP3] {} #{}: crouch {} server ticks", node.type.label(), number(node), node.crouchTicks);
         }
         int p = node.type.priority();
         int at = queue.size();

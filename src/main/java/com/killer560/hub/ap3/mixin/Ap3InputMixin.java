@@ -45,6 +45,9 @@ public abstract class Ap3InputMixin extends ClientInput {
             // "if I change my angle or my held movement keys it doesn't affect it, only the last AP3 node"): the
             // record is AP3's when it is driving, otherwise nothing is pressed.
             boolean ap3 = Ap3Executor.isSessionActive() && (Ap3Executor.isInputOverridden() || Ap3Executor.isDriving());
+            if (ap3) {
+                Ap3Executor.clearEchoedSprint();
+            }
             this.keyPresses = ap3 ? Ap3Executor.drivenInput() : Input.EMPTY;
             this.moveVector = ap3 ? new Vec2(Ap3Executor.moveVectorX(), Ap3Executor.moveVectorY()) : Vec2.ZERO;
             return;
@@ -64,6 +67,7 @@ public abstract class Ap3InputMixin extends ClientInput {
         // Overridden but not driving (the align settling on its point): the record is all-off, so held keys move
         // nothing - the sprint key included, the record carries AP3's own sprint flag.
         Ap3Executor.beforeInputInstall(); // a held walk's keys re-picked if the body was turned since they were chosen
+        Ap3Executor.clearEchoedSprint(); // a sprint flag the server's flags echo set back without its speed modifier
         this.keyPresses = Ap3Executor.drivenInput();
         this.moveVector = new Vec2(Ap3Executor.moveVectorX(), Ap3Executor.moveVectorY());
     }

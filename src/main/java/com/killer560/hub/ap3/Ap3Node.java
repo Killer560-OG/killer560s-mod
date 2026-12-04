@@ -295,6 +295,11 @@ public final class Ap3Node {
     /** Modifier on ANY node ({@code crystals:<n>}, killer560 2026-11-09): 1 or 2 = held by the node gate until that many Maxor
      *  crystal PHASES are complete this run (each ends on its "2/2 Energy Crystals are now active!" line); 0 = none. Saved as "crystalWait". */
     public int crystalWait;
+    /** Modifier on ANY node ({@code crouch:<n>}, ap3-newroutes-1203): hold sneak for n SERVER ticks from the tick the node fires
+     *  (1-{@link #MAX_CROUCH_TICKS}); 0 = none. In the air this is the 1.5-tall crouched body, which fits through a gap a
+     *  standing body cannot (the i4 -> S1 Breaker window); the pose stays crouched after while standing would not fit. */
+    public int crouchTicks;
+    public static final int MAX_CROUCH_TICKS = 200;
     /**
      * Modifier on ANY node ({@code ss}): the node fires only once Simon Says is done this run. killer560 (2026-10-18):
      * "For ap3 add a ss trailer that will only trigger that node after ss finishes just like close is after a term
@@ -772,6 +777,9 @@ public final class Ap3Node {
         if (crystalWait > 0) {
             sb.append(" crystals:").append(crystalWait);
         }
+        if (crouchTicks > 0) {
+            sb.append(" crouch:").append(crouchTicks);
+        }
         if (leapCounter > 0) {
             sb.append(" leapcounter:").append(leapCounter);
         }
@@ -826,6 +834,7 @@ public final class Ap3Node {
         leapCounter = o.leapCounter;
         sectionDone = o.sectionDone;
         crystalWait = o.crystalWait;
+        crouchTicks = o.crouchTicks;
         blinkTicks = o.blinkTicks;
         blinkStop = o.blinkStop;
         crystalHeight = o.crystalHeight;
@@ -848,7 +857,7 @@ public final class Ap3Node {
                 && waitAfterMs == o.waitAfterMs && closeGate == o.closeGate && ssGate == o.ssGate && jumpMod == o.jumpMod
                 && java.util.Objects.equals(useItemId, o.useItemId) && java.util.Objects.equals(name, o.name)
                 && leapMode == o.leapMode && leapClass == o.leapClass && java.util.Objects.equals(leapIgn, o.leapIgn)
-                && leapCount == o.leapCount && leapCounter == o.leapCounter && sectionDone == o.sectionDone && crystalWait == o.crystalWait && blinkTicks == o.blinkTicks && blinkStop == o.blinkStop && crystalHeight == o.crystalHeight && pathIndex == o.pathIndex && pathStart == o.pathStart
+                && leapCount == o.leapCount && leapCounter == o.leapCounter && sectionDone == o.sectionDone && crystalWait == o.crystalWait && crouchTicks == o.crouchTicks && blinkTicks == o.blinkTicks && blinkStop == o.blinkStop && crystalHeight == o.crystalHeight && pathIndex == o.pathIndex && pathStart == o.pathStart
                 && pathEnd == o.pathEnd && minSpeed == o.minSpeed && maxSpeed == o.maxSpeed && hasDir == o.hasDir
                 && dirDeg == o.dirDeg && dirTolDeg == o.dirTolDeg && termWait == o.termWait
                 && java.util.Objects.equals(colour, o.colour);
@@ -872,6 +881,7 @@ public final class Ap3Node {
         n.leapCounter = leapCounter;
         n.sectionDone = sectionDone;
         n.crystalWait = crystalWait;
+        n.crouchTicks = crouchTicks;
         n.blinkTicks = blinkTicks;
         n.blinkStop = blinkStop;
         n.crystalHeight = crystalHeight;

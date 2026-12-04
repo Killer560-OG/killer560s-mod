@@ -100,6 +100,9 @@ public final class Ap3Feature {
 
     /** Call once from {@code Killer560ModClient#onInitializeClient} (see API.md). */
     public static void register() {
+        com.killer560.hub.witherdragons.ServerTickClock.register(); // crouch:<n> holds count server ticks
+        com.killer560.hub.witherdragons.ServerTickClock.subscribeRawPing(Ap3Executor::onServerPing);
+        com.killer560.hub.witherdragons.ServerTickClock.subscribe(Ap3Executor::onServerTick);
         // Emergency Cancel Key (killer560, 2026-11-01): stops AP3 on top of its own stop rules.
         com.killer560.hub.macrostop.MacroStop.register("AP3", com.killer560.hub.macrostop.MacroStop.Kind.EMERGENCY, Ap3Executor::isRunning,
                 why -> Ap3Executor.stop("the Emergency Cancel Key"));
@@ -277,6 +280,8 @@ public final class Ap3Feature {
         public Integer sectionDone;
         /** {@code crystals:<n>}: wait for n (1-2) End Crystals to appear within 5 blocks (2026-11-09). */
         public Integer crystalWait;
+        /** {@code crouch:<n>}: hold sneak n ticks from the tick the node fires (ap3-newroutes-1203). */
+        public Integer crouchTicks;
         /** BLINK_CHARGE / BLINK_RELEASE: the tick count typed after the type, null = the max. */
         public Integer blinkTicks;
         /** BLINK_CHARGE {@code stop}: a plain stop instead of frozen momentum. */
@@ -326,6 +331,9 @@ public final class Ap3Feature {
             }
             if (crystalWait != null) {
                 node.crystalWait = Math.max(0, Math.min(2, crystalWait));
+            }
+            if (crouchTicks != null) {
+                node.crouchTicks = Math.max(0, Math.min(Ap3Node.MAX_CROUCH_TICKS, crouchTicks));
             }
             if (leapCounter != null) {
                 node.setLeapCounter(leapCounter);

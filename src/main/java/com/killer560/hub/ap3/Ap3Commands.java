@@ -730,6 +730,13 @@ public final class Ap3Commands {
                         return null;
                     }
                     spec.crystalWait = cw;
+                } else if (t.matches("(crouch|sneak)[:=]\\d+")) {
+                    int ct = Integer.parseInt(t.substring(t.indexOf(t.contains(":") ? ':' : '=') + 1));
+                    if (ct < 1 || ct > Ap3Node.MAX_CROUCH_TICKS) {
+                        ModChat.send(FEATURE, ModChat.bad("crouch takes 1 to " + Ap3Node.MAX_CROUCH_TICKS + " ticks, not " + ct + "."));
+                        return null;
+                    }
+                    spec.crouchTicks = ct;
                 } else if (t.matches("(leapcounter|leap_counter|lc)[:=]\\d+")) {
                     // The leap counter suffix (2026-10-26): this node waits for n leaps, and nothing but an align fires
                     // until they come.
@@ -1202,6 +1209,9 @@ public final class Ap3Commands {
         }
         if (node.crystalWait > 0) {
             sb.append(" crystals:").append(node.crystalWait);
+        }
+        if (node.crouchTicks > 0) {
+            sb.append(" crouch:").append(node.crouchTicks);
         }
         if (node.ssGate) {
             sb.append(" ss");
