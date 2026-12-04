@@ -95,6 +95,8 @@ public final class LividSolverFeature {
     private static final int ANNOUNCE_STABLE_RESOLVES = 4;
     private static final int MAX_ANNOUNCES = 2;
     private static int stableResolves = 0;
+    /** Livid's welcome line was seen this run: the party line goes out only in the fight, never during clear (the wool is placed early). */
+    private static boolean fightStarted = false;
     private static Livid announced = null;
     private static int announces = 0;
     private static int iceSprayAlerts = 0;
@@ -130,6 +132,7 @@ public final class LividSolverFeature {
         String raw = ChatObserver.strip(message);
         if (raw.equals(LIVID_START_LINE)) {
             invulnTicks = INVULN_TICKS;
+            fightStarted = true;
             com.killer560.hub.util.TickAudit.predict("Livid", INVULN_TICKS);
         }
     }
@@ -242,7 +245,7 @@ public final class LividSolverFeature {
 
     /** Announce Color (the reference LividColor's party message): opt-in, sent below the client dispatcher. */
     private static void maybeAnnounce() {
-        if (!LividSolverConfig.getInstance().isAnnounceColor() || currentLivid == null || currentLivid == announced
+        if (!fightStarted || !LividSolverConfig.getInstance().isAnnounceColor() || currentLivid == null || currentLivid == announced
                 || announces >= MAX_ANNOUNCES || stableResolves < ANNOUNCE_STABLE_RESOLVES) {
             return;
         }
@@ -323,6 +326,7 @@ public final class LividSolverFeature {
         resolveCounter = 0;
         hideActive = false;
         stableResolves = 0;
+        fightStarted = false;
         announced = null;
         announces = 0;
     }
