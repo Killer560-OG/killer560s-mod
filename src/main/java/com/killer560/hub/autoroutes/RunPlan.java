@@ -110,7 +110,7 @@ public final class RunPlan {
             return 0.0;
         }
         int warps = Math.max(1, (int) Math.ceil(blocks * 1.25 / Math.max(1.0, hopRange)));
-        return (14 + 2 * warps + 4 * Math.max(0, roomSteps)) / 20.0;
+        return (14 + com.killer560.hub.livemap.autoclear.WarpPace.ticks(warps, 2) + 4 * Math.max(0, roomSteps)) / 20.0;
     }
 
     /**

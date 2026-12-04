@@ -266,12 +266,15 @@ public final class AutopilotPlanner {
         java.util.Set<String> plan = shape.skipPlan();
         bySecond.sort(Comparator.comparingInt((Candidate c) -> plan == null || plan.contains(c.room()) ? 0 : 1)
                 .thenComparingDouble(c -> secretCost(c, visited, travel) / c.gain()).thenComparing(Candidate::room));
-        List<Candidate> chosen = new ArrayList<>();
-        for (Candidate c : bySecond) {
-            if (covered >= secretScoreNeeded - 1e-9) {
-                break;
-            }
-            chosen.add(c);
+        List<Candidate> pool = bySecond;
+        if (plan != null) {
+            // The floor plan's rooms when they still cover the need on their own, else every secret room.
+            List<Candidate> planned = bySecond.stream().filter(c -> plan.contains(c.room())).toList();
+            double planGain = planned.stream().mapToDouble(Candidate::gain).sum();
+            pool = covered + planGain >= secretScoreNeeded - 1e-9 ? planned : bySecond;
+        }
+        List<Candidate> chosen = cheapestCover(pool, c -> secretCost(c, visited, travel), secretScoreNeeded - covered);
+        for (Candidate c : chosen) {
             covered += c.gain();
         }
         if (party && chosen.isEmpty()) {
@@ -478,12 +481,93 @@ public final class AutopilotPlanner {
             return work + 2 * near;
         };
         secrets.sort(Comparator.comparingDouble((Candidate c) -> price.applyAsDouble(c) / c.gain()).thenComparing(Candidate::room));
-        for (Candidate c : secrets) {
-            if (covered >= need - 1e-9) {
-                break;
-            }
+        for (Candidate c : cheapestCover(secrets, price, need - covered)) {
             out.add(c.room());
-            covered += c.gain();
+        }
+        return out;
+    }
+
+    /** Gain steps of {@link #cheapestCover} (a tenth of a secret score point) and the most steps it works over. */
+    private static final double COVER_STEP = 0.1;
+    private static final int COVER_MAX_STEPS = 1000;
+
+    /**
+     * The cheapest set of {@code pool} (each a WHOLE room's route or go-back) whose gains reach {@code need}, by
+     * {@code price} seconds (acplan-mw-1203, killer560 12-03: "skipping rooms in their entirety most of the time is just
+     * going to be faster than doing partial secrets"). Taking rooms cheapest-per-point until the need is met overshot it:
+     * the last room taken was more than the need asked, its route was cut the moment the S+ needed no more (a room left
+     * part done), and a set of other whole rooms that just covered the need cost less. Exact (0/1 cover over gain in
+     * {@link #COVER_STEP} steps, gains rounded down so the set really covers); a tie keeps the fewer rooms. With the pool
+     * short of the need, all of it. In {@code pool}'s order. Pure, for the testkit.
+     */
+    public static List<Candidate> cheapestCover(List<Candidate> pool, java.util.function.ToDoubleFunction<Candidate> price,
+                                                double need) {
+        if (need <= 1e-9 || pool.isEmpty()) {
+            return new ArrayList<>();
+        }
+        int n = pool.size();
+        int[] g = new int[n];
+        double[] cost = new double[n];
+        long sum = 0;
+        for (int i = 0; i < n; i++) {
+            g[i] = (int) Math.floor(Math.max(0, pool.get(i).gain()) / COVER_STEP + 1e-6);
+            cost[i] = Math.max(0, price.applyAsDouble(pool.get(i)));
+            sum += g[i];
+        }
+        int u = (int) Math.ceil(need / COVER_STEP - 1e-6);
+        if (sum < u || u > COVER_MAX_STEPS) {
+            // Short of the need (all of it), or a need too big to step through: cheapest per point first, as before.
+            List<Candidate> out = new ArrayList<>();
+            double got = 0;
+            for (Candidate c : pool) {
+                if (got >= need - 1e-9) {
+                    break;
+                }
+                out.add(c);
+                got += c.gain();
+            }
+            return out;
+        }
+        double[][] best = new double[n + 1][u + 1];
+        int[][] rooms = new int[n + 1][u + 1];
+        java.util.Arrays.fill(best[0], Double.MAX_VALUE);
+        best[0][0] = 0;
+        for (int i = 0; i < n; i++) {
+            System.arraycopy(best[i], 0, best[i + 1], 0, u + 1);
+            System.arraycopy(rooms[i], 0, rooms[i + 1], 0, u + 1);
+            for (int at = 0; at <= u; at++) {
+                if (best[i][at] == Double.MAX_VALUE) {
+                    continue;
+                }
+                int to = Math.min(u, at + g[i]);
+                double c = best[i][at] + cost[i];
+                if (c < best[i + 1][to] - 1e-9 || c <= best[i + 1][to] + 1e-9 && rooms[i][at] + 1 < rooms[i + 1][to]) {
+                    best[i + 1][to] = c;
+                    rooms[i + 1][to] = rooms[i][at] + 1;
+                }
+            }
+        }
+        // Walk back from the full need: a room is in the set where its row changed the state.
+        boolean[] in = new boolean[n];
+        int t = u;
+        for (int i = n - 1; i >= 0 && t > 0; i--) {
+            if (best[i][t] == best[i + 1][t] && rooms[i][t] == rooms[i + 1][t]) {
+                continue;
+            }
+            for (int at = 0; at <= u; at++) {
+                if (best[i][at] != Double.MAX_VALUE && Math.min(u, at + g[i]) == t
+                        && Math.abs(best[i][at] + cost[i] - best[i + 1][t]) <= 1e-9 && rooms[i][at] + 1 == rooms[i + 1][t]) {
+                    in[i] = true;
+                    t = at;
+                    break;
+                }
+            }
+        }
+        List<Candidate> out = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            if (in[i]) {
+                out.add(pool.get(i));
+            }
         }
         return out;
     }
@@ -957,6 +1041,46 @@ public final class AutopilotPlanner {
             }
         }
         return c;
+    }
+
+    /**
+     * {@code room}'s stops moved to right after the last stop of {@code after} (the tour's end without one): a room the
+     * executor holds until another one is begun - Ice Fill for the Quiz - is planned where it can really go (acplan-mw-1203:
+     * his 12-03 tour read "Gold > Ice Fill > ... > Quiz" while Ice Fill waited for the Quiz). The pick is the new first.
+     */
+    public static Choice after(Choice c, String room, String after) {
+        if (c == null || c.tour().isEmpty()) {
+            return c;
+        }
+        List<Candidate> moved = new ArrayList<>();
+        List<Candidate> out = new ArrayList<>();
+        for (Candidate k : c.tour()) {
+            (k.room().equals(room) ? moved : out).add(k);
+        }
+        int at = out.size();
+        for (int i = out.size() - 1; i >= 0; i--) {
+            if (out.get(i).room().equals(after)) {
+                at = i + 1;
+                break;
+            }
+        }
+        out.addAll(at, moved);
+        return moved.isEmpty() || out.equals(c.tour()) ? c : new Choice(out.get(0), c.why(), c.ranked(), out);
+    }
+
+    /**
+     * Solo 300's blood door (solo300-blood-best-1203, killer560 12-03: "open at the best time to still get 300 score"): of
+     * the places before 300 ({@code detour[0..places-1]}, seconds the door's visit adds there, NaN where it cannot go) the
+     * one that costs least, the earliest of equals, or -1 when even that one costs more than {@code allowance}.
+     */
+    public static int bloodOnTheWay(double[] detour, int places, double allowance) {
+        int best = -1;
+        for (int i = 0; i < places; i++) {
+            if (!Double.isNaN(detour[i]) && detour[i] <= allowance + 1e-9 && (best < 0 || detour[i] < detour[best] - 1e-9)) {
+                best = i;
+            }
+        }
+        return best;
     }
 
     /** The tour it now takes: {@code first}, then the rest in the order planned (empty stays empty: picked by rate). */

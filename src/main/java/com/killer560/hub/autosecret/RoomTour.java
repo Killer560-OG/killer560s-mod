@@ -38,7 +38,7 @@ final class RoomTour {
 
     /** The runner's fixed cost of a trip in ticks (Auto Clear's ETHER_FIXED_TICKS: search, sneak, arrival settle). */
     static final double TRIP_FIXED_TICKS = 14;
-    /** Ticks per warp once a chain is going (Auto Clear's ETHER_TICKS_PER_WARP). */
+    /** Ticks per warp once a chain is going (Auto Clear's ETHER_TICKS_PER_WARP); per BURST under Multi Warp (WarpPace). */
     static final double TICKS_PER_WARP = 2;
     /** A trip's from-row is looked up from a searched start within this many blocks of where he stands. */
     private static final double FROM_MATCH = 3.0;
@@ -153,7 +153,7 @@ final class RoomTour {
                 }
             }
         }
-        return TRIP_FIXED_TICKS + TICKS_PER_WARP * warps;
+        return TRIP_FIXED_TICKS + com.killer560.hub.livemap.autoclear.WarpPace.ticks((int) Math.ceil(warps), TICKS_PER_WARP);
     }
 
     /** A trip's ticks less the part every trip pays alike. */
@@ -164,7 +164,7 @@ final class RoomTour {
     /** A precomputed trip's ticks from {@code start} into {@code s} (the Interactive Map's TripCache), or null. */
     private static Double cached(Vec3 start, Site s) {
         int w = com.killer560.hub.livemap.autoclear.TripCache.warps(start, s.arrive(), s.tile());
-        return w < 0 ? null : TRIP_FIXED_TICKS + TICKS_PER_WARP * w;
+        return w < 0 ? null : TRIP_FIXED_TICKS + com.killer560.hub.livemap.autoclear.WarpPace.ticks(w, TICKS_PER_WARP);
     }
 
     /** The searched trip's ticks (this run's matrix), else the precomputed one's, else null. */
@@ -366,8 +366,11 @@ final class RoomTour {
                     if (gen != generation) {
                         return true;
                     }
-                    // On a cold floor graph one search can take a second: the estimate stands in until it is warm.
-                    if (!warm || System.nanoTime() - t0 > TOTAL_BUDGET_NANOS) {
+                    // On a cold floor graph one search can take a second: the estimate stands in until it is warm. The
+                    // same while a block change waits or the graph re-warms after one (acloss-1203: a search then applied
+                    // it and re-warmed for 400-970 ms first, so every map trip queued 150-230 ms behind it, once 1156 ms).
+                    if (!warm || !com.killer560.hub.livemap.autoclear.EtherwarpPathfinder.searchReady()
+                            || System.nanoTime() - t0 > TOTAL_BUDGET_NANOS) {
                         skipped++;
                         continue;
                     }
@@ -387,7 +390,7 @@ final class RoomTour {
                         FAILS.merge(leaveKey(start) + "|" + to.arriveKey(), 1, Integer::sum);
                     }
                     row.put(to.arriveKey(), warps == EtherwarpPathfinder.TOUR_NO_WAY ? estimate(start, to.arrive(), layout)
-                            : warps == 0 ? 0 : TRIP_FIXED_TICKS + TICKS_PER_WARP * warps);
+                            : warps == 0 ? 0 : TRIP_FIXED_TICKS + com.killer560.hub.livemap.autoclear.WarpPace.ticks(warps, TICKS_PER_WARP));
                 }
             }
             return true;

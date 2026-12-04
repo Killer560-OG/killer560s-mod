@@ -2475,7 +2475,15 @@ public final class AutoSecretFeature {
         List<RoomTour.Site> sites = new ArrayList<>();
         List<Stop> withSite = new ArrayList<>();
         List<Stop> rest = new ArrayList<>();
+        // Ice Fill held for the Quiz (Autopilot.iceFillWaitsForQuiz) goes last, out of the search (acplan-mw-1203: his 12-03
+        // tour put it 2nd, "Gold > Ice Fill", an order the executor then refused).
+        boolean iceHeld = Autopilot.iceFillWaitsForQuiz(RoomStatus.rooms(), pilot);
+        List<Stop> held = new ArrayList<>();
         for (RoomStatus.Room r : routed) {
+            if (iceHeld && "Ice Fill".equals(r.name())) {
+                held.add(new Stop(r, false));
+                continue;
+            }
             RoomTour.Site s = secretSite(layout, r, r.unfound(), Autopilot.keyOf(r));
             if (s == null) {
                 rest.add(new Stop(r, false));
@@ -2504,6 +2512,7 @@ public final class AutoSecretFeature {
                         }
                     }
                     out.addAll(rest);
+                    out.addAll(held);
                     return out;
                 }
             }
@@ -2566,6 +2575,7 @@ public final class AutoSecretFeature {
             out.add(withSite.get(i));
         }
         out.addAll(rest);
+        out.addAll(held);
         logPlan(layout, from, out, sites, idx, withSite);
         return out;
     }
@@ -3882,7 +3892,12 @@ public final class AutoSecretFeature {
      * #worthGoingBack} refuses, one with every secret counted, or one where no node can be named for what is missing.
      */
     static GoBack goBackNodes(RoomStatus.Room r) {
-        if (pilot && AutopilotScore.sweeping()) {
+        // A route that ran with none of the room's secrets taken (a clear's entry fired its start node) is gone back to
+        // like the sweep does, once, while the S+ still needs secrets: from the room he is in it costs a fraction of the trip
+        // the endgame would make (acblood-1204: Rare Overgrown's secret a 3 s trip at the end of floor 2, Multi Warp off).
+        int[] none = pilot && !revisited.contains(r.name()) ? roomCount(r.name()) : null;
+        if (pilot && (AutopilotScore.sweeping() || none != null && none[0] == 0
+                && com.killer560.hub.autoroutes.RouteRunMemory.routeCompletedThisRun(r.name()))) {
             return sweepBack(r);
         }
         // Never the room whose last secret is still being taken where he stands (leaveWaitRoom): Deathmite, Staircase

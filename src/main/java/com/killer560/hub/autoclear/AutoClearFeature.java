@@ -6,6 +6,7 @@ import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.livemap.autoclear.AutoClearUtils;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
+import com.killer560.hub.livemap.autoclear.WarpPace;
 import com.killer560.hub.livemap.autoclear.DungeonMapPathfinder;
 import com.killer560.hub.livemap.autoclear.EtherwarpPathfinder;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
@@ -4960,6 +4961,30 @@ public final class AutoClearFeature {
      */
     private static final double[] tripMeanAt = new double[12];
     private static final int[] tripSeenAt = new int[12];
+    /**
+     * The last {@link #TRIP_SAMPLES} trips of each cell and each warp count; the price is their mean without the slowest
+     * one (acplan-mw-1203). The 0.7/0.3 running mean before it was blown up by one slow trip: in his 12-03 runs single
+     * 10-21 tick trips priced short one-warp trips at 11-21 ticks while the median trip took 3-4, so walks of 5-16 ticks
+     * won over them. A median instead priced the sim's trips 44% under what they took (most take 2 ticks, a tail 5-9):
+     * the mean keeps the tail, dropping only the one worst sample.
+     */
+    static final int TRIP_SAMPLES = 9;
+    private static final int[][] tripRingAt = new int[12][TRIP_SAMPLES];
+    private static final int[][] tripRing = new int[4][TRIP_SAMPLES];
+
+    /** Puts trip {@code seen} (0-based) of {@code ticks} into {@code ring} and returns the mean of what it holds, the
+     *  slowest left out once there are three. */
+    static double learnTrip(int[] ring, int seen, int ticks) {
+        ring[seen % TRIP_SAMPLES] = ticks;
+        int n = Math.min(seen + 1, TRIP_SAMPLES);
+        long sum = 0;
+        int max = 0;
+        for (int i = 0; i < n; i++) {
+            sum += ring[i];
+            max = Math.max(max, ring[i]);
+        }
+        return n >= 3 ? (sum - max) / (double) (n - 1) : sum / (double) n;
+    }
 
     /** Distance bands of a trip price: under 8, 16, 28 blocks, and more. */
     static int distBand(double blocks) {
@@ -4974,7 +4999,7 @@ public final class AutoClearFeature {
     static int tripTicks(int warps, double blocks) {
         int c = tripCell(warps, blocks);
         return tripSeenAt[c] == 0 ? tripTicks(warps)
-                : (int) Math.round(tripMeanAt[c] + (warps > 3 ? ETHER_TICKS_PER_WARP * (warps - 3) : 0));
+                : (int) Math.round(tripMeanAt[c] + Math.max(0, warpTicksBeyond(warps, 3)));
     }
 
     /** The block a trip for {@code target} would go to (the room plan's block for it, else the nearest that reaches it),
@@ -5012,16 +5037,23 @@ public final class AutoClearFeature {
     static int tripTicks(int warps) {
         int w = Math.max(1, Math.min(3, warps));
         if (tripSeen[w] > 0) {
-            return (int) Math.round(tripMean[w] + (warps > 3 ? ETHER_TICKS_PER_WARP * (warps - 3) : 0));
+            return (int) Math.round(tripMean[w] + Math.max(0, warpTicksBeyond(warps, 3)));
         }
         for (int d = 1; d <= 2; d++) {
             for (int k : new int[]{w - d, w + d}) {
                 if (k >= 1 && k <= 3 && tripSeen[k] > 0) {
-                    return (int) Math.round(Math.max(1.0, tripMean[k] + ETHER_TICKS_PER_WARP * (warps - k)));
+                    return (int) Math.round(Math.max(1.0, tripMean[k] + warpTicksBeyond(warps, k)));
                 }
             }
         }
-        return ETHER_FIXED_TICKS + ETHER_TICKS_PER_WARP * warps;
+        return (int) Math.round(ETHER_FIXED_TICKS + WarpPace.ticks(warps, ETHER_TICKS_PER_WARP));
+    }
+
+    /** What {@code warps} warps add over {@code known} (negative when fewer), by Multi Warp's bursts (WarpPace): a chain
+     *  past a measured count costs {@link #ETHER_TICKS_PER_WARP} a burst, so with Multi Warp it hardly grows with distance. */
+    static double warpTicksBeyond(int warps, int known) {
+        return warps == known ? 0
+                : WarpPace.ticks(warps, ETHER_TICKS_PER_WARP) - WarpPace.ticks(known, ETHER_TICKS_PER_WARP);
     }
 
     private static String tripCostNote(int warps) {
@@ -5112,13 +5144,10 @@ public final class AutoClearFeature {
             return;
         }
         if (cell >= 0) {
-            tripMeanAt[cell] = tripSeenAt[cell] == 0 ? ticks : tripMeanAt[cell] * 0.7 + ticks * 0.3;
-            tripSeenAt[cell]++;
+            tripMeanAt[cell] = learnTrip(tripRingAt[cell], tripSeenAt[cell]++, ticks);
         }
         int w = Math.min(3, uses);
-        // A running mean that leans on the last few (a lag spike or a server that sped up moves it within a few trips).
-        tripMean[w] = tripSeen[w] == 0 ? ticks : tripMean[w] * 0.7 + ticks * 0.3;
-        tripSeen[w]++;
+        tripMean[w] = learnTrip(tripRing[w], tripSeen[w]++, ticks);
         if (tripSeen[w] == 1 || tripSeen[w] % 10 == 0) {
             LOGGER.info(String.format(Locale.US, "[AutoClear] trip cost learned: 1 warp ~%s, 2 warps ~%s, 3+ warps ~%s ticks",
                     tripSeen[1] > 0 ? String.format(Locale.US, "%.1f (%d)", tripMean[1], tripSeen[1]) : "?",
@@ -5266,6 +5295,12 @@ public final class AutoClearFeature {
 
     /** A goal further than this in a straight line is never walked (an etherwarp chain is always faster there). */
     static final double WALK_MAX_BLOCKS = 20.0;
+    /**
+     * A walk must beat the trip by more than this (acplan-mw-1203, killer560 12-03: "most of the times it's walking is 3 to 4
+     * ticks when you could've ether warped and then hyped in that same amount of time"): a tie or a one-tick win goes to the
+     * warp, which cannot get stuck (one of his six 12-03 walks stuck for 24 ticks on a walk priced 4).
+     */
+    static final int WALK_MARGIN_TICKS = 1;
 
     /** The walk running (Phase.WALK): for a mob (ends the moment the weapon reaches it) or to a roam spot. */
     private static boolean walkForMob = false;
@@ -5292,7 +5327,7 @@ public final class AutoClearFeature {
      * {@link #ETHER_FIXED_TICKS} + {@link #ETHER_TICKS_PER_WARP} a warp (straight distance over the hop range, at least
      * one); the walk is {@link ShortWalk#plan}'s - {@link ShortWalk#START_TICKS}, the way's length up to the first
      * point from which {@code doneAt} accepts his feet (the whole way when null) at his real sprinting top speed, and
-     * {@link ShortWalk#JUMP_TICKS} per step up. Strictly faster only, so a tie etherwarps as before. Worked out and logged
+     * {@link ShortWalk#JUMP_TICKS} per step up. Faster by more than {@link #WALK_MARGIN_TICKS} only. Worked out and logged
      * once per plan (his block, the goal and what it is for).
      * @return true when a walk was started
      */
@@ -5340,7 +5375,7 @@ public final class AutoClearFeature {
                 long t0 = System.nanoTime();
                 ShortWalk.Plan plan = ShortWalk.plan(client.level, player, spot.above(), doneAt);
                 double ms = (System.nanoTime() - t0) / 1e6;
-                boolean walk = plan != null && (force || plan.ticks() < etherTicks);
+                boolean walk = plan != null && (force || plan.ticks() + WALK_MARGIN_TICKS < etherTicks);
                 walkDecisionPlan = walk ? plan : null;
                 LOGGER.info(String.format(Locale.US, "[AutoClear] move to %s: walk %s vs etherwarp ~%d ticks (%d warp(s),"
                                 + " %.1f blocks straight) - %s (%.1f ms)", what,
@@ -7049,7 +7084,7 @@ public final class AutoClearFeature {
         if (d < 1.5) {
             return 0;
         }
-        return ETHER_FIXED_TICKS + ETHER_TICKS_PER_WARP * Math.max(1, Math.ceil(d / Math.max(1.0, ClearExecutor.hopRange())));
+        return ETHER_FIXED_TICKS + WarpPace.ticks((int) Math.ceil(d / Math.max(1.0, ClearExecutor.hopRange())), ETHER_TICKS_PER_WARP);
     }
 
     // ---- the room's kill plan (ackilllogic-1122, KillPlanner): in-place casts, casts across and etherwarps as one

@@ -45,7 +45,9 @@ import java.util.Set;
  *       of a mob room, a puzzle whose Auto Puzzles auto is on, a room the map has not identified yet.</li>
  *   <li><b>Party</b>: routes first; puzzles, clears and unexplored rooms only when no route is left, and never one a
  *       teammate is standing in.</li>
- *   <li>Solo 300 without Blood First plans no blood door, blood key or Watcher time at all ({@link #bloodInPlan}).</li>
+ *   <li>Solo 300 without Blood First plans no blood key or Watcher time at all ({@link #bloodInPlan}); with the blood key
+ *       in hand it opens the blood door at the cheapest place before 300 when that costs at most one trip into the next
+ *       room (solo300-blood-best-1203), else at 300.</li>
  *   <li>Clear Then Secret / Secret Then Clear: the blood door goes at whatever moment saves the most time
  *       (autopilot-pauses-1130, killer560 11-30: "it does not have to open blood room last it can do it at any point during the clear whatever is most optimal"):
  *       the Watcher's mobs take ~56 s, so with the key held it opens the door once that overlap is worth the detour
@@ -412,8 +414,18 @@ final class Autopilot {
             LOGGER.info("[Autopilot] {} {}: {}", qc.pick().kind(), qc.pick().room(), qc.why());
             c = qc;
         }
-        Order bloodNow = party || cfg.isBloodFirst() || !bloodInPlan(mode, false) || c == null ? null
-                : bloodNow(layout, rooms, c, blood, bloodLocked, secreted);
+        // Ice Fill held for the Quiz goes after the Quiz in the tour, not where the search put it (acplan-mw-1203).
+        if (iceFillWaitsForQuiz(rooms, true)) {
+            c = AutopilotPlanner.after(c, "Ice Fill", "Quiz");
+        }
+        boolean solo300 = !bloodInPlan(mode, false);
+        Order keyHere = solo300 && !party && !cfg.isBloodFirst() && !AutopilotScore.sweeping()
+                ? bloodKeyHere(layout, blood, bloodLocked) : null;
+        if (keyHere != null) {
+            return keyHere;
+        }
+        Order bloodNow = party || cfg.isBloodFirst() || c == null || solo300 && AutopilotScore.sweeping() ? null
+                : bloodNow(layout, rooms, c, blood, bloodLocked, secreted, solo300);
         if (bloodNow != null) {
             LOGGER.info("{} | pick DOOR cell {} (blood) - {}", head, blood, bloodNow.why());
             setHud("Opening the blood door", bloodNow.why());
@@ -449,6 +461,20 @@ final class Autopilot {
             clearsDone.removeAll(held);
             LOGGER.info("{} | nothing else left, but {} still uncleared on the map - planning again", head, held);
             return decide(layout, rooms, dist, secreted, clearsDone, puzzlesDone);
+        }
+        // Solo, nothing left on this side but the plan goes on behind a shut wither door: the way there (its door with a key
+        // held, or a key in reach), still planning for 300 - not the sweep (acplan-mw-1203: his alpha runs and the sim's mob
+        // floors latched "the plan is used up short of 300" at the first wither door and swept every room after it).
+        if (!party && !ordered && !AutopilotScore.sweeping() && !laterWork.isEmpty()) {
+            AutopilotPlanner.Choice behind = AutopilotPlanner.chooseFastest(false, laterWork, tourTravel(),
+                    AutopilotScore.usefulSecrets(s) * AutopilotScore.secretValue(s), cfg.isClearBeforeSecret(), 3_000_000L,
+                    shape, Map.copyOf(trapRoomPart), laterWork);
+            Order way = behind == null ? null : frontierDoor(layout, rooms, dist, behind.pick(), secreted);
+            if (way != null) {
+                LOGGER.info("{} | nothing on this side; pick {} - {}", head, way.type() == Type.DOOR ? "DOOR cell " + way.door()
+                        + " (wither)" : "KEY", way.why());
+                return way;
+            }
         }
         if (!party && !AutopilotScore.sweeping() && s.currentTotal() >= 0) {
             // Short of 300 with the plan used up: its need formula assumed work that is not there. Every secret left now
@@ -557,9 +583,10 @@ final class Autopilot {
      * carry on with the pick, and always while rooms still lie behind a shut wither door (the tour leaves them out, so its clear time reads too short).
      */
     private static Order bloodNow(DungeonLayout layout, List<RoomStatus.Room> rooms, AutopilotPlanner.Choice c, int blood,
-                                  boolean bloodLocked, Set<String> secreted) {
+                                  boolean bloodLocked, Set<String> secreted, boolean solo300) {
         int here = layout.currentRoom();
-        if (bloodOpened || !laterRooms.isEmpty() || blood < 0 || !bloodLocked || here < 0 || DungeonKeys.bloodKey() == 0
+        // Solo 300 goes early only with the key KNOWN to be held (an unread Keys line sent it to the door for 12 clicks and 5 s).
+        if (bloodOpened || !solo300 && !laterRooms.isEmpty() || blood < 0 || !bloodLocked || here < 0 || (solo300 ? DungeonKeys.bloodKey() != 1 : DungeonKeys.bloodKey() == 0)
                 || secreted.contains(AutoSecretFeature.doorName(blood))
                 || DungeonMapPathfinder.getDistToDoor(layout, here, blood, false) == Integer.MAX_VALUE) {
             return null;
@@ -577,20 +604,31 @@ final class Autopilot {
             steps[i] = tour.get(i).seconds();
             at[i + 1] = roomOf.getOrDefault(tour.get(i).room(), at[i]);
         }
-        double step = (4 + 2 * 32 * 1.25 / Math.max(1.0, ClearExecutor.hopRange())) / 20.0;
+        // The door's visit before step i: a trip to it and one on to the next room, instead of the trip straight there
+        // (none inside one room); after the last step only the trip to it. Priced per Multi Warp burst (tripSeconds).
         double[] detour = new double[n + 1];
         for (int i = 0; i <= n; i++) {
-            int toDoor = DungeonMapPathfinder.getDistToDoor(layout, at[i], blood, false);
-            int back = i == n ? 0 : DungeonMapPathfinder.getDistToDoor(layout, at[i + 1], blood, false);
-            int direct = i == n ? 0 : roomSteps(layout, at[i], at[i + 1]);
-            detour[i] = toDoor == Integer.MAX_VALUE || back == Integer.MAX_VALUE || direct == Integer.MAX_VALUE ? Double.NaN
-                    : step * (toDoor + back - direct);
+            double toDoor = stepsSeconds(DungeonMapPathfinder.getDistToDoor(layout, at[i], blood, false));
+            if (i == n) {
+                detour[i] = toDoor;
+                continue;
+            }
+            int direct = roomSteps(layout, at[i], at[i + 1]);
+            detour[i] = toDoor + stepsSeconds(DungeonMapPathfinder.getDistToDoor(layout, at[i + 1], blood, false))
+                    - (direct == 0 ? 0 : stepsSeconds(direct));
         }
-        int best = AutopilotPlanner.bloodOpenAt(steps, detour, WATCHER_SECONDS);
+        // Solo 300 counts no Watcher time (bloodInPlan): the door goes at the cheapest place before 300 when that costs no
+        // more than one trip into the next room - with Multi Warp nearly anywhere, without it only on the way.
+        int best = solo300 ? AutopilotPlanner.bloodOnTheWay(detour, n, stepsSeconds(1))
+                : AutopilotPlanner.bloodOpenAt(steps, detour, WATCHER_SECONDS);
         if (best != 0) {
             LOGGER.info("[Autopilot] blood key in hand, door later: best place {} of {} (detours {})", best, n,
                     java.util.Arrays.toString(detour));
             return null;
+        }
+        if (solo300) {
+            return new Order(Type.DOOR, null, blood, true, false, false, String.format(Locale.US, "blood any time (Solo 300): the door on"
+                    + " the way (+%.1f s of trip, the least before 300)", detour[0]), null);
         }
         double left = 0;
         for (double s : steps) {
@@ -600,6 +638,21 @@ final class Autopilot {
                 + " (%+.1f s of trip against opening it last)", WATCHER_SECONDS, left,
                 detour[0] - (Double.isNaN(detour[n]) ? 0 : detour[n]));
         return new Order(Type.DOOR, null, blood, true, false, false, why, null);
+    }
+
+    /**
+     * Solo 300: a dropped blood key in the room he stands in while the blood door is shut and reachable over open doors -
+     * its trip is the least it will ever be, and the door can then go on the way (solo300-blood-best-1203). Null else.
+     */
+    private static Order bloodKeyHere(DungeonLayout layout, int blood, boolean bloodLocked) {
+        int here = layout.currentRoom();
+        if (bloodOpened || !bloodLocked || blood < 0 || here < 0 || DungeonKeys.bloodKey() == 1
+                || DungeonMapPathfinder.getDistToDoor(layout, here, blood, false) == Integer.MAX_VALUE) {
+            return null;
+        }
+        DungeonKeys.Dropped k = reachableKey(layout, true);
+        return k == null || layout.roomAtWorld(k.x(), k.z()) != here ? null
+                : keyOrder(k, "Solo 300: the blood key lies in this room, so the blood door can go on the way");
     }
 
     /** Room steps between two rooms over open doors, 0 for the same room, {@code Integer.MAX_VALUE} for none. */
@@ -1321,7 +1374,7 @@ final class Autopilot {
             double d = client.player.position().distanceTo(new net.minecraft.world.phys.Vec3(k.x(), k.y(), k.z()))
                     - AutoSecretConfig.getInstance().keyPickupRange();
             int warps = d <= 0 ? 0 : Math.max(1, (int) Math.ceil(d * 1.25 / Math.max(1.0, ClearExecutor.hopRange())));
-            double secs = (warps == 0 ? 0 : (14 + 2 * warps + 4 * steps) / 20.0) + 1.0;
+            double secs = (warps == 0 ? 0 : tripSeconds(warps, steps)) + 1.0;
             String key = (k.blood() ? "Blood Key#" : "Wither Key#") + k.id();
             travelByKey.put(key, secs - 1.0);
             out.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.KEY, key,
@@ -1736,7 +1789,8 @@ final class Autopilot {
     }
 
     /**
-     * The Interactive Map's trip, estimated the way Auto Clear does ({@code ETHER_FIXED_TICKS} 14 + 2 a warp): straight
+     * The Interactive Map's trip, estimated the way Auto Clear does ({@code ETHER_FIXED_TICKS} 14 + 2 a warp, a burst under
+     * Multi Warp, WarpPace): straight
      * distance to the room's nearest tile over the hop range, a quarter longer for the way round walls, plus a little a
      * room for the search. Zero inside the room.
      */
@@ -1752,8 +1806,23 @@ final class Autopilot {
             double dz = client.player.getZ() - (c.getZ() + 0.5);
             best = Math.min(best, Math.sqrt(dx * dx + dz * dz));
         }
-        int warps = Math.max(1, (int) Math.ceil(best * 1.25 / Math.max(1.0, ClearExecutor.hopRange())));
-        return (14 + 2 * warps + 4 * steps) / 20.0;
+        return tripSeconds(Math.max(1, (int) Math.ceil(best * 1.25 / Math.max(1.0, ClearExecutor.hopRange()))), steps);
+    }
+
+    /**
+     * A map trip of {@code warps} warps across {@code steps} rooms: the fixed part, 2 ticks a warp and 4 a room (its
+     * search), the warps and the rooms both counted per Multi Warp burst (WarpPace, acplan-mw-1203: "no matter what distance
+     * is essentially no longer a factor").
+     */
+    static double tripSeconds(int warps, int steps) {
+        return (14 + com.killer560.hub.livemap.autoclear.WarpPace.ticks(warps, 2)
+                + com.killer560.hub.livemap.autoclear.WarpPace.ticks(steps, 4)) / 20.0;
+    }
+
+    /** A trip of {@code steps} map rooms (32 blocks a room) by {@link #tripSeconds}; NaN for no way. */
+    private static double stepsSeconds(int steps) {
+        return steps == Integer.MAX_VALUE ? Double.NaN : tripSeconds(Math.max(1,
+                (int) Math.ceil(steps * 32 * 1.25 / Math.max(1.0, ClearExecutor.hopRange()))), steps);
     }
 
     /**
