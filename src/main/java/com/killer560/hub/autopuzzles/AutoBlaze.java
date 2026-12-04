@@ -113,6 +113,25 @@ final class AutoBlaze {
     /** Shots at the current target from {@link #shotsFrom}; past {@link #MAX_SHOTS_HERE} that spot is given up. */
     private static int shotsHere = 0;
     private static BlockPos shotsFrom = null;
+    /** The last shot's aim, the target's label and spot then: the same aim at the same unchanged target is a miss that
+     *  will repeat (acstall-1201n: three identical volleys at a stationary blaze, 25-30 ticks). */
+    private static float[] lastShotAim = null;
+    /** The same stand: a sneak or a fall of under a block moves the block under his feet by one without moving him. */
+    private static boolean sameSpot(BlockPos a, BlockPos b) {
+        return b != null && a.getX() == b.getX() && a.getZ() == b.getZ() && Math.abs(a.getY() - b.getY()) <= 1;
+    }
+
+    /** True when the shot about to go out repeats the last one that missed: same spot, same aim, unmoved target, no arrow struck. */
+    static boolean repeatsMiss(int shots, BlockPos standing, BlockPos from, float[] aim, float[] last, boolean untouched) {
+        return shots >= 1 && sameSpot(standing, from) && last != null && untouched
+                && Math.abs(Mth.wrapDegrees(aim[0] - last[0])) < 0.5f && Math.abs(aim[1] - last[1]) < 0.5f;
+    }
+
+    public static boolean repeatsMissForTest(BlockPos standing, BlockPos from, float yaw, float pitch) {
+        return repeatsMiss(1, standing, from, new float[] {yaw, pitch}, new float[] {yaw, pitch}, true);
+    }
+    private static String lastShotLabel = null;
+    private static Vec3 lastShotTargetPos = null;
     /** A Terminator volley has no spread: the same aim from the same block flies the same way, so a spot whose shot
      *  missed three times will miss again (93-solve-lowerblaze-speed, 2026-10-16: four identical volleys, 20 ticks,
      *  before the move). Was 4; not 2, which a refused final volley plus its resume shot already reach (93-solve-
@@ -426,7 +445,9 @@ final class AutoBlaze {
         boolean terminator = AutoPuzzleUtil.hasTerminator(player);
         float[] hitDir = canHit(client, player, player.getEyePosition(), hitboxes, terminator);
         BlockPos standing = BlockPos.containing(player.getX(), Math.ceil(player.getY() - 1.0), player.getZ());
-        if (hitDir != null && shotsHere >= MAX_SHOTS_HERE && standing.equals(shotsFrom)) {
+        boolean sameMiss = hitDir != null && repeatsMiss(shotsHere, standing, shotsFrom, hitDir, lastShotAim, !VOLLEY.struck()
+                && nameOf(blaze).equals(lastShotLabel) && blaze.position().equals(lastShotTargetPos));
+        if (hitDir != null && (shotsHere >= MAX_SHOTS_HERE || sameMiss) && sameSpot(standing, shotsFrom)) {
             // The arrows from here are not landing, whatever the simulation says. Count this spot out for this
             // blaze and move, rather than shoot at it for the rest of the run.
             LOGGER.info("[AutoPuzzles] Blaze: {} shots at '{}' from {} and it is still alive - trying another spot",
@@ -530,11 +551,14 @@ final class AutoBlaze {
         shotFlightMs = flightTicks(AutoPuzzleUtil.arrowOrigin(eye, hitDir[0], terminator), hitDir[0], hitDir[1],
                 hitboxes.get(0).aabb().getCenter()) * 50L;
         VOLLEY.shot(eye, blaze, hitboxes.get(0).aabb(), (int) (shotFlightMs / 50L));
-        if (!standing.equals(shotsFrom)) {
+        if (!sameSpot(standing, shotsFrom)) {
             shotsFrom = standing;
             shotsHere = 0;
         }
         shotsHere++;
+        lastShotAim = new float[] {hitDir[0], hitDir[1]};
+        lastShotLabel = nameOf(blaze);
+        lastShotTargetPos = blaze.position();
         LOGGER.info("[AutoPuzzles] Blaze: shot at '{}' (id {}, 1 of {}) from {}, yaw {} pitch {}, {} blocks, holding {}"
                         + " (terminator {}), shot {} from this spot, simulated flight {} tick(s), gate tick {}, visit tick {}",
                 nameOf(blaze), blaze.getId(), blazes.size(),
