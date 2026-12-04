@@ -119,6 +119,8 @@ final class Autopilot {
     static void reset() {
         bloodOpened = false;
         sweepLatch = false;
+        princeFinalGiven = false;
+        AutoClearFeature.princeReset();
         AutopilotScore.setSweep(false);
         explored.clear();
         keysGivenUp.clear();
@@ -282,6 +284,8 @@ final class Autopilot {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
         boolean party = cfg.getRunMode() == AutoSecretConfig.RunMode.PARTY;
         AutopilotScore.State s = state(layout, rooms);
+        // A prince's tomb is Auto Clear's last step (cryptlast-1203): held back until nothing else is left to take.
+        AutoClearFeature.princeLast(!party && !princeFinalGiven);
         hudScore = s.currentTotal() < 0 ? "score ?" : "score " + s.currentTotal() + " (" + ScoreCalculator.rank(s.currentTotal()) + ")";
         int blood = layout.bloodDoor();
         boolean bloodLocked = blood >= 0 && layout.isLocked(blood);
@@ -508,6 +512,20 @@ final class Autopilot {
         if (key != null) {
             return key;
         }
+        // Every secret route, clear and go-back is done: now the prince's tomb Auto Clear left, if the score still wants it.
+        String prince = party || princeFinalGiven || s.currentTotal() >= 300 ? null : AutoClearFeature.princeLater();
+        if (prince != null) {
+            for (RoomStatus.Room r : rooms) {
+                if (r.name().equals(prince) && dist.containsKey(r.room())) {
+                    princeFinalGiven = true;
+                    AutoClearFeature.princeNow(prince);
+                    AutopilotPlanner.Candidate pc = new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.CLEAR, keyOf(r), 1.0,
+                            30, false, -1);
+                    return begin(layout, head, new AutopilotPlanner.Choice(pc, "the last step: the prince's tomb in "
+                            + prince, List.of(pc)), rooms);
+                }
+            }
+        }
         LOGGER.info("{} | nothing left it can reach ({} candidate(s), none worth score)", head, cands.size());
         return finish(!party || !AutopilotScore.reached300(s), "nothing left it can reach");
     }
@@ -563,6 +581,8 @@ final class Autopilot {
 
     /** Set once the plan ran dry short of 300: the sweep (every secret left counts) runs as it does from 300. */
     private static boolean sweepLatch;
+    /** The last step (the prince's tomb) was handed to Auto Clear this run (cryptlast-1203). */
+    private static boolean princeFinalGiven;
 
     /**
      * Solo at 300, the blood door still shut and not part of the plan: its key, then the door (what the 300 finish did),

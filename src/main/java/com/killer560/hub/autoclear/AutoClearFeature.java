@@ -165,8 +165,16 @@ public final class AutoClearFeature {
     }
 
     private static void resolveWeapon(LocalPlayer player, boolean now) {
-        AutoClearConfig.Weapon set = AutoClearConfig.getInstance().getWeapon();
+        // A prince is killed with his Crypt Weapon setting (cryptlast-1203), whatever the clear's own weapon is.
+        AutoClearConfig.Weapon set = princeHunt
+                ? AutoClearConfig.Weapon.valueOf(com.killer560.hub.autoroutes.AutoRoutesConfig.getInstance().getCryptWeapon().name())
+                : AutoClearConfig.getInstance().getWeapon();
         if (set != AutoClearConfig.Weapon.BOTH) {
+            if (weaponNow != set) {
+                LOGGER.info("[AutoClear] weapon {}{}", set.label(), princeHunt ? " (the Crypt Weapon setting, for the prince)" : "");
+                coverKey = null;   // stand blocks are by the weapon's reach
+                planKey = Long.MIN_VALUE;
+            }
             weaponNow = set;
             choosing = false;
             return;
@@ -1762,7 +1770,7 @@ public final class AutoClearFeature {
                 stop(singleRoom + " is not on the map");
                 return -1;
             }
-            if (AutoClearTargets.isCleared(layout, r)) {
+            if (AutoClearTargets.isCleared(layout, r) && !(princeGoing(singleRoom) && layout.currentRoom() == r)) {
                 finish(singleRoom + " is already cleared");
                 return -1;
             }
@@ -3937,6 +3945,43 @@ public final class AutoClearFeature {
     private static BlockPos princeAnchor = null;
     /** Tombs given a step this run (one try each); cleared when a run starts. */
     private static final Set<Long> princeTried = new HashSet<>();
+    /** Dungeons Autopilot Solo (cryptlast-1203): the prince's tomb waits until nothing else can add score. */
+    private static boolean princeLast = false;
+    /** Rooms whose standing prince tomb was left for the last phase (bounded: one per room of the floor). */
+    private static final Set<String> princeLater = new java.util.LinkedHashSet<>();
+    /** The room the last phase is on its way to for its prince: it is walked into, not handed over from next door. */
+    private static String princeGoing = null;
+
+    public static boolean princeGoing(String room) {
+        return room.equals(princeGoing);
+    }
+
+    /** A new Autopilot run: nothing is left for last yet. */
+    public static void princeReset() {
+        princeLast = false;
+        princeLater.clear();
+        princeGoing = null;
+    }
+
+    /** Autopilot Solo sets it while it still has any other score to take, and clears it for the last step. */
+    public static void princeLast(boolean on) {
+        princeLast = on;
+    }
+
+    /** A room whose prince tomb was left for last, or null. */
+    public static String princeLater() {
+        return princeLater.isEmpty() ? null : princeLater.iterator().next();
+    }
+
+    /** The last phase goes to {@code room} for its prince: the next visit looks at the tomb again and opens it. */
+    public static void princeNow(String room) {
+        princeLater.remove(room);
+        princeLast = false;
+        princeGoing = room;
+        if (room.equals(princeFor)) {
+            princeFor = null;
+        }
+    }
 
     /** Whether the score still wants the prince's bonus point and Blood Rush Split is not what is running. */
     private static boolean princeNeeded() {
@@ -3976,6 +4021,9 @@ public final class AutoClearFeature {
 
     private static void princeInit(Minecraft client, DungeonLayout layout, int room) {
         princeFor = roomName;
+        if (roomName.equals(princeGoing)) {
+            princeGoing = null;
+        }
         princeDone = true;
         princeHunt = false;
         princeSeen = false;
@@ -4004,6 +4052,12 @@ public final class AutoClearFeature {
             }
         }
         if (best == null) {
+            return;
+        }
+        if (princeLast) {
+            princeLater.add(roomName);
+            LOGGER.info("[AutoClear] Prince: tomb at {} in or beside {} - left for last, after every secret route and room",
+                    best.anchor().toShortString(), roomName);
             return;
         }
         princeTried.add(best.anchor().asLong());
@@ -4040,7 +4094,10 @@ public final class AutoClearFeature {
             return false;
         }
         if (princeHunt) {
-            if (princeSeen || com.killer560.hub.scorecalc.ScoreCalculatorFeature.isPrinceKilled()
+            // The prince is killed, not just seen: it ends only on its death (the score), or with none left in reach.
+            boolean gone = com.killer560.hub.scorecalc.ScoreCalculatorFeature.isPrinceKilled()
+                    || princeSeen && com.killer560.hub.autoroutes.CryptMobs.princeNear(client, player, 64).isEmpty();
+            if (gone
                     || ClearExecutor.clientTick() - princeOpenedAt
                     > PRINCE_SPAWN_TICKS + com.killer560.hub.util.ServerLag.ticksSince(princeLag)) {
                 LOGGER.info("[AutoClear] Prince: {}", princeSeen || com.killer560.hub.scorecalc.ScoreCalculatorFeature.isPrinceKilled()

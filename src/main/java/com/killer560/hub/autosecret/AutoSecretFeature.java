@@ -446,6 +446,7 @@ public final class AutoSecretFeature {
         }
         Phase was = phase;
         phase = Phase.IDLE;
+        AutoClearFeature.princeLast(false);
         com.killer560.hub.autoroutes.RunPlan.clear(com.killer560.hub.autoroutes.RunPlan.Source.AUTO_SECRET);
         com.killer560.hub.autoroutes.RunPlan.clear(com.killer560.hub.autoroutes.RunPlan.Source.AUTOPILOT);
         keyTarget = null;
@@ -3738,7 +3739,8 @@ public final class AutoSecretFeature {
         // A room next door (an open way in, by dist) goes straight to Auto Clear, which warps to the block that reaches its
         // mobs: a trip to the door first, then the map's flip (~10 ticks), only delayed the first shot (acslow-1121).
         Integer away = dist.get(r.room());
-        if (layout.currentRoom() == r.room() || keyRoomOnTheWay(layout, r.room()) || away != null && away <= 1) {
+        if (layout.currentRoom() == r.room() || !AutoClearFeature.princeGoing(r.name())
+                && (keyRoomOnTheWay(layout, r.room()) || away != null && away <= 1)) {
             arrived(Trip.CLEAR);
             return;
         }
