@@ -216,8 +216,10 @@ public final class BlinkCharge {
         // A teleport soon after a shot that undoes it is the server refusing the shot. GrimAC puts him back where the shot
         // started; Hypixel puts him back further, where it last accepted him (his 26.3 log 2026-11-11: four shots set back
         // 24-42 blocks to a spot behind the shot's start, and the old "at the start" test counted "0 set back").
+        // A leap he clicked moves him far back from a shot's end too (S4: 38 blocks to the teammate): not a refused shot.
+        boolean leaped = System.currentTimeMillis() - com.killer560.hub.fastleap.LeapManager.lastLeapMs() < LEAP_TP_MS;
         if (ticksSinceShot <= 40 && lastShotFrom != null && lastShotTo != null && to != null && dist > 0.5
-                && !lastShotSetBack && undoesShot(to)) {
+                && !lastShotSetBack && !leaped && undoesShot(to)) {
             shotsSetBack++;
             lastShotSetBack = true;
             BlinkLog.event("SHOT SET BACK: %d tick(s) after shot #%d the server put him at %s (the shot went %s -> %s), the "
@@ -230,6 +232,8 @@ public final class BlinkCharge {
                     + "back to the shot's start", ticksSinceShot, shots, dist, BlinkLog.fmt(from), BlinkLog.fmt(to));
         }
     }
+
+    private static final long LEAP_TP_MS = 3000L;
 
     /** Ticks since the last shot (capped), the shot's start and end: a setback after a shot is told apart from a warp. */
     private static int ticksSinceShot = Integer.MAX_VALUE;
@@ -1011,7 +1015,7 @@ public final class BlinkCharge {
 
     /** A dig of his sent within OWN_GROUP_MS whose break has not come back yet, or one Breaker Aura is about to send. */
     private static boolean ownDigOnItsWayLocked(long now) {
-        if (now - ownDigsComingMs <= 100L) {
+        if (!shotPaused() && now - ownDigsComingMs <= 100L) { // a paused shot sends no dig
             return true;
         }
         for (long t : ownDigs.values()) {
@@ -1020,6 +1024,17 @@ public final class BlinkCharge {
             }
         }
         return false;
+    }
+
+    /**
+     * A dig of his came back as a break the mixin does not hold (too far to bump, or beside another in one packet): nothing
+     * waits for it any more. Left in {@link #ownDigs} it held the catch-up the whole OWN_GROUP_MS: S4's out core walls at
+     * x 61 are 3.2 blocks off at the pause, 293 ms instead of ~97 (s4-outcore-pauses-1203). Render thread.
+     */
+    public static void ownDigBack(net.minecraft.core.BlockPos pos) {
+        synchronized (LOCK) {
+            ownDigs.remove(pos);
+        }
     }
 
     /** Under LOCK, answers not empty: every held answer goes now (catchUpLocked) for his break(s) at {@code where}. */

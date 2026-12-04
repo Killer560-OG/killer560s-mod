@@ -131,6 +131,8 @@ public abstract class BlinkPacketListenerMixin {
                 ClientPacketListener self = (ClientPacketListener) (Object) this;
                 com.killer560.hub.blink.BlinkCharge.deferBlockUpdate(() -> self.handleBlockUpdate(packet));
                 ci.cancel();
+            } else if (packet != null && com.killer560.hub.blink.BlinkCharge.isActive()) {
+                killer560smod$blink$digBack(packet.getPos(), packet.getBlockState());
             }
         } catch (Throwable t) {
             killer560smod$blink$threw(t);
@@ -142,20 +144,23 @@ public abstract class BlinkPacketListenerMixin {
     private void killer560smod$blinkBlocks(net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket packet,
             CallbackInfo ci) {
         try {
-            if (packet == null || com.killer560.hub.blink.BlinkCharge.applyingDeferred()
-                    || !com.killer560.hub.blink.BlinkCharge.deferBlocks()) {
+            if (packet == null || !com.killer560.hub.blink.BlinkCharge.isActive()) {
                 return;
             }
+            boolean hold = !com.killer560.hub.blink.BlinkCharge.applyingDeferred()
+                    && com.killer560.hub.blink.BlinkCharge.deferBlocks();
             boolean[] hit = {false};
             net.minecraft.core.BlockPos[] own = {null};
             packet.runUpdates((pos, state) -> {
-                if (killer560smod$blink$bumps(pos, state)) {
+                if (hold && killer560smod$blink$bumps(pos, state)) {
                     hit[0] = true;
                     if (own[0] == null && state.getCollisionShape(Minecraft.getInstance().level, pos).isEmpty()
                             && com.killer560.hub.blink.BlinkCharge.isOwnDig(pos)) {
                         own[0] = pos.immutable();
+                        return;
                     }
                 }
+                killer560smod$blink$digBack(pos, state);
             });
             // Every change in the packet shares its ping, so his own break among them lets the whole packet through.
             if (hit[0] && own[0] != null && com.killer560.hub.blink.BlinkCharge.catchUpForOwnBreak(own[0])) {
@@ -242,6 +247,16 @@ public abstract class BlinkPacketListenerMixin {
         var level = Minecraft.getInstance().level;
         return level != null && next.getCollisionShape(level, pos).isEmpty()
                 && com.killer560.hub.blink.BlinkCharge.catchUpForOwnBreak(pos);
+    }
+
+    /** A break let through without a hold: no catch-up waits for it (BlinkCharge.ownDigBack). */
+    @Unique
+    private static void killer560smod$blink$digBack(net.minecraft.core.BlockPos pos,
+            net.minecraft.world.level.block.state.BlockState next) {
+        var level = Minecraft.getInstance().level;
+        if (level != null && next.getCollisionShape(level, pos).isEmpty()) {
+            com.killer560.hub.blink.BlinkCharge.ownDigBack(pos);
+        }
     }
 
     /** Within 3 blocks of his box, and its collision changes from what the client has there now. */
