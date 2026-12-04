@@ -525,6 +525,19 @@ public final class EtherwarpPathfinder {
             lastRefusal = NO_WAY_OUT;
             return null;
         }
+        if (exactNanos < 0 && tileIdx < 0 && !airy) {
+            // A held hop planned again (HOLD_EXACT_NANOS) in the room he stands in: the room's own exact search answers in
+            // about a millisecond, where the floor graph's miss, the exact search and the fine room search ran 375 ms
+            // (9 ticks) first and then came to the same answer (acstall-1201n, Diagonal: hop 3 held 13 ticks).
+            int sr = layout.roomAtWorld(from.x, from.z);
+            if (sr >= 0 && sr == layout.roomAtWorld(to.getX(), to.getZ())) {
+                List<Node> quick = avoidRefused(from, null, a -> sameRoomPath(grid, new EtherSearch(grid), level, from, to,
+                        cfg, dist, layout, sr, System.nanoTime(), 1));
+                if (quick != null) {
+                    return quick;
+                }
+            }
+        }
         FloorGraphs graphs = graphFor(level, dist);
         EtherSearch.Hop start = startHop(from);
         WarpGraph.Goal goal = new WarpGraph.Goal();
@@ -1469,7 +1482,7 @@ public final class EtherwarpPathfinder {
         int goalRoom = layout.roomAtWorld(to.getX(), to.getZ());
         if (startRoom >= 0 && startRoom == goalRoom && view == grid) {
             List<Node> same = sameRoomPath(grid, search, level, from, to, cfg, dist, layout, startRoom,
-                    searchStart);
+                    searchStart, 2);
             if (same != null) {
                 return same;
             }
@@ -1639,14 +1652,14 @@ public final class EtherwarpPathfinder {
      */
     private static List<Node> sameRoomPath(LevelEtherGrid grid, EtherSearch search, Level level, Vec3 from,
                                            BlockPos to, PathConfig cfg, double dist,
-                                           DungeonLayout layout, int room, long searchStart) {
+                                           DungeonLayout layout, int room, long searchStart, int passes) {
         long deadline = searchStart + cfg.timeout() * 1_000_000L;
         EtherSearch.CellTest cover = coverTest(grid, level);
         EtherSearch.CellTest inRoom = (x, y, z) -> layout.roomAtWorld(x, z) == room && cover.test(x, y, z);
         int tx = to.getX();
         int ty = to.getY();
         int tz = to.getZ();
-        for (int pass = 0; pass < 2; pass++) {
+        for (int pass = 0; pass < passes; pass++) {
             EtherSearch.Leg leg = leg(cfg, dist, deadline);
             leg.goalX = tx;
             leg.goalY = ty;

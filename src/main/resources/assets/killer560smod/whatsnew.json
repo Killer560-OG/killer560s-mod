@@ -27,7 +27,8 @@
      "Auto Clear no longer stands still for up to 385 ms planning a trip whose exact block cannot be reached, and the path planner no longer fails a search when a chunk packet changes the section it is reading.",
      "AP3 nodes have a new Phase suffix (command word phase, or After next phase in the node editor, off by default): the node waits until the next P3 section or Maxor crystal phase finishes after you reached it, any one, then fires; aligns still run while it waits.",
      "Dungeons Autopilot Solo: a prince's tomb is now the very last step, only once no secret route, room or go-back is left, and Auto Clear kills the prince with the Crypt Weapon setting's item instead of only blowing the tomb up.",
-     "Live Map: a 5-wide Floor 5 or Master 5 run no longer reads every room and cleared check 11 px off; the map uses the corner this run measured."
+     "Live Map: a 5-wide Floor 5 or Master 5 run no longer reads every room and cleared check 11 px off; the map uses the corner this run measured.",
+     "Auto Clear and Auto Routes waste fewer ticks: a held hop that has to be planned again inside the room you stand in now goes to that room's own search first, instead of a 9 tick search of the whole floor."
     ]
    }
   ]
