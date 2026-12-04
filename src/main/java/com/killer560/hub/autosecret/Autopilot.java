@@ -130,6 +130,12 @@ final class Autopilot {
         clearedFirst = null;
         skipPlan = null;
         instaSaid.clear();
+        credited = Map.of();
+        instaRouted = null;
+        badMissed.clear();
+        badUnclear.clear();
+        badTry = null;
+        badSaid.clear();
         mapWaitCalls = 0;
         quizWaitSaid = false;
         laterWork = List.of();
@@ -250,6 +256,11 @@ final class Autopilot {
         lastDist = dist;
         List<AutopilotPlanner.Candidate> cands = candidates(layout, rooms, dist, secreted, clearsDone, puzzlesDone, s, party);
         AutopilotPlanner.Shape shape = shape(layout, rooms, cands, s, party, false);
+        AutopilotPlanner.Choice back = unflipped(null, cands);
+        if (back != null) {
+            closeCurrent();
+            return begin(layout, "[Autopilot] decide (" + what + ")", back, rooms);
+        }
         if (shape.instaSaving().isEmpty()) {
             return null;
         }
@@ -280,6 +291,8 @@ final class Autopilot {
         }
 
         lastDist = dist;
+        clearsDone.removeAll(badUnclear);   // a bad room whose insta missed is the Mode's to clear (badRoomOutcome)
+        badUnclear.clear();
         // Solo's second phase: from 300, or once the plan ran dry short of it, every secret and room left counts.
         boolean was = AutopilotScore.sweeping();
         AutopilotScore.setSweep(!party && (sweepLatch || s.currentTotal() >= 300));
@@ -340,6 +353,14 @@ final class Autopilot {
         if (bloodAt300 != null) {
             LOGGER.info("{} | {}", head, bloodAt300.why());
             return bloodAt300;
+        }
+        AutopilotPlanner.Choice bad = badRoomChoice(layout, rooms, cands, s, party);
+        if (bad != null) {
+            Order o = begin(layout, head, bad, rooms);
+            if (o.type() == Type.CLEAR) {
+                badTry = bad.pick().room();
+            }
+            return o;
         }
         Order puzzleWay = puzzleDoor(layout, rooms, dist, secreted);
         if (puzzleWay != null) {
@@ -406,6 +427,7 @@ final class Autopilot {
             }
             c = ic;
         }
+        c = unflipped(c, cands);
         // Ice Fill stopped between two sections because the Quiz showed on the map: the Quiz is opened next
         // (autopilot-quiz-after-icefill-section-1126); Ice Fill's other sections come once Oruo has begun.
         AutopilotPlanner.Choice qc = AutoSecretFeature.iceFillYieldedToQuiz() ? AutopilotPlanner.puzzleFirst(c, cands, "Quiz",
@@ -933,6 +955,7 @@ final class Autopilot {
         }
         current = null;
         currentFailed = false;
+        badTry = null;
     }
 
     /** Keys on the ground it has given up on (twice not picked up from as close as it could stand), by entity id. */
@@ -983,7 +1006,30 @@ final class Autopilot {
         }
     }
 
+    /** The room whose route was started on an expected insta clear ({@link AutopilotPlanner#instaRoute}), or null. */
+    private static String instaRouted;
+    /** The last decision's rooms credited an insta clear, and the seconds each saves. */
+    private static Map<String, Double> credited = Map.of();
+
+    /** The route of an expected insta clear is over and the map still shows the room uncleared: its clear goes now, while he
+     *  is in it. Asked once per such route. */
+    private static AutopilotPlanner.Choice unflipped(AutopilotPlanner.Choice c, List<AutopilotPlanner.Candidate> cands) {
+        String room = instaRouted;
+        instaRouted = null;
+        AutopilotPlanner.Choice u = AutopilotPlanner.unflippedFirst(c, cands, room);
+        if (u != c) {
+            LOGGER.info("[Autopilot] insta clear: {} was not flipped by the end of its route - Auto Clear now", room);
+        }
+        return u;
+    }
+
     private static Order begin(DungeonLayout layout, String head, AutopilotPlanner.Choice c, List<RoomStatus.Room> rooms) {
+        AutopilotPlanner.Choice ir = AutopilotPlanner.instaRoute(c, credited.keySet(), Autopilot::secretsWanted);
+        instaRouted = ir == c ? null : ir.pick().room();
+        if (instaRouted != null) {
+            LOGGER.info("[Autopilot] insta clear: {} starts with its route", instaRouted);
+        }
+        c = ir;
         AutopilotPlanner.Candidate p = c.pick();
         List<String> ranked = new ArrayList<>();
         for (AutopilotPlanner.Candidate k : c.ranked()) {
@@ -1122,6 +1168,11 @@ final class Autopilot {
             current = null;
             return;
         }
+        if (badTry != null && badTry.equals(current.room())) {
+            badRoomOutcome(current, took);   // an insta attempt teaches no clear time, hit or miss
+            current = null;
+            return;
+        }
         double work = Math.max(AutopilotEstimates.WORK_FLOOR, took - currentTravel);
         // A failed trip is not a done action (ap-tripfail-done-1122: "done PUZZLE Three Weirdos" was logged for a trip that
         // never got there; the puzzle was solved 20 s later).
@@ -1134,15 +1185,20 @@ final class Autopilot {
             return;
         }
         actionsDone++;
+        // An insta clear's time says nothing about killing the room (instapick-1202: it had taught Wizard's clear 0.1 of its cost).
+        boolean flippedAlone = current.kind() == AutopilotPlanner.Kind.CLEAR
+                && com.killer560.hub.autoclear.RoomClock.endedWithoutKill(current.room());
         if (current.kind() == AutopilotPlanner.Kind.CLEAR) {
-            clearSeconds = learnClear(clearSeconds, clearsLearned++, work);
+            if (!flippedAlone) {
+                clearSeconds = learnClear(clearSeconds, clearsLearned++, work);
+            }
             clearEndedMs = clearHoldsKey ? System.currentTimeMillis() : 0;
             finishHoldUntilMs = keyHoldAfterClear(clearMayDropKey, pickupsAtClear, DungeonKeys.pickups())
                     ? System.currentTimeMillis() + FINISH_KEY_WAIT_MS : 0;
         }
         // A route's own factor only from a whole run of it (no node count: a trap route, or one left early); its node
         // kinds learn in RouteTimes as the route runs.
-        if (current.kind() != AutopilotPlanner.Kind.SECRET || currentNodes > 0) {
+        if (!flippedAlone && (current.kind() != AutopilotPlanner.Kind.SECRET || currentNodes > 0)) {
             AutopilotEstimates.learnStarted(AutopilotEstimates.key(current), took, current.seconds(), currentTravel);
         }
         current = null;
@@ -1475,7 +1531,7 @@ final class Autopilot {
     }
 
     /** A room's site by its map tile: a trip lands anywhere in the tile; its work leaves him about where he landed. */
-    private static RoomTour.Site tileSite(RoomStatus.Room r) {
+    static RoomTour.Site tileSite(RoomStatus.Room r) {
         BlockPos centre = DungeonLayout.cellCenter(r.mainTile());
         BlockPos land = com.killer560.hub.livemap.autoclear.TeleportUtils.etherwarpableInTile(centre,
                 net.minecraft.world.phys.Vec3.atCenterOf(centre));
@@ -1661,13 +1717,14 @@ final class Autopilot {
             neighbours.put(keyOf(r), next);
         }
         Map<String, Double> insta = cfg.isInstaClear() ? instaSavings(layout, rooms, cands) : Map.of();
+        credited = insta;
         Set<String> plan = withSkipPlan && !party && !AutopilotScore.sweeping() && cfg.isSkipUnneededSecrets() ? skipPlan(rooms, cands, s) : null;
         return new AutopilotPlanner.Shape(cfg.getSecretOrder(), size, neighbours, root, insta, plan);
     }
 
     /**
      * Allow Insta Clearing: for each clear whose room the map has not shown yet, the seconds its first entry by etherwarp
-     * saves ((the room's learned clear time - the flip) x {@link #INSTA_ODDS}), so big slow rooms count most. Never a room
+     * saves ((what killing it takes, {@link #handClear}, - the flip) x {@link #INSTA_ODDS}), so big slow rooms count most. Never a room
      * on the blood rush path (killer560 2026-11-26: never insta clear a blood rush room) and never a key room (an insta
      * clear loses its key).
      */
@@ -1692,7 +1749,7 @@ final class Autopilot {
                 }
                 continue;
             }
-            double save = instaSave(c.seconds() - travelByKey.getOrDefault(c.room(), 0.0));
+            double save = instaSave(handClear(r));
             if (save > 0) {
                 out.put(c.room(), save);
             }
@@ -1700,11 +1757,154 @@ final class Autopilot {
         return out;
     }
 
+    /** Intentionally Insta Clear Bad Rooms: the bad room being insta cleared now (a candidate key), else null. */
+    private static String badTry;
+    /** Bad rooms whose insta clear missed this run: never tried again (the Mode clears them). */
+    private static final Set<String> badMissed = new HashSet<>();
+    /** Per bad room, the last reason logged for it (a line is written again only when the reason changes). */
+    private static final Map<String, String> badSaid = new java.util.HashMap<>();
+    /** Missed rooms to take back out of Auto Secret's clearsDone at the next decision. */
+    private static final Set<String> badUnclear = new HashSet<>();
+    /** Solo 300 only: a bad room further than this (seconds of trip) is left to the plan (it must not cost it a lot). */
+    static final double BAD_ROOM_SOLO_MAX_TRIP = 30;
+
+    /**
+     * Why a bad room is not insta cleared now, or null when it is. {@code state}: the map state word of its most progressed
+     * tile ({@link InstaClearTracker#stateName}); only "undiscovered" can insta clear (his insta-clear.json, Auto Secret
+     * etherwarps: 106 flips against 15 kills undiscovered, 32 against 128 unopened, a room the map shows even on one tile).
+     */
+    static String badRoomReason(String state, boolean rush, boolean keyRoom, boolean behindDoor, boolean candidate,
+                                boolean credited, boolean missed, double trip, boolean solo300) {
+        if (missed) {
+            return "its insta clear missed earlier this run";
+        }
+        if (rush) {
+            return "a blood rush room (the rush clears it)";
+        }
+        if (!"undiscovered".equals(state)) {
+            return "nomap".equals(state) ? "no map state yet" : "the map already shows it (" + state
+                    + ("unopened".equals(state) ? ", only 1 in 5 insta cleared" : "") + ")";
+        }
+        if (keyRoom) {
+            return "its key would be lost, or a key room on the way is cleared first (standing next door shows it)";
+        }
+        if (behindDoor) {
+            return "behind a shut wither door";
+        }
+        if (!candidate) {
+            return "not a room to clear now (cleared, a teammate in it or the Mode has it)";
+        }
+        if (!credited) {
+            return "no insta clear is credited for it";
+        }
+        if (solo300 && trip > BAD_ROOM_SOLO_MAX_TRIP) {
+            return String.format(Locale.US, "Solo 300: its trip is %.0f s", trip);
+        }
+        return null;
+    }
+
+    /** Whether {@code room} is the bad room being insta cleared now (AutoSecretFeature gives up on it when its mobs load). */
+    static boolean badRoomTry(String room) {
+        return badTry != null && badTry.equals(room);
+    }
+
+    /**
+     * Intentionally Insta Clear Bad Rooms (acbadrooms-1202): after Blood First and before the Mode's own work, the next bad
+     * room ({@link BadRooms}) that can still be insta cleared, in the order that shows the fewest others
+     * ({@link AutopilotPlanner#badRoomFirst}); null when the setting is off or none is left. Solo 300 keeps its score
+     * need: a room whose trip is over {@link #BAD_ROOM_SOLO_MAX_TRIP} is left to the plan. Both times are logged.
+     */
+    private static AutopilotPlanner.Choice badRoomChoice(DungeonLayout layout, List<RoomStatus.Room> rooms,
+                                                         List<AutopilotPlanner.Candidate> cands, AutopilotScore.State s,
+                                                         boolean party) {
+        AutoSecretConfig cfg = AutoSecretConfig.getInstance();
+        if (!cfg.isBadRoomsInsta()) {
+            return null;
+        }
+        if (!cfg.isInstaClear()) {
+            if (badSaid.put("", "off") == null) {
+                LOGGER.info("[Autopilot] bad rooms: Intentionally Insta Clear Bad Rooms is on, but Allow Insta Clearing is off");
+            }
+            return null;
+        }
+        AutopilotPlanner.Shape sh = shape(layout, rooms, cands, s, party, false);
+        boolean solo300 = !party && cfg.getMode() == AutoSecretConfig.Mode.SOLO_300;
+        Set<String> bad = new HashSet<>();
+        List<Integer> rush = null;
+        int seen = 0;
+        for (RoomStatus.Room r : rooms) {
+            if (!BadRooms.is(r.name(), r.tiles().length, r.type())) {
+                continue;
+            }
+            seen++;
+            String key = keyOf(r);
+            rush = rush == null ? AutoClearFeature.bloodRushRooms(layout) : rush;
+            boolean isRush = rush != null && rush.contains(r.room());
+            boolean candidate = cands.stream().anyMatch(c -> c.kind() == AutopilotPlanner.Kind.CLEAR && c.room().equals(key));
+            String why = badRoomReason(InstaClearTracker.stateName(InstaClearTracker.roomState(layout, r.room(), r.name())), isRush,
+                    com.killer560.hub.autoclear.KeyRooms.guardOf(layout, r.room()) != null
+                            || com.killer560.hub.autoclear.KeyRooms.unenteredKeyRoomOnTheWay(layout, layout.currentRoom(), r.room()) >= 0,
+                    lastDist != null && !lastDist.containsKey(r.room()), candidate, sh.instaSaving().containsKey(key),
+                    badMissed.contains(key), travelByKey.getOrDefault(key, 0.0), solo300);
+            if (!String.valueOf(why).equals(badSaid.put(key, String.valueOf(why)))) {
+                LOGGER.info("[Autopilot] bad room {}: {}", r.name(), why == null ? "can be insta cleared, goes first" : "skipped - " + why);
+            }
+            if (why == null) {
+                bad.add(key);
+            }
+        }
+        if (seen == 0 && badSaid.put("", "none") == null) {
+            LOGGER.info("[Autopilot] bad rooms: none on this floor");
+        }
+        AutopilotPlanner.Candidate k = bad.isEmpty() ? null
+                : AutopilotPlanner.badRoomFirst(cands, bad, tourTravel(), sh, hereKey(layout, rooms));
+        if (k == null) {
+            return null;
+        }
+        double trip = travelByKey.getOrDefault(k.room(), 0.0);
+        String why = String.format(Locale.US, "bad room %s insta clear first (Intentionally Insta Clear Bad Rooms): ~%.1f s"
+                + " (trip %.1f + flip %.1f) against ~%.1f s to kill it, %d bad room(s) left", k.room(),
+                trip + INSTA_FLIP_SECONDS, trip, INSTA_FLIP_SECONDS, k.seconds(), bad.size());
+        return new AutopilotPlanner.Choice(k, why, cands);
+    }
+
+    /** The bad room's attempt is over: cleared (the insta worked) or still uncleared (its mobs loaded: left to the Mode). */
+    private static void badRoomOutcome(AutopilotPlanner.Candidate c, double took) {
+        badTry = null;
+        boolean cleared = false;
+        for (RoomStatus.Room r : RoomStatus.rooms()) {
+            if (keyOf(r).equals(c.room())) {
+                cleared = r.cleared();
+            }
+        }
+        if (!cleared) {
+            badMissed.add(c.room());
+            badUnclear.add(c.room());
+        }
+        LOGGER.info(String.format(Locale.US, "[Autopilot] bad room %s: %s after %.1f s (the kill clear was estimated at %.1f s)",
+                c.room(), cleared ? "insta cleared" : "insta clear missed, left to the Mode", took, c.seconds()));
+    }
+
     /** Seconds from the landing to the room reading cleared when its mobs are killed: median of the 558 etherwarp kill
      *  clears in his insta-clear.json on 2026-12-01 (quartiles 1.2 and 3.3 s). A learned clear of about 1 s counts from
      *  the first target and leaves out the mobs loading in and Hypixel's check, so it made a fast room's insta clear look
      *  worth nothing (acplay-1201, his 12-01 run 1: Mossy credited 0 s, placed last, and shown by the Waterfall visit). */
     static final double KILL_FLIP_SECONDS = 1.9;
+
+    /** The bundled table over his real kill clears: the median of 112 rooms in his insta-clear.json on 2026-12-02. */
+    private static final double TABLE_OVER_REAL = 1.22;
+
+    /** Seconds to kill the room: the bundled table (how many mobs, how far apart), which ranks his real kill clears best
+     *  (rank correlation 0.82; the learned estimate 0.73 and half the real time, since insta clears had taught it too:
+     *  Mines 2.3 s against 4.4 real, instapick-1202). Rooms it lacks, and the sim, keep the clear estimate. */
+    private static double handClear(RoomStatus.Room r) {
+        return handClear(com.killer560.hub.roomsim.SimState.isActive() ? Double.NaN
+                : com.killer560.hub.autoclear.RoomClearTable.seconds(r.name()), clearEstimate(r));
+    }
+
+    public static double handClear(double table, double estimate) {
+        return Double.isNaN(table) ? estimate : table / TABLE_OVER_REAL;
+    }
 
     /** What an insta clear saves over killing the room ({@code clearSeconds}: its clear estimate), odds included. */
     public static double instaSave(double clearSeconds) {
@@ -1898,6 +2098,15 @@ final class Autopilot {
             case "three weirdos" -> a.isAutoWeirdosEnabled();
             default -> false;
         } && a.isAutoPuzzlesMasterEnabled();
+    }
+
+    /** An unfinished puzzle this run does: its auto is on and nobody else is at it. */
+    static boolean puzzleOpen(RoomStatus.Room r) {
+        AutoSecretConfig cfg = AutoSecretConfig.getInstance();
+        return r.isType("PUZZLE") && cfg.isDoPuzzles() && !(cfg.isBloodFirst() && !bloodOpened) && !puzzleFinished(r)
+                && autoFor(r.name()) && !teammateInside(r)
+                && com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther(r.name()) == null
+                && !PartyLoop.takenByOther("PUZZLE:" + keyOf(r));
     }
 
     /** Done or failed: the map's check or cross, or the tab list's ✔ / ✖. */

@@ -30,6 +30,12 @@ public final class AutoSecretConfig {
      */
     private boolean instaClear = true;
     /**
+     * Intentionally Insta Clear Bad Rooms (acbadrooms-1202, default OFF; killer560 12-02: "look at what rooms are really
+     * awful for a normal person to clear ... insta-clear those rooms first and then go back to secreting"): before the
+     * Mode's work, every bad room ({@link BadRooms}) that can still be insta cleared goes first. Needs Allow Insta Clearing.
+     */
+    private boolean badRoomsInsta = false;
+    /**
      * Tic Tac Toe Gaps (ac-partial-rooms-1129, default OFF): while the Tic Tac Toe computer's reply is due (about 3 s
      * after each of his squares on Hypixel), go and do a nearby room's clear and route, then come back for the next square.
      */
@@ -257,6 +263,7 @@ public final class AutoSecretConfig {
         if (o != null) {
             cfg.toggleKey = KeyUtil.sanitizeBind(ConfigJson.getInt(o, "toggleKey", cfg.toggleKey));
             cfg.instaClear = ConfigJson.getBool(o, "instaClear", cfg.instaClear);
+            cfg.badRoomsInsta = ConfigJson.getBool(o, "badRoomsInsta", cfg.badRoomsInsta);
             cfg.ticTacToeGaps = ConfigJson.getBool(o, "ticTacToeGaps", cfg.ticTacToeGaps);
             cfg.iceFillFirst = ConfigJson.getBool(o, "iceFillFirst", cfg.iceFillFirst);
             cfg.quizFirst = ConfigJson.getBool(o, "quizFirst", cfg.quizFirst);
@@ -349,6 +356,7 @@ public final class AutoSecretConfig {
         JsonObject o = new JsonObject();
         o.addProperty("toggleKey", toggleKey);
         o.addProperty("instaClear", instaClear);
+        o.addProperty("badRoomsInsta", badRoomsInsta);
         o.addProperty("ticTacToeGaps", ticTacToeGaps);
         o.addProperty("iceFillFirst", iceFillFirst);
         o.addProperty("quizFirst", quizFirst);
@@ -390,6 +398,8 @@ public final class AutoSecretConfig {
 
     public boolean isInstaClear() { return instaClear; }
     public void setInstaClear(boolean v) { instaClear = v; }
+    public boolean isBadRoomsInsta() { return badRoomsInsta; }
+    public void setBadRoomsInsta(boolean v) { badRoomsInsta = v; }
     public boolean isTicTacToeGaps() { return ticTacToeGaps; }
     public void setTicTacToeGaps(boolean v) { ticTacToeGaps = v; }
 

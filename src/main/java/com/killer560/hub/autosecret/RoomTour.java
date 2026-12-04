@@ -132,7 +132,10 @@ final class RoomTour {
 
     /**
      * A trip not searched yet: the more of the straight distance over the hop range (a quarter longer for walls) and
-     * {@link #WARPS_PER_ROOM} for every room of the map's path between the two rooms.
+     * {@link #WARPS_PER_ROOM} for every room of the map's path between the two rooms. With no open way the path through the
+     * shut doors counts: the trip is made once they are open (aclastroom-1202, his 12-02 floor 3: Dragon to Boulder, a wall
+     * between them, read 0.8 s by the straight line and took 2.5 s round by eight rooms, so Boulder was planned after
+     * Dragon and done last, alone in its corner).
      */
     static double estimate(Vec3 from, BlockPos to, DungeonLayout layout) {
         double dx = from.x - (to.getX() + 0.5);
@@ -148,6 +151,9 @@ final class RoomTour {
             if (a >= 0 && b >= 0 && a != b) {
                 List<com.killer560.hub.livemap.autoclear.DungeonMapPathfinder.RoomStep> path =
                         com.killer560.hub.livemap.autoclear.DungeonMapPathfinder.findPath(layout, a, b, false);
+                if (path == null) {
+                    path = com.killer560.hub.livemap.autoclear.DungeonMapPathfinder.findPath(layout, a, b, true);
+                }
                 if (path != null) {
                     warps = Math.max(warps, WARPS_PER_ROOM * (path.size() - 1));
                 }

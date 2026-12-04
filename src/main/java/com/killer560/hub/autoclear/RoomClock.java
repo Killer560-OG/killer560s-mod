@@ -16,7 +16,7 @@ import java.util.Map;
  * Trips are also logged one by one ({@code [AutoClear] trip time:}) with the estimate they were chosen on, so a price
  * that is off shows up as the difference between the two figures.
  */
-final class RoomClock {
+public final class RoomClock {
 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-autoclear");
 
@@ -142,6 +142,14 @@ final class RoomClock {
         tripStart = -1;
     }
 
+    private static String endedRoom;
+    private static int endedKills;
+
+    /** The last room clock to end was {@code name}'s and counted no kill: the map flipped it by itself. */
+    public static boolean endedWithoutKill(String name) {
+        return endedKills == 0 && name != null && name.equals(endedRoom);
+    }
+
     /** Ends the clock with {@code how} (cleared, given up, ...), logging the room's line. */
     static void end(String how) {
         if (room == null) {
@@ -160,9 +168,12 @@ final class RoomClock {
         LOGGER.info(String.format(Locale.US, "[AutoClear] room time: %s %d ticks (%s; last death %d): trips %d"
                         + " (%d ticks, %d warp use(s)), weapon uses %d, kills %d%s", room, total, how, lastDeath, trips,
                 tripTicks, tripWarps, weaponUses, kills, sb));
-        if ("cleared".equals(how)) {
+        // Cleared with no kill of ours is an insta clear, not what the room costs to clear (instapick-1202).
+        if ("cleared".equals(how) && kills > 0) {
             RoomCosts.record(room, total / 20.0);
         }
+        endedRoom = room;
+        endedKills = kills;
         room = null;
         lastDeath = -1;
         startTick = -1;

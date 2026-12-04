@@ -894,6 +894,9 @@ his hotbar slot back (never behind a use in one server tick), or his next right 
   now subtracts the credited rooms the swap trip goes THROUGH (and the pick when the swap room is next to it), never rooms
   merely next to that way (instapick-fix-1127: counting those too refused "Gravel first: the way to Flags would show it"
   on 1126-sim-instacost-all, Flags' visit showed Gravel, and 3-4 of 8 armed rooms insta cleared where origin did 6).
+  Subtracting the neighbors of the swap room itself was tried again on 2026-12-02 and broke 1127-logic-instapick; instead a
+  credited room BEHIND the swap room goes first when its own net is bigger (instapick-1202: standing in Overgrown Chains
+  showed Mines). Testkit 1202-logic-ap-instapick.
   Testkit lesson from the same job: 1118-sim-acbloodfirst draws a sidebar "Keys: ... 0x" line on the sim board; left there,
   every later case of the run read 0 keys once DungeonKeys' 2 s chat lead ran out and stalled at its next slow wither door
   ("no wither key"), which looked like a pick regression in 1127-sim-instapick-big and 1126-sim-instacost-quiz. A case that

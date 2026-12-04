@@ -623,7 +623,7 @@ public final class InstaClearTracker {
     }
 
     /** Most progressed map state over the room's tiles, or -1 with no calibrated map. A test may force one. */
-    private static int roomState(DungeonLayout layout, int roomId, String name) {
+    static int roomState(DungeonLayout layout, int roomId, String name) {
         Integer forced = name == null ? null : FORCED_STATE.get(name);
         if (forced != null) {
             return forced;
@@ -639,7 +639,7 @@ public final class InstaClearTracker {
         return best == Integer.MAX_VALUE ? -1 : best;
     }
 
-    private static String stateName(int state) {
+    static String stateName(int state) {
         if (state == LiveMapFeature.MAP_GREEN) return "green";
         if (state == LiveMapFeature.MAP_CLEARED) return "cleared";
         if (state == LiveMapFeature.MAP_DISCOVERED) return "discovered";

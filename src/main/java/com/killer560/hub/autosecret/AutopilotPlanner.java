@@ -887,16 +887,21 @@ public final class AutopilotPlanner {
         if (best == null) {
             return c;
         }
-        double net = instaNet(best, c.pick().room(), all, t, sh, from, shownOnTheWay(sh.neighbours(), from, c.pick().room()));
-        return new Choice(best, String.format(Locale.US, "insta clear %s first: the way to %s would show it on the map"
-                + " (saves %.1f s net)", best.room(), c.pick().room(), net), c.ranked(), fronted(c.tour(), best));
+        java.util.Set<String> shown = shownOnTheWay(sh.neighbours(), from, c.pick().room());
+        double net = instaNet(best, c.pick().room(), all, t, sh, from, shown);
+        return new Choice(best, String.format(Locale.US, shown.contains(best.room())
+                ? "insta clear %s first: the way to %s would show it on the map (saves %.1f s net)"
+                : "insta clear %s first: a smaller insta clear before %s would show it on the map (saves %.1f s net)",
+                best.room(), c.pick().room(), net), c.ranked(), fronted(c.tour(), best));
     }
 
     /** The credited insta room the trip from {@code from} to {@code at} would show (on the door path or next to it) whose
      *  saving beats the detour most, or null. Pure, for the testkit. The way to that room shows rooms too: a credited
      *  room it goes through that the trip to {@code at} would not show (or {@code at} itself) loses its saving, off the
      *  net (instaclear-pick-1127, his 11-27 F7s: Slime's 4.3 s insta clear was swapped for Dome's and Default's, whose
-     *  trips went through Slime, and Slime was then killed by hand in 4.8 s). */
+     *  trips went through Slime, and Slime was then killed by hand in 4.8 s). Standing in the swap room shows the rooms next
+     *  to it, so a credited room behind it goes first, past the swap room, when that saves more (instapick-1202, his 12-02
+     *  floor 4: Overgrown Chains went first for 1.1 s and showed Mines, about 6 s by hand). */
     public static Candidate instaBefore(String at, List<Candidate> all, Travel t, Shape sh, String from) {
         if (sh.instaSaving().isEmpty() || at == null) {
             return null;
@@ -913,6 +918,51 @@ public final class AutopilotPlanner {
             }
             double net = instaNet(k, at, all, t, sh, from, shown);
             if (net > bestNet) {
+                best = k;
+                bestNet = net;
+            }
+        }
+        List<String> behind = best == null ? List.of() : sh.neighbours().getOrDefault(best.room(), List.of());
+        for (Candidate k : all) {
+            Double save = sh.instaSaving().get(k.room());
+            if (k.kind() != Kind.CLEAR || save == null || k.room().equals(at) || k.teammateInside()
+                    || shown.contains(k.room()) || !behind.contains(k.room())) {
+                continue;
+            }
+            double net = instaNet(k, at, all, t, sh, from, shown) - save * (1 - PASS_KEEPS);
+            if (net > bestNet) {
+                best = k;
+                bestNet = net;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Intentionally Insta Clear Bad Rooms (acbadrooms-1202): the bad room ({@code bad}: candidate keys) to insta clear next,
+     * or null when none is worth going to. Each credited bad room is scored by its saving less the savings of the other
+     * bad rooms the trip there would show on the map ({@link #shownOnTheWay}: path, neighbours), so the order loses the
+     * fewest (one it must show another for goes after it, and is dropped once shown). The best score first, nearest on a tie.
+     * Pure, for the testkit.
+     */
+    public static Candidate badRoomFirst(List<Candidate> all, java.util.Set<String> bad, Travel t, Shape sh, String from) {
+        Candidate best = null;
+        double bestNet = Double.NEGATIVE_INFINITY;
+        for (Candidate k : all) {
+            Double save = sh.instaSaving().get(k.room());
+            if (k.kind() != Kind.CLEAR || save == null || k.gain() <= 0 || k.teammateInside() || !bad.contains(k.room())) {
+                continue;
+            }
+            java.util.Set<String> shown = shownOnTheWay(sh.neighbours(), from, k.room());
+            double net = save;
+            for (Candidate x : all) {
+                Double lost = sh.instaSaving().get(x.room());
+                if (x.kind() == Kind.CLEAR && lost != null && x != k && bad.contains(x.room()) && shown.contains(x.room())) {
+                    net -= lost;
+                }
+            }
+            if (net > bestNet + 1e-9 || best != null && Math.abs(net - bestNet) <= 1e-9
+                    && t.fromHere(k.room()) < t.fromHere(best.room())) {
                 best = k;
                 bestNet = net;
             }
@@ -941,6 +991,45 @@ public final class AutopilotPlanner {
             }
         }
         return net;
+    }
+
+    /** Chance that warping past a room leaves its hidden neighbour hidden. A small sample: on his 2026-12-02 floors
+     *  13 of 14 neighbours still hidden on arrival stayed so (10 passes with one, stays of 40-205 ms). */
+    static final double PASS_KEEPS = 0.9;
+
+    /**
+     * instaroute-1202 (killer560 2026-12-02: "if it goes into a room expecting to insta-clear it, then it should probably
+     * start that room with auto routes instead of instantly starting to clear the already insta-cleared room"): a CLEAR pick
+     * credited an insta clear ({@code credited}) whose secrets this run takes ({@code wanted}) becomes its SECRET, so the trip
+     * lands on the route's start and the wait for the flip goes into secrets. {@code c} when nothing applies.
+     */
+    public static Choice instaRoute(Choice c, java.util.Set<String> credited, java.util.function.Predicate<String> wanted) {
+        if (c == null || c.pick().kind() != Kind.CLEAR || !credited.contains(c.pick().room())
+                || !wanted.test(c.pick().room())) {
+            return c;
+        }
+        for (Candidate k : c.ranked()) {
+            if (k.kind() == Kind.SECRET && !k.goBack() && k.gain() > 0 && k.room().equals(c.pick().room())
+                    && !k.teammateInside()) {
+                return new Choice(k, "its route on landing, the insta clear flips meanwhile (" + c.why() + ")", c.ranked(),
+                        fronted(c.tour(), k));
+            }
+        }
+        return c;
+    }
+
+    /** {@code c} with the CLEAR of {@code room} first while it is still a candidate: its insta clear did not flip it. */
+    public static Choice unflippedFirst(Choice c, List<Candidate> all, String room) {
+        if (room == null || c != null && c.pick().kind() == Kind.KEY) {
+            return c;
+        }
+        for (Candidate k : all) {
+            if (k.kind() == Kind.CLEAR && k.room().equals(room) && !k.teammateInside()) {
+                return new Choice(k, "its insta clear did not flip it", c == null ? all : c.ranked(),
+                        c == null ? List.of() : fronted(c.tour(), k));
+            }
+        }
+        return c;
     }
 
     /** The rooms a trip from {@code from} to {@code at} shows on the map: those on its door path, their neighbours and

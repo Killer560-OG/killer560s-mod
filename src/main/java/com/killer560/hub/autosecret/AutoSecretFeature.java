@@ -535,6 +535,12 @@ public final class AutoSecretFeature {
                     LOGGER.info("[AutoSecret] a route started under him while Auto Clear clears {} - stopping it", target);
                     AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");
                 }
+                if (pilot && Autopilot.badRoomTry(target) && badRoomMissed()) {
+                    LOGGER.info("[AutoSecret] insta clear of {} missed: still uncleared {} ticks after he stood in it - leaving"
+                            + " it to the Mode", target, BAD_ROOM_GIVE_UP_TICKS);
+                    AutoClearFeature.cancel();
+                    setPhase(Phase.DECIDE);
+                }
             }
             default -> {
             }
@@ -3263,7 +3269,69 @@ public final class AutoSecretFeature {
         return route != null && route.startNode() != null;
     }
 
-    /** Out on a Tic Tac Toe gap: the room's clear, then its route, then back to the board. False once none is under way. */
+    /**
+     * The puzzle to do before the board again, or null (aclastroom-1202, his 12-02 floor 3: Mural was a gap room with Boulder
+     * next door; he went back to the board and came for Boulder last, alone in its corner, 1.4 s later than by way of it).
+     * The computer's reply needs nobody there and nothing times his own squares, so only travel counts.
+     */
+    private static RoomStatus.Room tttGapPuzzle(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
+                                                RoomStatus.Room ttt) {
+        Minecraft mc = Minecraft.getInstance();
+        RoomTour.Site board = Autopilot.tileSite(ttt);
+        if (mc.player == null || board == null) {
+            return null;
+        }
+        net.minecraft.world.phys.Vec3 here = mc.player.position();
+        double back = RoomTour.estimate(here, board.arrive(), layout);
+        RoomStatus.Room best = null;
+        double bestGain = TTT_GAP_MIN_TICKS / 2.0;
+        for (RoomStatus.Room p : rooms) {
+            RoomTour.Site at = p.room() == ttt.room() || "Quiz".equals(p.name()) || "Ice Fill".equals(p.name())
+                    || puzzlesDone.contains(p.name()) || !dist.containsKey(p.room()) || !Autopilot.puzzleOpen(p)
+                    ? null : Autopilot.tileSite(p);
+            if (at == null) {
+                continue;
+            }
+            List<RoomTour.Site> left = new ArrayList<>();
+            for (RoomStatus.Room r : rooms) {
+                RoomTour.Site s = r.room() == p.room() || r.room() == ttt.room() || r.cleared() || r.isType("BLOOD")
+                        || r.isType("FAIRY") || r.isType("ENTRANCE") || layout.currentRoom() == r.room() ? null
+                        : Autopilot.tileSite(r);
+                if (s != null) {
+                    left.add(s);
+                }
+            }
+            double now = RoomTour.estimate(here, at.arrive(), layout)
+                    + RoomTour.estimate(at.leave(), board.arrive(), layout) - back;
+            double later = leastLater(left, board, at, (a, b) -> RoomTour.estimate(a.leave(), b.arrive(), layout));
+            LOGGER.info(String.format(Locale.US, "[AutoSecret] Tic Tac Toe gap: %s from here adds %.0f tick(s) of travel, later"
+                    + " at least %.0f", p.name(), now, later));
+            if (later - now > bestGain) {
+                best = p;
+                bestGain = later - now;
+            }
+        }
+        return best;
+    }
+
+    /** The least travel {@code p} adds to any order of {@code left} begun at {@code board}: between two of them, or last. */
+    static <S> double leastLater(List<S> left, S board, S p, java.util.function.ToDoubleBiFunction<S, S> trip) {
+        double least = left.isEmpty() ? trip.applyAsDouble(board, p) : Double.MAX_VALUE;
+        double boardP = trip.applyAsDouble(board, p);
+        for (S b : left) {
+            double bp = trip.applyAsDouble(b, p);
+            least = Math.min(least, Math.min(bp, boardP + bp - trip.applyAsDouble(board, b)));
+            for (S a : left) {
+                if (a != b) {
+                    least = Math.min(least, trip.applyAsDouble(a, p) + bp - trip.applyAsDouble(a, b));
+                }
+            }
+        }
+        return least;
+    }
+
+    /** Out on a Tic Tac Toe gap: the room's clear, then its route, a puzzle that is near ({@link #tttGapPuzzle}), then back
+     *  to the board. False once none is under way. */
     private static boolean decideTttGap(DungeonLayout layout, Map<Integer, Integer> dist) {
         if (tttGapRoom == null) {
             return false;
@@ -3288,6 +3356,14 @@ public final class AutoSecretFeature {
                 if (tttGapRoute(x) && goSecret(layout, x, dist, "-", "-")) {
                     return true;
                 }
+            }
+        }
+        if (tttGapStage <= 2) {
+            tttGapStage = 3;
+            RoomStatus.Room near = tttGapPuzzle(layout, RoomStatus.rooms(), dist, ttt);
+            if (near != null) {
+                goPuzzle(layout, near, dist);
+                return true;
             }
         }
         LOGGER.info("[AutoSecret] Tic Tac Toe gap: {} done - back to the board", tttGapRoom);
@@ -5456,7 +5532,20 @@ public final class AutoSecretFeature {
         startClear(room);
     }
 
+    /** Ticks after he stands in a bad room that an insta clear is still unread before its mobs are called loaded (the flip
+     *  comes in under a second, quartiles 1.2 and 3.3 s for a kill clear off a landing). */
+    private static final int BAD_ROOM_GIVE_UP_TICKS = 60;
+    private static int badInsideTicks;
+
+    /** acbadrooms-1202: he has stood in the bad room being insta cleared for {@link #BAD_ROOM_GIVE_UP_TICKS} ticks and it
+     *  still does not read cleared. */
+    private static boolean badRoomMissed() {
+        badInsideTicks = DungeonLayout.capture().currentRoom() == targetRoomId ? badInsideTicks + 1 : 0;
+        return badInsideTicks > BAD_ROOM_GIVE_UP_TICKS;
+    }
+
     private static void startClear(String room) {
+        badInsideTicks = 0;
         int id = runId;
         LOGGER.info("[AutoSecret] handing {} to Auto Clear", room);
         AutoClearFeature.clearRoom(room, () -> Minecraft.getInstance().execute(() -> {

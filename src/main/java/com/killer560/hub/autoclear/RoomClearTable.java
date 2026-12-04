@@ -25,6 +25,7 @@ public final class RoomClearTable {
     private static final String FILE = "/assets/killer560smod/autopilot/room-clear-cost.json";
     private static volatile Map<String, Double> table;
     private static double mean = 1;
+    private static double miniTerm;
 
     private RoomClearTable() {
     }
@@ -33,6 +34,14 @@ public final class RoomClearTable {
     public static double seconds(String room) {
         Double s = room == null ? null : load().get(room);
         return s == null ? Double.NaN : s;
+    }
+
+    /** The table's seconds for every room it knows, less the fit's miniboss term for a miniboss room: how slow the room is
+     *  by its mobs alone (BadRooms). */
+    public static Map<String, Double> withoutMini() {
+        Map<String, Double> out = new HashMap<>();
+        load().forEach((room, s) -> out.put(room, com.killer560.hub.bloodrush.BloodRushData.isMini(room) ? s - miniTerm : s));
+        return out;
     }
 
     /** {@code guess} (one figure for every room) shaped by the table: a room the table rates at twice the average costs
@@ -50,8 +59,9 @@ public final class RoomClearTable {
         Map<String, Double> out = new HashMap<>();
         try (InputStream in = RoomClearTable.class.getResourceAsStream(FILE)) {
             if (in != null) {
-                JsonObject s = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject()
-                        .getAsJsonObject("s");
+                JsonObject root = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+                miniTerm = root.getAsJsonObject("fit").get("mini").getAsDouble();
+                JsonObject s = root.getAsJsonObject("s");
                 for (Map.Entry<String, JsonElement> e : s.entrySet()) {
                     out.put(e.getKey(), e.getValue().getAsDouble());
                 }

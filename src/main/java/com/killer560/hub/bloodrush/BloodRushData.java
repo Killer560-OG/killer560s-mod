@@ -164,7 +164,7 @@ public final class BloodRushData {
     }
 
     /** A miniboss room: every role kills every box there, from any door. */
-    static boolean isMini(String room) {
+    public static boolean isMini(String room) {
         return data().mini.contains(key(room));
     }
 
