@@ -49,8 +49,12 @@ pillars: `readCapture` puts polished diorite back. Item frames are entities, nev
 from the fight's start (`BossDevices.arrows`). All sim lava and fire stand still (`SimStaticWater.holdsStill`, SimStillFireMixin), as Hypixel's, and the capture build skips onPlace (`UPDATE_SKIP_ON_PLACE`), so its hoppers keep `enabled=false` and nothing schedules a tick.
 The fight starts from the P1 capture; P3's start (`BossArena.applyP3`, at a P3 start or when P2 ends) writes the 220
 blocks of P3's band (y 100-145) in which his P3 capture (2026-11-04 23:21, S1, fixture `boss-arena-p3-1104.bin`) differs
-from the P1 one: the wall of nether bricks, cobblestone walls and glass panes at x 77-92, z 35-45 that closes S1's way in is
-gone, and the Arrows wall's sea lanterns (x -3) sit where that run put them. The gates are barrier walls in both captures
+from the P1 one: that run was taken after S1's way in (x 77-92, z 35-45) had been dug open, so the wall of nether bricks, cobblestone
+walls and glass panes there (214 cells with the quartz, yellow panes and ten lava cells at y 106) is NOT applied: his real P3
+capture of 2026-12-02 6:42 PM (s4map-real-1202) has it all as the P1 capture does (`BossArena.inWay`), and only the Arrows
+wall's sea lanterns (x -3) sit where that run put them. The real P3 also has two crusher-like polished granite
+blocks that extend and pull back along z (43-47): x 53-55 y 108-110, and x 35-37 y 109-110 plus y 119. The recorder read each
+chunk only about every 110 ticks, so their timing is unknown; the sim leaves them out. The gates are barrier walls in both captures
 (no other gate block exists). The core's floor in the capture is a 7x7 plug of gold and bedrock at y 113 (x 51-57,
 z 111-117) over a shaft that is already open down to P4's platform (top 63); over a capture `BossFight.openCore` clears
 only the plug (the plan's `CORE_HOLE` at 105-106 cut solid stone under a whole floor, and nobody fell), and P4's spawn

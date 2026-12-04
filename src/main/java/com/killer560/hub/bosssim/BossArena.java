@@ -152,6 +152,15 @@ public final class BossArena {
                 holeCells[0].length, holeCells[1].length);
     }
 
+    /**
+     * S1's way in (x 77-92, z 35-45): his 11-04 P3 capture was taken after he dug it open, but the real P3 (2026-12-02,
+     * s4map-real-1202) has the wall, panes, quartz and lava there as the P1 capture does, so P3's start leaves it alone.
+     */
+    private static boolean inWay(Captured c, int i) {
+        int x = c.x0 + i % c.w, z = c.z0 + (i / c.w) % c.d;
+        return x >= 77 && x <= 92 && z >= 35 && z <= 45;
+    }
+
     /** The cells of y {@code y1..y2} where the two captures differ (only solid-to-air ones when {@code holes}). */
     private static int[] differing(Captured p1, Captured p3, int y1, int y2, boolean holes) {
         int from = Math.max(0, (y1 - p1.y0) * p1.w * p1.d), to = Math.min(p1.cells.length, (y2 - p1.y0 + 1) * p1.w * p1.d);
@@ -159,7 +168,7 @@ public final class BossArena {
         int[] cells = new int[1024];
         for (int i = from; i < to; i++) {
             BlockState a = p1.states[p1.cells[i]], b = p3.states[p3.cells[i]];
-            if (a != b && (!holes || b.isAir() && !a.isAir() && a.getFluidState().isEmpty())) {
+            if (a != b && (holes ? b.isAir() && !a.isAir() && a.getFluidState().isEmpty() : !inWay(p1, i))) {
                 if (n == cells.length) {
                     cells = java.util.Arrays.copyOf(cells, n * 2);
                 }
