@@ -3471,18 +3471,14 @@ public final class RouteExecutor {
     private static int awaitGaveUpBase;
     /** His own refused secret clicks (no Secret Aura retry coming) after which a waiting await lets go. */
     static final int REFUSED_CLICKS_LET_GO = 3;
-    /** Ticks an await Auto Secret drives waits with nothing in reach that could count before it lets go (see below). */
-    static final int NOTHING_IN_REACH_LET_GO_TICKS = 40;
-    /** The same when the room database has no untaken secret near the stand: a click's own answer comes inside it. */
-    static final int NO_SECRET_NEAR_LET_GO_TICKS = 10;
     /** Blocks round him an item secret of the room's database is taken as this await's. */
     private static final double AWAIT_ITEM_RANGE = 6.0;
     /** For the testkit: treat the route as driven by Auto Secret (a sim arena has no dungeon for it to run in). */
     private static boolean autoSecretDrivesForTest;
     /** For the testkit: the room database's item secrets (an arena has none); null reads the real ones. */
     private static List<BlockPos> itemSecretsForTest;
-    /** When the nothing-in-reach let-go last looked (it looks at most every 10 ticks). */
-    private static long nothingInReachCheckMs;
+    /** Set by {@link #itemLetGo}: an item secret by him may still appear or be on its way, so the await keeps waiting. */
+    private static boolean awaitItemPending;
     /** The room's item secrets near this await's stand not taken this run, read once per await (null: not read yet). */
     private static List<BlockPos> awaitItemSpots;
     public static void autoSecretDrivesForTest(boolean on) { autoSecretDrivesForTest = on; }
@@ -3491,24 +3487,17 @@ public final class RouteExecutor {
     /**
      * An await only he can meet, while Auto Secret drives and he is not going to: Deathmite #3 (his 11-15 log, 15:24:26-38)
      * waited 0/1 for 243 ticks with no chest, lever or skull in Secret Aura's reach, no item on the ground and no bat, the
-     * room still 0/6 on the action bar, until he pressed Escape. Checked every 10 ticks after
-     * {@link #NOTHING_IN_REACH_LET_GO_TICKS}: let go UNCOUNTED (nothing claimed, the room not marked secreted) only when
+     * room still 0/6 on the action bar, until he pressed Escape. Checked every tick (awaitletgo-1203: his
+     * 12-03 Pit #2 waited 41 ticks with nothing that could count; routes never wait): let go UNCOUNTED (nothing claimed, the room not marked secreted) only when
      * Secret Aura has nothing to take in reach and no item entity or bat is near. Never on a route he runs himself.
      */
     private static boolean nothingInReachLetGo(Minecraft client, LocalPlayer player, RouteNode node, int have, long waitedMs) {
         long ticks = waitedMs / 50L;
-        long now = System.currentTimeMillis();
         if (!(autoSecretDrivesForTest || com.killer560.hub.autosecret.AutoSecretFeature.isRunning())) {
             return false;
         }
         String item = itemLetGo(client, player, ticks);
-        // Water #2 (51 and 52 ticks a visit): the room database has no secret left near the stand, so nothing is coming here
-        // and the wait is only the look round below. Asked at most every 10 ticks, like it.
-        if (item == null && (ticks < NO_SECRET_NEAR_LET_GO_TICKS || now - nothingInReachCheckMs < 500L)) {
-            return false;
-        }
-        nothingInReachCheckMs = now;
-        if (item == null && ticks < NOTHING_IN_REACH_LET_GO_TICKS && !noSecretLeftNear(player)) {
+        if (item == null && awaitItemPending) {
             return false;
         }
         if (com.killer560.hub.cheatutils.SecretAuraFeature.takingInReach(client, false) != null) {
@@ -3534,24 +3523,6 @@ public final class RouteExecutor {
                         + "is left uncollected", index, node.type, have, Math.max(1, node.awaitAmount), ticks,
                 item != null ? item : "nothing in reach could count", AwaitEvents.BAT_SPAWN_RANGE);
         secretLeftThisRun = true;
-        return true;
-    }
-
-    /** The room database knows this room and has no chest, essence, item or bat secret left near his stand this run. */
-    private static boolean noSecretLeftNear(LocalPlayer player) {
-        List<BlockPos> spots = itemSecretsForTest != null ? itemSecretsForTest
-                : com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomSecretSpots();
-        if (spots.isEmpty()) {
-            return false; // no database for this room (or it lists none): wait as ever
-        }
-        double range = AwaitEvents.BAT_SPAWN_RANGE;
-        for (BlockPos at : spots) {
-            if (com.killer560.hub.autosecret.AutoSecretFeature.bodyDistanceSq(player.getBoundingBox(), at) <= range * range
-                    && !RouteRunMemory.gotNear("block", Vec3.atCenterOf(at), 1.5)
-                    && !RouteRunMemory.gotNear("item", Vec3.atCenterOf(at), 2.5)) {
-                return false;
-            }
-        }
         return true;
     }
 
@@ -3583,7 +3554,12 @@ public final class RouteExecutor {
                 }
             }
         }
-        if (awaitItemSpots.isEmpty() || !player.onGround()) {
+        awaitItemPending = false;
+        if (awaitItemSpots.isEmpty()) {
+            return null;
+        }
+        if (!player.onGround()) {
+            awaitItemPending = true;
             return null;
         }
         AABB reach = pickupReach(player);
@@ -3598,14 +3574,16 @@ public final class RouteExecutor {
                     continue; // too far for it to appear for him here
                 }
                 if (ticks < com.killer560.hub.autosecret.AutoSecretFeature.ITEM_APPEAR_TICKS) {
-                    return null; // it may still appear
+                    awaitItemPending = true; // it may still appear
+                    return null;
                 }
                 why = "the item secret at " + at.toShortString() + " never appeared in " + ticks + " tick(s) by it";
                 continue;
             }
             for (net.minecraft.world.entity.item.ItemEntity e : lying) {
                 if (e.getBoundingBox().intersects(reach) || itemMoving(e)) {
-                    return null; // being taken, or still on its way
+                    awaitItemPending = true; // being taken, or still on its way
+                    return null;
                 }
                 why = String.format(Locale.US, "the item at %.1f, %.1f, %.1f lies out of your pickup reach from this stand "
                         + "(%.1f below your feet, %.1f across)", e.getX(), e.getY(), e.getZ(), player.getY() - e.getY(),

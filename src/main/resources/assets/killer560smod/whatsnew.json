@@ -35,7 +35,8 @@
      "Auto Blaze no longer fires the same aim again at a blaze that did not move after a volley that hit nothing: it moves to another spot at once, and a sneak or a small fall no longer counts as a new spot.",
      "Dungeons Autopilot and Auto Secret now blow open a cracked-brick wall that shuts in a route's start node (Silver Sword) with a Superboom from the hotbar and start the route, instead of landing next to it and skipping the room; with no Superboom they say so once.",
      "Auto Routes: a node added last on a tile where the route's stack moves you off it (a bat added to the end of a route) now fires with that stack instead of waiting for a return that never comes.",
-     "Dungeon sim: P3's room now keeps the wall, glass panes, quartz and lava on S1's way in, as in the real P3, instead of removing them when P3 starts."
+     "Dungeon sim: P3's room now keeps the wall, glass panes, quartz and lava on S1's way in, as in the real P3, instead of removing them when P3 starts.",
+     "Auto Routes: an await that Auto Secret drives lets go the same tick when nothing that could count is in reach, instead of waiting 40 ticks"
     ]
    }
   ]
