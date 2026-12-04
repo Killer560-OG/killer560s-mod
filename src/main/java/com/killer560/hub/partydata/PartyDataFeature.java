@@ -102,17 +102,23 @@ public final class PartyDataFeature {
         LOGGER.info("[PartyData] Registered");
     }
 
+    /** Drops every per-run party report and send memory: a dungeon entered or left, or the live map's grid reset (a world
+     *  change that keeps isInDungeon true, e.g. a transfer into a second dungeon, must not carry the first one's rooms). */
+    public static void resetRun() {
+        SENT.clear();
+        LAST_DRAGON_STATE.clear();
+        QUEUE.clear();
+        PartyRoomIntel.reset();
+        PartyLoop.reset();
+        loopSentMs = 0;
+        loopSentTasks = "";
+    }
+
     private static void tick() {
         boolean inDungeon = DungeonState.isInDungeon();
         if (inDungeon != wasInDungeon) {
             wasInDungeon = inDungeon;
-            SENT.clear();
-            LAST_DRAGON_STATE.clear();
-            QUEUE.clear();
-            PartyRoomIntel.reset();
-            PartyLoop.reset();
-            loopSentMs = 0;
-            loopSentTasks = "";
+            resetRun();
         }
         drainQueue();
         if (!inDungeon || !(publishActive() || melodyPublishActive() || loopPublishActive())) return;

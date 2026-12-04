@@ -300,6 +300,7 @@ public final class LiveMapFeature {
         MapPainter.forgetMimics();
         DungeonMapScanner.reset();
         PartyMapIntel.reset();
+        com.killer560.hub.partydata.PartyDataFeature.resetRun();
         bossLatched = false;
         LOGGER.info("[LiveMap] {} - grid reset (floor={})", reason, DungeonState.getFloor());
     }
@@ -379,10 +380,12 @@ public final class LiveMapFeature {
         if (transferTick >= 0 && tickCounter - transferTick > TRANSFER_HOLD_TICKS) {
             transferTick = -1;
         }
-        boolean scanning = inDungeon && !isInBoss() && !sim && transferTick < 0 && !scanConsumers().isEmpty();
+        // A held run (left mid-run, this world not yet judged) keeps its grid: scanning the new world into it is what
+        // mixed two dungeons' doors and rooms (mapstale-1203). The scan starts once it is a rejoin or the grid is reset.
+        boolean scanning = inDungeon && !isInBoss() && !sim && transferTick < 0 && !DungeonRun.holding() && !scanConsumers().isEmpty();
         // Logged on change only. The consumer list is read again only at a change (pure config reads).
         String scanState = scanning ? "scanning" : !inDungeon ? "not in a dungeon" : isInBoss() ? "in boss"
-                : sim ? "sim (floor is published, not scanned)" : transferTick >= 0 ? "waiting for the server transfer" : "no feature needs the scan";
+                : sim ? "sim (floor is published, not scanned)" : transferTick >= 0 ? "waiting for the server transfer" : DungeonRun.holding() ? "held run not yet judged" : "no feature needs the scan";
         if (!scanState.equals(loggedScanState)) {
             loggedScanState = scanState;
             LOGGER.info("[MapScan] world scan state: {}{}", scanState,

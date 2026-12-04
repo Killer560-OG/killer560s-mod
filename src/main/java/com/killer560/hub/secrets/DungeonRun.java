@@ -121,6 +121,12 @@ public final class DungeonRun {
             start(level, text);
             return;
         }
+        if (announced != null && System.currentTimeMillis() - announcedAtMs < ANNOUNCE_MS && !announced.equalsIgnoreCase(server)) {
+            // The join line named another server than the held run's: no need to wait for a sidebar that may still be the old one (kept for every world change within ANNOUNCE_MS, a requeue passes a transient world first).
+            drop("joined server " + announced + ", left " + server);
+            start(level, text);
+            return;
+        }
         if (text.equals(parsedText)) {
             return; // the left world's sidebar, not yet replaced (a server switch keeps it a moment); a rejoin's has a later time
         }
