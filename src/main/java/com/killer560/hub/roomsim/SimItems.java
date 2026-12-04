@@ -569,6 +569,7 @@ public final class SimItems {
         BlockPos center = target.immutable();
         {
             ServerLevel level = (ServerLevel) sp.level();
+            kept = SimKeptBricks.inWorld();
             // THE WHOLE WALL, not a 3x3 cube. killer560 (2026-09-30): "it shouldnt have this 3x3 range
             // instead it should bloww up any cracked bricks". A crypt wall is bigger than three blocks in at
             // least one direction, so a cube either left part of it standing or chewed into the room around
@@ -655,7 +656,7 @@ public final class SimItems {
                                     cryptZombies.add(cryptMiddle(run));
                                 }
                             }
-                        } else if (isFragile(st) && !targets.contains(p) && inReach(boom, p)) {
+                        } else if (isFragile(st) && !targets.contains(p) && !kept.contains(p) && inReach(boom, p)) {
                             if (st.is(net.minecraft.world.level.block.Blocks.CRACKED_STONE_BRICKS)
                                     || st.is(net.minecraft.world.level.block.Blocks.INFESTED_CRACKED_STONE_BRICKS)) {
                                 net.minecraft.core.Direction side = chamberSide(level, p, chambers);
@@ -685,7 +686,7 @@ public final class SimItems {
             for (BlockPos here : targets) {
                 // What a blast never takes, whichever group brought it in: a secret, and anything unbreakable.
                 BlockState was = level.getBlockState(here);
-                if (was.isAir() || isSecretBlock(level, here) || was.getDestroySpeed(level, here) < 0 || SimDoors.isLockedDoorBlock(here)
+                if (was.isAir() || kept.contains(here) || isSecretBlock(level, here) || was.getDestroySpeed(level, here) < 0 || SimDoors.isLockedDoorBlock(here)
                         || was.getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock) continue; // a fire stays, so what it protects stays
                 // The prince: the golden crypt that was already in the room. Blowing one opens it and drops
                 // its zombie; only the FIRST prince of the run scores, on his word "multiple princes still
@@ -1246,6 +1247,9 @@ public final class SimItems {
     }
 
     /** Six-way flood fill from {@code start} over positions {@code take} accepts, capped at {@link #SUPERBOOM_MAX_BLOCKS}. */
+    /** The kept bricks of the floor's rooms ({@link SimKeptBricks}), read at the start of each detonation. */
+    private static java.util.Set<BlockPos> kept = java.util.Set.of();
+
     private static java.util.List<BlockPos> floodFrom(BlockPos start, java.util.function.Predicate<BlockPos> take) {
         java.util.List<BlockPos> found = new java.util.ArrayList<>();
         java.util.Set<BlockPos> seen = new java.util.HashSet<>();
@@ -1257,7 +1261,7 @@ public final class SimItems {
             found.add(here);
             for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.values()) {
                 BlockPos next = here.relative(dir).immutable();
-                if (seen.add(next) && take.test(next)) {
+                if (seen.add(next) && !kept.contains(next) && take.test(next)) {
                     queue.add(next);
                 }
             }

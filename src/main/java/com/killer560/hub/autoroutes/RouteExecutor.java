@@ -6541,16 +6541,19 @@ public final class RouteExecutor {
         }
     }
 
-    /** Cracked brick, the wall a Superboom is for, still standing in the cube the boom watched (see {@link #tickBoom}). */
+    /**
+     * The block the boom hit is still a cracked brick that touches another one, so the wall did not open. A lone brick
+     * the server never breaks (Waterfall's, waterfall-brick-1202) is no wall and never asks for a resend.
+     */
     private static boolean crackedStandsInBlast(Minecraft client) {
-        for (BlockPos p : boomBefore.keySet()) {
-            BlockState s = client.level.getBlockState(p);
-            if (s.is(net.minecraft.world.level.block.Blocks.CRACKED_STONE_BRICKS)
-                    || s.is(net.minecraft.world.level.block.Blocks.INFESTED_CRACKED_STONE_BRICKS)) {
-                return true;
-            }
-        }
-        return false;
+        return boomTarget != null && isCrackedBrick(client, boomTarget) && java.util.Arrays.stream(Direction.values())
+                .anyMatch(d -> isCrackedBrick(client, boomTarget.relative(d)));
+    }
+
+    private static boolean isCrackedBrick(Minecraft client, BlockPos p) {
+        BlockState s = client.level.getBlockState(p);
+        return s.is(net.minecraft.world.level.block.Blocks.CRACKED_STONE_BRICKS)
+                || s.is(net.minecraft.world.level.block.Blocks.INFESTED_CRACKED_STONE_BRICKS);
     }
 
     /**

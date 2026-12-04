@@ -41,7 +41,8 @@
      "Auto Routes: Secret Aura now places the Redstone Key (and clicks the key and wither essence skulls) from your Dungeon Breaker, so the Aspect of the Void in hand no longer teleports you a block off the route's node (Redstone Crypt walked or teleported at random); a warp the server moves you off right after its use, or a server move that breaks an etherwarp chain, now waits for that warp and sends it again from where you stand instead of the route standing still.",
      "AP3: running a section again fires every node the tick you step onto it, with no wait on a terminal that is already solved, and Terminal Aura opens a terminal while your eyes are inside its stand. Dungeon sim: starting a phase from the Change Phase menu waits until you stand on the new floor before AP3 starts, the Dungeon Breaker gets its charges back as fast as in a real party run, and Section 4 starts on the ground",
      "Auto Clear no longer stands still after warping into a room: each trip ends on the landing the server confirmed instead of about 9 ticks later, and a room cleared while Tic Tac Toe waits for the computer starts at once instead of up to 2 s late.",
-     "Auto Routes Multi Warp (No Blink): a path node or a run of etherwarp nodes now sends its first warp in the same tick as the rest, one tick sooner every chain; Auto Secret no longer stands 2 seconds on a route start it landed beside and can never reach."
+     "Auto Routes Multi Warp (No Blink): a path node or a run of etherwarp nodes now sends its first warp in the same tick as the rest, one tick sooner every chain; Auto Secret no longer stands 2 seconds on a route start it landed beside and can never reach.",
+     "Dungeon sim: a Superboom leaves the cracked brick beside Waterfall's wall that Hypixel leaves standing, so a warp through it is blocked in the sim too, and Auto Routes no longer sends a boom again for a lone cracked brick beside a wall that already opened."
     ]
    }
   ]
