@@ -195,6 +195,40 @@ public final class AutoClearFeature {
     /** Stand blocks of this room no trip lands on (near and exact both ended off them): walked to or given up at once,
      *  never etherwarped to again. Cleared with the room (resetRoam). */
     private static final Set<BlockPos> noLandStands = new HashSet<>();
+    /** The block a trip left from, and (once one ended where it began) that block with the goal it could not reach: a
+     *  mob that walks (a Shadow Assassin) gets a new stand every try, but none within 12 blocks of the old one is any
+     *  more reachable from the same block (acstall-1201n: six roam trips, ~10 ticks each, the same 2-tick failure). */
+    private static BlockPos tripFrom, noLandFrom, noLandNear;
+
+    /** Whether no trip from where he stands lands on {@code spot}: it is a no-land stand, or near one that failed from here. */
+    private static boolean noLandHere(BlockPos spot) {
+        var p = Minecraft.getInstance().player;
+        return noLandStands.contains(spot) || p != null && noLandAt(spot, BlockPos.containing(p.position()).below());
+    }
+
+    private static boolean noLandAt(BlockPos spot, BlockPos below) {
+        return noLandFrom != null && noLandFrom.equals(below) && spot.distSqr(noLandNear) <= 144;
+    }
+
+    /** A trip ended with him on {@code below}: where it began, so it went nowhere. */
+    private static void noteTripEnd(BlockPos below) {
+        if (lastTripGoal != null && below.equals(tripFrom)) {
+            noLandFrom = tripFrom;
+            noLandNear = lastTripGoal;
+        }
+    }
+
+    /** For the testkit: a trip from {@code from} toward {@code goal} that ended where it began, then whether a stand
+     *  at {@code near} and one at {@code far} read as no-land from {@code from}, and from {@code elsewhere} (bits 1, 2, 4). */
+    public static int noLandRegionForTest(BlockPos from, BlockPos goal, BlockPos near, BlockPos far, BlockPos elsewhere) {
+        tripFrom = from;
+        lastTripGoal = goal;
+        noteTripEnd(from);
+        int bits = (noLandAt(near, from) ? 1 : 0) | (noLandAt(far, from) ? 2 : 0) | (noLandAt(near, elsewhere) ? 4 : 0);
+        noLandFrom = null;
+        lastTripGoal = null;
+        return bits;
+    }
 
     /** For the testkit: stand blocks this room's trips could not land on. */
     public static int noLandStands() {
@@ -971,6 +1005,8 @@ public final class AutoClearFeature {
             planKey = Long.MIN_VALUE;
             if (lastTripGoal != null && BlockPos.containing(player.position()).below().equals(lastTripGoal)) {
                 lastTripGoal = null;   // it landed on its goal: a later trip there is a new trip, not a repeat
+            } else {
+                noteTripEnd(BlockPos.containing(player.position()).below());   // ended where it began: nothing near that goal is a warp from here
             }
             if (!tripEnded(player, ClearExecutor.lastPathFailed())) {
                 return;
@@ -2971,6 +3007,7 @@ public final class AutoClearFeature {
         roamSpots = null;
         walkOffRoam = false;
         noLandStands.clear();
+        noLandFrom = null;
         noExitStands.clear();
         exitProbes.clear();
         exitHeld = null;
@@ -3486,7 +3523,7 @@ public final class AutoClearFeature {
                 continue;
             }
             final BlockPos spot = stand;
-            boolean noLand = noLandStands.contains(spot) || noExit(client, player, spot);
+            boolean noLand = noLandHere(spot) || noExit(client, player, spot);
             if (!noLand && exitPending(spot)) {
                 action = WAITING_EXIT;
                 primedWaitTicks += primeTrip() ? 1 : 0;
@@ -4315,7 +4352,7 @@ public final class AutoClearFeature {
         java.util.function.Predicate<Vec3> inReach = weapon == AutoClearConfig.Weapon.SPIRIT_SCEPTRE
                 ? feetAt -> WeaponReach.sceptreReachesFrom(client.level, feetAt, box, usefulBatRange())
                 : feetAt -> reaches(weaponNow, feetAt, box);
-        boolean noLand = noLandStands.contains(spot);
+        boolean noLand = noLandHere(spot);
         if (walkInsteadOfTrip(client, player, spot, inReach, targetName + " at " + target.blockPosition().toShortString(),
                 false, noLand)) {
             if (weapon == AutoClearConfig.Weapon.HYPERION) {
@@ -5774,6 +5811,7 @@ public final class AutoClearFeature {
      * "already there (exact)" lines each). Asking again for the same block is the signal the near landing did not do.
      */
     private static void tripTo(BlockPos spot) {
+        tripFrom = BlockPos.containing(Minecraft.getInstance().player.position()).below();
         if (spot.equals(lastTripGoal)) {
             sameGoalTrips++;
             LOGGER.info("[AutoClear] trip to {} again - the last one ended off it (a near landing): asking for the block "
