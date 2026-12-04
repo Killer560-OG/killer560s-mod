@@ -383,7 +383,7 @@ AP3 walks, aligns, leaps, uses items and times you through the F7/M7 Goldor phas
 - Two Walk/Run boxes that overlap: the one you are more in the center of is the one that goes. Entering a second Walk/Run while you are still nearer the middle of the first does nothing yet; it takes over the tick you are more central in it.
 
 *Display*
-- Node boxes with arrows (walk direction), wall markers (axis align) and look rays; labels with number, type and details; a color per node type (or one color for all); Show Nodes and Show Node Lines to hide them; Node Messages (None / Simple "Added #3 Walk" / Detailed, which also shows the queue).
+- Node boxes with arrows (walk direction), wall markers (axis align) and look rays; labels with number, type and details; a color per node type (or one color for all); Show Nodes and Show Node Lines to hide them; Only Show Align Nodes (off by default) draws just the Align, Axis Align and Fast Align nodes; Node Messages (None / Simple "Added #3 Walk" / Detailed, which also shows the queue).
 
 *Freeze State* (its own red tab; never use it on Hypixel)
 - The Freeze State key freezes your character in place (no movement, no gravity) while your camera stays free - handy for placing nodes at an exact angle.

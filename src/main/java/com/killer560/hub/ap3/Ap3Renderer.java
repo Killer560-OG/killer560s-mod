@@ -54,6 +54,9 @@ public final class Ap3Renderer {
         List<Ap3Node> nodes = chain.nodes();
         for (int i = 0; i < nodes.size(); i++) {
             Ap3Node node = nodes.get(i);
+            if (!drawsNode(cfg, node)) {
+                continue;
+            }
             Vec3 real = node.pos();
             chainLine.add(real.add(0, height / 2.0, 0));
             boolean active = node == activeNode;
@@ -100,6 +103,11 @@ public final class Ap3Renderer {
             float[] a = WorldRenderUtils.argbToFloats(cfg.getActiveColorArgb());
             WorldRenderUtils.renderLineStrip(ctx, chainLine, a[0], a[1], a[2], 0.4f, Math.max(0.5f, thickness / 2f));
         }
+    }
+
+    /** False for a node the renderer skips: with Only Show Align Nodes on, every type but the align ones. */
+    public static boolean drawsNode(Ap3Config cfg, Ap3Node node) {
+        return !cfg.isOnlyAlignNodes() || node.type.isAlign();
     }
 
     /** How many EARLIER nodes share this node's spot - its label goes that many steps higher. */
