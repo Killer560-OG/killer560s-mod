@@ -576,6 +576,75 @@ public final class AutopilotPlanner {
         return visits(needed, travel, budgetNanos, Shape.NONE);
     }
 
+    /** Seconds of Tic Tac Toe's ten spent waiting for the computer's replies, which Tic Tac Toe Gaps puts to other work. */
+    static final double TTT_WAIT_SECONDS = 8;
+    /** The rooms one board's replies can take (each visit is out and back between two replies of about 2 s). */
+    private static final int TTT_GAP_ROOMS = 2;
+
+    /**
+     * Tic Tac Toe Gaps (acmodes-1202, his 12-02 run: "it should have gone into tic-tac-toe, started it, then done dragon,
+     * came back ... instead it saved tic-tac-toe for last"): the board's replies are time the other rooms' work can run in.
+     * The board is tried at every place of {@code order}; at each the next {@value #TTT_GAP_ROOMS} rooms are gap visits, out and
+     * back to the board, and each gives the most of its own time that fits the waits back. The cheapest whole tour wins,
+     * the least-travel place on a tie.
+     */
+    static int[] tttGapOrder(int[] order, List<String> keys, double[] fromHere, double[][] between,
+                             java.util.Map<String, List<Candidate>> rooms) {
+        int t = -1;
+        for (int i = 0; i < keys.size(); i++) {
+            if (rooms.get(keys.get(i)).stream().anyMatch(c -> c.kind() == Kind.PUZZLE && c.room().equals("Tic Tac Toe"))) {
+                t = i;
+            }
+        }
+        if (t < 0 || order.length < 2) {
+            return order;
+        }
+        List<Integer> rest = new ArrayList<>();
+        int base = 0;
+        for (int i : order) {
+            if (i == t) {
+                base = rest.size();
+            } else {
+                rest.add(i);
+            }
+        }
+        double best = Double.MAX_VALUE;
+        int at = base;
+        for (int p = 0; p <= rest.size(); p++) {
+            List<Integer> seq = new ArrayList<>(rest);
+            seq.add(p, t);
+            double cost = fromHere[seq.get(0)];
+            for (int i = 1; i < seq.size(); i++) {
+                cost += between[seq.get(i - 1)][seq.get(i)];
+            }
+            double waits = TTT_WAIT_SECONDS;
+            int prev = t;
+            for (int g = p + 1; g < seq.size() && g <= p + TTT_GAP_ROOMS; g++) {
+                int x = seq.get(g);
+                int after = g + 1 < seq.size() ? seq.get(g + 1) : -1;
+                double out = between[t][x];
+                double work = 0;
+                for (Candidate c : rooms.get(keys.get(x))) {
+                    work += Math.max(0, c.seconds() - fromHere[x]);
+                }
+                // out and back instead of straight on to the next room, less the part of it the waits cover
+                double plain = prev == t ? out : between[prev][x];
+                double extra = out + between[x][t] - plain + (after < 0 ? 0 : between[t][after] - between[x][after]);
+                double overlap = Math.min(waits / 2, out + work + between[x][t]);
+                waits -= overlap;
+                cost += extra - overlap;
+                prev = x;
+            }
+            if (cost < best - 0.05) {
+                best = cost;
+                at = p;
+            }
+        }
+        List<Integer> seq = new ArrayList<>(rest);
+        seq.add(at, t);
+        return seq.stream().mapToInt(Integer::intValue).toArray();
+    }
+
     /** One visit per room (its clear and puzzle, then its route), the visits in Room Order (Fastest Time: least travel). */
     static Visits visits(List<Candidate> needed, Travel travel, long budgetNanos, Shape shape) {
         java.util.Map<String, List<Candidate>> rooms = new java.util.LinkedHashMap<>();
@@ -609,6 +678,9 @@ public final class AutopilotPlanner {
             }
             default -> leastTravel(fromHere, between, budgetNanos);
         };
+        if (mode == AutoSecretConfig.SecretOrder.LEAST_ETHERWARPS && AutoSecretConfig.getInstance().isTicTacToeGaps()) {
+            order = tttGapOrder(order, keys, fromHere, between, rooms);
+        }
         // Allow Insta Clearing: a clear whose room is still unshown costs its saving less; Fastest Time also moves such a
         // room ahead of its first neighbour when that is sooner overall (the neighbour's visit would show it).
         java.util.Map<String, Double> saving = new java.util.HashMap<>();

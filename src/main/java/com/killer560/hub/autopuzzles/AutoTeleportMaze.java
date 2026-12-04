@@ -664,6 +664,11 @@ final class AutoTeleportMaze {
             }
         }
         if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
+            // The chest window this step's click opened is closed, not waited on for good (Auto Close Chest off, plain mode).
+            if (finishStage != FinishStage.NONE && com.killer560.hub.util.ChestWindows.since(chestWindowMark)
+                    && com.killer560.hub.util.ChestWindows.closeOwn(client)) {
+                return;
+            }
             logHeld("finishScreen", "finish stage " + finishStage + " waits - a screen is open ("
                     + McCompat.screen(client).getClass().getSimpleName() + ")");
             return;

@@ -329,7 +329,8 @@ public final class AutoBoulder {
             giveUp(client, "still not done after " + ROOM_TIMEOUT_MS / 1000 + " s");
             return false;
         }
-        if ((stage == Stage.AWAIT_AURA || stage == Stage.TO_CHEST)
+        // EXIT too: the chest's window arrives a tick after the click that moved TO_CHEST on, so it is this step's own.
+        if ((stage == Stage.AWAIT_AURA || stage == Stage.TO_CHEST || stage == Stage.EXIT)
                 && com.killer560.hub.util.ChestWindows.since(stageWindows)) {
             sawContainer = true;
         }

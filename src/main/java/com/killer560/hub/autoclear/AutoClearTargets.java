@@ -115,13 +115,62 @@ public final class AutoClearTargets {
         return out;
     }
 
+    /**
+     * The rooms the Blood Rush Split may take, or null for every room. With the Blood door on the map: the path to it. Before
+     * that (acmodes-1202, killer560 12-02: "it should have waited for everything to finish"): the rooms on the way to the
+     * nearest shut wither door, and the room holding that door's key while the team has none; a way already cleared with a
+     * key in hand gives an empty pool, so the run ends and the doors are opened, never a side room. With no shut wither
+     * door on the map either, null: the mob rooms nearest to him may show the way.
+     */
+    static List<Integer> rushPool(DungeonLayout layout, AutoClearConfig.Mode mode) {
+        if (mode != AutoClearConfig.Mode.BLOOD_RUSH_SPLIT) {
+            return null;
+        }
+        List<Integer> rush = bloodRushRooms(layout);
+        if (rush != null || layout.bloodDoor() >= 0) {
+            return rush;
+        }
+        int here = layout.currentRoom();
+        int door = -1;
+        int best = Integer.MAX_VALUE;
+        for (int idx = 0; idx < DungeonLayout.GRID * DungeonLayout.GRID && here >= 0; idx++) {
+            if (layout.doorType(idx) == DungeonLayout.DOOR_WITHER && layout.isLocked(idx)) {
+                int d = DungeonMapPathfinder.getDistToDoor(layout, here, idx, true);
+                if (d < best) {
+                    best = d;
+                    door = idx;
+                }
+            }
+        }
+        int[] near = door < 0 ? null : DungeonMapPathfinder.resolve(layout, here, door, true);
+        if (near == null) {
+            return null;
+        }
+        List<Integer> out = new ArrayList<>();
+        out.add(here);
+        int side = layout.roomOfCell(near[1]);
+        List<DungeonMapPathfinder.RoomStep> path = side == here || side < 0 ? List.of()
+                : DungeonMapPathfinder.findPath(layout, here, side, true);
+        for (DungeonMapPathfinder.RoomStep step : path == null ? List.<DungeonMapPathfinder.RoomStep>of() : path) {
+            out.add(step.room());
+        }
+        if (com.killer560.hub.doorkeys.DungeonKeys.witherKeys() <= 0) {
+            for (KeyRooms.Guard g : KeyRooms.guards(layout)) {
+                if (!g.blood() && g.door() == door && !out.contains(g.room())) {
+                    out.add(g.room());
+                }
+            }
+        }
+        return out;
+    }
+
     /** Uncleared mob rooms the mode allows, minus the ones given up on this run (by name). */
     static List<Integer> candidates(DungeonLayout layout, AutoClearConfig.Mode mode, Set<String> skipped) {
         List<Integer> pool = new ArrayList<>();
         // killer560, 2026-10-19: "it will complain it cannot see blood sometimes, yet it can still see wither doors ... clear
         // the room prior to wither doors with mobs and it will load blood as time goes on." Until the Blood door is on the
         // map, the split clears the mob rooms like Full Clear instead of stopping; once it is, the rush order takes over.
-        List<Integer> rush = mode == AutoClearConfig.Mode.BLOOD_RUSH_SPLIT ? bloodRushRooms(layout) : null;
+        List<Integer> rush = rushPool(layout, mode);
         if (rush != null) {
             pool.addAll(rush);
         } else {
@@ -143,7 +192,7 @@ public final class AutoClearTargets {
         if (room < 0 || !isMobRoom(layout, room) || skipped.contains(layout.name(room))) {
             return false;
         }
-        List<Integer> rush = mode == AutoClearConfig.Mode.BLOOD_RUSH_SPLIT ? bloodRushRooms(layout) : null;
+        List<Integer> rush = rushPool(layout, mode);
         return rush == null || rush.contains(room);
     }
 

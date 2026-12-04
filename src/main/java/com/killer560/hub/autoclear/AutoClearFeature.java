@@ -1823,17 +1823,45 @@ public final class AutoClearFeature {
             return -1;
         }
         publishPlan(layout, c.room(), AutoClearTargets.ordered(layout, candidates));
+        int keyRoom = c.door() >= 0 ? keyRoomBefore(layout, c.door(), skip) : -1;
+        if (keyRoom >= 0) {
+            doorTarget = -1;
+            LOGGER.info("[AutoClear] wither door {} wants a key and the team has none - clearing {}, which holds it", c.door(),
+                    layout.name(keyRoom));
+            return keyRoom;
+        }
         if (c.door() >= 0) {
             // Nothing else reachable: the wither door on the way is the only thing left before it can go on.
             openDoor(layout, c.door(), layout.name(c.room()));
             return -1;
         }
         doorTarget = -1;
-        List<Integer> rush = AutoClearTargets.bloodRushRooms(layout);
+        List<Integer> rush = AutoClearTargets.rushPool(layout, cfg.getMode());
         LOGGER.info("[AutoClear] next room {} ({}) - order {}", layout.name(c.room()),
-                rush != null && rush.contains(c.room()) ? "on the blood rush" : "off the blood rush",
+                rush != null && !rush.contains(c.room()) ? "off the blood rush" : "on the blood rush",
                 AutoClearTargets.ordered(layout, candidates).stream().map(layout::name).toList());
         return c.room();
+    }
+
+    /**
+     * The room holding the key to the shut wither {@code door} when the team has none, a key is not lying in reach and the
+     * room is open to him (acmodes-1202, his 1:58 PM floor: 29 s at door 27, no key, the room that drops it left uncleared
+     * because the rush path did not include it); -1 when the door can be opened or none is reachable.
+     */
+    private static int keyRoomBefore(DungeonLayout layout, int door, Set<String> skip) {
+        int here = layout.currentRoom();
+        if (here < 0 || layout.doorType(door) != DungeonLayout.DOOR_WITHER
+                || com.killer560.hub.doorkeys.DungeonKeys.witherKeys() > 0) {
+            return -1;
+        }
+        for (KeyRooms.Guard g : KeyRooms.guards(layout)) {
+            if (g.door() == door && !g.blood() && !skip.contains(layout.name(g.room()))
+                    && !AutoClearTargets.isCleared(layout, g.room())
+                    && (g.room() == here || DungeonMapPathfinder.findPath(layout, here, g.room(), false) != null)) {
+                return g.room();
+            }
+        }
+        return -1;
     }
 
     /**

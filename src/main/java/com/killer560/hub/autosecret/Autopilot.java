@@ -306,12 +306,14 @@ final class Autopilot {
         }
         List<AutopilotPlanner.Candidate> cands = candidates(layout, rooms, dist, secreted, clearsDone, puzzlesDone, s, party);
         String head = String.format(Locale.US, "[Autopilot] decide (%s%s): %s, useful secrets %d, room %.2f, secret %.2f,"
-                        + " clear ~%.1fs", party ? "PARTY" : "SOLO", cfg.isBloodFirst() ? "+BLOOD_FIRST" : "",
+                        + " clear ~%.1fs", party ? "PARTY" : "SOLO", cfg.isBloodRushOn() ? "+BLOOD_FIRST" : "",
                 hudScore, AutopilotScore.usefulSecrets(s), AutopilotScore.roomValue(s), AutopilotScore.secretValue(s),
                 clearSeconds);
 
-        if (cfg.isBloodFirst() && !bloodOpened) {
-            AutopilotPlanner.Choice rush = AutopilotPlanner.chooseBloodFirst(cands);
+        if (cfg.isBloodRushOn() && !bloodOpened) {
+            // The Blood Rush part (DungeonsAutopilot) ran first; this holds the plan to it when it stopped with the door shut.
+            AutopilotPlanner.Choice rush = cfg.getBloodRush() == AutoSecretConfig.BloodRush.CLEAR
+                    ? AutopilotPlanner.chooseBloodFirst(cands) : null;
             if (rush != null && cfg.isInstaClear()) {
                 // The rush trip shows the rooms beside its path: one worth an insta clear goes first (never a rush room).
                 AutopilotPlanner.Choice ir = AutopilotPlanner.instaNextDoor(rush, cands, tourTravel(),
@@ -349,6 +351,17 @@ final class Autopilot {
                 setHud(door.blood() ? "Opening the blood door" : "Opening a wither door on the blood path", door.why());
                 return door;
             }
+            // The rush waits on a key or on the map: only the keys and the rooms that hold one are planned, never a
+            // secret, puzzle, trap or other room (acmodes-1202). Nothing of that kind left: the plan goes on as before.
+            Set<String> keyRooms = new HashSet<>();
+            for (com.killer560.hub.autoclear.KeyRooms.Guard g : com.killer560.hub.autoclear.KeyRooms.guards(layout)) {
+                keyRooms.add(layout.name(g.room()));
+            }
+            List<AutopilotPlanner.Candidate> rushOnly = cands.stream().filter(k -> k.kind() == AutopilotPlanner.Kind.KEY
+                    || k.kind() == AutopilotPlanner.Kind.CLEAR && keyRooms.contains(k.room())).toList();
+            if (!rushOnly.isEmpty()) {
+                cands = rushOnly;
+            }
         }
 
         // At 300 Solo without the blood door in its plan opens it now (the finish used to), then carries on.
@@ -380,11 +393,14 @@ final class Autopilot {
         boolean clearsPhase = cfg.clearsFirst() && AutopilotPlanner.clearsLeft(cands);
         boolean ordered = !AutopilotScore.sweeping() && (clearsPhase || mode == AutoSecretConfig.Mode.CLEAR_THEN_SECRET
                 || mode == AutoSecretConfig.Mode.SECRET_THEN_CLEAR);
+        // Secret Then Clear: a trap goes with the clears, after every secret, whatever its own secrets (acmodes-1202, his
+        // 12-02 run: "it should not have done old trap until after everything finished. Secret-wise").
+        boolean trapLate = mode == AutoSecretConfig.Mode.SECRET_THEN_CLEAR && !party && !clearsPhase;
         AutopilotPlanner.Choice c = ordered
-                ? AutopilotPlanner.chooseOrdered(clearsPhase || mode == AutoSecretConfig.Mode.CLEAR_THEN_SECRET,
+                ? backToTraps(AutopilotPlanner.chooseOrdered(clearsPhase || mode == AutoSecretConfig.Mode.CLEAR_THEN_SECRET,
                         clearsPhase ? cands.stream().filter(k -> k.kind() == AutopilotPlanner.Kind.CLEAR
-                                || k.kind() == AutopilotPlanner.Kind.KEY).toList() : cands, tourTravel(),
-                        cfg.isClearBeforeSecret(), 3_000_000L, shape)
+                                || k.kind() == AutopilotPlanner.Kind.KEY).toList() : trapLate ? trapsAsClears(cands) : cands,
+                        tourTravel(), cfg.isClearBeforeSecret(), 3_000_000L, shape), trapLate ? cands : List.of())
                 : AutopilotPlanner.chooseFastest(party, cands, tourTravel(),
                         AutopilotScore.usefulSecrets(s) * AutopilotScore.secretValue(s), cfg.isClearBeforeSecret(), 3_000_000L,
                         shape, Map.copyOf(trapRoomPart), laterWork);
@@ -445,12 +461,12 @@ final class Autopilot {
             c = AutopilotPlanner.after(c, "Ice Fill", "Quiz");
         }
         boolean solo300 = !bloodInPlan(mode, false);
-        Order keyHere = solo300 && !party && !cfg.isBloodFirst() && !AutopilotScore.sweeping()
+        Order keyHere = solo300 && !party && !cfg.isBloodRushOn() && !AutopilotScore.sweeping()
                 ? bloodKeyHere(layout, blood, bloodLocked) : null;
         if (keyHere != null) {
             return keyHere;
         }
-        Order bloodNow = party || cfg.isBloodFirst() || c == null || solo300 && AutopilotScore.sweeping() ? null
+        Order bloodNow = party || cfg.isBloodRushOn() || c == null || solo300 && AutopilotScore.sweeping() ? null
                 : bloodNow(layout, rooms, c, blood, bloodLocked, secreted, solo300);
         if (bloodNow != null) {
             LOGGER.info("{} | pick DOOR cell {} (blood) - {}", head, blood, bloodNow.why());
@@ -591,7 +607,7 @@ final class Autopilot {
     private static Order bloodAtThreeHundred(DungeonLayout layout, int blood, boolean bloodLocked, Set<String> secreted) {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
         int here = layout.currentRoom();
-        if (bloodInPlan(cfg.getMode(), cfg.isBloodFirst()) || bloodOpened || !bloodLocked || blood < 0) {
+        if (bloodInPlan(cfg.getMode(), cfg.isBloodRushOn()) || bloodOpened || !bloodLocked || blood < 0) {
             return null;
         }
         if (DungeonKeys.bloodKey() != 1) {
@@ -607,7 +623,7 @@ final class Autopilot {
     /** Solo 300 at its end, the blood door still shut and no blood key held: one lying in reach (candidates leave it out). */
     private static Order endBloodKey(DungeonLayout layout, boolean bloodLocked) {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
-        if (bloodInPlan(cfg.getMode(), cfg.isBloodFirst()) || !bloodLocked || bloodOpened || DungeonKeys.bloodKey() == 1) {
+        if (bloodInPlan(cfg.getMode(), cfg.isBloodRushOn()) || !bloodLocked || bloodOpened || DungeonKeys.bloodKey() == 1) {
             return null;
         }
         DungeonKeys.Dropped k = reachableKey(layout, true);
@@ -716,22 +732,6 @@ final class Autopilot {
     }
 
     /**
-     * Auto Secret's Blood First (Door Camp and Full Blood Rush, killer560 2026-10-17) takes its doors and keys from this
-     * same rule: the next door on the way to blood (or a key for it lying in reach), or null when there is none or the
-     * team has no key for it. {@code dist}: the decision's room distances (a key counts only in a room it can reach).
-     */
-    static Order bloodFirstStep(DungeonLayout layout, Map<Integer, Integer> dist) {
-        lastDist = dist;
-        int blood = layout.bloodDoor();
-        return bloodFirstDoor(layout, blood, blood >= 0 && layout.isLocked(blood));
-    }
-
-    /**
-     * Blood First's next door: the first locked door on the way from here to the room in front of the blood door
-     * (Auto Blood Rush's rule), then the blood door itself. Null when the team lacks the key for it (the rest of the
-     * floor is planned meanwhile) or there is no door on the way.
-     */
-    /**
      * Blood First right after a clear, while the next door wants a key the team lacks and none lies in reach: the room's
      * key drops at its last mob's death and reaches the team a moment later, so it waits for it (at most
      * {@link #KEY_DROP_WAIT_MS}) instead of starting another room (sim F7, 2026-11-18: Gold, Buttons and Overgrown were
@@ -739,7 +739,7 @@ final class Autopilot {
      */
     static boolean awaitKeyAfterClear(DungeonLayout layout, Map<Integer, Integer> dist) {
         if (clearEndedMs == 0 || System.currentTimeMillis() - clearEndedMs > KEY_DROP_WAIT_MS
-                || !AutoSecretConfig.getInstance().isBloodFirst() || bloodOpened) {
+                || !AutoSecretConfig.getInstance().isBloodRushOn() || bloodOpened) {
             clearEndedMs = 0;
             return false;
         }
@@ -854,12 +854,12 @@ final class Autopilot {
         if (near == null || near[2] == Integer.MAX_VALUE) {
             return null;   // another door first - the loop above already returned the first one, so this is a blood door
         }
-        boolean key = isBlood ? DungeonKeys.bloodKey() != 0
+        DungeonKeys.Dropped lying = reachableKey(layout, isBlood);
+        boolean key = isBlood ? bloodKeyHeld(DungeonKeys.bloodKey(), lying != null, clearEndedMs != 0)
                 : WitherDoorOpener.haveKey(Minecraft.getInstance().player);
         bloodFirstWantsKey = !key;
         if (!key) {
             // A key of that kind on the ground it can reach is the next step (killer560, 2026-10-06: "add in key logic").
-            DungeonKeys.Dropped lying = reachableKey(layout, isBlood);
             if (lying != null) {
                 return keyOrder(lying, "Blood First: the next door wants " + (isBlood ? "the blood key" : "a wither key")
                         + " and one is lying there");
@@ -874,6 +874,15 @@ final class Autopilot {
         lastBloodFirstWait = null;
         return new Order(Type.DOOR, null, door, isBlood, false, false,
                 isBlood ? "Blood First: the blood door is next" : "Blood First: the next wither door on the blood path", null);
+    }
+
+    /**
+     * Whether Blood First goes for the blood door with {@link DungeonKeys#bloodKey} reading {@code state}. Unknown (-1) counts
+     * as held only with no blood key lying in reach and no key room just cleared: it clicked the shut door 12 times and
+     * stayed there with the key on the floor behind it (1126-sim-instacost-bloodfirst, 2026-12-02).
+     */
+    public static boolean bloodKeyHeld(int state, boolean lying, boolean keyRoomJustCleared) {
+        return state == 1 || state < 0 && !lying && !keyRoomJustCleared;
     }
 
     /**
@@ -928,7 +937,7 @@ final class Autopilot {
     static Order puzzleDoor(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
                             Set<String> secreted) {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
-        if (!cfg.isDoPuzzles() || cfg.isBloodFirst() && !bloodOpened
+        if (!cfg.isDoPuzzles() || cfg.isBloodRushOn() && !bloodOpened
                 || !WitherDoorOpener.haveKey(Minecraft.getInstance().player)) {
             return null;
         }
@@ -1043,8 +1052,20 @@ final class Autopilot {
         return u;
     }
 
+    /** A route trip to {@code name} clears a key room first (AutoSecretFeature.keyRoomFirst): the map shows {@code name}
+     *  meanwhile and its insta clear is lost, so the clear pick keeps its trip (1126-sim-instacost-icefill, Gold past Mines). */
+    private static boolean keyRoomBefore(DungeonLayout layout, String name, List<RoomStatus.Room> rooms) {
+        for (RoomStatus.Room r : rooms) {
+            if (keyOf(r).equals(name)) {
+                return AutoSecretFeature.keyRoomFirst(layout, r) != null;
+            }
+        }
+        return false;
+    }
+
     private static Order begin(DungeonLayout layout, String head, AutopilotPlanner.Choice c, List<RoomStatus.Room> rooms) {
-        AutopilotPlanner.Choice ir = AutopilotPlanner.instaRoute(c, credited.keySet(), Autopilot::secretsWanted);
+        AutopilotPlanner.Choice ir = AutopilotPlanner.instaRoute(c, credited.keySet(),
+                n -> secretsWanted(n) && !keyRoomBefore(layout, n, rooms));
         instaRouted = ir == c ? null : ir.pick().room();
         if (instaRouted != null) {
             LOGGER.info("[Autopilot] insta clear: {} starts with its route", instaRouted);
@@ -1405,7 +1426,7 @@ final class Autopilot {
             if (puzzleTheirs) {
                 loopSkipped.add("PUZZLE " + key);
             }
-            if (cfg.isDoPuzzles() && !puzzleTheirs && !(cfg.isBloodFirst() && !bloodOpened) && r.isType("PUZZLE")
+            if (cfg.isDoPuzzles() && !puzzleTheirs && !(cfg.isBloodRushOn() && !bloodOpened) && r.isType("PUZZLE")
                     && !puzzlesDone.contains(r.name()) && !puzzleFinished(r) && autoFor(r.name())) {
                 // Ice Fill held for the Quiz is still listed and timed, as later work.
                 (into == out && "Ice Fill".equals(r.name()) && iceFillWaitsForQuiz(rooms, true) ? later : into)
@@ -1437,7 +1458,7 @@ final class Autopilot {
         // between it and the rooms behind a door), half a room as a spare; the trip is a warp onto the nearest block.
         lyingKeys = DungeonKeys.dropped(Minecraft.getInstance());
         Minecraft client = Minecraft.getInstance();
-        boolean bloodCounts = bloodInPlan(AutoSecretConfig.getInstance().getMode(), AutoSecretConfig.getInstance().isBloodFirst());
+        boolean bloodCounts = bloodInPlan(AutoSecretConfig.getInstance().getMode(), AutoSecretConfig.getInstance().isBloodRushOn());
         for (DungeonKeys.Dropped k : lyingKeys) {
             int room = layout.roomAtWorld(k.x(), k.z());
             Integer steps = room < 0 ? null : dist.get(room);
@@ -1460,6 +1481,16 @@ final class Autopilot {
         // here, so the pick, the tour, the plan's time and the "done" line all read the same number.
         out.replaceAll(c -> AutopilotEstimates.corrected(c, travelAll.getOrDefault(c.room(), 0.0)));
         later.replaceAll(c -> AutopilotEstimates.corrected(c, travelAll.getOrDefault(c.room(), 0.0)));
+        // Secret Room Before Blood: Save For Last (acmodes-1202, his 12-02 run: "it should have come back and done Pirate as the
+        // very final room as far as secreting"): the room in front of the blood door is a secret visit only once no other
+        // secret is left, open or behind a door, in every mode; the tour and every other pick are planned without it until then.
+        int pre = AutoSecretFeature.preBloodRoom(layout, rooms);
+        if (pre >= 0 && cfg.getRoomBeforeBlood() == AutoSecretConfig.RoomBeforeBlood.SAVE_FOR_LAST) {
+            String preKey = rooms.stream().filter(r -> r.room() == pre).map(Autopilot::keyOf).findFirst().orElse(null);
+            if (preKey != null) {
+                holdBackPreBlood(out, later, preKey);
+            }
+        }
         // A trip that found no warp chain out of the block he stands on is left out while anything else is still worth
         // trying from it (AutoSecretFeature.tripFailed): his 11-22 F7 gave up Hall after three tries from one block.
         if (out.stream().anyMatch(c -> !AutoSecretFeature.noPathFromHere(c.room()))) {
@@ -1593,6 +1624,39 @@ final class Autopilot {
                 return Math.max(travelByKey.getOrDefault(b, past.getOrDefault(b, 0.0)), 1.0) + door;
             }
         };
+    }
+
+    /** Save For Last: {@code out} loses the secret visit of {@code preKey} while another secret (not a trap) is left, open or {@code later}. */
+    static void holdBackPreBlood(List<AutopilotPlanner.Candidate> out, List<AutopilotPlanner.Candidate> later, String preKey) {
+        java.util.function.Predicate<AutopilotPlanner.Candidate> other = k -> k.kind() == AutopilotPlanner.Kind.SECRET
+                && k.gain() > 0 && !k.room().equals(preKey) && !trapModes.containsKey(k.room());
+        if (out.stream().anyMatch(other) || later.stream().anyMatch(other)) {
+            out.removeIf(k -> k.kind() == AutopilotPlanner.Kind.SECRET && k.room().equals(preKey));
+        }
+    }
+
+    /** The trap candidates (Kind.SECRET, routes through Auto Trap) read as clears, so a fixed order plans them with the clears. */
+    private static List<AutopilotPlanner.Candidate> trapsAsClears(List<AutopilotPlanner.Candidate> cands) {
+        return cands.stream().map(k -> k.kind() == AutopilotPlanner.Kind.SECRET && trapModes.containsKey(k.room())
+                ? new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.CLEAR, k.room(), k.gain(), k.seconds(),
+                k.teammateInside(), k.rushIndex(), k.goBack()) : k).toList();
+    }
+
+    /** {@code c} planned over {@link #trapsAsClears}: its trap rooms are the original candidates again ({@code orig} empty: as is). */
+    private static AutopilotPlanner.Choice backToTraps(AutopilotPlanner.Choice c, List<AutopilotPlanner.Candidate> orig) {
+        if (c == null || orig.isEmpty()) {
+            return c;
+        }
+        Map<String, AutopilotPlanner.Candidate> trap = new java.util.HashMap<>();
+        for (AutopilotPlanner.Candidate k : orig) {
+            if (k.kind() == AutopilotPlanner.Kind.SECRET && trapModes.containsKey(k.room())) {
+                trap.put(k.room(), k);
+            }
+        }
+        java.util.function.UnaryOperator<AutopilotPlanner.Candidate> back = k -> k.kind() == AutopilotPlanner.Kind.CLEAR
+                && trap.containsKey(k.room()) ? trap.get(k.room()) : k;
+        return new AutopilotPlanner.Choice(back.apply(c.pick()), c.why(), c.ranked().stream().map(back).toList(),
+                c.tour().stream().map(back).toList());
     }
 
     /** The Auto Trap mode each trap candidate of the last decision would play, by {@link #keyOf}. */
@@ -2123,7 +2187,7 @@ final class Autopilot {
     /** An unfinished puzzle this run does: its auto is on and nobody else is at it. */
     static boolean puzzleOpen(RoomStatus.Room r) {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
-        return r.isType("PUZZLE") && cfg.isDoPuzzles() && !(cfg.isBloodFirst() && !bloodOpened) && !puzzleFinished(r)
+        return r.isType("PUZZLE") && cfg.isDoPuzzles() && !(cfg.isBloodRushOn() && !bloodOpened) && !puzzleFinished(r)
                 && autoFor(r.name()) && !teammateInside(r)
                 && com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther(r.name()) == null
                 && !PartyLoop.takenByOther("PUZZLE:" + keyOf(r));

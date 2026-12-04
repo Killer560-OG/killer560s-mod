@@ -28,7 +28,8 @@
      "AP3 nodes have a new Phase suffix (command word phase, or After next phase in the node editor, off by default): the node waits until the next P3 section or Maxor crystal phase finishes after you reached it, any one, then fires; aligns still run while it waits.",
      "Dungeons Autopilot Solo: a prince's tomb is now the very last step, only once no secret route, room or go-back is left, and Auto Clear kills the prince with the Crypt Weapon setting's item instead of only blowing the tomb up.",
      "Live Map: a 5-wide Floor 5 or Master 5 run no longer reads every room and cleared check 11 px off; the map uses the corner this run measured.",
-     "Auto Clear and Auto Routes waste fewer ticks: a held hop that has to be planned again inside the room you stand in now goes to that room's own search first, instead of a 9 tick search of the whole floor."
+     "Auto Clear and Auto Routes waste fewer ticks: a held hop that has to be planned again inside the room you stand in now goes to that room's own search first, instead of a 9 tick search of the whole floor.",
+     "Dungeons Autopilot: the Blood First switch is gone (Blood Rush on Clear or Door now runs nothing but the rush until the Blood door is open); Secret Then Clear does trap rooms with the clears; Secret Room Before Blood on Save For Last is kept in every mode; Tic Tac Toe Gaps starts the puzzle while nearby rooms are left; insta clears are priced by the share of hidden rooms that stay hidden; Auto Boulder and Auto Teleport Maze close the reward chest window their click opened instead of standing still on it."
     ]
    }
   ]

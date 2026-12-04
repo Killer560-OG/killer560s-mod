@@ -158,11 +158,6 @@ public final class AutoSecretFeature {
     /** Ice Fill stopped between sections for a Quiz that showed on the map (autopilot-quiz-after-icefill-section-1126). */
     private static boolean iceFillYielded;
     private static String lastWaiting;
-    /** This run's Blood First (Auto Secret alone; OFF under the Autopilot, which has its own), and whether it is over. */
-    private static AutoSecretConfig.SecretBloodFirst bloodFirstMode = AutoSecretConfig.SecretBloodFirst.OFF;
-    private static boolean bloodFirstDone;
-    /** The last "nothing toward blood right now" reason logged, so it is logged once per reason. */
-    private static String bloodFirstNote;
     /** The room in front of the blood door while it is held back for last (decideSecrets), else null. */
     private static RoomStatus.Room heldPreBlood;
     /** The held room last logged, so the hold is said once. */
@@ -244,8 +239,8 @@ public final class AutoSecretFeature {
     public static String[] autopilotHud() {
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
         String mode = cfg.getRunMode() == AutoSecretConfig.RunMode.PARTY ? "Party" : "Solo";
-        if (cfg.isBloodFirst()) {
-            mode += ", Blood First";
+        if (cfg.isBloodRushOn()) {
+            mode += ", Blood Rush";
         }
         String why = phase == Phase.DOOR || phase == Phase.WAITING || phase == Phase.AUTO_CLEAR ? status : Autopilot.hudWhy();
         return new String[]{"[" + mode + "] " + Autopilot.hudAction(), Autopilot.hudScore() + (why.isEmpty() ? "" : " | " + why)};
@@ -408,27 +403,17 @@ public final class AutoSecretFeature {
         quietTicks = 0;
         latchHeldKeys(client);
         AutoSecretConfig cfg = AutoSecretConfig.getInstance();
-        bloodFirstMode = withPilot ? AutoSecretConfig.SecretBloodFirst.OFF : cfg.getSecretBloodFirst();
-        bloodFirstDone = false;
-        bloodFirstNote = null;
         heldPreBlood = null;
         preBloodSaid = null;
-        if (bloodFirstMode == AutoSecretConfig.SecretBloodFirst.FULL_BLOOD_RUSH && !AutoClearFeature.isAvailable()) {
-            bloodFirstMode = AutoSecretConfig.SecretBloodFirst.DOOR_CAMP;
-            say(ModChat.bad("Auto Clear is off"), ModChat.dim(" - Full Blood Rush clears its rooms with it, so this run"
-                    + " is Door Camp"));
-        }
-        if (withPilot || bloodFirstMode != AutoSecretConfig.SecretBloodFirst.OFF) {
-            Autopilot.reset();   // its key memory (keys given up on) is Blood First's too
+        if (withPilot) {
+            Autopilot.reset();   // its key memory (keys given up on) is the Blood Rush backstop's too
         }
         setPhase(Phase.DECIDE);
         status = "Starting";
         LOGGER.info("[AutoSecret] started (floor {}){}", DungeonState.getFloor(), withPilot ? " as Dungeon Autopilot: "
-                + cfg.getRunMode() + (cfg.isBloodFirst() ? ", Blood First" : "") + (cfg.isDoPuzzles() ? ", puzzles" : "")
-                : bloodFirstMode == AutoSecretConfig.SecretBloodFirst.OFF ? "" : ", Blood First: " + bloodFirstMode.label());
+                + cfg.getRunMode() + (cfg.isBloodRushOn() ? ", Blood Rush" : "") + (cfg.isDoPuzzles() ? ", puzzles" : "") : "");
         say(ModChat.good("Started"), ModChat.dim((withPilot ? " (" + cfg.getRunMode().label()
-                + (cfg.isBloodFirst() ? ", Blood First" : "") + ")" : bloodFirstMode == AutoSecretConfig.SecretBloodFirst.OFF
-                ? "" : " (Blood First: " + bloodFirstMode.label() + ")") + " - press a movement key to take over"));
+                + (cfg.isBloodRushOn() ? ", Blood Rush" : "") + ")" : "") + " - press a movement key to take over"));
         return true;
     }
 
@@ -1297,90 +1282,10 @@ public final class AutoSecretFeature {
         // The Quiz before everything, Blood First included (killer560, 2026-10-20: "It should have focused quiz from the
         // start prioritizing opening it as fast as possible"), except while Blood First owes the blood door
         // (bloodFirstHoldsPuzzles, killer560 2026-11-18).
-        if (decideQuiz(layout, rooms, dist) || decideBloodFirst(layout, rooms, dist) || decideIceFill(layout, rooms, dist) || decideClearHere(layout, rooms, here) || decideInstaClear(layout, rooms, dist, here) || decideSecrets(layout, rooms, dist)) {
+        if (decideQuiz(layout, rooms, dist) || decideIceFill(layout, rooms, dist) || decideClearHere(layout, rooms, here) || decideInstaClear(layout, rooms, dist, here) || decideSecrets(layout, rooms, dist)) {
             return;
         }
         decideEndgame(layout, rooms, dist);
-    }
-
-    /**
-     * Blood First (killer560, 2026-10-17: "add a blood first where you can select door camp or full blood rush first then
-     * it does only secrets"), until the blood door reads open; after that it is never looked at again this run, and the
-     * run is secrets only (Auto Secret never goes into the blood room). Both modes take their doors and keys from the
-     * Autopilot's Blood First rule ({@link Autopilot#bloodFirstStep}: the first locked door on the room path to the room
-     * in front of the blood door, then the blood door; a key for it lying in a room it can reach first), opened by this
-     * class's own door step. <b>Full Blood Rush</b> first hands each uncleared mob room of the Blood Rush Split path it can
-     * reach to Auto Clear, in path order (Auto Clear's Blood Rush Split rule, {@link AutoClearFeature#bloodRushRooms}).
-     * When neither has a step (the next door wants a key nobody has, or no door is on the map yet) it secrets meanwhile
-     * and looks again at every decision, as the Autopilot does.
-     * @return true when it started a Blood First step
-     */
-    private static boolean decideBloodFirst(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist) {
-        if (bloodFirstMode == AutoSecretConfig.SecretBloodFirst.OFF || bloodFirstDone) {
-            return false;
-        }
-        int blood = layout.bloodDoor();
-        if (blood >= 0 && !layout.isLocked(blood)) {
-            bloodFirstDone = true;
-            LOGGER.info("[AutoSecret] Blood First ({}): the blood door is open - secrets only from here",
-                    bloodFirstMode.label());
-            return false;
-        }
-        if (bloodFirstMode == AutoSecretConfig.SecretBloodFirst.FULL_BLOOD_RUSH) {
-            List<Integer> rush = AutoClearFeature.bloodRushRooms(layout);
-            if (rush != null) {
-                for (int id : rush) {
-                    if (!dist.containsKey(id) || !AutoClearFeature.isMobRoom(layout, id)) {
-                        continue;
-                    }
-                    for (RoomStatus.Room r : rooms) {
-                        if (r.room() == id && !clearedForUs(layout, r) && !"Unknown".equals(r.name()) && !clearsDone.contains(r.name())) {
-                            LOGGER.info("[AutoSecret] Blood First (Full Blood Rush): clearing {} - room {} of the blood rush"
-                                    + " path", r.name(), rush.indexOf(id) + 1);
-                            goClear(layout, r, dist);
-                            return true;
-                        }
-                    }
-                }
-            }
-        }
-        Autopilot.Order o = Autopilot.bloodFirstStep(layout, dist);
-        if (o != null && o.type() == Autopilot.Type.KEY && o.key() != null) {
-            bloodFirstNote = null;
-            goKey(o.key(), o.why());
-            return true;
-        }
-        if (o != null && o.type() == Autopilot.Type.DOOR) {
-            boolean unreachable = secreted.contains(doorName(o.door()));
-            if (unreachable || o.door() == doorCell && doorClicks >= DOOR_CLICKS) {
-                // Its trip there failed three times (tripFailed left it out), or the door stayed shut under every click
-                // the door step makes: the rest of the run is secrets rather than standing at it.
-                bloodFirstDone = true;
-                String kind = o.blood() ? "blood" : "wither";
-                LOGGER.info("[AutoSecret] Blood First ({}): {} door at cell {} {} - secrets only from here",
-                        bloodFirstMode.label(), kind, o.door(), unreachable ? "out of reach" : "stayed shut");
-                say(ModChat.bad("Blood First: " + (unreachable ? "couldn't get to the " + kind + " door"
-                        : "the " + kind + " door stayed shut")), ModChat.dim(" - secrets only from here"));
-                resetDoor();
-                return false;
-            }
-            bloodFirstNote = null;
-            LOGGER.info("[AutoSecret] Blood First ({}): {} (cell {})", bloodFirstMode.label(), o.why(), o.door());
-            goToDoor(layout, o.door(), o.blood(), o.why());
-            return true;
-        }
-        String why = blood < 0 ? "the blood door is not on the map yet" : "the next door on the way wants a key nobody has";
-        if (!why.equals(bloodFirstNote)) {
-            bloodFirstNote = why;
-            LOGGER.info("[AutoSecret] Blood First ({}): {} - secrets meanwhile, looking again each decision",
-                    bloodFirstMode.label(), why);
-        }
-        return false;
-    }
-
-    /** The run's Blood First mode and whether it is over, for the testkit: "OFF", or e.g. "DOOR_CAMP done". */
-    public static String bloodFirstState() {
-        return bloodFirstMode.name() + (bloodFirstDone ? " done" : "");
     }
 
     /**
@@ -1443,8 +1348,7 @@ public final class AutoSecretFeature {
         if (blood >= 0 && !layout.isLocked(blood)) {
             return false;
         }
-        return pilot ? AutoSecretConfig.getInstance().isBloodFirst() && !Autopilot.bloodOpened()
-                : bloodFirstMode != AutoSecretConfig.SecretBloodFirst.OFF && !bloodFirstDone;
+        return pilot && AutoSecretConfig.getInstance().isBloodRushOn() && !Autopilot.bloodOpened();
     }
 
     /**
@@ -1919,7 +1823,7 @@ public final class AutoSecretFeature {
      * The unentered key room goSecret clears before {@code r}'s route (killer560, 2026-10-20: the warp to a start node must
      * not be the first entry into a room holding a key), when Auto Clear can take rooms; else null.
      */
-    private static RoomStatus.Room keyRoomFirst(DungeonLayout layout, RoomStatus.Room r) {
+    static RoomStatus.Room keyRoomFirst(DungeonLayout layout, RoomStatus.Room r) {
         int here = layout.currentRoom();
         int key = com.killer560.hub.autoclear.KeyRooms.mustNotWarpInto(layout, r.room()) ? r.room()
                 : com.killer560.hub.autoclear.KeyRooms.unenteredKeyRoomOnTheWay(layout, here, r.room());

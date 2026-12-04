@@ -89,7 +89,7 @@ public final class PartyLoop {
         }
         String phase = DungeonsAutopilot.loopPhase();
         boolean running = !PartyLoopPlan.DONE.equals(phase);
-        return new PartyLoopPlan.Member(client.player.getGameProfile().name(), phase, cfg.isBloodFirst(),
+        return new PartyLoopPlan.Member(client.player.getGameProfile().name(), phase, cfg.isBloodRushOn(),
                 cfg.isDisableAfterBloodRush(), cfg.getMode().name(), cfg.isDoPuzzles(), autos,
                 com.killer560.hub.autoroutes.AutoRoutesConfig.getInstance().isEnabled(),
                 com.killer560.hub.autoclear.AutoClearFeature.isAvailable(), running ? target : "",

@@ -58,7 +58,7 @@ public final class DungeonsAutopilot {
         }
         boolean rushing = phase == Phase.RUSH
                 || phase == Phase.ARMED && cfg().getBloodRush() != AutoSecretConfig.BloodRush.NONE
-                || cfg().isBloodFirst() && !Autopilot.bloodOpened();
+                || cfg().isBloodRushOn() && !Autopilot.bloodOpened();
         return rushing ? PartyLoopPlan.BLOOD : PartyLoopPlan.MAIN;
     }
 

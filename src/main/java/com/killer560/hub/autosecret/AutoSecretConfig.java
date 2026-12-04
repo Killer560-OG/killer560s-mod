@@ -133,33 +133,6 @@ public final class AutoSecretConfig {
     }
 
     /**
-     * Auto Secret's Blood First (killer560, 2026-10-17: "add a blood first where you can select door camp or full blood
-     * rush first then it does only secrets"). Not the Autopilot's {@link #bloodFirst}, which is its own switch.
-     */
-    public enum SecretBloodFirst {
-        /** Secrets from the start, as always. */
-        OFF("Off"),
-        /** Straight to the blood door, opening the wither doors on the way (keys picked up where they lie), and open it. */
-        DOOR_CAMP("Door Camp"),
-        /** Auto Clear clears the Blood Rush Split rooms in path order and the doors are opened, as Autopilot's Blood First. */
-        FULL_BLOOD_RUSH("Full Blood Rush");
-
-        private final String label;
-
-        SecretBloodFirst(String label) {
-            this.label = label;
-        }
-
-        public String label() {
-            return label;
-        }
-    }
-
-    /** The mode kept while the switch is off; {@link #secretBloodFirstOn} is the real switch. */
-    private SecretBloodFirst secretBloodFirst = SecretBloodFirst.DOOR_CAMP;
-    private boolean secretBloodFirstOn;
-
-    /**
      * The order Auto Secret takes the rooms in (killer560, 2026-10-18: "For auto secret make two modes. One is largest to
      * smallest secret rooms and the other is as few etherwarps possible pathfinding the whole dungeon no room order
      * preference"), and (same day) "once only rooms with 3 or less secrets remain it will use the least total etherwarp
@@ -223,8 +196,6 @@ public final class AutoSecretConfig {
 
     private int autopilotKey = KeyUtil.NONE;
     private RunMode runMode = RunMode.SOLO;
-    /** First push the Blood Rush Split path until the blood door is open, then the rest. */
-    private boolean bloodFirst = false;
     /** Party Inner Loop (party-inner-loop-1129): share the pilot's state with mod teammates who have it on, and plan around theirs. */
     private boolean partyInnerLoop = false;
     /** Turn to look at the wither or blood door on arriving at it (as the Interactive Map's Face Door on Arrival; killer560, 2026-11-26). */
@@ -278,19 +249,10 @@ public final class AutoSecretConfig {
                     cfg.runMode = m;
                 }
             }
-            cfg.bloodFirst = ConfigJson.getBool(o, "bloodFirst", cfg.bloodFirst);
             cfg.partyInnerLoop = ConfigJson.getBool(o, "partyInnerLoop", cfg.partyInnerLoop);
             cfg.faceDoorOnArrival = ConfigJson.getBool(o, "faceDoorOnArrival", cfg.faceDoorOnArrival);
             cfg.greenRoomWarp = ConfigJson.getBool(o, "greenRoomWarp", cfg.greenRoomWarp);
             cfg.autoEnable = ConfigJson.getBool(o, "autoEnable", cfg.autoEnable);
-            String sbf = ConfigJson.getString(o, "secretBloodFirst", cfg.secretBloodFirst.name());
-            for (SecretBloodFirst m : SecretBloodFirst.values()) {
-                if (m != SecretBloodFirst.OFF && m.name().equals(sbf)) {
-                    cfg.secretBloodFirst = m;
-                }
-            }
-            // A file from the selector era says OFF (switch off) or a mode (switch on).
-            cfg.secretBloodFirstOn = ConfigJson.getBool(o, "secretBloodFirstOn", !"OFF".equals(sbf) && o.has("secretBloodFirst"));
             String so = ConfigJson.getString(o, "secretOrder", cfg.secretOrder.name());
             for (SecretOrder m : SecretOrder.values()) {
                 if (m.name().equals(so)) {
@@ -322,27 +284,30 @@ public final class AutoSecretConfig {
                 : cfg.runMode == RunMode.PARTY ? Mode.PARTY_SECRETS
                 : cfg.roomPlan == RoomPlan.SECRETS_THEN_CLEARS ? Mode.SECRET_THEN_CLEAR : Mode.SOLO_300;
         cfg.bloodRush = o != null && o.has("bloodRush") ? ConfigJson.getEnum(o, "bloodRush", BloodRush.class, cfg.bloodRush)
-                : migratedBloodRush(cfg);
+                : migratedBloodRush(o);
         instance = cfg;
     }
 
     /**
      * Blood Rush for a file from before it existed: the old Auto Blood Rush switch (doors only) or Auto Clear's Door Only
-     * gives Door, Auto Clear's Blood Rush Split mode gives Clear, else Auto Secret's own Blood First (Door Camp = Door,
-     * Full Blood Rush = Clear). The old files are read raw: no other config class is loaded from here.
+     * gives Door, Auto Clear's Blood Rush Split mode or the Autopilot's own Blood First (removed 2026-12-02, it was the same
+     * rush) gives Clear, else Auto Secret's old Blood First (Door Camp = Door, Full Blood Rush = Clear). The old files are
+     * read raw: no other config class is loaded from here. A file that has "bloodRush" never comes here.
      */
-    private static BloodRush migratedBloodRush(AutoSecretConfig cfg) {
+    private static BloodRush migratedBloodRush(JsonObject o) {
         JsonObject map = ConfigJson.read(ModPaths.config("killer560smod-livemap.json"));
         JsonObject clear = ConfigJson.read(ModPaths.config("killer560smod-autoclear.json"));
         if ((map != null && ConfigJson.getBool(map, "bloodRushEnabled", false))
                 || (clear != null && ConfigJson.getBool(clear, "doorOnly", false))) {
             return BloodRush.DOOR;
         }
-        if (clear != null && "BLOOD_RUSH_SPLIT".equals(ConfigJson.getString(clear, "mode", ""))) {
+        if (clear != null && "BLOOD_RUSH_SPLIT".equals(ConfigJson.getString(clear, "mode", ""))
+                || o != null && ConfigJson.getBool(o, "bloodFirst", false)) {
             return BloodRush.CLEAR;
         }
-        if (cfg.secretBloodFirstOn) {
-            return cfg.secretBloodFirst == SecretBloodFirst.FULL_BLOOD_RUSH ? BloodRush.CLEAR : BloodRush.DOOR;
+        String sbf = o == null ? "OFF" : ConfigJson.getString(o, "secretBloodFirst", "OFF");
+        if (o != null && ConfigJson.getBool(o, "secretBloodFirstOn", !"OFF".equals(sbf) && o.has("secretBloodFirst"))) {
+            return "FULL_BLOOD_RUSH".equals(sbf) ? BloodRush.CLEAR : BloodRush.DOOR;
         }
         return BloodRush.NONE;
     }
@@ -366,13 +331,10 @@ public final class AutoSecretConfig {
         o.addProperty("chatFeedback", chatFeedback);
         o.addProperty("autopilotKey", autopilotKey);
         o.addProperty("runMode", getRunMode().name());
-        o.addProperty("bloodFirst", bloodFirst);
         o.addProperty("partyInnerLoop", partyInnerLoop);
         o.addProperty("faceDoorOnArrival", faceDoorOnArrival);
         o.addProperty("greenRoomWarp", greenRoomWarp);
         o.addProperty("autoEnable", autoEnable);
-        o.addProperty("secretBloodFirst", secretBloodFirst.name());
-        o.addProperty("secretBloodFirstOn", secretBloodFirstOn);
         o.addProperty("secretOrder", secretOrder.name());
         o.addProperty("roomPlan", getRoomPlan().name());
         o.addProperty("skipUnneededSecrets", skipUnneededSecrets);
@@ -436,8 +398,8 @@ public final class AutoSecretConfig {
         }
     }
 
-    public boolean isBloodFirst() { return bloodFirst; }
-    public void setBloodFirst(boolean v) { bloodFirst = v; }
+    /** Blood Rush Door or Clear: nothing but the rush runs until the blood door is open (the backstop of the planner). */
+    public boolean isBloodRushOn() { return bloodRush != BloodRush.NONE; }
     public boolean isPartyInnerLoop() { return partyInnerLoop; }
     public void setPartyInnerLoop(boolean v) { partyInnerLoop = v; }
     public boolean isFaceDoorOnArrival() { return faceDoorOnArrival; }
@@ -446,24 +408,6 @@ public final class AutoSecretConfig {
     public void setGreenRoomWarp(boolean v) { greenRoomWarp = v; }
     public boolean isAutoEnable() { return autoEnable; }
     public void setAutoEnable(boolean v) { autoEnable = v; }
-
-    /** What the run uses: OFF while the switch is off. */
-    /** OFF since apmenu-1121: the rush to the Blood door is the one feature's Blood Rush part, done before the mode starts. */
-    public SecretBloodFirst getSecretBloodFirst() { return SecretBloodFirst.OFF; }
-    public void setSecretBloodFirst(SecretBloodFirst v) {
-        secretBloodFirstOn = v != null && v != SecretBloodFirst.OFF;
-        if (secretBloodFirstOn) {
-            secretBloodFirst = v;
-        }
-    }
-    public boolean isSecretBloodFirstOn() { return secretBloodFirstOn; }
-    public void setSecretBloodFirstOn(boolean v) { secretBloodFirstOn = v; }
-    public SecretBloodFirst getSecretBloodFirstMode() { return secretBloodFirst; }
-    public void setSecretBloodFirstMode(SecretBloodFirst v) {
-        if (v != null && v != SecretBloodFirst.OFF) {
-            secretBloodFirst = v;
-        }
-    }
 
     public SecretOrder getSecretOrder() { return secretOrder; }
     public void setSecretOrder(SecretOrder v) { secretOrder = v == null ? SecretOrder.LEAST_ETHERWARPS : v; }

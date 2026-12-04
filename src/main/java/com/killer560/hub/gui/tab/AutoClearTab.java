@@ -67,20 +67,18 @@ public class AutoClearTab extends BaseTab {
         y[0] += ROW;
 
         header(w, contentX, y, contentWidth, "Order");
-        // autopilot-menu-1126 (killer560 2026-11-26): this order; Clear First is gone (Blood First off is clear first).
-        toggle(w, contentX, y[0], half, "Blood First", cfg::isBloodFirst, cfg::setBloodFirst, save);
-        toggle(w, colB, y[0], right, "Clear Room Before Secreting", cfg::isClearBeforeSecret, cfg::setClearBeforeSecret, save);
+        // autopilot-menu-1126 (killer560 2026-11-26): this order; Clear First is gone, and Blood First (acmodes-1202) is Blood Rush itself.
+        toggle(w, contentX, y[0], half, "Clear Room Before Secreting", cfg::isClearBeforeSecret, cfg::setClearBeforeSecret, save);
+        toggle(w, colB, y[0], right, "Allow Insta Clearing", cfg::isInstaClear, cfg::setInstaClear, save);
         y[0] += ROW;
-        toggle(w, contentX, y[0], half, "Allow Insta Clearing", cfg::isInstaClear, cfg::setInstaClear, save);
-        toggle(w, colB, y[0], right, "Do Puzzles", cfg::isDoPuzzles, cfg::setDoPuzzles, save);
+        toggle(w, contentX, y[0], half, "Do Puzzles", cfg::isDoPuzzles, cfg::setDoPuzzles, save);
+        toggle(w, colB, y[0], right, "Ice Fill First", cfg::isIceFillFirst, cfg::setIceFillFirst, save);
         y[0] += ROW;
-        toggle(w, contentX, y[0], half, "Ice Fill First", cfg::isIceFillFirst, cfg::setIceFillFirst, save);
-        toggle(w, colB, y[0], right, "Quiz First", cfg::isQuizFirst, cfg::setQuizFirst, save);
+        toggle(w, contentX, y[0], half, "Quiz First", cfg::isQuizFirst, cfg::setQuizFirst, save);
+        toggle(w, colB, y[0], right, "Skip Unnecessary Secrets", cfg::isSkipUnneededSecrets, cfg::setSkipUnneededSecrets, save);
         y[0] += ROW;
-        toggle(w, contentX, y[0], half, "Skip Unnecessary Secrets", cfg::isSkipUnneededSecrets, cfg::setSkipUnneededSecrets, save);
-        toggle(w, colB, y[0], right, "Face Door on Arrival", cfg::isFaceDoorOnArrival, cfg::setFaceDoorOnArrival, save);
-        y[0] += ROW;
-        toggle(w, contentX, y[0], half, "Tic Tac Toe Gaps", cfg::isTicTacToeGaps, cfg::setTicTacToeGaps, save);
+        toggle(w, contentX, y[0], half, "Face Door on Arrival", cfg::isFaceDoorOnArrival, cfg::setFaceDoorOnArrival, save);
+        toggle(w, colB, y[0], right, "Tic Tac Toe Gaps", cfg::isTicTacToeGaps, cfg::setTicTacToeGaps, save);
         y[0] += ROW;
         toggle(w, contentX, y[0], contentWidth, "Intentionally Insta Clear Bad Rooms", cfg::isBadRoomsInsta, cfg::setBadRoomsInsta, save);
         y[0] += ROW;
