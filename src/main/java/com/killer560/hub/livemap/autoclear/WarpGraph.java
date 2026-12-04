@@ -1840,8 +1840,12 @@ public final class WarpGraph {
         firmDropped = 0;
         fragileLeft = false;
         List<EtherSearch.Hop> path = null;
+        firmMs.setLength(0);
+        long a00 = System.nanoTime();
         for (int attempt = 0; attempt <= MAX_FIRM_REPLANS; attempt++) {
+            long a0 = System.nanoTime();
             path = planAimed(grid, start, goal, deadlineNanos, maxWarps);
+            firmMs.append(attempt == 0 ? "" : "/").append((System.nanoTime() - a0) / 1_000_000L);
             if (path == null || path.isEmpty()) {
                 return path;
             }
@@ -1849,7 +1853,7 @@ public final class WarpGraph {
             if (bad.isEmpty()) {
                 return path;
             }
-            if (System.nanoTime() > deadlineNanos) {
+            if (System.nanoTime() > deadlineNanos || System.nanoTime() - a00 > FIRM_BUDGET_NANOS) {
                 break;
             }
             // Every fragile hop of this path at once, so a path with several costs one search more, not several.
@@ -1866,12 +1870,20 @@ public final class WarpGraph {
 
     /** How many times a plan is searched again after dropping a hop that lands only at its exact aim. */
     private static final int MAX_FIRM_REPLANS = 6;
+    /**
+     * The firm-up loop's own time: past it the plan goes with its fragile hop and the executor plans again from where the
+     * server leaves him. A near goal's six searches took 317-385 ms standing (rlfe-searchtime-door-warm, ac-near-replan-1128)
+     * and still ended fragile.
+     */
+    private static final long FIRM_BUDGET_NANOS = 40_000_000L;
     /** Hops of the last plan whose aim was moved to one that holds (EtherSearch.AIM_MARGIN). */
     public int firmFixed;
     /** Hops dropped from the graph by the last plan because no aim at their block holds. */
     public int firmDropped;
     /** The last plan still has a hop that lands only at its exact aim (out of attempts or time). */
     public boolean fragileLeft;
+    /** Milliseconds of each search of the last plan's firm-up loop, for the log. */
+    public final StringBuilder firmMs = new StringBuilder();
 
     /** Edges (from << 32 | to) no aim holds for: never taken again by this graph. */
     private final java.util.HashSet<Long> bannedEdges = new java.util.HashSet<>();

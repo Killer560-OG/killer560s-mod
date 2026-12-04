@@ -200,7 +200,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
             return e.flags();
         }
         byte[] out = section == null || section.hasOnlyAir() ? AIR_SECTION
-                : fill(level, section, sx << 4, sy << 4, sz << 4);
+                : fillSettled(level, section, sx << 4, sy << 4, sz << 4);
         if (out != AIR_SECTION) {
             filled++;
         }
@@ -307,6 +307,24 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         // The precomputed trips through that box are dropped, every other one is planned again soon (TripCache).
         TripCache.blocksChanged((sx << 4) + x0, (sy << 4) + y0, (sz << 4) + z0, (sx << 4) + x1, (sy << 4) + y1,
                 (sz << 4) + z1);
+    }
+
+    /**
+     * {@link #fill} on the planner thread while the client thread applies a chunk or block packet to the same section:
+     * the palette container throws ReportedException ("Getting block state") for a read that overlaps a write. The write is
+     * over in microseconds, so read again (the packet hook marks the section dirty and the planner compares it afterwards).
+     */
+    private static byte[] fillSettled(Level level, LevelChunkSection section, int bx, int by, int bz) {
+        for (int tries = 1; ; tries++) {
+            try {
+                return fill(level, section, bx, by, bz);
+            } catch (net.minecraft.ReportedException e) {
+                if (tries >= 5) {
+                    throw e;
+                }
+                Thread.onSpinWait();
+            }
+        }
     }
 
     private static byte[] fill(Level level, LevelChunkSection section, int bx, int by, int bz) {

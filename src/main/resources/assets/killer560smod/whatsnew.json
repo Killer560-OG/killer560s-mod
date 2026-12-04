@@ -23,7 +23,8 @@
      "Dungeon keys picked up by a ranked player (\"[MVP+] Name has obtained Wither Key!\") are now counted from chat the moment the line comes, so Auto Clear, Blood Rush and the Dungeons Autopilot no longer wait up to a second for the sidebar after each key; Auto Clear also prices its etherwarp trips at what they really take (they were priced 8-11% short), so its hop, walk and room plan choices are right more often.",
      "Auto Clear no longer stands for good when a trip to the next room starts inside a trap room (no ability works there): it now walks out through the door toward that room.",
      "AP3 route planning now stops a slow slide the way the game does: sideways and forward speed are cut to zero together only when the whole slide is under 0.003, not each on its own.",
-     "Dungeons Autopilot has a new off-by-default setting, Intentionally Insta Clear Bad Rooms: with Allow Insta Clearing on it insta clears the slow big mob rooms that can still be insta cleared first, then carries on with its Mode; Auto Clear also keeps a clearly bigger room behind the swap room for an insta clear first and no longer records an insta cleared room as its clear time."
+     "Dungeons Autopilot has a new off-by-default setting, Intentionally Insta Clear Bad Rooms: with Allow Insta Clearing on it insta clears the slow big mob rooms that can still be insta cleared first, then carries on with its Mode; Auto Clear also keeps a clearly bigger room behind the swap room for an insta clear first and no longer records an insta cleared room as its clear time.",
+     "Auto Clear no longer stands still for up to 385 ms planning a trip whose exact block cannot be reached, and the path planner no longer fails a search when a chunk packet changes the section it is reading."
     ]
    }
   ]

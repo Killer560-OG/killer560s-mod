@@ -676,7 +676,7 @@ public final class EtherwarpPathfinder {
         }
         String landing = graph.firmFixed > 0 || graph.firmDropped > 0 || graph.fragileLeft
                 ? "; " + graph.firmFixed + " aim(s) moved to one that holds, " + graph.firmDropped
-                + " fragile hop(s) dropped" + (graph.fragileLeft ? ", ONE STILL FRAGILE" : "") : "";
+                + " fragile hop(s) dropped (searches " + graph.firmMs + " ms)" + (graph.fragileLeft ? ", ONE STILL FRAGILE" : "") : "";
         if (tile6 >= 0 && !graphs.usedExact && graph.lastDepth >= 0) {
             landing += "; landing " + graph.lastDepth + " block(s) from the tile center";
             if (Boolean.getBoolean(CHECK_FEWEST)) {
