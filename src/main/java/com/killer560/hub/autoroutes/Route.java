@@ -155,7 +155,7 @@ public final class Route {
         int added = 0;
         for (int i = Math.max(0, from); i < order.size(); i++) {
             RouteNode n = order.get(i);
-            if (i != at && (i < at || !moves) && n.sameTile(trigger) && !stack.contains(n) && !done.test(n)) {
+            if (i != at && (i < at || !moves || lateOnTile(order, i, trigger)) && n.sameTile(trigger) && !stack.contains(n) && !done.test(n)) {
                 stack.add(n);
                 added++;
             }
@@ -164,6 +164,17 @@ public final class Route {
             sortStack(stack);
         }
         return stack;
+    }
+
+    /** A node appended late (arstackbat-1203, killer560 2026-12-03: "I can add a node on late and it still works"): nothing but nodes on
+     *  its own tile follows it in the run and it fires standing still, so no return to the tile is coming to fire it. */
+    private boolean lateOnTile(List<RouteNode> order, int i, RouteNode trigger) {
+        for (int j = i; j < order.size(); j++) {
+            if (!order.get(j).sameTile(trigger)) {
+                return false;
+            }
+        }
+        return !movesOff(order.get(i));
     }
 
     /** Takes him off the tile it fires on: an etherwarp, a path warp, a jump, a walk, a use that lands, a command. */
