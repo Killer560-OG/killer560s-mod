@@ -18,7 +18,8 @@
      "Multi Warp: Auto Routes now keeps chaining into a path pair's first hop and past a pair's last hop (before, an etherwarp or path pair waited a round trip before the next path node, also when its secret was already met this run), and the most warps in one tick is now 10 under No Blink and 20 under Blink (a higher saved Warps Per Tick is kept and acts as the cap; the slider follows the mode).",
      "Dungeons Autopilot: new Leave Puzzle Waits switch (off by default): while Water Board waits for its next lever (or the Tic Tac Toe computer takes its turn, when a room fits), it clears mobs in a nearby room and is back before the puzzle's next step is due, so the puzzle is never slowed.",
      "Dungeons Autopilot: a room is now valued by the secrets your route can really take, so a room whose route skips a chest (Bridges) counts 5 of 6 and picks the right rooms",
-     "Auto Blaze: when a step of a fraction of a block gives a clean shot it now walks there instead of ether warping, also right after a warp lands, and a shot that only just grazes the edge of the block he stands on is no longer taken (it missed) (cheat build)."
+     "Auto Blaze: when a step of a fraction of a block gives a clean shot it now walks there instead of ether warping, also right after a warp lands, and a shot that only just grazes the edge of the block he stands on is no longer taken (it missed) (cheat build).",
+     "Clear Wither Doors now shows all three layers of every wither door and the green room door as glass, keeps the glass when you left or right click a door block, and Auto Clear and Dungeons Autopilot now turn your camera to the wither or blood door when they click it."
     ]
    }
   ]
@@ -163,6 +164,7 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
+     "New Clear Wither Doors (cheat build, off by default, in Dungeons): shows every wither door and the green room door as glass so you can see through them. Where you can walk does not change, and the real blocks come back when the door opens, you turn it off or you leave the dungeon.",
      "Joining a world: the floor-graph warm-up, the Auction House scan and the AH flip index now wait until the world has loaded, so they no longer slow down chunk loading on a join.",
      "New Quick Drop in the Auto Sell tab (cheat build, off by default): with your own inventory open and no click, key or scroll for a delay you set from 0 to 5 seconds, it throws every stack on its own drop list out, one per tick.",
      "Blood Mobs highlight: a blood mob that walks out of the Blood Room or out of range, such as a Livid, stays highlighted, and a mob of another room is no longer taken as a blood mob.",

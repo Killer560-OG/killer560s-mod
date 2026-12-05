@@ -32,6 +32,11 @@ public abstract class ManualBreakMixin {
         com.killer560.hub.doorhelpers.ClearWitherDoors.beforeDig(pos);
     }
 
+    @Inject(method = {"startDestroyBlock", "continueDestroyBlock"}, at = @At("RETURN"))
+    private void killer560smod$glassAgain(BlockPos pos, Direction face, CallbackInfoReturnable<Boolean> cir) {
+        com.killer560.hub.doorhelpers.ClearWitherDoors.afterDig(pos);
+    }
+
     @Inject(method = "startDestroyBlock", at = @At("TAIL"))
     private void killer560smod$countManualStart(BlockPos pos, Direction face, CallbackInfoReturnable<Boolean> cir) {
         ManualBreakMonitor.onStartDestroyBlock(pos, Boolean.TRUE.equals(cir.getReturnValue()));

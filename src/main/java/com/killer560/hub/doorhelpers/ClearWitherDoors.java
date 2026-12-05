@@ -39,7 +39,6 @@ public final class ClearWitherDoors {
     private static int wait;
     /** The block the player is digging and the tick of its last dig call: a dig is computed from the REAL block, never the glass. */
     private static BlockPos digPos;
-    private static long digTick;
 
     private ClearWitherDoors() {
     }
@@ -92,9 +91,6 @@ public final class ClearWitherDoors {
             for (int w = -1; w <= 1; w++) {
                 for (int dy = 0; dy < 4; dy++) {
                     p.set(base.getX() + (alongZ ? t : w), base.getY() + dy, base.getZ() + (alongZ ? w : t));
-                    if (p.equals(digPos) && passLevel.getGameTime() - digTick < 10) {
-                        continue;
-                    }
                     BlockState cur = passLevel.getBlockState(p);
                     if (SAVED.containsKey(p)) {
                         if (cur.is(Blocks.GLASS)) {
@@ -114,7 +110,7 @@ public final class ClearWitherDoors {
     /**
      * Called before vanilla starts or continues a dig (MultiPlayerGameMode): puts the real block back under the player's
      * dig, so its speed, its STOP_DESTROY timing and its outcome are those of coal or bricks, never of glass (0.3 hardness
-     * would send the stop early and drop the door to air on his screen). The pass leaves that block alone while digs go on.
+     * would send the stop early and drop the door to air on his screen).
      */
     public static void beforeDig(BlockPos pos) {
         var level = Minecraft.getInstance().level;
@@ -126,7 +122,19 @@ public final class ClearWitherDoors {
             level.setBlock(pos, real, FLAGS);
         }
         digPos = pos.immutable();
-        digTick = level.getGameTime();
+    }
+
+    /** Called after the dig call: the glass goes back over a door block the dig left standing, so a click never shows the real block. */
+    public static void afterDig(BlockPos pos) {
+        var level = Minecraft.getInstance().level;
+        if (level == null || level != savedLevel || !pos.equals(digPos)) {
+            return;
+        }
+        BlockState cur = level.getBlockState(pos);
+        if (!cur.isAir() && !cur.is(Blocks.GLASS) && (cur.is(Blocks.COAL_BLOCK) || cur.is(Blocks.INFESTED_CHISELED_STONE_BRICKS))) {
+            SAVED.put(pos.immutable(), cur);
+            level.setBlock(pos, Blocks.GLASS.defaultBlockState(), FLAGS);
+        }
     }
 
     /** Puts every real block back where the glass still stands, and forgets them all. */
