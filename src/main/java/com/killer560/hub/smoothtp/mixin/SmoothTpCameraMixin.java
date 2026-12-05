@@ -15,13 +15,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Smooth Teleport's only write: where the camera is drawn from, once a frame.
  *
- * <p>{@code private void alignWithEntity(float)} on {@code net.minecraft.client.Camera} is identical on 26.1.2 and 26.2
- * (javap of both mapped jars, 2026-10-07): {@code Camera.update(DeltaTracker)} calls it, then builds the FOV, the view
- * matrix and the cull frustum from the {@code position} field. So a position set at its TAIL is the one the whole
- * frame renders from (chunks, entities, culling, every mod renderer that reads the camera) - and nothing else: the
- * crosshair pick casts from the player's eye ({@code LocalPlayer.raycastHitResult} -> {@code Entity.getEyePosition}),
- * and rotation is left exactly as vanilla (and ViewFreeze) set it. {@code setPosition(Vec3)} and {@code position()}
- * are on both versions with these signatures. A throw here is logged and the vanilla position kept.
+ * <p>{@code Camera.update} calls {@code alignWithEntity}, then builds the FOV, view matrix and cull frustum from the
+ * {@code position} field, so a position set at its TAIL is the one the whole frame renders from. The crosshair pick
+ * casts from the player's eye and rotation is left as vanilla (and ViewFreeze) set it. A throw is logged and the
+ * vanilla position kept.
  */
 @Mixin(Camera.class)
 public abstract class SmoothTpCameraMixin {

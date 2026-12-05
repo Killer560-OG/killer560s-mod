@@ -32,30 +32,27 @@ import java.util.UUID;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Secret Triggerbot -: when the crosshair
- * ({@code mc.hitResult}, so already within vanilla reach) is on a secret, wait the delay, optionally swap to a
- * hotbar slot, click that exact hit once ({@code gameMode.useItemOn} + swing), optionally swap back.
+ * Secret Triggerbot: when the crosshair ({@code mc.hitResult}, so within vanilla reach) is on a secret, wait the
+ * delay, optionally swap to a hotbar slot, click that exact hit once, optionally swap back.
  * <ul>
- * <li>Secret = the reference {@code Dungeon.isSecret}: chest / trapped chest / lever / Wither Essence or Redstone Key skull.
- * <li>Never while a screen is open or in boss; Water Board skipped entirely. Also skipped, from
- * {@link SecretAuraFeature}'s room rules: Three Weirdos (a wrong chest fails the puzzle) and levers in Tic Tac Toe.
- * <li>Each position is clicked at most once per world; secrets
- * {@link SecretAuraFeature} already marked done are never clicked, and a confirmed loot (chest opened / chest GUI
- * opened / lever flipped, by anyone) is shared back to it so Secret Aura won't re-click it either.
- * <li>If the crosshair left the block when the delay ends, the click is dropped without swapping (the reference swaps anyway
- * and only skips the click).
+ * <li>Secret = chest / trapped chest / lever / Wither Essence or Redstone Key skull.
+ * <li>Never while a screen is open or in boss; Water Board skipped entirely, Three Weirdos and Tic Tac Toe levers too
+ * ({@link SecretAuraFeature}'s room rules).
+ * <li>Each position is clicked at most once per world; secrets {@link SecretAuraFeature} marked done are never
+ * clicked, and a confirmed loot (by anyone) is shared back to it.
+ * <li>If the crosshair left the block when the delay ends, the click is dropped without swapping.
  * </ul>
  */
 public final class SecretTriggerbotFeature {
 
-    /** Same skin id as {@code dungeonalerts.SecretSound} / the reference {@code Dungeon.REDSTONE_KEY}. */
+    /** Same skin id as {@code dungeonalerts.SecretSound}. */
     private static final UUID REDSTONE_KEY_ID = UUID.fromString("fed95410-aba1-39df-9b95-1d4f361eb66e");
     private static final Set<String> SKIP_ROOMS = Set.of("Water Board", "Three Weirdos");
     private static final Set<String> NO_LEVER_ROOMS = Set.of("Tic Tac Toe");
     private static final long CHEST_GUI_CONFIRM_MS = 2000;
 
     private static final Set<Long> clicked = new HashSet<>();
-    /** Lever POWERED state when first under the crosshair - a change means it was flipped (by us or a teammate). */
+    /** Lever POWERED state when first under the crosshair; a change means it was flipped. */
     private static final Map<Long, Boolean> leverSeenState = new HashMap<>();
 
     private static BlockPos pendingPos = null;
@@ -75,7 +72,7 @@ public final class SecretTriggerbotFeature {
     }
 
     private static void tick(Minecraft client) {
-        // A new run as well as a new world: positions repeat when the same room is rebuilt (see SecretAuraFeature).
+        // A new run resets too: positions repeat when the same room is rebuilt.
         int generation = LiveMapFeature.resetGeneration();
         if (client.level != lastLevel) {
             lastLevel = client.level;
@@ -89,7 +86,7 @@ public final class SecretTriggerbotFeature {
         if (client.level == null || player == null || client.gameMode == null) return;
         SecretTriggerbotConfig cfg = SecretTriggerbotConfig.getInstance();
         if (!cfg.isEnabled()) {
-            // Switched off mid-swap: forget the slot to swap back to, or a later enable swaps to a stale one.
+            // Switched off mid-swap: forget the swap-back slot.
             pendingPos = null;
             originalSlot = -1;
             swapBackPending = false;
@@ -114,7 +111,7 @@ public final class SecretTriggerbotFeature {
             gate = "skipped room " + roomName;
         }
         if (gate != null) {
-            // Water Board drops the pending trigger; screen/boss just pause it. Dropping is the safe superset.
+            // Dropping covers both the skipped rooms and the screen/boss pause.
             dropPending(cfg);
             return;
         }
@@ -153,25 +150,12 @@ public final class SecretTriggerbotFeature {
                     originalSlot = selected;
                 }
                 swapTo(player, slot);
-                return; // click next tick await-swap step
+                return; // click next tick
             }
         }
 
-        // Shared one-interaction-per-tick gate, above every state change below: a refused tick must leave
-        // pendingPos/lastClickMs/clicked untouched so the same target is simply clicked a tick or two later.
-        // STANDS DOWN WHILE THE INTERACTIVE MAP IS TRAVELING. killer560 (2026-09-27): "For the aura make those
-        // turn off while using the interactive map... if the etherwarp is pathinding to a start node it cannot
-        // hit a random node halfway through my secret route and start doing the secret route midway through it
-        // should only start from the start node."
-        //
-        // Auto Routes already refuses to START anywhere but a start node after a map teleport (its
-        // mapArrivalGuard), but this aura is not Auto Routes - it grabs whatever secret comes into range, so
-        // etherwarping ACROSS a room would have it collecting on the way past and leaving the route half done
-        // from the middle. isBusy() covers the whole trip: searching, queued, executing, and the completion sync.
-        // Placed here rather than at the top of the tick so the bookkeeping above still runs and nothing is
-        // mis-remembered as attempted while it is held back.
-        // (standsDown() is checked above the swap, too: a swap made while the executor owns the hotbar would fight its
-        // own swaps every tick.)
+        // The ActionGate sits above every state change below: a refused tick leaves pendingPos/lastClickMs/clicked
+        // untouched, so the target is clicked a tick later.
         if (standsDown() || !com.killer560.hub.util.ActionGate.tryAct(com.killer560.hub.util.ActionGate.Actor.SECRET_TRIGGER)) {
             return;
         }
@@ -190,10 +174,9 @@ public final class SecretTriggerbotFeature {
         }
     }
 
+    /** Stands down while the map trip or Auto Clear runs (a swap would fight the executor's hotbar), and while Auto Clear's held use aims the crosshair. */
     private static boolean standsDown() {
         return com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()
-                // Nor while Auto Clear kills (killer560, 2026-10-20): its held use sets the crosshair's block to the body's
-                // look, and a secret taken then is one the route through the room later waits for.
                 || com.killer560.hub.autoclear.AutoClearFeature.holdsSecretClicks();
     }
 
@@ -209,14 +192,14 @@ public final class SecretTriggerbotFeature {
         }
     }
 
-    /** The reference {@code Dungeon.isSecret} plus the room lever rule. */
+    /** A chest, lever or essence/key skull, minus the room lever rules. */
     private static boolean isSecret(Minecraft client, BlockPos pos, BlockState state, String roomName) {
         Block block = state.getBlock();
         if (isChest(block)) return true;
         if (block == Blocks.LEVER) {
-            // The S2 Lights levers are the Lights Device's (its own Triggerbot), even if the boss latch was missed.
+            // The S2 Lights levers belong to the Lights Device's own Triggerbot.
             if (DungeonState.isF7OrM7() && com.killer560.hub.lightsdevice.LightsDeviceFeature.isLightsLever(pos)) return false;
-            // Dummy levers (Red Blue's cage nook) are no secret: the one list, secrets/DummyLevers.
+            // Dummy levers are no secret.
             if (com.killer560.hub.secrets.DummyLevers.isDummy(pos)) return false;
             return roomName == null || !NO_LEVER_ROOMS.contains(roomName);
         }
@@ -237,7 +220,7 @@ public final class SecretTriggerbotFeature {
 
     private static boolean isDone(BlockPos pos) { return clicked.contains(pos.asLong()) || SecretAuraFeature.isDone(pos); }
 
-    /** Runs before the screen gate: a chest GUI opening means the looked-at / just-clicked chest was looted. */
+    /** Runs before the screen gate: an opened chest GUI means the looked-at or just-clicked chest was looted. */
     private static void updateDone(Minecraft client, long now) {
         BlockHitResult hit = crosshairBlock(client);
         if (McCompat.screen(client) instanceof ContainerScreen) {
@@ -282,7 +265,6 @@ public final class SecretTriggerbotFeature {
     }
 
     private static void swapTo(LocalPlayer player, int slot) {
-        // START_CLIENT_TICK: sent now; the click waits for the next tick (tick's "click next tick" return).
         com.killer560.hub.util.HotbarSelect.select(Minecraft.getInstance(), player, slot);
     }
 

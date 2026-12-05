@@ -6,25 +6,15 @@ package com.killer560.hub.spotify;
  * @param kind       a song, an advert, or nothing
  * @param artist     the performer, or "" when the source cannot separate it from the title
  * @param title      the track title - blank unless {@code kind} is {@link Kind#TRACK}
- * @param positionMs how far into the track playback is, or null when the source cannot say. The desktop
- *                   window title carries no clock, so it is always null here; the real position comes from
- *                   {@link SpotifyMediaSession} instead, which {@link LyricsEngine} reads beside this.
+ * @param positionMs always null here (the window title has no clock); the position comes from {@link SpotifyMediaSession}
  */
 public record NowPlaying(Kind kind, String artist, String title, Long positionMs) {
 
     public enum Kind {
-        /** A real song, with an artist and a title. */
         TRACK,
-        /**
-         * An advert.
-         *
-         * <p>killer560 (2026-09-30): "if it is playing an ad then it says I'm listening to an ad now for the
-         * song title portion." Spotify Free puts "Advertisement" in the window title, which used to read as
-         * "nothing playing" - so the lyric line just froze on the last line of the previous song for thirty
-         * seconds and then a new song appeared out of nowhere.
-         */
+        /** Spotify Free puts "Advertisement" in the window title. */
         AD,
-        /** Paused, closed, or between tracks. The lyric clock stops rather than running on. */
+        /** Paused, closed, or between tracks: the lyric clock stops. */
         PAUSED,
     }
 

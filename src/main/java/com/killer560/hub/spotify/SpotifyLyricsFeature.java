@@ -29,28 +29,13 @@ public final class SpotifyLyricsFeature {
 
     public static final Logger LOGGER = ModLog.get("killer560smod-spotify");
 
-    // Persistent settings
-    // Off by default, and "Song Title Only" by default (killer560, 2026-09-30). This is one of the few
-    // settings that does NOT follow the usual "defaults ON" rule; he asked for it off. The same two defaults
-    // are repeated in loadConfig() as the fallback for a missing key, so keep all three in agreement.
-    // "enabled" is the Send Lyrics To Chat switch (row renamed from "Mod Enabled", killer560 2026-10-20: "an option
-    // for sending lyrics"). It only ever controlled chat posting; the HUD has its own switch. Same field and JSON
-    // key as before, so nobody's saved value changes.
+    // "enabled" is the Send Lyrics To Chat switch (chat posting only; the HUD has its own). Defaults are repeated in
+    // loadConfig() as the missing-key fallback: keep them in agreement.
     public static volatile boolean enabled = false;
     public static volatile ChatDestination chatDestination = ChatDestination.PARTY;
     public static volatile boolean fullLyrics = false;
     public static volatile ProfanityLevel profanityLevel = ProfanityLevel.ALL;
-    // No source setting and no Last.fm credentials.
-    //
-    // killer560 (2026-09-30): "make it so there is no longer an option to select how it reads it should only
-    // ever be able to read spotify." So the Spotify desktop app is the only source, Last.fm is gone, and with
-    // it the API key, the username and the whole setup page. Nothing here needs configuring to work.
-    // The lyric timing offset is gone too. It existed to compensate for Last.fm taking several seconds to
-    // report a track change; the window title changes the instant the track does, so there is nothing to
-    // compensate for. Pausing is handled by the clock in LyricsEngine rather than by a slider.
 
-    // Same filename the old standalone mod's companion server used to read, so an existing
-    // Last.fm login carries over without re-entering it.
     private static final Path CONFIG_FILE =
             ModPaths.config("spotify-lyrics-lastfm.json");
 
@@ -59,7 +44,7 @@ public final class SpotifyLyricsFeature {
     /** Spotify's position, length, pause state and cover from Windows' media controls (a background helper). */
     private static final SpotifyMediaSession MEDIA = new SpotifyMediaSession();
 
-    /** How often the Spotify window is read. See the scheduling call for why it is this small. */
+    /** How often the Spotify window is read; a track seen late delays every line of that song by the same amount. */
     private static final long POLL_MS = 250;
     private static volatile String lastSentLyric = "";
 
@@ -75,19 +60,9 @@ public final class SpotifyLyricsFeature {
     public static void init() {
         loadConfig();
         SpotifyHudConfig.load();
-        // 250 ms, not 2 s.
-        //
-        // killer560 (2026-09-30): "the spotify mod lyrics are still delayed a little bit ingame." A two-second
-        // poll put the delay in twice over. The lyric clock starts when the title CHANGE IS SEEN, so a track
-        // spotted up to two seconds late makes every line in that song late by the same amount for its whole
-        // length; and the current line was only recomputed on the same two-second beat, so each line could be
-        // up to two seconds late again on top. At 250 ms both errors are a quarter-second at worst.
-        //
-        // Affordable because the window handle is cached in SpotifyDesktopSource and the process-id lookup for
-        // five seconds, so a poll that finds nothing new is two syscalls.
+        // Cheap at 250 ms: the window handle and pid lookup are cached, so an unchanged poll is two syscalls.
         SCHEDULER.scheduleAtFixedRate(SpotifyLyricsFeature::safeTick, 250, POLL_MS, TimeUnit.MILLISECONDS);
-        // A changed media reading (pause, resume, seek, Spotify's own time) is taken at once, not on the next 250 ms beat
-        // (lyrictime-1106: those waits were most of the 0.35-0.8 s the lyric clock was off after each pause or resume).
+        // A changed media reading is taken at once, not on the next beat.
         MEDIA.onChange(SpotifyLyricsFeature::pollSoon);
     }
 
@@ -117,9 +92,7 @@ public final class SpotifyLyricsFeature {
         try {
             if (Files.exists(CONFIG_FILE)) {
                 JsonObject obj = JsonParser.parseString(Files.readString(CONFIG_FILE)).getAsJsonObject();
-                // Per-key reads (2026-09-15 persistence audit): every key used to share one try/catch, so a
-                // single malformed value skipped every later key - and the next saveConfig() then wrote
-                // blank Last.fm credentials back to disk. Now only the bad key falls back to its default.
+                // Per-key reads: only a bad key falls back to its default.
                 enabled = ConfigJson.getBool(obj, "enabled", false);
                 chatDestination = ConfigJson.getEnum(obj, "chatDestination", ChatDestination.class, ChatDestination.PARTY);
                 fullLyrics = ConfigJson.getBool(obj, "fullLyrics", false);
@@ -151,26 +124,18 @@ public final class SpotifyLyricsFeature {
 
 
     private static void tick() {
-        // Feature off: do nothing at all. Previously poll() ran before this guard, so once Last.fm
-        // credentials were entered the key + username were sent to ws.audioscrobbler.com every 2 s for
-        // the whole session even with the feature disabled (2026-09-16 audit).
-        // The Spotify HUD and Song Tag's Share My Song read the same poll, so it runs while any of the three is on; only
-        // chat sending needs Send Lyrics To Chat. lrclib is asked for lyrics only while chat sending or the HUD is on,
-        // because the tag shows the song name alone, and the media reader runs only for those two as well (the tag
-        // reads the window title's track and pause state, which needs no helper process).
+        // The HUD and Song Tag share this poll, so it runs while any of them is on; only chat sending needs
+        // Send Lyrics To Chat. Lyrics are fetched only for the consumers that show them.
         boolean hud = SpotifyHudConfig.getInstance().isHudEnabled();
         SongShareConfig tag = SongShareConfig.getInstance();
         boolean sharing = tag.isShareSong();
-        // My Lyrics In F5 (2026-10-26) shows the lyric being sung over your own head, so it needs the lyrics too, and so
-        // do Song In F5 (its pause timeout reads the lyric state) and sharing your lyric line (2026-11-01).
+        // The F5 lines and a shared lyric line need the lyrics too (Song In F5's pause timeout reads the lyric state).
         boolean lyricsWanted = enabled || hud || tag.isLyricsOverHead() || tag.isSongInF5()
                 || (sharing && tag.getShareWhat().lyrics());
-        // Players other than the Spotify app (2026-11-01) are only seen through Windows' media controls, so the helper
-        // runs whenever anything is read and they are allowed.
+        // Other players are only seen through Windows' media controls, so the helper runs whenever they are allowed.
         boolean otherPlayers = SpotifyHudConfig.getInstance().getMusicSource() != SpotifyHudConfig.MusicSource.SPOTIFY;
         MEDIA.setSourceMode(SpotifyHudConfig.getInstance().getMusicSource().ordinal());
-        // Spotify Controls (2026-10-26) talk to Spotify through the same helper: it stays up while a control key is bound,
-        // and for two minutes after a control or the tab was used.
+        // Spotify Controls use the same helper: it stays up while a key is bound and for two minutes after use.
         boolean controls = SpotifyControls.sessionWanted(System.currentTimeMillis());
         if (!lyricsWanted && !sharing) {
             if (controls) {
@@ -190,21 +155,10 @@ public final class SpotifyLyricsFeature {
         ENGINE.poll(DESKTOP, lyricsWanted || otherPlayers ? MEDIA : null, fullLyrics);
         if (!enabled) return;
 
-        // The sim counts as a place lyrics may play.
-        //
-        // killer560 (2026-09-30): "nor the spotify lyrics anymore." They were never broken - the log shows the
-        // tracks being found and 91, 40 and 62 synced lines fetched for them - they were gated twice over and
-        // said nothing about it. He was testing in the dungeon sim, which is a single-player world, so the
-        // Skyblock check below refused it AND the party check further down refused it, because his destination
-        // is Party and there is no party in a solo world.
-        //
-        // The sim is the mod's own practice dungeon and there is no public chat in it to leak into, so both
-        // gates are lifted there and the lyric is printed locally.
+        // The sim has no public chat to leak into, so the Skyblock and party gates are lifted there and the lyric prints locally.
         boolean inSim = com.killer560.hub.roomsim.SimState.isActive();
 
-        // Skyblock Only: this runs on a timer, so it checks your location directly rather than
-        // SkyblockGate.allows() (which lets the mod's own screens through) - opening the mod menu in another
-        // game mode must never start sending lyrics there.
+        // Checks the location directly, not SkyblockGate.allows() (which lets the mod's own screens through).
         if (!inSim && com.killer560.hub.util.SkyblockGate.isEnabled()
                 && !com.killer560.hub.util.SkyblockGate.isOnSkyblock()) {
             return;
@@ -259,11 +213,7 @@ public final class SpotifyLyricsFeature {
         return t > 0 ? t : System.currentTimeMillis();
     }
 
-    /**
-     * How long a pause may last before the HUD and the F5 lines go away whatever the settings say (killer560, 2026-11-01:
-     * "make the hud go away if a song is paused for more than 1m no matter their settings ... It should also time out the
-     * lyrics above my head after that same minute").
-     */
+    /** How long a pause may last before the HUD and the F5 lines go away whatever the settings say. */
     public static final long PAUSE_HIDE_MS = 60_000;
     // Render thread only (the HUD and the F5 lines both ask from there): when the pause they see began, 0 while playing.
     private static long pausedSinceMs;
@@ -278,9 +228,8 @@ public final class SpotifyLyricsFeature {
             return false;
         }
         long now = nowMs();
-        // A new pause has a new key: the title and the position it stopped at. Keyed, not just "was it paused last
-        // frame", because nothing may draw while it plays (HUD off, F5 off), and a stale start would hide the next pause
-        // at once.
+        // Keyed by title and stop position, not "paused last frame": nothing may draw while it plays, and a stale
+        // start would hide the next pause at once.
         String key = snap.title() + "|" + snap.playedMs();
         if (pausedSinceMs == 0 || now < pausedSinceMs || !key.equals(pausedTitle)) {
             pausedSinceMs = now;
@@ -355,8 +304,7 @@ public final class SpotifyLyricsFeature {
         String message = chatSafe(raw, localOnly ? "" : chatDestination.prefix);
         if (message.isEmpty()) return;
         if (localOnly) {
-            // In the sim there is nobody to send to - /pc in a single-player world is just an unknown command
-            // - so the line is printed where he can read it instead.
+            // In the sim /pc is an unknown command, so the line is printed locally.
             client.execute(() -> com.killer560.hub.util.ModChat.send("Lyrics",
                     com.killer560.hub.util.ModChat.text(message)));
             return;
@@ -396,8 +344,7 @@ public final class SpotifyLyricsFeature {
                 "retard", "retarded", "retards",
                 "spastic"
         ));
-        // Minimal is slurs only (killer560, 2026-11-01: "minimal is only racial slur level of stuff"). The swears that
-        // used to sit here as well moved to All, so All stars exactly what it did before.
+        // Minimal is slurs only; the swears are in All.
         MINIMAL_BANNED_WORDS = Collections.unmodifiableSet(w);
     }
 

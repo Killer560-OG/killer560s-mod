@@ -7,9 +7,7 @@ import com.killer560.hub.util.ModPaths;
 import java.nio.file.Path;
 
 /**
- * Song Tag settings (killer560, 2026-10-24). Both OFF by default: sharing because it sends what you listen to to other
- * people (the same reason Send Lyrics To Chat is off), showing because Mod User Tag's "See Other Mod Users", the feature
- * this one rides on, is off by default too.
+ * Song Tag settings.
  */
 public final class SongShareConfig {
 
@@ -18,23 +16,13 @@ public final class SongShareConfig {
     private static volatile SongShareConfig instance;
 
     private volatile boolean shareSong = false;
-    private volatile boolean showOthers = true; // on by default like other players' names and skins (killer560, 2026-11-06)
-    /**
-     * My Lyrics In F5 (2026-10-26): the lyric line being sung, over your own head in third person. Local only, never
-     * sent. OFF by default since 2026-11-04 (killer560: spotify lyrics off).
-     */
+    private volatile boolean showOthers = true;
+    /** My Lyrics In F5: the lyric line being sung over your own head in third person. Local only. */
     private volatile boolean lyricsOverHead = false;
-    /**
-     * Highlight Word In F5 (killer560, 2026-10-26: "have an option to highlight the word just like the hud as well"): the
-     * F5 lyric line lights the word being sung exactly as the HUD does. On by default, as the HUD's Word Highlight is.
-     */
+    /** Highlight Word In F5: the F5 lyric line lights the word being sung as the HUD does. */
     private volatile boolean highlightWordInF5 = true;
 
-    /**
-     * What Share My Song sends (killer560, 2026-11-01: "have the option to show what word you are on or not as a sharing
-     * portion from each player. Same with sharing the name of the song or just lyrics or just the name"). Each sender
-     * picks; a receiver draws what arrives. Song Name by default: what it always sent.
-     */
+    /** What Share My Song sends; each sender picks, a receiver draws what arrives. */
     public enum ShareWhat {
         SONG("Song Name"),
         LYRICS("Lyrics"),
@@ -54,12 +42,9 @@ public final class SongShareConfig {
     private volatile ShareWhat shareWhat = ShareWhat.SONG;
     /** Share Current Word: a shared lyric line carries each word's time, so receivers light the word being sung. */
     private volatile boolean shareWord = true;
-    /**
-     * Song In F5 (killer560, 2026-11-01: "add an option for in f5 to also show song title and artist"): your own song
-     * line over your head in third person, local only, with or without Share My Song.
-     */
+    /** Song In F5: your own song line over your head, local only, with or without Share My Song. */
     private volatile boolean songInF5 = false;
-    /** F5 colors (2026-11-01): off follows the menu theme like the HUD; on uses the two colors below. */
+    /** F5 colors: off follows the menu theme like the HUD; on uses the two colors below. */
     private volatile boolean customF5Colors = false;
     private volatile int f5TextColor = DEFAULT_F5_TEXT;
     private volatile int f5HighlightColor = DEFAULT_F5_HIGHLIGHT;

@@ -10,21 +10,14 @@ import net.minecraft.client.Minecraft;
 import java.util.function.Consumer;
 
 /**
- * Spotify Controls (killer560, 2026-10-26: "make the spotify menu have a pause button and a skip button and rewind and
- * stuff. and let me set keybinds for it as well. also have a volume slider").
+ * Spotify Controls: play/pause, previous, next, seek and volume for the Spotify desktop app, sent as one line down
+ * {@link SpotifyMediaSession}'s helper process through Windows' media controls (no account or Premium). Volume moves
+ * Spotify's in-app slider through UI Automation when its window can be read, else its slider in the Windows mixer.
  *
- * <p>Everything goes to the Spotify desktop app on this PC through Windows' own media controls (the
- * GlobalSystemMediaTransportControls session Spotify publishes, the same one the volume-key flyout drives), sent as one
- * line down {@link SpotifyMediaSession}'s helper process. No Spotify account, password, API key or Premium: the desktop
- * app takes these from Windows on Free too. Volume (2026-11-01) moves Spotify's own in-app slider through Windows UI
- * Automation when Spotify's window can be read, and otherwise Spotify's slider in the Windows volume mixer (Core Audio).
+ * <p>Seeking is relative to Spotify's own position (worked out by the helper); the lyric clock is moved at once
+ * ({@link LyricsEngine#nudge}) and corrected by Spotify's reading of the seek.
  *
- * <p>Seeking (Rewind, Skip Ahead) is relative to Spotify's own position, worked out by the helper from the reading it
- * takes at that moment, and the lyric clock is moved at once ({@link LyricsEngine#nudge}) and then corrected by
- * Spotify's reading of the seek about 130 ms later.
- *
- * <p>Keys work in game with no screen open (never while typing in chat or a sign, never in a menu), on the press, once
- * per press. All unbound by default; set in the Spotify Lyrics tab, Esc unbinds.
+ * <p>Keys fire once per press in game with no screen open. All unbound by default.
  */
 public final class SpotifyControls {
 
@@ -47,14 +40,13 @@ public final class SpotifyControls {
         }
     }
 
-    /** Test hook: where commands go instead of the helper (null = the helper). With it set, nothing reaches Spotify. */
+    /** Test hook: where commands go instead of the helper; nothing reaches Spotify while set. */
     static volatile Consumer<String> testSink;
-    /** Test hook: a key code read as held down, as BlinkTests' keyHeldForTest (-1 = none). */
+    /** Test hook: a key code read as held down (-1 = none). */
     static volatile int testHeldKey = -1;
-    /** Test hook: what {@link #unavailableReason} answers instead of the live state (null = live; "" = available). */
+    /** Test hook: what {@link #unavailableReason} answers instead of the live state ("" = available). */
     static volatile String testReason;
 
-    // Test hooks (read by the testkit).
     private static volatile String lastCommand = "";
     private static volatile long commandCount;
     private static volatile long keyPresses;
@@ -76,8 +68,7 @@ public final class SpotifyControls {
 
     private static void tick(Minecraft client) {
         SpotifyControlsConfig cfg = SpotifyControlsConfig.getInstance();
-        // With a screen open nothing fires (chat, a sign, a menu), but the held state is still tracked, so the key that
-        // closed a screen does not read as a fresh press on the first free tick.
+        // With a screen open nothing fires, but the held state is still tracked so the key that closed it is not a fresh press.
         boolean fire = client.player != null && McCompat.screen(client) == null;
         Action[] all = Action.values();
         for (Action a : all) {
@@ -153,9 +144,7 @@ public final class SpotifyControls {
         cfg.setVolume(v);
         shownVolume = v;
         shownVolumeAtMs = System.currentTimeMillis();
-        // A dragged slider calls this once per step. Only the newest value is worth sending: while a send is still
-        // waiting for the poll thread, a newer value just replaces it (the helper also drops all but the last of the
-        // volume commands waiting in its pipe), so the volume follows the slider at once both ways.
+        // A dragged slider calls this once per step; only the newest value is sent (a queued send is replaced).
         pendingVolume = v;
         if (testSink != null) {
             send("vol " + v);
@@ -174,8 +163,7 @@ public final class SpotifyControls {
     private static volatile int pendingVolume;
     private static volatile boolean volumeQueued;
 
-    /** The volume to show: one just set here for a moment (the reader takes a beat to see it), else Spotify's own,
-     *  else the last one set; -1 when none is known. */
+    /** The volume to show: one just set here (the reader lags), else Spotify's own, else the last set; -1 when unknown. */
     public static int volume() {
         if (System.currentTimeMillis() - shownVolumeAtMs < 1500) return shownVolume;
         int live = testSink != null ? -2 : SpotifyLyricsFeature.media().volume();
@@ -201,10 +189,7 @@ public final class SpotifyControls {
         });
     }
 
-    /**
-     * Why {@code action} cannot work right now, or null when it can. Shown in the button's hover while it is grayed out,
-     * and in chat when its key is pressed.
-     */
+    /** Why {@code action} cannot work right now, or null when it can (button hover, and chat on a key press). */
     public static String unavailableReason(Action action) {
         String t = testReason;
         if (t != null) return t.isEmpty() ? null : t;

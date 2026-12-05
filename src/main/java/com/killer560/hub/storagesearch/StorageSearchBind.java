@@ -4,16 +4,9 @@ import com.killer560.hub.util.KeyUtil;
 import com.mojang.blaze3d.platform.Window;
 
 /**
- * One open-bind for Storage Item Search - killer560 (2026-09-21): "allow for me to have multiple keybinds in the
- * sense of ctrl + f to open it". {@link KeyUtil} only stores a single bare key (or a mouse button) per setting and
- * has no notion of a modifier combination, so the combination half lives here rather than being bolted onto every
- * other keybind in the mod; see this feature's staging notes for the KeyUtil generalization that would let the rest
- * of the mod share it.
- * <p>
- * {@code code} is exactly what {@link KeyUtil} already understands - a GLFW key code, or a negative mouse code
- * ({@link KeyUtil#codeForMouseButton}) - so mouse binds keep working. {@code mods} is a bit mask of the modifiers
- * that must be held. The match is strict in both directions: a modifier that is not in the mask must NOT be held,
- * so a plain "F" bind never fires while Ctrl is down (otherwise Ctrl+F would also trigger the plain F bind).
+ * One open-bind for Storage Item Search with modifiers ({@link KeyUtil} stores a single bare key). {@code code} is a GLFW
+ * key code or a negative mouse code ({@link KeyUtil#codeForMouseButton}); {@code mods} is the bit mask that must be held.
+ * The match is strict both ways: a plain "F" bind never fires while Ctrl is down.
  */
 public record StorageSearchBind(int mods, int code) {
 
@@ -33,7 +26,7 @@ public record StorageSearchBind(int mods, int code) {
 
     public boolean isSet() { return code != KeyUtil.NONE; }
 
-    /** Polls the whole combination. Cheap - at most four {@code glfwGetKey} calls, and only for binds that are set. */
+    /** Polls the whole combination. */
     public boolean isDown(Window window) {
         if (window == null || !isSet()) return false;
         if (heldMods(window) != mods) return false;
@@ -73,8 +66,7 @@ public record StorageSearchBind(int mods, int code) {
     /** Config form: {@code "<mods>:<code>"}. */
     public String serialize() { return mods + ":" + code; }
 
-    /** @return the bind this string encodes, or null when it is unusable (so a hand-edited config can't break the
-     *  feature - same spirit as {@link KeyUtil#sanitizeBind}). */
+    /** @return the bind this string encodes, or null when unusable (a hand-edited config must not break the feature). */
     public static StorageSearchBind parse(String raw) {
         if (raw == null) return null;
         int colon = raw.indexOf(':');

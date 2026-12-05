@@ -11,7 +11,6 @@ public enum ProfanityLevel {
         this.displayName = displayName;
     }
 
-    /** The short name the Display Censor row shows (killer560, 2026-11-01: "a all minimal or none"). */
     public String shortName() {
         return switch (this) {
             case ALL -> "All";

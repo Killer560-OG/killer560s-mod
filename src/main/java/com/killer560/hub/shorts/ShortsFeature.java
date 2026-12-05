@@ -88,7 +88,7 @@ public final class ShortsFeature {
     private static boolean pausedByHide;
     private static final boolean[] keyWasDown = new boolean[5];
 
-    // ---- 2026-09-21 expansion: Edit Window + DVD placement (client thread only, same as the fields above) ----
+    // Edit Window + DVD placement (client thread only)
     private static boolean editMode;
     private static boolean dvdInitialized;
     private static float dvdX, dvdY, dvdVx, dvdVy;
@@ -239,8 +239,7 @@ public final class ShortsFeature {
     /** Blocking: asks the browser to close via CDP Browser.close, then force-kills whatever is left. */
     private static void shutdownBrowser(CdpClient pageClient, ProcessHandle ph, int port, long closeWaitMs, long exitWaitMs) {
         boolean asked = false;
-        // Only ask over CDP while the browser we launched is still alive - if it already died, that port could now
-        // belong to something else (review pass 2026-09-15).
+        // Only ask over CDP while the browser we launched is alive: if it died, that port could belong to something else.
         if (port > 0 && ph != null && ph.isAlive()) {
             asked = requestBrowserClose(port, null, closeWaitMs);
         }
@@ -358,10 +357,8 @@ public final class ShortsFeature {
                     ModChat.dim(c != null && c.isOpen() ? "First time? Click the Shorts window and log into YouTube once."
                             : "Controls not connected - keybinds may not work."));
             scheduleInsetMeasure(800);
-            // Volume is applied from connectCdp (installVolumeHookNow), not here - see that method's comment
-            // for why a fixed post-launch delay isn't good enough.
-            // Same 3s settle as before: YouTube's app shell has to exist before the html[dark] nudge means
-            // anything (the media emulation itself was already sent the moment CDP connected).
+            // Volume is applied from connectCdp, not here. Wait 3 s: YouTube's app shell must exist before the
+            // html[dark] nudge means anything (the media emulation was sent on connect).
             if (ShortsConfig.getInstance().getTheme() != ShortsConfig.Theme.SYSTEM) {
                 EXEC.schedule(() -> runCommand("theme (launch)", cc -> applyThemeNow(cc, "launch")), 3, TimeUnit.SECONDS);
             }
@@ -424,23 +421,20 @@ public final class ShortsFeature {
                         }
                         cdp = client;
                     }
-                    // Emulation overrides die with the CDP session, so the theme has to be re-sent on every
-                    // (re)connect, not just at launch. Own try/catch: a theme failure must not fall into this
-                    // loop's retry path and open a second client on top of the one just stored.
+                    // Emulation dies with the CDP session, so re-send the theme on every (re)connect. Own try/catch:
+                    // a failure must not fall into the retry path and open a second client.
                     try {
                         applyThemeNow(client, "connect");
                     } catch (Exception e) {
                         LOGGER.warn("[Shorts] Theme apply on connect failed: {}", e.toString());
                     }
-                    // Own try/catch for the same reason as the theme above: install the volume hook (page-side
-                    // JS, dies with the CDP session same as the emulation) fresh on every (re)connect.
+                    // Same reasoning: the page-side volume hook dies with the session, so reinstall it each connect.
                     try {
                         if (ShortsConfig.getInstance().getVolume() >= 0) installVolumeHookNow(client); // -1 = never touch: no in-page observer/poll
                     } catch (Exception e) {
                         LOGGER.warn("[Shorts] Volume hook install on connect failed: {}", e.toString());
                     }
-                    // The end-of-video watcher for Auto Scroll: installed on every connect (it only counts; the client
-                    // thread decides whether to act, so turning Auto Scroll on needs no reconnect).
+                    // The Auto Scroll end watcher only counts; the client thread decides to act, so no reconnect is needed.
                     try {
                         persistScript(client, "ended", ENDED_HOOK_JS);
                         client.evaluate(ENDED_HOOK_JS);
@@ -627,10 +621,8 @@ public final class ShortsFeature {
         return true;
     }
 
-    /** Windows 11 draws a thin accent-color border around every top-level window via DWM, independent of the
-     *  WS_* frame styles already stripped above - that's what was still visible as a white border around the
-     *  cropped, caption-less Shorts window (killer560 screenshot 2026-09-20_15.18.59.png). Best-effort: silently
-     *  does nothing on Windows 10 (no DWMWA_BORDER_COLOR support) or if dwmapi failed to load. */
+    /** Windows 11 draws a thin DWM accent border around every top-level window, independent of the stripped WS_*
+     *  styles. Best-effort: does nothing on Windows 10 (no DWMWA_BORDER_COLOR) or if dwmapi failed to load. */
     private static void removeDwmBorder(long h) {
         Win32.Dwmapi dwm = Win32.dwmapi();
         if (dwm == null) return;
@@ -653,8 +645,7 @@ public final class ShortsFeature {
 
     private static void updatePlacement(Minecraft client, ShortsConfig cfg, Win32.User32 u, long h) {
         if (editMode) {
-            // Fully hands-off while he's dragging/resizing it himself - real OS window chrome does the work,
-            // and fighting it with our own SetWindowPos every tick would just make it fight back.
+            // Hands off while the player drags or resizes it: a SetWindowPos every tick would fight the OS chrome.
             return;
         }
         long mc = mcHwnd;
@@ -769,15 +760,13 @@ public final class ShortsFeature {
         appliedOpacity = -1;
     }
 
-    /** @return {x, y, w, h} of the video area in screen pixels for a Minecraft client rect {x, y, w, h},
-     *  per the configured {@link ShortsConfig.PlacementMode}. ANCHORED is the original, sole behavior. */
+    /** @return {x, y, w, h} of the video area in screen pixels for a Minecraft client rect {x, y, w, h}, per the configured placement mode. */
     static int[] computeContentRect(ShortsConfig cfg, int[] mcRect) {
         return cfg.getPlacementMode() == ShortsConfig.PlacementMode.CUSTOM
                 ? customRect(cfg, mcRect) : anchoredRect(cfg, mcRect);
     }
 
-    /** Width/height only (the 9:16 sizing math), shared by ANCHORED and DVD placement - DVD bounces the
-     *  window around, but its size still follows the same Size/Margin sliders. */
+    /** Width/height only (the 9:16 sizing math), shared by ANCHORED and DVD placement. */
     private static int[] sizeFor(ShortsConfig cfg, int[] mcRect) {
         int margin = cfg.getMargin();
         int availW = Math.max(9, mcRect[2] - 2 * margin);
@@ -806,40 +795,28 @@ public final class ShortsFeature {
         return new int[]{x, y, width, height};
     }
 
-    /** PlacementMode.CUSTOM: the free rect {@link #toggleEditMode} saved, relative to Minecraft's own
-     *  client-area top-left (so it still follows the game window if that moves, same as ANCHORED does). */
+    /** PlacementMode.CUSTOM: the rect {@link #toggleEditMode} saved, relative to Minecraft's client-area top-left. */
     private static int[] customRect(ShortsConfig cfg, int[] mcRect) {
         return new int[]{mcRect[0] + cfg.getCustomX(), mcRect[1] + cfg.getCustomY(), cfg.getCustomW(), cfg.getCustomH()};
     }
 
     /**
-     * PlacementMode.DVD (2026-09-21 expansion, killer560 item 8.8's "DVD compatibility"). Chosen reading:
-     * the hub/dvd feature bounces gifs/text drawn INSIDE Minecraft's own GUI - it has no concept of an
-     * external OS window at all, so "compatible" can't mean literally interoperating with it in code
-     * without either (a) teaching hub/dvd about a foreign HWND, or (b) giving the Shorts window the same
-     * bounce behavior itself. (b) is the one that's actually buildable from here without touching
-     * hub/dvd (out of scope for this package) or fighting a second system for ownership of the same
-     * screen space: it reuses the exact same reflect-off-the-edges physics as {@code DvdFeature}, applied
-     * to the real window via the same {@code SetWindowPos} call {@link #updatePlacement} already makes
-     * every tick for ANCHORED placement. Bounces within Minecraft's own client area, at the Size/Margin
-     * sliders' size - Anchor is ignored in this mode (there's no anchor to bounce around).
+     * PlacementMode.DVD: the window itself bounces, with the same edge-reflect physics as {@code DvdFeature}
+     * (which only knows in-GUI elements, not an OS window), inside Minecraft's client area at the Size/Margin
+     * size. Anchor is ignored.
      */
     private static int[] advanceDvdRect(ShortsConfig cfg, int[] mcRect) {
         int[] wh = sizeFor(cfg, mcRect);
         int w = wh[0], h = wh[1];
         long now = System.currentTimeMillis();
         if (!dvdInitialized || dvdW != w || dvdH != h) {
-            // (Re)seed on first use and whenever the configured size changes, so a resized box can't end up
-            // parked out of bounds - same trigger DvdFeature itself doesn't need (its boxes don't resize
-            // live), but this one's size tracks a slider so it has to handle it.
+            // (Re)seed on first use and whenever the size changes, so a resized box cannot end up out of bounds.
             dvdW = w;
             dvdH = h;
             dvdX = Math.min(Math.max(0, dvdX), Math.max(0, mcRect[2] - w));
             dvdY = Math.min(Math.max(0, dvdY), Math.max(0, mcRect[3] - h));
             if (!dvdInitialized) {
-                // Start from wherever ANCHORED placement would have put it (clamped into bounds) rather than
-                // a random spot, so switching Placement to DVD Bounce doesn't visibly teleport the window
-                // before it starts moving.
+                // Start where ANCHORED placement would put it, so switching to DVD Bounce does not teleport the window.
                 int[] anchored = anchoredRect(cfg, mcRect);
                 dvdX = Math.min(Math.max(0, anchored[0] - mcRect[0]), Math.max(0, mcRect[2] - w));
                 dvdY = Math.min(Math.max(0, anchored[1] - mcRect[1]), Math.max(0, mcRect[3] - h));
@@ -880,23 +857,14 @@ public final class ShortsFeature {
         return new int[]{mcRect[0] + Math.round(dvdX), mcRect[1] + Math.round(dvdY), w, h};
     }
 
-    // Edit Window (2026-09-21 expansion, killer560 item 8.8: "its own edit window (drag to resize,
-    // scroll to zoom, drag to move)")
+    // Edit Window
 
     /**
-     * Drag-to-move and drag-to-resize are genuinely deliverable: this just gives the already-real Chrome
-     * window back its normal title bar and resize border (the same {@code WS_*} styles {@link #attach}
-     * strips for the pinned overlay look) so Windows itself handles the drag - no mod code moves the
-     * window while editing. Turning it back off reads the window's final rect and saves it as
-     * {@link ShortsConfig.PlacementMode#CUSTOM}, then re-strips the frame and re-crops it.
-     * <p>
-     * "Scroll to zoom" is NOT something this can add as a live gesture - Chrome's own Ctrl+scroll (or
-     * Ctrl+=/-) already zooms a real window like this one once it can take input (which happens the
-     * moment it's clicked, e.g. to start dragging it), so nothing further is needed for that to work; the
-     * mod's own contribution is the separate Zoom slider in the tab (a launch-time
-     * {@code --force-device-scale-factor}, see {@link BrowserLauncher#buildCommand}), which is NOT live -
-     * it needs Relaunch Browser to take effect, and plain mouse-wheel-without-Ctrl over the window just
-     * does whatever the page under the cursor normally does with a wheel event (page scroll on most sites).
+     * Gives the Chrome window back its title bar and resize border (the {@code WS_*} styles {@link #attach}
+     * strips) so Windows handles the drag; no mod code moves it while editing. Turning it off reads the final rect
+     * and saves it as {@link ShortsConfig.PlacementMode#CUSTOM}, then re-strips and re-crops the frame.
+     * Scroll zoom is Chrome's own Ctrl+scroll; the Zoom slider is a launch-time device scale factor
+     * ({@link BrowserLauncher#buildCommand}) and needs a relaunch.
      */
     public static void toggleEditMode() {
         if (!isSupported()) {
@@ -913,7 +881,7 @@ public final class ShortsFeature {
         if (editMode) {
             long style = u.GetWindowLongPtrW(h, Win32.GWL_STYLE);
             u.SetWindowLongPtrW(h, Win32.GWL_STYLE, style | Win32.EDIT_FRAME_STYLES);
-            u.SetWindowRgn(h, 0, true); // drop the title-bar crop - a real caption is showing now, nothing to hide
+            u.SetWindowRgn(h, 0, true); // drop the title-bar crop: a real caption shows now
             u.SetWindowPos(h, 0, 0, 0, 0, 0, Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOZORDER
                     | Win32.SWP_NOACTIVATE | Win32.SWP_NOOWNERZORDER | Win32.SWP_FRAMECHANGED);
             ModChat.send(CHAT, ModChat.text("Edit Window: drag the title bar to move it, drag an edge/corner to "
@@ -1018,33 +986,15 @@ public final class ShortsFeature {
     }
 
     /**
-     * Background thread. Applies the saved volume once the active video/player actually exists, and keeps it
-     * applied as Shorts' feed swaps in each new video.
-     * <p>
-     * killer560, reported twice now - 2026-09-21: "if i have it set to 1 percent and open yt shorts, then it
-     * defaults to the default volume until I reset it back to 1 percent then it updates"; 2026-09-27: "the 1
-     * percent volume still doesn't work... it plays at default volume until i manually click to update the
-     * volume then it works." The 2026-09-21 fix (a MutationObserver + a 400ms safety-poll, both below) was a
-     * real improvement but still had the same one shot: {@code apply()} wrote the volume exactly once per
-     * video element, then flagged it done via {@code v.__k560AppliedVol} and never touched that element
-     * again - reasonable so it wouldn't fight a real, later volume change made on the page, but Shorts'
-     * {@code #shorts-player} custom element doesn't finish wiring itself up the instant it appears in the
-     * DOM: it can silently reset its OWN volume back to its default well after our hook already ran once and
-     * marked the element done, and that later reset is exactly what a manual slider nudge was overwriting
-     * for him - which is why that always "fixed" it. The fix here keeps re-asserting the saved volume for a
-     * short grace window after each video element first appears (long enough to lose that race with the
-     * player's own late init), then backs off exactly like before so it still won't fight him if he changes
-     * it by hand on the page afterward.
-     * <p>
-     * This installs a small MutationObserver plus a cheap safety-poll INSIDE the page instead (survives exactly
-     * as long as the page does - CDP reconnect re-sends it, same as the theme emulation above). Every check
-     * reads the live {@code window.__k560Vol} and the current active video/player.
+     * Background thread. Installs a MutationObserver plus a cheap safety-poll in the page that applies the saved
+     * volume once the active video exists and as the feed swaps in each new one. Shorts' {@code #shorts-player}
+     * can reset its own volume after init, so the hook keeps re-asserting it for a short grace window after each
+     * video element appears, then backs off so it does not fight a manual change. A CDP reconnect re-sends it;
+     * every check reads the live {@code window.__k560Vol}.
      */
     private static String installVolumeHookNow(CdpClient c) throws Exception {
         int vol = ShortsConfig.getInstance().getVolume();
-        // Registered for every new document too: a hook evaluated only into the page that existed at connect
-        // time died with the first navigation (the launch page loading, a reload), which is why a 1% volume still
-        // played at full until the slider was touched again (killer560, 2026-09-21).
+        // Also registered for every new document: a hook evaluated only into the connect-time page dies on navigation.
         persistScript(c, "volume", volumeHookJs(vol));
         return str(c.evaluate(volumeHookJs(vol)));
     }
@@ -1084,11 +1034,8 @@ public final class ShortsFeature {
         return "(()=>{window.__k560Vol=" + volume + ";"
                 + "const apply=()=>{const n=window.__k560Vol;if(n<0)return;"
                 + "const v=" + ACTIVE_VIDEO_JS + ";if(!v)return;"
-                // Grace window per video element (killer560, 2026-09-27: still defaulted on load - the old
-                // single-shot apply lost the race with #shorts-player finishing its own init, which can
-                // silently reset volume back to default AFTER we already applied and stopped watching it).
-                // Keep re-asserting for 3s after this element first shows up, then stop so a real, later
-                // volume change made on the page itself doesn't get fought.
+                // Grace window per video element: #shorts-player can reset its volume after init, so keep
+                // re-asserting for 3s, then stop so a later manual change is not fought.
                 + "if(v.__k560EnforceUntil===undefined)v.__k560EnforceUntil=Date.now()+3000;"
                 + "const enforcing=Date.now()<v.__k560EnforceUntil;"
                 + "if(!enforcing&&v.__k560AppliedVol===n)return;"
@@ -1101,18 +1048,15 @@ public final class ShortsFeature {
                 // As a new-document script this runs before <html> exists: observe once it does.
                 + "const obs=()=>window.__k560VolHook.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['is-active']});"
                 + "if(document.documentElement)obs();else document.addEventListener('readystatechange',obs,{once:true});"
-                // Fallback for the case the fixed delay used to miss: the player element can exist before its
-                // setVolume API is ready, with no DOM mutation marking the moment it becomes usable - also
-                // what carries the grace-window re-asserts above once the observer goes quiet.
+                // Fallback: the player can exist before its setVolume API is ready with no DOM mutation marking it;
+                // also carries the grace-window re-asserts once the observer goes quiet.
                 + "setInterval(apply,400);"
                 + "apply();return 'installed'})()";
     }
 
-    // Site selection (2026-09-21 expansion, killer560 item 8.8: "TikTok, Reels, any site... normal
-    // videos, Twitch")
+    // Site selection
 
-    /** @return the app-mode launch URL for the currently configured site, falling back to YouTube Shorts
-     *  if CUSTOM has no usable URL typed in yet. */
+    /** @return the app-mode launch URL for the configured site, YouTube Shorts if CUSTOM has no usable URL. */
     private static String resolveUrl(ShortsConfig cfg) {
         if (cfg.getSite() == ShortsConfig.Site.CUSTOM) {
             String u = BrowserLauncher.normalizeUrl(cfg.getCustomUrl());
@@ -1122,23 +1066,16 @@ public final class ShortsFeature {
         return cfg.getSite() == ShortsConfig.Site.CUSTOM ? ShortsConfig.Site.YOUTUBE_SHORTS.defaultUrl : cfg.getSite().defaultUrl;
     }
 
-    // Sign-in (2026-09-20, killer560: "please implement the login through my mod by having me click a button
-    // that says sign in to youtube shorts or sign into tictoc or reels once you finish implementing those" -
-    // 2026-09-21: TikTok/Reels/Twitch/custom all now exist, so this follows whatever site is selected)
+    // Sign-in
 
     /**
-     * Opens a real, decorated sign-in/site page in an ordinary browser window on the Shorts profile, for
-     * killer560 to log into by hand. The mod never sees, asks for, or stores a password - it only starts a
-     * normal browser process pointed at a normal URL; everything past that is between him and the site, same
-     * as if he'd typed the address himself. See {@link BrowserLauncher#buildSignInCommand} for why this can't
-     * collide with an overlay that's already running, and {@link ShortsConfig.Site} for why the same profile
-     * being used for every site is exactly what keeps him signed into all of them at once.
+     * Opens the selected site's sign-in page in an ordinary browser window on the Shorts profile. The mod never
+     * sees or stores a password. See {@link BrowserLauncher#buildSignInCommand} for the overlay handoff.
      */
     public static void signInToCurrentSite() {
         ShortsConfig cfg = ShortsConfig.getInstance();
         ShortsConfig.Site site = cfg.getSite();
-        // CUSTOM has no known login page - the closest real thing is just opening the site itself, decorated,
-        // so he can find and use its own sign-in link himself.
+        // CUSTOM has no known login page, so open the site itself.
         String url = site == ShortsConfig.Site.CUSTOM ? resolveUrl(cfg) : site.signInUrl;
         openSignInWindow(url, site.label);
     }
@@ -1184,10 +1121,7 @@ public final class ShortsFeature {
         cfg.save();
     }
 
-    /**
-     * Best-effort "is a Shorts comments panel open" check (2026-09-21 expansion, killer560 item 8.8:
-     * "a comments panel that captures scrolling"), YouTube-only - see the long note above {@link #next()}.
-     */
+    /** Best-effort "is a Shorts comments panel open" check, YouTube-only. */
     private static final String COMMENTS_OPEN_JS =
             "(()=>{const p=document.querySelector("
                     + "'ytd-engagement-panel-section-list-renderer[visibility=\"ENGAGEMENT_PANEL_VISIBILITY_EXPANDED\"]');"
@@ -1195,18 +1129,10 @@ public final class ShortsFeature {
 
     /**
      * Whether Next/Previous's key fallback should be skipped right now because a comments panel looks open.
-     * Honest scope note (killer560 item 8.8's "comments panel that captures scrolling"): a normal mouse
-     * scroll never reaches the browser at all while Minecraft has the mouse captured for gameplay (it's raw
-     * input straight to the game, not routed by Windows to whatever's visually under the cursor) - that's
-     * exactly why this feature drives Next/Previous with keybinds -> a single simulated ArrowDown/Up key,
-     * never a scroll event, so there has never been a "scroll advances the video" behavior for this mod to
-     * redirect. When the mouse ISN'T captured (a menu's open, or the window's unfocused), physical scroll
-     * over the browser goes straight to the page and already scrolls whatever's under the cursor - including
-     * a comments panel's own scrollable container - as ordinary site behavior, outside the mod entirely.
-     * The one real thing achievable from here: don't let a Next/Previous KEYBIND press yank the feed out
-     * from under him while he's reading/typing in comments. Best-effort and YouTube-Shorts-specific (the
-     * engagement-panel selector above); not attempted for TikTok/Reels/Twitch, whose comment UIs are
-     * different and unverified without a live run - see the tab's tooltip and the staging notes.
+     * Mouse scroll never reaches the browser while Minecraft holds the mouse, and Next/Previous send a single
+     * ArrowDown/Up key, never a scroll, so the only thing to guard is a keybind press moving the feed while the
+     * player reads comments. YouTube-Shorts-specific (the engagement-panel selector above); TikTok, Reels and
+     * Twitch comment UIs are not handled.
      */
     private static boolean commentsOpenGuardBlocks(CdpClient c) {
         if (!ShortsConfig.getInstance().isCommentsScrollGuard()) return false;
@@ -1217,8 +1143,7 @@ public final class ShortsFeature {
         }
     }
 
-    // Auto Scroll (killer560, 2026-11-01, to-do Doc "VIDEO BROWSER": "Add an auto scroll option where if it is something
-    // like yt shorts itll scroll once the vid ends")
+    // Auto Scroll
 
     /**
      * In the page: counts each end of the playing video in {@code window.__k560Ended}. A Short never fires {@code ended}
@@ -1349,17 +1274,13 @@ public final class ShortsFeature {
     private static final AtomicBoolean themePending = new AtomicBoolean();
 
     /**
-     * Background thread. Dark/light mode (2026-09-16, killer560: "make an option for dark or light mode") in
-     * two layers, both over the page-level CDP session this feature already holds:
+     * Background thread. Dark/light mode in two layers over the page-level CDP session:
      * <ol>
-     *   <li>{@code Emulation.setEmulatedMedia} overrides {@code prefers-color-scheme} for the page. YouTube's
-     *       default "Device theme" appearance follows that media query live, so this alone flips the theme
-     *       (and survives Shorts' own in-page navigation - it only dies with the CDP session, which is why
-     *       {@code connectCdp} re-sends it). SYSTEM sends an empty feature list, i.e. clears the override.</li>
-     *   <li>A JS nudge on YouTube's own {@code html[dark]} attribute, for a profile whose YouTube Appearance
-     *       was set to an explicit Dark/Light instead of Device theme - that setting ignores the media query,
-     *       so without this the option would silently do nothing there. Only touched for DARK/LIGHT; SYSTEM
-     *       leaves whatever YouTube itself decided, exactly like before the option existed.</li>
+     *   <li>{@code Emulation.setEmulatedMedia} overrides {@code prefers-color-scheme}, which YouTube's "Device
+     *       theme" follows live. It dies with the CDP session, so {@code connectCdp} re-sends it. SYSTEM sends an
+     *       empty feature list, clearing the override.</li>
+     *   <li>A JS nudge on YouTube's {@code html[dark]} attribute, for a profile with an explicit Dark/Light
+     *       appearance, which ignores the media query.</li>
      * </ol>
      * Never throws past the caller - {@code runCommand} logs a failure and moves on.
      */
@@ -1376,10 +1297,8 @@ public final class ShortsFeature {
         }
         params.add("features", features);
         c.send("Emulation.setEmulatedMedia", params).get(5500, TimeUnit.MILLISECONDS);
-        // The page-side half (html[dark] + the Amber sheet) is registered for every new document AND run now, so
-        // it survives navigations and a live theme change takes effect at once (killer560, 2026-09-21: "If I change
-        // the theme while it is loaded then it doesn't update"). System now also sets html[dark] - to what the OS
-        // prefers - instead of leaving whatever Dark/Light had put there.
+        // The page-side half is registered for every new document AND run now, so it survives navigations and a
+        // live change applies at once. SYSTEM sets html[dark] to what the OS prefers.
         String js = themeJs(theme);
         persistScript(c, "theme", js);
         String r;
@@ -1395,21 +1314,10 @@ public final class ShortsFeature {
      * The page-side theme: YouTube's {@code html[dark]} switch (for a profile set to an explicit Dark/Light
      * appearance, which ignores the emulated media query), and for Amber this mod's own stylesheet.
      * <p>
-     * Amber, second look (killer560, 2026-09-27: "the amber still does nothing to make it have that orange
-     * feel"): the previous sheet overrode CSS custom properties named {@code --yt-spec-*} - checked live
-     * against today's youtube.com and every one of those computes to an EMPTY string; YouTube renamed its
-     * whole design-token system (now {@code --yt-sys-color-baseline--*}/{@code --yt-deprecated-*}), so
-     * overriding the old names touched variables nothing reads any more, which is exactly "does nothing".
-     * Worse: even overriding the CURRENT token names (also checked live, by setting them directly on
-     * {@code documentElement.style} in a real tab) produced no visible change either - this frontend doesn't
-     * drive its background/text chrome from those tokens live the way the old one did. What DID visibly
-     * repaint the page (confirmed the same way) is styling the concrete layout elements directly, so that's
-     * what this sheet does now; the token overrides are kept underneath as a harmless second layer in case
-     * anything still consults them. Goes further than accents: warm near-black backgrounds, amber text/links
-     * and the mod's orange on buttons and the classic player's progress bar (still real for the normal
-     * YouTube/watch-page player; Shorts' own scrubber isn't a stable class name so it isn't targeted here).
-     * YouTube renames classes constantly, so this only claims stable, load-bearing container elements;
-     * anything unmatched simply stays dark. Waits for the document when run at document start.
+     * Amber styles the concrete layout elements directly: YouTube's {@code --yt-spec-*} tokens are gone and the
+     * current token names do not repaint the page, so the token overrides are only a second layer. It claims only
+     * stable container elements (warm backgrounds, amber text/links, orange buttons and the classic progress bar;
+     * Shorts' scrubber has no stable class); anything unmatched stays dark. Waits for the document at document start.
      */
     private static String themeJs(ShortsConfig.Theme theme) {
         final String accent = "#cc6600";

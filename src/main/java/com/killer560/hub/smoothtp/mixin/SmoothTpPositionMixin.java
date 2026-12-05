@@ -16,11 +16,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Read-only look at every server position packet, for Smooth Teleport's glide-or-snap decision.
  *
- * <p>The same injection point as {@code ap3/mixin/Ap3PositionPacketMixin}: right after
- * {@code PacketUtils.ensureRunningOnSameThread} in {@code handleMovePlayer(ClientboundPlayerPositionPacket)}, which is
- * the first call on both 26.1.2 and 26.2 (javap, 2026-10-07) - client thread, before vanilla applies the packet, so the
- * player's position here is still the one being replaced. The target is computed the way vanilla does
- * ({@code PositionMoveRotation.calculateAbsolute}). Nothing is changed or canceled, and a throw is swallowed: an
+ * <p>Same injection point as {@code ap3/mixin/Ap3PositionPacketMixin}: right after
+ * {@code PacketUtils.ensureRunningOnSameThread} in {@code handleMovePlayer}, on the client thread before vanilla
+ * applies the packet, so the player's position is still the one being replaced. The target is computed as vanilla does
+ * ({@code PositionMoveRotation.calculateAbsolute}). Nothing is changed or canceled; a throw is swallowed because an
  * exception out of a packet handler disconnects the client.
  */
 @Mixin(ClientPacketListener.class)

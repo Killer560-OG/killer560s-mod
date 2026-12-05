@@ -9,23 +9,16 @@ import net.minecraft.client.Minecraft;
 import java.util.Locale;
 
 /**
- * {@code /fl} - killer560's 8.7 toggle between OUR Friends List and Hypixel's own, per the brief:
+ * {@code /fl}: toggles between this mod's Friends List and Hypixel's own.
  * <ul>
- * <li>bare {@code /fl} opens {@link FriendsListScreen} when {@link FriendsListConfig#isEnabled()} is on,
- * otherwise forward straight to Hypixel's real {@code /fl} - unchanged behavior, since the setting ships
- * OFF (the brief's explicit "must never hijack his /fl until he turns it on").</li>
- * <li>{@code /flcustom} always opens our list, regardless of the toggle, so it is never unreachable.</li>
+ * <li>bare {@code /fl} opens {@link FriendsListScreen} when {@link FriendsListConfig#isEnabled()} is on, otherwise
+ * forwards to Hypixel's real {@code /fl} (the setting ships off, so it never hijacks {@code /fl} unasked).</li>
+ * <li>{@code /flcustom} always opens our list.</li>
  * </ul>
- * <b>Collision check done before writing this</b> (see impl-bestfriends.md): this mod registers no other
- * {@code fl}/{@code flcustom} command anywhere, and registering a client-side {@code fl}
- * literal has no effect on the separate {@code f} literal Hypixel's own {@code /f add}, {@code /f remove},
- * etc. use - this class never touches {@code f} at all, so those keep working exactly as before.
+ * The client {@code fl} literal does not affect Hypixel's separate {@code /f add} and {@code /f remove}.
  * <p>
- * Forwarding goes through {@link com.killer560.hub.util.ServerCommands}, NOT {@code sendCommand}. This comment
- * used to claim the opposite - "it is NOT re-typed into the chat box, so it can't loop back through this same
- * client command" - which was right about the chat box and wrong about where the interception happens: Fabric's
- * command API hooks {@code sendCommand} itself, so forwarding "fl" from here was dispatched straight back into
- * this handler until the stack ran out. That was the /fl crash (2026-09-27).
+ * Forwarding goes through {@link com.killer560.hub.util.ServerCommands}, never {@code sendCommand}: Fabric's command
+ * API hooks {@code sendCommand}, so forwarding "fl" there looped back into this handler until the stack ran out.
  */
 public final class FriendsListCommands {
 
@@ -51,9 +44,7 @@ public final class FriendsListCommands {
         return FriendsListConfig.getInstance().isEnabled() ? customSubcommand(args) : forwardToHypixel(args);
     }
 
-    /** Blank -> open the menu. {@code add <name>} / {@code remove <name>} are a chat-only shortcut for the
-     *  same actions the menu's own Add box / Remove button do (notes are still menu-only - typing one in
-     *  chat would need quoting rules the brief never specifies). */
+    /** Blank opens the menu. {@code add <name>} / {@code remove <name>} are chat shortcuts for the menu's Add box and Remove button. */
     private static int customSubcommand(String args) {
         String trimmed = args == null ? "" : args.trim();
         if (trimmed.isEmpty()) return openCustomScreen();
@@ -83,17 +74,14 @@ public final class FriendsListCommands {
         }
     }
 
-    /** Sends the real {@code /f add <name>} - see {@link FriendsListSync}'s doc for why this no longer
-     *  resolves a UUID or touches {@link FriendsListConfig} directly at all: Hypixel itself validates the
-     *  name, and the list only ever updates from a real {@code /fl} re-sync afterward. */
+    /** Sends the real {@code /f add <name>}; Hypixel validates the name and the list updates from the next {@code /fl} sync. */
     private static int addByName(String name) { return FriendsListSync.requestAdd(name) ? 1 : 0; }
 
     private static int removeByName(String name) { return FriendsListSync.requestRemove(name) ? 1 : 0; }
 
     private static int openCustomScreen() {
         Minecraft client = Minecraft.getInstance();
-        // Deferred like /bestfriends and /log - the chat screen closing after the command would otherwise
-        // replace this screen on the same tick.
+        // Deferred: the chat screen closing after the command would replace this screen on the same tick.
         client.execute(() -> client.setScreenAndShow(new FriendsListScreen(null)));
         return 1;
     }
@@ -102,9 +90,7 @@ public final class FriendsListCommands {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.player.connection == null) return 0;
         String trimmed = args == null ? "" : args.trim();
-        // BELOW the client dispatcher - see ServerCommands. sendCommand is the method Fabric's command API hooks,
-        // so forwarding "fl" from the /fl handler fed it straight back to itself until the stack ran out. This is
-        // killer560's "Investigate the crash whenever I do /fl on my dungeons instance" (2026-09-27).
+        // Below the client dispatcher (see ServerCommands), or "fl" feeds straight back into this handler.
         com.killer560.hub.util.ServerCommands.toServer(trimmed.isEmpty() ? "fl" : "fl " + trimmed);
         return 1;
     }

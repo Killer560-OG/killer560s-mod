@@ -11,10 +11,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Song Tag: picks this frame's song line for a player. TAIL of {@code AvatarRenderer.extractRenderState(Avatar,
- * AvatarRenderState, float)}, the target {@code SupportersScaleMixin} uses (javap, 26.1.2 and 26.2), after
- * {@code EntityRenderer.extractRenderState} has filled {@code distanceToCameraSq}. {@code require = 0}: a wrong target only
- * leaves the song line undrawn.
+ * Song Tag: picks this frame's song line for a player. TAIL of {@code AvatarRenderer.extractRenderState}, after
+ * {@code distanceToCameraSq} is filled. {@code require = 0}: a wrong target only leaves the song line undrawn.
  */
 @Mixin(AvatarRenderer.class)
 public abstract class SongTagExtractMixin {

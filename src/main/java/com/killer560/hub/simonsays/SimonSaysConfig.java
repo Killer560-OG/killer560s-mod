@@ -9,12 +9,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Simon Says settings - see {@link SimonSaysFeature}. Ships disabled by default, same as
- *  every other new feature in this mod. */
+/** Persisted Simon Says settings - see {@link SimonSaysFeature}. Ships disabled by default. */
 public final class SimonSaysConfig {
 
-    // Real default colors (green/orange/red) - exposed as public constants so the color-picker's own
-    // "Set Default" button can reset to exactly these without duplicating the literals.
+    // Default colors (green/orange/red), public for the color picker's "Set Default".
     public static final int DEFAULT_FIRST_COLOR = 0xFF55FF55;
     public static final int DEFAULT_SECOND_COLOR = 0xFFFFAA00;
     public static final int DEFAULT_THIRD_COLOR = 0xFFFF5555;
@@ -37,9 +35,7 @@ public final class SimonSaysConfig {
     private int firstColor = 0xFF55FF55;
     private int secondColor = 0xFFFFAA00;
     private int thirdColor = 0xFFFF5555;
-    // Not cheat-gated - blocks a real click, doesn't send one, same real-vs-automation distinction
-    // The "Block Wrong Clicks" toggle makes (it isn't cheat-gated there either). Shift always
-    // overrides it own real behavior, so a manual override is never fully locked out.
+    // Not cheat-gated: it blocks a real click rather than sending one. Shift always overrides it.
     private boolean preventMisclicksEnabled = false;
 
     // Chat progress
@@ -48,95 +44,53 @@ public final class SimonSaysConfig {
 
     // Assist / automation (cheat-build gated, see isTriggerBotEnabled/isAutoSolveEnabled/isAutoStartEnabled)
     private boolean triggerBotEnabled = false;
-    /** Auto Simon Says as a whole (killer560, 2026-10-13): off, Trigger Bot, Auto Start, Auto Solve and Auto Restart all
-     *  stand down whatever their own switches say. On by default, as before. */
+    /** Auto Simon Says as a whole: off, Trigger Bot, Auto Start, Auto Solve and Auto Restart all stand down
+     *  whatever their own switches say. */
     private boolean autoSimonSaysEnabled = false;
-    // Trigger Bot reaction delay (2026-09-15, killer560: "a slider in ms of how long from the ms it detects it is on
-    // the right button to when it will actually click").
+    // Trigger Bot reaction delay: from detecting the right button to clicking.
     public static final int MAX_TRIGGER_BOT_DELAY_MS = 500;
     private int triggerBotDelayMs = 0;
     private boolean autoSolveEnabled = false;
-    // Placeholder for a future feature killer560 described (2026-09-14): recording his own real manual
-    // solves over many attempts to learn realistic camera movement, then replaying THAT instead of a
-    // no-rotate synthetic click, for a much more "legit looking" auto solve. No recording/learning system
-    // exists yet - this toggle is wired into the UI now (so the setting persists and has a home) but
-    // "Rotate" currently behaves identically to "No Rotate" until that real system is actually built.
     private boolean autoSolveRotate = false;
-    // Auto-solve's own pacing: land the WHOLE device attempt (all its rounds: 15 clicks on the old 5-round device, 10 on the 4-round one) within
-    // Target ± Variance overall (jittered), rather than a flat per-click delay. Moved here (2026-09-14)
-    // from what used to be Auto Start's timer-with-variance model - killer560's own call, since Auto
-    // Start's real trigger/pacing (see below) doesn't need a target window, but
-    // Auto Solve pacing its own click-through speed is exactly "the spot where it will be used." Real bug
-    // found and fixed the same day: this used to re-arm a fresh window every ROUND instead of once per
-    // attempt, so the full target duration got spent on each round's handful of clicks alone (round 1 has
-    // just ONE click) - killer560's own correct diagnosis: "extremely slow... thinking that is per stage
-    // of it not overall."
-    // Range narrowed to 11-13s (2026-09-14, killer560's own call after the Rotate Mode pacing fix): 11s is
-    // about the fastest Rotate Mode can physically land a whole device, and 13s is the slowest Auto Solve
-    // should ever be used at. See MIN_/MAX_CLICK_TIMER_TARGET_MS - the slider and the setter share them.
+    // Auto-solve pacing: land the WHOLE device attempt (all rounds) within Target +/- Variance overall (jittered),
+    // not per round. 11s is about the fastest Rotate Mode can land a device; the slider and setter share
+    // MIN_/MAX_CLICK_TIMER_TARGET_MS.
     public static final int MIN_CLICK_TIMER_TARGET_MS = 11_000;
     public static final int MAX_CLICK_TIMER_TARGET_MS = 13_000;
     private int clickTimerTargetMs = 12_800;
-    // Max 250ms (2026-09-14, killer560's own call) - with the 11-13s target range, more jitter than that
-    // just throws the result outside the window being aimed for.
+    // More jitter than 250ms would throw the result outside the 11-13s target window.
     public static final int MAX_CLICK_TIMER_VARIANCE_MS = 250;
     private int clickTimerVarianceMs = 100;
-    // Alternative pacing mode (2026-09-14, killer560's own request after seeing real log data showing
-    // the Target/Variance model landing at a consistent but slow-feeling ~850ms/click): a flat, directly
-    // controllable "ms between clicks" delay instead of an abstract overall-duration target. Off by
-    // default so existing configs keep the Target/Variance behavior they already had.
+    // Alternative pacing: a flat ms between clicks instead of an overall-duration target.
     private boolean autoSolveFixedDelayMode = false;
     private int autoSolveFixedDelayMs = 150;
-    // Rotate mode only (killer560's to-do, 2026-10-18: "add a stim option where it will trace the path it just saw
-    // after doing lets say the first two set it would 'practice' those two buttons again"). Stim: between rounds the
-    // aim retraces the round it just finished, look only - it never clicks - and ends back on the round's first button.
-    // Since 2026-11-01 it retraces the WHOLE round, first button to last, fast (killer560: "the stim should retrace from
-    // the first button to the last just like it is doing it normally there shouldnt be a button amount toggle thingy. It
-    // should be pretty fast"): the Stim Buttons setting is gone, and an old file's "autoSolveStimButtons" is ignored.
+    // Rotate mode only. Stim: between rounds the aim retraces the whole round it just finished, first button to last,
+    // look only (never clicks), and ends back on the round's first button. An old file's "autoSolveStimButtons" is ignored.
     private boolean autoSolveStim = false;
-    // Same request: "can you have it carry more momentum through clicks". 0 = off (the aim behaves exactly as before),
-    // up to 100. On, a click goes out once the crosshair is on the button face rather than fully settled, the camera
-    // carries part of its speed into the next turn, and it starts toward the next button as soon as a click is sent.
+    // Momentum, 0 = off, up to 100. On, a click goes out once the crosshair is on the button face rather than fully
+    // settled, the camera carries part of its speed into the next turn, and it starts toward the next button at the click.
     public static final int MAX_MOMENTUM = 100;
     private int autoSolveMomentum = 0;
 
     private boolean autoStartEnabled = false;
-    // Defaults ("Start Clicks" default 3, "Start Click Delay"
-    // in real TICKS default 3), and since CONFIRMED as real, correct values (2026-09-14) - killer560 did
-    // several manual real skip attempts with the new onRealBlockInteractAttempt click logger running; the
-    // two that actually got a real skip both showed the exact same real pattern: 3 total clicks on the
-    // start button, ~150ms (~3 real ticks) apart. These are no longer just a ported guess. Range widened
-    // to 0-20 (killer560's own explicit ask, both settings shown as drag sliders) - the real
-    // ranges were narrower (1-10 clicks, 1-25 ticks) but this mod's slider UI needed one shared 0-20 range.
+    // Defaults match a real skip: 3 clicks on the start button about 3 ticks apart; one shared 0-20 slider range.
     private int autoStartClicks = 3;
     private int autoStartClickDelayTicks = 3;
-    // Auto Start's click mode is no longer its own setting (2026-09-14, killer560's own call) - it follows
-    // Auto Solve's Mode instead: Rotate = turns the camera to the start button and only clicks once the
-    // real crosshair is on it (look only), No Rotate = aura. See SimonSaysFeature#tickAutoStart. The old
-    // "autoStartLookOnlyMode" JSON key is simply ignored on load and dropped on the next save.
+    // Auto Start's click mode follows Auto Solve's Mode: Rotate turns to the start button and clicks once the
+    // crosshair is on it (look only), No Rotate is aura (SimonSaysFeature#tickAutoStart). The old
+    // "autoStartLookOnlyMode" key is ignored on load and dropped on the next save.
 
     // Reset / announce
-    // Renamed from "reset key" (2026-09-14) - killer560's own correction: this key no longer resets any
-    // solve state itself (that's now fully automatic - see SimonSaysFeature's tickStartButton/
-    // detectGridChanges, which already restart tracking on every real device reset without any manual
-    // step). Pressing this key now ONLY sends the announce/reset chat line on demand, same text Auto
-    // Message sends automatically. Kept the same "resetKeyCode" JSON property name so an existing
-    // keybind carries over rather than silently resetting to "Not Set".
+    // The key only sends the announce/reset chat line on demand (tracking restarts by itself on a device reset).
+    // The JSON name stays "resetKeyCode" so an existing keybind carries over.
     private int announceKeyCode = -1;
-    // killer560 (2026-09-14): "add a setting titled auto restart ss where if it detects ss failed then itll restart it
-    // (follow the same aura vs looking logic for auto start) also add an option for manual restart where I set a
-    // keybind and upon press itll restart it". Both cheat-only (they click the start button).
+    // Auto and manual restart, both cheat-only (they click the start button).
     private boolean autoRestartEnabled = false;
     private int restartKeyCode = -1;
     private boolean autoSendResetMessage = false;
     private String resetMessageText = "Resetting Simon Says";
 
-    // Diagnostic chat-line/event logging still used by a handful of targeted LOGGER.info calls in
-    // SimonSaysFeature (recorded steps, reveal-flash-settled, grid-reset-detected, auto-start clicks).
-    // The separate full-radius "Log Block Changes" scanner that used to also gate off this same flag was
-    // removed (2026-09-14, killer560's call - "no longer needed for our testing" now that the real
-    // firstPhase/grid-reset bugs it was used to diagnose are both fixed). No UI toggle exposes this flag
-    // anymore; it stays available to flip by hand in the config file for any future diagnosis.
+    // Gates a few targeted LOGGER.info calls in SimonSaysFeature. No UI toggle; flip it in the config file.
     private boolean diagnosticLoggingEnabled = false;
 
     private SimonSaysConfig() {
@@ -195,9 +149,7 @@ public final class SimonSaysConfig {
             cfg.setAutoSolveMomentum(getInt(obj, "autoSolveMomentum", 0));
             cfg.autoStartEnabled = getBool(obj, "autoStartEnabled", false);
             cfg.autoStartClicks = getInt(obj, "autoStartClicks", 3);
-            // Routed through the setter's own clamp (not a direct field assignment like the rest of this
-            // method) so an old saved "0" from before the 0-tick option was removed (2026-09-14) gets
-            // corrected to the new 1-20 range on load, instead of silently staying at 0 forever.
+            // Through the setter's clamp, so an old saved 0 lands in the 1-20 range.
             cfg.setAutoStartClickDelayTicks(getInt(obj, "autoStartClickDelayTicks", 3));
             cfg.announceKeyCode = com.killer560.hub.util.KeyUtil.sanitize(getInt(obj, "resetKeyCode", -1));
             cfg.autoRestartEnabled = getBool(obj, "autoRestartEnabled", false);
@@ -265,7 +217,7 @@ public final class SimonSaysConfig {
     public boolean isEnabled() { return enabled && com.killer560.hub.util.SkyblockGate.allows(); }
 
     /** The device tracking and the cheat automation run while Simon Says is on OR an Auto Simon Says feature is: Auto SS reads the
-     *  sequence itself, whatever the solver, highlights and party tracker switches say (killer560, 2026-11-09). */
+     *  sequence itself, whatever the solver, highlights and party tracker switches say. */
     public boolean isMachineryRaw() {
         return enabled || com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && autoSimonSaysEnabled
                 && (triggerBotEnabled || autoSolveEnabled || autoStartEnabled);
@@ -392,8 +344,7 @@ public final class SimonSaysConfig {
     public void setAutoSolveMomentum(int momentum) { this.autoSolveMomentum = Math.max(0, Math.min(MAX_MOMENTUM, momentum)); }
 
     /** Gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED} - auto-clicking the start
-     *  button to set up a "skip", a real macro. Real trigger: SimonSaysFeature fires this itself the
-     *  moment the real Goldor phase-start line is seen, not from a GUI button. */
+     *  button to set up a "skip". SimonSaysFeature fires it when the Goldor phase-start line is seen. */
     public boolean isAutoStartEnabled() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && autoSimonSaysEnabled && autoStartEnabled
                 && com.killer560.hub.util.SkyblockGate.allows();
@@ -408,8 +359,7 @@ public final class SimonSaysConfig {
     public int getAutoStartClickDelayTicks() { return autoStartClickDelayTicks; }
 
     public void setAutoStartClickDelayTicks(int autoStartClickDelayTicks) {
-        // Min 1, not 0 (2026-09-14, killer560's own call) - 0 ticks between clicks means every click
-        // fires on the same tick, which isn't a real "delay" option at all.
+        // Min 1: 0 ticks would fire every click on the same tick.
         this.autoStartClickDelayTicks = Math.max(1, Math.min(20, autoStartClickDelayTicks));
     }
 
@@ -424,7 +374,7 @@ public final class SimonSaysConfig {
     public void setAutoRestartEnabled(boolean autoRestartEnabled) { this.autoRestartEnabled = autoRestartEnabled; }
 
     /** -1 when unset, on the legit build (cheat-gated like the other start-button clicks), or with Auto Simon Says switched
-     *  off as a whole: the key clicks the start button, so it stands down with the rest (it did not before 2026-10-21). */
+     *  off as a whole: the key clicks the start button, so it stands down with the rest. */
     public int getRestartKeyCode() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && autoSimonSaysEnabled ? restartKeyCode : -1;
     }

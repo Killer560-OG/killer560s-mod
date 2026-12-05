@@ -9,11 +9,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Hides the vanilla chest texture behind a tracked Ender Chest/Backpack screen - per killer560's
- *  "the mod needs to hide the old enderchest menu and whatnot" (2026-09-08), since the 3-column grid
- *  already shows the same contents and having both up looked redundant/cluttered. Only the container
- *  screen's own background is touched here - the player's own inventory (drawn separately, not part
- *  of this method) is deliberately left alone. */
+/** Hides the vanilla chest texture behind a tracked Ender Chest/Backpack screen, since the grid shows the same contents.
+ *  Only the container background is touched, not the player's inventory. */
 @Mixin(ContainerScreen.class)
 public abstract class StorageOverlayBackgroundMixin {
 

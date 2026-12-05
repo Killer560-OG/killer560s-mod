@@ -12,12 +12,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Song Tag: draws the song line above the name. TAIL of {@code EntityRenderer}'s final
- * {@code submitNameDisplay(S, PoseStack, SubmitNodeCollector, CameraRenderState, int)}, where vanilla submits
- * {@code scoreText} and then {@code nameTag}; the descriptor is the same on 26.1.2 and 26.2 (javap), and both a player's
- * renderer ({@code AvatarRenderer.submitNameDisplay}, with its ears offset) and a Play as Mob stand-in's renderer reach it.
- * The pose is back to where it was on entry by TAIL. Only the inner {@code submitNameTag} differs between versions, and
- * that goes through {@code McRender}. {@code require = 0}.
+ * Song Tag: draws the song line above the name. TAIL of {@code EntityRenderer}'s final {@code submitNameDisplay}, which
+ * a player's renderer and a Play as Mob stand-in's renderer both reach. {@code require = 0}.
  */
 @Mixin(EntityRenderer.class)
 public abstract class SongTagSubmitMixin {

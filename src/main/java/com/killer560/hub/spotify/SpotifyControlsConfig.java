@@ -13,9 +13,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Spotify Controls settings ({@link SpotifyControls}, killer560 2026-10-26): one key per control, all unbound by default,
- * how far Rewind and Skip Ahead move, how much a volume key changes, and the last volume set from the menu. Its own
- * {@code killer560smod-} file, so it rides in profiles; {@code ProfileManager.reloadAllConfigs} reloads it.
+ * Spotify Controls settings ({@link SpotifyControls}): one key per control (unbound by default), seek and volume
+ * steps, and the last volume set from the menu.
  */
 public final class SpotifyControlsConfig {
 
@@ -33,7 +32,7 @@ public final class SpotifyControlsConfig {
     private final int[] keys = new int[SpotifyControls.Action.values().length];
     private int seekSeconds = 10;
     private int volumeStep = 5;
-    /** The volume last set from the menu or a key, 0-100, or -1 when never set. Shown while Spotify's own is unknown. */
+    /** The volume last set, 0-100, or -1 when never set; shown while Spotify's own is unknown. */
     private int volume = -1;
 
     private SpotifyControlsConfig() { java.util.Arrays.fill(keys, KeyUtil.NONE); }

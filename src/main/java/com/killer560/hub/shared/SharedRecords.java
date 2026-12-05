@@ -19,17 +19,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * The shared record store (killer560, 2026-11-01: "I want profit logs from other prism instances all combinable as the
- * mod updates"). Records ({@link RecordCatalog}) live outside every instance, in
- * {@code %USERPROFILE%\.killer560smod\shared\} on Windows ({@link #defaultRoot}), so every instance and Minecraft version on the PC reads and adds to
- * the same profit, run history and stats. Settings stay in each instance's {@code config/killer560/}.
+ * The shared record store: records ({@link RecordCatalog}) live outside every instance (see {@link #defaultRoot}),
+ * so every instance and Minecraft version on the PC adds to the same profit, run history and stats.
  *
- * <p>The first time an instance asks for a record, its old per-instance file is folded in ({@link SharedFile#importLegacy}:
- * no double counting of copies) and moved to {@code <game dir>/killer560smod-records-moved/}, out of the config folder so
- * profiles never carry it.
+ * <p>The first time an instance asks for a record, its old per-instance file is folded in
+ * ({@link SharedFile#importLegacy}) and moved to {@code <game dir>/killer560smod-records-moved/}, out of the config
+ * folder so profiles never carry it.
  *
- * <p>A testkit client ({@code testkit.*} system properties) keeps its store in its own game folder, so a test never
- * touches his real records; {@code -Dkiller560smod.sharedDir=<dir>} names any other folder.
+ * <p>A testkit client keeps its store in its own game folder; {@code -Dkiller560smod.sharedDir=<dir>} names another.
  */
 public final class SharedRecords {
 
@@ -59,7 +56,7 @@ public final class SharedRecords {
         if (override != null && !override.isBlank()) return Paths.get(override).toAbsolutePath().normalize();
         if (System.getProperty("testkit.scenario") != null || System.getProperty("testkit.quiet") != null
                 || System.getProperty("testkit.suite") != null) {
-            // A test client's own sandbox, emptied when the client starts so one run's records never reach the next.
+            // A test client's sandbox, emptied at start.
             Path dir = FabricLoader.getInstance().getGameDir().resolve("killer560smod-shared").toAbsolutePath().normalize();
             deleteTree(dir);
             return dir;
@@ -72,9 +69,7 @@ public final class SharedRecords {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         String home = System.getProperty("user.home");
         if (os.contains("win")) {
-            // In the user folder, NOT %APPDATA%: Windows virtualizes a packaged app's writes to a NEW %APPDATA% folder
-            // into the app's own LocalCache, so a tool run from one (the Claude desktop app, 2026-11-01) filled a
-            // store the game never saw - the owner opened /profit in a 26.3 instance and it was empty.
+            // Not %APPDATA%: Windows redirects a packaged app's new folders there into its own LocalCache.
             return Paths.get(home, ".killer560smod", "shared");
         }
         if (os.contains("mac")) return Paths.get(home, "Library", "Application Support", "killer560smod", "shared");
@@ -83,10 +78,7 @@ public final class SharedRecords {
                 "killer560smod", "shared");
     }
 
-    /**
-     * Folds a store left at the first location, {@code %APPDATA%\killer560smod\shared} (2026-11-01, a few hours), into
-     * {@code root} with the same no-double-count import as an instance's old file, then renames it so this runs once.
-     */
+    /** Folds an old {@code %APPDATA%\killer560smod\shared} store into {@code root} (no double counting), then renames it. */
     private static void foldOldAppDataStore(Path root) {
         String appData = System.getenv("APPDATA");
         if (appData == null) return;
@@ -146,8 +138,7 @@ public final class SharedRecords {
                 return lastAccount;
             }
         } catch (RuntimeException notHere) {
-            // Seen 2026-11-01: testkit 75 asked from its test thread and got no account (a run history landed under
-            // accounts/unknown). Off the client thread, answer with the account last read on it.
+            // Off the client thread: answer with the account last read on it.
         }
         return lastAccount != null ? lastAccount : "unknown";
     }
@@ -165,8 +156,7 @@ public final class SharedRecords {
     public static SharedFile file(RecordCatalog.Kind kind) {
         Path p = pathOf(kind).toAbsolutePath().normalize();
         SharedFile f = FILES.computeIfAbsent(p, path -> new SharedFile(path, kind.policy()));
-        // Checked on every call, not only the first: an old file that turns up later (a config folder copied in from an
-        // older install while the game runs) is folded in too. It is one exists() check when there is none.
+        // Every call, so an old file that turns up later is folded in too (one exists() check otherwise).
         migrateLegacy(kind, f);
         return f;
     }

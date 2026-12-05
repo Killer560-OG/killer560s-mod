@@ -15,50 +15,32 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Our own Friends List menu's data (killer560's 8.7, reworked 2026-09-27): "For the friends list it should go
- * based off of my ingame friendslist. If i add someone in the menu or something then it should also add them
- * on the server." This used to be a small hand-curated list, independent of Hypixel's own - that's exactly
- * the divergence he flagged. It is now a MIRROR of the real Hypixel {@code /fl} output, kept in sync by
- * {@link FriendsListSync} (which also sends the real {@code /f add}/{@code /f remove} for anything done from
- * this mod's own menu - see that class's doc for how the read side actually works and its honestly-documented
- * limits).
+ * The Friends List menu's data: a MIRROR of the real Hypixel {@code /fl} output, kept in sync by
+ * {@link FriendsListSync}, which also sends the real {@code /f add} / {@code /f remove} for anything done from the menu.
  * <p>
- * <b>Keyed by NAME, not UUID</b> - a deliberate exception to this package's own established rule
- * ({@link BestFriendsStore} and the old version of this class both store people by UUID, never IGN, "incase
- * they ever change their name"). Hypixel's real {@code /fl} chat output only ever gives a name, never a UUID,
- * so requiring a UUID up front would mean either blocking the mirror on a Mojang lookup per friend (slow, and
- * wrong the moment it fails for an account that no longer resolves) or inventing a second, UUID-keyed shadow
- * list that could disagree with what {@code /fl} just said - exactly the kind of "half-works and silently
- * diverges" this rework exists to avoid. A UUID is still resolved lazily per friend (for the head icon and a
- * same-tab-list-instance presence check) and cached here, but it never gates whether someone IS a friend.
+ * <b>Keyed by NAME, not UUID</b> (unlike {@link BestFriendsStore}): {@code /fl} output only gives a name, and
+ * requiring a UUID would block the mirror on a Mojang lookup per friend or need a second list that could disagree with
+ * {@code /fl}. A UUID is still resolved lazily per friend (head icon, presence check) but never gates membership.
  * <p>
- * {@link #enabled} is the {@code /fl} toggle from the original brief: OFF (false) means bare {@code /fl}
- * passes straight through to Hypixel's own friends list, exactly as if this mod didn't exist. ON means bare
- * {@code /fl} opens {@link FriendsListScreen} instead. Either way {@code /flcustom} and {@code /flhypixel}
- * always reach the specific one requested, regardless of this setting - see {@link FriendsListCommands}.
+ * {@link #enabled} is the {@code /fl} toggle: off passes bare {@code /fl} through to Hypixel, on opens
+ * {@link FriendsListScreen}. {@code /flcustom} always reaches ours; see {@link FriendsListCommands}.
  */
 public final class FriendsListConfig {
 
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-friendslist.json");
 
-    /** One real Hypixel friend, as last mirrored from {@code /fl}. Mutable so a re-sync/note edit doesn't need
-     *  to rebuild the whole list. */
+    /** One Hypixel friend, as last mirrored from {@code /fl}. */
     public static final class Friend {
-        /** Hypixel's own spelling of the name, as last seen in {@code /fl} - the real identity key (see the
-         *  class doc for why this isn't a UUID). */
+        /** Hypixel's spelling of the name as last seen in {@code /fl}; the identity key. */
         public String name;
-        /** Resolved lazily through {@code players.PlayerNames} once this friend is first seen this session -
-         *  null until then, never required for {@code name} to count as a real friend. Not persisted: a
-         *  restart re-resolves it rather than trusting a UUID cache that might be stale for a rename. */
+        /** Resolved lazily through {@code players.PlayerNames}; null until then. Not persisted (a rename could make it stale). */
         public transient UUID uuid;
-        /** true/false when {@code /fl} categorized this friend as Online/Offline that sync, null when the
-         *  real output didn't split by online status that time (see {@link FriendsListSync}'s doc) - in which
-         *  case {@link FriendsListScreen} falls back to the old tab-list-only "Nearby now" heuristic. Not
-         *  persisted - it's live sync state, stale the moment a restart happens. */
+        /** True/false when the last {@code /fl} split friends by Online/Offline, else null and {@link FriendsListScreen}
+         *  falls back to the tab-list "Nearby now" check. Not persisted. */
         public transient Boolean onlineHint;
-        /** What the last real {@code /fl} said this friend was doing ("SkyBlock - Garden", "Offline", ...),
-         *  null if never seen. Persisted with {@link #activityAtMs}, so after a restart it still shows, aged. */
+        /** What the last {@code /fl} said this friend was doing ("SkyBlock - Garden", "Offline"), null if never seen.
+         *  Persisted with {@link #activityAtMs}. */
         public String activity;
         public long activityAtMs;
         /** Local-only annotation, never sent to Hypixel and never affects membership. */
@@ -74,18 +56,12 @@ public final class FriendsListConfig {
 
     private boolean enabled = false;
     private boolean partyFriendsOnTop = true;
-    /** Keyed by lowercase name; iteration order is insertion order, which {@link #applyRealSync} rebuilds
-     *  fresh from Hypixel's own listing order every successful sync. */
+    /** Keyed by lowercase name, in Hypixel's listing order ({@link #applyRealSync} rebuilds it each sync). */
     private final Map<String, Friend> friends = new LinkedHashMap<>();
-    /** Whether {@code /fl} has ever been successfully parsed this - well, ever (persisted, so a restart
-     *  doesn't forget and claim "never synced" about a list it showed just fine last session). See
-     *  {@link FriendsListScreen}'s "never synced" honesty message, which this gates. */
+    /** Whether {@code /fl} has ever been parsed (persisted); gates {@link FriendsListScreen}'s "never synced" message. */
     private boolean everSynced = false;
     private long lastSyncedAtMs = 0L;
-    /** {@link FriendsListSync} sets this when the {@code /fl} block it just parsed looked cut short (an
-     *  "and N more" / "..." tail) - Hypixel's own real pagination shape for a long friends list is not
-     *  something this mod has been able to confirm against a live session (see that class's doc), so rather
-     *  than silently showing a partial list as if it were complete, this is surfaced in the screen. */
+    /** Set by {@link FriendsListSync} when the parsed {@code /fl} block looked cut short, so the screen does not show a partial list as complete. */
     private boolean lastSyncTruncated = false;
 
     private FriendsListConfig() {
@@ -223,17 +199,13 @@ public final class FriendsListConfig {
     }
 
     /**
-     * Replaces the whole mirrored list with what {@link FriendsListSync} just parsed off a real {@code /fl} -
-     * always a full replace, never a merge, so this can never drift from what Hypixel just said (an add/remove
-     * made elsewhere - another client, the Hypixel website - shows up on the very next sync same as one made
-     * through this mod). Existing {@link Friend#note}/{@link Friend#firstSeenAtMs} survive a re-sync by name
-     * match; {@link Friend#uuid}/{@link Friend#onlineHint} are set directly on the same in-place object by the
-     * caller (see {@link FriendsListSync#applySync}), not through this method.
+     * Replaces the whole mirrored list with what {@link FriendsListSync} just parsed off {@code /fl}: a full replace,
+     * never a merge, so it cannot drift from Hypixel. {@link Friend#note} and {@link Friend#firstSeenAtMs} survive by
+     * name match; the caller sets {@link Friend#uuid} and {@link Friend#onlineHint} on the returned objects.
      *
-     * @param namesInOrder Hypixel's own listing order for this sync.
-     * @param truncated    see {@link #lastSyncTruncated}'s doc.
-     * @return the (possibly reused) {@link Friend} objects in the same order, for the caller to attach
-     *         {@code uuid}/{@code onlineHint} to.
+     * @param namesInOrder Hypixel's listing order for this sync.
+     * @param truncated    see {@link #lastSyncTruncated}.
+     * @return the (possibly reused) {@link Friend} objects in the same order.
      */
     public List<Friend> applyRealSync(List<String> namesInOrder, boolean truncated) {
         Map<String, Friend> next = new LinkedHashMap<>();

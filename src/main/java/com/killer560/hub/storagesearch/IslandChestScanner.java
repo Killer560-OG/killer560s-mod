@@ -18,18 +18,11 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Finds the chest blocks around killer560 - including ones he is nowhere near any more.
+ * Finds chest blocks around the player, including ones far away. Vanilla's chunk cache answers only inside its view
+ * ring; with {@link ChunkCacheManager} on, {@code getChunk(..., FULL, false)} falls back to the cached chunk, so a
+ * chest stays discoverable for the world session. With it off only the vanilla ring is searched.
  * <p>
- * This is the half of island-chest search that needs {@link ChunkCacheManager}: vanilla's
- * {@code ClientChunkCache} only answers for chunks inside its fixed ring around the view center, so walking to the
- * other end of the island is enough to make a chest you opened five seconds ago unreadable. With the Chunk Cache on,
- * {@code Level.getChunk(..., FULL, false)} falls back to the cached chunk object (and its block entities, which that
- * feature deliberately keeps alive through unload), so a chest stays discoverable for the rest of the world session.
- * With it off this still works - just only within vanilla's own ring, which is what the search screen warns about.
- * <p>
- * Deliberately on demand: the scan runs when the search index is built (and at most once every
- * {@link #CACHE_MS}), never per frame. A naive per-frame version of this walks every cached chunk's block-entity map
- * thousands of times a second, which is exactly the kind of thing that cost this mod its frame rate before.
+ * On demand only: runs when the search index is built, at most once per {@link #CACHE_MS}, never per frame.
  */
 public final class IslandChestScanner {
 
@@ -47,8 +40,7 @@ public final class IslandChestScanner {
     /** True when the Chunk Cache is on, i.e. when chests outside vanilla's own chunk ring are discoverable. */
     public static boolean chunkCacheActive() { return ChunkCacheManager.isActive(); }
 
-    /** Every chest/barrel/shulker block position in a {@code radiusChunks} chunk square around the player that this
-     *  client can still read (loaded, or kept by the Chunk Cache). Memoized - see the class doc. */
+    /** Every chest/barrel/shulker position within {@code radiusChunks} chunks of the player that is still readable. Memoized. */
     public static List<BlockPos> scan(int radiusChunks) {
         Minecraft client = Minecraft.getInstance();
         ClientLevel level = client.level;
@@ -80,11 +72,7 @@ public final class IslandChestScanner {
         return found;
     }
 
-    /**
-     * @return the cache keys of remembered chests whose block is provably gone - the chunk is readable right now
-     *         and there is no chest-like block entity at that position any more. A chest in a chunk this client
-     *         cannot read is left alone (absence of evidence, not evidence of absence).
-     */
+    /** Keys of remembered chests provably gone: the chunk is readable and holds no chest-like block entity there. Unreadable chunks are left alone. */
     public static List<String> scanForMissing(List<IslandChestCache.ChestEntry> entries) {
         Minecraft client = Minecraft.getInstance();
         ClientLevel level = client.level;
@@ -117,9 +105,7 @@ public final class IslandChestScanner {
         return count;
     }
 
-    /** A double chest reports one block entity per half, so this can legitimately return two positions for what
-     *  looks like one chest - that matches how the contents were captured (per opened screen, keyed on the half
-     *  killer560 actually clicked). */
+    /** A double chest has one block entity per half, matching how contents are captured (keyed on the half clicked). */
     public static boolean isChestLike(BlockEntity blockEntity) {
         return blockEntity instanceof ChestBlockEntity
                 || blockEntity instanceof BarrelBlockEntity

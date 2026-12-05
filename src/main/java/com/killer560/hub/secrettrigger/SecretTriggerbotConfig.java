@@ -6,9 +6,7 @@ import com.killer560.hub.util.ConfigJson;
 
 import java.nio.file.Path;
 
-/** Persisted "Secret Triggerbot" settings - see {@link SecretTriggerbotFeature}. Cheat build only, ships disabled.
- *  Slider ranges follow the SecretTriggerbot ("Interact delay" 0-5 ticks is exposed here in ms, same as the
- *  Simon Says trigger bot delay; "Swap slot" 1-9; "Swap back" default off). */
+/** Persisted "Secret Triggerbot" settings, see {@link SecretTriggerbotFeature}. Cheat build only. */
 public final class SecretTriggerbotConfig {
 
     public static final int MAX_DELAY_MS = 500;

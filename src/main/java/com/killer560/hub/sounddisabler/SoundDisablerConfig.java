@@ -20,10 +20,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The Sound Disabler tab's settings (2026-11-02): the master switch (off by default), one switch per {@link MutedSound}
- * (every row off; killer560 2026-11-02: "dont have it on by default"), Show Sound IDs, and since sounddisabler-menu-1118 the
- * per-sound list the Custom Sounds screen edits (a mute and a 0..200% volume for any sound id) plus the Volume Sliders option
- * that gives every preset row a volume too. Stored as {@code killer560smod-sound-disabler.json}: {@code {"enabled": false,
+ * The Sound Disabler tab's settings: the master switch, one switch per {@link MutedSound} (all off by default), Show
+ * Sound IDs, the per-sound list the Custom Sounds screen edits (a mute and a 0..200% volume for any sound id) and the
+ * Volume Sliders option that gives every preset row a volume too. Stored as {@code killer560smod-sound-disabler.json}: {@code {"enabled": false,
  * "sounds": {"bonzo_staff": false, ...}, "showIds": false, "volumeSliders": false, "presetVolumes": {"bonzo_staff": 50},
  * "custom": [{"id": "minecraft:entity.villager.ambient", "muted": true, "volume": 100}]}}. Only changed sounds are stored.
  * An older {@code "custom"} string ("entity.villager.*, block.note_block.harp") is read as muted entries.

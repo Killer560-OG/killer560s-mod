@@ -23,44 +23,32 @@ public final class SplitTimersConfig {
 
     private boolean enabled = false;
     private boolean announceInChat = true;
-    // Killer560's own explicit request (2026-09-14): "for others it should go based off of section open.
-    // So use the split timer to figure out when p2 started, then how long it took for their chat
-    // message... (od has this feature.)" - real reference: the confirmed TerminalTimes.kt, which
-    // rewrites the real "X completed a device!"/"X activated a lever!" chat line in place to append how
-    // long the current split segment has been running. Defaults on, matching that being a definite ask.
-    // M7 Phase 5 lines (2026-09-15, killer560's M7 request "split timers lines to the right ... relic stuff"):
-    // per-dragon spawn->kill and relic spawn/placed rows from P5Splits. New, so default OFF.
+    // M7 Phase 5 lines: per-dragon spawn->kill and relic spawn/placed rows from P5Splits.
     private boolean p5DragonLines = false;
     private boolean p5RelicLines = false;
     /** true = a column to the right of the normal split rows, false = under them. */
     private boolean p5LinesRight = true;
-    /** The reference {@code WatcherSplits} "Watcher Move" - entity-movement driven, not a chat line. Default OFF. */
+    /** "Watcher Move": entity-movement driven, not a chat line. Default OFF. */
     private boolean watcherMoveSplit = false;
-    /** killer560, 2026-12-01: one chat line with the time to 300 score, with and without lag. On with Split Timers (off by default). */
+    /** One chat line with the time to 300 score, with and without lag. On with Split Timers. */
     private boolean score300Split = true;
-    // Core entry times (2026-09-16, killer560: "add a time to enter core after terms finish timer with an
-    // option to send slowest to chat") - see CoreEntryTimes.
+    // Core entry times: see CoreEntryTimes.
     private boolean coreEntryTimes = false;
     /** Prints the slowest player into the core as a client-side Mod Chat line. Default OFF. */
     private boolean coreEntrySlowestChat = false;
     /** Sends that same line to PARTY chat (everyone sees it). Separate toggle, default OFF, once per run. */
     private boolean coreEntrySlowestParty = false;
-    /** Shows the same slowest-into-core result at the very bottom of the Split Timers HUD, independent of the
-     *  chat/party announce toggles above - killer560, 2026-09-20: "at the very bottom of the split timers show
-     *  the slowest person into core and their time." Default OFF like every new HUD line here. */
+    /** Shows the same slowest-into-core result at the bottom of the Split Timers HUD, independent of the
+     *  chat/party announce toggles above. Default OFF. */
     private boolean coreEntrySlowestHud = false;
     private boolean coreEntryOnlySlowest = false;
-    /** killer560, 2026-11-01: "split timers should have an option to show recore stuff even if split timers are off" -
-     *  Core Entry times (and their HUD rows) run with the Split Timers switch off. Default OFF. */
+    /** Core Entry times (and their HUD rows) run with the Split Timers switch off. Default OFF. */
     private boolean coreEntryWithoutSplits = false;
 
-    /** Lagless time (see SplitLagClock) in "(...)" after every time the splits show. ON by default since the
-     *  2026-10-08 layout, whose every row reads "real (lagless)". The 2026-09-20 layout toggles (divider, Boss Entry,
-     *  Boss, Total With/Without Lag, Lag Lost) and Clear Splits are gone: that layout is now fixed, and their old keys
-     *  in a saved file are ignored. */
+    /** Lagless time (see SplitLagClock) in "(...)" after every time the splits show. Old layout toggle keys in a
+     *  saved file are ignored. */
     private boolean laglessTimes = true;
-    /** killer560, 2026-11-01: "have an option for it to count every .01s or only .05 seconds (a tick counting option).
-     *  It would just round to the nearest .05 for that one." Cheat build only. Default OFF (every 0.01 s). */
+    /** Round times to the nearest 0.05 s (one tick) instead of every 0.01 s. Default OFF. */
     private boolean tickCounting = false;
 
     private SplitTimersConfig() {
@@ -185,7 +173,7 @@ public final class SplitTimersConfig {
     /** The stored Tick Counting switch. */
     public boolean isTickCountingRaw() { return tickCounting; }
 
-    /** Tick Counting in effect (legit and cheat builds alike since 2026-11-02). */
+    /** Tick Counting in effect (legit and cheat builds alike). */
     public boolean isTickCounting() { return tickCounting; }
 
     public void setTickCounting(boolean v) { tickCounting = v; }

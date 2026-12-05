@@ -11,10 +11,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Tells the custom leap menu when a container's slots were last replaced whole (a contents packet) or touched one at a
- * time (a slot packet), so it can take a complete menu on the first frame instead of waiting out its settle window
- * (2026-10-11, the leap delay). TAIL only: on the netty thread both handlers bail out at their first line (they
- * re-queue themselves to the render thread), so TAIL is reached once, on the render thread, after the slots are set.
- * Targets checked with javap on 26.1.2 and 26.2 ({@code handleContainerContent}, {@code handleContainerSetSlot}).
+ * time (a slot packet), so it can take a complete menu on the first frame instead of waiting out its settle window.
+ * TAIL only: on the netty thread both handlers bail at their first line and re-queue to the render thread, so TAIL is
+ * reached once, there, after the slots are set.
  */
 @Mixin(ClientPacketListener.class)
 public abstract class SpiritLeapContentMixin {

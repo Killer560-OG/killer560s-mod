@@ -8,8 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Skips the chest texture (and inventory panel) behind the custom leap menu - same hook the terminal Custom GUI
- *  uses ({@code TerminalSolverBackgroundMixin}). */
+/** Skips the chest texture (and inventory panel) behind the custom leap menu, like {@code TerminalSolverBackgroundMixin}. */
 @Mixin(ContainerScreen.class)
 public abstract class SpiritLeapBackgroundMixin {
 

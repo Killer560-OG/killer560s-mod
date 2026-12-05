@@ -26,20 +26,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Custom Spirit Leap menu. Replaces Hypixel's "Spirit Leap" chest GUI with 4 big boxes (one per teammate, name
- * only) - the real chest and your inventory are hidden while it is open, same as the terminal Custom GUI
- * (see {@code spiritleap/mixin/SpiritLeapHideMixin}). Clicking a quarter of the screen (or pressing 1-4) sends
- * the same container click a click on that teammate's head would.
+ * Custom Spirit Leap menu. Replaces Hypixel's "Spirit Leap" chest GUI with 4 big boxes (one per teammate); the real
+ * chest and inventory are hidden while it is open ({@code SpiritLeapHideMixin}). Clicking a quarter of the screen (or
+ * pressing 1-4) sends the same container click a click on that teammate's head would.
  * <p>
- * Spot order comes from the Leap Order editor ({@link com.killer560.hub.leapmenu.LeapOrderScreen}) for the class
- * you are playing; anyone not placed there fills the remaining spots in Hypixel's own order. Targets are
- * re-read from the live slots every frame because Hypixel's items arrive after the screen opens (the reference
- * 26.1.2 LeapMenu does the same) - but only once those slots have settled, see {@code MenuState}.
- * <p>
- * 2026-10-11 batch (killer560): a face in each box (Show Player Heads); the Map in Clear style (the dungeon map with a
- * clickable face per teammate during the clear, the boxes in boss); targets taken on the first frame when the whole menu
- * has arrived (the old settle window was the "really long delay" he felt); the layout frozen while a leap click is in
- * flight; and no carried head drawn on the cursor ({@code SpiritLeapHideMixin}).
+ * Spot order comes from the Leap Order editor ({@link com.killer560.hub.leapmenu.LeapOrderScreen}) for the class you
+ * are playing; anyone not placed there fills the remaining spots in Hypixel's own order. Targets are re-read from the
+ * live slots every frame, but only once those slots have settled, see {@code MenuState}. The Map in Clear style draws
+ * the dungeon map with a clickable face per teammate during the clear and the boxes in boss.
  */
 public final class SpiritLeapOverlayFeature {
 
@@ -53,12 +47,9 @@ public final class SpiritLeapOverlayFeature {
     }
 
     /**
-     * Per-screen "the menu has settled" state. Hypixel sends the screen first and the head stacks a few ticks later
-     * (and can re-send them), so the first frames of a leap menu read empty or half-filled slots - which would draw
-     * the wrong names in the wrong spots and, worse, leap to whoever happened to be in the quarter you clicked.
-     * Same content-stability gate {@code terminals/TerminalSolverFeature} uses instead of a blind delay: targets are
-     * only accepted once two consecutive frames read the same slots with at least one head in them, and nothing is
-     * drawn or clicked before that.
+     * Per-screen "the menu has settled" state. Hypixel sends the screen first and the head stacks a few ticks later,
+     * so early frames read empty or half-filled slots and could leap to the wrong player. Targets are accepted only
+     * once the slots stay unchanged with at least one head in them; nothing is drawn or clicked before that.
      */
     private static final class MenuState {
         private List<ItemStack> snapshot = List.of();
@@ -75,11 +66,8 @@ public final class SpiritLeapOverlayFeature {
     }
 
     /**
-     * How long a leap click holds the layout still (killer560, 2026-10-11: "when I click on a name it shifts the names
-     * around for a split second on my screen because it thinks the player is gone since I am holding their head").
-     * The click picks the head up client-side until Hypixel answers, so for a moment that slot is empty and a re-read
-     * would drop the teammate and slide everyone after them along. Hypixel closes the menu on a leap well inside this;
-     * if it does not (a refused leap), reading resumes afterward.
+     * How long a leap click holds the layout still: the click picks the head up client-side until Hypixel answers, so
+     * a re-read would see that slot empty and slide everyone along. If the leap is refused, reading resumes afterward.
      */
     private static final long FREEZE_MS = 1500L;
 
@@ -133,11 +121,8 @@ public final class SpiritLeapOverlayFeature {
     }
 
     /**
-     * How long the slots have to stay unchanged before they count as settled. Frame-to-frame stability alone is not
-     * enough: at any normal frame rate two consecutive frames are ~5-16ms apart, well inside one 50ms tick, so a menu
-     * arriving slot-by-slot reads "stable" between two packets and a click could still leap to the wrong player -
-     * exactly what this gate exists to stop. Two ticks' worth covers that without a blind fixed delay, since the
-     * window only starts once the contents have stopped changing.
+     * How long the slots have to stay unchanged before they count as settled. Two consecutive frames are well inside
+     * one 50ms tick, so frame stability alone would read "stable" between two packets; two ticks' worth covers that.
      */
     private static final long SETTLE_MS = 110L;
 
@@ -157,8 +142,7 @@ public final class SpiritLeapOverlayFeature {
         return screen != null && screen == activeScreen && SpiritLeapOverlayConfig.getInstance().isEnabled();
     }
 
-    /** Exact titles only (the reference uses equalsOneOf("Spirit Leap", "Teleport to Player")) - a substring match would also
-     *  hijack and hide e.g. a Bazaar/AH page for the Spirit Leap item. */
+    /** Exact titles only: a substring match would also hide e.g. a Bazaar/AH page for the Spirit Leap item. */
     private static boolean isLeapTitle(String title) {
         String plain = ChatFormatting.stripFormatting(title);
         String t = plain == null ? "" : plain.trim();
@@ -266,10 +250,8 @@ public final class SpiritLeapOverlayFeature {
         });
     }
 
-    /** A leap menu with nothing to leap to yet is drawn as this after {@link #EMPTY_NOTICE_MS}, never as nothing: the
-     *  overlay hides the chest, so an empty menu used to be an invisible open screen - the mouse freed, the camera and
-     *  every movement key dead until Escape or the inventory key closed it (killer560, 2026-11-01: "i cant move my mouse
-     *  or walk or anything. I have to alt tab out of the game and back in and open my inventory"). */
+    /** An empty leap menu is drawn as a notice after this long, never as nothing: the overlay hides the chest, so an
+     *  empty menu would be an invisible open screen with movement keys dead until Escape. */
     private static final long EMPTY_NOTICE_MS = 300L;
 
     private static void renderEmptyNotice(GuiGraphicsExtractor graphics, int width, int height) {
@@ -305,10 +287,8 @@ public final class SpiritLeapOverlayFeature {
     }
 
     /**
-     * Re-reads the menu's own slots and keeps {@code state.targets} in step with them, but only once the slots have
-     * settled (see {@link MenuState}). After that the targets are refreshed whenever they really change - Hypixel
-     * re-sends the contents of an open leap menu (a teammate dying/leaving) - but a read that has gone empty is
-     * ignored: that is the menu being torn down, not a new set of targets.
+     * Re-reads the menu's own slots into {@code state.targets} once they have settled (see {@link MenuState}), and
+     * again whenever they really change (a teammate dying/leaving); a read that has gone empty is a teardown, ignored.
      */
     private static void poll(AbstractContainerScreen<?> containerScreen, MenuState state) {
         long now = System.currentTimeMillis();
@@ -317,12 +297,9 @@ public final class SpiritLeapOverlayFeature {
         }
         List<ItemStack> items = containerItems(containerScreen);
         boolean anyHead = items.stream().anyMatch(item -> !item.isEmpty() && item.is(Items.PLAYER_HEAD));
-        // Fast path (2026-10-11, killer560: "it feels like there is a really long delay between when i use my leap
-        // then when the menu actually opens"). The settle window below is the delay he felt: SETTLE_MS of nothing
-        // drawn after the heads arrive. It exists so a menu still arriving slot by slot is never clicked half-filled,
-        // and in two cases there is nothing still arriving: a full contents packet replaces every slot at once, and a
-        // menu already holding a head for every teammate the party tracker knows is complete. Either is taken on the
-        // first frame; anything else still goes through the window.
+        // Fast path: nothing is still arriving after a full contents packet (it replaces every slot at once) or when
+        // the menu holds a head for every teammate the party tracker knows. Either is taken on the first frame;
+        // anything else goes through the SETTLE_MS window.
         long seq = fullContentSeq;
         boolean fullPacket = false;
         if (seq != state.seenFullSeq && fullContentContainerId == containerScreen.getMenu().containerId) {
@@ -377,8 +354,6 @@ public final class SpiritLeapOverlayFeature {
             lastOpenToReadyMs = (System.nanoTime() - openedAtNanos) / 1e6;
         }
         if (first || !fresh.equals(state.targets)) {
-            // Hypixel re-sends the contents of an open leap menu (a teammate dying/leaving); a change goes through
-            // the same window before it is trusted.
             state.targets = fresh;
             PartyTracker.noteTeammates(fresh.stream().map(LeapTarget::name).toList());
         }
@@ -483,7 +458,7 @@ public final class SpiritLeapOverlayFeature {
         return spotFor(mouseX, mouseY, width, height);
     }
 
-    /** The whole screen counts as 4 quarters for clicking (the behavior) - the boxes are a visual guide. */
+    /** The whole screen counts as 4 quarters for clicking; the boxes are a visual guide. */
     private static int spotFor(double mouseX, double mouseY, int width, int height) {
         int row = mouseY >= height / 2.0 ? 1 : 0;
         int col = mouseX >= width / 2.0 ? 1 : 0;
@@ -492,8 +467,7 @@ public final class SpiritLeapOverlayFeature {
 
     private static void render(GuiGraphicsExtractor graphics, int width, int height, String[] spots, int mouseX, int mouseY) {
         float scale = SpiritLeapOverlayConfig.getInstance().getScale();
-        // Up to 400% (SpiritLeapOverlayConfig.MAX_SCALE): whatever the setting, the 2x2 grid (boxes + gaps) is shrunk to
-        // fit inside the window with a 10px margin, so it never runs off-screen on small windows / big GUI scales.
+        // Whatever the scale setting, the 2x2 grid is shrunk to fit the window with a 10px margin.
         float fit = Math.min((width - 20) / (float) (BOX_W * 2 + GAP * 2), (height - 20) / (float) (BOX_H * 2 + GAP * 2));
         scale = Math.max(0.1f, Math.min(scale, fit));
         int boxW = Math.max(1, (int) (BOX_W * scale));
@@ -514,7 +488,7 @@ public final class SpiritLeapOverlayFeature {
             int color = SpiritLeapOverlayConfig.getInstance().isUseClassColors() && cls != null ? cls.color()
                     : (menu == null ? ThemeAccent.accent(0xFFCC6600) : menu.accent());
 
-            // Dead teammates (tab list "(DEAD)") get a red-tinted box - no extra text, and the click still goes through.
+            // Dead teammates (tab list "(DEAD)") get a red-tinted box; the click still goes through.
             boolean dead = PartyTracker.isDead(name);
             int fill = dead ? (spot == hovered ? 0xE0501414 : 0xCC350A0A) : (menu == null ? (spot == hovered ? 0xE0262626 : 0xCC0D0D0D)
                     : (spot == hovered ? com.killer560.hub.gui.OverlayPalette.alpha(menu.cardHover(), 0xE0)

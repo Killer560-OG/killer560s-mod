@@ -9,22 +9,18 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Secret Waypoints settings - see {@link SecretWaypointsFeature}. Ships disabled by
- *  default. */
+/** Persisted Secret Waypoints settings, see {@link SecretWaypointsFeature}. */
 public final class SecretWaypointsConfig {
 
     public enum Style { FILL, OUTLINE, FILL_OUTLINE }
 
-    /** killer560 (change 62): "add an option for a full block waypoint vs a hitbox only waypoint."
-     *  FULL_BLOCK is the 1x1x1 block the secret sits in (what this feature always drew); HITBOX is the real
-     *  vanilla hitbox of the thing you are actually looking for (chest shape / dropped item / bat). */
+    /** FULL_BLOCK is the 1x1x1 block the secret sits in; HITBOX is the real hitbox of the chest, item or bat. */
     public enum BoxSize { FULL_BLOCK, HITBOX }
 
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-secretwaypoints.json");
 
-    /** Blocks: how far the renderer draws a waypoint. Fixed since 2026-10-20 (killer560: the Render Distance option
-     *  was removed on purpose, and its saved field with it). */
+    /** Blocks: how far the renderer draws a waypoint (fixed, not a setting). */
     public static final int MAX_RENDER_DISTANCE = 256;
 
     private static SecretWaypointsConfig instance;
@@ -32,16 +28,9 @@ public final class SecretWaypointsConfig {
     private boolean enabled = false;
     private Style style = Style.FILL_OUTLINE;
     private float lineWidth = 2f;
-    /** killer560 (change 62): "draw them through walls" - that is the whole point of a preloaded waypoint,
-     *  so it ships on; the toggle exists for anyone who wants the old depth-tested boxes back. */
     private boolean throughWalls = true;
     private BoxSize boxSize = BoxSize.HITBOX;
-    // The DungeonWaypoints defaults (killer560, 2026-09-21: "I would like the colors by default to match
-    // another mod's coloring style"): chest MAGENTA, item its favoriteColor (0,134,255), bat GREEN, essence BLACK, key RED.
-    // Superseded 2026-09-27 (killer560: "change chest colors to be green and bats to be a brown") - chest takes the
-    // green bats gave up, bats move to brown. See the colorPassV2 migration below for existing configs. Exposed as
-    // public constants so the GUI's color pickers can offer a real "Set Default" (same reason
-    // EtherwarpOverlayConfig.DEFAULT_SAFE_COLOR/DEFAULT_FAILED_COLOR exist).
+    // Public so the color pickers can offer "Set Default".
     public static final int DEFAULT_CHEST_COLOR = 0xFF00FF00;
     public static final int DEFAULT_ITEM_COLOR = 0xFF0086FF;
     public static final int DEFAULT_WITHER_COLOR = 0xFF000000;
@@ -52,17 +41,12 @@ public final class SecretWaypointsConfig {
     private int witherColor = DEFAULT_WITHER_COLOR;
     private int batColor = DEFAULT_BAT_COLOR;
     private int redstoneKeyColor = DEFAULT_REDSTONE_KEY_COLOR;
-    /** killer560, 2026-09-27: "it also needs to highlight levers just like it does secrets but only during clear...
-     *  You can choose the color for levers." No the reference precedent for this one (levers aren't in its secret
-     *  waypoint set at all - see {@link SecretWaypointsFeature}'s lever-scan note), so the default is just a color
-     *  that doesn't collide with any of the five above. */
+    /** Levers are highlighted only during clear; the default collides with none of the five colors above. */
     public static final int DEFAULT_LEVER_COLOR = 0xFFFFA500;
     private int leverColor = DEFAULT_LEVER_COLOR;
     /** Draw the secret's name (Chest, Item, Bat, Wither Essence, Redstone Key, Lever) above its waypoint. */
     private boolean showNames = false;
-    /** killer560, 2026-10-05: "add crypt and prince waypoints as toggleables for secret waypoints ... There should
-     *  be a toggle to show princes and a toggle to show crypts." Both off by default; found by
-     *  {@link CryptScanner}, not the room database (which only has a crypt COUNT). */
+    /** Found by {@link CryptScanner}, not the room database (which only has a crypt count). */
     private boolean showCrypts = false;
     private boolean showPrinces = false;
     /** Colors that collide with none of the six secret types: purple for a crypt, gold for the golden crypt. */
@@ -70,9 +54,7 @@ public final class SecretWaypointsConfig {
     public static final int DEFAULT_PRINCE_COLOR = 0xFFFFD700;
     private int cryptColor = DEFAULT_CRYPT_COLOR;
     private int princeColor = DEFAULT_PRINCE_COLOR;
-    /** killer560, 2026-11-01: "make an option to not show crypts or princes after you get the 5 crypts or 1 prince."
-     *  Five crypts is the most the score counts, and the prince's bonus comes once a run; on by default, since that is
-     *  what he asked for. */
+    /** Five crypts is the most the score counts, and the prince's bonus comes once a run. */
     private boolean hideCryptsAfterFive = true;
     private boolean hidePrincesAfterOne = true;
     /** Premade per-room routes (see {@link CommunityRoutes}); on by default, shown while Secret Waypoints is on. */
@@ -118,8 +100,7 @@ public final class SecretWaypointsConfig {
             cfg.hidePrincesAfterOne = ConfigJson.getBool(obj, "hidePrincesAfterOne", true);
             cfg.communityRoutes = ConfigJson.getBool(obj, "communityRoutes", true);
             if (!obj.has("noammDefaultsV1")) {
-                // One-time: older files saved the old colors and the Full Block size as plain values, so they are
-                // moved onto the new defaults once (colors match the reference, boxes sized to the object).
+                // One-time: older files saved the old colors and Full Block size; move them onto the new defaults.
                 SecretWaypointsConfig fresh = new SecretWaypointsConfig();
                 cfg.chestColor = fresh.chestColor;
                 cfg.itemColor = fresh.itemColor;
@@ -128,10 +109,7 @@ public final class SecretWaypointsConfig {
                 cfg.redstoneKeyColor = fresh.redstoneKeyColor;
                 cfg.boxSize = BoxSize.HITBOX;
             } else if (!obj.has("colorPassV2")) {
-                // One-time, 2026-09-27 (killer560: "change chest colors to be green and bats to be a brown"): a
-                // config that already went through the noammDefaultsV1 migration above still has the OLD chest
-                // (magenta) and bat (green) colors on disk. Only move a value that is still exactly the old
-                // default onto the new one - a color the picker was already used to change is left alone.
+                // One-time: move chest (old magenta) and bat (old green) only if still the old default.
                 if (cfg.chestColor == 0xFFFF00FF) {
                     cfg.chestColor = 0xFF00FF00;
                 }
@@ -170,7 +148,7 @@ public final class SecretWaypointsConfig {
         obj.addProperty("hidePrincesAfterOne", hidePrincesAfterOne);
         obj.addProperty("communityRoutes", communityRoutes);
         ConfigJson.write(CONFIG_PATH, obj);
-        // Everything on this page feeds the cached waypoint snapshot; rebuild it on the next tick.
+        // Every setting feeds the cached waypoint snapshot.
         SecretWaypointsFeature.invalidateCache();
     }
 
@@ -218,17 +196,14 @@ public final class SecretWaypointsConfig {
 
     public void setRedstoneKeyColor(int argb) { redstoneKeyColor = argb; }
 
-    /** killer560, 2026-09-27: "You can choose the color for levers." */
     public int getLeverColor() { return leverColor; }
 
     public void setLeverColor(int argb) { leverColor = argb; }
 
-    /** killer560, 2026-10-05: "a toggle to show crypts". */
     public boolean isShowCrypts() { return showCrypts; }
 
     public void setShowCrypts(boolean v) { showCrypts = v; }
 
-    /** killer560, 2026-10-05: "a toggle to show princes". */
     public boolean isShowPrinces() { return showPrinces; }
 
     public void setShowPrinces(boolean v) { showPrinces = v; }
@@ -241,12 +216,12 @@ public final class SecretWaypointsConfig {
 
     public void setPrinceColor(int argb) { princeColor = argb; }
 
-    /** killer560, 2026-11-01: stop drawing crypts once the tab list's "Crypts:" reaches 5. */
+    /** Stop drawing crypts once the tab list's "Crypts:" reaches 5. */
     public boolean isHideCryptsAfterFive() { return hideCryptsAfterFive; }
 
     public void setHideCryptsAfterFive(boolean v) { hideCryptsAfterFive = v; }
 
-    /** killer560, 2026-11-01: stop drawing princes once "A Prince falls" has been said this run. */
+    /** Stop drawing princes once "A Prince falls" has been said this run. */
     public boolean isHidePrincesAfterOne() { return hidePrincesAfterOne; }
 
     public void setHidePrincesAfterOne(boolean v) { hidePrincesAfterOne = v; }

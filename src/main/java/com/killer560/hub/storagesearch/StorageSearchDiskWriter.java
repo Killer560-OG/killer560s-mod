@@ -9,11 +9,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 
-/** Writes this feature's cache files off the render thread. The island-chest cache holds up to 400 chests as Base64 NBT
- *  and was rewritten whole, pretty-printed, on the render thread each time a chest screen closed with new contents - a
- *  multi-megabyte write mid-frame. A caller snapshots its (immutable) entries and hands over a supplier that builds the
- *  JSON from that snapshot; a newer write for the same file replaces one still waiting, and a JVM shutdown hook writes
- *  whatever is left so a quit right after closing a chest loses nothing. */
+/** Writes this feature's cache files off the render thread (the chest cache is multi-megabyte). A caller hands over a
+ *  supplier that builds the JSON from its snapshot; a newer write for the same file replaces a waiting one, and a
+ *  shutdown hook writes what is left. */
 final class StorageSearchDiskWriter {
 
     private static final Map<Path, Supplier<String>> PENDING = new ConcurrentHashMap<>();

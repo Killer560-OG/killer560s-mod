@@ -8,35 +8,25 @@ import java.util.regex.Pattern;
 /**
  * Which word of a lyric line is being sung, for the Spotify HUD's highlight.
  *
- * <p>lrclib's {@code syncedLyrics} is LRC: one timestamp per LINE. A few entries are "enhanced" LRC, with a
- * {@code <mm:ss.xx>} tag before each word; those words get their real start times. Every other line has none, and
- * its time is shared out by {@link #weight}: each word's syllables (vowel groups, a silent final e and the common
- * contractions handled) plus a little per letter, so "beautiful" gets about three times what "a" does. That is still
- * an ESTIMATE - a held note, a fast run or a pause inside the line puts it ahead or behind - and only per-word data
- * from the source (which lrclib rarely has) is exact. (killer560, 2026-10-20: an even split was right on the first word
- * and then drifted.) The line's time runs to the next line's timestamp, capped at {@link #MAX_SECONDS_PER_WORD} a word
- * so the instrumental gap after a line is not spread over its words too; no single word is given more than the cap.
+ * <p>LRC has one timestamp per line; enhanced LRC adds a {@code <mm:ss.xx>} tag per word. An untagged line's time is
+ * shared out by {@link #weight} (an estimate), running to the next line's timestamp but capped at
+ * {@link #MAX_SECONDS_PER_WORD} a word so an instrumental gap is not spread over the words.
  *
- * <p>No Minecraft types, so it can be checked on its own.
+ * <p>No Minecraft types.
  */
 public final class LyricTiming {
 
-    /** An enhanced-LRC word tag, {@code <01:02.34>}. Bounded digits: the text comes from a public lyrics site. */
+    /** An enhanced-LRC word tag, {@code <01:02.34>}; digits bounded since the text is from the web. */
     private static final Pattern WORD_TAG = Pattern.compile("<(\\d{1,3}):(\\d{1,2}(?:\\.\\d{1,3})?)>");
 
-    /** The longest an estimated word is given, in seconds. */
     static final double MAX_SECONDS_PER_WORD = 0.75;
 
-    /** What each letter adds to a word's weight, on top of its syllables. */
     static final double LETTER_WEIGHT = 0.1;
 
     private LyricTiming() {
     }
 
-    /**
-     * One parsed line: the text without word tags, its words, each word's start in seconds when the line had word tags
-     * ({@code wordStarts == null} when it did not), and each word's {@link #weight}.
-     */
+    /** One parsed line; {@code wordStarts} is null when the line had no word tags. */
     public record Parsed(String text, List<String> words, double[] wordStarts, double[] weights) {
         public Parsed(String text, List<String> words, double[] wordStarts) {
             this(text, words, wordStarts, LyricTiming.weights(words));
@@ -64,11 +54,7 @@ public final class LyricTiming {
         return syllables(word) + LETTER_WEIGHT * letters;
     }
 
-    /**
-     * Syllables in an English word, by vowel groups ({@code y} counts after the first letter), with a silent final
-     * {@code e} / {@code ed} / {@code es} taken off and contractions handled: {@code 's 're 'll 've 'd 'm} add nothing,
-     * {@code n't} adds one after a consonant (couldn't, didn't) and none after a vowel (don't, can't). At least 1.
-     */
+    /** Syllables by vowel groups, silent final e/ed/es removed; {@code n't} adds one after a consonant. At least 1. */
     public static int syllables(String raw) {
         String w = raw.toLowerCase(java.util.Locale.ROOT).replace((char) 0x2019, '\'');
         StringBuilder keep = new StringBuilder(w.length());
@@ -127,11 +113,7 @@ public final class LyricTiming {
         return c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u' || (c == 'y' && i > 0);
     }
 
-    /**
-     * How long each word of an untimed line is given, in seconds: the line's span (to {@code lineEnd}, capped at
-     * {@link #MAX_SECONDS_PER_WORD} a word) shared in proportion to {@link #weight}, with no word over the cap - any
-     * excess goes to the uncapped words in the same proportion. The shares always sum to the span.
-     */
+    /** Seconds per word of an untimed line: the span shared by {@link #weight}, excess over the cap going to the other words. */
     public static double[] shares(Parsed line, double lineStart, double lineEnd) {
         int n = line.words().size();
         double[] out = new double[n];
@@ -223,7 +205,7 @@ public final class LyricTiming {
         String text = plain.toString().trim();
         List<String> words = split(text);
         if (words.size() != starts.size()) {
-            return new Parsed(text, words, null); // cannot happen for well-formed input; fall back to the estimate
+            return new Parsed(text, words, null);
         }
         double[] out = new double[starts.size()];
         for (int k = 0; k < out.length; k++) {
@@ -232,13 +214,7 @@ public final class LyricTiming {
         return new Parsed(text, words, out);
     }
 
-    /**
-     * Index of the word being sung at {@code t} seconds, or -1 before the line starts.
-     *
-     * @param lineStart this line's timestamp
-     * @param lineEnd   the next line's timestamp (or the track's end for the last line); NaN or not after
-     *                  {@code lineStart} means "unknown", and the per-word cap alone sets the span
-     */
+    /** Index of the word being sung at {@code t}, or -1 before the line; a NaN or early {@code lineEnd} means unknown. */
     public static int wordAt(Parsed line, double lineStart, double lineEnd, double t) {
         int n = line.words().size();
         if (n == 0 || t < lineStart) return -1;

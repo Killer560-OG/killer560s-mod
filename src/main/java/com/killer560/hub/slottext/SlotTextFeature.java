@@ -27,10 +27,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * "Slot Text" - small text drawn over the corner of an item in a container slot: a pet's level, an enchanted book's
- * level, a minion's tier, a skill's level in the Your Skills menu and so on, so the number is readable without hovering.
- * The reference has the same idea; which menus and numbers it covers was read from its documentation and everything here
- * is written from scratch against this mod's own item helpers. Purely visual, and available on both builds.
+ * "Slot Text" - small text drawn over the corner of an item in a container slot (a pet's level, a book's level, a
+ * minion's tier, a skill's level and so on). Purely visual, on both builds.
  * <p>
  * {@link #compute} is pure (stack, menu title, slot index, which types are on) so it can be tested without a screen;
  * {@link #draw} caches per stack and paints. Each type has its own toggle ({@link SlotTextType}); the whole feature can
@@ -78,8 +76,7 @@ public final class SlotTextFeature {
         if (!cfg.isEnabledRaw()) return false;
         if (cfg.isSkyblockOnly() && !SkyblockGate.allows()) return false;
         SlotTextConfig.Mode mode = cfg.getMode();
-        // Asked for every slot of an open menu every frame: in Always mode the key is never read, so it is not polled
-        // (a GLFW call per slot) just to be ignored (mixin FPS pass, 2026-10-15).
+        // Asked per slot per frame: Always mode never polls the key (a GLFW call).
         return mode == SlotTextConfig.Mode.ALWAYS || modeAllows(mode, keyHeld(cfg.getKeyCode()));
     }
 
@@ -213,7 +210,7 @@ public final class SlotTextFeature {
             if (scale != 1f) {
                 pose.scale(scale, scale);
             }
-            // visual order kept between frames: every slot's text was a fresh ICU Bidi per frame (fps-gui-1015)
+            // Cached visual order: a fresh ICU Bidi per slot per frame is costly.
             graphics.text(font, com.killer560.hub.hud.HudTextCache.visualOrder(e.text()), 0, 0, e.color(), true);
             pose.popMatrix();
         }
@@ -409,12 +406,9 @@ public final class SlotTextFeature {
     }
 
     /**
-     * The short names a single-enchant book shows (killer560, 2026-11-01: "For things like thunderlord ours says thu and
-     * they will have tl. I prefer the tl style"). The table follows the abbreviations Skyblock players and the other
-     * Skyblock mods use (Thunderlord TL, Sharpness SH, Giant Killer GK, Ultimate Wise UW, Soul Eater SE, One For All OFA),
-     * at most three letters so it fits a slot corner. Ultimate enchants have their own table (keyed without
-     * "ultimate_"), since they are drawn in purple and may share letters with a normal one. An enchant missing from both
-     * (a new one) falls back to its initials, or the first three letters of a single word.
+     * The short names a single-enchant book shows (Thunderlord TL, Sharpness SH, Ultimate Wise UW), at most three
+     * letters. Ultimate enchants have their own table (keyed without "ultimate_"), since they are drawn in purple and
+     * may share letters with a normal one. An enchant in neither falls back to initials, or a single word's first three letters.
      */
     private static final java.util.Map<String, String> ABBREVIATIONS = new java.util.HashMap<>();
     private static final java.util.Map<String, String> ULTIMATE_ABBREVIATIONS = new java.util.HashMap<>();

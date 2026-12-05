@@ -9,16 +9,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Custom Leap Menu settings - see {@link SpiritLeapOverlayFeature}'s class doc for the real
- *  overlay this is built on. Ships disabled by default, same as every other new feature in
- *  this mod. */
+/** Persisted Custom Leap Menu settings; default off. See {@link SpiritLeapOverlayFeature}. */
 public final class SpiritLeapOverlayConfig {
 
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-spiritleapoverlay.json");
 
-    /** Scale range of the custom leap menu (2026-09-15, killer560: "let the scale go up to 400%"). The renderer
-     *  still shrinks the boxes to fit the window, so a big scale never pushes them off-screen. */
+    /** Scale range of the custom leap menu; the renderer still shrinks the boxes to fit the window. */
     public static final float MIN_SCALE = 0.5f;
     public static final float MAX_SCALE = 4.0f;
 
@@ -27,12 +24,11 @@ public final class SpiritLeapOverlayConfig {
     private boolean enabled = false;
     private boolean useClassColors = true;
     private float scale = 1.0f;
-    /** Each box shows the teammate's face (2026-10-11, killer560: "leap menu should have an option to show their
-     *  player head"). */
+    /** Each box shows the teammate's face. */
     private boolean showHeads = true;
     /** Boxes everywhere, or the dungeon map with clickable heads during the clear (boxes again in boss). */
     private LeapStyle style = LeapStyle.BOXES;
-    /** Queue Leap (cheat build, queueleap-1119): a right click with the leap opens the leap menu at once, client-side. */
+    /** Queue Leap (cheat build): a right click with the leap opens the leap menu at once, client-side. */
     private boolean queueLeap = false;
 
     /** How the custom leap menu lays out its targets. */
@@ -69,12 +65,12 @@ public final class SpiritLeapOverlayConfig {
             String json = Files.readString(CONFIG_PATH, StandardCharsets.UTF_8);
             obj = JsonParser.parseString(json).getAsJsonObject();
         } catch (Exception e) {
-            // Only a file that does not parse at all lands here: keep a copy before a save writes defaults over it.
+            // A file that does not parse at all: keep a copy before a save writes defaults over it.
             ConfigJson.backupBroken(CONFIG_PATH);
             instance = new SpiritLeapOverlayConfig();
             return;
         }
-        // Each key on its own (ConfigJson): one malformed value falls back to its own default, the rest still load.
+        // One malformed value falls back to its own default; the rest still load.
         SpiritLeapOverlayConfig cfg = new SpiritLeapOverlayConfig();
         cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
         cfg.useClassColors = ConfigJson.getBool(obj, "useClassColors", true);

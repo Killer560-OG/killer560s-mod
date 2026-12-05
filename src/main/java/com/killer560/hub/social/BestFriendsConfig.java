@@ -10,15 +10,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Party Time Tracker ("Best Friends" / {@code /bestfriends}) SETTINGS - the toggle plus the menu's
- * own sort/filter prefs. Ships disabled by default (2026-09-21 rule: any new feature starts off, lives in
- * the New tab until confirmed working), same load/save shape as {@code teammates.TeammatesConfig}.
+ * Persisted Party Time Tracker ("Best Friends" / {@code /bestfriends}) SETTINGS: the toggle plus the menu's sort and
+ * filter prefs. Off by default.
  * <p>
- * The actual accumulated per-player time/run data is NOT in here - it lives in {@link BestFriendsStore},
- * its own file under {@code config/killer560/social/friends/killer560smod-social/}, for the same reason {@code runsummary.RunHistoryStore}
- * keeps run history out of a plain {@code killer560smod-*.json}: {@code profiles.ProfileManager} snapshots,
- * applies and overwrites every {@code killer560smod-*.json} setting file, and real accumulated data (that
- * killer560 explicitly wants kept "forever") must never be silently replaced by switching profiles.
+ * The accumulated per-player time/run data is NOT here: it lives in {@link BestFriendsStore}, because
+ * {@code profiles.ProfileManager} overwrites every {@code killer560smod-*.json} setting file and switching profiles
+ * must never replace it.
  */
 public final class BestFriendsConfig {
 
@@ -87,12 +84,10 @@ public final class BestFriendsConfig {
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
-    /** Gated on Skyblock like every other feature, and this is also the master switch for whether
-     *  {@link BestFriendsTracker} accrues anything at all - see that class's doc comment for why. */
+    /** Gated on Skyblock; also the master switch for whether {@link BestFriendsTracker} accrues anything. */
     public boolean isEnabled() { return enabled && com.killer560.hub.util.SkyblockGate.allows(); }
 
-    /** Ungated stored value - for the tab's own toggle label and for gating the tracker (which must keep
-     *  working even outside Skyblock's own gate the instant killer560 turns the setting on in the hub). */
+    /** Ungated stored value, for the tab's toggle label and for gating the tracker. */
     public boolean getEnabledRaw() { return enabled; }
 
     public void setEnabled(boolean enabled) { this.enabled = enabled; }

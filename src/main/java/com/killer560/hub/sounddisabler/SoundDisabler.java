@@ -26,14 +26,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
 /**
- * Sound Disabler (killer560, 2026-11-02): decides whether a sound the game is about to play is muted. Asked by
- * {@code ClickSounds.replace}, which {@code SoundManagerClickMixin} runs at the head of {@code SoundManager.play} and
- * {@code SoundManager.playDelayed}: every sound a server packet asks for ({@code ClientPacketListener.handleSoundEvent} /
- * {@code handleSoundEntityEvent} go through {@code ClientLevel.playSound} into those two) and every sound the client plays
- * itself passes there, and a muted one is dropped before it reaches the sound engine. Nothing is done to any packet:
- * the server, the anticheat and every other feature that reads the sound packet (Secret Sound, Dungeon Alerts, Auto Routes'
- * awaits) see exactly what they did before. Ticking sounds ({@code queueTickingSound}: minecarts, bees, the elytra) do
- * not pass there and are not muted.
+ * Sound Disabler: decides whether a sound the game is about to play is muted. Asked by {@code ClickSounds.replace},
+ * which {@code SoundManagerClickMixin} runs at the head of {@code SoundManager.play} and {@code playDelayed}; every
+ * server-requested and client-played sound passes there, and a muted one is dropped before the sound engine. No packet
+ * is touched, so every other reader of the sound packet (Secret Sound, Dungeon Alerts, Auto Routes' awaits) is
+ * unaffected. Ticking sounds ({@code queueTickingSound}: minecarts, bees, the elytra) do not pass there and are not muted.
  */
 public final class SoundDisabler {
 
@@ -289,7 +286,7 @@ public final class SoundDisabler {
 
     /**
      * Show Sound IDs: the id and its category in chat (once per {@link #SHOW_EVERY_NANOS} per id), marked when it was muted;
-     * clicking the id copies it, for the Custom Sound IDs box (wxmute-1104: how an unknown Skyblock event sound is found).
+     * clicking the id copies it, for the Custom Sound IDs box.
      */
     private static void show(Identifier id, SoundSource source, boolean wasMuted) {
         Minecraft mc = Minecraft.getInstance();

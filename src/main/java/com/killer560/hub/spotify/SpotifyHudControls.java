@@ -12,21 +12,10 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 
 /**
- * Spotify HUD controls in chat (killer560, 2026-10-26: "for the spotify hud if i click on it while chat is open it should
- * have buttons there to pause and skip and all of that").
+ * A row of control buttons under the Spotify HUD while chat is open and the mouse is over it; a click calls
+ * {@link SpotifyControls#perform} and a control that cannot work is dimmed with its reason under the row.
  *
- * <p>With the chat screen open (the mouse is free) and the mouse over the Spotify HUD, a row of buttons appears under it:
- * Previous, Rewind, Play/Pause, Skip Ahead, Next, and Volume Down / the volume / Volume Up. A click calls
- * {@link SpotifyControls#perform}, exactly as the tab's buttons and the keys do; a control that cannot work is dimmed and
- * the reason is written under the row. With chat closed nothing changes: the HUD is display-only.
- *
- * <p>Clicks reach this through Fabric's {@code ScreenMouseEvents.allowMouseClick} on the chat screen, the pattern Custom
- * Scoreboard. Any left click on the HUD or its row is consumed, so it can never go
- * on to a chat link or move the text cursor; other buttons and clicks elsewhere pass to chat untouched. The HUD editor is
- * its own screen, so it never sees this.
- *
- * <p>Geometry is in the HUD's own unscaled units (the element is drawn translated to its position and scaled), so the row
- * scales and moves with the panel. Nothing is allocated per frame.
+ * <p>Left clicks on the HUD or its row are consumed so they never reach chat. Geometry is in the HUD's own unscaled units.
  */
 public final class SpotifyHudControls {
 
@@ -41,11 +30,7 @@ public final class SpotifyHudControls {
             SpotifyControls.Action.SKIP_AHEAD, SpotifyControls.Action.NEXT, SpotifyControls.Action.VOLUME_DOWN,
             null, SpotifyControls.Action.VOLUME_UP};
     private static final String[] LABELS = {"|<", "<<", "", ">>", ">|", "-", "", "+"};
-    /**
-     * Cell x ranges inside the 200-wide panel: five transport cells (Play/Pause the wide one in the middle), a gap, then
-     * - / volume / +. Play/Pause is its own style (killer560, 2026-11-01: "it is just a smaller skip so it can be
-     * mistaken"): wider, filled with the accent, and a drawn triangle or two bars instead of text.
-     */
+    /** Cell x ranges inside the 200-wide panel: five transport cells (Play/Pause the wide one), a gap, then - / volume / +. */
     private static final int[] X0 = {0, 22, 44, 76, 98, 128, 146, 184};
     private static final int[] X1 = {20, 42, 74, 96, 118, 144, 182, 200};
     /** Index of the Play/Pause cell and of the volume cell. */
@@ -56,7 +41,6 @@ public final class SpotifyHudControls {
     private static long drawnAtMs;
     private static int panelW;
     private static int panelH;
-    // Test hooks (read by the testkit).
     private static volatile boolean rowShown;
     private static volatile long clicksTaken;
     private static volatile String lastClicked = "";
@@ -104,10 +88,7 @@ public final class SpotifyHudControls {
         return -1;
     }
 
-    /**
-     * Draws the row under the panel when chat is open and the mouse is over the panel or the row. Called by
-     * {@link SpotifyHud#render} at the end of its frame, under the HUD's own pose, with the panel's size.
-     */
+    /** Draws the row when chat is open and the mouse is over the panel or the row; called at the end of the HUD's frame. */
     static void draw(GuiGraphicsExtractor graphics, Font font, OverlayPalette p, int w, int h, boolean paused) {
         drawnAtMs = System.currentTimeMillis();
         panelW = w;
@@ -147,7 +128,6 @@ public final class SpotifyHudControls {
             if (i == hover && why != null) {
                 reason = why;
             }
-            // The volume reading sits in a box like the buttons beside it (killer560, 2026-11-01).
             r.outline(X0[i], y0, X1[i] - X0[i], ROW_H, p.border());
             int fill;
             if (i == PLAY_CELL) {
@@ -193,7 +173,6 @@ public final class SpotifyHudControls {
         }
     }
 
-    // Test hook: the glyph the Play/Pause cell drew last ("play" or "pause").
     private static volatile String lastPlayGlyph = "";
 
     /** "0%".."100%", made once so a frame allocates no string for the volume. */

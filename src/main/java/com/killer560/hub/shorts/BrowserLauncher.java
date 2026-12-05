@@ -92,9 +92,7 @@ final class BrowserLauncher {
         return null;
     }
 
-    /** @return {@code raw} with a scheme prepended if it looks like a bare host/URL typed without one
-     *  (killer560's "any site" custom URL field), or null if it's blank. Never touches anything that
-     *  already has a scheme, so an explicit {@code http://} still works. */
+    /** @return {@code raw} with a scheme prepended if it has none (the custom URL field), or null if blank. */
     static String normalizeUrl(String raw) {
         if (raw == null) return null;
         String v = raw.trim();
@@ -107,14 +105,9 @@ final class BrowserLauncher {
         List<String> cmd = new ArrayList<>();
         cmd.add(exe.toString());
         cmd.add("--app=" + url);
-        // Dark/light mode (2026-09-16, killer560). The switch sets the browser's native theme before the first
-        // paint, so YouTube (in its default "Device theme" appearance) loads already dark/light instead of
-        // flashing the Windows theme first. --force-dark-mode is a long-standing Chromium switch; the light
-        // twin is documented by third parties only, and Chromium ignores switches it doesn't know, so
-        // neither can break a launch. The CDP prefers-color-scheme emulation ShortsFeature applies after
-        // connecting is what actually guarantees the result (and is what makes a live change work without
-        // a relaunch); this just removes the initial flash. SYSTEM adds nothing = the pre-option behavior.
-        // Amber is a dark page with the mod's accent painted over it, so it wants the dark first-paint too.
+        // Sets the native theme before first paint to avoid a flash; Chromium ignores switches it does not know.
+        // The CDP prefers-color-scheme emulation ShortsFeature applies after connecting is what guarantees the
+        // result. SYSTEM adds nothing. Amber is a dark page, so it takes the dark first paint.
         if (theme == ShortsConfig.Theme.DARK || theme == ShortsConfig.Theme.AMBER) {
             cmd.add("--force-dark-mode");
         } else if (theme == ShortsConfig.Theme.LIGHT) {
@@ -134,13 +127,7 @@ final class BrowserLauncher {
         // Edge-only (Chrome ignores unknown switches): don't relaunch through the compat layer, which would
         // change the browser process id out from under us.
         cmd.add("--edge-skip-compat-layer-relaunch");
-        // "Zoom" (2026-09-21 expansion, killer560 item 8.8: "scroll to zoom"). There is no CDP command that
-        // live-changes Chromium's own page zoom the way Ctrl+scroll/Ctrl+= does in a real window, so this is
-        // the one part of that ask the mod can actually deliver: a device-scale-factor set at launch, which
-        // scales the whole rendered page (bigger text/thumbnails). It only takes effect on
-        // launch/relaunch, not live - see the Zoom slider's tooltip. Real Ctrl+scroll zoom already works on
-        // its own with no code needed here: once the window is clicked (e.g. in Edit Window mode) it's a
-        // completely normal Chrome window and Chrome's own accelerator handles it.
+        // No CDP command live-changes page zoom, so zoom is a device scale factor set at launch (not live).
         if (zoomPercent != 100) {
             double factor = Math.max(0.5, Math.min(2.0, zoomPercent / 100.0));
             cmd.add("--force-device-scale-factor=" + factor);
@@ -148,11 +135,8 @@ final class BrowserLauncher {
         return cmd;
     }
 
-    /** Plain, decorated (non {@code --app}) window on the very same profile the Shorts overlay uses, for
-     *  killer560 to sign in by hand - own title bar and URL bar, so he can see he's really on the real page,
-     *  and never puppeted over CDP. If the overlay is already running on this profile, Chromium's single-instance
-     *  handoff means this just opens an ordinary new window in that same running browser instead of a second
-     *  process, leaving the pinned overlay untouched. */
+    /** Plain, decorated (non {@code --app}) window on the Shorts profile, for signing in by hand, never driven over
+     *  CDP. If the overlay is running on this profile, Chromium's single-instance handoff opens a new window in it. */
     static List<String> buildSignInCommand(Path exe, Path profile, String url) {
         List<String> cmd = new ArrayList<>();
         cmd.add(exe.toString());

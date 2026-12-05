@@ -27,8 +27,7 @@ import java.util.regex.Pattern;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Per-floor dungeon split timers. The trigger lines were first; the
- * LAYOUT is killer560's own (2026-10-08):
+ * Per-floor dungeon split timers. Layout:
  *
  * <pre>
  *   Blood Open    run start (Mort's line)              -> blood door opened (Watcher's greeting)
@@ -44,8 +43,7 @@ import com.killer560.hub.compat.McCompat;
  * </pre>
  *
  * Every time reads "real (lagless)", e.g. "22.39s (19.59s)" - see {@link SplitLagClock} for "lagless". Floors other
- * than F7/M7 have one boss segment, so their boss section is a single row named after the boss (it IS the Boss row;
- * a second identical "Boss" row would only repeat it).
+ * than F7/M7 have one boss segment, so their boss section is a single row named after the boss.
  *
  * <p>Each split's NAME is the segment that STARTS at its trigger line (the model), so when split N's line fires
  * the chat message is "&lt;split N-1's name&gt; took X". The run is armed on "Starting in 1 second."; Mort's line
@@ -63,12 +61,11 @@ public final class SplitTimersFeature {
     record SplitDef(Pattern pattern, String label) {
     }
 
-    // The reference SplitsManager.MORT_REGEX: the run's first line. Starts "Blood Open".
+    // The run's first line (Mort). Starts "Blood Open".
     private static final SplitDef RUN_START = def(
             "^\\[NPC\\] Mort: (?:Here, I found this map when I first entered the dungeon\\.|Right-click the Orb for spells, and Left-click \\(or Drop\\) to use your Ultimate!)$",
             "§2Blood Open");
-    /** The blood door opening: the Watcher's greeting (one per floor) or Hypixel's own door line. Starts "Watcher".
-     *  the reference SplitsManager.BLOOD_OPEN_REGEX. */
+    /** The blood door opening: the Watcher's greeting (one per floor) or Hypixel's own door line. Starts "Watcher". */
     static final SplitDef BLOOD_OPENED = def(
             "^\\[BOSS\\] The Watcher: (Congratulations, you made it through the Entrance\\.|Ah, you've finally arrived\\.|Ah, we meet again\\.\\.\\.|Ah, we meet again\\. As I foresaw\\.\\.\\.|So you made it this far\\.\\.\\. interesting\\.|You've managed to scratch and claw your way here, eh\\?|I'm starting to get tired of seeing you around here\\.\\.\\.|Oh\\.\\. hello\\?|Things feel a little more roomy now, eh\\?)$|^The BLOOD DOOR has been opened!$",
             "§cWatcher");
@@ -78,7 +75,7 @@ public final class SplitTimersFeature {
     /** The run's end line. Ends the last boss segment, the Boss row and the Total. */
     private static final SplitDef TOTAL = def(
             "^\\s*☠ Defeated (.+) in 0?([\\dhms ]+?)\\s*(\\(NEW RECORD!\\))?$", "§eTotal");
-    /** The reference WatcherSplits: the line the blood mobs start on - only Watcher Move's clock reads it. */
+    /** The line the blood mobs start on; only Watcher Move's clock reads it. */
     static final Pattern WATCHER_FIGHT = Pattern.compile(
             "^\\[BOSS\\] The Watcher: Let's see how you can handle this\\.$");
 
@@ -91,13 +88,11 @@ public final class SplitTimersFeature {
             def("^\\[BOSS\\] Storm: Pathetic Maxor, just like expected\\.$", "§3Storm"),
             def("^\\[BOSS\\] Goldor: Who dares trespass into my domain\\?$", "§6Terminals"),
             def("^The Core entrance is opening!$", "§7Goldor"),
-            // Necron's first line in P4 is "Finally, I heard so much about you..." (Floor7Tracker takes either); the first
-            // of the two that arrives starts the segment, the other is then ignored (first write wins).
+            // Necron's first line is either of these (Floor7Tracker takes both); the first to arrive starts the segment.
             def("^\\[BOSS\\] Necron: (?:Finally, I heard so much about you\\. The Eye likes you very much\\.|You went further than any human before, congratulations\\.)$",
                     "§cNecron"));
     /** M7 only: Phase 5, the dragons - Necron's death line or the Wither King's first line, whichever comes first
-     *  ({@link com.killer560.hub.fastleap.Floor7Tracker#P5_START}: since 0.27.2 the reference mods stopped trusting
-     *  Necron's line alone). On F7 Necron's line is just Necron dying, so the Necron row runs on to the end there. */
+     *  ({@link com.killer560.hub.fastleap.Floor7Tracker#P5_START}). On F7 the Necron row runs on to the end. */
     private static final SplitDef DRAGONS = new SplitDef(com.killer560.hub.fastleap.Floor7Tracker.P5_START, "§4Dragons");
 
     // ---- other floors: the boss's first line, one row named after the boss -------------------------------------------
@@ -176,9 +171,8 @@ public final class SplitTimersFeature {
     }
 
     public static void register() {
-        // ChatObserver, not Fabric CHAT/GAME: other implementations can cancel a server line via
-        // ALLOW_GAME and re-add their own copy straight to ChatComponent, which Fabric listeners never see.
-        // Every trigger is a full-line match of a server-format line, so a player's chat line can't match.
+        // ChatObserver, not Fabric CHAT/GAME: a mod can cancel a server line there and re-add its own copy, which
+        // Fabric listeners never see. Every trigger is a full-line match, so a player's chat line can't match.
         ChatObserver.subscribe(SplitTimersFeature::onChatMessage);
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("SplitTimersFeature", client -> tick()));
         SplitLagClock.register();
@@ -196,8 +190,7 @@ public final class SplitTimersFeature {
 
     private static void tick() {
         Minecraft client = Minecraft.getInstance();
-        // Splits reset on any real level change, except a rejoin of the same run, which keeps its splits
-        // (DungeonRun; the wall clock kept running while he was away).
+        // Splits reset on any real level change, except a rejoin of the same run (DungeonRun).
         if (RUN.newRun(client.level)) {
             resetAll();
         }
@@ -255,7 +248,7 @@ public final class SplitTimersFeature {
 
     private static void onChatMessage(Component message) {
         if (!SplitTimersConfig.getInstance().isEnabled()) {
-            // Split Timers off: only Core Entry's own three lines, when it is kept on its own (2026-11-01).
+            // Split Timers off: only Core Entry's own three lines, when it is kept on its own.
             if (SplitTimersConfig.getInstance().isCoreEntryAlone()) {
                 onCoreLine(ChatObserver.strip(message));
             }
@@ -297,7 +290,7 @@ public final class SplitTimersFeature {
             return;
         }
 
-        // Side hooks that are NOT splits: they read the same lines but must work whatever the split list holds.
+        // Side hooks, not splits: they must work whatever the split list holds.
         if (BLOOD_OPENED.pattern().matcher(raw).matches()) {
             WatcherMoveTracker.onBloodDoorOpened();
         } else if (WATCHER_FIGHT.matcher(raw).matches()) {
@@ -317,8 +310,7 @@ public final class SplitTimersFeature {
             }
         }
         if (index < 0 || run.timeMs[index] != 0L) return;
-        // Mort's line never came (changed wording, joined late): the run started when Mort normally speaks, one
-        // second after "Starting in 1 second.", so every later row and the Total still have their real start.
+        // Mort's line never came: the run started when he normally speaks, 1 s after "Starting in 1 second.".
         if (index > 0 && run.timeMs[0] == 0L && run.armedAtMs > 0L) {
             run.timeMs[0] = run.armedAtMs + 1000L;
             run.lagMs[0] = run.armedLagMs;
@@ -356,8 +348,8 @@ public final class SplitTimersFeature {
             client.player.sendSystemMessage(tookLine);
             return;
         }
-        // The finishRun: the summary is snapshotted now and printed 10 ticks later, after Hypixel's own. It is the
-        // HUD's layout line for line (dividers left out), then the optional extra blocks.
+        // The summary is snapshotted now and printed 10 ticks later, after Hypixel's own: the HUD layout without
+        // dividers, then the optional extra blocks.
         List<Component> lines = new ArrayList<>();
         lines.add(tookLine);
         for (SplitRow row : layoutRows(now)) {
@@ -382,10 +374,8 @@ public final class SplitTimersFeature {
     }
 
     /**
-     * " (lagless)" after a time, or "" (2026-10-07, killer560: "have the no lag in parentheses to the right of the total
-     * and we will know that is the lagless time"). Every split and run time the mod shows, HUD and chat, reads the same
-     * way: the real time, then the lagless one in parentheses. Only while Lagless Times is on, the lagless value exists
-     * ({@code >= 0}) and {@link SplitLagClock} has seen real server ticks (else it would be a dishonest copy).
+     * " (lagless)" after a time, or "": the lagless time in parentheses after the real one, only while Lagless Times
+     * is on, the value exists ({@code >= 0}) and {@link SplitLagClock} has seen real server ticks.
      */
     static String laglessSuffix(boolean on, long laglessMs, boolean seconds) {
         if (!on || laglessMs < 0L || !SplitLagClock.isTrustworthy()) return "";
@@ -393,15 +383,14 @@ public final class SplitTimersFeature {
     }
 
     /** "Watcher took 47.50s." - {@code label} is the HUD row's own label ("§cWatcher"), so the name is drawn in the
-     *  segment's HUD color (killer560, 2026-11-02: "make the watcher took ___ text its color that it shows in the hud"). */
+     *  segment's HUD color. */
     private static Component tookLine(String label, String time, String end) {
         return Component.empty().append(segmentName(label)).append(ModChat.text(" took "))
                 .append(ModChat.value(time)).append(ModChat.text(end));
     }
 
     /** A segment label ("§5Maxor") as chat: the plain name in the color its leading section code gives it on the HUD.
-     *  The labels in the split definitions and {@link #layoutRows} are the one source for both. A label with no color
-     *  code keeps the old light orange. */
+     *  A label with no color code is light orange. */
     static MutableComponent segmentName(String label) {
         ChatFormatting color = null;
         for (int i = 0; i + 1 < label.length() && label.charAt(i) == '§'; i += 2) {
@@ -456,7 +445,7 @@ public final class SplitTimersFeature {
     }
 
     /**
-     * killer560's layout (2026-10-08), as rows: the clear segments that have started, Boss Entry (live until the boss
+     * The layout as rows: the clear segments that have started, Boss Entry (live until the boss
      * starts), a divider; once the boss has started its segments and, on F7/M7, the overall Boss row, another divider;
      * then Total and Lag. Empty before the run clock starts. The HUD draws exactly these; the end-of-run chat summary
      * prints them without the dividers.
@@ -515,7 +504,7 @@ public final class SplitTimersFeature {
     /** "3.35s": lag is always shown in seconds. */
     static String lagSeconds(long ms) { return String.format(Locale.US, "%.2fs", SplitTimersConfig.shown(ms) / 1000.0); }
 
-    /** The Utils.formatTime(time, 2): "1h 2m 3.45s" (to the nearest 0.05 s with Tick Counting). */
+    /** "1h 2m 3.45s" (to the nearest 0.05 s with Tick Counting). */
     static String formatTime(long timeMs) {
         if (timeMs == 0L) return "0s";
         long remaining = SplitTimersConfig.shown(timeMs);
@@ -595,8 +584,8 @@ public final class SplitTimersFeature {
             }
         }
 
-        /** A "name§f: time" row split once and measured once (killer560, 2026-11-08: names in one column on the left, times
-         *  in one column pushed right). Keyed by the row text, so a finished row costs one lookup a frame; bounded. */
+        /** A "name§f: time" row split once and measured once, for the name and time columns.
+         *  Keyed by the row text, so a finished row costs one lookup a frame; bounded. */
         private record Parts(String name, String time, int nameW, int timeW) {
         }
 
@@ -688,8 +677,7 @@ public final class SplitTimersFeature {
             int extraY = right ? lineY : p5Y;
             List<String> cores = coreLines();
             if ((!cores.isEmpty() || !slowestCoreLine().isEmpty()) && !rows.isEmpty()) {
-                // A divider above the core entry times, like the ones between the split sections (killer560,
-                // 2026-11-04: "put a split bar for recore times").
+                // A divider above the core entry times, like the ones between the split sections.
                 out.add(new Line(DIVIDER_TEXT, 0, extraY));
                 extraY += ROW_HEIGHT;
             }
@@ -731,9 +719,8 @@ public final class SplitTimersFeature {
         /** The layout rows as HUD text. */
         static List<String> rowTexts(List<SplitRow> rows) {
             boolean lagless = SplitTimersConfig.getInstance().isLaglessTimes() && SplitLagClock.isTrustworthy();
-            // A finished split's row reads the same every frame; only the running one changes. Its text is reused
-            // while the row (a record: name, times, kind) and the lagless switch are unchanged, so a boss run draws
-            // one String.format a frame instead of one or two per row (2026-10-15). Render thread only.
+            // A finished split's row reads the same every frame, so its text is reused while the row and the lagless
+            // switch are unchanged (saves a String.format per row per frame). Render thread only.
             boolean ticks = SplitTimersConfig.getInstance().isTickCounting();
             boolean reuse = lagless == lastRowsLagless && ticks == lastRowsTicks && Minecraft.getInstance().isSameThread();
             List<String> out = new ArrayList<>(rows.size());
@@ -808,8 +795,8 @@ public final class SplitTimersFeature {
             return P5Splits.lines(cfg.isP5DragonLines(), cfg.isP5RelicLines(), false);
         }
 
-        /** "at the very bottom of the split timers show the slowest person into core and their time" - killer560,
-         *  2026-09-20. Independent of Core Entry's chat/party announce toggles. */
+        /** The slowest person into the core and their time, at the bottom of the timers. Independent of Core Entry's
+         *  chat/party announce toggles. */
         private static List<String> slowestCoreLine() {
             if (!SplitTimersConfig.getInstance().isCoreEntrySlowestHud()) return List.of();
             if (inEditor()) return List.of("§6Slowest§f: §cTeammate§f: 6.20s");

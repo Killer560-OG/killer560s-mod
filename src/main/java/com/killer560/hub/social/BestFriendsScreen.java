@@ -21,10 +21,8 @@ import java.util.Map;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * {@code /bestfriends} - Party Time Tracker menu (killer560's 8.6). Same black + amber chrome as every other
- * custom menu in this mod ({@code CroesusTrackerScreen}, {@code RunLogScreen}, {@code StorageSearchScreen}).
- * Reads {@link BestFriendsStore} (accumulated data) and {@link BestFriendsConfig} (this menu's own sort/
- * filter prefs, persisted the same way {@code StorageSearchConfig} persists its sort/source toggles).
+ * {@code /bestfriends} - the Party Time Tracker menu. Reads {@link BestFriendsStore} (accumulated data) and
+ * {@link BestFriendsConfig} (its own sort and filter prefs).
  */
 public class BestFriendsScreen extends Screen implements MenuThemedScreen {
     private static final int ROW_H = 20;
@@ -63,9 +61,7 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
 
         BestFriendsConfig cfg = BestFriendsConfig.getInstance();
 
-        // killer560 (2026-10-08): "the sort goes outside of its box". It was a fixed 100 wide and "Sort: Time
-        // Together" is wider than that. Both buttons are now sized from their widest label, and when the row
-        // cannot hold them beside a usable search box they drop to a row of their own.
+        // Both buttons are sized from their widest label; when the row cannot hold them beside a usable search box they drop to their own row.
         String current = searchBox != null ? searchBox.getValue() : "";
         int rowW = panelW - 12;
         int sortW = widestSortLabel() + LABEL_PAD;
@@ -130,7 +126,7 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
     private static String sortText(BestFriendsConfig cfg) { return sortText(cfg.getSortMode()); }
 
     private static String sortText(BestFriendsConfig.SortMode mode) {
-        return "Sort: §f" + mode.label; // white, not aqua (killer560, 2026-11-01)
+        return "Sort: §f" + mode.label;
     }
 
     private static String filterText(boolean dungeonOnly) { return dungeonOnly ? "§6Dungeon Only" : "§fAny Party Time"; }
@@ -251,8 +247,7 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
         }
 
         ScreenChrome.well(graphics, listX - 1, listY - 1, listW + 2, listH + 2);
-        // The detail text is built once a frame (it reads the live clock) and shared by the draw, the scroll range
-        // and the scrollbar, which each rebuilt it before.
+        // Built once a frame (it reads the live clock), shared by the draw, the scroll range and the scrollbar.
         List<String> lines = selected != null ? detailLines(selected) : null;
         graphics.enableScissor(listX, listY, listX + listW, listY + listH);
         try {
@@ -295,7 +290,7 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
             int nameX = listX + 3 + HEAD_SIZE + 6;
             String right = formatCompact(BestFriendsTracker.liveTotalMs(record)) + "  §8|§r  " + record.totalDungeonRuns() + " runs";
             int rightW = this.font.width(this.font.plainSubstrByWidth(right, listW - 12));
-            ScreenChrome.text(graphics, right, listX + listW - SCROLLBAR_W - 6 - rightW, textY, MenuStyle.TXT); // white (2026-11-01)
+            ScreenChrome.text(graphics, right, listX + listW - SCROLLBAR_W - 6 - rightW, textY, MenuStyle.TXT);
             int nameSpace = listW - SCROLLBAR_W - (nameX - listX) - rightW - 10;
             ScreenChrome.text(graphics, this.font.plainSubstrByWidth(name, Math.max(10, nameSpace)), nameX, textY, MenuStyle.TXT);
         }
@@ -322,7 +317,7 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
     private List<String> detailLines(BestFriendsStore.Record record) {
         List<String> out = new ArrayList<>();
         out.add("");
-        // Down to the second, read live every frame so it ticks while you are partied (killer560, 2026-10-08).
+        // Down to the second, read live so it ticks while partied.
         out.add("§6§lTime together§r  §f" + formatDetailed(BestFriendsTracker.liveTotalMs(record))
                 + (BestFriendsTracker.isAccruing(record.uuid) ? "  §a(partied now)" : ""));
         out.add("§7First partied  §f" + formatDate(record.firstPartiedAtMs));

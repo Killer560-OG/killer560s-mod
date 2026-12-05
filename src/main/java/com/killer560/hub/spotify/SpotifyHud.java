@@ -22,21 +22,15 @@ import java.util.List;
  * Spotify HUD: a now-playing panel, moved and scaled in Edit HUD like every other element (id {@value #ELEMENT_ID},
  * drawn in game by {@code hud/HudInGameRenderer}).
  *
- * <p>Shows the cover, the title and artist, elapsed / total time with a progress bar, and the lyric line being sung
- * with the current word lit. Everything comes from {@link LyricsEngine.Snapshot}, which the lyrics poll thread
- * publishes whole, and the cover's PNG bytes from {@link SpotifyMediaSession}; this class only reads them, so nothing
- * here touches the network, Windows, a process or a lock. The clock is run from the snapshot's two parts on every
- * frame, so the highlight moves smoothly instead of on the 250 ms poll; while paused both parts are frozen, and the held
- * line is drawn without the moving highlight.
+ * <p>Shows the cover, title, artist, elapsed / total time with a progress bar, and the lyric line with the current word
+ * lit. It only reads the {@link LyricsEngine.Snapshot} the poll thread publishes and the cover bytes from
+ * {@link SpotifyMediaSession}, so nothing here touches the network, Windows or a lock. The clock runs from the
+ * snapshot's two parts every frame; while paused the held line is drawn without the moving highlight.
  *
- * <p>Look (killer560, 2026-10-20: "make the HUD feel custom to the mod"): the mod menu's own frame - ScreenChrome's
- * accent ring around MenuStyle's bevel (outline, panel gradient, light top-left and dark bottom-right edges) - and its
- * slider track for the progress bar (recessed track, the played part in the accent gradient), all in the menu theme's
- * colors from {@link OverlayThemes#menu()}, so the panel follows the theme he picked. The word being sung is the bright
- * accent on an accent-tinted chip with an underline.
+ * <p>Look: the mod menu's frame (ScreenChrome ring around MenuStyle's bevel) and slider track, in the colors of
+ * {@link OverlayThemes#menu()}. The sung word is the bright accent on an accent-tinted chip with an underline.
  *
- * <p>Cover art and the total time come from Spotify via Windows' media controls when that reader runs; without it the
- * tile is a note and the total is the lyrics' lrclib length.
+ * <p>Without the media reader the cover tile is a note and the total is the lyrics' lrclib length.
  */
 public final class SpotifyHud implements HudElement {
 
@@ -73,7 +67,7 @@ public final class SpotifyHud implements HudElement {
 
     @Override
     public int height() {
-        // With Always Show Controls the row under the panel is part of the element, so Edit HUD's box holds it.
+        // With Always Show Controls the row under the panel is part of the element.
         return panelHeight() + (SpotifyHudConfig.getInstance().isAlwaysShowControls()
                 ? SpotifyHudControls.GAP + SpotifyHudControls.ROW_H : 0);
     }
@@ -107,13 +101,13 @@ public final class SpotifyHud implements HudElement {
         boolean live = snap.hasTrack() || snap.kind() == NowPlaying.Kind.AD;
         if (!live) {
             if (!editor) {
-                return; // nothing playing this session (or Spotify closed before anything played)
+                return;
             }
             snap = DEMO;
         }
         boolean paused = snap.kind() == NowPlaying.Kind.PAUSED;
         if (paused && cfg.isHideWhenPaused() && !editor) return;
-        // Paused for over a minute: gone whatever the settings say (killer560, 2026-11-01).
+        // Paused for over a minute: gone whatever the settings say.
         if (!editor && SpotifyLyricsFeature.pausedTooLong(snap)) {
             pauseHides++;
             return;
@@ -131,11 +125,10 @@ public final class SpotifyHud implements HudElement {
             elapsed = Math.min(elapsed, total);
         }
 
-        // ---- every fill first, as one batch: frame, cover tile, progress bar, the sung word's chip ----
+        // Every fill first, as one batch: frame, cover tile, progress bar, the sung word's chip.
         GuiRects r = GuiRects.begin(graphics);
         int hilite = p.light() ? 0x90FFFFFF : 0x1CFFFFFF;
         int shade = p.light() ? 0x28000000 : 0x80000000;
-        // ScreenChrome.frame: accent ring, then MenuStyle.bevel's outline, gradient and edges.
         r.outline(x - 1, y - 1, W + 2, h + 2, p.border());
         r.outline(x, y, W, h, p.outline());
         r.gradient(x + 1, y + 1, x + W - 1, y + h - 1, OverlayPalette.alpha(p.panel(), 0xE8),
@@ -145,14 +138,12 @@ public final class SpotifyHud implements HudElement {
         r.fill(x + 1, y + h - 2, x + W - 1, y + h - 1, shade);
         r.fill(x + W - 2, y + 2, x + W - 1, y + h - 2, shade);
 
-        // Cover tile: a recessed well with an accent edge; the picture (or a note) goes on top after the batch.
+        // Cover tile: the picture (or a note) goes on top after the batch.
         int cx = x + PAD;
         int cy = y + PAD;
         r.outline(cx - 1, cy - 1, COVER + 2, COVER + 2, p.border());
         r.fill(cx, cy, cx + COVER, cy + COVER, p.well());
 
-        // Progress bar: MenuStyle.sliderTrack's recessed track, the played part in the accent gradient with a bright
-        // leading edge.
         int bx0 = x + PAD;
         int bx1 = x + W - PAD;
         int by = y + BAR_Y;
@@ -177,7 +168,7 @@ public final class SpotifyHud implements HudElement {
         if (plan != null && plan.chip != null) {
             int[] c = plan.chip;
             int cy0 = c[1] + scroll;
-            if (cy0 + 10 <= y + LYRIC_Y + LYRIC_ROWS * ROW_H) {   // a chip still sliding in below the rows is not drawn
+            if (cy0 + 10 <= y + LYRIC_Y + LYRIC_ROWS * ROW_H) {   // not while still below the rows
                 r.fill(c[0] - 2, cy0 - 1, c[2] + 2, cy0 + 9, OverlayPalette.alpha(p.accent(), 0x48));
                 r.fill(c[0] - 1, cy0 + 9, c[2] + 1, cy0 + 10, p.accent());
             }
@@ -212,7 +203,6 @@ public final class SpotifyHud implements HudElement {
             String label = "Paused";
             graphics.text(font, label, x + W - PAD - font.width(label), y + 28, p.faint(), true);
         } else if (snap.versionMismatch() && !snap.lines().isEmpty()) {
-            // The closest lrclib version is shown, but it is not Spotify's length: its timing may be off.
             String label = "other version";
             graphics.text(font, label, x + W - PAD - font.width(label), y + 28, p.faint(), true);
         }
@@ -222,7 +212,7 @@ public final class SpotifyHud implements HudElement {
             int ly = y + LYRIC_Y;
             int lw = W - 2 * PAD;
             if (scroll != 0) {
-                // Mid-slide: the rows are clipped to the lyric area, and the line that just ended slides up out of it.
+                // Mid-slide: clipped to the lyric area, the ended line slides up out of it.
                 graphics.enableScissor(lx - 3, ly - 1, lx + lw + 3, ly + LYRIC_ROWS * ROW_H);
                 try {
                     drawOutgoing(graphics, font, p, lx, ly - ROW_H + scroll, scroll / (float) ROW_H);
@@ -236,26 +226,21 @@ public final class SpotifyHud implements HudElement {
         }
         if (!editor) {
             HudSeen.markDrawn(id());
-            SpotifyHudControls.draw(graphics, font, p, W, h, paused);   // chat open + mouse over (or always): the row
+            SpotifyHudControls.draw(graphics, font, p, W, h, paused);
         } else if (cfg.isAlwaysShowControls()) {
             SpotifyHudControls.drawInEditor(graphics, font, p, W, h, paused);
         }
     }
 
-    // Test hook: frames the HUD skipped because the pause passed a minute.
     private static volatile long pauseHides;
 
-    /** A word, title or line as the HUD draws it: starred at the Display Censor level, with no formatting codes. */
+    /** A word, title or line as the HUD draws it: censored, with no formatting codes. */
     private static String shown(String s) { return clean(SpotifyLyricsFeature.censorDisplay(s)); }
 
-    // ---- Smooth Lyric Scroll (killer560, 2026-10-26: "have a smoother transition of moving the lines up when a line
-    // finishes for lyrics"). When the top row moves on to a later row (the next line, or the next wrapped row of a long
-    // one), the rows start one row lower and ease up into place over SCROLL_NS, time-based on System.nanoTime so it is
-    // the same speed at any frame rate; the row that just ended slides up out of the area and fades. A jump backwards
-    // (a seek back) or a new song does not animate. Render thread only; nothing is allocated per frame: the outgoing
-    // row is kept as references to the line and its row bounds, which the wrap cache already holds.
+    // Smooth Lyric Scroll: when the top row moves on to a later row, the rows start one row lower and ease up over
+    // SCROLL_NS (time-based), and the ended row slides out and fades. A seek back or a new song does not animate.
+    // Render thread only; the outgoing row is kept as references, so nothing is allocated per frame.
 
-    /** How long a slide takes. */
     static final long SCROLL_NS = 200_000_000L;
 
     private static List<LyricsEngine.LyricLine> scrollLines;
@@ -267,7 +252,6 @@ public final class SpotifyHud implements HudElement {
     private static int[] curTopRow;
     private static LyricsEngine.LyricLine outLine;
     private static int[] outRow;
-    // Test hooks (read by the testkit).
     private static volatile float lastScrollOffset;
     private static volatile long scrollAnimations;
 
@@ -305,7 +289,7 @@ public final class SpotifyHud implements HudElement {
                 scrolling = false;
             } else {
                 double u = 1 - Math.max(0, t);
-                off = (float) (ROW_H * u * u * u);   // ease-out cubic: fast start, gentle landing
+                off = (float) (ROW_H * u * u * u);   // ease-out cubic
             }
         } else {
             scrolling = false;
@@ -329,33 +313,29 @@ public final class SpotifyHud implements HudElement {
         }
     }
 
-    // Test hook: the word index the HUD lit on its last frame (-1 = none).
     private static volatile int lastSungWord = -1;
 
-    /**
-     * The word being sung in line {@code idx} at {@code elapsed} seconds: the one source for the HUD and for My Lyrics In
-     * F5's highlighted word, so the two always light the same word.
-     */
+    /** The word being sung in line {@code idx} at {@code elapsed}: shared by the HUD and My Lyrics In F5. */
     static int sungWord(LyricsEngine.Snapshot snap, int idx, double elapsed) {
         LyricsEngine.LyricLine line = snap.lines().get(idx);
         return LyricTiming.wordAt(line.parsed(), line.timeSeconds(), snap.lineEnd(idx), elapsed);
     }
 
     /**
-     * Word {@code i}'s color: sung words bright, the word being sung in the bright accent, the rest dimmed; all one color
-     * while paused (held) or with the highlight off ({@code sung < 0}). Shared by the HUD and My Lyrics In F5.
+     * Word {@code i}'s color: sung words bright, the sung word in the accent, the rest dimmed; one color while paused or
+     * with the highlight off ({@code sung < 0}). Shared by the HUD and My Lyrics In F5.
      */
     static int wordColor(OverlayPalette p, int i, int sung, boolean paused) {
         if (paused) {
-            return p.text();          // held, nothing moving
+            return p.text();
         }
         if (sung < 0) {
-            return p.textHover();     // highlight off
+            return p.textHover();
         }
         return i < sung ? p.textHover() : i == sung ? p.accentHover() : p.faint();
     }
 
-    /** What the lyric rows will draw, worked out before the fill batch so the sung word's chip goes under its text. */
+    /** What the lyric rows will draw, planned before the fill batch so the chip goes under the text. */
     private static final class LyricPlan {
         LyricsEngine.LyricLine line;
         int lineIdx;
@@ -377,7 +357,6 @@ public final class SpotifyHud implements HudElement {
         int at = sungWord(snap, plan.lineIdx, elapsed);
         plan.sung = highlight ? at : -1;
         lastSungWord = plan.sung;
-        // Paused: hold the line where it was, rows and all; only the moving highlight goes.
         plan.rows = wrap(font, snap.lines(), plan.lineIdx, words, lw);
         int currentRow = 0;
         for (int r = 0; r < plan.rows.size(); r++) {
@@ -420,7 +399,7 @@ public final class SpotifyHud implements HudElement {
             return;
         }
         if (plan == null || plan.line == null || plan.line.parsed().words().isEmpty()) {
-            // Before the first line, or an empty LRC line (an instrumental break): show the next line coming up.
+            // Before the first line or in an instrumental break: show the next line.
             int idx = plan == null ? -1 : plan.lineIdx;
             graphics.text(font, "♪", lx, ly, p.accent(), true);
             LyricsEngine.LyricLine next = idx + 1 < snap.lines().size() ? snap.lines().get(idx + 1) : null;
@@ -450,7 +429,7 @@ public final class SpotifyHud implements HudElement {
         }
     }
 
-    // ---- cover texture: render thread only ----
+    // Cover texture: render thread only.
     private static int coverSeq = -1;
     private static boolean coverRegistered;
     private static String coverKey = "";
@@ -477,12 +456,12 @@ public final class SpotifyHud implements HudElement {
             }
         }
         if (!coverRegistered || !coverKey.equalsIgnoreCase(snap.title())) {
-            return null;   // the picture is another track's (the new one's is not in yet)
+            return null;   // another track's picture
         }
         return COVER_ID;
     }
 
-    // One wrap per line, not per frame: the rows only change when the line (or the lyrics) does. Render thread only.
+    // One wrap per line, not per frame. Render thread only.
     private static List<LyricsEngine.LyricLine> wrapLines;
     private static int wrapIndex = -1;
     private static int wrapWidth = -1;
@@ -518,7 +497,7 @@ public final class SpotifyHud implements HudElement {
         return rows;
     }
 
-    /** A lyric or title never carries formatting codes into the HUD. */
+    /** Strips formatting codes. */
     private static String clean(String s) { return s.indexOf('§') < 0 ? s : s.replace('§', '?'); }
 
     private static String fit(Font font, String s, int width) {

@@ -17,9 +17,7 @@ public final class ShortsConfig {
 
     public static final int MIN_SIZE_PERCENT = 20;
     public static final int MAX_SIZE_PERCENT = 100;
-    /** Also the "Reset to Default Size" button's target (killer560, 2026-09-27: "add a reset to default
-     *  size button for the size") - kept as one constant so the field default, the load() fallback and the
-     *  reset button can never drift apart. */
+    /** The field default, the load() fallback and the "Reset to Default Size" target. */
     public static final int DEFAULT_SIZE_PERCENT = 60;
     public static final int MAX_MARGIN = 200;
     public static final int MIN_OPACITY = 20;
@@ -50,11 +48,8 @@ public final class ShortsConfig {
         }
     }
 
-    /** Page color scheme the Shorts window is asked to use (2026-09-16, killer560: "make an option for dark or
-     *  light mode", then "add an onyx mode that is our orange theme... instead of onyx call it amber").
-     *  SYSTEM is the pre-option behavior: the browser follows Windows' own app theme. AMBER is this mod's
-     *  own theme - dark emulation plus a stylesheet recoloring YouTube's chrome to the menu's accent, so
-     *  the Shorts window looks like part of the mod rather than a browser someone parked on top of it. */
+    /** Page color scheme the Shorts window is asked to use. SYSTEM follows Windows' app theme; AMBER is dark
+     *  emulation plus a stylesheet recoloring YouTube's chrome to the menu's accent. */
     public enum Theme {
         SYSTEM("System"), DARK("Dark"), LIGHT("Light"), AMBER("Amber");
 
@@ -75,14 +70,9 @@ public final class ShortsConfig {
         }
     }
 
-    /** Which site/app the companion window opens (2026-09-21 expansion, killer560 item 8.8: "YT Shorts
-     *  expansion: TikTok, Reels, any site... normal videos, Twitch"). Every preset is just a different
-     *  {@code --app=} URL on the SAME persistent profile {@link BrowserLauncher} already uses - Chromium
-     *  keeps cookies per-origin within one profile, so being signed into YouTube there doesn't affect (or
-     *  get affected by) also being signed into TikTok/Instagram/Twitch in the same window on other days.
-     *  {@code signInUrl} is only a real, normal login page for that site - see
-     *  {@link ShortsFeature#openSignInWindow}, which never touches credentials itself. CUSTOM has no fixed
-     *  URL; it uses {@link #customUrl} instead (killer560's "any site"). */
+    /** Which site the companion window opens: a different {@code --app=} URL on the same profile (Chromium keeps
+     *  cookies per origin). {@code signInUrl} is a normal login page; {@link ShortsFeature#openSignInWindow} never
+     *  touches credentials. CUSTOM has no fixed URL and uses {@link #customUrl}. */
     public enum Site {
         YOUTUBE_SHORTS("YouTube Shorts", BrowserLauncher.SHORTS_URL,
                 "https://accounts.google.com/ServiceLogin?service=youtube&continue=https://www.youtube.com/shorts"),
@@ -116,11 +106,8 @@ public final class ShortsConfig {
         }
     }
 
-    /** How the window is positioned (2026-09-21 expansion). ANCHORED is the original, sole behavior -
-     *  Anchor/Size/Margin below. CUSTOM is a free rect set once by turning Edit Window off (see
-     *  {@link ShortsFeature#toggleEditMode}). DVD bounces the window around Minecraft's client area like
-     *  the mod's own DVD screensaver feature - see {@link ShortsFeature} for why this reading of "DVD
-     *  compatibility" was chosen over the alternative (the DVD boxes treating the Shorts window as a wall). */
+    /** How the window is positioned. ANCHORED uses Anchor/Size/Margin; CUSTOM is a free rect set by turning Edit
+     *  Window off (see {@link ShortsFeature#toggleEditMode}); DVD bounces it around Minecraft's client area. */
     public enum PlacementMode {
         ANCHORED("Anchored"), CUSTOM("Custom"), DVD("DVD Bounce");
 
@@ -165,9 +152,6 @@ public final class ShortsConfig {
     private int playPauseKey = -1;
     private int muteKey = -1;
 
-    // ---- 2026-09-21 expansion (killer560 item 8.8) - every field below defaults to the pre-expansion
-    // behavior (YouTube Shorts, anchored placement, 100% zoom, guard off) so an existing config keeps
-    // working exactly as before until killer560 changes one of these himself. ----
     private Site site = Site.YOUTUBE_SHORTS;
     /** Only used when {@link #site} is {@link Site#CUSTOM}; stored exactly as typed. */
     private String customUrl = "";
@@ -178,16 +162,11 @@ public final class ShortsConfig {
     private int customY = 0;
     private int customW = 340;
     private int customH = 605;
-    /** Chromium {@code --force-device-scale-factor} at launch (100 = unchanged). Applies on next
-     *  launch/relaunch, not live - see {@link ShortsFeature} / the Zoom tooltip for why. */
+    /** Chromium {@code --force-device-scale-factor} at launch (100 = unchanged); applies on next launch, not live. */
     private int zoomPercent = 100;
-    /** When on, Next/Previous skip their ArrowDown/Up key fallback while a YouTube Shorts comments panel
-     *  looks open, so a keybind press doesn't yank the feed out from under him mid-scroll-through-comments.
-     *  Best-effort/YouTube-only - see {@link ShortsFeature}. */
+    /** When on, Next/Previous skip their ArrowDown/Up fallback while a Shorts comments panel looks open. Best-effort, YouTube-only. */
     private boolean commentsScrollGuard = false;
-    /** Auto Scroll (killer560, 2026-11-01, to-do Doc "VIDEO BROWSER": "if it is something like yt shorts itll scroll once
-     *  the vid ends"): when the playing video ends, or loops back to its start as Shorts do, the feed goes to the next
-     *  one, exactly as the Next key does. Off by default. */
+    /** When the playing video ends or loops back to its start, the feed goes to the next one, as the Next key does. */
     private boolean autoScroll = false;
 
     private ShortsConfig() {

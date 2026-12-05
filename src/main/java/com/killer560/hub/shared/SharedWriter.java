@@ -5,10 +5,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 /**
- * One background thread for shared-store saves whose callers sit on the client thread (a chat line, a tick). A
- * {@link SharedRecords#save} takes an OS file lock (up to 10 s when another game holds it) and reads, merges and
- * writes the file, which is a stall if the client thread does it. The caller builds its JSON snapshot on its own thread
- * and hands the save here; saves run in submit order, and {@link #drain} (also run at JVM exit) waits for them.
+ * One background thread for shared-store saves from the client thread ({@link SharedRecords#save} can wait up to
+ * 10 s on a file lock). The caller builds its snapshot and submits; saves run in order, {@link #drain} (also at JVM exit) waits.
  */
 public final class SharedWriter {
 
@@ -33,11 +31,7 @@ public final class SharedWriter {
         }
     }
 
-    /**
-     * Writes a small text file off the calling thread: the caller builds the string (a consistent snapshot) and the
-     * folder creation and write run here, in submit order, so a later snapshot is never overwritten by an earlier one.
-     * A tick or event handler must never touch the disk itself: one stalled write froze the game for 22 s (freezefix-1120).
-     */
+    /** Writes a small text file off the calling thread, in submit order; the caller builds the string. */
     public static void writeFile(java.nio.file.Path file, String text) {
         submit(() -> {
             try {
@@ -49,7 +43,7 @@ public final class SharedWriter {
         });
     }
 
-    /** Waits (at most the given milliseconds) until every save queued so far has been written. */
+    /** Waits up to {@code ms} for every queued save. */
     public static void drain(long ms) {
         try {
             EXEC.submit(() -> { }).get(ms, TimeUnit.MILLISECONDS);

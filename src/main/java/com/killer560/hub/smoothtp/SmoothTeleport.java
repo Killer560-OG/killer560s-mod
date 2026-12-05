@@ -22,32 +22,24 @@ import java.util.ArrayDeque;
 import java.util.Locale;
 
 /**
- * Smooth Teleport (killer560, 2026-10-07: "add smooth teleporting, I believe another mod and another mod have it"): when a
- * teleport ability moves him, the CAMERA glides from where it was to where he landed over a short time instead of
- * snapping. The reference 6.9.1 has this as "Smooth AOTE"; the reference 7.48.0 has nothing like it.
+ * Smooth Teleport: when a teleport ability moves the player, the CAMERA glides from where it was to the landing over a
+ * short time instead of snapping.
  *
- * <p><b>Purely visual.</b> The player's position is the server's from the moment its position packet is handled -
- * nothing here writes it, sends a packet, or touches rotation. The only write is {@code Camera.setPosition} at the end
- * of {@code Camera.alignWithEntity} ({@code mixin/SmoothTpCameraMixin}), once per rendered frame. The crosshair pick
- * ({@code GameRenderer.pick} -> {@code LocalPlayer.raycastHitResult}) casts from {@code Entity.getEyePosition}, never
- * from the camera (javap, 26.1.2 and 26.2), so what he would click, and every automation ray, is the landed one from
- * the first tick; the glide only changes where the world is drawn from.
+ * <p><b>Purely visual.</b> Nothing here writes the player's position, sends a packet or touches rotation. The only
+ * write is {@code Camera.setPosition} at the end of {@code Camera.alignWithEntity} ({@code mixin/SmoothTpCameraMixin}),
+ * once per frame. The crosshair pick casts from {@code Entity.getEyePosition}, never the camera, so clicks and every
+ * automation ray use the landed position from the first tick.
  *
- * <p><b>What counts as a teleport.</b> A teleport is a server position packet that answers a use of a teleport item
- * this client sent: every outbound use packet ({@code ServerboundUseItemPacket} / {@code ServerboundUseItemOnPacket},
- * one per client tick) holding a teleport item is queued with that item's range and the look it was sent with, and the
- * next position packet is matched against the oldest one still under {@link #PENDING_MS}. It must land within the
- * item's range (plus slack) and in the direction he was looking. Anything else - a lag-back, a correction, /warp, a
- * server tp, a teleport with no use behind it - cancels any glide in progress and the camera is where he is on the
- * next frame: a correction is honored, never smoothed over. The default mode instead smooths ANY position
- * packet while a teleport item is held, which would glide a lag-back too.
+ * <p><b>What counts as a teleport.</b> A server position packet that answers a use of a teleport item this client sent:
+ * every outbound use packet holding a teleport item is queued with the item's range and the look it was sent with, and
+ * the next position packet is matched against the oldest one still under {@link #PENDING_MS}. It must land within the
+ * item's range (plus slack) and along the look. Anything else (lag-back, correction, /warp, server tp) cancels any
+ * glide and the camera is where the player is on the next frame: a correction is honored, never smoothed over.
  *
- * <p><b>Glide.</b> At the first frame after an accepted packet the camera's offset from its vanilla position (which
- * vanilla already put at the landing: {@code setValuesFromPositionPacket} resets the old position too) is taken, and
- * shrinks linearly to zero over the duration: {@code camera = vanilla + offset * (1 - t)}. Because it is an offset on
- * top of vanilla's camera, walking or falling after the landing shows at once. A second teleport mid-glide starts from
- * the camera's CURRENT (mid-glide) spot, so a chain never jumps back. First person only: in a detached camera the
- * player model is drawn at the landing, so a gliding camera would show it ahead of itself - the glide ends instead.
+ * <p><b>Glide.</b> At the first frame after an accepted packet the camera's offset from its vanilla position (already
+ * at the landing) is taken and shrinks linearly to zero: {@code camera = vanilla + offset * (1 - t)}. Walking or
+ * falling after the landing therefore shows at once. A second teleport mid-glide starts from the camera's current
+ * spot. First person only: a detached camera would show the model ahead of itself, so the glide ends instead.
  */
 public final class SmoothTeleport {
 
@@ -209,8 +201,7 @@ public final class SmoothTeleport {
             return;
         }
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && com.killer560.hub.zpew.ZeroPingEtherwarp.claims(to)) {
-            // Zero Ping Etherwarp already drew him there; a glide from the old spot would jump the camera back (testkit
-            // 1027-zpewc-smoothtp). ZPEW is cheat-only again since 2026-11-02, so a legit jar folds this out.
+            // Zero Ping Etherwarp already drew him there; a glide from the old spot would jump the camera back.
             if (!PENDING.isEmpty()) {
                 PENDING.removeFirst();
             }

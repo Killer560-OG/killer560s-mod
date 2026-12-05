@@ -11,9 +11,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
 /**
- * User-file folders shared by every instance and Minecraft version on the PC (killer560, 2026-11-04: imported menu
- * backgrounds and GIFs "universal"), under the shared store root ({@link SharedRecords#root}: a testkit client gets its
- * sandbox). Not records: no merge, just a folder. The first use per folder moves the instance's old config folder in.
+ * User-file folders shared by every instance, under {@link SharedRecords#root}. Not records: no merge. The first use
+ * per folder moves the instance's old config folder in.
  */
 public final class SharedFolders {
 

@@ -20,8 +20,7 @@ public final class BestFriendsCommands {
 
     private static int open() {
         Minecraft client = Minecraft.getInstance();
-        // Deferred like /log and /killer560 - the chat screen closing after the command would otherwise
-        // replace this screen on the same tick.
+        // Deferred: the chat screen closing after the command would replace this screen on the same tick.
         client.execute(() -> client.setScreenAndShow(new BestFriendsScreen(null)));
         return 1;
     }

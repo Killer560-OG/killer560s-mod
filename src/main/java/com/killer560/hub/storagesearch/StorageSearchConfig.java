@@ -16,8 +16,7 @@ import java.util.List;
  *  field here is saved/loaded so it survives a restart. */
 public final class StorageSearchConfig {
 
-    /** Result ordering - killer560 (2026-09-21): "allow you then to customize the viewer if you have multiple items
-     *  to sort by in chests or in storage". */
+    /** Result ordering. */
     public enum SortMode {
         DEFAULT("Storage order"),
         NAME("Name A-Z"),
@@ -72,33 +71,27 @@ public final class StorageSearchConfig {
     private static StorageSearchConfig instance;
 
     private boolean enabled = false;
-    /** Open-binds, each a key/mouse button plus optional modifiers - killer560 (2026-09-21) asked for several,
-     *  "in the sense of ctrl + f". Ctrl+F is the shipped default; the feature itself is still off by default, so
-     *  nothing happens until he turns it on. */
+    /** Open-binds, each a key/mouse button plus optional modifiers; Ctrl+F is the default. */
     private final List<StorageSearchBind> binds = new ArrayList<>();
     private boolean searchLore = false;
     private boolean includeInventory = true;
     private boolean openOnClick = true;
-    /** Island chests (see {@link IslandChestCache}) - on by default (killer560, 2026-09-27: "for storage search
-     *  by default have the chest stuff on"). Still gated behind the master {@link #enabled} toggle, which stays
-     *  off by default, so nothing actually scans or caches chests until Storage Search itself is turned on. */
+    /** Island chests ({@link IslandChestCache}); still gated behind the master {@link #enabled} toggle. */
     private boolean searchChests = true;
     private int chestRadius = 8;
     private boolean chestEsp = true;
     private boolean espThroughWalls = true;
-    /** Chest ESP color as ARGB; 0 = follow the menu theme's accent (gaps-colors-1124). */
+    /** Chest ESP color as ARGB; 0 = follow the menu theme's accent. */
     private int chestEspColor;
     public static final int DEFAULT_ESP_ARGB = 0xFFCC6600;
     private int espSeconds = 30;
-    /** Wardrobe / equipment / pets menus (see {@link StorageSearchExtraCache}) - off by default, same reasoning. */
+    /** Wardrobe / equipment / pets menus ({@link StorageSearchExtraCache}). */
     private boolean searchExtras = true;
-    /** "if i search for an item and it is in one backpack then only show that backpack on the menu" - on, because
-     *  it only ever happens as a direct result of him clicking a search result, and the grid's Back button undoes
-     *  it in one click. */
+    /** A search result in one backpack shows only that backpack; the grid's Back button undoes it. */
     private boolean focusSingleStorage = true;
     private SortMode sortMode = SortMode.DEFAULT;
     private SourceFilter sourceFilter = SourceFilter.ALL;
-    /** The search box's background opacity, 0 to 100 percent (killer560, 2026-10-18); 100 is the box as it always was. */
+    /** The search box's background opacity, 0 to 100 percent. */
     private int searchBoxOpacity = 100;
 
     private StorageSearchConfig() { binds.add(new StorageSearchBind(StorageSearchBind.MOD_CTRL, com.killer560.hub.util.Keys.F)); }
@@ -137,8 +130,7 @@ public final class StorageSearchConfig {
                         }
                     }
                 } else if (obj.has("keyCode")) {
-                    // Pre-2026-09-21 configs stored one bare key. Carry it over instead of silently replacing his
-                    // bind with the new Ctrl+F default.
+                    // Older configs stored one bare key; carry it over instead of replacing it with Ctrl+F.
                     int code = com.killer560.hub.util.KeyUtil.sanitizeBind(obj.get("keyCode").getAsInt());
                     cfg.binds.clear();
                     if (code != com.killer560.hub.util.KeyUtil.NONE) {
@@ -170,8 +162,7 @@ public final class StorageSearchConfig {
                 if (obj.has("espSeconds")) {
                     cfg.setEspSeconds(obj.get("espSeconds").getAsInt());
                 }
-                // Wardrobe / pets default ON now (killer560, 2026-09-21: "it isn't working with things like wardrobe or
-                // pets") - the source was off by default. Files saved before switch it on once (extrasOnV1).
+                // Files saved before extrasOnV1 had this source off by default; they switch it on once.
                 if (obj.has("searchExtras") && obj.has("extrasOnV1")) {
                     cfg.searchExtras = obj.get("searchExtras").getAsBoolean();
                 }

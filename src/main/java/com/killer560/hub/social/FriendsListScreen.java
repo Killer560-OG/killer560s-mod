@@ -20,26 +20,19 @@ import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Our own Friends List menu (killer560's 8.7, reworked 2026-09-27) - opened by {@code /fl} when
- * {@link FriendsListConfig#isEnabled()} is on, or always via {@code /flcustom}. Same black + amber chrome as
- * {@link BestFriendsScreen} / {@code CroesusTrackerScreen}.
+ * The Friends List menu, opened by {@code /fl} when {@link FriendsListConfig#isEnabled()} is on, or always via
+ * {@code /flcustom}.
  * <p>
- * Every row here is a real Hypixel friend, mirrored by {@link FriendsListSync} - this screen never invents a
- * member of its own. "Add" sends the real {@code /f add <name>}; the "Remove" button on a selected friend
- * sends the real {@code /f remove <name>}. Neither one edits the list directly - both wait for the next real
- * {@code /fl} sync to confirm, so what's on screen can never silently diverge from Hypixel's own answer (see
- * {@link FriendsListSync}'s doc). A manual "Refresh" button re-syncs on demand, rate-limited the same way.
+ * Every row is a real Hypixel friend mirrored by {@link FriendsListSync}. "Add" and "Remove" send the real
+ * {@code /f add} / {@code /f remove} and wait for the next {@code /fl} sync to confirm, so the screen cannot diverge
+ * from Hypixel. "Refresh" re-syncs on demand, rate-limited.
  * <p>
- * <b>Online status.</b> When {@link FriendsListSync} could tell Online/Offline apart in the last real
- * {@code /fl} (see that class's doc on why that isn't guaranteed for every possible real wording), that's
- * shown directly - the first source of REAL Hypixel presence this mod has ever had, instead of the old
- * tab-list-only "Nearby now" guess. When it couldn't, this falls back to that same "Nearby now"/"Unknown"
- * guess (same server instance as you right now) rather than claiming to know something it doesn't.
+ * <b>Online status.</b> When the last {@code /fl} could tell Online from Offline that is shown; otherwise it falls back
+ * to the tab-list "Nearby now" / "Unknown" guess.
  */
 public class FriendsListScreen extends Screen implements MenuThemedScreen {
     private static final int ROW_H = 22;
     private static final int HEAD_SIZE = 16;
-    /** killer560 (2026-10-04): "Make the scroll bar bigger and something I can click on to scroll with." */
     private static final int SCROLLBAR_W = 8;
     private static final int THUMB_MIN_H = 16;
     private static final int INVITE_W = 40;
@@ -49,9 +42,7 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
     static final String ALL_AREAS = "All";
     /** The area the list is narrowed to ("All" = everyone), kept for the whole game session. */
     private static String areaFilter = ALL_AREAS;
-    /** The status line's own strip between the list and the panel's bottom edge (or the detail page's button bar):
-     *  it used to be drawn 20 px above the panel's bottom, which is inside the list, over its last row
-     *  (killer560, 2026-10-08: "it is overlapping the bottom player"). */
+    /** The status line's own strip between the list and the panel's bottom edge (or the detail page's button bar). */
     private static final int STATUS_H = 12;
 
     private final Screen parent;
@@ -59,7 +50,7 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
     private List<String> shownAreas = List.of();
     private com.killer560.hub.gui.CommitEditBox addBox;
     private com.killer560.hub.gui.CommitEditBox noteBox;
-    /** The search text (kept across a rebuild). Since 1c0f3686 the search box is {@link #addBox}. */
+    /** The search text (kept across a rebuild); the search box is {@link #addBox}. */
     private String searchQuery = "";
     private List<FriendsListConfig.Friend> visible = List.of();
     private FriendsListConfig.Friend selected;
@@ -85,15 +76,13 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
         panelX = (this.width - panelW) / 2;
         panelY = (this.height - panelH) / 2;
         listX = panelX + 6;
-        // The list view has a search row under the Add row (killer560's to-do, 2026-10-13: "make the custom friends
-        // list typing narrow down people"); the detail page does not.
+        // The list view has a search row under the Add row; the detail page does not.
         int top = selected == null ? 82 : 60;
         listY = panelY + top;
         listW = panelW - 12;
         listH = Math.max(20, panelH - top - (selected != null ? 44 : 8) - STATUS_H);
 
-        // A refresh on every open (killer560, 2026-11-09): quiet (its chat blocks are hidden), refused while a scan is
-        // already walking or inside the sync interval, so chat is never spammed.
+        // Quiet refresh on every open; refused while a scan walks or inside the sync interval.
         FriendsListSync.requestSync(true);
 
         int addBtnW = 70;
@@ -182,11 +171,8 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
         }
     }
 
-    /** {@link FriendsListConfig#applyRealSync} reuses the SAME {@link FriendsListConfig.Friend} object across
-     *  a re-sync whenever the name matches, so {@link #selected} (taken from an earlier {@link #visible})
-     *  keeps reflecting live updates (a fresh {@code onlineHint}, a re-cased name) without needing to be
-     *  re-fetched here - it only ever goes stale if that friend was actually removed, in which case it just
-     *  keeps showing what it last knew until the player presses "< Back" or "Remove" themselves. */
+    /** {@link FriendsListConfig#applyRealSync} reuses the same {@link FriendsListConfig.Friend} object by name, so
+     *  {@link #selected} keeps reflecting live updates; a removed friend just keeps showing what it last knew. */
     private void refresh() {
         List<FriendsListConfig.Friend> all = FriendsListConfig.getInstance().friends();
         // Called every frame: the filtered copy is rebuilt only when the list or the search text changed.
@@ -301,8 +287,7 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
         return out;
     }
 
-    /** Typing on the list with no box focused goes into the search box, so just typing a name narrows the list. The
-     *  search box is the Add box since 1c0f3686, which had left this pointing at a box that no longer existed. */
+    /** Typing on the list with no box focused goes into the search box (the Add box), so typing a name narrows the list. */
     @Override
     public void tick() {
         super.tick();
@@ -328,8 +313,7 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
         return super.charTyped(event);
     }
 
-    /** Sends the real {@code /f add <name>} - Hypixel resolves/validates the name itself, so unlike the old
-     *  local-only list this never needs its own UUID lookup before it can act. */
+    /** Sends the real {@code /f add <name>}; Hypixel validates the name. */
     private void addByName() {
         String name = addBox == null ? "" : addBox.getValue().trim();
         if (name.isEmpty()) return;
@@ -439,8 +423,7 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        // A re-sync can land between renders (chat is async to the render loop) - re-read every frame so a
-        // fresh /fl shows up without needing to close and reopen the screen.
+        // A re-sync can land between renders; re-read every frame.
         refresh();
         scroll = Math.max(0, Math.min(scroll, maxScroll())); // the list can shrink under us on a re-sync
 
@@ -498,8 +481,7 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
         return selected == null ? syncStatusLine() : "";
     }
 
-    /** Honest sync status per this wave's brief: never claim the list is complete/current when it might not
-     *  be. See {@link FriendsListSync}'s class doc for exactly what "never synced" and "truncated" mean. */
+    /** Sync status: never claims the list is complete or current when it might not be. */
     private String syncStatusLine() {
         FriendsListConfig cfg = FriendsListConfig.getInstance();
         if (!cfg.isEverSynced()) {
@@ -592,8 +574,7 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
         return hours < 48 ? hours + "h" : (hours / 24) + "d";
     }
 
-    /** Real Hypixel Online/Offline when the last sync could tell (see the class doc), else the old
-     *  same-tab-list-instance guess. */
+    /** Hypixel's Online/Offline when the last sync could tell, else the same-tab-list guess. */
     private static String onlineStatusText(FriendsListConfig.Friend f) {
         if (f.onlineHint != null) return f.onlineHint ? "§aOnline" : "§8Offline";
         return PlayerLookup.isOnlineNow(f.uuid) ? "§aNearby now" : "§8Unknown";

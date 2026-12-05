@@ -17,43 +17,23 @@ import java.util.Set;
 /**
  * Finds the crypts and princes in one room by their blocks.
  *
- * <p>killer560, 2026-10-05: "add crypt and prince waypoints as toggleables for secret waypoints". Neither can come
- * from where the secret waypoints come from. The room database's {@code crypts} is a COUNT, with no positions, and
- * so is every other room file he has installed. And neither exists as an entity until
- * it is opened: the Crypt Undead and the Prince are both spawned BY the Superboom that opens their tomb
- * (hypixelskyblock.minecraft.wiki, Crypt Undead and Prince). So the only thing in the world to point at before a
- * crypt is opened is the tomb itself.
+ * <p>The room database only has a crypt COUNT, and the Crypt Undead and Prince spawn only when a Superboom opens
+ * their tomb, so the tomb's blocks are the only thing to point at.
  *
  * <p><b>A crypt</b> is the tomb's lid: a horizontal run of smooth stone slabs, mostly bottom slabs, at least two
- * wide both ways, 6 to 20 slabs, filling at least three quarters of its own bounding box. That is his own reading
- * ("a section of smooth stone slabs ... those are crypts", 2026-10-01, the rule the sim's Superboom uses),
- * tightened against the data: run over all 134 room captures, which were taken in real Hypixel dungeons, crypts
- * plus princes found this way equal the room database's crypt count exactly in 112 rooms. "Any run of four or more"
- * gets 82. The prince is one of the database's crypts: Red Blue, Sloth and Leaves (database 1) have no lid and one
- * prince, Chambers (6) has five lids and a prince. The misses are listed in
- * {@code killer560s-mod-logs/crypt-waypoints.md}: some decorative slab panels (Hallway is the worst, thirteen 2x3
- * panels for one crypt) and a few tombs of another shape. Pirate's three lantern tables and the Stairs room's slab
- * staircase used to match too; since 2026-10-19 a crown needs air above it ({@link #isPrinceCrown}) and a slab
- * staircase is not a lid ({@link #isStaircase}), which brings the census to 118 of 134 rooms exact. Also since
- * 2026-10-19, a run with full blocks on top is a wall panel ({@link #isCovered}) and a run with no floor within two
- * blocks beside it is a wall ledge ({@link #isLedge}): 121 of 134 (Banners, Doors and Hallway now exact). Later on
- * 2026-10-19, a run set flush into a walkway is not a lid ({@link #isWalkway}) and a lid between two braziers on
- * anvils is a prince ({@link #brazierPrince}): 122 of 134 (Flags now exact). The census is
- * {@code killer560s-mod-logs/crypt-census/crypt_scan_port.py}, a port of this class. On 2026-11-01 (his to-do Doc) a lid
- * laid flat on the floor is not a crypt ({@link #isFloorMat}, Teleport Maze, Buttons, Supertall), Prison Cell's one-row
- * bench is ({@link #isBench}), and a lid with a gold block against it is the prince ({@link #goldBeside}): 126 of 134
- * ({@code killer560s-mod-logs/doc-secrets-1101/crypt_1101_rule.py} with that folder's port).
+ * wide both ways, 6 to 20 slabs, filling at least three quarters of its bounding box. Not a lid: a slab staircase
+ * ({@link #isStaircase}), a run with full blocks on top ({@link #isCovered}), a wall ledge with no floor within two
+ * blocks ({@link #isLedge}), a run flush into a walkway ({@link #isWalkway}) or laid flat on the floor
+ * ({@link #isFloorMat}); a one-row bench is ({@link #isBench}). Checked against 134 real room captures: crypts plus
+ * princes equal the database count in 126. {@code killer560s-mod-logs/crypt-census/} holds the census port.
  *
- * <p><b>A prince</b> is the golden crypt: a gold block with a smooth stone slab beside it, a sea lantern walled
- * in by polished andesite on all four sides, or a lid of full smooth stone ringed by bottom smooth stone slabs
- * ({@link #lidPrince}, Big Red Flag, 2026-10-09) - the three shapes {@code roomsim.SimPrince} was given by him - or an
- * obsidian top with a bottom smooth stone slab rim ({@link #obsidianPrince}, Supertall, 2026-10-16), or a line of bottom
- * slabs on a polished andesite tomb with a head beside it ({@link #sarcophagusPrince}, Sarcophagus, 2026-10-18), or a lid
- * between two braziers standing on anvils ({@link #brazierPrince}, Flags, 2026-10-19). A slab run that
- * touches a prince's blocks is the prince, not an ordinary crypt as well.
+ * <p><b>A prince</b> is the golden crypt: a gold block with a smooth stone slab beside it, a sea lantern walled in by
+ * polished andesite, a full smooth stone lid ringed by bottom slabs ({@link #lidPrince}), an obsidian top with a bottom
+ * slab rim ({@link #obsidianPrince}), bottom slabs on a polished andesite tomb with a head beside them
+ * ({@link #sarcophagusPrince}), or a lid between two braziers on anvils ({@link #brazierPrince}). A slab run touching
+ * a prince's blocks is the prince, not a crypt as well.
  *
- * <p>One answer for the sim and for Hypixel: {@code SimPrince} asks {@link #isPrinceCrown} too, and this reads the
- * world the client sees, wherever that world came from.
+ * <p>{@code SimPrince} asks {@link #isPrinceCrown} too, so the sim and Hypixel share one answer.
  */
 public final class CryptScanner {
 
@@ -83,8 +63,7 @@ public final class CryptScanner {
 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-secretwaypoints");
 
-    /** Last decision logged per candidate anchor (logging only): the scan runs once a second, so a run is logged only
-     *  when its verdict changes. Cleared when it grows past {@link #NOTED_CAP} (a new dungeon is a new set anyway). */
+    /** Last verdict logged per candidate anchor, so a run is logged only when it changes. Cleared past {@link #NOTED_CAP}. */
     private static final java.util.Map<String, String> NOTED = new java.util.HashMap<>();
     private static final int NOTED_CAP = 4096;
     private static String lastScanSummary;
@@ -104,7 +83,7 @@ public final class CryptScanner {
             SCAN_VERDICT.put(anchor, verdict);
         }
         if (verdict.equals(NOTED.put(slot + anchor.toShortString(), verdict))) return;
-        if (verdict.startsWith("prince crown rejected")) return; // 3,371 repeats in 13 sessions
+        if (verdict.startsWith("prince crown rejected")) return; // too repetitive to log
         LOGGER.info("[CryptScan] {} at {}: {}", verdict, anchor.toShortString(), detail);
     }
 
@@ -133,14 +112,8 @@ public final class CryptScanner {
 
     /**
      * Whether this block is a prince's crown: a gold block with a smooth stone slab beside it, or a sea lantern
-     * with polished andesite on all four sides. See {@code SimPrince} for how each shape was found.
-     *
-     * <p>Either way the crown is the tomb's open TOP: air directly above it. killer560, 2026-10-19: "these are not
-     * princes in pirates". Pirate's three matches are 3x3 polished andesite tables with a sea lantern in the middle and
-     * a gray carpet ON it (capture x 22..24, y 64, z 25..37); Stairs has a fourth (light gray carpet, x 16..18, y 89,
-     * z 12..14), and Doors' gold has more gold on top of it. Every real crown in the 135 captures (Chambers, Leaves,
-     * Market, Red Blue, Sloth) has air above. Census: crypts + princes equal the database's count in 118 rooms, up from
-     * 116, and no room that matched before stops matching.
+     * with polished andesite on all four sides. Either way it must have air directly above (the tomb's open top);
+     * carpeted lantern tables and stacked gold are not crowns.
      */
     public static boolean isPrinceCrown(Level level, BlockPos at) {
         BlockState state = level.getBlockState(at);
@@ -171,8 +144,9 @@ public final class CryptScanner {
     }
 
     /**
-     * The prince LID rule (see {@code roomsim.SimPrince}: Big Red Flag's tomb) from one smooth stone block: its horizontal run of smooth stone (members go into
-     * {@code checked}, so each run is judged once), and when the run is a lid, returns the lid and its whole slab ring (else empty). Capped at {@value #LID_MAX} + 1 so a smooth stone floor fails fast.
+     * The prince LID rule (see {@code roomsim.SimPrince}) from one smooth stone block: its horizontal run (members go
+     * into {@code checked}, so each run is judged once); when it is a lid, returns the lid and its whole slab ring,
+     * else empty. Capped at {@value #LID_MAX} + 1 so a smooth stone floor fails fast.
      */
     public static List<BlockPos> lidPrince(Level level, BlockPos start, Set<BlockPos> checked) {
         List<BlockPos> crowns = new ArrayList<>();
@@ -211,19 +185,17 @@ public final class CryptScanner {
         }
         if (ok && lid.size() >= 2) {
             crowns.addAll(lid);
-            // The WHOLE ring: the slabs touching the lid are its sides, and the corner slabs join them on the same
-            // layer (Big Red Flag's ring is 14 slabs, 10 touching the lid and 4 corners). Bottom slabs only, capped.
+            // The whole ring: the slabs touching the lid plus the corner slabs on the same layer.
             crowns.addAll(slabRing(level, ring));
         }
         return crowns;
     }
 
     /**
-     * The prince OBSIDIAN rule (see {@code roomsim.SimPrince}: Supertall's two tombs) from one obsidian block: its
-     * horizontal run of obsidian (members go into {@code checked}, so each run is judged once, capped at
-     * {@value #LID_MAX} + 1), which is a prince when any member has air above it and a bottom smooth stone slab beside
-     * it. Returns the run, every smooth stone slab touching it (Supertall's upper tomb has a 2x2 of double slabs inside
-     * its obsidian ring) and the whole bottom-slab ring on that layer, or nothing.
+     * The prince OBSIDIAN rule (see {@code roomsim.SimPrince}) from one obsidian block: its horizontal run (members go
+     * into {@code checked}, capped at {@value #LID_MAX} + 1), a prince when any member has air above and a bottom
+     * smooth stone slab beside it. Returns the run, every smooth stone slab touching it and the whole bottom-slab
+     * ring on that layer, or nothing.
      */
     public static List<BlockPos> obsidianPrince(Level level, BlockPos start, Set<BlockPos> checked) {
         List<BlockPos> crowns = new ArrayList<>();
@@ -257,23 +229,16 @@ public final class CryptScanner {
         }
         if (!rimmed) return crowns;
         crowns.addAll(run);
-        // The slabs touching the run, and the rest of the ring on the same layer (its corners touch only slabs).
         crowns.addAll(slabRing(level, touching));
         return crowns;
     }
 
     /**
-     * The prince SARCOPHAGUS rule (see {@code roomsim.SimPrince}: Sarcophagus, 2026-10-18) from one smooth stone slab: its
-     * horizontal run of smooth stone slabs (members go into {@code checked}, capped at {@value #LID_MAX} + 1), which is a
-     * prince when it is 2 or more bottom slabs, EVERY one lying on polished andesite, with a player head touching the run on
-     * its own layer. Returns the run and the polished andesite body on the layer directly under it (joined to the run's
-     * footprint, at most two blocks out), or nothing.
-     *
-     * <p>killer560, 2026-10-18: "this is a prince in sarcophogous". Sarcophagus' one crypt (the room database says 1) is a
-     * 5x3 polished andesite tomb on stone brick stair legs with a line of five bottom smooth stone slabs along its top and
-     * two player heads beside them (capture x 14..18, y 69..71, z 15..17). Census over all 135 captures: slab runs lying
-     * wholly on polished andesite are found in Catwalk, Deathmite, Doors, Flags, Hallway, Pressure Plates and Prison Cell
-     * too (walkways and ledges), and only Sarcophagus' has a head touching it.
+     * The prince SARCOPHAGUS rule (see {@code roomsim.SimPrince}) from one smooth stone slab: its horizontal run of
+     * slabs (members go into {@code checked}, capped at {@value #LID_MAX} + 1), a prince when it is 2 or more bottom
+     * slabs, every one on polished andesite, with a player head touching the run on its own layer. Returns the run and
+     * the polished andesite body under it (joined to the footprint, at most two blocks out), or nothing. Walkways and
+     * ledges also lie on andesite; only the head tells the tomb apart.
      */
     public static List<BlockPos> sarcophagusPrince(Level level, BlockPos start, Set<BlockPos> checked) {
         List<BlockPos> crowns = new ArrayList<>();
@@ -345,22 +310,10 @@ public final class CryptScanner {
     static final int BRAZIER_REACH = 3;
 
     /**
-     * The prince BRAZIER rule from one smooth stone slab: its horizontal run of smooth stone slabs (members go into
-     * {@code checked}, capped at {@value #MAX_LID} + 1), which is a prince when it has the shape of an ordinary crypt lid
-     * ({@link #lidShaped}) and two or more braziers on pedestals - a hopper standing on an anvil - within
-     * {@value #BRAZIER_REACH} blocks of it. Returns the run, or nothing. The fire on the hopper is NOT asked for: it is the
-     * one block a player knocks out by hitting it, and captures hold it or not at random ({@code roomsim.RoomBraziers}).
-     *
-     * <p>killer560, 2026-10-19, of the tomb at the end of Flags' cobblestone corridor (screenshots 14:49:57 and 14:53:11, "A
-     * Prince falls" in chat after it was opened): the mod marks it a crypt and it is a prince. It is a plain 3x4 lid of bottom smooth stone
-     * slabs on stone brick stair legs (capture x 5..7, y 70, z 27..30), the same as Flags' other crypts, with nothing gold
-     * and no lantern, so no older rule could see it. What it alone has is the pair of braziers flanking it on anvil
-     * pedestals (hoppers at (3, 70, 31) and (9, 70, 31), fire on each, anvils under). The wiki's rooms table gives Flags 8
-     * crypts and 1 prince. Census over all 135 captures: braziers beside a lid are common (Dip, Steps, Red Green, Purple
-     * Flags, Banners, Rail Track and Flags' own crypts); a pair of hoppers on anvils beside one is found only here and in
-     * Skull, whose tomb is the same design (3x4 lid against the back wall, x 53..55, y 63, z 20..23, pedestals at x 50 and
-     * 58). The room database gives Skull 0 crypts, so its run was a wrong crypt before this and is a wrong-or-unconfirmed
-     * prince now; its count does not move. Not checked in game.
+     * The prince BRAZIER rule from one smooth stone slab: its horizontal run (members go into {@code checked}, capped
+     * at {@value #MAX_LID} + 1), a prince when it has an ordinary crypt lid's shape ({@link #lidShaped}) and two or
+     * more braziers (a hopper on an anvil) within {@value #BRAZIER_REACH} blocks. Returns the run, or nothing. The
+     * fire on the hopper is not required: a player can knock it out, so it is unreliable ({@code roomsim.RoomBraziers}).
      */
     public static List<BlockPos> brazierPrince(Level level, BlockPos start, Set<BlockPos> checked) {
         List<BlockPos> run = new ArrayList<>();
@@ -426,11 +379,9 @@ public final class CryptScanner {
 
 
     /**
-     * Every crypt and prince inside {@code [minX, minZ, maxX, maxZ]}, at any height.
-     *
-     * <p>Chunk sections whose palette cannot hold a slab, gold or sea lantern are skipped, the same treatment as
-     * the lever scan; only chunks the client already has are read, and a find that reaches into a chunk it does not
-     * have is left out until it can be read whole ({@link #whole}).
+     * Every crypt and prince inside {@code [minX, minZ, maxX, maxZ]}, at any height. Sections whose palette cannot
+     * hold the tomb blocks are skipped; a find reaching into an unloaded chunk is left out until it can be read
+     * whole ({@link #whole}).
      */
     public static List<Found> scan(Level level, int[] bounds) {
         List<Found> out = new ArrayList<>();
@@ -518,7 +469,7 @@ public final class CryptScanner {
                                                 ? "gold block with a smooth stone slab beside, air above"
                                                 : "sea lantern walled by polished andesite, air above");
                                     } else if (state.is(Blocks.GOLD_BLOCK)) {
-                                        // Sea lanterns are room lighting, dozens a room: only a rejected gold block is logged.
+                                        // Sea lanterns are room lighting: only a rejected gold block is logged.
                                         note(at, "prince crown rejected",
                                                 "gold block: covered above or no smooth stone slab beside");
                                     }
@@ -546,7 +497,7 @@ public final class CryptScanner {
             }
         }
         int princeCount = 0;
-        // Each prince group's drawn extent, widened below by any lid it sits in (see the crypt loop).
+        // Each prince group's drawn extent, widened below by any lid it sits in.
         List<List<BlockPos>> princeGroups = groups(princeBlocks, false);
         List<int[]> princeExtent = new ArrayList<>();
         for (List<BlockPos> group : princeGroups) {
@@ -573,7 +524,7 @@ public final class CryptScanner {
                     bottom++;
                 }
             }
-            // Runs under four slabs are steps and trims, far too many to log one by one.
+            // Runs under four slabs are steps and trims: too many to log.
             boolean loggable = n >= 4;
             String counts = "slabs=" + n + " bottom=" + bottom + " size=" + w + "x" + d + " y=" + f.minY();
             if (bottom * 2 <= n) {
@@ -596,10 +547,8 @@ public final class CryptScanner {
                 continue;
             }
             if (touchesAny(run, princeBlocks)) {
-                // The lid IS the prince's tomb: Red Blue's prince is a row of three gold blocks laid along a 3x4 slab
-                // lid, and boxing the gold alone drew a one-block-wide sliver beside the tomb (killer560, 2026-11-02,
-                // F7: "this prince isnt highlighted properly. it is missing most of the box"). The lid widens the
-                // prince's drawn box; its blocks still decide when the prince is opened, as before.
+                // The lid is the prince's tomb: it widens the prince's drawn box, while the prince's own blocks
+                // still decide when it is opened.
                 for (int g = 0; g < princeGroups.size(); g++) {
                     if (touchesAny(run, new HashSet<>(princeGroups.get(g)))) {
                         int[] e = princeExtent.get(g);
@@ -674,11 +623,8 @@ public final class CryptScanner {
     }
 
     /**
-     * Owner evidence for Flags' gold prince at the back middle (to-do item 4, p08; killer560 2026-11-01: "This is a prince in
-     * flags"): no capture has that gold, so the rule that should catch it ({@link #goldBeside}) is unverified. Every gold
-     * block a scan meets is logged with its coordinates, whether it is a crown ({@link #isPrinceCrown}), the nearest slab run
-     * within three blocks (its anchor and what the scanner made of it) and how far off it is - once per gold block and
-     * verdict ({@link #note}), so the once-a-second scan does not repeat it. Logging only.
+     * Logs every gold block a scan meets: whether it is a crown ({@link #isPrinceCrown}) and the nearest slab run
+     * within three blocks with its verdict, once per block and verdict ({@link #note}). Logging only.
      */
     private static void logGold(Level level, List<BlockPos> goldSeen, java.util.Map<BlockPos, BlockPos> runOf,
                                 List<BlockPos> crowns) {
@@ -713,24 +659,15 @@ public final class CryptScanner {
     }
 
     /**
-     * Whether every chunk this find (and the block ring around it) lies in is loaded. A tomb that runs into a chunk the
-     * client does not have reads as cut off there - that chunk is air - so what is left is the wrong shape and the
-     * wrong anchor: a 4x4 lid half in an unloaded chunk passes as a 2x4 crypt keyed on the wrong block, and its real
-     * self arrives later as a second one. Such a find is unknown, not found; the next scan sees it whole.
+     * Whether every chunk this find (and the block ring around it) lies in is loaded. A tomb cut off by an unloaded
+     * chunk has the wrong shape and anchor and would later arrive again as a second find, so it counts as unknown.
      */
     private static boolean whole(Level level, Found f) {
         return com.killer560.hub.util.ClientChunks.allLoaded(level, f.minX() - 1, f.minZ() - 1, f.maxX() + 1,
                 f.maxZ() + 1);
     }
 
-    /**
-     * Whether a slab run is one step of a slab STAIRCASE: a double slab of the run with a smooth stone slab beside it one
-     * block up - the next step. killer560, 2026-10-19: "this is not a crypt in stairs". The Stairs room climbs on rows of
-     * smooth stone slabs, a row of bottom slabs then a row of double slabs, one block higher each pair (capture x 31..35,
-     * y 87..89, z 19..22), and one pair passed as a 5x2 lid. A lid has nothing stacked beside it: over all 135
-     * captures this drops only that one (Stairs now matches its database count of 1, its real crypt being the
-     * slab-and-carpet lid on stone brick stairs at x 10..14, y 72) and no other room's count moves.
-     */
+    /** Whether a slab run is one step of a slab STAIRCASE: a double slab of the run with a smooth stone slab beside it one block up. A lid has nothing stacked beside it. */
     private static boolean isStaircase(Level level, List<BlockPos> run) {
         for (BlockPos p : run) {
             BlockState state = level.getBlockState(p);
@@ -745,14 +682,7 @@ public final class CryptScanner {
     /** How far below a lid the floor beside it may lie before the run is a wall ledge ({@link #isLedge}). */
     static final int LEDGE_DROP = 3;
 
-    /**
-     * Whether a slab run is a panel set INTO a wall: more than half its slabs have a full block directly on top. A lid is
-     * the open top of a tomb; killer560, 2026-10-19, of slab runs along stone brick corridor walls: "none of these are
-     * crypts" / "or these". Hallway's twelve 2x3 / 3x2 panels (capture x 2..29, y 72 and 74, under polished andesite,
-     * stone and andesite) and Banners' three stacked 3x2 panels (x 8..10, y 70..74, under stone bricks) are all of this
-     * shape, and both rooms then match the database (Hallway 1, Banners 1). No other capture's lid has more than a
-     * quarter of its slabs covered (stairs, slabs, carpet, chests and hoppers on a lid are not full blocks).
-     */
+    /** Whether a slab run is a panel set INTO a wall: more than half its slabs have a full block directly on top (a lid is a tomb's open top). */
     private static boolean isCovered(Level level, List<BlockPos> run) {
         int covered = 0;
         for (BlockPos p : run) {
@@ -765,14 +695,8 @@ public final class CryptScanner {
     }
 
     /**
-     * Whether a slab run is a LEDGE hung on a wall rather than a tomb standing on a floor: beside every open side of the
-     * run (a horizontal neighbor with nothing to collide with), the nearest floor is {@value #LEDGE_DROP} or more blocks
-     * below the slabs. killer560, 2026-10-19, of the two landings up Doors' wall stairs: "this is not a crypt in doors".
-     * Both are 5x2 runs at capture y 73 (x 14..18, z 2..3 and z 29..30), four blocks over the room floor at y 69 with
-     * nothing under their open side, and Doors then matches its database count of 7 (the seven lids at y 59). Over all
-     * 135 captures every lid the database confirms has a floor within two blocks beside it (most at 0 or 1; Catwalk's
-     * and Shadow Assassin's at 2); the only runs at 3 or more are these two, and Hallway's and Banners' upper wall
-     * panels, which {@link #isCovered} drops as well.
+     * Whether a slab run is a LEDGE hung on a wall rather than a tomb on a floor: beside every open side of the run
+     * (a horizontal neighbor with nothing to collide with), the nearest floor is {@value #LEDGE_DROP} or more blocks below.
      */
     private static boolean isLedge(Level level, List<BlockPos> run) {
         Set<BlockPos> cells = new HashSet<>(run);
@@ -797,15 +721,9 @@ public final class CryptScanner {
     }
 
     /**
-     * Whether a slab run is a stretch of WALKWAY rather than a tomb's lid: a third or more of the cells round it (its
-     * horizontal neighbors on its own layer) are full blocks with air on top - floor flush with the slabs that leads on
-     * across them. A lid is the top of a tomb standing proud of the floor, so what touches it is air, its walls, or a wall
-     * behind it with more wall above. killer560, 2026-10-19, of the slab platform between Flags' two lavafalls (screenshot
-     * 14:50:27): this is not a crypt. It is a 3x5 of bottom slabs on a polished andesite pier (capture x 31..33, y 86,
-     * z 53..57), and the polished andesite causeway at z 52 and z 58 runs straight on at its own height: 6 of its 16
-     * neighbors are such floor. Census over all 135 captures: the next most is 3 of 14 (Skull's slab run, which the
-     * database does not count either); no lid the database confirms has more than a fifth (Diagonal's 2 of 10). Dropping it makes Flags match
-     * its count of 8 (seven crypts and the {@link #brazierPrince}), and no other room's count moves.
+     * Whether a slab run is a stretch of WALKWAY rather than a lid: a third or more of the cells round it (horizontal
+     * neighbors on its own layer) are full blocks with air on top, floor flush with the slabs. A tomb stands proud of the
+     * floor, so what touches its lid is air or wall.
      */
     private static boolean isWalkway(Level level, List<BlockPos> run) {
         Set<BlockPos> cells = new HashSet<>(run);
@@ -827,13 +745,6 @@ public final class CryptScanner {
     /**
      * Whether a slab lid lies flat ON the floor rather than standing on a tomb: more than half the cells round its
      * footprint one layer down are full blocks with air on top, so the floor carries on at the height the slabs rest on.
-     * A tomb stands proud of the floor on its legs or body, and round those is air (or the wall behind it).
-     *
-     * <p>killer560, 2026-11-01: "there is no crypt in teleport maze". Its 3x2 run (capture x 15..17, y 69, z 20..21) is
-     * slabs laid on the stone and andesite floor at y 68: 7 of the 10 cells round it at y 68 are floor with air above.
-     * Census over all 134 captures (killer560s-mod-logs/doc-secrets-1101/crypt_1101_rule.py): only Teleport Maze, Buttons'
-     * 2x3 (7/10) and Supertall's three roof runs at y 141 (7/10, 10/12, 12/12) reach half; every other lid is at 4/14 or
-     * under. All three rooms then match the database's crypt count (125 of 134 rooms exact, up from 122).
      */
     private static boolean isFloorMat(Level level, List<BlockPos> run) {
         Set<Long> cells = new HashSet<>();
@@ -862,13 +773,6 @@ public final class CryptScanner {
     /**
      * The one-row BENCH crypt: a single row of 3 to 5 bottom smooth stone slabs, each on polished andesite with air
      * above, free-standing at both ends, with no floor flush with it beside (that would be a walkway).
-     *
-     * <p>killer560, 2026-11-01, of Prison Cell: "this shows the top slabs. Those are the only thing that should be
-     * highlighted as a crypt as well as the blocks right below it. Nothing to the side." The room database gives Prison
-     * Cell 1 crypt, and its only smooth stone in the capture is that row: 4x1 at capture x 24..27, y 70, z 21, on
-     * polished andesite against the cell wall, too narrow for a lid. Census over all 134 captures: slab rows on polished
-     * andesite are found in Catwalk (walkway edges that run wall to wall), Doors, Flags, Hallway, Pressure Plates,
-     * Sarcophagus (a prince) and Shadow Assassin; this rule picks out Prison Cell's alone (126 of 134 rooms exact).
      */
     private static boolean isBench(Level level, List<BlockPos> run) {
         int n = run.size();
@@ -914,11 +818,8 @@ public final class CryptScanner {
 
     /**
      * The gold blocks touching a crypt lid or the layers just under and over it (one block out, two down, one up): the
-     * golden crypt, which is the prince. killer560, 2026-11-01, of the tomb at the back middle of Flags with a gold block
-     * in front of it: "This is a prince in flags" (and a picture of it blown open). No Flags capture has gold anywhere, so
-     * the gold is set in the run; {@link #isPrinceCrown} wants air above its gold and did not draw it. Census over all 134
-     * captures: one lid that passes every other rule has gold this close, Doors' 5x4 at capture x 37..41, y 59 with gold in
-     * its body, which is a prince now instead of a crypt (the room's count of 7 does not move).
+     * golden crypt, which is the prince. {@link #isPrinceCrown} wants air above its gold, so a lid with gold set into its
+     * body needs this rule.
      */
     private static List<BlockPos> goldBeside(Level level, List<BlockPos> run) {
         Set<BlockPos> gold = new HashSet<>();
@@ -939,19 +840,12 @@ public final class CryptScanner {
 
     /**
      * The box a find's waypoint is drawn as, {minX, minY, minZ, maxX, maxY, maxZ}: its blocks as they stand, down through
-     * the layer it stands on and up to the top of its tallest block.
-     *
-     * <p>killer560, 2026-11-01: "crypt waypoints should also highlight the stone brick stairs right below them as well. Most
-     * crypts are 2 tall"; of the Flags prince, the box was "the top half of the stairs but not the bottom half"; and "this
-     * style of crypt with the top slab portion as well needs to have the box extended upward half a block". So the bottom
-     * is the layer under the find (its legs or body) when more than half its footprint has a block there - Flags' lids
-     * stand on stone brick stairs, Prison Cell's on polished andesite - and the top is the highest shape among its blocks:
-     * half a block over a lid of bottom slabs, a whole block where it has double slabs (the raised row on Flags' lids) or
-     * a gold or full block. {@code wholeBlocks} (the Full Block box size) rounds the top up to a whole block.
+     * the layer it stands on and up to the top of its tallest block. The bottom is the layer under the find (legs or
+     * body) when more than half its footprint has a block there; the top is the highest shape among its blocks (half a
+     * block over bottom slabs, a whole block for double slabs, gold or full blocks). {@code wholeBlocks} rounds the top up.
      */
     public static double[] tombBox(Level level, Found f, boolean wholeBlocks) {
-        // The layer the tomb's legs hold up: its lowest slab layer (a gold block beside a lid can sit lower, on the floor),
-        // or its lowest block when it has no slab.
+        // The tomb's lowest slab layer (a gold block beside a lid can sit lower), else its lowest block.
         int baseY = Integer.MAX_VALUE;
         for (BlockPos p : f.blocks()) {
             if (level.getBlockState(p).is(Blocks.SMOOTH_STONE_SLAB)) {

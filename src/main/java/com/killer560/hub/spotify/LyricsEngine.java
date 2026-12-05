@@ -22,12 +22,7 @@ import java.util.regex.Pattern;
 /**
  * Turns "what is playing" into "which lyric line is now", in-process.
  *
- * <p>Now-playing comes from {@link SpotifyDesktopSource} and nothing else. Last.fm, the API key, the username
- * and the website steps behind them are gone (killer560, 2026-09-30: "it should only ever be able to read
- * spotify"). Only the lyrics themselves still come off the network, from lrclib.net, and those need no key.
- *
- * <p>This is also what used to be a separate Node.js companion server (server.js) that had to be started
- * outside Minecraft; everything it did happens here instead.
+ * <p>Now-playing comes from {@link SpotifyDesktopSource} only; the lyrics come from lrclib.net (no key).
  */
 public final class LyricsEngine {
 
@@ -47,36 +42,22 @@ public final class LyricsEngine {
     private long transitionMessageUntilMs = 0;
 
     /**
-     * The lyric clock, which stops when Spotify does and follows Spotify's own position when Windows reports it.
-     *
-     * <p>killer560 (2026-09-30): "is it possible to make it so you no longer need the delay since it reads
-     * automatically for when the lyrics come out." Yes, and the offset slider is gone. It only ever existed to
-     * compensate for Last.fm taking about five seconds to report a track change; the window title flips within
-     * a frame of the track actually changing, so the right offset is zero.
-     *
-     * <p>A paused Spotify shows "Spotify Premium" in its title, so the pause is visible and the clock stops instead of
-     * running on. SEEKING, and starting the game part-way through a track, the window title cannot show; since
-     * 2026-10-20 {@link SpotifyMediaSession} reads Spotify's real position from Windows' media controls and
-     * {@link PlaybackClock#follow} snaps the clock to it on any jump over a second. Without that reader (not Windows, or
-     * the API missing) the clock is the stopwatch from the track change, as before.
+     * The lyric clock: stops when Spotify pauses (the window title shows it) and snaps to Spotify's real position when
+     * {@link SpotifyMediaSession} reports one (see {@link PlaybackClock#follow}); otherwise a stopwatch from the track change.
      */
     private final PlaybackClock clock = new PlaybackClock();
-    /**
-     * Wall time of the last track change or resume this engine saw. A media-session reading Spotify took before it is
-     * about the time before (a paused position, or the last song's), so it is not believed until a newer one arrives.
-     */
+    /** Wall time of the last track change or resume; an older media-session reading is not believed. */
     private long lastEventMs = 0;
-    /** Wall time the clock last stopped for a pause: a playing reading Spotify took after it is the resume. */
+    /** Wall time the clock last stopped for a pause: a playing reading taken after it is the resume. */
     private long pausedAtMs = 0;
-    /** Whether the window title said paused at the last poll. */
     private boolean titlePaused;
     /** Whether the clock has been set from Spotify's real position at least once on this track. */
     private boolean positionFromSpotify = false;
 
-    /** The current track's artist and title, kept through a pause so the HUD can still name it. */
+    /** Kept through a pause so the HUD can still name the track. */
     private String lastArtist = "";
     private String lastTitle = "";
-    /** The names lyrics are looked up and matched by: {@link #lookupNames} of the shown ones (a video's real artist and song). */
+    /** The names lyrics are looked up and matched by ({@link #lookupNames} of the shown ones). */
     private String matchArtist = "";
     private String matchTitle = "";
     private boolean lastWasAd = false;
@@ -88,20 +69,15 @@ public final class LyricsEngine {
     private boolean lyricsAnswered = false;
     /** Every lrclib version of the current track with synced lyrics, best name match first. */
     private List<Candidate> candidates = List.of();
-    /** lrclib had synced lyrics, but none of them is the length Spotify says this recording is. */
+    /** lrclib had synced lyrics, but none is the length Spotify says this recording is. */
     private boolean versionMismatch = false;
     /** The nearest wrong-version length, seconds, for the HUD's note (0 when none). */
     private double mismatchSeconds = 0;
-    /** Whether the by-duration lookup has already been tried for this track. */
     private boolean durationLookupTried = false;
 
-    /**
-     * How far lrclib's length may be from Spotify's and still be the same recording. A remix, a radio edit or a version
-     * with a different feature differs by more; the same recording's two listings agree to about a second.
-     */
+    /** Max length difference for two listings to be the same recording (remixes and radio edits differ by more). */
     static final double SAME_VERSION_SECONDS = 2.0;
 
-    /** One lrclib listing with synced lyrics. */
     record Candidate(String artist, String title, double durationSeconds, List<LyricLine> lines) {
     }
 
@@ -110,17 +86,14 @@ public final class LyricsEngine {
     }
 
     /**
-     * What the Spotify HUD draws, published whole by the poll thread and read by the render thread with no lock.
-     * The clock is kept as its two parts, so the HUD can run it on every frame for a smooth word highlight
-     * instead of stepping on the 250 ms poll.
+     * What the Spotify HUD draws, published whole by the poll thread and read lock-free by the render thread. The clock
+     * is kept as its two parts so the HUD can run it every frame.
      *
      * @param playingSinceMs     wall time playback last resumed, or 0 while paused
-     * @param durationSeconds    the track's length: Spotify's own when known, else the lyrics' lrclib length, else 0
-     * @param lines              the synced lyric lines (immutable), empty while unknown, when lrclib had none, or when
-     *                           they are for another version of the song
-     * @param versionMismatch    lrclib had synced lyrics, but only for recordings of a different length than Spotify's
-     * @param mismatchSeconds    the nearest such length (seconds), for the HUD's note
-     * @param positionFromSpotify the clock was set from Spotify's real position (false: a stopwatch from the track change)
+     * @param durationSeconds    Spotify's length when known, else lrclib's, else 0
+     * @param lines              the synced lines (immutable); empty when unknown, none, or for another version
+     * @param mismatchSeconds    the nearest wrong-version length, for the HUD's note
+     * @param positionFromSpotify the clock was set from Spotify's real position (false: a stopwatch)
      */
     public record Snapshot(NowPlaying.Kind kind, String artist, String title, long playedMs, long playingSinceMs,
                            double durationSeconds, List<LyricLine> lines, boolean lyricsAnswered,
@@ -165,20 +138,13 @@ public final class LyricsEngine {
     }
 
     /**
-     * Picks which lrclib version's lines are used (caller holds the lock).
-     *
-     * <p>killer560 (2026-10-20): the HUD said 3:59 for a song Spotify plays as 4:06 - "Rosa Walton, Hallie Coggins" on
-     * Spotify, but the lyrics matched were another recording's, whose lines fall at other times. Neither the window
-     * title nor Windows' media session gives the full artist list (both say only "Rosa Walton", checked 2026-10-20), so
-     * the LENGTH is what tells two recordings apart: a version is used only when its title matches, its artist list
-     * contains Spotify's artist, and its length is within {@link #SAME_VERSION_SECONDS} of Spotify's. With no such
-     * version the lines are dropped and the HUD says why. Without Spotify's length (no media session) the best name
-     * match is used as before, since there is nothing to check it against.
+     * Picks which lrclib version's lines are used (caller holds the lock). The title and window give no full artist list,
+     * so the LENGTH tells recordings apart: a version needs a matching title, the artist, and a length within
+     * {@link #SAME_VERSION_SECONDS}. With none the lines are dropped and the HUD says why.
      */
     private void choose() {
         if (wordTimedLines != null) {
-            // Word-timed lyrics of Spotify's own recording (Kugou KRC, matched on title, artist and length): every word
-            // has its real start, so they win over lrclib's line times.
+            // Kugou's word-timed lines win over lrclib's line times.
             Choice lrc = chooseFrom(candidates, matchArtist, matchTitle, spotifyDurationSeconds);
             syncedLyrics = lrc.pick() == null || lrc.mismatch() ? wordTimedLines : onto(wordTimedLines, lrc.pick().lines());
             durationSeconds = spotifyDurationSeconds;
@@ -205,19 +171,13 @@ public final class LyricsEngine {
     private List<LyricLine> wordTimedLines = null;
     private boolean wordLookupTried = false;
 
-    /**
-     * Word-timed lyrics per track, the last 64, misses included (an empty list): a song played again asks nobody, and a
-     * song Kugou does not have is not asked about again this session.
-     */
+    /** Word-timed lyrics per track, the last 64, misses included (an empty list). */
     private static final java.util.Map<String, List<LyricLine>> WORD_CACHE = new java.util.LinkedHashMap<>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(java.util.Map.Entry<String, List<LyricLine>> eldest) { return size() > 64; }
     };
 
-    /**
-     * Once Spotify's length is known (the match needs it), asks Kugou once for word-timed lyrics of this recording, off
-     * this thread. Caller holds the lock. Never blocks; a miss or a failure leaves lrclib's lines in place.
-     */
+    /** Once Spotify's length is known, asks Kugou once, off this thread, for word-timed lyrics. Caller holds the lock. */
     private void maybeLookUpWordTimed(String forTrackKey, String artist, String title) {
         if (wordLookupTried || !wantLyrics || spotifyDurationSeconds <= 0 || lastWasAd
                 || !SpotifyHudConfig.getInstance().isWordTimedLyrics()) {
@@ -244,7 +204,7 @@ public final class LyricsEngine {
                 found = got == null ? List.of() : List.copyOf(got);
                 if (!why.startsWith("failed") && !why.endsWith("failed")) {
                     synchronized (WORD_CACHE) {
-                        WORD_CACHE.put(forTrackKey, found);   // a network failure is not cached: next play tries again
+                        WORD_CACHE.put(forTrackKey, found);   // a network failure is not cached
                     }
                 }
             }
@@ -267,10 +227,9 @@ public final class LyricsEngine {
     private String lastChoiceLog = "";
 
     /**
-     * Which lrclib listing to use, and why (killer560, 2026-10-26: "it says lyrics found are for another version. make it
-     * find the right version").
+     * Which lrclib listing to use, and why.
      *
-     * @param pick           the listing whose lines are used, or null for none
+     * @param pick          the listing whose lines are used, or null for none
      * @param mismatch       no listing is Spotify's length: the HUD says the lyrics are for another version
      * @param nearestSeconds the length of the nearest listing (for that note), 0 when none
      * @param why            every candidate considered and the reason the pick won, for the log
@@ -279,16 +238,10 @@ public final class LyricsEngine {
     }
 
     /**
-     * Scores every candidate instead of taking the first that passes. A candidate is the SAME SONG when its title,
-     * normalized ({@link #titleKey}: "Song - X Remix" and "Song (X Remix)" alike, "(feat. ...)", "- Remastered 2011",
-     * "Explicit" and the like dropped), equals Spotify's, and its artist credit names Spotify's artist. Among those, one
-     * within {@link #SAME_VERSION_SECONDS} of Spotify's length is the same RECORDING, the closest length winning. With
-     * none that close, the closest same-song listing is still used, with the other-version note kept; with no same-song
-     * listing at all, nothing is used. Without Spotify's length, the best name match (exact title first) is used.
-     *
-     * <p>Found on his log (2026-10-26): Spotify's "High Forever - Marlon Hoffstadt Remix" against lrclib's eight "High
-     * Forever (Marlon Hoffstadt Remix)" listings, all 229-230 s: the old exact-title test refused every one, so the
-     * right recording was there and the HUD still said "another version".
+     * Scores every candidate. The SAME SONG has an equal {@link #titleKey} and an artist credit naming Spotify's artist;
+     * one within {@link #SAME_VERSION_SECONDS} of Spotify's length is the same RECORDING (closest wins). With none that
+     * close the closest same-song listing is used with the other-version note; with no same-song listing, nothing.
+     * Without Spotify's length the best name match is used.
      */
     static Choice chooseFrom(List<Candidate> candidates, String artist, String title, double spotifySeconds) {
         if (candidates.isEmpty()) return new Choice(null, false, 0, "no listings with synced lyrics");
@@ -360,11 +313,8 @@ public final class LyricsEngine {
     }
 
     /**
-     * Among three or more listings of the same recording, the one whose line times sit closest to the others' (the
-     * smallest median distance from each of its lines to the nearest line of each other listing), or null with fewer.
-     * Found with the real Spotify app (spotreal-1106): "I Really Want to Stay at Your House" has 19 listings within 2 s;
-     * the one closest in length was a hand sync off by -0.8..+1.0 s from Spotify's own lyric view, while 17 agreed
-     * within 50 ms of each other. A tie (within 50 ms) keeps the earlier, closer-length listing.
+     * Among three or more listings of the same recording, the one whose line times sit closest to the others' (smallest
+     * median distance to each other listing's nearest line), or null with fewer. A tie within 50 ms keeps the closer length.
      */
     static Candidate consensus(List<Candidate> same, double spotifySeconds) {
         if (same.size() < 3) return null;
@@ -388,9 +338,7 @@ public final class LyricsEngine {
 
     /**
      * Kugou's word-timed lines moved by their median offset onto lrclib's chosen lines, when at least five lines pair up
-     * within 1.5 s. Kugou keeps the words; lrclib's agreed listing keeps the clock: recorded against the sound
-     * (spotify1108, vocal onsets on the loopback) lrclib's lines sat 60 ms from the vocals where Kugou's ran 480 ms late,
-     * and over six songs Kugou's lines ran a median 68-280 ms after lrclib's in four.
+     * within 1.5 s: Kugou keeps the words, lrclib keeps the clock (Kugou's ran late against the vocals).
      */
     static List<LyricLine> onto(List<LyricLine> words, List<LyricLine> lines) {
         if (words.isEmpty() || lines.isEmpty()) return words;
@@ -465,16 +413,14 @@ public final class LyricsEngine {
     private static final Pattern FEAT = Pattern.compile(
             "[(\\[]\\s*(?:feat\\.?|ft\\.?|featuring|with)\\s[^)\\]]{0,120}[)\\]]|\\s-\\s*(?:feat\\.?|ft\\.?|featuring)\\s.{0,120}$"
                     + "|\\s(?:feat\\.?|ft\\.?|featuring)\\s.{0,120}$");
-    /** Tags that name the same recording (a remaster, an explicit or clean label, a year), dropped before comparing. */
+    /** Tags that name the same recording (remaster, explicit or clean label, year), dropped before comparing. */
     private static final Pattern SAME_RECORDING_TAG = Pattern.compile(
             "\\b(?:\\d{4}\\s+)?(?:digital(?:ly)?\\s+)?remaster(?:ed)?(?:\\s+(?:version|edition))?(?:\\s+\\d{4})?\\b"
                     + "|\\b(?:explicit|clean)(?:\\s+version)?\\b|\\balbum version\\b|\\bmono\\b|\\bstereo\\b");
 
     /**
-     * A title reduced to what tells songs and recordings apart: lower case, any "(feat. X)" / "feat. X" dropped, remaster,
-     * explicit, clean, album-version, mono and stereo tags dropped, then only letters and digits kept as single-spaced
-     * words. So "Song - Remastered 2011", "Song (Remastered)" and "Song" are one key, and "Song - X Remix" and
-     * "Song (X Remix)" are one key, but "Song (Sped Up)", "Song - Live" and "Song (X Remix)" each stay apart from "Song".
+     * A title reduced to what tells songs apart: lower case, feat. and same-recording tags dropped, only letters and
+     * digits kept. "Song - Remastered 2011" equals "Song"; "Song - X Remix" equals "Song (X Remix)" but not "Song".
      */
     static String titleKey(String title) {
         if (title == null) return "";
@@ -499,10 +445,7 @@ public final class LyricsEngine {
         return b.toString().trim();
     }
 
-    /**
-     * Whether lrclib's artist credit (which may list several: "A, B", "A & B", "A feat. B", "A x B") names every artist
-     * Spotify gave. Spotify's local sources give only the first, so this cannot reject a listing for an extra artist.
-     */
+    /** Whether lrclib's artist credit ("A, B", "A & B", "A feat. B") names every artist Spotify gave. */
     static boolean artistListHas(String listed, String want) {
         if (want == null || want.isBlank()) return true;
         if (listed == null) return false;
@@ -527,22 +470,14 @@ public final class LyricsEngine {
 
     /** What the last poll saw, for Song Tag ({@link SongShare}); null before the first poll or once polling stops. */
     private volatile NowPlaying lastNowPlaying = null;
-    /**
-     * False while only Song Tag polls: the tag shows the song name, so lrclib is not asked for lyrics. (Named apart
-     * from the {@code fetchLyrics} method that does the lrclib request.)
-     */
+    /** False while only Song Tag polls: lrclib is not asked for lyrics then. */
     private volatile boolean wantLyrics = true;
     /** The track lyrics were last requested for, so turning lyrics on mid-song still fetches them. */
     private String lyricsRequestedFor = null;
 
     /**
-     * Call roughly every 2 seconds. Never throws - a failed poll just keeps showing the last known lyric.
-     *
-     * <p>{@code fullLyricsMode} controls only the WORDING of the track-change announcement: "And that was
-     * ___" reads fine when the listener has actually been seeing lyric lines, but makes no sense in
-     * Song-Title-Only mode where they never saw any - that mode gets "I just finished listening to ___, now
-     * I'm listening to ___" instead. Which one fired is exposed via {@link #isCurrentLyricTransition()} so the
-     * caller can detect a track-change message without depending on its exact wording.
+     * Never throws; a failed poll keeps the last lyric. {@code fullLyricsMode} only picks the wording of the track-change
+     * announcement ({@link #isCurrentLyricTransition()} tells callers one is showing).
      */
     public synchronized void poll(SpotifyDesktopSource source, SpotifyMediaSession session, boolean fullLyricsMode) {
         if (source == null) return;
@@ -552,9 +487,8 @@ public final class LyricsEngine {
             lastAlbum = session == null ? "" : session.album();
             SpotifyMediaSession.Timeline timeline = session == null ? null : session.latest(now);
             if (timeline != null && !session.fromSpotify()) {
-                // Another player (2026-11-01: web Spotify, Apple Music...): the helper picked it because the Spotify app
-                // is not playing, so it is what plays. Its own title and artist are the track; a length of 0 means it
-                // reports no clock, and then its position is not believed either.
+                // Another player (web Spotify, Apple Music...) is what plays: its title and artist are the track, and a
+                // length of 0 means it reports no clock, so its position is not believed.
                 if (nowPlaying.kind() != NowPlaying.Kind.TRACK && nowPlaying.kind() != NowPlaying.Kind.AD) {
                     nowPlaying = otherPlayer(timeline);
                 }
@@ -574,18 +508,12 @@ public final class LyricsEngine {
         return NowPlaying.paused();
     }
 
-    /**
-     * One poll with what the window title and the media session said, at wall time {@code now}. {@link #poll} calls it
-     * with the real readings; the testkit calls it with made-up ones (a drifting, seeking, pausing Spotify) and checks
-     * {@link #snapshot()} against the true position.
-     */
+    /** One poll with what the window title and the media session said at wall time {@code now}; the testkit calls it directly. */
     public synchronized void pollAt(NowPlaying nowPlaying, SpotifyMediaSession.Timeline timeline, long now,
                                     boolean fullLyricsMode) {
         {
-            // Spotify's own reading of a resume can come before its window title stops saying paused (lyrictime-1106):
-            // a playing reading of this track taken after the clock stopped is the resume, so the clock runs from it
-            // at once instead of waiting a poll or more for the title. Not on the poll that first sees the title paused
-            // with the clock running: then the playing reading is from before the pause.
+            // A playing reading of this track taken after the clock stopped is the resume, before the title says so.
+            // Not on the poll that first sees the title paused with the clock running: that reading predates the pause.
             boolean titleWasPaused = titlePaused;
             titlePaused = nowPlaying.kind() == NowPlaying.Kind.PAUSED;
             if (titlePaused && timeline != null && timeline.playing() && lastTrackKey != null
@@ -599,14 +527,13 @@ public final class LyricsEngine {
             }
 
             if (nowPlaying.kind() == NowPlaying.Kind.PAUSED) {
-                // The clock stops; the track is REMEMBERED. Forgetting it would announce the same song again
-                // as a brand new track every time he paused and un-paused.
+                // The track is remembered, or a resume would announce it as a new track.
                 if (clock.running()) {
                     resyncPending = true;   // Spotify's reading of the pause is exact: take the next one as it is
                     pausedAtMs = now;
                 }
                 clock.pause(now);
-                // A scrub while paused: Spotify's paused position is believed, so the line shown is where it resumes.
+                // A scrub while paused: the paused position is believed.
                 if (timeline != null && !lastWasAd && timeline.paused() && timeline.matches(lastArtist, lastTitle)
                         && timeline.updatedMs() >= lastEventMs - EVENT_SLACK_MS) {
                     follow(timeline, now);
@@ -631,7 +558,6 @@ public final class LyricsEngine {
                     currentIsTransition = true;
                     transitionMessageUntilMs = now + 5000;
                 } else if (isAd) {
-                    // First thing heard this session is an advert: say so rather than sitting silent.
                     currentLyric = "Now I'm listening to " + AD_TITLE;
                     currentIsTransition = true;
                     transitionMessageUntilMs = now + 5000;
@@ -654,8 +580,7 @@ public final class LyricsEngine {
                 wordTimedLines = null;
                 wordLookupTried = false;
                 positionFromSpotify = false;
-                // The first track of the session may have been playing for minutes: any reading about it is
-                // believed. After a real change, only a reading Spotify took since the change is.
+                // The session's first track may have played for minutes, so any reading is believed; after a change only a newer one.
                 lastEventMs = firstTrack ? 0 : now;
                 clock.start(now);
                 syncedLyrics = List.of();
@@ -664,28 +589,18 @@ public final class LyricsEngine {
                         nowPlaying.artist(), title);
             } else if (!clock.running() && (titleWasPaused || timeline == null || !timeline.paused()
                     || timeline.updatedMs() < lastEventMs || !timeline.matches(nowPlaying.artist(), nowPlaying.title()))) {
-                // Resumed after a pause, same track: on from the same position. Not while the title has said playing
-                // all along and Spotify's reading since the last resume says paused (its title lags the pause).
+                // Resumed after a pause, same track. Not while the title said playing all along and the reading says paused.
                 clock.resume(now);
                 lastEventMs = now;
                 resyncPending = true;   // the resume was seen up to a poll late: Spotify's reading of it fixes that
             }
-            // Fetched OFF this thread, because the clock is already running.
-            //
-            // lrclib is an HTTP round trip with a ten-second timeout, and it used to happen inline here -
-            // inside a synchronized poll - so every track change stalled the poll loop for however long
-            // the request took while the song played on. The clock is correct either way, but no line
-            // could be emitted until it returned, so the first lyrics of every song arrived late by the
-            // request time. Now the poll returns immediately and the lines appear the moment they land.
-            // Asked once per track, and only while lyrics are wanted (chat or the HUD, not while only Song Tag
-            // polls); turning either on part-way through a song still fetches that song's lyrics on the next poll.
+            // Fetched off this thread (an HTTP round trip), once per track, only while lyrics are wanted.
             if (!isAd && wantLyrics && !trackKey.equals(lyricsRequestedFor)) {
                 lyricsRequestedFor = trackKey;
                 requestLyrics(trackKey, matchArtist, matchTitle);
             }
 
-            // Spotify's own clock, when Windows reports it for this track: its length, a pause the title has not
-            // shown yet, and its position, which corrects the stopwatch after a scrub or a late start.
+            // Spotify's own clock when Windows reports it: length, a pause the title has not shown, and its position.
             boolean pausedBySession = false;
             if (!isAd && timeline != null && timeline.matches(nowPlaying.artist(), nowPlaying.title())) {
                 double length = timeline.endMs() > 0 ? timeline.endMs() / 1000.0 : 0;
@@ -693,8 +608,7 @@ public final class LyricsEngine {
                     spotifyDurationSeconds = length;
                     choose();
                 }
-                // A paused reading older than the resume this engine saw is from before it (the session lags the
-                // title): believing it stopped the clock again every poll until Spotify's next reading.
+                // A paused reading older than the resume this engine saw is from before it.
                 if (timeline.paused() && timeline.updatedMs() >= lastEventMs) {
                     if (clock.running()) {
                         resyncPending = true;
@@ -702,7 +616,6 @@ public final class LyricsEngine {
                     }
                     clock.pause(now);
                     pausedBySession = true;
-                    // Spotify paused before this poll saw it: its paused position is where the line is held.
                     if (timeline.updatedMs() >= lastEventMs - EVENT_SLACK_MS) {
                         follow(timeline, now);
                     }
@@ -725,15 +638,8 @@ public final class LyricsEngine {
                 currentIsTransition = false;
             }
 
-            // Skipped while a transition message is still actively showing (transitionMessageUntilMs != 0)
-            // - otherwise this would overwrite it with the new track's first lyric line on the very same
-            // poll call it was just set, since the clock and syncedLyrics are already populated above by
-            // then. That silently ate the transition message on every track change into a song that had
-            // synced lyrics - especially bad for Song-Title-Only mode, where the transition message is the
-            // ONLY thing that mode ever sends.
+            // Not while a transition message shows, or it would be overwritten by the new track's first line.
             if (transitionMessageUntilMs == 0 && !syncedLyrics.isEmpty()) {
-                // The clock already follows Spotify's real position when the media session gives one, so a
-                // scrub back re-sends the line now being sung and a scrub into a gap sends nothing.
                 double elapsed = clock.elapsedMs(now) / 1000.0 + SEND_LEAD_SECONDS;
                 currentLyric = currentLyricAt(elapsed);
                 currentIsTransition = false;
@@ -745,17 +651,10 @@ public final class LyricsEngine {
     /** What the title portion says while an advert plays. */
     private static final String AD_TITLE = "an ad";
 
-    /**
-     * How far ahead of a line's own timestamp it is sent.
-     *
-     * <p>A lyric timestamp is when the line STARTS being sung, and a message sent at that instant still has to
-     * reach Hypixel and come back before it is on screen. Sending it a quarter-second early spends that on the
-     * round trip instead of on the reader noticing it is behind. Deliberately small: overshooting reads as the
-     * lyric arriving before the vocal, which is more obviously wrong than arriving a moment after it.
-     */
+    /** How far ahead of a line's timestamp it is sent, to cover the round trip to Hypixel; small, as early reads worse than late. */
     private static final double SEND_LEAD_SECONDS = 0.25;
 
-    /** Lyrics are fetched off the poll thread; one thread is plenty for one request per track. */
+    /** Lyrics are fetched off the poll thread. */
     private static final java.util.concurrent.ExecutorService LYRIC_FETCH =
             java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
                 Thread t = new Thread(r, "killer560smod-spotify-lyrics-fetch");
@@ -763,12 +662,7 @@ public final class LyricsEngine {
                 return t;
             });
 
-    /**
-     * Looks the track's lyrics up in the background and installs them if it is still the current track.
-     *
-     * <p>The track check on the way back matters: skipping through three songs fires three requests, and
-     * without it the slowest reply could land last and leave the wrong song's lyrics installed.
-     */
+    /** Looks the lyrics up in the background; installed only if it is still the current track (skips fire several requests). */
     private void requestLyrics(String forTrackKey, String artist, String title) {
         LYRIC_FETCH.submit(() -> {
             Fetched fetched;
@@ -807,10 +701,7 @@ public final class LyricsEngine {
         });
     }
 
-    /**
-     * When the search found no version of Spotify's length, asks lrclib once for that exact length ({@code /api/get}
-     * matches the duration itself), since the search returns only its first twenty listings. Caller holds the lock.
-     */
+    /** When the search found no version of Spotify's length, asks lrclib once for that exact length (the search returns only 20). Caller holds the lock. */
     private void maybeLookUpByLength(String forTrackKey, String artist, String title) {
         if (durationLookupTried || !lyricsAnswered || spotifyDurationSeconds <= 0
                 || pickVersion(candidates, artist, title, spotifyDurationSeconds) != null) {
@@ -820,8 +711,7 @@ public final class LyricsEngine {
         long seconds = Math.round(spotifyDurationSeconds);
         String album = lastAlbum;
         LYRIC_FETCH.submit(() -> {
-            // lrclib's /api/get matches artist, title, album and length; Spotify's "Song - X Remix" is listed there as
-            // "Song (X Remix)", so that spelling is tried too, and the album only when Windows gave one.
+            // Both title spellings are tried; the album only when Windows gave one.
             Candidate found = null;
             for (String t : titleSpellings(title)) {
                 if (found == null && !album.isBlank()) {
@@ -846,25 +736,16 @@ public final class LyricsEngine {
     }
 
     /**
-     * Keeps the clock on Spotify's own position (caller holds the lock). The position is Spotify's at the reading's own
-     * time ({@code updatedMs}, Windows' LastUpdatedTime) carried forward to {@code now}, never "the position when we read
-     * it", so a reading that sat in the pipe for half a second is still exact. The clock is set to it:
-     * <ul>
-     *   <li>on the first reading of a track (the stopwatch started when the title change was SEEN, up to a poll late);</li>
-     *   <li>on any disagreement over {@link PlaybackClock#JUMP_MS} (a seek, a restart);</li>
-     *   <li>on Spotify's first new reading after a pause or resume this engine saw (those readings are exact);</li>
-     *   <li>for drift, when the median of the last three NEW readings (a changed {@code updatedMs}) is over
-     *       {@link PlaybackClock#DRIFT_MS} off, eased in by at most {@link #SLEW_MS} a poll (2026-10-27: it used to step
-     *       on any single reading over 60 ms, so one odd reading moved the lit word back and forth). Spotify refreshes its reading every few
-     *       seconds while playing and at once on a seek, pause or resume (measured 2026-10-26: a seek's reading arrived
-     *       130 ms after it), so the clock is re-synced that often.</li>
-     * </ul>
-     * A correction over {@value #LOG_DRIFT_MS} ms is logged with its size, so his log shows when and how far it drifted.
-     * Right after a seek this mod asked for ({@link #nudge}) a reading Spotify took before the seek is not believed.
+     * Keeps the clock on Spotify's own position (caller holds the lock): the reading's position at its own
+     * {@code updatedMs} carried forward to {@code now}. The clock is set to it on the first reading of a track, on a
+     * disagreement over {@link PlaybackClock#JUMP_MS}, and on the first new reading after a pause or resume; for drift only
+     * when the median of the last three new readings is over {@link PlaybackClock#DRIFT_MS} off, eased in by at most
+     * {@link #SLEW_MS} a poll. A correction over {@value #LOG_DRIFT_MS} ms is logged. After a seek from {@link #nudge} an
+     * older reading is not believed.
      */
     private void follow(SpotifyMediaSession.Timeline timeline, long now) {
         if (now < nudgeUntilMs && timeline.updatedMs() <= nudgeBeforeUpdatedMs) {
-            return;   // taken before the seek we just asked for: it would undo the seek on screen until the next reading
+            return;   // taken before the seek we just asked for
         }
         long before = clock.elapsedMs(now);
         long real = timeline.positionAt(now);
@@ -877,11 +758,8 @@ public final class LyricsEngine {
             lastSyncUpdatedMs = timeline.updatedMs();
         }
         if (jump || (newer && resyncPending)) {
-            // A new track, a seek, or Spotify's own reading of a pause or resume: those readings are exact, so the
-            // clock is SET to them at once, and the drift history starts over. After a new track or a seek the NEXT
-            // reading is taken exactly too: Spotify sends a second one when the sound really starts, 50-200 ms later
-            // (measured with the real app, spotreal-1106), and the drift filter alone left the clock that far ahead
-            // until two more readings, 9 s.
+            // A new track, a seek, or a pause or resume reading is exact: set the clock and restart the drift history.
+            // After a new track or seek the next reading is taken exactly too (Spotify sends one when the sound starts).
             clock.set(real, now);
             resyncPending = jump;
             recentCount = 0;
@@ -896,15 +774,13 @@ public final class LyricsEngine {
             }
         } else {
             if (fresh) {
-                // Drift: only when the MEDIAN of the last three new readings is off by more than DRIFT_MS, so one odd
-                // reading never moves the clock, and then by at most SLEW_MS a poll, so the lit word never jumps.
+                // Drift: only when the median of the last three new readings is off by more than DRIFT_MS, eased in.
                 noteOffset(diff, now);
                 recent[recentCount % recent.length] = diff;
                 recentCount++;
                 long med = median();
                 if (recentCount >= 2 && Math.abs(med) > SNAP_MS) {
-                    // Two readings agree the clock is this far off (Spotify's late start-of-sound reading after a
-                    // skip, his 11-07 log: -478 ms eased over 4 s): set it now, easing would show the wrong line.
+                    // Two readings agree the clock is this far off: set it now, easing would show the wrong line.
                     clock.set(clock.elapsedMs(now) + med, now);
                     recentCount = 0;
                     slewLeftMs = 0;
@@ -937,7 +813,7 @@ public final class LyricsEngine {
         positionFromSpotify = true;
     }
 
-    /** Drift is eased in by at most this much a poll (250 ms), so a lit word never jumps back more than this. */
+    /** Drift is eased in by at most this much a poll. */
     static final long SLEW_MS = 30;
     /** Drift two readings agree on above this is set at once, not eased. */
     static final long SNAP_MS = 250;
@@ -957,17 +833,12 @@ public final class LyricsEngine {
         return Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
     }
 
-    // ---- what Spotify's readings looked like, for his log (2026-10-27: "it's now nowhere near the right word") -----
     private long checkSinceMs;
     private int checkReadings;
     private long checkMaxAbs;
     private long checkSumAbs;
 
-    /**
-     * Every new reading's disagreement with the clock is gathered, and once a minute, if any was over 40 ms, one line
-     * says how far off they were. The word highlight is only as good as these readings, so his next log shows whether
-     * Spotify's position is steady (offsets near 0) or noisy.
-     */
+    /** Gathers each new reading's disagreement with the clock; once a minute, if any was over 40 ms, logs one line. */
     private void noteOffset(long diff, long now) {
         if (checkSinceMs == 0) {
             checkSinceMs = now;
@@ -996,14 +867,12 @@ public final class LyricsEngine {
     private long lastSeenUpdatedMs = Long.MIN_VALUE;
     private long nudgeBeforeUpdatedMs = Long.MIN_VALUE;
     private long nudgeUntilMs = 0;
-    // Test hooks (read by the testkit).
     private volatile long corrections;
     private volatile long lastCorrectionMs;
 
     /**
-     * Moves the clock by {@code deltaMs} at once, for a Rewind or Skip Ahead this mod just sent to Spotify, so the lyric
-     * jumps with the press instead of a reading later; Spotify's own reading of the seek (about 130 ms later) then
-     * corrects it to the exact spot. Readings taken before the press are ignored for {@value #NUDGE_HOLD_MS} ms.
+     * Moves the clock by {@code deltaMs} at once for a Rewind or Skip Ahead just sent to Spotify; its own reading of the
+     * seek then corrects it. Readings taken before the press are ignored for {@value #NUDGE_HOLD_MS} ms.
      */
     public synchronized void nudge(long deltaMs, long now) {
         if (lastTrackKey == null || lastWasAd) return;
@@ -1022,17 +891,10 @@ public final class LyricsEngine {
         return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
     }
 
-    /**
-     * How much older than the last track change or resume a media-session reading may be and still be believed: the
-     * title is read every 250 ms, so the change is seen a little after Spotify made it.
-     */
+    /** How much older than the last track change or resume a reading may be and still be believed (the title is polled). */
     private static final long EVENT_SLACK_MS = 1000;
 
-    /**
-     * lrclib's answers per track (artist and title), the last 64: playing a song again, or the same song coming round in
-     * a playlist, asks lrclib nothing (his log showed one song looked up three times in a minute, 2026-10-26). The
-     * by-length lookups land in the same entry. A failed lookup is not cached, so the next play tries again.
-     */
+    /** lrclib's answers per track, the last 64, so a replay asks nothing. A failed lookup is not cached. */
     private static final java.util.Map<String, Fetched> FETCH_CACHE = new java.util.LinkedHashMap<>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(java.util.Map.Entry<String, Fetched> eldest) { return size() > 64; }
@@ -1041,9 +903,9 @@ public final class LyricsEngine {
     /** What lrclib gave for one track: every version with synced lines, and the first listing's length (0 = unknown). */
     private record Fetched(List<Candidate> candidates, double durationSeconds) {
         static final Fetched NOTHING = new Fetched(List.of(), 0);
-        /** No answer at all (refused, timed out): asking again or by other names would fail the same way. */
+        /** No answer at all (refused, timed out). */
         static final Fetched UNREACHABLE = new Fetched(List.of(), 0);
-        /** Every search was answered and none had synced lyrics: remembered, so a replay does not ask again. */
+        /** Every search was answered and none had synced lyrics: cached. */
         static final Fetched MISS = new Fetched(List.of(), 0);
     }
 
@@ -1056,9 +918,7 @@ public final class LyricsEngine {
 
     public synchronized String getCurrentLyric() { return currentLyric; }
 
-    /** @return whether the current {@link #getCurrentLyric()} value is a track-change announcement
-     *  rather than an actual lyric line - lets the caller detect that without depending on its exact
-     *  wording, which now varies by {@code fullLyricsMode} (see {@link #poll}). */
+    /** Whether {@link #getCurrentLyric()} is a track-change announcement rather than a lyric line. */
     public synchronized boolean isCurrentLyricTransition() { return currentIsTransition; }
 
     private String currentLyricAt(double elapsedSeconds) {
@@ -1071,11 +931,8 @@ public final class LyricsEngine {
     }
 
     /**
-     * lrclib by artist and title, then (only while nothing of this song is found) by title alone and by a free-text
-     * "artist title" query: its artist search misses listings whose artist is spelled differently or carries a feature,
-     * and {@link #chooseFrom} still requires the title, the artist and the length. A busy answer (HTTP 429, 5xx) is asked
-     * again after 1 s and 3 s while the track is still playing (no answer at all ends the lookup); it lost whole songs during fast
-     * skipping (his 11-06 log: "HTTP 429").
+     * lrclib by artist and title, then (while nothing of this song is found) by title alone and by free text. A busy
+     * answer (429, 5xx) is asked again after 1 s and 3 s while the track still plays; no answer ends the lookup.
      */
     private Fetched lookUp(String forTrackKey, String artist, String title) {
         List<Candidate> all = new ArrayList<>();
@@ -1126,21 +983,17 @@ public final class LyricsEngine {
         }
     }
 
-    /** Noise a video or upload adds to a song's title: "(Official Music Video)", "[HD]", "(Lyrics)", "| Label". */
+    /** Noise a video adds to a title: "(Official Music Video)", "[HD]", "| Label". */
     private static final Pattern VIDEO_NOISE = Pattern.compile(
             "(?i)\\s*[(\\[][^)\\]]{0,40}?\\b(?:official|video|audio|lyrics?|visuali[sz]er|hd|hq|4k|mv|m/v)\\b[^)\\]]{0,40}[)\\]]"
                     + "|\\s+\\|.{0,120}$");
-    /** A channel name around an artist's: "Artist - Topic", "ArtistVEVO", "Artist Official". */
-    /** A trailing "ft. X" / "feat. X" and a bare "Lyric Video" / "Official Audio" tag a video title carries without brackets. */
+    /** A trailing "ft. X" or bare "Lyric Video" / "Official Audio" tag without brackets. */
     private static final Pattern VIDEO_TAIL = Pattern.compile(
             "(?i)\\s+(?:(?:ft|feat)\\.?\\s.*|(?:official\\s+)?(?:lyrics?|music|audio)\\s+video|official\\s+(?:audio|video))$");
+    /** A channel name around an artist's: "Artist - Topic", "ArtistVEVO". */
     private static final Pattern CHANNEL = Pattern.compile("(?i)\\s*-\\s*topic$|vevo$|\\s+official$");
 
-    /**
-     * The artist and title to look lyrics up by. A music app's are used as they are; a video's are cleaned: its noise
-     * dropped from the title, "- Topic" / "VEVO" from the channel, and a "Artist - Song" title split when its left part
-     * is the channel's artist or the title carried video noise (a channel uploading someone's song).
-     */
+    /** The artist and title to look lyrics up by: a music app's as they are, a video's cleaned of noise and split at "Artist - Song". */
     static String[] lookupNames(String artist, String title) {
         if (artist == null || title == null) return new String[] {artist == null ? "" : artist, title == null ? "" : title};
         String a = CHANNEL.matcher(artist).replaceAll("").trim();
@@ -1189,16 +1042,8 @@ public final class LyricsEngine {
                 return Fetched.NOTHING;
             }
 
-            // An EXACT artist and title match wins over merely the first result with synced lyrics.
-            //
-            // lrclib's search is fuzzy, so a query returns remixes, live cuts, sped-up edits and other
-            // artists' covers alongside the real thing - measured on "Lil Uzi Vert - Money Longer"
-            // (2026-09-30) it returned 20 results, all with synced lyrics. Taking the first one that happened
-            // to have lyrics meant the choice between them was whatever order the server replied in, and a
-            // remix's timings do not fit the album version at all.
-            //
-            // Every listing with synced lyrics is kept, exact matches first, so that once Spotify's own length is
-            // known (media session) the one of the right length can be chosen - see choose().
+            // The search is fuzzy (remixes, covers). Every listing with synced lyrics is kept, exact matches first,
+            // so choose() can pick by Spotify's length.
             List<Candidate> exact = new ArrayList<>();
             List<Candidate> rest = new ArrayList<>();
             for (JsonElement el : results) {
@@ -1237,7 +1082,7 @@ public final class LyricsEngine {
         }
     }
 
-    /** lrclib's {@code /api/get}, which matches a recording by artist, title and length (within two seconds). */
+    /** lrclib's {@code /api/get}: a recording by artist, title and length. */
     private Candidate fetchByLength(String artist, String title, String album, long seconds) {
         try {
             String url = LRCLIB_GET_URL + "?artist_name=" + urlEncode(artist) + "&track_name=" + urlEncode(title)
@@ -1264,14 +1109,13 @@ public final class LyricsEngine {
                 return d > 0 && d < 24 * 3600 ? d : 0;
             }
         } catch (RuntimeException ignored) {
-            // not a number: unknown length
         }
         return 0;
     }
 
     private static boolean same(JsonObject obj, String key, String want) {
         if (want == null || want.isBlank()) {
-            return true;   // nothing to compare against - the window title gave no artist
+            return true;
         }
         if (!obj.has(key) || obj.get(key).isJsonNull()) return false;
         return obj.get(key).getAsString().trim().equalsIgnoreCase(want.trim());
@@ -1283,7 +1127,6 @@ public final class LyricsEngine {
             Matcher m = LRC_LINE.matcher(line);
             if (m.matches()) {
                 double time = Integer.parseInt(m.group(1)) * 60 + Double.parseDouble(m.group(2));
-                // Word tags (enhanced LRC) are taken out of the text, so chat never shows them.
                 LyricTiming.Parsed parsed = LyricTiming.parse(m.group(3), time);
                 result.add(new LyricLine(time, parsed.text(), parsed));
             }

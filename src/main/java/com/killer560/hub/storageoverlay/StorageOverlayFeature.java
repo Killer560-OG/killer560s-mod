@@ -32,12 +32,8 @@ import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Storage Overlay, per killer560's explicit "really similar to another mod's" request
- *  (2026-09-08): whenever an Ender Chest page or a Backpack is actually opened, its contents are
- *  logged (captured + persisted), and a 3-column grid of every known storage for the current
- *  account/SkyBlock profile is drawn alongside the real menu, updating live as you browse. Ender
- *  Chest and Backpack title patterns are
- *  (a real, already-working 26.1.2 mod local to this machine) rather than guessed. */
+/** Storage Overlay: whenever an Ender Chest page or Backpack is opened its contents are captured and persisted, and a
+ *  grid of every known storage for the current account and profile is drawn beside the real menu. */
 public final class StorageOverlayFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-storageoverlay");
@@ -46,44 +42,28 @@ public final class StorageOverlayFeature {
     private static final int PANEL_WIDTH = SLOT_SIZE * 9 + 4;
     private static final int PADDING = 6;
 
-    /** Real Hypixel titles (confirmed working
-     *  against a live 26.1.2 session, not guessed): "Ender Chest (3/9)" or "Ender Chest ✦ (3/9)",
-     *  and "<Backpack Name> (Slot #5)" or "... ✦ (Slot #5)". */
+    /** Hypixel titles: "Ender Chest (3/9)" or "Ender Chest ✦ (3/9)", and "<Backpack Name> (Slot #5)" or "... ✦ (Slot #5)". */
     private static final Pattern ENDER_CHEST_TITLE = Pattern.compile("^Ender Chest (?:✦ )?\\(([1-9])/[1-9]\\)$");
     private static final Pattern BACKPACK_TITLE = Pattern.compile("^.+Backpack (?:✦ )?\\(Slot #([0-9]+)\\)$");
 
-    /** Real Wardrobe title, e.g. "(1/6) Armor Sets" - confirmed against the (already-working
-     *  26.1.2) {@code WardrobeKeybinds.kt}, which matches this exact same pattern. Unlike Ender Chest/Backpack,
-     *  the Wardrobe's own screen is deliberately NOT added to {@link #storageKeyForTitle}/{@link #shouldHideVanilla}
-     *  - see {@link #captureWardrobeIfChanged} for why. */
+    /** Wardrobe title, e.g. "(1/6) Armor Sets". Unlike Ender Chest/Backpack it is NOT in {@link #storageKeyForTitle} or
+     *  {@link #shouldHideVanilla}: see {@link #captureWardrobeIfChanged}. */
     private static final Pattern WARDROBE_TITLE = Pattern.compile("^\\(([1-9][0-9]*)/[1-9][0-9]*\\) Armor Sets$");
 
-    /** Real slots of one Wardrobe page's 9 quick-swap armor-set icons (row 5 of its fixed 45-slot
-     *  container - the page's set icons are always the last 9 of {@code menu.slots}' first 45, confirmed
-     *  against, which indexes exactly 36-44 the same way). */
+    /** Slots 36-44 of a Wardrobe page's 45-slot container: its 9 quick-swap armor-set icons. */
     private static final int WARDROBE_SET_SLOT_START = 36;
     private static final int WARDROBE_SET_SLOT_COUNT = 9;
 
-    /** The overview menu's exact real title, ported from {@code StorageMenu.kt} - a chest-style menu
-     *  whose slots 9-17 hold one icon per Ender Chest page and 27-44 one icon per Backpack, letting
-     *  every storage be discovered before it's ever actually opened. */
+    /** The overview menu's title: slots 9-17 hold one icon per Ender Chest page and 27-44 one per Backpack. */
     private static final String OVERVIEW_TITLE = "Storage";
 
-    /** Best-effort SkyBlock profile name, read off the sidebar scoreboard the same way
-     *  {@link com.killer560.hub.rngmeter.LocationTracker} reads location - Hypixel's exact wording
-     *  for the profile line hasn't been confirmed against a live session. Falls back to a fixed
-     *  placeholder (never a wrong/guessed real name) so storages are still isolated together under
-     *  one bucket per account rather than accidentally shared across profiles based on a bad parse. */
+    /** Best-effort profile name from the sidebar scoreboard; a failed parse falls back to a fixed placeholder, never a guess. */
     private static final Pattern PROFILE_LINE = Pattern.compile("(?i)profile:\\s*(\\S+)");
 
-    /** Opens Storage Item Search. Handed over by {@code StorageSearchFeature} at startup rather than called
-     *  directly, so this feature keeps working (just without the button) if that one is ever removed - killer560
-     *  (2026-09-21): "have a gui button for it in the storage overlay". */
+    /** Opens Storage Item Search; handed over at startup so this feature works without it. */
     private static Runnable searchOpener = null;
 
-    /** The one storage the grid is currently narrowed to, or null for "show them all" - killer560 (2026-09-21):
-     *  "if i search for an item and it is in one backpack then only show that backpack on the menu. Add a back
-     *  button to the left that if i press it will take me back to being able to see all backpacks." */
+    /** The one storage the grid is narrowed to, or null for all. */
     private static String focusKey = null;
 
     /** The cached slot Storage Item Search asked to point at, and how long for. */
@@ -98,16 +78,7 @@ public final class StorageOverlayFeature {
 
     public static void setSearchOpener(Runnable opener) { searchOpener = opener; }
 
-    /**
-     * Points the grid at one cached slot and scrolls to it - killer560 (2026-09-21): "when it opens my storage
-     * overlay, have it properly scroll to the right height of the item for the custom gui, and still have it
-     * highlight the item like it does in my inventory. It doesn't right now."
-     * <p>
-     * Why it didn't: with this overlay on, every real slot of the open page is hidden and redrawn here, so Storage
-     * Search's outline (drawn at the real slot's vanilla position) landed on an invisible slot somewhere else
-     * entirely. It used to detect that and print "look for slot N" to chat instead. The grid has to draw the
-     * outline itself, which is what this does.
-     */
+    /** Points the grid at one cached slot and scrolls to it; the grid draws the outline itself because the real slots are hidden. */
     public static void highlightItem(String key, int contentIndex, long durationMs) {
         if (key == null || contentIndex < 0) return;
         highlightKey = key;
@@ -120,8 +91,7 @@ public final class StorageOverlayFeature {
     public static void setFocus(String key) { focusKey = key; }
 
     public static void register() {
-        // Every real slot of a storage page or the overview is hidden under the overlay: blank overlay space must not
-        // hover or click the slot under it (killer560, 2026-11-01, a Spirit Sceptre picked up through blank space).
+        // Every real slot is hidden under the overlay: blank overlay space must not hover or click the slot under it.
         com.killer560.hub.containercover.ContainerCover.registerFull(s -> StorageOverlayConfig.getInstance().isEnabled()
                 && s instanceof AbstractContainerScreen<?> && shouldHideVanilla(s.getTitle()));
         HudElementRegistry.register(new HudElement() {
@@ -131,29 +101,8 @@ public final class StorageOverlayFeature {
             @Override
             public String displayName() { return "Storage Overlay"; }
 
-            // Real mistake found and fixed (2026-09-08): every earlier attempt here was moving the
-            // WRONG element. killer560's actual, original request was "make the menu start at the top
-            // of the page" (the grid) and "force my inventory to be at the bottom" (the real player
-            // inventory) - two separate things. His later "the inventory hud is still very high"
-            // referred to the real inventory, not the grid, but was read as the grid each time,
-            // repeatedly pushing the grid DOWN when it should have stayed pinned at the top the whole
-            // time. Back to a small fixed top margin, matching the original correct behavior - the real
-            // fix for the real inventory's position is a separate, bigger feature (see StorageOverlayFeature
-            // class doc / TESTING.md for the current plan).
-            //
-            // Real bug found and fixed (2026-09-08), per killer560's screenshot showing the grid visibly
-            // off-center once he raised the Scale slider: this used to center against the UNSCALED
-            // width() - correct at 100%, but every other scale renders at width()*scale (the pose
-            // transform in onContainerScreenRender), so the panel's actual right edge drifted further
-            // from center the more it was scaled up, with nothing added back on the left to compensate.
-            //
-            // Second half of that same mistake, found 2026-09-30: the fix above put the SLIDER scale in
-            // here, but HudElementRegistry.clampIntoScreen measures this element as width() * the
-            // element's HudConfig scale. So defaultX() and the clamp were multiplying by two different
-            // numbers and disagreeing about how wide this element is at any slider setting other than
-            // 1.0. There is now exactly one unit: width()/height() report local size * slider scale, and
-            // everything else (the clamp, the HUD editor's box, the render pose) multiplies that by the
-            // HudConfig scale - see width() and totalScale().
+            // One unit: width()/height() report local size * slider scale, and everything else (the clamp, the HUD editor's
+            // box, the render pose) multiplies that by the HudConfig scale.
             @Override
             public int defaultX() {
                 int screenWidth = Minecraft.getInstance().getWindow().getGuiScaledWidth();
@@ -163,17 +112,8 @@ public final class StorageOverlayFeature {
             @Override
             public int defaultY() { return 20; }
 
-            // Third time (2026-10-07, "my storage overlay isn't centered again"): his HUD config held a SAVED
-            // storage_overlay position {x: 0, y: 20}, written by the HUD editor at 20:26 that day. A saved position
-            // wins over defaultX(), so every fix to the centering math above was simply not consulted any more. The
-            // editor writes one for ANY press-release on the box, and this box is a 510x160 rectangle across the top
-            // middle of the screen, over Dungeon Info and the other top HUDs - so grabbing one of those, or a drag
-            // that snapped to the screen's left edge, parks the overlay at x 0. Deleting the entry (the 2026-09-30
-            // cure) only lasts until the next stray click. And a saved x could never stay centered anyway: the
-            // grid's width changes with the column count, the Scale slider and the window, its x does not.
-            // So the horizontal position is no longer a saved value at all: it is the center, every frame, at
-            // every GUI scale and window size. The height is still his to drag (a saved y is honored, in the
-            // same Auto Scale baseline units the registry uses), and an old saved x is ignored, not deleted.
+            // X is always the center (a saved x could not stay centered as the width changes, and the editor saves one on any
+            // click); a saved y is honored, in the registry's Auto Scale baseline units.
             @Override
             public int[] layoutPosition() {
                 Minecraft client = Minecraft.getInstance();
@@ -196,36 +136,25 @@ public final class StorageOverlayFeature {
 
             @Override
             public int width() {
-                // Slider scale lives INSIDE width() because HudElementRegistry's contract is
-                // "on-screen size == width() * HudConfig scale" - see defaultX(). gridWidthLocal() also
-                // never returns a grid wider than the screen any more, so a centered default can no
-                // longer land at a negative x and get pinned to 0 by the clamp with a column off-screen.
+                // The registry's contract is on-screen size == width() * HudConfig scale, so the slider scale lives here.
                 return Math.max(1, Math.round(gridWidthLocal() * StorageOverlayConfig.getInstance().getScale()));
             }
 
             @Override
             public int height() {
-                // Same unit as width(): local size * slider scale, HudConfig's scale applied by the
-                // registry on top. NOTE (2026-09-30): 160 is NOT the height this panel really draws at -
-                // the viewport runs from the resolved y down to just above the relocated Inventory panel
-                // (~360 at GUI scale 3 on 2560x1441, see onContainerScreenRender). Left as-is on purpose:
-                // reporting the real height would more than double the HUD editor's click box for this
-                // element, and that box is already big enough to swallow clicks meant for HUDs under it.
+                // 160 is not the real drawn height (the viewport runs down to the Inventory panel); the real height would
+                // more than double the HUD editor's click box, which already swallows clicks meant for HUDs under it.
                 return Math.max(1, Math.round(160 * StorageOverlayConfig.getInstance().getScale()));
             }
 
             @Override
             public boolean isEnabledInSettings() {
-                // Setting only; where you were is the draw stamp's half (see onContainerScreenRender).
                 return StorageOverlayConfig.getInstance().isEnabled();
             }
 
             @Override
             public void render(GuiGraphicsExtractor graphics, int x, int y) {
-                // HUD position editor preview - a real grid isn't necessarily open right now. The real overlay only
-                // draws while a storage screen is open, and its grid is this element's box (see width()), so the
-                // preview shows that footprint as a panel with the label in it rather than a lone line of text in
-                // the corner of a 510x160 box (2026-10-07 HUD box audit).
+                // HUD editor preview: the real grid only draws while a storage screen is open, so show its footprint.
                 int w = width();
                 int h = height();
                 graphics.fill(x, y, x + w, y + h, 0x40000000);
@@ -237,19 +166,11 @@ public final class StorageOverlayFeature {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> onScreenOpen(screen));
     }
 
-    /** Called from {@link ScreenEvents#AFTER_INIT} for every screen that opens. Real bug found and
-     *  fixed (2026-09-08), per killer560's screenshot of an opened page showing a completely blank
-     *  panel: capturing only once here, right when the screen is first constructed, hit the exact
-     *  same timing problem {@code RngMeterOverlay} already had to work around - Hypixel's own item
-     *  data hasn't synced from the server yet at this exact moment, so this could capture (and
-     *  persist) an all-empty page. Now just does the FIRST attempt; {@link #onContainerScreenRender}
-     *  re-attempts every frame and only actually re-persists when the scan changes, so it self-heals
-     *  the moment real data arrives without hammering disk once it's stable. */
+    /** Called for every screen that opens. Makes the first capture attempt only: the items have not synced yet, so
+     *  {@link #onContainerScreenRender} retries every frame and persists only when the scan changes. */
     private static void onScreenOpen(Screen screen) {
         try {
-            // Any new screen opening (of any kind) invalidates whatever EditBox this feature may have
-            // added into the PREVIOUS screen's own widget list - that screen instance is being
-            // discarded either way, so there's nothing left to commit it into; just drop the reference.
+            // The previous screen is discarded, so a rename box added to it has nothing left to commit into.
             renamingKey = null;
             renamingBox = null;
             renamingScreen = null;
@@ -260,12 +181,7 @@ public final class StorageOverlayFeature {
                 scanOverview(menu);
                 return;
             }
-            // Wardrobe (2026-09-27, killer560: "the storage overlay still does not pick up items in my
-            // wardrobe") is captured into the SAME cache the grid reads from, but deliberately kept out of
-            // storageKeyForTitle/shouldHideVanilla - see captureWardrobeIfChanged's own doc for why the
-            // live Wardrobe screen itself is left completely alone (unlike Ender Chest/Backpack, its real
-            // screen has actual functional slots/buttons this overlay has no model for beyond the 9
-            // quick-swap set icons, so hiding-and-redrawing it like the others would blank the rest of it).
+            // The Wardrobe is captured into the same cache but kept out of storageKeyForTitle/shouldHideVanilla.
             String wardrobeKey = wardrobeKeyForTitle(title);
             if (wardrobeKey != null) {
                 captureWardrobeIfChanged(menu, wardrobeKey);
@@ -281,10 +197,8 @@ public final class StorageOverlayFeature {
             String key = storageKeyForTitle(title);
             if (key == null) return;
             captureIfChanged(menu, key);
-            // Review fix (2026-09-15): the per-frame re-capture in onContainerScreenRender only runs while
-            // the overlay is ENABLED, so with it off the only capture was this one at init - before Hypixel's
-            // contents packet arrives - which overwrote the cached page with an empty one (and Storage Search
-            // reads this cache with the overlay off). Re-capture every tick while the overlay is off.
+            // The per-frame re-capture only runs while the overlay is enabled; with it off, re-capture every tick
+            // (the init capture is before the contents packet, and Storage Search reads this cache).
             ScreenEvents.afterTick(screen).register(s -> {
                 try {
                     if (!StorageOverlayConfig.getInstance().isEnabled()) {
@@ -299,15 +213,10 @@ public final class StorageOverlayFeature {
         }
     }
 
-    /** Scans {@code menu}'s top (non-player) slots and persists them under {@code key} only if they
-     *  actually differ from what's already cached (by item id + count) - cheap to call every frame,
-     *  and self-heals a too-early capture (see {@link #onScreenOpen}) the moment real data arrives
-     *  without writing to disk on every single frame once the scan has stabilized. */
+    /** Persists {@code menu}'s top slots under {@code key} only if they differ from the cache (by item and count); cheap
+     *  enough to call every frame. */
     private static void captureIfChanged(ChestMenu menu, String key) {
-        // Review fix (2026-09-15): at screen init the menu is still completely empty (the contents packet
-        // comes after the open-screen packet), and capturing then replaced a good cached page with an empty
-        // one. Hypixel's chrome row (real slots 0-8, see below) is always populated once contents have
-        // synced, so an entirely empty chrome row means "not synced yet" - skip until it isn't.
+        // An entirely empty chrome row (slots 0-8) means the contents have not synced yet: skip, or a good page is overwritten.
         boolean synced = false;
         for (Slot slot : menu.slots) {
             if (slot.index < 9 && slot.hasItem()) {
@@ -317,16 +226,9 @@ public final class StorageOverlayFeature {
         }
         if (!synced) return;
         int containerSlotCount = Math.max(0, menu.slots.size() - 36);
-        // Real slots 0-8 (row 1 of the container) are Hypixel's own menu chrome - a "Go Back" barrier,
-        // a sort/convert arrow, and decorative navigation glass panes, never real storage contents.
-        // Ported directly from the savePage (StorageOverlay.kt:154-155), which captures
-        // gui.slots.subList(9, end) for exactly this reason - per killer560's "I dont want that top
-        // line shown" report (2026-09-08).
+        // Slots 0-8 are Hypixel's menu chrome (Go Back, sort arrow, glass panes), never contents.
         StorageOverlayCache cache = StorageOverlayCache.getInstance();
-        // Compared slot by slot against the live stacks (sameStack reads only emptiness, count and item, which a copy
-        // shares) and the cache's own read-only list: this runs every frame on an open page, and building a list and
-        // copying ~45 stacks first only to find nothing changed was most of it (fps passes 2026-10-19 and 2026-10-21).
-        // The copies are made only when the page really is stored.
+        // Compared in place against the cache's read-only list (every frame on an open page); copies only when stored.
         List<ItemStack> cached = cache.peek(key);
         if (cached != null && matchesSlots(cached, menu, 9, containerSlotCount - 9)) return;
         List<ItemStack> contents = new ArrayList<>();
@@ -339,32 +241,19 @@ public final class StorageOverlayFeature {
         cache.put(key, contents);
     }
 
-    /** @return the composite cache key for this screen title if it's a real Wardrobe page, otherwise
-     *  null. Separate from {@link #storageKeyForTitle} on purpose - see {@link #captureWardrobeIfChanged}. */
+    /** The cache key for a Wardrobe page title, else null; separate from {@link #storageKeyForTitle} on purpose. */
     private static String wardrobeKeyForTitle(String title) {
         Matcher m = WARDROBE_TITLE.matcher(title);
         return m.matches() ? storageKey("wardrobe_" + m.group(1)) : null;
     }
 
     /**
-     * Captures just the 9 quick-swap armor-set icons (real slots 36-44) of one Wardrobe page into the
-     * same {@link StorageOverlayCache} the grid reads from - killer560 (2026-09-27): "the storage
-     * overlay still does not pick up items in my wardrobe."
-     * <p>
-     * Deliberately NOT wired through {@link #storageKeyForTitle}/{@link #shouldHideVanilla} the way Ender
-     * Chest/Backpack are: those two menus are nothing but chrome (real slots 0-8, never real storage) plus
-     * a uniform grid of plain item slots, so hiding the whole screen and redrawing everything as a generic
-     * grid loses nothing. The Wardrobe's real screen has actual functional slots beyond the 9 set icons
-     * (per-piece equip slots, navigation, etc. - rows 1-4 of its 45-slot container) that this overlay has
-     * no model for; hiding-and-redrawing it the same way would blank all of that instead of just the row
-     * this feature actually understands. So the live Wardrobe screen is left completely untouched (100%
-     * vanilla, fully interactive) - this only records its 9 set icons into the cache so they show up as a
-     * normal (read-only, "click to open" via {@code /wardrobe}) panel in the grid while browsing every
-     * OTHER tracked screen, and so Storage Search can find items sitting in a wardrobe set.
+     * Records a Wardrobe page's 9 set icons into the grid's cache. The Wardrobe screen itself stays vanilla: it has
+     * functional slots (equip, navigation) this overlay has no model for, so hiding and redrawing it would blank them.
      */
     private static void captureWardrobeIfChanged(ChestMenu menu, String key) {
         if (menu.slots.size() < WARDROBE_SET_SLOT_START + WARDROBE_SET_SLOT_COUNT) {
-            return; // not the 45-slot layout this was ported against - never guess at a different one
+            return; // not the 45-slot layout: never guess at another
         }
         boolean synced = false;
         for (int i = 0; i < WARDROBE_SET_SLOT_COUNT; i++) {
@@ -375,9 +264,8 @@ public final class StorageOverlayFeature {
             }
         }
         if (!synced) {
-            return; // same too-early-capture guard as captureIfChanged - contents haven't synced yet
+            return; // not synced yet
         }
-        // Runs every tick while the Wardrobe is open: compare in place, copy only when a set icon really changed.
         StorageOverlayCache cache = StorageOverlayCache.getInstance();
         List<ItemStack> cached = cache.peek(key);
         if (cached != null && matchesSlots(cached, menu, WARDROBE_SET_SLOT_START, WARDROBE_SET_SLOT_COUNT)) return;
@@ -405,26 +293,10 @@ public final class StorageOverlayFeature {
         return emptyA || emptyB ? emptyA == emptyB : sa.getCount() == sb.getCount() && sa.getItem().equals(sb.getItem());
     }
 
-    /** Reads the "Storage" overview menu's own per-page icons (slots 9-17 = Ender Chest pages 1-9,
-     *  27-44 = Backpacks 1-18 - ported from {@code StoragePage.overview}) and marks/unmarks each as
-     *  known-to-exist and killer560's screenshots
-     *  (2026-09-08) of the real tooltips: an owned-but-unopened page shows as a plain numbered purple
-     *  pane (name doesn't matter, just non-empty), while a genuinely not-yet-purchased one shows a
-     *  real "Locked Page" tooltip ("Unlock more Ender Chest pages in the community shop!"). Matching
-     *  by name own item-id marker list, since the purple "owned" panes here
-     *  didn't match any of their known ids - only the confirmed "Locked Page" text is excluded, so
-     *  killer560 gets a dummy/clickable entry for everything he actually owns. Never overwrites a
-     *  page that already has real logged contents.
-     *  <p>
-     *  Real bug found and fixed (2026-09-09), per killer560's screenshot showing "Backpack #1 - Click
-     *  to load" offered with 0 real backpacks: a Backpack slot has a THIRD real state Ender Chest pages
-     *  don't - unlocked (not shop-locked) but with no actual backpack item placed in it yet, shown as a
-     *  real "Empty Backpack Slot #N" tooltip ("Left-click a backpack item on this slot to place it!").
-     *  That tooltip doesn't contain "locked", so it was being counted as owned. Now excluded the same way. */
+    /** Reads the "Storage" overview's icons (slots 9-17 Ender Chest pages, 27-44 Backpacks) and marks or unmarks each page
+     *  as known to exist; an owned page counts, a locked page or empty backpack slot does not. Never overwrites contents. */
     private static void scanOverview(ChestMenu menu) {
-        // Not synced yet (the open-screen packet comes before the contents): every icon reads as empty, which used to
-        // un-mark every known page and write the cache file once per page, only for the first real frame to mark them all
-        // again. Same guard captureIfChanged has for a page (fps/bug pass 2026-10-21).
+        // Not synced yet: every icon reads empty, which would un-mark every known page and rewrite the cache per page.
         boolean synced = false;
         int top = Math.max(0, menu.slots.size() - 36);
         for (int i = 0; i < top; i++) {
@@ -440,9 +312,7 @@ public final class StorageOverlayFeature {
         }
         StorageOverlayCache cache = StorageOverlayCache.getInstance();
         for (Slot slot : menu.slots) {
-            // Runs every frame on the overview: an icon is classified (name, lore, regexes) and its key built only when
-            // the stack in that slot is a different object from the last frame's - the server replaces a stack, it does
-            // not edit one.
+            // Every frame: classify an icon only when its stack object changed (the server replaces stacks, never edits).
             int index = slot.index;
             if (index < 9 || index >= 45 || (index >= 18 && index < 27)) continue;
             ItemStack seen = slot.getItem();
@@ -450,8 +320,6 @@ public final class StorageOverlayFeature {
             overviewStacks[index] = seen;
             String key = overviewSlotToKey(index);
             if (key == null) continue;
-            // Anchored name/lore patterns shared with Scan All (StoragePageSlots) - the old contains("locked") /
-            // contains("empty") also matched a real backpack whose name merely contained either word.
             boolean owned = StoragePageSlots.classify(slot.getItem()) == StoragePageSlots.Kind.PAGE;
             if (owned) {
                 cache.markKnown(key);
@@ -470,14 +338,12 @@ public final class StorageOverlayFeature {
         return null;
     }
 
-    /** @return the composite cache key for this screen title if it's a real Ender Chest page or
-     *  Backpack, otherwise null. Public so the mixin (a different package) can use the same check
-     *  for both "should I draw?" and "should a click here even be considered for opening a page?". */
     /** A Hypixel Ender Chest page or backpack title (Inventory Walk's Carry In Chests asks per click). */
     public static boolean isStoragePageTitle(String title) {
         return ENDER_CHEST_TITLE.matcher(title).matches() || BACKPACK_TITLE.matcher(title).matches();
     }
 
+    /** The composite cache key for an Ender Chest page or Backpack title, else null. */
     public static String storageKeyForTitle(String title) {
         Matcher chest = ENDER_CHEST_TITLE.matcher(title);
         if (chest.matches()) return storageKey("enderchest_" + chest.group(1));
@@ -486,15 +352,9 @@ public final class StorageOverlayFeature {
         return null;
     }
 
-    /** Whether the vanilla background/top-slot rendering should be hidden for this screen title - a
-     *  tracked numbered page, OR (per killer560's "clean up that starter menu" request, 2026-09-08)
-     *  the "Storage" overview screen itself, since the grid now shows there too and having both up
-     *  looked cluttered. Public so the hide-mixins (a different package) can share this exact check. */
+    /** Whether the vanilla background and slots are hidden for this title: a tracked page or the "Storage" overview. */
     public static boolean shouldHideVanilla(String title) {
-        // Asked once per SLOT per frame by the hide mixins in every container (the overlay is on by default). It used
-        // to build the full storage key to test it for null - two regexes plus, on a storage page, a whole-sidebar
-        // read for the profile name, ~90 times a frame. The key is never null for a matching title, so the answer is
-        // the title match alone, and it only changes when the title does (FPS sweep, 2026-10-07).
+        // Asked once per slot per frame by the hide mixins, so it is the title match alone, memoized until the title changes.
         HideMemo memo = hideMemo;
         if (memo != null && memo.title.equals(title)) return memo.hide;
         boolean hide = ENDER_CHEST_TITLE.matcher(title).matches() || BACKPACK_TITLE.matcher(title).matches()
@@ -503,8 +363,7 @@ public final class StorageOverlayFeature {
         return hide;
     }
 
-    /** {@link #shouldHideVanilla(String)} for a screen title, without flattening the same immutable title to a
-     *  string for every slot of every frame. */
+    /** {@link #shouldHideVanilla(String)} for a screen title, without flattening it to a string per slot per frame. */
     public static boolean shouldHideVanilla(Component title) {
         HideMemo memo = hideMemo;
         if (memo != null && memo.component == title && title != null) return memo.hide;
@@ -520,48 +379,28 @@ public final class StorageOverlayFeature {
 
     private static volatile HideMemo hideMemo;
 
-    /** Called from {@link com.killer560.hub.storageoverlay.mixin.StorageOverlayContainerMixin} on
-     *  every container screen's own render pass - draws the 3-column grid of every known storage for
-     *  the current account/profile if the currently open screen is itself a tracked storage. */
+    /** Called from {@link com.killer560.hub.storageoverlay.mixin.StorageOverlayContainerMixin} on every container
+     *  screen's render pass; draws the grid of known storages when the open screen is a tracked storage. */
     public static void onContainerScreenRender(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics,
                                                 int mouseX, int mouseY) {
         try {
             if (!StorageOverlayConfig.getInstance().isEnabled()) return;
-            // Every container screen runs this every frame. Not a storage page and not the overview is the same
-            // question shouldHideVanilla answers, memoized on the title object; the title's text and two regexes per
-            // frame were spent only to find that out (mixin FPS pass, 2026-10-15).
+            // Every container screen runs this every frame; the memoized check keeps non-storage screens cheap.
             if (!shouldHideVanilla(screen.getTitle())) return;
             String title = screen.getTitle().getString();
             String activeKey = storageKeyForTitle(title);
-            // Per killer560's report (2026-09-08): the grid should already show while browsing the
-            // "Storage" overview screen (so a known-but-unopened page's "Click to load" placeholder is
-            // actually visible there), not only once a specific numbered page is open. activeKey stays
-            // null on the overview itself - nothing is "the active page" while just browsing it.
+            // The grid also shows on the overview, where activeKey stays null.
             boolean isOverview = title.equals(OVERVIEW_TITLE);
             if (activeKey == null && !isOverview) return;
-            // Per killer560's "same exact style as the rest of the overlay... move the inventory
-            // portion all the way to the bottom" request (2026-09-08): the real inventory can't
-            // actually be moved (Slot.x/y are final), so instead it's hidden (StorageOverlaySlotMixin)
-            // and a full replacement - styled identically to every other panel, titled "Inventory" -
-            // is drawn fixed at the bottom of the screen, with clicks/hover redirected to the real
-            // slots by index (see handleInventoryClick / SlotClickInvoker) rather than by faking a
-            // mouse position back over the real, invisible, unmovable slot.
+            // The real inventory cannot move (Slot.x/y are final): it is hidden and a replacement panel is drawn at the
+            // bottom, with clicks and hover redirected to the real slots by index (handleInventoryClick, SlotClickInvoker).
             renderInventoryPanel(screen, graphics, mouseX, mouseY);
             lastDrawnScreen = screen;
-            // Real bug found and fixed (2026-09-08), per killer560's report that dummy pages still
-            // weren't appearing: scanOverview had the exact same too-early-capture problem
-            // captureIfChanged was already fixed for, but only ever ran once (from onScreenOpen) with
-            // no re-attempt - if the overview's own icons hadn't synced from Hypixel yet on that first
-            // frame, everything read as empty and nothing ever got marked known. Re-running it here
-            // every frame (markKnown/unmarkKnown are both no-ops once nothing's actually changing, so
-            // this doesn't hammer disk once it settles) self-heals the same way captureIfChanged does.
+            // Re-scanned every frame: the first scan can run before the icons sync (markKnown/unmarkKnown are no-ops once settled).
             if (isOverview && screen.getMenu() instanceof ChestMenu overviewMenu) {
                 scanOverview(overviewMenu);
             }
             if (activeKey != null && screen.getMenu() instanceof ChestMenu activeMenu) {
-                // Re-attempts the capture every frame (cheap - see captureIfChanged) so a too-early
-                // scan self-heals the moment Hypixel's real item data actually syncs in, instead of
-                // being stuck showing whatever onScreenOpen captured first.
                 captureIfChanged(activeMenu, activeKey);
             }
             HudElement element = HudElementRegistry.byId(ELEMENT_ID);
@@ -570,20 +409,14 @@ public final class StorageOverlayFeature {
             // editor. Open a storage, then the editor within HudSeen.GRACE_MS, and it becomes draggable.
             HudSeen.markDrawn(ELEMENT_ID);
             lastPos = HudElementRegistry.resolvePosition(element);
-            // Per killer560's "add a scale bar... rescale everything" request (2026-09-08): one
-            // explicit setting-tab control for the whole feature's scale, grid and Inventory panel
-            // alike (see renderInventoryPanel), instead of the grid's own separate HUD-editor
-            // scroll-to-resize. Times the HUD editor's own per-element scale since 2026-09-30, because
-            // that is the number HudElementRegistry clamps this element with - see totalScale().
+            // The slider scale times the HUD editor's own scale, the number the registry clamps with (see totalScale()).
             lastScale = totalScale();
 
             String prefix = accountProfilePrefix();
             StorageOverlayCache storageCache = StorageOverlayCache.getInstance();
             int columns = effectiveColumns();
             int lineHeight = Minecraft.getInstance().font.lineHeight;
-            // The sorted, laid-out panels only change when the cache, the account/profile, the focus, the column count or
-            // the font does. They used to be rebuilt every frame (a key scan, a TreeMap with two int[] per comparison, a
-            // list copy per page, a PanelLayout per panel): kept until one of those moves (fps pass 2026-10-21).
+            // The laid-out panels are kept until the cache, account/profile, focus, column count or font changes.
             LayoutMemo memo = layoutMemo;
             List<PanelLayout> layout;
             int contentHeight;
@@ -595,13 +428,8 @@ public final class StorageOverlayFeature {
             } else {
                 List<String> keys = storageCache.knownKeysFor(prefix);
                 boolean complete = true;
-                // Ender Chest pages before Backpacks, then numerically within each - matches the natural
-                // reading order the StoragePage.compareTo gives. Real bug found and fixed
-                // (2026-09-08), per killer560's screenshot showing "Backpack #14" before "Backpack #5":
-                // this used to be a plain string compare on the whole key, which sorts "backpack_14"
-                // before "backpack_2" lexicographically (and Backpacks before Ender Chest entirely, since
-                // 'b' < 'e') - see storageOrderKey for the real fix. A null value here means "known to
-                // exist (from the overview screen) but not opened/logged yet" - see scanOverview.
+                // Ender Chest pages before Backpacks, numerically within each (see storageOrderKey). A null value means
+                // known to exist but not opened yet.
                 Map<String, List<ItemStack>> ordered = new TreeMap<>((x, y) -> {
                     int[] ox = storageOrderKey(x, prefix);
                     int[] oy = storageOrderKey(y, prefix);
@@ -610,20 +438,18 @@ public final class StorageOverlayFeature {
                 for (String key : keys) {
                     List<ItemStack> contents = storageCache.peek(key);
                     if (contents == null && storageCache.hasContents(key)) {
-                        complete = false; // could not be decoded this frame - do not keep a placeholder for it
+                        complete = false; // not decodable this frame: do not memoize the layout
                     }
                     ordered.put(key, contents);
                 }
-                // Search narrowed the grid to one storage - everything below (layout, scroll, hit-testing) then works
-                // on that single entry, so nothing else has to know about focus mode.
+                // Focus mode leaves one entry, so layout, scroll and hit-testing need no special case.
                 if (focusKey != null) {
                     if (ordered.containsKey(focusKey)) {
                         List<ItemStack> only = ordered.get(focusKey);
                         ordered = new LinkedHashMap<>();
                         ordered.put(focusKey, only);
                     } else {
-                        // The focused storage isn't in this account/profile's cache any more - don't strand him on an
-                        // empty grid with no way back except the button.
+                        // No longer cached for this account/profile: drop the focus rather than strand an empty grid.
                         focusKey = null;
                     }
                 }
@@ -638,18 +464,14 @@ public final class StorageOverlayFeature {
             if (layout.isEmpty()) {
                 lastPanelBounds.clear();
                 lastLabelBounds.clear();
-                // No grid to click, but the side buttons still are - zero the viewport so the panel hit-test in
-                // handleClick/handleScroll can't claim a stale rectangle.
+                // Zero the viewport so the hit-tests cannot claim a stale rectangle; the side buttons still work.
                 lastViewportWidthPx = 0;
                 lastViewportHeightPx = 0;
                 drawSideButtons(graphics, mouseX, mouseY);
                 return;
             }
             int viewportWidthLocal = gridWidthLocal();
-            // Per killer560's report (2026-09-08) that the grid could grow tall enough to cover his own
-            // inventory (making it unclickable): cap the visible viewport right above the relocated
-            // Inventory panel's own fixed position at the bottom of the screen, and let scrolling reach
-            // whatever doesn't fit above that line.
+            // The viewport ends above the relocated Inventory panel; scrolling reaches the rest.
             int viewportBottomPx = inventoryPanelTopY() - 6;
             int viewportHeightPx = Math.max(SLOT_SIZE + PADDING, viewportBottomPx - lastPos[1]);
             int viewportHeightLocal = Math.max(1, (int) (viewportHeightPx / lastScale));
@@ -659,28 +481,14 @@ public final class StorageOverlayFeature {
             lastViewportWidthPx = (int) (viewportWidthLocal * lastScale);
             lastViewportHeightPx = viewportHeightPx;
 
-            // Per killer560's "still hover an item's tooltip even if I'm not in its page" request
-            // (2026-09-08): only worth converting the real cursor into the grid's local coordinate
-            // space when it's actually over the (clipped) viewport - same bounds check handleClick and
-            // handleScroll already use.
+            // The cursor is converted to grid-local coordinates only while over the clipped viewport.
             boolean mouseOverViewport = mouseX >= lastPos[0] && mouseX <= lastPos[0] + lastViewportWidthPx
                     && mouseY >= lastPos[1] && mouseY <= lastPos[1] + lastViewportHeightPx;
             double localMouseX = mouseOverViewport ? (mouseX - lastPos[0]) / lastScale : Double.NaN;
             double localMouseY = mouseOverViewport ? (mouseY - lastPos[1]) / lastScale + scrollOffset : Double.NaN;
 
-            // Per killer560's "give it a background" request (2026-09-08): a solid panel behind the
-            // WHOLE viewport, not just each individual item panel's own fill - otherwise the padding
-            // between panels (and the world behind it) showed through, looking unfinished. Drawn in
-            // real screen coordinates, same as renderInventoryPanel/drawScrollBar, so it isn't
-            // affected by the grid's own scroll translate.
-            //
-            // Real bug found and fixed (2026-09-08): the FIRST fix for the rename box's unreadable text
-            // skipped this ENTIRE fill while renaming, which killer560 correctly flagged as its own
-            // new bug - the whole grid's background (not just the box's own small area) visibly went
-            // translucent, then snapped back once the rename ended. Punching an actual hole for just
-            // the box's own real screen rect (drawn as up to 4 surrounding strips instead of one big
-            // rect) keeps the rest of the background solid throughout, while still never drawing
-            // anything of ours directly under the box's own text.
+            // A solid background behind the whole viewport, in screen coordinates (unaffected by the scroll translate). While
+            // renaming, a hole is left for the box (up to 4 strips) so nothing of ours is drawn under its text.
             int viewportBg = StorageOverlayConfig.getInstance().colours().viewportBg();
             int vx0 = lastPos[0] - 4;
             int vy0 = lastPos[1] - 4;
@@ -730,30 +538,19 @@ public final class StorageOverlayFeature {
                 drawScrollBar(graphics, viewportWidthLocal, viewportHeightLocal, contentHeight);
             }
             drawSideButtons(graphics, mouseX, mouseY);
-            // Real bug found and fixed (2026-09-08), per killer560's report that the item being moved
-            // "doesn't show on my cursor" - vanilla's own extractCarriedItem already runs earlier in
-            // this same render pass (drawing whatever's currently held following the mouse), but this
-            // mod's own grid/Inventory panel draws AFTER it and covers a large part of the screen,
-            // visually burying it. The item was never actually lost - just invisible under this mod's
-            // own content. Redrawing it here, last, puts it back on top of everything.
+            // Vanilla drew the carried item earlier in this pass and the grid covers it: redraw it on top.
             screen.extractCarriedItem(graphics, mouseX, mouseY);
         } catch (Exception e) {
             LOGGER.error("Failed to render Storage Overlay", e);
         }
     }
 
-    /** @return true if killer560 currently has an item picked up (following his cursor) in this
-     *  screen's menu - used by the mixin as a safety net: an unclaimed click on a tracked screen (every
-     *  real slot hidden, so vanilla's own hit-testing can't find one under the cursor either) is blocked
-     *  outright while holding something, rather than letting it fall through into vanilla's real
-     *  "clicked outside the inventory" throw. */
+    /** Whether an item is picked up in this menu; the mixin blocks unclaimed clicks then, so vanilla cannot throw it. */
     public static boolean isHoldingCarriedItem(AbstractContainerScreen<?> screen) {
         return !screen.getMenu().getCarried().isEmpty();
     }
 
-    /** Draws a thin scroll indicator just right of the grid, in real screen coordinates (outside the
-     *  grid's own translate/scale/scroll transform, same approach as {@link #renderInventoryPanel})
-     *  so it stays fixed in place and always reflects how much content doesn't currently fit. */
+    /** A thin scroll indicator right of the grid, in screen coordinates (outside the grid's own transform). */
     private static void drawScrollBar(GuiGraphicsExtractor graphics, int viewportWidthLocal, int viewportHeightLocal, int contentHeight) {
         int barX = lastPos[0] + (int) (viewportWidthLocal * lastScale) + 3;
         int barY = lastPos[1];
@@ -767,9 +564,7 @@ public final class StorageOverlayFeature {
         graphics.fill(barX, knobY, barX + barW, knobY + knobH, 0xCCFFFFFF);
     }
 
-    /** Scrolls the grid so the slot Storage Item Search asked for is roughly centered in the viewport, once, on the
-     *  first frame after {@link #highlightItem}. Runs after the layout pass (which is what knows where that panel
-     *  ended up) and before the normal clamp. */
+    /** Scrolls once, on the first frame after {@link #highlightItem}, so the asked-for slot is roughly centered. */
     private static void applyPendingScroll(List<PanelLayout> layout, int viewportHeightLocal) {
         if (pendingScrollKey == null) return;
         var font = Minecraft.getInstance().font;
@@ -781,14 +576,11 @@ public final class StorageOverlayFeature {
             scrollOffset = Math.max(0f, Math.min(lastMaxScroll, rowY - viewportHeightLocal / 2f + SLOT_SIZE / 2f));
             break;
         }
-        // Cleared either way: a key that isn't in the grid is never going to appear on a later frame, and leaving
-        // it set would fight killer560's own scrolling every frame.
+        // Cleared either way, or a key missing from the grid would fight the player's scrolling every frame.
         pendingScrollKey = null;
     }
 
-    /** The Back / Search buttons down the left of the grid, in real screen coordinates (outside the grid's own
-     *  translate/scale/scroll transform, same approach as {@link #drawScrollBar}) - per killer560's "add a back
-     *  button to the left" and "have a gui button for it in the storage overlay" (2026-09-21). */
+    /** The Back / Search / Scan All buttons down the left of the grid, in screen coordinates. */
     private static void drawSideButtons(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         lastBackButton = null;
         lastSearchButton = null;
@@ -796,16 +588,11 @@ public final class StorageOverlayFeature {
         lastDumpSlot = null;
         if (lastPos == null) return;
         String scanLabel = scanButtonLabel();
-        // Wide enough for the Scan All button's progress ("Stop 12/27"), all three the same width.
+        // Wide enough for "Stop 12/27"; all buttons share the width.
         int w = Math.max(Math.max(58, Minecraft.getInstance().font.width(scanLabel) + 10),
                 com.killer560.hub.invsort.InvSortDump.sideButtonWidth());
         int h = 16;
-        // Real bug found 2026-09-30, from killer560's screenshot ("the Search box is drawn on top of the
-        // Ender Chest #1 title"): this used to be Math.max(2, lastPos[0] - w - 6), so whenever the grid
-        // sat closer than w+6 to the left edge the max() silently gave up and parked the buttons ON the
-        // grid instead of beside it. There is no room on the left in that case, so go above the grid
-        // instead and lay the two out side by side - the viewport's own background starts at
-        // lastPos[1] - 4, so a row of buttons ending there touches nothing.
+        // With no room on the left, the buttons go in a row above the grid (the viewport background starts at y - 4).
         int leftX = lastPos[0] - w - 6;
         boolean besideGrid = leftX >= 2;
         int x = besideGrid ? leftX : lastPos[0];
@@ -828,13 +615,9 @@ public final class StorageOverlayFeature {
                 x += w + 4;
             }
         }
-        // Scan All (killer560, 2026-10-07: "For storage add a Scan All button somewhere that clicks in all the
-        // chests"): opens every real Ender Chest page and backpack in turn (StorageScanAll, storage pages only - locked
-        // pages and empty backpack slots are never opened), so the grid holds all of them. While it runs the overlay is
-        // on each page it opens, and this button shows the progress and stops it; Escape closes the page and stops it.
+        // Scan All opens every real page and backpack in turn (StorageScanAll); while it runs this button shows progress and stops it.
         drawSideButton(graphics, x, y, w, h, scanLabel, mouseX, mouseY);
         lastScanButton = new int[]{x, y, w, h};
-        // Inventory Sorter's Dump Into Chest goes next to Scan All, drawn by InvSortDump with drawSideButton.
         lastDumpSlot = besideGrid ? new int[]{x, y + h + 4, w, h} : new int[]{x + w + 4, y, w, h};
         lastDumpScreen = com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance());
     }
@@ -844,8 +627,7 @@ public final class StorageOverlayFeature {
         return lastDumpSlot != null && lastDumpScreen == screen ? lastDumpSlot : null;
     }
 
-    /** "Scan All", or while a scan runs "Stop" and its progress: pages done / pages planned ("..." until the Storage
-     *  menu has been read). */
+    /** "Scan All", or while a scan runs "Stop" and its progress ("..." until the Storage menu is read). */
     public static String scanButtonLabel() {
         if (!com.killer560.hub.storagesearch.StorageScanAll.isRunning()) return "Scan All";
         int total = com.killer560.hub.storagesearch.StorageScanAll.pagesTotal();
@@ -901,15 +683,10 @@ public final class StorageOverlayFeature {
         return x >= rect[0] && x < rect[0] + rect[2] && y >= rect[1] && y < rect[1] + rect[3];
     }
 
-    /** Called from {@link com.killer560.hub.storageoverlay.mixin.StorageOverlayContainerMixin}'s
-     *  mouse-scroll hook, per killer560's "I need to be able to scroll on this page" request
-     *  (2026-09-08) - only intercepts the scroll wheel when the cursor is actually over the grid's
-     *  current viewport, so scrolling elsewhere on the screen is unaffected. */
+    /** The mixin's mouse-scroll hook: scrolls only while the cursor is over the grid's viewport. */
     public static boolean handleScroll(double mouseX, double mouseY, double scrollDeltaY) {
         if (lastPos == null || lastViewportHeightPx <= 0) return false;
-        // The rename EditBox's screen position is fixed at whatever it was when double-clicked (see
-        // startRename) - scrolling the grid underneath it would visually detach it from its label, so
-        // scrolling is simply blocked for the duration of a rename instead.
+        // The rename box keeps its screen position (see startRename), so scrolling is blocked during a rename.
         if (renamingKey != null) return false;
         if (mouseX < lastPos[0] || mouseX > lastPos[0] + lastViewportWidthPx
                 || mouseY < lastPos[1] || mouseY > lastPos[1] + lastViewportHeightPx) {
@@ -919,13 +696,8 @@ public final class StorageOverlayFeature {
         return true;
     }
 
-    /** @return {@code [type, number]} for a storage key - type 0 = Ender Chest, 1 = Backpack, 2 = Wardrobe
-     *  (so Ender Chest pages sort first, then Backpacks, then Wardrobe pages), number = the real numeric
-     *  id parsed as an int (not compared as a string, which would put "14" before "5"). Used only for
-     *  ordering the grid. Real bug this avoids: without a distinct type+number per Wardrobe page, every
-     *  Wardrobe page would fall into the same {@code {2, 0}}/{@code {3, 0}} fallback bucket, and since the
-     *  TreeMap this feeds treats equal-comparing keys as duplicates, all but one Wardrobe page would
-     *  silently vanish from the grid. */
+    /** {@code [type, number]} for ordering the grid: type 0 Ender Chest, 1 Backpack, 2 Wardrobe, then the number as an
+     *  int (not a string compare). Equal keys would be treated as duplicates by the TreeMap, so each page needs its own. */
     private static int[] storageOrderKey(String key, String prefix) {
         String local = key.substring(prefix.length() + 1);
         if (local.startsWith("enderchest_")) return new int[]{0, parseIntSafe(local.substring("enderchest_".length()))};
@@ -942,14 +714,8 @@ public final class StorageOverlayFeature {
         }
     }
 
-    /** Real on-screen ORIGIN and scale of the relocated "Inventory" panel from the most recent render -
-     *  per killer560's "add a scale bar... rescale everything" request (2026-09-08), this panel scales
-     *  with {@link StorageOverlayConfig#getScale()} just like the grid does, via its own pose transform
-     *  (see {@link #renderInventoryPanel}). {@code lastInventoryBounds} is its item grid's rect in LOCAL
-     *  (pre-scale) coordinates - both are needed together to convert a real click/hover position back
-     *  into local space for hit-testing. {@code lastInventorySlotBase} is the real slot index the
-     *  panel's own local slot 0 maps to (i.e. {@code menu.slots.size() - 36} for a normal player
-     *  inventory), needed to redirect a click back to the actual {@link Slot}. */
+    /** The relocated Inventory panel's screen origin and scale from the last render; {@code lastInventoryBounds} is its
+     *  item grid in local (pre-scale) coordinates, and {@code lastInventorySlotBase} the real slot index of its slot 0. */
     private static int[] lastInventoryOrigin = null;
     private static float lastInventoryScale = 1.0f;
     private static int[] lastInventoryBounds = null;
@@ -959,10 +725,8 @@ public final class StorageOverlayFeature {
     /** The screen the overlay last drew on, so {@link #drawnRects} never answers with another screen's layout. */
     private static net.minecraft.client.gui.screens.Screen lastDrawnScreen = null;
 
-    /** Everything the overlay drew on {@code screen} last frame, as {x0, y0, x1, y1} in GUI units: the grid's
-     *  viewport (with its background margin and scroll bar), the Inventory panel and the side buttons. Empty when the
-     *  overlay is not drawing there. For the testkit: none of it may reach the Inventory Search bar (killer560,
-     *  2026-11-02). */
+    /** Everything the overlay drew on {@code screen} last frame, as {x0, y0, x1, y1} in GUI units (viewport, Inventory
+     *  panel, side buttons); empty when it is not drawing there. */
     public static List<int[]> drawnRects(net.minecraft.client.gui.screens.Screen screen) {
         List<int[]> out = new ArrayList<>();
         if (screen == null || screen != lastDrawnScreen) return out;
@@ -983,25 +747,17 @@ public final class StorageOverlayFeature {
         return out;
     }
 
-    /** The relocated "Inventory" panel's LOCAL (pre-scale) height - always 4 rows (36 slots), styled
-     *  identically to every other panel in the grid. */
+    /** The Inventory panel's local (pre-scale) height: 4 rows. */
     private static int inventoryPanelHeight() { return 4 * SLOT_SIZE + Minecraft.getInstance().font.lineHeight + 6; }
 
-    /** The relocated "Inventory" panel's real on-screen top Y, AFTER scale - per killer560's "move the
-     *  inventory portion all the way to the bottom" request (2026-09-08), pinned to the bottom of the
-     *  screen regardless of the draggable grid's own position, since the real inventory it replaces
-     *  can't actually be moved (Slot.x/y are final) and this is what stands in for it instead. Used by
-     *  the grid's own viewport cap, so it must reflect the CURRENT scale (a bigger scale needs more
-     *  room, which the grid above it needs to yield). */
+    /** The Inventory panel's on-screen top Y after scale; the grid's viewport cap uses it, so it follows the current scale. */
     private static int inventoryPanelTopY() {
         float scale = StorageOverlayConfig.getInstance().getScale();
         int scaledHeight = (int) (inventoryPanelHeight() * scale);
         return inventoryOriginY(scaledHeight);
     }
 
-    /** The Inventory panel's top for a drawn height: at the bottom of the screen, or just above the Inventory Search bar,
-     *  which has the fixed bottom-middle spot (killer560, 2026-11-02: "no i want it always at the bottom. adjust other
-     *  menus around it instead"); the grid's viewport then ends above the panel as before. */
+    /** The Inventory panel's top for a drawn height: the screen bottom, or just above the Inventory Search bar's fixed spot. */
     private static int inventoryOriginY(int scaledHeight) {
         int y = Minecraft.getInstance().getWindow().getGuiScaledHeight() - scaledHeight - 8;
         int[] bar = com.killer560.hub.inventorysearch.InventorySearchFeature.reservedRect(
@@ -1009,15 +765,8 @@ public final class StorageOverlayFeature {
         return bar == null ? y : Math.max(0, Math.min(y, bar[1] - scaledHeight));
     }
 
-    /** Draws the real player inventory as its own panel, styled identically to every other panel in the
-     *  grid (same background/outline/label/slot-cell-grid/item-decoration code), titled "Inventory" -
-     *  per killer560's "make the inventory have the same exact style as the rest of the overlay...
-     *  with the title of inventory" request (2026-09-08). The real slots are hidden elsewhere
-     *  (StorageOverlaySlotMixin); clicks and hover here are redirected to them by index (see
-     *  {@link #handleInventoryClick}) rather than by faking a mouse position over their real,
-     *  invisible, unmovable location. Drawn via its own translate+scale pose transform (matching the
-     *  grid's own approach) so {@link StorageOverlayConfig#getScale()} resizes it without moving its
-     *  bottom-centered anchor point. */
+    /** Draws the player inventory as its own panel in the grid's style; the real slots are hidden and clicks go to them
+     *  by index ({@link #handleInventoryClick}). Scaling keeps its bottom-centered anchor. */
     private static void renderInventoryPanel(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics,
                                               int mouseX, int mouseY) {
         List<Slot> slots = screen.getMenu().slots;
@@ -1078,8 +827,6 @@ public final class StorageOverlayFeature {
                 }
             }
             if (hoveredStack != null) {
-                // Real screen mouse coordinates for the tooltip itself, not the local ones used above
-                // for hit-testing - same reasoning as renderGrid's own tooltip call.
                 com.killer560.hub.pricetooltip.PriceTooltipFeature.drawItemTooltip(graphics, font, hoveredStack, mouseX, mouseY);
             }
         } finally {
@@ -1087,13 +834,8 @@ public final class StorageOverlayFeature {
         }
     }
 
-    /** Called from the mixin's mouse-click hook - redirects a click on the relocated Inventory panel to
-     *  the real underlying slot via {@link SlotClickInvoker}, per killer560's "move the inventory
-     *  portion all the way to the bottom" request (2026-09-08). Shift held sends a real quick-move
-     *  (matches shift-click on a real slot); otherwise a normal pickup/place click. Dragging a stack
-     *  across multiple relocated slots isn't supported - same accepted limitation already noted for the
-     *  grid's own non-active pages, for the same reason (no continuous real screen position to track a
-     *  drag across). */
+    /** Redirects a click on the Inventory panel to the real slot via {@link SlotClickInvoker}: shift sends a quick-move,
+     *  otherwise a normal pickup/place. Dragging across relocated slots is not supported. */
     public static boolean handleInventoryClick(AbstractContainerScreen<?> screen, double mouseX, double mouseY,
                                                 int button, boolean shiftDown) {
         if (lastInventoryBounds == null || lastInventoryOrigin == null) return false;
@@ -1115,11 +857,8 @@ public final class StorageOverlayFeature {
         return true;
     }
 
-    /** Screen-space position/scale from the most recent render, and each panel's LOCAL (pre
-     *  translate/scale/scroll) bounds from that same render - both needed to hit-test a real mouse
-     *  click against the grid in {@link #handleClick}. The viewport fields are the grid's own current
-     *  on-screen clip box (see {@link #onContainerScreenRender}), used by both {@link #handleClick} and
-     *  {@link #handleScroll} to ignore a mouse event that's actually outside the visible grid. */
+    /** The last render's screen position and scale, each panel's local bounds, and the grid's on-screen clip box; used to
+     *  hit-test clicks and scrolls. */
     private static int[] lastPos = null;
     private static float lastScale = 1.0f;
     private static float scrollOffset = 0f;
@@ -1127,43 +866,27 @@ public final class StorageOverlayFeature {
     private static int lastViewportWidthPx = 0;
     private static int lastViewportHeightPx = 0;
     private static final Map<String, int[]> lastPanelBounds = new LinkedHashMap<>();
-    /** Screen rects of the left-hand Back / Search buttons from the most recent render, or null when not drawn. */
+    /** Screen rects {x, y, w, h} of the side buttons from the last render, or null when not drawn. */
     private static int[] lastBackButton = null;
     private static int[] lastSearchButton = null;
-    /** The Scan All button's last drawn {x, y, w, h} in GUI units, or null (read by the testkit to click it). */
     private static int[] lastScanButton = null;
     private static int[] lastDumpSlot = null;
     private static Object lastDumpScreen = null;
-    /** Just the clickable LABEL strip of each panel from the most recent render (a subset of that
-     *  panel's full {@link #lastPanelBounds} rect - the whole thing for a not-yet-opened placeholder,
-     *  since there's no separate item area to protect there) - what a double-click is hit-tested
-     *  against to start a rename, per killer560's "double click the actual text and edit it there"
-     *  request (2026-09-08). */
+    /** The label strip of each panel from the last render: what a double-click is tested against to start a rename. */
     private static final Map<String, int[]> lastLabelBounds = new LinkedHashMap<>();
     private static final int PLACEHOLDER_HEIGHT = 18;
 
-    /** The storage key currently being renamed inline, and the real {@link EditBox} widget added into
-     *  the live container screen for it (null when nothing's being renamed). {@code renamingScreen} is
-     *  only kept to remove that widget again on commit - a stale reference is harmless since nothing
-     *  reads it once a new screen has opened (see {@link #onScreenOpen}, which always clears these
-     *  three together first). */
+    /** The storage key being renamed, its {@link EditBox} and the screen holding it (cleared together by {@link #onScreenOpen}). */
     private static String renamingKey = null;
     private static EditBox renamingBox = null;
     private static AbstractContainerScreen<?> renamingScreen = null;
 
-    /** Starts an inline rename of {@code key}, adding a real vanilla {@link EditBox} into the live
-     *  screen at the label's current real screen position - reuses vanilla's own text-field handling
-     *  (typing, backspace, selection, clipboard) entirely rather than reimplementing it. Commits
-     *  whatever rename was already in progress first, if any. */
+    /** Starts an inline rename of {@code key} with a vanilla {@link EditBox} over the label; commits any rename in progress first. */
     private static void startRename(AbstractContainerScreen<?> screen, String key) {
         commitRename();
         int[] label = lastLabelBounds.get(key);
         if (label == null || lastPos == null) return;
-        // Real screen coordinates: mirrors the exact translate(lastPos) -> scale(lastScale) ->
-        // translate(0,-scrollOffset) transform renderGrid draws under, so the box lands exactly over
-        // the label it represents (see onContainerScreenRender). Font size inside the box is NOT scaled
-        // by lastScale (EditBox doesn't support that) - a minor mismatch only noticeable away from the
-        // default 1.0 grid scale.
+        // Mirrors renderGrid's translate/scale/scroll transform so the box lands over its label; the box's font is not scaled.
         int screenX = lastPos[0] + (int) (label[0] * lastScale);
         int screenY = lastPos[1] + (int) ((label[1] - scrollOffset) * lastScale);
         int screenW = Math.max(40, (int) (label[2] * lastScale));
@@ -1181,9 +904,7 @@ public final class StorageOverlayFeature {
         renamingScreen = screen;
     }
 
-    /** Saves the in-progress rename (if any) to {@link StorageOverlayConfig} and removes the EditBox
-     *  from the screen - a no-op if nothing's being renamed. Called whenever the rename should end:
-     *  Enter is pressed (see the mixin), or a click lands outside the box. */
+    /** Saves the rename in progress (if any) and removes its EditBox; called on Enter or a click outside the box. */
     public static void commitRename() {
         if (renamingKey == null) return;
         String value = renamingBox != null ? renamingBox.getValue().trim() : "";
@@ -1202,32 +923,22 @@ public final class StorageOverlayFeature {
 
     public static boolean isRenamePending() { return renamingKey != null; }
 
-    /** Manually forward a key press to the active rename box - real bug found and fixed (2026-09-08),
-     *  per killer560's report that typing a movement key (e.g. "w") while renaming also made him walk.
-     *  {@link EditBox#keyPressed} only actually claims (returns true for) navigation/editing keys like
-     *  backspace and the arrow keys - a plain letter key is deliberately left unclaimed there, since
-     *  EditBox inserts letters via the separate charTyped callback instead. The mixin calling this
-     *  always treats the key as consumed regardless of what this returns, specifically so a letter key
-     *  never falls through to Minecraft's own global keybind handling (which is what was driving
-     *  movement) just because the box itself didn't need to do anything special with it. */
+    /** Forwards a key press to the rename box. {@link EditBox#keyPressed} leaves plain letters unclaimed (they arrive via
+     *  charTyped), so the mixin always consumes the key, or a letter would reach the movement keybinds. */
     public static void forwardKeyToRenameBox(KeyEvent event) {
         if (renamingBox != null) {
             renamingBox.keyPressed(event);
         }
     }
 
-    /** @return true if {@code (mouseX, mouseY)} (real screen coordinates) falls inside the currently
-     *  active rename box - the mixin uses this to let a click there reach vanilla untouched (real
-     *  cursor placement/selection) instead of being treated as a grid click. */
+    /** Whether the screen position is inside the active rename box (the mixin leaves such a click to vanilla). */
     public static boolean isRenameClickInsideBox(double mouseX, double mouseY) {
         if (renamingBox == null) return false;
         return mouseX >= renamingBox.getX() && mouseX < renamingBox.getX() + renamingBox.getWidth()
                 && mouseY >= renamingBox.getY() && mouseY < renamingBox.getY() + renamingBox.getHeight();
     }
 
-    /** Called from the mixin's mouse-click hook on a real double-click - starts renaming whichever
-     *  panel's label strip (not its item area) the click landed on, per killer560's request
-     *  (2026-09-08). Any panel can be renamed this way, active or not. */
+    /** On a double-click, starts renaming the panel whose label strip was hit (any panel, active or not). */
     public static boolean handleDoubleClick(AbstractContainerScreen<?> screen, double mouseX, double mouseY) {
         if (lastPos == null || lastLabelBounds.isEmpty()) return false;
         if (mouseX < lastPos[0] || mouseX > lastPos[0] + lastViewportWidthPx
@@ -1247,36 +958,26 @@ public final class StorageOverlayFeature {
         return false;
     }
 
-    /** One panel's pre-computed position/size in the grid's LOCAL (pre translate/scale/scroll)
-     *  coordinate space - laid out once per frame by {@link #layoutPanels} so both the total content
-     *  height (for scroll clamping) and the actual draw pass ({@link #renderGrid}) agree exactly on
-     *  where every panel sits, and so an off-screen panel can be skipped without redoing the layout. */
+    /** One panel's position and size in the grid's local coordinates, from {@link #layoutPanels}. */
     private record PanelLayout(String key, List<ItemStack> contents, int x, int y, int height) {
     }
 
-    /** The last grid layout and what it was built from - see {@link #onContainerScreenRender}. */
+    /** The last grid layout and what it was built from. */
     private record LayoutMemo(StorageOverlayCache cache, int version, String prefix, String focus, int columns,
                               int lineHeight, List<PanelLayout> layout, int contentHeight) {
     }
 
     private static LayoutMemo layoutMemo;
 
-    /** The scroll-to-resize scale the HUD editor stores for this element (1.0 unless it has been
-     *  scrolled). {@code HudElementRegistry} multiplies {@code width()}/{@code height()} by it when it
-     *  clamps and when it draws the editor box, so the render path has to as well - see
-     *  {@link #totalScale()}. */
+    /** The HUD editor's scale for this element times the global HUD scale (and Auto Scale), as
+     *  {@code HudElementRegistry.resolveScale} computes it; the registry multiplies width()/height() by it, so rendering must too. */
     private static float hudEditorScale() {
-        // Own scale times the global HUD scale (and Auto Scale) - the same product HudElementRegistry.resolveScale uses.
         com.killer560.hub.hud.HudConfig hud = com.killer560.hub.hud.HudConfig.getInstance();
         return hud.getScale(ELEMENT_ID, 1.0f) * hud.getEffectiveGlobalScale();
     }
 
-    /** The one scale the grid is actually drawn at: killer560's Storage Overlay scale slider times the
-     *  HUD editor's per-element scale. Before 2026-09-30 the render used only the slider while the
-     *  registry's clamp and the editor's box used only the editor scale, so the three measured three
-     *  different panels; the editor's scroll-resize was also being persisted and then ignored. The
-     *  relocated Inventory panel is deliberately NOT part of this element, so it stays on the slider
-     *  alone (see {@link #renderInventoryPanel}). */
+    /** The scale the grid is drawn at: the overlay scale slider times the HUD editor's per-element scale. The Inventory
+     *  panel is not part of this element and stays on the slider alone. */
     private static float totalScale() {
         float scale = StorageOverlayConfig.getInstance().getScale() * hudEditorScale();
         return scale > 0f ? scale : StorageOverlayConfig.getInstance().getScale();
@@ -1284,19 +985,8 @@ public final class StorageOverlayFeature {
 
     private static int columnsWidthLocal(int columns) { return PANEL_WIDTH * columns + PADDING * (columns - 1); }
 
-    /**
-     * killer560's configured column count, reduced until the grid actually fits the screen it is drawn
-     * on - per his "add a new slider to dictate the amount of columns shown from 1-5... always use the
-     * centermost point as the middle" request (2026-09-08).
-     * <p>
-     * Found 2026-09-30: nothing checked that the configured count fits. At GUI scale 3 the widest
-     * setting (5 columns) is exactly 854 local units, and a small window is far narrower than that -
-     * MC's own default 854x480 window is 285 GUI-scaled units wide, where even TWO columns (338) does
-     * not fit. {@code defaultX()} then computed a negative center, {@code clampIntoScreen} pinned it to
-     * x=0, and the columns past the right edge were simply unreachable: a clamp cannot rescue a panel
-     * that is wider than the screen, it can only choose which part of it to hide. Dropping a column
-     * instead keeps every column he can see usable and keeps the grid centered.
-     */
+    /** The configured column count, reduced until the grid fits the screen: a clamp cannot rescue a grid wider than the
+     *  screen (columns past the edge are unreachable), while dropping a column keeps it usable and centered. */
     private static int effectiveColumns() {
         int columns = StorageOverlayConfig.getInstance().getColumns();
         Minecraft client = Minecraft.getInstance();
@@ -1311,17 +1001,10 @@ public final class StorageOverlayFeature {
         return columns;
     }
 
-    /** The grid's LOCAL (pre-scale) total width for the column count that actually fits - per
-     *  killer560's "add a new slider to dictate the amount of columns shown from 1-5" request
-     *  (2026-09-08), shared by {@code width()}, the viewport calculation, and {@link #layoutPanels} so
-     *  all three always agree (and, since 2026-09-30, so all three drop the same column when the
-     *  configured count does not fit - see {@link #effectiveColumns()}). */
+    /** The grid's local (pre-scale) width for {@link #effectiveColumns()}, shared by width(), the viewport and layout. */
     private static int gridWidthLocal() { return columnsWidthLocal(effectiveColumns()); }
 
-    /** Lays out every known storage into the grid (column count from
-     *  {@link StorageOverlayConfig#getColumns()}), top to bottom - pure layout math, no drawing, so it
-     *  can be reused both to measure the grid's total (unscrolled) content height and to actually draw
-     *  it. */
+    /** Lays out every known storage into the grid, top to bottom; layout math only, no drawing. */
     private static List<PanelLayout> layoutPanels(Map<String, List<ItemStack>> storages) {
         var font = Minecraft.getInstance().font;
         List<PanelLayout> result = new ArrayList<>();
@@ -1363,28 +1046,16 @@ public final class StorageOverlayFeature {
 
         lastPanelBounds.clear();
         lastLabelBounds.clear();
-        // Per killer560's "scroll on this page" request (2026-09-08): only draw (and only register as
-        // clickable) panels that actually fall within the current scrolled viewport - matches
-        // The viewTop/viewBottom skip in its drawPages, and keeps an off-screen panel from
-        // being clickable through the scissor clip.
+        // Only panels inside the scrolled viewport are drawn or clickable (none through the scissor clip).
         int viewTop = (int) scrollOffset;
         int viewBottom = viewTop + viewportHeightLocal;
 
-        // Per killer560's "still hover an item's tooltip even if I'm not in its page" request
-        // (2026-09-08): the active page's real (invisible) vanilla slots already show a real tooltip
-        // on hover via vanilla's own hoveredSlot mechanism (untouched for numbered pages - see
-        // StorageOverlaySlotMixin) - only OTHER pages' items are purely custom-drawn with nothing
-        // backing their hover, so only they need a manually-triggered tooltip here.
         ItemStack hoveredStack = null;
 
         for (PanelLayout p : layout) {
             if (p.y() + p.height() < viewTop || p.y() > viewBottom) continue;
             String key = p.key();
-            // The real EditBox occupies this exact screen area while it's being renamed - skip drawing
-            // this panel entirely rather than risk painting over the box's text, regardless of which
-            // of the two actually renders on top this frame (see the viewport-background skip above
-            // for the same reasoning). Its own click/label bounds are deliberately not re-registered
-            // either, since nothing should treat this panel as clickable while it's mid-rename.
+            // The rename box covers this panel: skip it (and its click bounds) so nothing paints over the box's text.
             if (key.equals(renamingKey)) continue;
             List<ItemStack> contents = p.contents();
             boolean active = key.equals(activeKey);
@@ -1392,12 +1063,8 @@ public final class StorageOverlayFeature {
             int panelY = p.y();
             int panelHeight = p.height();
 
-            // Known-to-exist-but-never-opened (from the overview screen) - matches the
-            // "Name - Click to load" placeholder for a page with no data yet. Its whole rect is the
-            // click-to-open target (no separate item area exists yet to open into) - and, since that
-            // means a double-click's own FIRST click would already open it before the second click ever
-            // arrives, it deliberately isn't added to lastLabelBounds: rename-by-double-click only
-            // applies once a page is actually opened (still renameable from the settings tab either way).
+            // Known but never opened: the whole rect is the click-to-open target, so it is not in lastLabelBounds (a
+            // double-click's first click would open it); it is still renameable from the settings tab.
             if (contents == null) {
                 graphics.fill(panelX, panelY, panelX + PANEL_WIDTH, panelY + panelHeight, bg);
                 graphics.outline(panelX, panelY, PANEL_WIDTH, panelHeight, border);
@@ -1416,41 +1083,25 @@ public final class StorageOverlayFeature {
             } else {
                 graphics.text(font, label, panelX + 3, panelY + 3, active ? theme.activeBorder() : textColor);
             }
-            // Per killer560's "double click the actual text and edit it there" request (2026-09-08):
-            // the label strip is the rename target ONLY, not a click-to-open target - click-to-open
-            // (lastPanelBounds) covers just the item body below it instead, so double-clicking the
-            // title doesn't also fire an open-page command on the double-click's first, plain click.
+            // The label strip is the rename target only; click-to-open covers just the body below it.
             lastLabelBounds.put(key, new int[]{panelX, panelY, PANEL_WIDTH, labelHeight});
             lastPanelBounds.put(key, new int[]{panelX, panelY + labelHeight, PANEL_WIDTH, panelHeight - labelHeight});
 
             int rows = Math.max(1, (int) Math.ceil(contents.size() / 9.0));
             int gridY = panelY + font.lineHeight + 4;
-            // Per killer560's report (2026-09-08): draw the actual slot cells (matching the
-            // own drawSlotGrid) so the item area reads as a real grid even for slots with nothing in
-            // them right now, instead of just blank background.
             drawSlotCells(graphics, panelX + 2, gridY, rows, theme);
             boolean reclaimHit = false;
             for (int i = 0; i < contents.size(); i++) {
                 ItemStack stack = contents.get(i);
                 if (stack == null || stack.isEmpty()) continue;
-                // +1/+1: drawSlotCells' grid lines sit exactly on each cell's boundary, so the cell's
-                // actual 16x16 interior (matching vanilla's own slot inset) starts one pixel in from
-                // its top-left corner - drawing flush with the cell origin (the old behavior) put the
-                // icon straddling the border line above/left of where it visually belonged.
+                // +1: the grid lines sit on each cell's boundary, so the 16x16 interior starts one pixel in.
                 int slotX = panelX + (i % 9) * SLOT_SIZE + 2 + 1;
                 int slotY = gridY + (i / 9) * SLOT_SIZE + 1;
                 reclaimHit |= com.killer560.hub.autoreclaim.AutoReclaimFeature.drawGridHighlight(graphics, stack, slotX, slotY);
                 com.killer560.hub.gui.ItemCell.draw(graphics, null, stack, slotX, slotY, 16); // with its rarity box
-                // Vanilla's own count/durability-bar/cooldown overlay, positioned and scaled exactly
-                // like a real slot - replaces the old manual push/scale/text hack that hand-placed the
-                // count text and inherited the same top-left offset bug.
                 graphics.itemDecorations(font, stack, slotX, slotY);
 
-                // Real bug found and fixed (2026-09-08), per killer560's "can't drag between inventory
-                // and storage" report: the active panel used to be excluded here on the assumption its
-                // real vanilla tooltip still worked - it didn't, since the real slot's hover-tracking
-                // lives at its OLD, invisible, unmovable position, not this visual one. Every panel now
-                // gets the same manually-triggered tooltip regardless of active status.
+                // Every panel (the active one too) needs this tooltip: the real slot's hover is at its old invisible position.
                 if (localMouseX >= slotX && localMouseX < slotX + 16
                         && localMouseY >= slotY && localMouseY < slotY + 16) {
                     hoveredStack = stack;
@@ -1460,13 +1111,11 @@ public final class StorageOverlayFeature {
             if (reclaimHit) { // Auto Reclaim: this page holds an item to reclaim
                 graphics.outline(panelX, panelY, PANEL_WIDTH, panelHeight, com.killer560.hub.autoreclaim.AutoReclaimFeature.panelColor());
             }
-            // The Storage Item Search hit, drawn in the grid's own coordinates - the real slot this stands for is
-            // hidden, so nothing else can outline it (see highlightItem).
+            // The Storage Item Search hit; the real slot is hidden, so only the grid can outline it.
             if (key.equals(highlightKey) && highlightIndex >= 0 && highlightIndex < contents.size()
                     && System.currentTimeMillis() < highlightUntil) {
                 int hx = panelX + (highlightIndex % 9) * SLOT_SIZE + 2;
                 int hy = gridY + (highlightIndex / 9) * SLOT_SIZE;
-                // Same gentle pulse Storage Search draws over a real vanilla slot, so both look like one feature.
                 int alpha = 0x40 + (int) (0x40 * (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 180.0)));
                 int hl = theme.highlightRgb();
                 graphics.fill(hx + 1, hy + 1, hx + 17, hy + 17, (alpha << 24) | hl);
@@ -1476,16 +1125,12 @@ public final class StorageOverlayFeature {
         }
 
         if (hoveredStack != null) {
-            // Real screen mouse coordinates, not the local grid-space ones used for hit-testing above -
-            // setTooltipForNextFrame renders later in the frame using these directly, unaffected by the
-            // pose translate/scale/scroll this method is currently drawing under.
+            // Real screen mouse coordinates: the tooltip renders later, outside this pose.
             com.killer560.hub.pricetooltip.PriceTooltipFeature.drawItemTooltip(graphics, font, hoveredStack, realMouseX, realMouseY);
         }
     }
 
-    /** Draws the 9-wide item-cell grid itself (dark cell background + thin dividing lines), ported
-     *  from the {@code drawSlotGrid} - makes an empty/still-loading page read as a real
-     *  item grid instead of blank background. */
+    /** Draws the 9-wide item-cell grid (cell background and dividing lines). */
     private static void drawSlotCells(GuiGraphicsExtractor graphics, int x, int y, int rows, com.killer560.hub.gui.PanelColours theme) {
         int cellBg = theme.cellBg();
         int cellLine = theme.cellLine();
@@ -1502,28 +1147,14 @@ public final class StorageOverlayFeature {
         }
     }
 
-    /** Called from {@link com.killer560.hub.storageoverlay.mixin.StorageOverlayContainerMixin}'s
-     *  mouse-click hook. A click on a NON-active page's panel sends the real client command to open it
-     * . A click on the ACTIVE page's own panel
-     *  is redirected to the real underlying container slot by index instead (see
-     *  {@link #handleActivePanelClick}) - real bug found and fixed (2026-09-08), per killer560's report
-     *  that he couldn't drag/move items between his (relocated) inventory and any open storage: the
-     *  active page's real top slots are hidden and relocated to this same visual panel exactly like the
-     *  player's own inventory is, but unlike the inventory panel, clicking the active panel previously
-     *  did NOTHING at all (this loop just skipped it outright) - the real interactive copy was sitting
-     *  at its old, invisible, unmovable position elsewhere on screen instead, nowhere near what
-     *  killer560 could actually see and click. */
+    /** The mixin's mouse-click hook: a click on a non-active page's panel sends the command to open it; one on the active
+     *  panel goes to the real container slot by index ({@link #handleActivePanelClick}). */
     public static boolean handleClick(AbstractContainerScreen<?> screen, double mouseX, double mouseY,
                                        String activeKey, int button, boolean shiftDown) {
-        // The left-hand buttons live OUTSIDE the grid's viewport, so they have to be tested before the viewport
-        // rejection below (and before the empty-grid guard - Search is still useful with nothing cached).
+        // The side buttons are outside the viewport: test them before its rejection and the empty-grid guard.
         if (handleSideButtonClick(mouseX, mouseY)) return true;
         if (lastPos == null || lastPanelBounds.isEmpty()) return false;
-        // Real bug found and fixed (2026-09-08), per killer560's report that he could no longer reach
-        // his own real inventory: once the grid could grow taller than its own visible/scrolled
-        // viewport, a click below the (now-clipped) grid could still math out to a panel's LOCAL
-        // rectangle from further down the scrolled content and get intercepted - even though nothing
-        // was actually drawn there. Reject anything outside the grid's current on-screen box first.
+        // Reject clicks outside the clipped viewport: scrolled content below it would still hit a panel nothing is drawn on.
         if (mouseX < lastPos[0] || mouseX > lastPos[0] + lastViewportWidthPx
                 || mouseY < lastPos[1] || mouseY > lastPos[1] + lastViewportHeightPx) {
             return false;
@@ -1543,11 +1174,8 @@ public final class StorageOverlayFeature {
         return false;
     }
 
-    /** Redirects a click on the ACTIVE panel's own item area to the real underlying container slot by
-     *  index, the same {@link SlotClickInvoker} trick already used for the relocated Inventory panel -
-     *  {@code bounds} is that panel's item-body rect as registered in {@link #renderGrid} (excludes the
-     *  label strip, which is the rename target instead). Real slot indices skip the first 9 chrome
-     *  slots, matching exactly how {@link #captureIfChanged} captured this same panel's contents. */
+    /** Redirects a click on the active panel's item area (its {@code bounds}, from {@link #renderGrid}) to the real slot
+     *  by index; indices skip the 9 chrome slots, as {@link #captureIfChanged} does. */
     private static boolean handleActivePanelClick(AbstractContainerScreen<?> screen, int[] bounds,
                                                     double localX, double localY, int button, boolean shiftDown) {
         int col = (int) ((localX - bounds[0] - 2) / SLOT_SIZE);
@@ -1571,23 +1199,18 @@ public final class StorageOverlayFeature {
         } else if (local.startsWith("backpack_")) {
             client.player.connection.sendCommand("backpack " + local.substring("backpack_".length()));
         } else if (local.startsWith("wardrobe_")) {
-            // Unlike Ender Chest/Backpack, Hypixel has no "/wardrobe N" - only page 1 is ever directly
-            // reachable, the rest only by clicking "Next Page" from there (see StorageScanAll). Clicking a
-            // cached Wardrobe page beyond #1 in the grid still opens the Wardrobe (better than nothing),
-            // it just can't jump straight to that exact page the way the other storages can.
+            // No "/wardrobe N": only page 1 is directly reachable, so a later page opens the Wardrobe at page 1.
             client.player.connection.sendCommand("wardrobe");
         }
     }
 
-    /** killer560's custom name for this storage if he set one, otherwise {@link #defaultLabelFor}. */
+    /** The player's custom name for this storage, else {@link #defaultLabelFor}. */
     private static String displayLabel(String key, String prefix) {
         String custom = StorageOverlayConfig.getInstance().getCustomName(key);
         return custom != null ? custom : defaultLabelFor(key, prefix);
     }
 
-    /** Readable default built from the key ("enderchest_3" -> "Ender Chest #3", "backpack_5" ->
-     *  "Backpack #5", "wardrobe_2" -> "Wardrobe #2") - public so the settings tab can pre-fill the same
-     *  default into a rename field. */
+    /** Readable default built from the key ("enderchest_3" -> "Ender Chest #3"); the settings tab pre-fills it too. */
     public static String defaultLabelFor(String key, String prefix) {
         String local = key.substring(prefix.length() + 1);
         if (local.startsWith("enderchest_")) return "Ender Chest #" + local.substring("enderchest_".length());
@@ -1595,20 +1218,16 @@ public final class StorageOverlayFeature {
         return local.startsWith("wardrobe_") ? "Wardrobe #" + local.substring("wardrobe_".length()) : local;
     }
 
-    /** Composite cache key: account UUID + SkyBlock profile + this storage's own local id - see the
-     *  class doc on {@link StorageOverlayCache} for why embedding both directly in the key is what
-     *  actually guarantees no cross-account/cross-profile leakage. */
+    /** Composite cache key: account UUID, SkyBlock profile and the storage's local id (see {@link StorageOverlayCache}). */
     private static String storageKey(String localId) { return accountProfilePrefix() + "|" + localId; }
 
-    /** The account+profile portion of {@link #storageKey} alone, for listing/renaming just the
-     *  current account/profile's own storages in the settings tab. */
+    /** The account and profile part of {@link #storageKey}, for listing the current profile's storages. */
     public static String accountProfilePrefix() {
         Minecraft client = Minecraft.getInstance();
         java.util.UUID id = client.getUser() != null ? client.getUser().getProfileId() : null;
         String profile = currentProfileName();
         if (!client.isSameThread()) return (id != null ? id.toString() : "unknown-account") + "|" + profile;
-        // Built again only when the account or the profile name changes (the name String is the memoized one below,
-        // so identity is exact).
+        // Rebuilt only when the account or profile changes (the name String is the memoized one, so identity is exact).
         if (profile != prefixProfile || !java.util.Objects.equals(id, prefixId) || prefixValue == null) {
             prefixValue = (id != null ? id.toString() : "unknown-account") + "|" + profile;
             prefixProfile = profile;
@@ -1629,12 +1248,9 @@ public final class StorageOverlayFeature {
         return profile;
     }
 
-    // The account+profile prefix was rebuilt from the whole sidebar on every call: ~27 times a frame on the Storage
-    // overview (once per panel) and twice a frame on an open Ender Chest or Backpack page, with the overlay on by
-    // default (fps pass 2026-10-19). The sidebar text depends only on the objective, its title Component, the
-    // Language and each entry's owner and display Component, all of which the server replaces rather than edits,
-    // so the text is rebuilt only when one of them is a different object; the profile name and the prefix are kept
-    // per text. Client thread only; another thread reads afresh as before.
+    // The prefix is asked ~27 times a frame on the overview. The sidebar text depends only on the objective, its title,
+    // the Language and each entry's owner and display Component, which the server replaces rather than edits, so it is
+    // rebuilt only when one is a different object; the profile name and prefix are kept per text. Client thread only.
     private static Object[] sidebarKey = new Object[0];
     private static String sidebarText = "";
     private static String profileFor;

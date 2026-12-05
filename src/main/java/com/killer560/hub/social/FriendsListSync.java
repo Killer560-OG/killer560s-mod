@@ -22,26 +22,22 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Mirrors killer560's REAL Hypixel friends list into {@link FriendsListConfig}, and is the only thing in this
- * package that sends a real {@code /f} command - never a locally-invented add/remove.
+ * Mirrors the real Hypixel friends list into {@link FriendsListConfig}; the only code in this package that sends a
+ * real {@code /f} command.
  * <p>
- * <b>Reading the real list.</b> Hypixel's {@code /fl} is a paged block: a dashed separator, a header
- * "{@code Friends (Page 1 of 23) >>}" (pages after the first also carry a leading "{@code <<}"), one line per
- * friend shaped "{@code Name is in SkyBlock - Hub}" / "{@code Name is currently offline}", and a closing
- * separator. The "{@code >>}" is a clickable component whose {@code ClickEvent.RunCommand} runs the next page's
- * command; a sync reads that command off the header and sends it (falling back to {@code friend list N+1} when
- * no click event is found), one page every {@link #PAGE_DELAY_MS}, until the header says it is on the last
- * page. Only then is the whole accumulated list committed, so a sync that dies part-way never replaces the
- * saved list with a partial one unless it is marked incomplete.
+ * <b>Reading the list.</b> {@code /fl} is a paged block: a dashed separator, a header
+ * "{@code Friends (Page 1 of 23) >>}" (later pages also lead with "{@code <<}"), one line per friend
+ * ("{@code Name is in SkyBlock - Hub}" / "{@code Name is currently offline}") and a closing separator. The
+ * "{@code >>}" carries a {@code ClickEvent.RunCommand} for the next page; a sync sends it (else
+ * {@code friend list N+1}), one page every {@link #PAGE_DELAY_MS}, until the last page. Only then is the whole list
+ * committed, so a sync that dies part-way does not replace the saved list unless marked incomplete.
  * <p>
- * <b>Hiding the chat block.</b> killer560 (2026-10-04): "If it is on then it should hide the normal fl that
- * shows up." Every block THIS class asked for is dropped from chat through Fabric's {@code ALLOW_GAME},
- * separators included; a {@code /flhypixel} the player typed himself is never expected and so stays visible.
- * {@code ALLOW_GAME} is a raw packet-path listener (a throw there disconnects from Hypixel), so the whole
- * handler is wrapped and every quantifier that reads chat is bounded.
+ * <b>Hiding the chat block.</b> Every block this class asked for is dropped from chat through {@code ALLOW_GAME},
+ * separators included; a {@code /flhypixel} the player typed stays visible. {@code ALLOW_GAME} is a raw packet-path
+ * listener (a throw disconnects), so the handler is wrapped and every quantifier reading chat is bounded.
  * <p>
- * <b>Writing.</b> Add/remove sends the real command via {@link ServerCommands#toServer} and schedules a
- * follow-up sync; the list itself only ever changes from a real {@code /fl} read.
+ * <b>Writing.</b> Add/remove sends the real command via {@link ServerCommands#toServer} and schedules a follow-up
+ * sync; the list only changes from a real {@code /fl} read.
  */
 public final class FriendsListSync {
 
@@ -73,8 +69,7 @@ public final class FriendsListSync {
     private static long awaitingSinceMs = 0L;
     /** Inside a block: the header has been seen and friend lines are being collected. */
     private static boolean reading = false;
-    /** When the open block last accepted a line (header or friend); a block that goes quiet this long without
-     *  its closing separator is given up on, so {@link #walking} cannot stay stuck true. */
+    /** When the open block last accepted a line; a block quiet this long without its closing separator is given up on. */
     private static long lastReadLineAtMs = 0L;
     /** The first offline friend of this walk has been read (everyone after it is offline too). */
     private static boolean offlineSeen = false;
@@ -124,8 +119,7 @@ public final class FriendsListSync {
     /** True while a multi-page sync is walking the pages. */
     public static boolean isSyncing() { return walking; }
 
-    /** The screen's progress line while a sync walks the pages: "Syncing... page 3/7" (killer560, 2026-10-08:
-     *  "make the 'already syncing' show how many pages it is through"), empty when not syncing. */
+    /** The screen's progress line while syncing ("Syncing... page 3/7"), empty otherwise. */
     public static String syncProgress() {
         if (!walking) return "";
         return totalPages > 0 ? "Syncing... page " + currentPage + "/" + totalPages : "Syncing... waiting for page 1";

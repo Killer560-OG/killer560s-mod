@@ -17,24 +17,17 @@ import java.util.List;
 import java.util.function.BiPredicate;
 
 /**
- * Song Tag, sending side (killer560, 2026-10-24). Sends the song you are playing on Spotify to the other mod users in your
- * relay room as one {@code data} packet, key {@link RemoteSongs#KEY}: {@code {"state":"play","artist":..,"title":..}}, or
- * {@code {"state":"off"}} once when it stops. Since 2026-11-01 Share What can add the lyric line you are on ({@code line},
- * {@code into}, and with Share Current Word {@code words}) or send it instead of the song (see {@link #payload}); a lyric
- * line changes every few seconds, still at most one packet a second.
+ * Song Tag, sending side. Sends the song you are playing to the other mod users in your relay room as one {@code data}
+ * packet, key {@link RemoteSongs#KEY}: {@code {"state":"play","artist":..,"title":..}}, or {@code {"state":"off"}} once
+ * when it stops. Share What can add the lyric line ({@code line}, {@code into}, and {@code words} with Share Current
+ * Word) or send it instead of the song (see {@link #payload}).
  * <p>
- * The relay room: {@code ModChatFeature} keeps the relay connected while Share My Song or Show Others' Songs is on, in the
- * LOBBY room unless Mod Chat picks one (2026-11-01; before that nothing connected for Song Tag, so with Mod Chat off and
- * no party every song went nowhere).
- * <p>
- * Nothing is sent unless ALL of these hold ({@link #blockReason}): Share My Song is on, Show Me As A Mod User is on (a
- * song tag on someone who hides that they use the mod would give it away), and you are in the supporter list. A paused
- * Spotify, an advert or nothing playing sends "off", and the tag disappears for everyone. A player who never shared
- * sends nothing at all, not even "off".
+ * Nothing is sent unless ALL of these hold ({@link #blockReason}): Share My Song is on, Show Me As A Mod User is on, and
+ * you are a supporter. A paused Spotify, an advert or nothing playing sends "off"; a player who never shared sends nothing.
  * <p>
  * Sent only when the payload changes, at most once per {@link #MIN_SEND_MS}, plus a resend every {@link #HEARTBEAT_MS}
- * while playing and soon after someone joins the room, because the relay does not replay {@code data} to late joiners.
- * That stays far under the relay's 4 messages per second, which chat and party data share.
+ * while playing and soon after someone joins (the relay does not replay {@code data} to late joiners); far under the
+ * relay's 4 messages per second.
  */
 public final class SongShare {
 
@@ -43,9 +36,9 @@ public final class SongShare {
     static final long HEARTBEAT_MS = 30_000;
     private static final int TICK_EVERY = 5;
 
-    /** Test hook: what Spotify is playing, instead of the real window (null = the real one). */
+    /** Test hook: what Spotify is playing, instead of the real window. */
     static volatile NowPlaying testNowPlaying;
-    /** Test hook: where a packet goes instead of the relay (null = the relay). Also counts as connected. */
+    /** Test hook: where a packet goes instead of the relay; counts as connected. */
     static volatile BiPredicate<String, JsonElement> testSender;
 
     private static volatile boolean resend;
@@ -58,7 +51,6 @@ public final class SongShare {
     private static int ticks;
     private static Component ownTag;
 
-    // Test hooks (read by the testkit).
     private static volatile String lastHanded = "";
     private static volatile long handedCount;
     private static volatile String lastBlock = "";
@@ -70,9 +62,7 @@ public final class SongShare {
         SongShareConfig.getInstance();
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("SongShare", client -> tick()));
         RelayClient.addListener(new RelayListener() {
-            // Songs are not cleared when the main socket changes room: those heard through the lobby link are still right,
-            // and their senders resend only every 30 s. A sender who left both rooms is forgotten by his leave; a stale one
-            // expires (RemoteSongs.EXPIRE_MS).
+            // Songs are not cleared when the main socket changes room: those heard through the lobby link are still right.
             @Override
             public void onConnected(String room, List<String> online) {
                 roomChanged = true;
@@ -101,7 +91,7 @@ public final class SongShare {
         if (++ticks % TICK_EVERY != 0) return;
         updateLocalTag();
         if (roomChanged) {
-            // A new room has heard nothing from us: start over, and send the current song if there is one.
+            // A new room has heard nothing from us: start over.
             roomChanged = false;
             lastSentJson = null;
             live = false;
@@ -115,14 +105,14 @@ public final class SongShare {
             return;
         }
         JsonObject payload = payload();
-        // What decides a resend: everything but "into", which moves every tick and is only a timing hint.
+        // What decides a resend: everything but "into", a timing hint that moves every tick.
         JsonObject content = payload.deepCopy();
         content.remove("into");
         String json = content.toString();
         boolean play = "play".equals(payload.get("state").getAsString());
         long now = System.currentTimeMillis();
         if (!play && !live) {
-            // Never shared in this room, so there is nothing to take back: send nothing.
+            // Never shared in this room: nothing to take back.
             lastSentJson = json;
             resend = false;
             return;
@@ -133,7 +123,7 @@ public final class SongShare {
         BiPredicate<String, JsonElement> sender = testSender;
         lastHanded = payload.toString();
         handedCount++;
-        // Into the main room and, while that is a party room, the lobby room too (RelayTap): anyone within 16 blocks.
+        // Main room and, while that is a party room, the lobby room too (RelayTap).
         boolean sent = sender != null ? sender.test(RemoteSongs.KEY, payload)
                 : RelayClient.sendData(RemoteSongs.KEY, payload) | RelayTap.sendData(RemoteSongs.KEY, payload);
         if (!sent) return;
@@ -146,10 +136,8 @@ public final class SongShare {
     }
 
     /**
-     * What would be sent right now: "play" with what Share What allows (the song, the lyric line, or both), or "off".
-     * The lyric line (2026-11-01) is the line being sung as its words joined by single spaces, "into" how far into it
-     * playback is (ms), and with Share Current Word each word's start from the line's start (ms), so a receiver lights
-     * the word being sung on its own clock between packets.
+     * What would be sent right now: "play" with what Share What allows, or "off". The lyric line is its words joined by
+     * single spaces, "into" is how far into it playback is (ms), and "words" each word's start from the line's start (ms).
      */
     static JsonObject payload() {
         JsonObject o = new JsonObject();
@@ -176,7 +164,7 @@ public final class SongShare {
             addLine(o, cfg.isShareWord());
         }
         if (!o.has("title") && !o.has("line")) {
-            // Lyrics only, and no line right now (none found yet, or before the first): nothing to show anyone.
+            // Lyrics only and no line right now: nothing to show.
             JsonObject off = new JsonObject();
             off.addProperty("state", "off");
             return off;
@@ -194,7 +182,7 @@ public final class SongShare {
         LyricsEngine.LyricLine line = snap.lines().get(idx);
         List<String> all = line.parsed().words();
         if (all.isEmpty()) {
-            o.addProperty("line", "");   // an instrumental gap: the receiver's line goes
+            o.addProperty("line", "");   // instrumental gap
             return;
         }
         // Whole words only, within the receiver's limits.
@@ -241,7 +229,7 @@ public final class SongShare {
         }
     }
 
-    /** Test hook: the lyric state to share instead of the engine's (null = the engine's). */
+    /** Test hook: the lyric state to share instead of the engine's. */
     static volatile LyricsEngine.Snapshot testSnapshot;
 
     private static LyricsEngine.Snapshot snapshot() {
@@ -265,11 +253,8 @@ public final class SongShare {
     }
 
     /**
-     * Your own song line for your own nametag in F5: while Share My Song is on and a song plays, whether or not it can
-     * be SENT. killer560 (2026-10-26): "I turned it on but don't see it in f5" - it was only shown once the relay had
-     * taken it, so with Show Me As A Mod User off (its default, and his), out of a relay room, or not in the supporter
-     * list, the switch showed nothing anywhere and said nothing. Your own copy is local, so none of those gates apply
-     * to it; the tab's Share My Song row says why it is not reaching anyone else ({@link #notSentReason}).
+     * Your own song line for your nametag in F5 while Share My Song is on and a song plays, whether or not it can be
+     * SENT (the copy is local); the tab says why it is not reaching others ({@link #notSentReason}).
      */
     public static Component ownTag() { return localTag; }
 
@@ -278,9 +263,7 @@ public final class SongShare {
     private static String localKey = "";
 
     private static void updateLocalTag() {
-        // Supporters only (killer560, 2026-10-26: "for sharing spotify that should be supporter only ... just sharing the
-        // hud thing above their head, not lyrics"): a non-supporter's own copy is not shown either, even with an old
-        // config file that has Share My Song on. My Lyrics In F5 is not gated.
+        // Supporters only, even with an old config that has Share My Song on. My Lyrics In F5 is not gated.
         NowPlaying np = SongShareConfig.getInstance().isShareSong() && selfIsSupporter() ? nowPlaying() : null;
         String title = np == null ? "" : RemoteSongs.clean(np.title(), RemoteSongs.TITLE_MAX);
         if (np == null || np.kind() != NowPlaying.Kind.TRACK || title.isEmpty()) {
@@ -302,7 +285,6 @@ public final class SongShare {
         return mc != null && mc.player != null && SupportersFeature.isSupporter(mc.player.getUUID());
     }
 
-    /** A new listener in a room (the lobby link's join or welcome): send the current song again. */
     public static void resendSoon() { resend = true; }
 
     /** Whose songs can reach you right now, from the relay rooms you are in (the Show Others' Songs hover). */

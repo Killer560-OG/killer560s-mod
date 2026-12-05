@@ -19,26 +19,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * "Terminal Timers" - killer560's own request (2026-09-14): "a setting called terminal timers that after each
- * completed terminal sends a client side message about how fast it was and it should include devices. Bundle
- * the simon says one into this as well... messages like [Killer560 completed a device! (0/7)] should have times
- * next to them, reference another mod." Ported from the {@code TerminalTimes.kt} (reference clone under the
- * odin-ref scratchpad), both halves:
+ * "Terminal Timers": client-side times for terminals and devices.
  * <ul>
- * <li><b>Solve times</b> (the reference "Terminal Times"): "§a&lt;Terminal&gt; §7solved in §6X.XXs§7!" for each terminal YOU
- * complete. The duration is {@code TerminalSolverFeature}'s GUI open-to-close measurement; it's only posted once
- * your own "completed a terminal!" line confirms the terminal was actually solved (not just closed), in
- * whichever order the close and the chat line arrive.</li>
- * <li><b>Splits</b> (the reference "Terminal Splits"): every "&lt;name&gt; activated/completed a terminal/device/lever!
- * (n/m)" line is rewritten to the exact format with "§8(§7&lt;section&gt;s §8| §7&lt;phase&gt;s§8)" appended -
- * section time since the current P3 section started, phase time since Goldor's "Who dares trespass" line - and
- * "Times: a | b | c | d, Total: X" is posted when the core opens. Section bookkeeping (gate blown, n/m wrap) is
- * The, line for line. Real time default "Use Real Time".</li>
+ * <li><b>Solve times</b>: "§a&lt;Terminal&gt; §7solved in §6X.XXs§7!" for each terminal YOU complete. The duration
+ * is {@code TerminalSolverFeature}'s GUI open-to-close measurement; it is only posted once your own "completed a
+ * terminal!" line confirms the terminal was solved (not just closed), in whichever order the two arrive.</li>
+ * <li><b>Splits</b>: every "&lt;name&gt; activated/completed a terminal/device/lever! (n/m)" line is rewritten with
+ * "§8(§7&lt;section&gt;s §8| §7&lt;phase&gt;s§8)" appended - section time since the current P3 section started, phase
+ * time since Goldor's "Who dares trespass" line - and "Times: a | b | c | d, Total: X" is posted when the core
+ * opens. Real time by default ("Use Real Time").</li>
  * <li><b>Simon Says time</b>: gates {@code SimonSaysFeature}'s own "Whole device solved" message.</li>
  * </ul>
- * Replaces this mod's older, differently-worded "Device/Lever Times" suffix (deleted 2026-09-29, with the
- * P3 progress diagnostics that were all it had left) and the Terminal Solver's own "Announce Completion
- * Time" toggle.
  */
 public final class TerminalTimersFeature {
 
@@ -109,7 +100,7 @@ public final class TerminalTimersFeature {
         Matcher m = COMPLETE_REGEX.matcher(plain);
         if (!m.find()) return message;
         long now = System.currentTimeMillis();
-        // The same real line can be offered twice (e.g. a mod re-adding its own copy) - only time it once.
+        // The same real line can be offered twice (e.g. a mod re-adding its copy): time it once.
         if (plain.equals(lastRewrittenPlain) && now - lastRewrittenAtMs < 250L) return message;
         lastRewrittenPlain = plain;
         lastRewrittenAtMs = now;
@@ -119,16 +110,13 @@ public final class TerminalTimersFeature {
         int current = Integer.parseInt(m.group(4));
         int total = Integer.parseInt(m.group(5));
         if (phaseTimerMs == 0L) {
-            // No Goldor line seen (joined mid-phase, or p3sim skipped it) - start both timers here rather than
-            // printing time since the epoch.
+            // No Goldor line seen (joined mid-phase): start both timers here, not at the epoch.
             resetSection(true);
         }
         float section = seconds(sectionTimerMs);
         float phase = seconds(phaseTimerMs);
-        // Orange-themed (2026-09-14): our parts - the player name, the (n/m) count and the appended times - use
-        // the mod's orange palette; the "activated/completed a X!" verb stays green (it means "done"). Same
-        // plain text as before, so every regex on the stripped line still matches. Any click/hover event the
-        // original line carried (e.g. Click Translate / Copy Chat's wrap) is carried over.
+        // Our parts (name, (n/m) count, appended times) use the mod's palette; the verb stays green. The plain text is
+        // unchanged so every regex on the stripped line still matches; the original click/hover events carry over.
         MutableComponent rewritten = Component.empty()
                 .append(ModChat.colored(name, ThemeAccent.onDark(ThemeAccent.accent(ModChat.ORANGE))))
                 .append(ModChat.good(" " + verb + " a " + type + "! "))
@@ -148,7 +136,6 @@ public final class TerminalTimersFeature {
         if (originalStyle.getHoverEvent() != null) {
             rewritten.withStyle(style -> style.withHoverEvent(originalStyle.getHoverEvent()));
         }
-        // The section bookkeeping, verbatim.
         if ((current == total && gateBlown) || current < completedCurrent) {
             resetSection(false);
         } else {

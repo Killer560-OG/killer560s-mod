@@ -8,11 +8,9 @@ import com.killer560.hub.util.ModChat;
 import java.util.Locale;
 
 /**
- * Watcher Helper: how fast the Watcher speaks and what the blood room cost. The clock starts on the blood door's
- * greeting and stops the Watcher speaking at "Let's see how you can handle this." (the speak time, graded by a title:
- * Vroom under 14.5 s, Watcher under 15.5, Yawn under 16.5, Zzz after; quartiles of 188 real Watchers, 11-22 s, watcherspeed-1118); "You have proven yourself" ends it and one chat line splits
- * the room into speak, move (the Watcher's first step, {@link WatcherMoveTracker}), kill and total. It reads the same
- * three lines as Split Timers ({@link SplitTimersFeature}) with its own subscription, so it works with the splits off.
+ * Watcher Helper: grades the Watcher's speak time (blood door greeting to "Let's see how you can handle this.") with a
+ * title and splits the room into speak, move ({@link WatcherMoveTracker}), kill and total in one chat line.
+ * Reads the same lines as Split Timers with its own subscription, so it works with the splits off.
  */
 public final class WatcherHelper {
 

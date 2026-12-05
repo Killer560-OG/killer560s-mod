@@ -10,16 +10,13 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Every per-player RECORD the mod keeps (profit, run history, stats), as opposed to a setting (shared-stats-1101). Records
- * live in the shared store, so every instance on the PC adds to the same ones; settings stay per instance and in profiles.
+ * Every per-player RECORD the mod keeps (profit, run history, stats), as opposed to a setting. Records live in the
+ * shared store; settings stay per instance and in profiles.
  *
- * <p>GLOBAL records carry their account inside each entry (the profit trackers' ProfitScope key) or are game facts (RNG
- * Meter item scores), so all accounts share one file and the screens filter by account as before. ACCOUNT records are
- * one player's own and live in {@code accounts/<uuid>/}.
+ * <p>GLOBAL records carry their account inside each entry or are game facts, so all accounts share one file. ACCOUNT
+ * records are one player's own and live in {@code accounts/<uuid>/}.
  *
- * <p>Left out on purpose: the Party Finder stats cache, auction price history and other downloads (caches, not his
- * records), the sim's map history (sim tooling), and the shelved mining profit file (mining is not compiled until
- * after 2.0; the 2026-11-01 backup keeps it).
+ * <p>Not here: downloaded caches (Party Finder stats, auction history), the sim's map history, the shelved mining profit file.
  */
 public final class RecordCatalog {
 
@@ -49,8 +46,7 @@ public final class RecordCatalog {
 
         @Override
         public void finish(JsonObject merged) {
-            // Claims from several instances interleave: keep them in time order and number them again ("run" is a
-            // claim's place in the log, shown for big drops).
+            // Claims from several instances interleave: time order, renumbered ("run" is a claim's place in the log).
             JsonArray entries = sortBy(merged, "entries", "timestamp", false);
             if (entries != null) {
                 for (int i = 0; i < entries.size(); i++) {
@@ -107,8 +103,7 @@ public final class RecordCatalog {
         public void finish(JsonObject merged) { sortBy(merged, "cycles", "atMs", false); }
     });
 
-    /** Today's NPC sales for the daily cap: one account's one day. Same day: both instances' sales count; else the
-     *  later day wins. */
+    /** Today's NPC sales for the daily cap: same day adds both instances' sales, else the later day wins. */
     public static final Kind NPC_SOLD = new Kind("killer560smod-bazaarflip-npcsold.json", null, "bazaarflip-npcsold.json",
             Scope.ACCOUNT, new JsonMerge.Policy() {
         @Override
@@ -116,7 +111,7 @@ public final class RecordCatalog {
             if (mine == null) return null;
             String day = str(mine, "day") + "|" + str(mine, "account");
             if (disk == null || !day.equals(str(disk, "day") + "|" + str(disk, "account"))) {
-                // Another day or account on disk: the later day wins whole (a new UTC day starts at 0 anyway).
+                // Another day or account on disk: the later day wins whole.
                 return disk != null && str(disk, "day").compareTo(str(mine, "day")) > 0 ? disk.deepCopy() : mine.deepCopy();
             }
             double sold = num(disk, "soldCoins") + num(mine, "soldCoins");
@@ -189,9 +184,8 @@ public final class RecordCatalog {
         public void finish(JsonObject merged) { sortBy(merged, "hunts", "startedMs", false); }
     });
 
-    /** How Lucky Are You (doc-rng-1101): per Skyblock profile, attempts per activity, expected drops (at the odds and
-     *  Magic Find of each attempt) and drops got, all counters; plus a log of the drops themselves. Dungeon chests are
-     *  not here: they are read from {@link #CROESUS_LOG}. The legacy name never existed (a new record). */
+    /** How Lucky Are You: per Skyblock profile, attempts, expected drops and drops got (counters), plus a log of the
+     *  drops. Dungeon chests are read from {@link #CROESUS_LOG}. */
     public static final Kind LUCK = new Kind("killer560smod-luck-records.json", null, "luck.json",
             Scope.ACCOUNT, new JsonMerge.Policy() {
         @Override
@@ -211,7 +205,7 @@ public final class RecordCatalog {
         @Override
         public void finish(JsonObject merged) {
             JsonArray log = sortBy(merged, "log", "atMs", false);
-            // The log is for the screen's "recent drops" list; the counters hold the totals. Keep the newest 500.
+            // The counters hold the totals; keep the newest 500 log entries.
             if (log != null && log.size() > 500) {
                 JsonArray kept = new JsonArray();
                 for (int i = log.size() - 500; i < log.size(); i++) {
@@ -222,8 +216,7 @@ public final class RecordCatalog {
         }
     });
 
-    /** Carry Tracker (featG-1109): runs per carried player (counters, by lower-case name) and a log of the runs themselves.
-     *  The legacy name never existed (a new record). */
+    /** Carry Tracker: runs per carried player (counters, by lower-case name) and a log of the runs. */
     public static final Kind CARRY = new Kind("killer560smod-carry-records", "records.json", "carry-tracker.json",
             Scope.ACCOUNT, new JsonMerge.Policy() {
         @Override
@@ -249,9 +242,7 @@ public final class RecordCatalog {
         }
     });
 
-    /** Starred mob looks (simblood-1110): what each starred mob on a Blood Rush spawn spot looked like on Hypixel (type, name,
-     *  equipment, skin), one entry per room and room-relative block, for the Dungeon Sim's Real Mob Looks
-     *  ({@code roomsim.SimMobLooks}). Shared by every account and instance. The legacy name never existed (a new record). */
+    /** Starred mob looks (type, name, equipment, skin) per room and room-relative block, for {@code roomsim.SimMobLooks}. */
     public static final Kind SIM_MOB_LOOKS = new Kind("killer560smod-sim-mob-looks.json", null, "sim-mob-looks.json",
             Scope.GLOBAL, new JsonMerge.Policy() {
         @Override
@@ -265,8 +256,7 @@ public final class RecordCatalog {
         }
     });
 
-    /** Carnival Tracker (carnival-1110): games played and tokens earned are counters, best scores the larger of two, the
-     *  goals and the tickets day the last one written. The legacy file only existed on the unshipped staging branch. */
+    /** Carnival Tracker: games played and tokens earned are counters, best scores the larger of two, goals and tickets day the last written. */
     public static final Kind CARNIVAL = new Kind("killer560smod-carnival-history.json", null, "carnival-history.json",
             Scope.ACCOUNT, new JsonMerge.Policy() {
         @Override
@@ -277,8 +267,7 @@ public final class RecordCatalog {
         }
     });
 
-    /** Swap Accounts (acctswap-1117): per account (keyed by undashed UUID), playtime in ms while it was in a world
-     *  (counter, so two instances add up) and the last time it was in use (the later one). */
+    /** Swap Accounts: per account (undashed UUID), playtime in ms (counter) and the last time in use (the later one). */
     public static final Kind ACCOUNT_ACTIVITY = new Kind("killer560smod-account-activity.json", null,
             "account-activity.json", Scope.GLOBAL, new JsonMerge.Policy() {
         @Override
@@ -288,8 +277,7 @@ public final class RecordCatalog {
         }
     });
 
-    /** Dungeon Sim device practice (simdevpractice-1118): per device ("ss", "i4") the best time in ms (smaller wins) and the
-     *  attempts (counter). The legacy name never existed (a new record). */
+    /** Dungeon Sim device practice: per device ("ss", "i4") the best time in ms (smaller wins) and the attempts (counter). */
     public static final Kind SIM_DEVICE_PRACTICE = new Kind("killer560smod-sim-device-practice.json", null,
             "sim-device-practice.json", Scope.GLOBAL, new JsonMerge.Policy() {
         @Override
@@ -299,7 +287,7 @@ public final class RecordCatalog {
         }
     });
 
-    /** Your guild's members (guildtag-1118), per account: "members" = [{name (lower case), rank}]. */
+    /** Your guild's members, per account: "members" = [{name (lower case), rank}]. */
     public static final Kind GUILD_LIST = new Kind("killer560smod-guild-list.json", null, "guild-list.json",
             Scope.ACCOUNT, new JsonMerge.Policy() {
         @Override
@@ -308,8 +296,7 @@ public final class RecordCatalog {
         }
     });
 
-    /** The player's best uploaded time for each of the website's five boards: {@code {"f7": {"ms": N, "at": N}, ...}}. The faster one
-     *  always wins, so two instances never undo each other (modlb5-1120). */
+    /** The player's best uploaded time per website board: {@code {"f7": {"ms": N, "at": N}, ...}}; the faster always wins. */
     public static final Kind BOARD_BESTS = new Kind("killer560smod-board-bests.json", null, "board-bests.json",
             Scope.ACCOUNT, new JsonMerge.Policy() {
         @Override
@@ -325,8 +312,7 @@ public final class RecordCatalog {
         }
     });
 
-    /** Dungeon Sim Weak-Room Drills (idea-roomdrills-1124): per room name (under "rooms") the best clear time in ms (smaller
-     *  wins), the last, the summed time and the clears (counters, so two instances add up). A new record. */
+    /** Dungeon Sim Weak-Room Drills: per room (under "rooms") the best clear time in ms (smaller wins), the last, the summed time and the clears (counters). */
     public static final Kind SIM_ROOM_DRILLS = new Kind("killer560smod-sim-room-drills.json", null,
             "sim-room-drills.json", Scope.GLOBAL, new JsonMerge.Policy() {
         @Override
@@ -337,7 +323,7 @@ public final class RecordCatalog {
         }
     });
 
-    /** Learned Room Costs (idea-roomcosts-1124): per room name {"s": the last clear times in seconds, "n": clears counted}. */
+    /** Learned Room Costs: per room name {"s": the last clear times in seconds, "n": clears counted}. */
     public static final Kind ROOM_COSTS = new Kind("killer560smod-room-costs.json", null, "room-costs.json",
             Scope.GLOBAL, new JsonMerge.Policy() {
         @Override
@@ -346,18 +332,16 @@ public final class RecordCatalog {
         }
     });
 
-    /** Dungeons Autopilot estimate corrections (ac-estimate-1129): per "KIND:room" {"s": the last real / estimated work
-     *  ratios, "n": actions counted}. */
+    /** Dungeons Autopilot estimate corrections: per "KIND:room" {"s": the last real / estimated work ratios, "n": actions counted}. */
     public static final Kind AUTOPILOT_COSTS = new Kind("killer560smod-autopilot-costs.json", null, "autopilot-costs.json",
             Scope.GLOBAL, ROOM_COSTS.policy());
 
-    /** Auto Routes node costs (ap-adaptive-estimates-1129): per node kind ("PATH_SRC+await") {"s": the last run ticks
-     *  nodes of that kind took, "n": nodes counted}. */
+    /** Auto Routes node costs: per node kind ("PATH_SRC+await") {"s": the last run ticks nodes of that kind took, "n": nodes counted}. */
     public static final Kind ROUTE_TIMES = new Kind("killer560smod-route-times.json", null, "route-times.json",
             Scope.GLOBAL, ROOM_COSTS.policy());
 
-    /** Death Patterns (deathpatterns-1124): the player's own dungeon runs ({@code runs}: startedAtMs, floor) and deaths
-     *  ({@code deaths}: at, run, floor, where, cause, cls, sec), newest first and bounded. */
+    /** Death Patterns: the player's dungeon runs ({@code runs}: startedAtMs, floor) and deaths ({@code deaths}: at, run,
+     *  floor, where, cause, cls, sec), newest first, bounded. */
     public static final Kind DEATH_PATTERNS = new Kind("killer560smod-death-patterns.json", null, "death-patterns.json",
             Scope.ACCOUNT, new JsonMerge.Policy() {
         @Override
@@ -374,8 +358,7 @@ public final class RecordCatalog {
         }
     });
 
-    /** Invisibug Highlight's learned Galatea spots (invisibug-finder-1124): "spots" = [{k ("x,y,z" to 0.1), x, y, z}], one
-     *  per spot a bug was confirmed at, for every instance; the mod keeps at most 64. */
+    /** Invisibug Highlight's learned Galatea spots: "spots" = [{k ("x,y,z" to 0.1), x, y, z}]; the mod keeps at most 64. */
     public static final Kind INVISIBUG_SPOTS = new Kind("killer560smod-invisibug-spots.json", null, "invisibug-spots.json",
             Scope.GLOBAL, new JsonMerge.Policy() {
         @Override

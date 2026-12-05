@@ -11,14 +11,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Persisted Slot Binds settings - see {@link SlotBindsFeature}'s class doc for the real
- *  swap mechanic this is built on. Ships disabled by default, same as every other new feature in this
- *  mod. */
+/** Persisted Slot Binds settings; default off. See {@link SlotBindsFeature}. */
 public final class SlotBindsConfig {
 
-    /** How bound-slot borders/link lines are drawn in the real inventory screen (killer560, 2026-09-21:
-     *  "do not have the hud popup, instead show a border around each spot and a line for where it goes.
-     *  Make a toggle to only show this on hover or always."). */
+    /** How bound-slot borders and link lines are drawn in the inventory screen. */
     public enum OverlayMode {
         ALWAYS("Always"),
         ON_HOVER("On Hover");
@@ -42,15 +38,13 @@ public final class SlotBindsConfig {
     private boolean enabled = false;
     private int bindKey = -1;
     /** Every bind as {slotA, slotB} (container slots 5-44, one end in the hotbar 36-44), in the order made. A slot
-     *  may be in several binds (slotbinds-multi-1128, killer560 2026-11-28: "slot binds should allow me to set
-     *  multiple slots to one slot"), a pair of slots in only one. */
+     *  may be in several binds, a pair of slots in only one. */
     private final List<int[]> pairs = new ArrayList<>();
     private final List<int[]> pairsView = Collections.unmodifiableList(pairs);
     /** Container slot -&gt; the slot it last swapped with through a bind (0 = none yet). Not saved. */
     private final int[] lastPartner = new int[45];
     private OverlayMode overlayMode = OverlayMode.ALWAYS;
-    // Amber, matching this mod's own GUI theme color (SectionHeaders.LEGIT_COLOR) rather than inventing
-    // a new default palette for a marker most people will never need to change.
+    // Amber, SectionHeaders.LEGIT_COLOR.
     private int overlayColor = 0xFFFFAA00;
 
     private SlotBindsConfig() {
@@ -82,7 +76,7 @@ public final class SlotBindsConfig {
                     }
                 }
             } else if (old != null) {
-                // Before slotbinds-multi-1128: "binds" held both directions of every pair (a: b and b: a).
+                // Old format: "binds" held both directions of every pair.
                 for (String key : old.keySet()) {
                     try {
                         cfg.addBind(Integer.parseInt(key.trim()), old.get(key).getAsInt());

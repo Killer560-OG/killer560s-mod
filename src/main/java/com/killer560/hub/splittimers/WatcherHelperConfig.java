@@ -8,7 +8,7 @@ import com.killer560.hub.util.SkyblockGate;
 
 import java.nio.file.Path;
 
-/** Watcher Helper settings, {@code killer560smod-watcherhelper.json}. The switch ships OFF; saved on every GUI change, reloaded by ProfileManager. */
+/** Watcher Helper settings, {@code killer560smod-watcherhelper.json}. */
 public final class WatcherHelperConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-watcherhelper.json");

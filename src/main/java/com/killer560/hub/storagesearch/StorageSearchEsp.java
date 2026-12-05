@@ -15,14 +15,8 @@ import java.util.List;
 import com.killer560.hub.compat.McRender;
 
 /**
- * World box around the chest a search result lives in - killer560 (2026-09-21): "if the item is in a chest it will
- * esp the chest and highlight the item inside of it". The highlight-inside half is the slot outline
- * {@link StorageSearchFeature} arms; this is the "which chest, over there" half.
- * <p>
- * Through-walls pipelines are built exactly the way {@code secretwaypoints/SecretWaypointsRenderer} builds its own
- * (vanilla's LINES / DEBUG_FILLED snippets with the depth state dropped), with storagesearch-specific pipeline ids
- * so they cannot collide with that feature's or Dungeon Mob Highlight's registrations. The whole thing early-returns on an
- * empty target list, so with nothing marked it costs one field read per frame.
+ * World box around the chest a search result lives in; the slot outline inside is armed by {@link StorageSearchFeature}.
+ * Early-returns on an empty target list, so nothing marked costs one field read per frame.
  */
 public final class StorageSearchEsp {
 
@@ -56,7 +50,6 @@ public final class StorageSearchEsp {
     public static void clear() { TARGETS.clear(); }
 
     private static void onWorldRender(LevelRenderContext context) {
-        // Nothing marked is the normal case - this must cost effectively nothing then.
         if (TARGETS.isEmpty()) return;
         long now = System.currentTimeMillis();
         TARGETS.removeIf(t -> t.expiresAt() <= now);
@@ -72,11 +65,8 @@ public final class StorageSearchEsp {
         float g = ((rgb >> 8) & 0xFF) / 255f;
         float b = (rgb & 0xFF) / 255f;
 
-        // One full pass PER RENDER TYPE, never interleaved per box - see the "Not building!" crash note in
-        // SecretWaypointsRenderer for why alternating types inside the loop is not safe here. Two separate
-        // inCameraSpace calls keep that property: each one is a single type and a single pass.
-        // Boxes built now, from a snapshot: on 26.2 the callbacks run later in the frame, after a click may have
-        // called mark()/clear() on TARGETS (ConcurrentModificationException while iterating it).
+        // One pass per render type, never interleaved per box ("Not building!" crash, see SecretWaypointsRenderer).
+        // Boxes are snapshotted now: on 26.2 the callbacks run later, after a click may have changed TARGETS.
         final AABB[] snap = new AABB[TARGETS.size()];
         for (int i = 0; i < snap.length; i++) {
             snap[i] = boxFor(TARGETS.get(i).pos());
@@ -95,7 +85,7 @@ public final class StorageSearchEsp {
                 });
     }
 
-    /** The box color: the one picked, else the menu theme's accent (the old orange on Amber). */
+    /** The box color: the one picked, else the menu theme's accent. */
     static int espRgb(StorageSearchConfig cfg) {
         return cfg.getChestEspColor() != 0 ? cfg.getChestEspColor()
                 : com.killer560.hub.gui.ThemeAccent.accent(StorageSearchConfig.DEFAULT_ESP_ARGB);

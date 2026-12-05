@@ -16,30 +16,15 @@ import java.util.Locale;
 /**
  * Spotify's real playback position, length, play/pause state and cover, read from Windows' media controls.
  *
- * <h2>Why</h2>
+ * <p>The window title {@link SpotifyDesktopSource} reads has no clock, so the position comes from Windows' System Media
+ * Transport Controls. That API is WinRT, so one hidden {@code powershell.exe} reads it and prints a tab-separated line
+ * every {@value #LOOP_MS} ms to a daemon thread here; it runs only while something needs it, exits when the game's
+ * process is gone or its pipes close, and its input carries the controls ({@link #send}). The cover is a 64x64 PNG the
+ * script writes to the temp folder on a track change (again 2.5 s later, as Spotify sets the picture after the title).
+ * Nothing touches the network.
  *
- * <p>killer560 (2026-10-20): "make sure it realizes if I go back in time or something from spotify", and the HUD
- * showing 3:59 for a song Spotify called 4:06. The window title {@link SpotifyDesktopSource} reads has no clock, so the
- * lyric timer was a stopwatch from the track change: wrong after any scrub, and wrong when the game started mid-song.
- * Spotify's desktop app publishes its session to Windows' System Media Transport Controls (the media flyout by the volume
- * keys) with the position, the time that position was taken, the track's length, playing or paused, and a thumbnail.
- *
- * <h2>How, and what it costs</h2>
- *
- * <p>That API is WinRT, which JNA cannot call without hand-written COM vtables, so a small PowerShell script (Windows
- * PowerShell 5.1 ships with every Windows 10 and 11, no new dependency) reads it and prints one tab-separated line every
- * {@value #LOOP_MS} ms, which a daemon thread here reads. One {@code powershell.exe} for the session, started only while
- * the Spotify HUD, Send Lyrics To Chat or My Lyrics In F5 is on, or while Spotify Controls need it (a control key bound,
- * or a control or the tab used in the last two minutes), stopped otherwise and when the game closes; measured 2026-10-20
- * on killer560's PC at about 0.5 s of CPU for its start-up plus eight readings. It exits on its own when the game's
- * process is gone (checked every five seconds), when its input pipe closes, or when its output pipe breaks, so it cannot
- * outlive the game. Since 2026-10-26 its input carries the controls ({@link #send}). The cover is
- * written by the script as a 64x64 PNG to the temp folder when the track changes (and once more 2.5 s later, since
- * Spotify sets the picture after the title), and only its bytes are handed over here. Nothing touches the network.
- *
- * <p>Everything here is off the render thread: the HUD reads {@link #cover()} bytes, never the file or the process.
- * Any failure (not Windows, no PowerShell, an old Windows without the API) leaves {@link #latest} null, and the lyric
- * clock falls back to the stopwatch exactly as before.
+ * <p>Everything here is off the render thread. Any failure leaves {@link #latest} null and the lyric clock falls back to
+ * a stopwatch.
  */
 public final class SpotifyMediaSession {
 
@@ -218,14 +203,10 @@ public final class SpotifyMediaSession {
 
     static boolean isWindows() { return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win"); }
 
-    // ---- controls (2026-10-26, killer560: "make the spotify menu have a pause button and a skip button and rewind and
-    // stuff ... also have a volume slider") ---------------------------------------------------------------------------
-
     /** Spotify's volume in the Windows mixer, 0-100; -1 when Spotify has no audio session; -2 when not asked yet. */
     private volatile int volume = -2;
     /** Which controls Spotify allows right now: play/pause, next, previous, seek. Null until a reading had them. */
     private volatile boolean[] allowed;
-    // Test hooks (read by the testkit): the last command result line ("toggle True") and how many there were.
     private volatile String lastResult = "";
     private volatile long results;
 
@@ -282,7 +263,6 @@ public final class SpotifyMediaSession {
 
     /** How the volume was last read or set: "app" (Spotify's own slider), "mixer" (Windows' mixer) or "". */
     private volatile String volumeHow = "";
-    // Test hook: volume commands the helper skipped because a later one was already waiting.
     private volatile long volumesSkipped;
 
     public String volumeHow() { return volumeHow; }
@@ -672,13 +652,7 @@ public final class SpotifyMediaSession {
             }
             """;
 
-    /**
-     * Spotify's own volume in the Windows mixer, through Core Audio (ISimpleAudioVolume on every audio session of a
-     * {@code Spotify} process on the default output device). Compiled by the script's {@code Add-Type} only the first
-     * time the game asks about the volume, so a player who never touches it never pays for the compile. Needs no Spotify
-     * login and no Premium: it is the same slider as Windows' volume mixer. -1 when Spotify has no audio session yet
-     * (it opens one the first time it plays sound).
-     */
+    /** Core Audio and UI Automation volume access, compiled by the script's {@code Add-Type} only when the volume is first asked. */
     static final String AUDIO_SOURCE = """
             using System;
             using System.Collections.Generic;

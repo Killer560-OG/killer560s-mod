@@ -17,21 +17,13 @@ import java.util.Locale;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * "Scan All" - killer560 (2026-09-21): "a button titled scan all that will go through and open all of my storage
- * pages, my wardrobe pages, pet pages, everything but island chests. Those just need to always be remembered."
+ * "Scan All": a queue of visits, one at a time: every Ender Chest page and backpack, then the wardrobe and pets menus
+ * page by page. Each visit opens the menu, waits for its contents, and closes it; the existing captures record it as if
+ * opened by hand. A later wardrobe or pets page is reached by clicking "Next Page" that many times. Opening any other
+ * screen, or closing a menu yourself, ends it.
  * <p>
- * A queue of visits, one at a time: every Ender Chest page ({@code /enderchest n}) and backpack ({@code /backpack n}),
- * then the wardrobe and pets menus page by page. Each visit opens the menu, waits for its contents to arrive, and
- * closes it - the existing captures (Storage Overlay's page cache, this feature's wardrobe/pets capture on close)
- * record it exactly as if you had opened it yourself. A wardrobe / pets page after the first is reached by reopening
- * the menu and clicking its "Next Page" arrow that many times. Opening any other screen, or closing one of its
- * menus yourself, ends it.
- * <p>
- * Which pages: killer560 (2026-10-07), "if I don't have a backpack in a spot or have an ender chest page unlocked it
- * shouldn't click there." It used to try all 9 Ender Chest pages and all 18 backpacks blind. It now opens Hypixel's
- * {@code /storage} menu first and reads its icons ({@link StoragePageSlots}): a "Locked Page" or an "Empty Backpack Slot
- * N" is never visited, only real pages are. If the Storage menu cannot be read, it falls back to the pages the Storage
- * Overlay already knows exist (from an earlier look at that menu or from opening them), and to none if it knows of none.
+ * Which pages: it opens {@code /storage} first and reads its icons ({@link StoragePageSlots}), so locked pages and empty
+ * backpack slots are never visited. If that menu cannot be read it falls back to the pages Storage Overlay knows exist.
  */
 public final class StorageScanAll {
 
@@ -39,8 +31,7 @@ public final class StorageScanAll {
     }
 
     private static final int OPEN_TIMEOUT_TICKS = 30;
-    /** Base waits; every wait actually taken is {@link #vary}'d: 20-30% slower than these on average and never the
-     *  same rhythm twice (killer560, 2026-10-13: "20-30% slower between actions, with a little randomisation"). */
+    /** Base waits; every wait taken is {@link #vary}'d so the rhythm is never the same twice. */
     private static final int SETTLE_TICKS = 12;
     private static final int CLICK_GAP_TICKS = 8;
     /** This wait's length: a whole number of ticks drawn evenly from base x 1.1 to base x 1.4 (mean x 1.25). */
@@ -75,8 +66,7 @@ public final class StorageScanAll {
     private static int visited;
     private static boolean registered;
 
-    /** What the last run decided, for the testkit and the chat summary: the page commands it queued, and how many
-     *  locked pages / empty backpack slots it left alone. */
+    /** What the last run decided: the page commands it queued and how many locked pages / empty backpack slots it skipped. */
     private static final List<String> plannedPages = new ArrayList<>();
     private static int skippedLocked;
     private static int skippedEmpty;
@@ -101,7 +91,7 @@ public final class StorageScanAll {
     }
 
     static {
-        // Escape already stopped it (it closes the menu); the Emergency Cancel Key does too since 2026-11-01.
+        // Escape already stops it (it closes the menu); this adds the Emergency Cancel Key.
         com.killer560.hub.macrostop.MacroStop.register("Storage Scan All", com.killer560.hub.macrostop.MacroStop.Kind.CLICK, StorageScanAll::isRunning,
                 why -> stop("you pressed " + why));
     }
@@ -120,17 +110,13 @@ public final class StorageScanAll {
     /** Storage Search's Scan All: every storage page, then the wardrobe and pets pages. */
     public static void start() { start(false); }
 
-    /**
-     * Starts a scan. {@code storageOnlyScan} is the Storage Overlay's "Scan All" button (killer560, 2026-10-07: "For
-     * storage add a Scan All button somewhere that clicks in all the chests"): only the Ender Chest pages and backpacks
-     * the Storage menu shows as real, no wardrobe or pets.
-     */
+    /** Starts a scan; {@code storageOnlyScan} (the Storage Overlay's button) visits only real Ender Chest pages and backpacks. */
     public static void start(boolean storageOnlyScan) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
         if (!registered) {
             registered = true;
-            // START: it opens and clicks through storage pages. See ActionGate's class doc.
+            // START: it opens and clicks through storage pages (ActionGate).
             ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("StorageScanAll.tick", StorageScanAll::tick));
         }
         queue.clear();
@@ -143,12 +129,12 @@ public final class StorageScanAll {
         planned = false;
         pagesDone = 0;
         storageOnly = storageOnlyScan;
-        // The Storage menu first: its icons say which pages exist (see planPages), and only those are queued.
+        // The Storage menu first: its icons say which pages exist (planPages).
         queue.add(new Visit(STORAGE_COMMAND, 0, "Storage menu"));
         if (!storageOnlyScan) {
-            // Wardrobe / pets: the extra pages only get queued once page 1 shows a Next Page arrow (see finishVisit()).
+            // Extra wardrobe / pets pages are queued once page 1 shows a Next Page arrow (finishVisit).
             queue.add(new Visit("wardrobe", 0, "Wardrobe page 1"));
-            queue.add(new Visit("equipment", 0, "Equipment Wardrobe page 1")); // killer560, 2026-10-11
+            queue.add(new Visit("equipment", 0, "Equipment Wardrobe page 1"));
             queue.add(new Visit("pets", 0, "Pets page 1"));
         }
         current = null;
@@ -183,8 +169,7 @@ public final class StorageScanAll {
                 return;
             }
             if (McCompat.screen(client) != null) {
-                // Between two visits nothing of ours is open (finishVisit closes the menu at once), so this is a screen
-                // he opened - Escape's pause menu, chat, his inventory. It used to wait here until he closed it again.
+                // Between visits nothing of ours is open (finishVisit closes the menu), so this is the player's own screen.
                 stop("another screen opened");
                 return;
             }
@@ -252,7 +237,7 @@ public final class StorageScanAll {
         }
         boolean hasNext = captured && findNextPage(client) != null;
         client.player.closeContainer(); // the close is what records wardrobe / pets pages
-        // the next page is asked for on the next tick (as before) or the one after, at random
+        // the next page is asked for on the next tick or the one after, at random
         interVisitWait = java.util.concurrent.ThreadLocalRandom.current().nextInt(2);
         noteAction("close " + done.command() + " wait=" + interVisitWait);
         if (captured) {
@@ -281,11 +266,8 @@ public final class StorageScanAll {
         return screen.getMenu().slots;
     }
 
-    /**
-     * Queues the Ender Chest pages and backpacks to visit, ahead of the wardrobe and pets. From the Storage menu's own
-     * icons when {@code slots} is that menu (and its icons have arrived): a real page is queued, a locked page or an
-     * empty backpack slot is counted and skipped. Otherwise from the Storage Overlay's list of pages known to exist.
-     */
+    /** Queues the Ender Chest pages and backpacks ahead of the wardrobe and pets: from the Storage menu's icons when
+     *  {@code slots} is that menu, locked and empty ones counted and skipped, else from the overlay's known pages. */
     private static void planPages(List<Slot> slots) {
         List<Visit> pages = new ArrayList<>();
         boolean fromMenu = false;

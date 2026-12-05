@@ -16,9 +16,8 @@ import java.util.Set;
 import java.util.function.Function;
 
 /**
- * Three-way merge of one shared record file (shared-stats-1101). Two game instances can hold the same file open: each
- * keeps the JSON it last read or wrote ({@code base}), changes its own copy ({@code mine}), and on save merges onto
- * whatever is on disk now ({@code disk}, which another instance may have written since). The rules:
+ * Three-way merge of one shared record file: each instance keeps the JSON it last read or wrote ({@code base}),
+ * changes its copy ({@code mine}), and on save merges onto what is on disk now ({@code disk}). The rules:
  *
  * <ul>
  * <li>An object key or a keyed array element that is in {@code base} but not in {@code mine} was removed here (a reset,
@@ -30,9 +29,8 @@ import java.util.function.Function;
  * <li>MAX and MIN take the larger or smaller of disk and mine (first/last-seen times).</li>
  * </ul>
  *
- * <p>Arrays are atomic values unless the policy names a key for their elements; then they merge like objects keyed by
- * that key, so the same record written by two instances (or imported from two copies of one old file) is kept once.
- * This class depends on Gson only, so the standalone test in {@code tools/shared-records/} runs it without Minecraft.
+ * <p>Arrays are atomic unless the policy names a key for their elements; then they merge like objects keyed by it.
+ * Gson only, so {@code tools/shared-records/} tests it without Minecraft.
  */
 public final class JsonMerge {
 
@@ -90,7 +88,6 @@ public final class JsonMerge {
         if (m == null && b == null) {
             return d == null ? null : d.deepCopy(); // added elsewhere, or never here
         }
-        // m != null from here on.
         if (m.isJsonObject() && (d == null || d.isJsonObject()) && (b == null || b.isJsonObject())) {
             return mergeObjects(path, obj(d), obj(b), m.getAsJsonObject(), p);
         }

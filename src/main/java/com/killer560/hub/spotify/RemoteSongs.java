@@ -17,34 +17,25 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
- * Song Tag, receiving side (killer560, 2026-10-24): the song another mod user plays on Spotify, drawn as its own line
- * above their name. It arrives only as a relay {@code data} packet with key {@link #KEY} (never from chat), and the
- * packet's {@code from}/{@code uuid}, stamped by the relay from the sender's verified token, are the only thing trusted
- * about who sent it; the payload carries no name at all.
+ * Song Tag, receiving side: the song another mod user plays, drawn as its own line above their name. It arrives only
+ * as a relay {@code data} packet with key {@link #KEY}; the relay-stamped {@code from}/{@code uuid} are the only trusted
+ * sender info.
  * <p>
- * A packet is kept only when its sender is in the supporter list ({@link SupportersFeature#isSupporter}), checked again
- * every time the tag is looked up, so a sender who leaves the list loses the tag at once. It is NOT also asked to show as
- * a mod user ({@code ModUsers}, spotreal-1106): a song packet comes only from the mod (the relay stamps who sent it), so
- * it is its own proof, and that bookkeeping lost the sender whenever his hello missed a room ("not a mod user"; the song
- * then showed only after a reconnect, minutes later). The sender still sends nothing unless he shows as a mod user. Everything in it is hostile: the value is capped at
- * {@link #MAX_VALUE_CHARS} before it is read, every string is cleaned ({@link #clean}: no section signs, control,
- * format, bidi or invisible characters, whitespace collapsed, length capped), a slur in the artist or title hides the
- * tag (a slur in a shared lyric line drops the line), and other swear words are starred at YOUR Display Censor level
- * (2026-11-01; it was always the strict level before). Each sender may update at most once per {@link #MIN_INTERVAL_MS};
- * at most {@link #MAX_SENDERS} are kept; an entry is dropped {@link #EXPIRE_MS} after its last packet (the sender resends
- * every 30 s while playing). The drawn lines are built on the render thread when the look changes, so the per-frame
- * lookups ({@link #tagFor}, {@link #lyricFor}) normally allocate nothing.
+ * A packet is kept only when its sender is a supporter ({@link SupportersFeature#isSupporter}), rechecked on every
+ * lookup. Everything in it is hostile: the value is capped at {@link #MAX_VALUE_CHARS}, every string is cleaned
+ * ({@link #clean}), a slur in the artist or title hides the tag (in a lyric line it drops the line), and other swear
+ * words are starred at YOUR Display Censor level. Each sender may update at most once per {@link #MIN_INTERVAL_MS}; at
+ * most {@link #MAX_SENDERS} are kept; an entry expires {@link #EXPIRE_MS} after its last packet. Lines are built on the
+ * render thread when the look changes, so the per-frame lookups ({@link #tagFor}, {@link #lyricFor}) normally allocate nothing.
  * <p>
- * Since 2026-11-01 a sender may also share the lyric line it is on ({@code line}), how far into it it was when sent
- * ({@code into}, ms) and each word's start in it ({@code words}, ms from the line's start), per its Share What and Share
- * Current Word settings. An older client reads only {@code artist}/{@code title} and ignores the rest.
+ * A sender may also share its lyric line ({@code line}), how far into it ({@code into}, ms) and each word's start
+ * ({@code words}, ms from the line's start).
  */
 public final class RemoteSongs {
 
-    /** The relay {@code data} key. Versioned like PartyData's {@code dg.v1.*}. */
     public static final String KEY = "np.v1";
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-spotify");
-    /** Raised from 512 for the shared lyric line (2026-11-01); the relay's own limit is 4 KB a message. */
+    /** The relay's own limit is 4 KB a message. */
     static final int MAX_VALUE_CHARS = 1024;
     /** A shared lyric line: at most this many characters and words, "into" and word offsets at most a minute. */
     static final int LINE_MAX = 120;
@@ -62,17 +53,12 @@ public final class RemoteSongs {
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
     private static final Pattern UUID_DASHLESS = Pattern.compile("[0-9a-fA-F]{32}");
 
-    /**
-     * One sender's state. The song line and the lyric line are built lazily on the render thread and kept until the
-     * viewer's look changes (theme, F5 colors, censor level) or, for the lyric, the lit word moves, so a frame normally
-     * allocates nothing.
-     */
+    /** One sender's state; the built lines are cached until the viewer's look changes or the lit word moves. */
     static final class Entry {
         final UUID uuid;
         final String artist;
         final String title;
-        /** The shared lyric line's words (empty when none), how far into the line it was when sent, each word's offset
-         *  from the line's start in ms (null: no word is lit), and when it arrived. */
+        /** The shared lyric line's words, how far into it when sent, each word's offset in ms (null: none lit), arrival time. */
         final List<String> words;
         final long intoMs;
         final int[] wordMs;
@@ -96,10 +82,10 @@ public final class RemoteSongs {
     }
 
     private static final Map<String, Entry> SONGS = new ConcurrentHashMap<>();
-    /** When each sender's last packet was accepted, for the rate limit (kept after an "off" so off/on spam is limited too). */
+    /** When each sender's last packet was accepted, for the rate limit (kept after an "off"). */
     private static final Map<String, Long> LAST_ACCEPT = new ConcurrentHashMap<>();
 
-    // Test hooks (read by the testkit). testConnected stands in for a live relay socket, which an offline client lacks.
+    // testConnected stands in for a live relay socket.
     static volatile boolean testConnected;
     private static volatile long accepted;
     private static volatile long rejected;
@@ -108,7 +94,7 @@ public final class RemoteSongs {
     private RemoteSongs() {
     }
 
-    /** Relay worker thread. Never throws: a bad packet is counted and dropped. */
+    /** Relay worker thread. Never throws. */
     public static void onRelayData(String from, String uuid, JsonElement value) {
         String why;
         try {
@@ -153,7 +139,6 @@ public final class RemoteSongs {
         LAST_ACCEPT.put(from, now);
         String artist = clean(string(obj, "artist"), ARTIST_MAX);
         String title = clean(string(obj, "title"), TITLE_MAX);
-        // The lyric line a sender shares (2026-11-01): plain text, its words split the way the sender split them.
         String line = clean(string(obj, "line"), LINE_MAX);
         if (SlurFilter.isBlocked(title) || SlurFilter.isBlocked(artist)) {
             SONGS.remove(from);
@@ -217,11 +202,7 @@ public final class RemoteSongs {
         return e;
     }
 
-    /**
-     * The tag to draw above {@code name}'s nametag, or null. Called per player per frame: a map lookup and a few field
-     * reads, no allocation unless the look changed. {@code entityId} must be the uuid the relay stamped, so a packet for
-     * one account never paints another entity that happens to carry the same name.
-     */
+    /** The tag to draw above {@code name}'s nametag, or null. {@code entityId} must match the relay-stamped uuid. */
     public static Component tagFor(String name, UUID entityId) {
         Entry e = live(name, entityId);
         if (e == null || e.title.isEmpty()) return null;
@@ -234,10 +215,8 @@ public final class RemoteSongs {
     }
 
     /**
-     * The lyric line another player shares, drawn over their head like your own My Lyrics In F5 line, in YOUR F5 colors
-     * and censor level, with the word being sung lit when they share it: the word whose offset has passed at the line's
-     * position, which is the "into" they sent plus the time since it arrived. Gone {@link #LINE_LINGER_MS} after the
-     * last word (a sender that stops sending leaves no stale line).
+     * The lyric line another player shares, in YOUR F5 colors and censor level, with the sung word lit when shared
+     * (their "into" plus the time since arrival). Gone {@link #LINE_LINGER_MS} after the last word.
      */
     public static Component lyricFor(String name, UUID entityId) {
         Entry e = live(name, entityId);
@@ -263,11 +242,9 @@ public final class RemoteSongs {
         return e.lyric;
     }
 
-    // Test hooks: the last remote lyric line built and the word it lit.
     private static volatile String lastRemoteLyric = "";
     private static volatile int lastRemoteLit = -1;
 
-    /** A player left the room. */
     public static void forget(String name) {
         if (name != null) {
             SONGS.remove(name);
@@ -286,7 +263,7 @@ public final class RemoteSongs {
     /** "♪ Title - Artist" in gray italic, plain literal text, never a sender-chosen style or event. */
     static Component buildTag(String artist, String title) { return buildTag(artist, title, -1); }
 
-    /** The same line in {@code argb} instead of gray ({@code -1}: gray), still italic: Song In F5's custom text color. */
+    /** The same line in {@code argb} instead of gray ({@code -1}: gray), still italic. */
     static Component buildTag(String artist, String title, int argb) {
         String line = artist.isEmpty() ? title : title + " - " + artist;
         if (line.codePointCount(0, line.length()) > DRAWN_MAX) {
@@ -298,10 +275,9 @@ public final class RemoteSongs {
     }
 
     /**
-     * Another player's text made safe to draw: section-sign codes removed with the character after them; control,
-     * format (zero-width, bidi overrides and isolates), private-use, unassigned and lone surrogate characters dropped;
-     * enclosing marks dropped and combining marks limited to two in a row (no towers of accents); the invisible fillers
-     * Hangul and Braille offer dropped; any run of whitespace becomes one space; at most {@code max} code points.
+     * Another player's text made safe to draw: section-sign codes, control, format, private-use, unassigned, surrogate and
+     * enclosing characters and invisible fillers dropped, combining marks limited to two in a row, whitespace collapsed,
+     * at most {@code max} code points.
      */
     static String clean(String s, int max) {
         if (s == null || s.isEmpty()) return "";

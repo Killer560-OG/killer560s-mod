@@ -23,20 +23,10 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 /**
- * The Session Recorder (killer560, 2026-10-19): while it is switched on, the lines the dungeon features already log
- * (Auto Routes, Auto Puzzles, Breaker and Breaker Aura, the auras and Arrow Align, Blood Camp, the map, see
- * {@link SessionRecorderSink#SOURCES}) are written to one file per session,
- * {@code config/killer560/diagnostics/killer560smod-sessionlog-<date>_<time>.log}, so he can send it back for
- * analysis. It is a recorder only: it never plays, clicks, moves or logs in anything, and adds no game hook of its
- * own beyond a client tick counter and the "Recording" HUD tag.
- *
- * <p>A session starts when the switch goes on (or the game starts with it on), and ends when it goes off or the game
- * closes. A file stops growing at 20 MB, with one last line saying it was cut.
- *
- * <p>It never runs in his dungeon instance: "It should only be on my instance. Do not put it in my dungeon instance.
- * The rest can have it." deploy-to-instances.py writes {@link #DISABLED_MARKER} into that instance's
- * {@code config/killer560/} on every deploy, and the recorder refuses to start wherever that marker exists, whatever
- * the setting (or an applied profile) says.
+ * While switched on, writes the lines the dungeon features already log ({@link SessionRecorderSink#SOURCES}) to one
+ * {@code config/killer560/diagnostics/killer560smod-sessionlog-<date>_<time>.log} per session (cut at 20 MB).
+ * Recorder only: no play, clicks or movement. Refuses to start wherever {@link #DISABLED_MARKER} exists,
+ * whatever the setting or profile says.
  */
 public final class SessionRecorder {
 
@@ -70,7 +60,7 @@ public final class SessionRecorder {
                 (graphics, deltaTracker) -> drawStatus(graphics));
     }
 
-    /** True when this instance carries {@link #DISABLED_MARKER} - the recorder will not start here. */
+    /** True when this instance carries {@link #DISABLED_MARKER}. */
     public static boolean blockedHere() {
         try {
             Path root = ModPaths.root();
@@ -81,15 +71,12 @@ public final class SessionRecorder {
             Path configDir = root.getParent();
             return configDir != null && Files.exists(configDir.resolve(DISABLED_MARKER));
         } catch (Exception e) {
-            // Cannot tell: treat as blocked, the safe side of his rule.
+            // Cannot tell: treat as blocked.
             return true;
         }
     }
 
-    /**
-     * True when the switch is on, the instance allows it, and yet no session is open and none was cut at 20 MB: the file
-     * could not be opened, or a write failed and closed it. Lets the tab say so instead of "Starting on the next tick".
-     */
+    /** True when the switch is on and allowed, yet no session is open and none was cut at 20 MB (open or write failed). */
     public static boolean failed() {
         return lastWanted && !SessionRecorderSink.active() && !SessionRecorderSink.wasCut() && !blockedHere();
     }

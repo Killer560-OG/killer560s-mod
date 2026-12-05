@@ -17,17 +17,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Contents of every island chest killer560 has actually opened - killer560 (2026-09-21): "add in island chests to
- * it. Make it so if the item is in a chest it will esp the chest and highlight the item inside of it."
+ * Contents of every island chest the player has opened. The server sends contents only while the screen is open, so a
+ * chest block entity client-side is empty; {@link IslandChestScanner} knows where chests are, this knows what is in them.
  * <p>
- * Why opening is required: the server only ever sends a container's contents while its screen is open, so a chest
- * block entity sitting in a loaded (or chunk-cached) chunk carries an EMPTY inventory client-side. The chunk cache
- * is what lets this feature still know a chest is THERE once you have walked away (see
- * {@link IslandChestScanner}); this cache is what lets it know what is IN it. A chest you have never opened is
- * reported as "never opened" rather than silently missing from the results.
- * <p>
- * Keys embed the account+profile prefix and the world, exactly like {@code StorageOverlayCache}'s do, so one
- * account/profile/island can never show another one's chests.
+ * Keys embed the account+profile prefix and the world, so one account, profile or island never shows another's chests.
  */
 public final class IslandChestCache {
 
@@ -103,9 +96,7 @@ public final class IslandChestCache {
         return accountProfilePrefix + "|" + world + "|" + pos.getX() + "," + pos.getY() + "," + pos.getZ();
     }
 
-    /** Stores this chest's contents, but only when they actually differ from what is already remembered (the
-     *  capture re-runs every tick while the chest screen is open, so it self-heals a too-early scan the same way
-     *  Storage Overlay's own capture does - without rewriting the file every tick once it has settled). */
+    /** Stores the contents only when they differ; the capture re-runs every tick while the screen is open. */
     public void put(String key, String world, BlockPos pos, String label, List<ItemStack> contents) {
         ChestEntry existing = chests.get(key);
         if (existing != null && StorageSearchNbtCodec.sameContents(StorageSearchNbtCodec.decode(existing.blob()), contents)) {

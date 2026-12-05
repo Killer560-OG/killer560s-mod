@@ -15,20 +15,15 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Expands a button's interaction hitbox - killer560's explicit request for a Flat/Full Box choice
- *  (2026-09-09), matching another mod's own real "Expanded" vs "FullBlock" {@code ButtonHitbox} selector
- *  (decompiled via CFR) - "Flat" here is another mod's "Expanded": a face-aware shape that covers the button's
- *  whole attached face but stays thin, rather than a full cube. No collision-shape preservation needed
- *  (see {@link LeverBlockMixin}'s own doc) - a button's real vanilla collision is hardcoded empty
- *  regardless of outline shape. */
+/** Expands a button's interaction hitbox: Flat (face-aware, thin), Full or Custom. No collision preservation
+ *  needed, a button's vanilla collision is empty regardless of outline. */
 @Mixin(ButtonBlock.class)
 public abstract class ButtonBlockMixin {
 
     @Inject(method = "getShape", at = @At("HEAD"), cancellable = true)
     private void killer560smod$expandShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context, CallbackInfoReturnable<VoxelShape> cir) {
         if (!SecretsFeature.shouldExpandButtons()) return;
-        // F7/M7 boss: only the Simon Says device's buttons are enlarged; every other button keeps its vanilla
-        // shape (killer560, 2026-11-03).
+        // In the boss phase only the Simon Says device's buttons are enlarged.
         if (com.killer560.hub.secrets.DungeonState.isBossPhaseActive()
                 && !com.killer560.hub.simonsays.SimonSaysFeature.isDeviceButton(pos)) {
             return;

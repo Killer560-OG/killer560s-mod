@@ -7,16 +7,14 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * What one icon of Hypixel's "Storage" menu stands for: a real Ender Chest page or backpack, or one of the two kinds of
- * nothing (killer560's screenshots, 2026-10-07):
+ * What one icon of Hypixel's "Storage" menu stands for: a real Ender Chest page or backpack, or one of two kinds of nothing:
  * <ul>
  *   <li>a locked Ender Chest page: <b>Locked Page</b>, lore "Unlock more Ender Chest pages in the community shop!";</li>
  *   <li>an unlocked backpack slot with no backpack in it: <b>Empty Backpack Slot 16</b>, lore "Left-click a backpack item
  *       on this slot to place it!" - clicking that while holding a backpack PLACES it.</li>
  * </ul>
- * Read by the Storage Overlay's overview scan (what gets a "Click to load" panel) and by Storage Search's Scan All (which
- * pages it visits), so the two cannot disagree. Every pattern is anchored and bounded, the text is capped before it is
- * matched, and {@link #classify} never throws: it runs on the render path.
+ * Shared by the overlay's overview scan and Storage Search's Scan All so the two cannot disagree. Patterns are anchored
+ * and the text is capped; {@link #classify} never throws (render path).
  */
 public final class StoragePageSlots {
 

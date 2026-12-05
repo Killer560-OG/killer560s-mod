@@ -12,11 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Spotify HUD settings ({@link SpotifyHud}). Its own {@code killer560smod-} file, so unlike the Spotify Lyrics file it
- * rides in profiles; the HUD's position and scale live in {@code HudConfig} like every other element's.
- *
- * <p>Off by default, like Spotify Lyrics itself (killer560 asked for that one off, 2026-09-30): it only has anything
- * to show with the Spotify desktop app open, and it would otherwise appear for every friend who runs the mod.
+ * Spotify HUD settings ({@link SpotifyHud}); the HUD's position and scale live in {@code HudConfig}. Off by default.
  */
 public final class SpotifyHudConfig {
 
@@ -30,41 +26,22 @@ public final class SpotifyHudConfig {
     private boolean showLyrics = false;
     private boolean wordHighlight = true;
     private boolean hideWhenPaused = false;
-    /** Smooth Lyric Scroll (2026-10-26): the lyric rows slide up when a line ends instead of jumping. */
+    /** Smooth Lyric Scroll: the lyric rows slide up when a line ends instead of jumping. */
     private boolean smoothScroll = true;
-    /**
-     * Word-Timed Lyrics (2026-10-27): ask Kugou's public lyrics service for lyrics with a time per word (the artist, title
-     * and length only, as lrclib gets). On by default: it is what makes the lit word exact. Volatile: the lyrics thread
-     * reads it.
-     */
+    /** Word-Timed Lyrics: ask Kugou for a time per word. Volatile: the lyrics thread reads it. */
     private volatile boolean wordTimedLyrics = true;
-    /**
-     * Always Show Controls (killer560, 2026-11-01: "add an option on the hud to always see the skip buttons and such"):
-     * the control row under the HUD is drawn all the time, not only with chat open and the mouse over it. Clicks still
-     * need chat open, where the mouse is free.
-     */
+    /** Always Show Controls: the control row is drawn all the time, not only with chat open and the mouse over it. */
     private boolean alwaysShowControls = false;
-    /**
-     * Display Censor (killer560, 2026-11-01: "all is all minimal is only racial slur level of stuff and none is none of
-     * it"): what the HUD, the F5 lines and other players' shared lines star out. Chat lyrics keep their own Profanity
-     * Filter. Volatile: the relay thread reads it.
-     */
+    /** Display Censor: what the HUD, the F5 lines and shared lines star out (chat lyrics keep their own filter). Volatile: the relay thread reads it. */
     private volatile ProfanityLevel displayCensor = ProfanityLevel.MINIMAL;
-    /**
-     * Music Source (killer560, 2026-11-01: "make it work for web browser spotify as well ... other music apps like apple
-     * music"). Volatile: the poll thread reads it.
-     */
+    /** Volatile: the poll thread reads it. */
     private volatile MusicSource musicSource = MusicSource.MUSIC_PLAYERS;
 
     /** Which player the feature follows, through Windows' media controls. Spotify's desktop app always comes first. */
     public enum MusicSource {
-        /** The Spotify desktop app only. No longer offered (killer560, 2026-11-02); a saved value loads as MUSIC_PLAYERS. */
+        /** Not offered any more; a saved value loads as MUSIC_PLAYERS. */
         SPOTIFY("Spotify App Only"),
-        /**
-         * Also any other player that tells Windows what it plays (Apple Music, iTunes, Tidal, Deezer...), and a browser
-         * tab that names an album, which a music site does (Spotify's web player, YouTube Music, Apple Music on the web)
-         * and a plain video does not.
-         */
+        /** Also any other player that tells Windows what it plays, and a browser tab that names an album. */
         MUSIC_PLAYERS("Music Players"),
         /** Anything playing that tells Windows about it, plain browser videos included. */
         ANYTHING("Anything Playing");

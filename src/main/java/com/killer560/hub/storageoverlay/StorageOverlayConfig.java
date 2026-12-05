@@ -12,9 +12,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Persisted Storage Overlay settings - the main on/off toggle, the Amber/Dark/Light theme, scale, and
- *  column count. Screen POSITION (not scale any more) is still handled by the shared
- *  {@link com.killer560.hub.hud.HudConfig}/HUD editor like every other HUD element. */
+/** Persisted Storage Overlay settings; screen position is in the shared {@link com.killer560.hub.hud.HudConfig}. */
 public final class StorageOverlayConfig {
 
     private static final Path CONFIG_PATH =
@@ -23,24 +21,17 @@ public final class StorageOverlayConfig {
     private static StorageOverlayConfig instance;
 
     private boolean enabled = false;
-    /** killer560 (2026-10-07): Amber, Dark or Light. Replaces the old {@code darkMode} boolean: a saved
-     *  {@code darkMode: true} (the only dark look there was) loads as {@link PanelTheme#AMBER} and {@code false} as
-     *  {@link PanelTheme#LIGHT}, so nobody's overlay changes on update - see {@link #load()}. */
+    /** Amber, Dark or Light; an old {@code darkMode} boolean loads as AMBER (true) or LIGHT (false), see {@link #load()}. */
     private PanelTheme theme = PanelTheme.AMBER;
     /** True (the default for a new file) = draw in the active menu theme; false = the Amber / Dark / Light above. */
     private boolean followMenu = true;
-    /** Storage key (see {@link StorageOverlayFeature#storageKey}) -> killer560's custom display name. */
+    /** Storage key (see {@link StorageOverlayFeature#storageKey}) -> the player's custom display name. */
     private final Map<String, String> customNames = new HashMap<>();
-    /** Uniform scale for the WHOLE feature - both the grid and the relocated Inventory panel - per
-     *  killer560's "add a scale bar... this should rescale everything while still keeping my inventory
-     *  at the bottom and it centered at the top" request (2026-09-08): a single explicit control in the
-     *  settings tab, rather than the grid's own separate (and apparently not discovered/used) HUD-editor
-     *  scroll-to-resize. Scaling never moves either panel's own anchor point - only their size. */
+    /** Uniform scale for the grid and the relocated Inventory panel; it never moves either panel's anchor. */
     public static final float MIN_SCALE = 0.5f;
     public static final float MAX_SCALE = 2.0f;
     private float scale = 1.0f;
-    /** Grid column count - per killer560's "add a new slider to dictate the amount of columns shown
-     *  from 1-5... always use the centermost point as the middle" request (2026-09-08). */
+    /** Grid column count range. */
     public static final int MIN_COLUMNS = 1;
     public static final int MAX_COLUMNS = 5;
     private int columns = 3;
@@ -121,8 +112,7 @@ public final class StorageOverlayConfig {
 
     public void setFollowMenu(boolean value) { followMenu = value; }
 
-    /** What the overlay draws in: the menu theme picked under Menu Theme (killer560, 2026-10-15), or - on Default - the
-     *  Overlay Theme's Amber / Dark / Light exactly as before. */
+    /** What the overlay draws in: the menu theme, or on Default the Overlay Theme's Amber / Dark / Light. */
     public com.killer560.hub.gui.PanelColours colours() {
         com.killer560.hub.gui.OverlayPalette menu = com.killer560.hub.gui.OverlayThemes.of(com.killer560.hub.gui.OverlayThemes.STORAGE_OVERLAY);
         if (menu == null && followMenu) {

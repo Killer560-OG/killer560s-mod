@@ -24,16 +24,13 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Community secret routes: premade per-room routes read at runtime, never shipped in the jar. The source is the
- * player's own route folder when one exists (a matching install's {@code routes} folder under the game's config folder, read in place),
- * else the public file downloaded through {@link ModNet} service {@code community-routes} into a per-instance cache
- * ({@code killer560smod-communityroutes.json}, kept out of profiles), refreshed at most once a day. Loading runs on
- * one background thread; the tick only asks {@link #forRoom}.
+ * Community secret routes, read at runtime and never shipped in the jar: the player's own route folder when one
+ * exists, else the public file downloaded through {@link ModNet} service {@code community-routes} into a
+ * per-instance cache (out of profiles), refreshed at most daily. Loading runs on one background thread.
  *
- * <p>The file maps "Room-Name-N" (N is the room's secret count) to an ordered list of steps, one per secret, each
- * with {@code locations} (the walked path), {@code etherwarps}, {@code mines}, {@code interacts} and a
- * {@code secret}; every coordinate is in the room's own frame (x/z from the room corner at rotation 0, y absolute),
- * the same frame as the room database, so {@link com.killer560.hub.roomdatabase.RoomDatabase#toRealCoord} places it.
+ * <p>The file maps "Room-Name-N" (N = secret count) to ordered steps, one per secret ({@code locations},
+ * {@code etherwarps}, {@code mines}, {@code interacts}, {@code secret}); coordinates are in the room's own frame
+ * (x/z from the corner at rotation 0, y absolute), placed by {@link com.killer560.hub.roomdatabase.RoomDatabase#toRealCoord}.
  */
 public final class CommunityRoutes {
 

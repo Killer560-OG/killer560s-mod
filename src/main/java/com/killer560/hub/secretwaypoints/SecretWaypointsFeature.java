@@ -19,35 +19,20 @@ import java.util.List;
 import com.killer560.hub.compat.McRender;
 
 /**
- * Real, preloaded per-room secret waypoints - killer560's "preloaded waypoints for each room" request.
- * Every position rendered here comes from the real room database (see {@link com.killer560.hub.roomdatabase})
- * once a room is identified AND its real rotation/corner is found, transformed with the exact same
- * rotate+translate math the {@code ScanUtils.getRealCoord} uses - not a guess, and not
- * hand-placed.
+ * Preloaded per-room secret waypoints. Every position comes from the room database
+ * ({@link com.killer560.hub.roomdatabase}) once a room is identified and its rotation/corner found, transformed
+ * with the same rotate+translate math as {@code ScanUtils.getRealCoord}.
  *
- * <h2>Cost (2026-09-20 FPS pass)</h2>
- * This used to rebuild and draw <em>every secret of every identified room in the dungeon</em> on every
- * single frame: {@code identifiedRoomsWithRotation()} (a fresh {@code ArrayList} plus one {@code int[4]}
- * per room), then per secret a {@code RoomDatabase.toRealCoord}, a {@code new AABB} and two
- * {@code pushPose}/{@code popPose} + camera lookups - roughly 150 boxes in an F7, most of them on the far
- * side of the map. Now the transformed boxes are built at most once per second (or once per 8 blocks of
- * movement) on the client tick, only for rooms within the configured render distance, and the per-frame
- * path is a plain indexed walk of that snapshot with a squared-distance test and one matrix push for the
- * whole batch.
+ * <p>Cost: the transformed boxes are built on the client tick at most once per second (or per 8 blocks of
+ * movement), only for rooms within render distance; the per-frame path walks that snapshot with a squared-distance
+ * test and one matrix push for the batch.
  *
- * <h2>Mimic detection</h2>
- * The ROOM-WIDE trapped-chest count this heading used to describe was removed 2026-09-20 at killer560's
- * request (change 62) - it walked a whole room's 33x33x41 block volume (~45k {@code getBlockState} calls)
- * once a second for every identified room within 48 blocks just to produce a number nothing consumed. What
- * replaced it 2026-09-27 is much narrower and cheap by comparison: "if a chest is ever a mimic then it
- * should be red on the cheat version. You can tell because it will be a trapped chest." That only ever
- * checks the world block at a secret CHEST's own already-known position (see {@link #addGroup}'s
- * {@code isMimic} call) - one lookup per chest secret in the current room, not a volume scan - and only on
- * the cheat build ({@code BuildVariant.CHEAT_FEATURES_ENABLED}).
+ * <p>Mimics (cheat build only): a secret chest whose world block is a trapped chest is drawn red, one lookup per
+ * chest secret in the current room (see {@link #addGroup}).
  */
 public final class SecretWaypointsFeature {
 
-    /** What a waypoint actually marks - only used to pick the HITBOX-mode box shape. */
+    /** What a waypoint marks; only used to pick the HITBOX-mode box shape. */
     enum Kind {
         /** Vanilla chest block shape: 14/16 wide and deep, 14/16 tall, inset 1/16. */
         CHEST,
@@ -55,16 +40,11 @@ public final class SecretWaypointsFeature {
         ITEM,
         /** A secret bat: 0.5 wide and deep, 0.9 tall. */
         BAT,
-        /** killer560, 2026-09-27: "the wither essence one is too small and should be the size of a Minecraft
-         *  skull" - a floor {@code SkullBlock}'s real shape ({@code Block.box(4,0,4,12,8,12)}), not the small
-         *  dropped-item cube every other ITEM secret uses. */
+        /** A floor {@code SkullBlock}'s real shape ({@code Block.box(4,0,4,12,8,12)}). */
         WITHER,
-        /** killer560, 2026-09-27: "it also needs to highlight levers just like it does secrets but only during
-         *  clear" - see the lever scan in {@link #rebuild}. Not part of the room database (the reference has no
-         *  lever secret coords), so these are found live rather than preloaded from a room's known positions. */
+        /** Found live by the lever scan in {@link #rebuild}, not preloaded from the room database. */
         LEVER,
-        /** killer560, 2026-10-05: crypt and prince waypoints, each behind its own toggle. Found from the room's
-         *  blocks by {@link CryptScanner}; the box is the tomb itself. */
+        /** Found from the room's blocks by {@link CryptScanner}; the box is the tomb itself. */
         CRYPT,
         PRINCE,
         /** A step of a community route: an etherwarp, a block to mine or a thing to click. */
@@ -94,9 +74,7 @@ public final class SecretWaypointsFeature {
                            float r, float g, float b, float a, BlockPos pos, Kind kind, String label) {
     }
 
-    /** Secrets already taken in this run (block positions from the room database) - their waypoints are gone
-     *  (killer560, 2026-09-21: "if I click/get a secret then that waypoint should disappear"). Cleared on leaving
-     *  the dungeon. */
+    /** Secrets already taken in this run (room database positions); their waypoints are gone. Cleared on leaving the dungeon. */
     private static final java.util.Set<BlockPos> COLLECTED = new java.util.HashSet<>();
     /** Item entities lying at an ITEM waypoint, by entity id, to notice one being picked up (see {@link #watchPickups}). */
     private static final java.util.Map<Integer, WatchedItem> WATCHED_ITEMS = new java.util.HashMap<>();
@@ -124,15 +102,7 @@ public final class SecretWaypointsFeature {
     private SecretWaypointsFeature() {
     }
 
-    /**
-     * Whether this room's waypoints render - now simply whether the feature is on.
-     * <p>
-     * There used to be a per-room override here, flipped by right-clicking a room on the Interactive Map, which
-     * could even draw a room's waypoints while the feature itself was off. killer560 removed that control
-     * (2026-09-27: "The toggle waypoint shouldn't exist", and "Do not have the map show the waypoints loaded or
-     * anything"), so the override had no way left to be set and the two sets behind it could only ever be empty -
-     * dead state that still had to be reasoned about at every call. Gone with it.
-     */
+    /** Whether this room's waypoints render: whether the feature is on. */
     public static boolean isRoomShown(String roomName) {
         return roomName != null && SecretWaypointsConfig.getInstance().isEnabled();
     }
@@ -144,20 +114,9 @@ public final class SecretWaypointsFeature {
         SecretWaypointsRenderer.init();
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("SecretWaypointsFeature", client -> tick()));
         com.killer560.hub.util.ChatObserver.subscribe(SecretWaypointsFeature::onChat);
-        // AFTER_TRANSLUCENT_FEATURES, not AFTER_TRANSLUCENT_TERRAIN.
-        //
-        // killer560 (2026-09-30): "the waypoints are not showing through blocks in esp mode like they always
-        // should for secret waypoints." His config has throughWalls on and the render type does disable depth
-        // testing, so the boxes were being drawn correctly - just too EARLY in the frame. Anything the game
-        // draws after this pass covers them again, and depth being off does not help against geometry that
-        // comes later.
-        //
-        // Mob ESP, the Mage beam and Breaker Aura all show through walls and all register on
-        // AFTER_TRANSLUCENT_FEATURES, which is the later of the two; this was one of the handful still on the
-        // earlier one. The puzzle solvers are on it too and may well have the same symptom - not changed here
-        // because he has not reported it and their highlights are meant to be seen in the room you are in.
+        // Must run late in the frame: anything drawn after this pass covers through-walls boxes again.
         LevelRenderEvents.COLLECT_SUBMITS.register(SecretWaypointsFeature::onWorldRender);
-        // A chest, wither essence or redstone key is taken by right-clicking its block - exactly its waypoint's block.
+        // A chest, wither essence or redstone key is taken by right-clicking its waypoint's block.
         net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             if (level.isClientSide() && hit != null) {
                 markCollected(hit.getBlockPos(), null, 0);
@@ -168,15 +127,15 @@ public final class SecretWaypointsFeature {
 
     /**
      * Marks a secret taken. {@code kind == null}: the exact block (a click). ITEM / BAT: the nearest waypoint of
-     * that kind within {@code maxDist} blocks of where it happened - the radii (items 5, bats 12),
-     * since an item can be kicked around and a bat flies before it dies.
+     * that kind within {@code maxDist} blocks of where it happened (an item can be kicked around, a bat flies
+     * before it dies).
      */
     private static void markCollected(BlockPos pos, Kind kind, double maxDist) {
         Waypoint best = null;
         double bestSq = maxDist * maxDist;
         for (Waypoint w : CACHED) {
             if (w.kind() == Kind.CRYPT || w.kind() == Kind.PRINCE) {
-                continue; // opened by a Superboom, not taken by a click - see addCrypts
+                continue; // opened by a Superboom, not a click
             }
             if (kind == null) {
                 if (w.pos().equals(pos)) {
@@ -200,8 +159,7 @@ public final class SecretWaypointsFeature {
         }
     }
 
-    /** Last value logged per key (logging only): rebuilds run once a second, so a decision logs only when it changes.
-     *  Cleared on a new run. */
+    /** Last value logged per key, so a decision logs only when it changes. Cleared on a new run. */
     private static final java.util.Map<String, String> NOTED = new java.util.HashMap<>();
 
     /** Whether {@code value} differs from what was last logged under {@code key} (and records it). */
@@ -213,14 +171,9 @@ public final class SecretWaypointsFeature {
     }
 
     /**
-     * The dungeon sim collected a wither essence at {@code pos}.
-     *
-     * <p>killer560 (2026-10-04): "Collecting a wither essence does not remove its secret waypoint highlight."
-     * On Hypixel the essence is taken by right-clicking its block, and the {@code UseBlockCallback} in
-     * {@link #register} marks it. The sim collects an essence on its server (since 2026-10-05; it used to consume
-     * the click client-side, so this listener never saw it) and still calls this when it does, because a buried
-     * essence is placed up to two blocks above its database position and the exact-block match would miss it -
-     * hence the nearest WITHER waypoint within three blocks.
+     * The dungeon sim collected a wither essence at {@code pos}. A buried essence sits up to two blocks above its
+     * database position and would miss the click callback's exact-block match, hence the nearest WITHER waypoint
+     * within three blocks.
      */
     public static void markSimEssenceCollected(BlockPos pos) { markCollected(pos, Kind.WITHER, 3.0); }
 
@@ -228,24 +181,17 @@ public final class SecretWaypointsFeature {
     private record WatchedItem(BlockPos waypoint, net.minecraft.world.phys.Vec3 lastPos) {
     }
 
-    /** How far from its waypoint an item entity may lie and still be that secret - the radius {@link #markCollected}
-     *  has always used for an item. */
+    /** How far from its waypoint an item entity may lie and still be that secret. */
     private static final double ITEM_AT_WAYPOINT = 2.5;
-    /** An item that leaves the client this close to you was removed by the server, not dropped from tracking - far
-     *  inside any entity tracking range, and inside the room you stand in. */
+    /** An item that leaves the client this close to you was removed by the server, not dropped from tracking. */
     private static final double ITEM_GONE_RANGE = 24.0;
 
     /**
      * Items picked up and bats killed.
      *
-     * <p>Items: killer560, 2026-10-19: "sometimes I pick up an item as I grab a chest or something and the item
-     * waypoint doesn't disappear", and "the item issue is if I am too far away from it". This used to count an item only
-     * when it vanished inside a box 3 blocks out from where YOU stood that tick, among the items within 8 blocks of you.
-     * The server takes the item when you walk over it, but its removal reaches the client a round trip later, by which
-     * time an etherwarp, a leap or a Secret Aura chest grab had carried him past 3 blocks, so the pickup was never seen.
-     * Now each item entity lying at an ITEM waypoint is watched by its own id, and the waypoint goes when that entity is
-     * REMOVED from the level (not merely out of some box around you), wherever you are by then, within
-     * {@link #ITEM_GONE_RANGE}. A teammate taking it hides it too: the secret is gone either way.
+     * <p>Items: the server's removal reaches the client a round trip after the pickup, by which time a warp may have
+     * carried the player away, so each item entity lying at an ITEM waypoint is watched by id and the waypoint goes
+     * when that entity is REMOVED from the level, within {@link #ITEM_GONE_RANGE}. A teammate taking it hides it too.
      */
     private static void watchPickups(Minecraft client) {
         if (client.level == null || client.player == null) {
@@ -254,18 +200,14 @@ public final class SecretWaypointsFeature {
             return;
         }
         var player = client.player;
-        // Before the empty-snapshot return, not after it: killer560, 2026-11-01, "I just picked up an item and it didnt
-        // register the waypoint removing. I picked it up as i walked away from it". Walking on out of the room empties
-        // the snapshot (a corridor or an unidentified room has no waypoints), and that used to forget every item being
-        // watched - so the pickup, whose removal reaches the client a round trip later, landed on nothing. An item
-        // already being watched is now followed until it is removed or the run ends, whatever room he is in by then.
+        // Before the empty-snapshot return: leaving the room empties the snapshot, and a watched item's removal
+        // arrives a round trip later.
         watchItems(client);
         if (CACHED.isEmpty()) {
             NEAR_BATS.clear();
             return;
         }
-        // No bat waypoint standing means a dying bat has nothing to hide (markCollected matches only a BAT waypoint),
-        // so the entity query is skipped; most rooms have none.
+        // With no bat waypoint standing the entity query is skipped.
         boolean anyBat = false;
         for (Waypoint w : CACHED) {
             if (w.kind() == Kind.BAT && !COLLECTED.contains(w.pos())) {
@@ -278,8 +220,7 @@ public final class SecretWaypointsFeature {
             return;
         }
         AABB around = player.getBoundingBox().inflate(8.0);
-        // Bats: a bat that flies out of range also leaves the entity list, so only a bat actually seen DYING
-        // counts (its death animation keeps it around client-side for a moment) - once per bat.
+        // A bat that flies out of range also leaves the entity list, so only one seen DYING counts, once.
         java.util.Map<Integer, net.minecraft.world.phys.Vec3> bats = SCRATCH_BATS;
         bats.clear();
         for (var e : client.level.getEntitiesOfClass(net.minecraft.world.entity.ambient.Bat.class, around.inflate(8.0))) {
@@ -294,15 +235,13 @@ public final class SecretWaypointsFeature {
         NEAR_BATS.putAll(bats);
     }
 
-    /** How far from an ITEM waypoint a picked-up item may have lain (the item radius, as {@link #markCollected}). */
+    /** How far from an ITEM waypoint a picked-up item may have lain. */
     private static final double ITEM_TAKEN_RADIUS = 5.0;
 
     /**
-     * An item entity was picked up (Hypixel's take-item packet, for him or a teammate; main thread, before vanilla removes
-     * it). The waypoint goes on the pickup itself: an item being watched marks its own waypoint, and one that was never
-     * watched (it lay further than {@link #ITEM_AT_WAYPOINT} from its database spot) marks the nearest ITEM waypoint within
-     * {@link #ITEM_TAKEN_RADIUS}. killer560, 2026-11-01: "I just picked up an item and it didnt register the waypoint
-     * removing. I picked it up as i walked away from it probably outside the range to remove it."
+     * An item entity was picked up (take-item packet, for the player or a teammate; main thread, before vanilla removes
+     * it). A watched item marks its own waypoint; one never watched (it lay further than {@link #ITEM_AT_WAYPOINT}
+     * from its database spot) marks the nearest ITEM waypoint within {@link #ITEM_TAKEN_RADIUS}.
      */
     public static void onItemTaken(net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket packet,
                                    net.minecraft.client.multiplayer.ClientLevel level) {
@@ -362,8 +301,7 @@ public final class SecretWaypointsFeature {
 
     private static void tick() {
         boolean inDungeon = DungeonState.isInDungeon();
-        // Or a new run without leaving: a sim rebuild of the same room puts its secrets back on the same blocks, and
-        // a remembered "collected" there would hide their waypoints (see SecretAuraFeature, 2026-10-06).
+        // A new run without leaving also resets: a sim rebuild puts secrets back on the same blocks.
         int generation = LiveMapFeature.resetGeneration();
         boolean newRun = generation != lastGeneration;
         lastGeneration = generation;
@@ -381,8 +319,7 @@ public final class SecretWaypointsFeature {
             invalidateCache();
         }
         wasInDungeon = inDungeon;
-        // A new room: rebuild now, not up to a second later, so the room he has just left stops drawing at once
-        // (killer560, 2026-11-01: "if i leave trap then it still keeps their waypoints loaded").
+        // A new room rebuilds at once, so the room just left stops drawing.
         int roomNow = inDungeon ? LiveMapFeature.currentRoomIndex() : -1;
         boolean roomChanged = roomNow != lastRoomIdx;
         int roomBefore = lastRoomIdx;
@@ -402,10 +339,10 @@ public final class SecretWaypointsFeature {
     }
 
 
-    /** Room changes logged, and when the last one was (at most one line a second: a doorway walked back and forth). */
+    /** When the last room change was logged (at most one line a second). */
     private static long lastRoomLogMs = 0L;
     static final long ROOM_LOG_GAP_MS = 1000L;
-    /** The room he last left, and until when its waypoints are watched for still being drawn. */
+    /** The room last left, and until when its waypoints are watched for still being drawn. */
     private static int leftRoomIdx = -1;
     private static long strayWatchUntilMs = 0L;
     private static boolean strayLogged = false;
@@ -448,12 +385,7 @@ public final class SecretWaypointsFeature {
         return sb.toString();
     }
 
-    /**
-     * Owner evidence for "if i leave trap then it still keeps their waypoints loaded" (to-do item 4, 2026-11-01): the cause
-     * was not found from the code (the snapshot is rebuilt on every room change), so each room change logs the room he left
-     * and the one he is in, what the rebuilt snapshot holds, and how many of its waypoints lie outside the room he is in.
-     * At most one line a second. Logging only.
-     */
+    /** Logs each room change: rooms left and entered, the snapshot size and how many waypoints lie outside the new room. Logging only. */
     private static void logRoomChange(int from, int to) {
         leftRoomIdx = from;
         strayWatchUntilMs = System.currentTimeMillis() + STRAY_WATCH_MS;
@@ -467,10 +399,7 @@ public final class SecretWaypointsFeature {
                 stray.isEmpty() ? "" : ": " + describe(stray));
     }
 
-    /**
-     * For {@link #STRAY_WATCH_MS} after a room change, one line the first time the snapshot holds a waypoint outside the
-     * room he is in: the left room's waypoints still drawn (or any other room's). Logging only.
-     */
+    /** For {@link #STRAY_WATCH_MS} after a room change, logs once when the snapshot holds a waypoint outside the current room. Logging only. */
     private static void watchStrayWaypoints(int roomNow) {
         if (strayLogged || strayWatchUntilMs == 0L || System.currentTimeMillis() > strayWatchUntilMs || CACHED.isEmpty()) return;
         List<Waypoint> stray = outsideRoom(roomNow);
@@ -483,8 +412,6 @@ public final class SecretWaypointsFeature {
     /** Rebuilds {@link #CACHED} at most once per {@link #CACHE_TTL_MS} / {@link #CACHE_MOVE_SQ}, on the tick. */
     private static void refreshCacheIfStale(boolean inDungeon) {
         SecretWaypointsConfig cfg = SecretWaypointsConfig.getInstance();
-        // The "a per-room toggle draws even while the feature is off" case went with the map's toggle - see
-        // isRoomShown. Off now simply means off.
         Minecraft client = Minecraft.getInstance();
         if (!cfg.isEnabled() || !inDungeon || client.player == null) {
             String why = !cfg.isEnabled() ? "feature off" : !inDungeon ? "not in a dungeon" : "no player";
@@ -526,10 +453,8 @@ public final class SecretWaypointsFeature {
     private static void rebuild(SecretWaypointsConfig cfg, double px, double pz) {
         CACHED.clear();
         routeLines = List.of();
-        // Only the room you are in (killer560, 2026-09-21: "only show the waypoints for the room I am currently in
-        // and remove the render distance option"). Rooms spanning several tiles are listed once per tile, so the
-        // name decides and duplicate positions are skipped.
-        // The exact room INSTANCE you stand in, not its name - a run can hold two rooms of the same template.
+        // Only the room you stand in, by instance not name (a run can hold two rooms of one template). Rooms
+        // spanning several tiles are listed once per tile, so duplicate positions are skipped.
         int currentIdx = LiveMapFeature.currentRoomIndex();
         if (changed("currentRoom", String.valueOf(currentIdx))) {
             LOGGER.debug("[SecretWaypoints] current room index now {}{}", currentIdx,
@@ -537,13 +462,7 @@ public final class SecretWaypointsFeature {
         }
         if (currentIdx < 0) return;
         java.util.Set<BlockPos> seen = new java.util.HashSet<>();
-        // In the dungeon SIM the rooms come from the sim, not from a map item.
-        //
-        // killer560 (2026-09-29): "Then the secret waypoints need to show in rooms." They never could:
-        // identifiedRoomsWithRotation() is built by reading the dungeon map Hypixel sends, and a singleplayer
-        // sim has no such item, so the list was empty and this loop did nothing. The sim placed the rooms and
-        // knows exactly where each one's clay corner is, so it answers instead - using the same corner it put
-        // the secrets at, so a waypoint cannot point somewhere its secret is not.
+        // In the sim the rooms come from the sim (it has no map item), using the corner it placed the secrets at.
         boolean sim = com.killer560.hub.roomsim.SimState.isActive();
         java.util.List<int[]> rooms = sim
                 ? com.killer560.hub.roomsim.SimRoomIndex.identifiedRoomsWithRotation()
@@ -558,7 +477,7 @@ public final class SecretWaypointsFeature {
                     : roomHasCell(room[0], currentIdx);
             anyCell |= hasCell;
             if (entry == null || entry.secretCoords == null || !isRoomShown(entry.name) || !hasCell) {
-                // Only the room he stands in is interesting: every other room fails hasCell on every rebuild.
+                // Only the current room is logged: every other room fails hasCell on every rebuild.
                 if (hasCell) {
                     String why = entry == null ? "no room database entry" : entry.secretCoords == null
                             ? "entry " + entry.name + " has no secret coords" : "room not shown";
@@ -593,10 +512,7 @@ public final class SecretWaypointsFeature {
                         + " - no database waypoints until it is identified and its corner found", currentIdx, rooms.size(), sim);
             }
         }
-        // killer560, 2026-09-27: "it also needs to highlight levers just like it does secrets but only during
-        // clear." Not in the room database, so scanned live - see scanLevers' own doc. "Only during clear" needs
-        // no extra check here: currentRoomIndex() (the caller's currentIdx, above) is already -1 in boss, which
-        // returned out of this method before this point was ever reached.
+        // Levers are not in the room database, so scanned live. currentIdx is -1 in boss, so this is clear-only.
         scanLevers(cfg, currentIdx, seen);
         addCrypts(cfg, currentIdx);
     }
@@ -635,15 +551,8 @@ public final class SecretWaypointsFeature {
     private static final java.util.Map<Long, List<BlockPos>> LEVERS_BY_CHUNK = new java.util.HashMap<>();
 
     /**
-     * killer560, 2026-10-05: "add crypt and prince waypoints as toggleables for secret waypoints, that will perform
-     * the exact same as secret waypoints just for princes and crypts."
-     *
-     * <p>Same rules as every other waypoint here: the room you are standing in only, during clear only (the caller
-     * has already returned in boss), same box style, colors, names and through-walls. What differs is where the
-     * positions come from - see {@link CryptScanner} for why it is the room's blocks and not the room database.
-     *
-     * <p>Done the way a secret is done: a shut tomb is drawn, and once most of its blocks are gone (the Superboom
-     * opened it) the waypoint goes for the rest of the run, whether or not what came out has been killed.
+     * Crypt and prince waypoints: same rules as every other waypoint here, but positions come from the room's blocks
+     * (see {@link CryptScanner}). A shut tomb is drawn; once most of its blocks are gone the waypoint goes for the run.
      */
     private static void addCrypts(SecretWaypointsConfig cfg, int currentIdx) {
         boolean crypts = cfg.isShowCrypts();
@@ -697,10 +606,7 @@ public final class SecretWaypointsFeature {
             if (a <= 0f) {
                 a = 1f;
             }
-            // The tomb as it stands: its legs under it and up to its tallest block's top (CryptScanner.tombBox; killer560,
-            // 2026-11-01). HITBOX tops out at the real shapes (half a block over a bottom-slab lid); FULL_BLOCK at whole
-            // blocks. This replaces the prince's old half-block drop (2026-10-19, "move this prince box down a bit"),
-            // which reached only the top half of the stairs under it.
+            // The tomb as it stands, legs to tallest top (CryptScanner.tombBox): HITBOX uses real shapes, FULL_BLOCK whole blocks.
             double[] tb = CryptScanner.tombBox(client.level, f,
                     cfg.getBoxSize() != SecretWaypointsConfig.BoxSize.HITBOX);
             AABB box = new AABB(tb[0], tb[1], tb[2], tb[3], tb[4], tb[5]);
@@ -714,12 +620,8 @@ public final class SecretWaypointsFeature {
     /**
      * Whether a crypt or prince has been blown open (and marks it done for the run when it has).
      *
-     * <p>A tomb in a chunk the client does not have reads as all air - "opened" - and two seconds later, with no mob in
-     * sight (none can be seen there either), it was marked done for the run and never drawn again. Unknown is not
-     * opened: while any of it is unloaded it keeps its last state and is not judged.
-     *
-     * <p>Blown open: gone for the run, at once. killer560, 2026-10-19: when he blows up a crypt or a prince with a
-     * Superboom it should disappear - he does not kill what comes out, he only opens it.
+     * <p>A tomb in an unloaded chunk reads as air, so unknown is not opened: while any of it is unloaded it keeps its
+     * last state and is not judged. Blown open means gone for the run, at once.
      */
     private static boolean judgeOpened(Minecraft client, CryptState s) {
         if (s.done) return true;
@@ -750,11 +652,8 @@ public final class SecretWaypointsFeature {
     }
 
     /**
-     * killer560, 2026-11-01: "the waypoints do go away over time after you break one but the instant it breaks I would
-     * like for them to go away not half to a full second later." The snapshot is rebuilt once a second, so a crypt blown
-     * open stayed drawn until the next rebuild. Every tick, each crypt and prince waypoint standing in the snapshot is
-     * judged again (a few dozen block reads), and one that has opened leaves the snapshot that tick. The explosion's
-     * block changes reach the client in the same packets that show the hole, so the box goes the tick the hole appears.
+     * The snapshot is rebuilt once a second, so every tick each crypt and prince waypoint in it is judged again (a few
+     * dozen block reads) and an opened one leaves that tick.
      */
     private static void dropOpenedCrypts(Minecraft client) {
         if (client.level == null || CACHED.isEmpty()) return;
@@ -785,7 +684,7 @@ public final class SecretWaypointsFeature {
     /** "A Prince falls. +1 Bonus Score" was said this run (cleared with the rest of the run state). */
     private static boolean princeFallen = false;
 
-    /** killer560, 2026-11-01: no crypt waypoints once 5 crypts are counted ("after you get the 5 crypts"). */
+    /** No crypt waypoints once 5 crypts are counted. */
     private static boolean cryptsEnough(SecretWaypointsConfig cfg, Minecraft client) {
         if (!cfg.isHideCryptsAfterFive()) return false;
         int n = com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(client);
@@ -796,8 +695,7 @@ public final class SecretWaypointsFeature {
         return enough;
     }
 
-    /** killer560, 2026-11-01: no prince waypoints once a prince has fallen ("or 1 prince"). A party mate's kill counts:
-     *  the bonus line is said to the whole party, and Party Interop's flag carries it from a mate's mod too. */
+    /** No prince waypoints once a prince has fallen. A party mate's kill counts (the bonus line goes to the party; Party Interop's flag too). */
     private static boolean princesEnough(SecretWaypointsConfig cfg) {
         if (!cfg.isHidePrincesAfterOne()) return false;
         boolean enough = princeFallen
@@ -829,8 +727,7 @@ public final class SecretWaypointsFeature {
     /**
      * The room database's CHEST secrets of the room he stands in, as world blocks (the same rooms, corner and rotation as
      * {@link #currentRoomItemSecrets}). For Auto Secret's last-node wait: a secret chest is not there until he has been
-     * near it a moment (killer560, 2026-10-18: chests spawn in like bats), so at a route's end one in reach can still be
-     * air. Client thread.
+     * near it a moment (chests spawn in like bats), so at a route's end one in reach can still be air. Client thread.
      */
     public static List<BlockPos> currentRoomChestSecrets() { return currentRoomSecrets(c -> c.chest, false); }
 
@@ -903,27 +800,9 @@ public final class SecretWaypointsFeature {
         return out;
     }
 
-    /** killer560, 2026-09-27: "it also needs to highlight levers just like it does secrets but only during
-     *  clear... You can choose the color for levers." the room database has no lever secret coords at
-     *  all (levers aren't one of its five secret types), so unlike every other group in {@link #rebuild} these
-     *  can't be looked up - they're found by scanning the room's own real footprint for actual
-     *  {@code minecraft:lever} blocks.
-     *  <p>
-     *  Cost: the removed mimic-chest check (see this class's own doc above) walked a whole room's 33x33x41
-     *  volume once a second and that was flagged as expensive only because it ran for EVERY identified room
-     *  within range at once; this walks the exact same shape of volume but only for the ONE room
-     *  {@link #rebuild} already narrowed everything else down to, on the same once-a-second/8-block cache. Same
-     *  fixed floor-relative Y band as that removed check: dungeon room floors sit at y=68 (see
-     *  {@code LiveMapFeature.classifyDoor}, which reads the door-color block one above it) and 41 levels
-     *  covers every normal and tall room without deriving a per-room ceiling.
-     *  <p>
-     *  It did not (2026-10-16): the room library's levers run from y 53 (Grass Ruin's basement) to y 142
-     *  (Supertall's top), and 68..108 missed twenty-one of them in eleven rooms - Grass Ruin, Doors' four, Bridges,
-     *  Redstone Warrior, Withermancer, Lots Of Floors, Atlas, New Trap, Ritual, Supertall's top two, and Water
-     *  Board's seven - on
-     *  Hypixel as in the sim. The
-     *  scan skips every section whose palette holds no lever, so the whole build height costs a palette check per
-     *  section and nothing else. */
+    /** Levers are not in the room database, so they are found by scanning the current room's footprint for lever
+     *  blocks. The room library's levers run from y 53 to y 142, so the whole build height is scanned; sections whose
+     *  palette holds no lever are skipped, so it costs a palette check per section. */
     /** Rooms whose levers are a puzzle's controls, never secrets: no lever waypoints there. */
     private static final java.util.Set<String> NO_LEVER_ROOMS = java.util.Set.of("Water Board");
 
@@ -935,8 +814,6 @@ public final class SecretWaypointsFeature {
         if (client.level == null) return;
         int[] bounds = LiveMapFeature.roomWorldBounds(currentIdx);
         if (bounds == null) return;
-        // killer560, 2026-11-01: "Secret waypoints for levers should not work in water board." Its seven levers are the
-        // puzzle's controls (the capture's floor lever and six wall levers on the colored blocks), not secrets.
         String roomName = com.killer560.hub.roomsim.SimState.isActive()
                 ? com.killer560.hub.roomsim.SimRoomIndex.nameAtCell(currentIdx)
                 : java.util.Optional.ofNullable(LiveMapFeature.roomEntryAt(currentIdx)).map(e -> e.name).orElse(null);
@@ -954,18 +831,7 @@ public final class SecretWaypointsFeature {
         if (a <= 0f) {
             a = 1f;
         }
-        // Chunk by chunk, and skip a whole 16-block section when its PALETTE has no lever in it.
-        //
-        // This walked every block in the room across 41 y-levels, asking the level for the chunk each time:
-        // 33x33x41 = 44,649 lookups for a 1x1 room and about 173,000 for a 1x4, every second, on the client
-        // thread. A section's palette already knows whether a lever can possibly be inside it, and in a
-        // dungeon room almost none of them contain one - so nearly all of that work was proving a negative
-        // the chunk could have answered in one check.
-        //
-        // The result is identical: same bounds, same y range, same blocks found.
-        // The band the rooms are actually in. On Hypixel that is the fixed 68..108 the constants name; in
-        // the sim the floor is shifted bodily, so the same rooms are somewhere else entirely and a fixed band
-        // finds no levers at all.
+        // Chunk by chunk, skipping a section whose palette has no lever. In the sim the floor is shifted, so the band shifts too.
         int shiftY = com.killer560.hub.roomsim.SimState.isActive()
                 ? com.killer560.hub.roomsim.SimAltitude.offset() : 0;
         int leverMinY = LEVER_SCAN_MIN_Y + shiftY;
@@ -1034,12 +900,9 @@ public final class SecretWaypointsFeature {
                             || real.getZ() > bounds[3]) {
                         continue; // remembered for another room's bounds
                     }
-                    // A lever he has clicked stays hidden for the run, as a taken chest does (killer560,
-                    // 2026-10-06: "clicking levers doesn't hide them from secret waypoints"). The click
-                    // listener in register() always marked it; this scan put it straight back on the
-                    // next rebuild because, unlike addGroup, it never asked COLLECTED.
+                    // A clicked lever stays hidden for the run, as a taken chest does.
                     if (COLLECTED.contains(real) || !seen.add(real)) continue;
-                    // A dummy lever is no secret and opens nothing (Red Blue's cage nook, killer560 2026-10-17).
+                    // A dummy lever is no secret and opens nothing.
                     if (com.killer560.hub.secrets.DummyLevers.isDummy(real)) {
                         if (changed("dummy:" + real.toShortString(), "y")) {
                             LOGGER.info("[SecretWaypoints] lever at {} skipped: dummy lever", real.toShortString());
@@ -1140,9 +1003,7 @@ public final class SecretWaypointsFeature {
         if (a <= 0f) {
             a = 1f;
         }
-        // In the SIM, the whole floor is shifted vertically - about 123 blocks down normally, and 185 up on a
-        // floor carrying Higher Blaze - so a database y has to be shifted with it or every waypoint hangs in
-        // the void at the height the room would have had on Hypixel. Zero everywhere else.
+        // In the sim the whole floor is shifted vertically, so a database y shifts with it. Zero elsewhere.
         int shift = com.killer560.hub.roomsim.SimState.isActive()
                 ? com.killer560.hub.roomsim.SimAltitude.offset() : 0;
         for (RoomEntry.Pos relative : positions) {
@@ -1155,14 +1016,8 @@ public final class SecretWaypointsFeature {
             float wr = r;
             float wg = g;
             float wb = b;
-            // killer560, 2026-09-27: "if a chest is ever a mimic then it should be red on the cheat version.
-            // You can tell because it will be a trapped chest." A real secret chest is always a plain
-            // minecraft:chest; a Mimic disguises itself as the SAME secret position but as a trapped chest
-            // block, which the room database's own hash-based room identification already treats as
-            // cosmetic variance (see RoomDatabase.IGNORED_CORE_BLOCKS) - i.e. it can't tell them apart
-            // either, so this has to be a live world check, same as every other cheat-build detector in this
-            // mod. Cheat-only: knowing a chest is a monster before it attacks you is exactly the kind of
-            // information advantage the rest of this mod's cheat features are already gated on.
+            // A Mimic sits at a secret position as a trapped chest; the room database cannot tell them apart
+            // (RoomDatabase.IGNORED_CORE_BLOCKS), so this is a live world check. Cheat-only.
             if (kind == Kind.CHEST && com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && isMimic(real)) {
                 if (changed("mimic:" + real.toShortString(), "y")) {
                     LOGGER.info("[SecretWaypoints] chest at {} is a trapped chest: drawn red as a mimic", real.toShortString());
@@ -1180,11 +1035,8 @@ public final class SecretWaypointsFeature {
 
     /**
      * Where an ITEM secret really lies: the database block, or the block above it when the database block is a
-     * full-height solid block with air on top. An item cannot lie inside the floor. Checked against the 135 room
-     * captures (2026-10-19, every chest and essence of the database landing on its capture block): two rooms' items
-     * are one block low, Black Flag's (database 22,59,27, inside coarse dirt) and Granite's (14,60,24, inside stone
-     * bricks), so their waypoints sat buried in the floor. Every other room's items are in the open and are untouched.
-     * An unloaded block reads as air, so it is left where the database says.
+     * full-height solid block with air on top (an item cannot lie inside the floor; Black Flag and Granite
+     * have items one block low in the database). An unloaded block reads as air, so it is left where the database says.
      */
     private static BlockPos itemRestingBlock(BlockPos pos) {
         var level = Minecraft.getInstance().level;
@@ -1202,8 +1054,7 @@ public final class SecretWaypointsFeature {
         return level != null && level.isLoaded(pos) && level.getBlockState(pos).getBlock() == Blocks.TRAPPED_CHEST;
     }
 
-    /** killer560 (change 62): full-block waypoint vs hitbox-only waypoint. The HITBOX numbers are the real
-     *  vanilla shapes of what the waypoint marks, not invented sizes. */
+    /** Full-block or hitbox-sized box; the HITBOX numbers follow the vanilla shapes of what the waypoint marks. */
     private static AABB boxFor(BlockPos pos, Kind kind, SecretWaypointsConfig.BoxSize size) {
         double x = pos.getX();
         double y = pos.getY();
@@ -1211,23 +1062,12 @@ public final class SecretWaypointsFeature {
         if (size == SecretWaypointsConfig.BoxSize.FULL_BLOCK) return new AABB(x, y, z, x + 1, y + 1, z + 1);
         return switch (kind) {
             case CHEST -> new AABB(x + 0.0625, y, z + 0.0625, x + 0.9375, y + 0.875, z + 0.9375);
-            // killer560, 2026-10-01: "can you make the item waypoints a bit larger for the secret waypoints."
-            // Was the literal dropped-item cube, 0.25 wide and 0.25 tall, which is the item's real footprint
-            // and much smaller than the item READS on screen once it is spinning and bobbing. Half a block
-            // wide and 0.4 tall now - the same reasoning as the wither box on 2026-09-27, and still clearly
-            // smaller than BAT or CHEST so the kinds stay tellable apart at a glance. FULL_BLOCK remains the
-            // setting for anyone who wants the whole cube.
-            //
-            // This is the REDSTONE KEY box too: addGroup passes Kind.ITEM for keys as well as items.
+            // Larger than the dropped item's real footprint, which reads small on screen; also the redstone key box.
             case ITEM -> new AABB(x + 0.25, y, z + 0.25, x + 0.75, y + 0.4, z + 0.75);
             case BAT -> new AABB(x + 0.25, y, z + 0.25, x + 0.75, y + 0.9, z + 0.75);
-            // killer560, 2026-09-27: "the wither essence one is too small and should be the size of a
-            // Minecraft skull" - vanilla's real floor SkullBlock shape (Block.box(4,0,4,12,8,12), i.e.
-            // 8/16 wide and deep, 8/16 tall), not the small dropped-item cube ITEM uses.
+            // Vanilla's floor SkullBlock shape (Block.box(4,0,4,12,8,12)).
             case WITHER -> new AABB(x + 0.25, y, z + 0.25, x + 0.75, y + 0.5, z + 0.75);
-            // No vanilla footprint to copy (a lever's real hitbox depends on which face it's mounted on
-            // and is thin either way) - close to ITEM's box but a little larger, closer to how big a lever
-            // actually reads on screen.
+            // A lever's real hitbox depends on its mounting face, so this is a fixed box near ITEM's size.
             case LEVER -> new AABB(x + 0.3125, y, z + 0.3125, x + 0.6875, y + 0.375, z + 0.6875);
             // Never reached: crypts and princes are boxed by their whole tomb in addCrypts.
             case CRYPT, PRINCE, ROUTE -> new AABB(x, y, z, x + 1, y + 1, z + 1);

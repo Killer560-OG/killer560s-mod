@@ -24,26 +24,23 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
- * One record file in the shared store (shared-stats-1101): every game instance on the PC reads and writes the same file,
- * so profit and stats add up across instances and Minecraft versions.
+ * One record file in the shared store, read and written by every instance on the PC.
  *
- * <p>Safe with two instances at once: every read and write holds an OS file lock on {@code <file>.lock} (plus a
- * per-file lock inside this JVM, because the OS lock is per process), and a save merges this instance's changes onto
- * what is on disk now with {@link JsonMerge} instead of overwriting it. The file is replaced through a temp file, so a
- * crash mid-write leaves the old one.
+ * <p>Every read and write holds an OS file lock on {@code <file>.lock} (plus a per-file JVM lock, the OS lock is per
+ * process), and a save merges onto the disk with {@link JsonMerge}. The file is replaced through a temp file.
  *
- * <p>Depends on Gson and the JDK only (the standalone test and the one-time combine tool run it without Minecraft).
+ * <p>Gson and the JDK only, so the standalone test and combine tool run without Minecraft.
  */
 public final class SharedFile {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final Map<Path, ReentrantLock> JVM_LOCKS = new ConcurrentHashMap<>();
-    /** How long a save waits for another instance's lock before writing anyway (a hung game must not stop this one). */
+    /** How long a save waits for another instance's lock before writing anyway. */
     static long lockWaitMs = 10_000;
 
     private final Path file;
     private final JsonMerge.Policy policy;
-    /** The JSON this instance last read or wrote: what its in-memory state was built from. */
+    /** The JSON this instance last read or wrote. */
     private JsonObject base;
 
     public SharedFile(Path file, JsonMerge.Policy policy) {
@@ -64,11 +61,7 @@ public final class SharedFile {
         }
     }
 
-    /**
-     * Merges {@code mine} (this instance's whole state) onto the file and writes it. Returns the merged JSON, which
-     * holds what other instances added too. {@code mine} becomes the base: this instance's memory is built from it, and
-     * whatever else the merge kept stays "added elsewhere" until a {@link #load}.
-     */
+    /** Merges {@code mine} (this instance's whole state) onto the file and writes it; returns the merged JSON. {@code mine} becomes the base. */
     public JsonObject save(JsonObject mine) throws IOException {
         try (Locked ignored = lock()) {
             JsonObject disk = read();
@@ -86,9 +79,8 @@ public final class SharedFile {
     }
 
     /**
-     * Folds one instance's old record file into the shared one. {@code sourceId} names where it came from: importing
-     * the same source again adds only what grew since the last import, and a file whose bytes were already imported from
-     * anywhere (an instance folder copied from another) adds nothing. Returns false when it was skipped as a copy.
+     * Folds an old record file into the shared one. A re-import of the same {@code sourceId} adds only what grew; a
+     * file whose bytes were already imported adds nothing. Returns false when skipped as a copy.
      */
     public boolean importLegacy(byte[] legacyBytes, String sourceId) throws IOException {
         JsonObject legacy = JsonParser.parseString(new String(legacyBytes, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -106,8 +98,7 @@ public final class SharedFile {
                     prior = readJson(priorFile);
                 }
             }
-            // A first import is a union in which the store's own values win a conflict of state (the store is the
-            // living copy; an old instance file is older). A re-import of the same source applies what changed in it.
+            // First import: a union where the store's values win state conflicts. Re-import: applies what changed.
             JsonObject merged = prior == null ? JsonMerge.merge(legacy, null, read(), policy)
                     : JsonMerge.merge(read(), prior, legacy, policy);
             write(merged);
@@ -132,7 +123,7 @@ public final class SharedFile {
             JsonElement e = JsonParser.parseString(Files.readString(p, StandardCharsets.UTF_8));
             return e != null && e.isJsonObject() ? e.getAsJsonObject() : new JsonObject();
         } catch (Exception unreadable) {
-            // Keep the bytes before the next write replaces them (same rule as the old per-instance files).
+            // Keep the bytes before the next write replaces them.
             try {
                 Files.copy(p, p.resolveSibling(p.getFileName() + ".corrupt-" + System.currentTimeMillis()));
             } catch (IOException ignored) {
@@ -156,8 +147,7 @@ public final class SharedFile {
                 Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (IOException refused) {
-            // Windows refuses the replace while something else (a virus scanner, an editor) has the file open; writing
-            // in place is not blocked by that (CroesusRunMemory.replace found this, 2026-10-22).
+            // Windows refuses the replace while a scanner or editor has the file open; writing in place is not blocked.
             Files.writeString(target, json, StandardCharsets.UTF_8);
             Files.deleteIfExists(tmp);
         }
@@ -202,7 +192,7 @@ public final class SharedFile {
                 }
                 if (fl != null) return new Locked(jvm, ch, fl);
                 if (System.currentTimeMillis() > deadline) {
-                    // Another instance has held it for 10 s: carry on without it rather than lose this save.
+                    // Held too long by another instance: carry on without it rather than lose this save.
                     return new Locked(jvm, ch, null);
                 }
                 try {

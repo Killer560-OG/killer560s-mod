@@ -24,20 +24,13 @@ import java.util.concurrent.Executors;
 /**
  * The persisted Party Time Tracker data: {@code config/killer560/social/friends/killer560smod-social/bestfriends.json}.
  * <p>
- * A subfolder file, deliberately - same reasoning as {@code runsummary.RunHistoryStore}: this is real
- * accumulated data killer560 explicitly wants kept "forever" (2026-09-21 settled answer), not a setting, so
- * it must never live where {@code profiles.ProfileManager} could overwrite it by applying/importing a
- * profile. {@link BestFriendsConfig} (the on/off toggle and the menu's own sort/filter) is the separate,
- * ordinary settings file for this feature.
+ * Accumulated data, not a setting, so it stays out of the files {@code profiles.ProfileManager} can overwrite;
+ * {@link BestFriendsConfig} is the ordinary settings file.
  * <p>
- * Keyed on UUID, never IGN ("incase they ever change their name" - killer560's rule, restated in the task
- * brief). {@link #lastKnownName} is refreshed opportunistically whenever the player is seen on the tab list
- * again; the record itself never moves if they change name.
+ * Keyed on UUID, never name; the last known name is refreshed whenever the player is seen on the tab list.
  * <p>
- * Writes go through a tmp file + atomic move on a daemon thread, exactly like {@code RunHistoryStore}/
- * {@code croesus.CroesusProfitLog}. {@link BestFriendsTracker} calls {@link #saveAsync()} periodically
- * (every 30s while actively accruing) and on disconnect, so a crash loses at most that window - the brief's
- * own "so a crash loses at most a minute" bound.
+ * Writes run on a daemon thread. {@link BestFriendsTracker} calls {@link #saveAsync()} every 30 s while accruing and
+ * on disconnect, so a crash loses at most that window.
  */
 public final class BestFriendsStore {
 
@@ -65,24 +58,17 @@ public final class BestFriendsStore {
         return t;
     });
 
-    /** One tracked player. Mutable on purpose - {@link BestFriendsTracker} updates these in place every
-     *  flush rather than replacing the whole record, so a read mid-update never sees a half-built object. */
+    /** One tracked player, updated in place by {@link BestFriendsTracker} on every flush. */
     public static final class Record {
         public final UUID uuid;
         public String lastKnownName;
-        /** Time partied, in MILLISECONDS (killer560, 2026-10-08: "it isn't fully keeping track of time properly").
-         *  Until then this was whole seconds, and every 30 s checkpoint cut the fraction off, about half a second a
-         *  checkpoint. The file still carries {@code totalPartySeconds} beside it for an older jar to read. */
+        /** Time partied, in milliseconds. The file also carries {@code totalPartySeconds} for an older jar. */
         public long totalPartyMs;
         public long firstPartiedAtMs;
         public long lastPartiedAtMs;
-        /** Dungeon runs completed together, by {@code DungeonState.getFloor()}'s own key ("F1".."F7",
-         *  "M1".."M7" for Master Mode - Master floors are their own keys, never merged with normal ones). */
+        /** Dungeon runs completed together, by {@code DungeonState.getFloor()} key ("F1".."F7", "M1".."M7"). */
         public final Map<String, Integer> dungeonRunsByFloor = new LinkedHashMap<>();
-        /** Work-in-progress per the brief ("Kuudra can be work-in-progress") - this mod has no verified,
-         *  chat/scoreboard-based "a Kuudra run just finished" signal to hook (see impl-bestfriends.md's
-         *  "Left undone" note), so this is always 0 for now. Field kept (and persisted) so a later pass
-         *  can start incrementing it without a data-migration. */
+        /** Always 0 for now: no verified signal for a finished Kuudra run. Persisted so counting can start later. */
         public int kuudraRuns;
 
         Record(UUID uuid) {
@@ -109,7 +95,7 @@ public final class BestFriendsStore {
         RECORDS.clear();
         loaded = true;
         try {
-            // This account's players from every instance (shared-stats-1101); the old per-instance file is folded in.
+            // This account's players from every instance; the old per-instance file is folded in.
             file = SharedRecords.file(RecordCatalog.BEST_FRIENDS);
             JsonObject root = SharedRecords.load(file);
             JsonArray players = ConfigJson.getArray(root, "players");
@@ -148,7 +134,7 @@ public final class BestFriendsStore {
         }
         Record record = new Record(uuid);
         record.lastKnownName = ConfigJson.getString(obj, "lastKnownName", "");
-        // totalPartyMs since 2026-10-08; a file from before it has whole seconds only.
+        // An older file has whole seconds only.
         long seconds = ConfigJson.getLong(obj, "totalPartySeconds", 0L);
         record.totalPartyMs = Math.max(0L, ConfigJson.getLong(obj, "totalPartyMs", seconds * 1000L));
         record.firstPartiedAtMs = ConfigJson.getLong(obj, "firstPartiedAtMs", 0L);
@@ -186,8 +172,7 @@ public final class BestFriendsStore {
         return obj;
     }
 
-    /** @return the live record for {@code uuid}, creating one (with {@code firstPartiedAtMs} = now) if this
-     *  is the first time this player has ever been seen partied. Never returns null. */
+    /** @return the live record for {@code uuid}, created (firstPartiedAtMs = now) if new. Never null. */
     public static synchronized Record getOrCreate(UUID uuid, String name) {
         ensureLoaded();
         Record record = RECORDS.computeIfAbsent(uuid, id -> {
@@ -213,16 +198,14 @@ public final class BestFriendsStore {
         return RECORDS.get(uuid);
     }
 
-    /** Writes now only if something changed since the last save - called on the periodic flush timer and
-     *  on disconnect. Safe to call often; a no-op write costs nothing but a boolean check. */
+    /** Writes only if something changed since the last save; cheap to call often. */
     public static synchronized void saveIfDirty() {
         if (!dirty) return;
         dirty = false;
         saveAsync();
     }
 
-    /** Forces a write regardless of the dirty flag - used on disconnect so the very last few seconds of a
-     *  session are never lost even if nothing else has changed the flag since the last periodic flush. */
+    /** Forces a write regardless of the dirty flag (used on disconnect). */
     public static synchronized void saveAsync() {
         JsonObject json = snapshotJson();
         SharedFile target = target();

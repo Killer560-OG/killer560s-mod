@@ -6,44 +6,11 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 
 /**
- * "Watcher Move" - how long after the blood door opens the Watcher actually gets off his perch and starts walking,
- *  ({@code Stages.WatcherMove}).
- * <p>
- * The logic, and what each piece became here:
- * <ul>
- * <li>{@code WatcherMove.start()} the moment {@code WatcherDialog} starts, i.e. on the blood-door-open /
- * Watcher-greeting line -&gt; {@link #onBloodDoorOpened()}, called from {@link SplitTimersFeature}'s chat handler
- * with that feature's own existing {@code BLOOD_CLEAR} pattern,
- * so there is no second regex and no second chat subscription.
- * <li>{@code dialogTicks} = the tick {@code WatcherDialog} finished, i.e. the
- * "[BOSS] The Watcher: Let's see how you can handle this." line -&gt; {@link #onDialogueEnd()}.
- * <li>{@code if (EventBus.serverTicks - dialogTicks < 45) return} - the reference waits 45 <b>server ticks</b> after
- * the dialogue ends before it believes any movement. This mod has no server-tick counter (see
- * {@code SplitTimersFeature}'s class doc: "the reference counts server ticks from ping packets, which this mod has no hook
- * for"), so the wait here is 45 * 50 = {@value #DIALOGUE_SETTLE_MS} ms of wall clock. On a lagging server that is
- * shorter than 45 real ticks - flagged as the one approximation in this port.
- * <li>{@code val entity = minecraft.level?.getEntity(entityId - 1)} where {@code entityId} came from a name-change
- * event on a nametag containing " The Watcher " -&gt; the nametag armor stand is found by scanning the rendered
- * entities for {@value #WATCHER_NAME} in its name, and the Watcher himself is the entity one id below it. That
- * {@code id - 1} nametag-to-mob convention is the same one this repo already relies on in
- * {@code mobesp.MobEspFeature.resolveMob} (the reference {@code StarMobESP.checkStarMob} / the reference
- * {@code DungeonESP.handleStand}).
- * <li>{@code entity.xo == entity.x && ...} - previous-tick position equals current position means "not moving".
- * {@code xo}/{@code yo}/{@code zo} are the real 26.1.2 Mojang-mapped fields (javap-verified on the merged jar).
- * </ul>
- * <b>Not verified against a real run:</b> nothing here can be exercised offline - the Watcher's nametag text, the
- * {@code id - 1} offset for him specifically, and the 45-tick settle window all need one live blood room. The row
- * is off by default and simply never appears if the Watcher is never resolved.
- * <p>
- * {@code bloodcamp.BloodCampFeature} already identifies the Watcher properly (a {@code Zombie} wearing one of the
- * real watcher skull textures, from {@code ClientboundSetEquipmentPacket}), but its {@code watcherEntityId} is
- * private, it is gated behind Blood Camp's own toggle and F7/M7 only, and {@code bloodcamp/} is not this task's to
- * edit - so the nametag route is used instead. If Blood Camp ever exposes a getter, switch to it: it is the more
- * reliable of the two.
+ * Times how long after the blood door opens the Watcher first moves. Movement is only believed 45 server ticks
+ * (wall clock here, no tick counter) after the dialogue ends; the Watcher is the entity one id below his nametag stand.
  */
 final class WatcherMoveTracker {
 
-    /** {@code event.name.contains(" The Watcher ")}. Matched on the formatting-stripped nametag. */
     private static final String WATCHER_NAME = "The Watcher";
     private static final long DIALOGUE_SETTLE_MS = 45L * 50L;
 
@@ -56,14 +23,12 @@ final class WatcherMoveTracker {
     private WatcherMoveTracker() {
     }
 
-    /** Blood door opened / Watcher greeting - starts the Watcher Move clock. */
     static void onBloodDoorOpened() {
         if (doorOpenMs == 0L) {
             doorOpenMs = System.currentTimeMillis();
         }
     }
 
-    /** "[BOSS] The Watcher: Let's see how you can handle this." - the dialogue is over, movement can be believed. */
     static void onDialogueEnd() {
         if (dialogueEndMs == 0L) {
             dialogueEndMs = System.currentTimeMillis();
@@ -92,7 +57,7 @@ final class WatcherMoveTracker {
         if (client.level == null) return;
         Entity watcher = watcherId == -1 ? null : client.level.getEntity(watcherId);
         if (watcher == null) {
-            // The search walks every rendered entity; until he is found it runs every 5th tick, not every tick.
+            // The search walks every rendered entity, so it runs every 5th tick.
             if (++searchTicks % 5 != 1) return;
             watcher = findWatcher(client);
             if (watcher == null) return;
@@ -102,7 +67,6 @@ final class WatcherMoveTracker {
         moveMs = now;
     }
 
-    /** The entity one id below the "The Watcher" nametag stand - see this class's doc. */
     private static Entity findWatcher(Minecraft client) {
         for (Entity entity : client.level.entitiesForRendering()) {
             if (!(entity instanceof ArmorStand stand)) continue;

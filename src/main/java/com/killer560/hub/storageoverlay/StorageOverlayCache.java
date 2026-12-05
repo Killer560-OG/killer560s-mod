@@ -33,19 +33,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Cached contents of every tracked storage unit (Ender Chest pages, backpacks), keyed by a
- *  composite string that already embeds the account + SkyBlock profile it belongs to (see
- *  {@link StorageOverlayFeature#storageKey}) - a lookup under the CURRENT account/profile's key can
- *  never return another account's or profile's data, since the keys themselves differ, which is what
- *  actually satisfies killer560's "don't show one account's stuff on another account or profile"
- *  requirement (simpler and more robust than juggling separate cache files per account).
- *  <p>
- *  Real full-fidelity {@link ItemStack} NBT persistence (correct custom textures/components survive
- *  a restart), not a simplified id/count/name summary -
- *  {@code NBTInventory.kt} per killer560's explicit "really similar to another mod's" request: each stack
- *  encodes via {@code ItemStack.CODEC} + {@code DataComponentPatch.CODEC} through {@link NbtOps},
- *  written compressed via {@link NbtIo}, then Base64'd so it can sit as a plain string in this mod's
- *  existing JSON config style rather than needing a second file format. */
+/** Cached contents of every tracked storage unit (Ender Chest pages, backpacks), keyed by a composite string that embeds
+ *  the account and SkyBlock profile (see {@link StorageOverlayFeature#storageKey}), so a lookup never returns another
+ *  account's or profile's data. Each stack is stored as full NBT (compressed, then Base64'd into the JSON file). */
 public final class StorageOverlayCache {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-storageoverlay");
@@ -56,25 +46,15 @@ public final class StorageOverlayCache {
 
     /** Composite key -> Base64'd compressed NBT blob (see class doc). */
     private final Map<String, String> encoded = new HashMap<>();
-    /** Composite keys the "Storage" overview screen has shown exist (a real icon, not one of the
-     *  "empty slot" placeholder items) but whose real contents haven't actually been opened/logged
-     *  yet -, which discovers backpacks this way
-     *  before you ever open them. A key moves out of this set the moment {@link #put} gives it real
-     *  contents. */
+    /** Keys the "Storage" overview shows exist but whose contents were never opened; {@link #put} moves a key out. */
     private final Set<String> knownOnly = new HashSet<>();
 
-    /** One key's last-decoded {@link #get} result, plus the exact blob string it was decoded from - see
-     *  {@link #get}'s FPS fix comment. */
+    /** One key's last-decoded result plus the blob string it came from. */
     private record DecodedEntry(String blob, List<ItemStack> items) {
     }
 
-    /** FPS fix: {@link #get} used to Base64-decode, gzip-decompress and {@code ItemStack.CODEC}-parse
-     *  every call, and it is called for every known storage every single frame the overlay grid (or its
-     *  own change-detection in {@code StorageOverlayFeature#captureIfChanged}) is on screen - real,
-     *  measurable per-frame decompression+parsing work for data that only actually changes when a page is
-     *  re-opened with different contents. Keyed on the same composite key as {@link #encoded}; valid only
-     *  while that key's blob string is unchanged, so a {@link #put} (which stores a new blob) invalidates
-     *  itself automatically with no separate bookkeeping. */
+    /** Decoded pages, so the per-frame readers do no decompression; an entry is valid only while its blob is unchanged, so
+     *  a {@link #put} invalidates it. */
     private final Map<String, DecodedEntry> decodedCache = new HashMap<>();
     private int version;
 
@@ -111,8 +91,7 @@ public final class StorageOverlayCache {
         instance = cache;
     }
 
-    /** The newest snapshot nobody has written yet; a burst of saves (Scan All, the overview marking 27 pages) collapses
-     *  into one write of the last one. */
+    /** The newest snapshot not yet written; a burst of saves collapses into one write. */
     private static final java.util.concurrent.atomic.AtomicReference<JsonObject> PENDING_WRITE =
             new java.util.concurrent.atomic.AtomicReference<>();
     private static final java.util.concurrent.ExecutorService WRITER =
@@ -123,10 +102,8 @@ public final class StorageOverlayCache {
             });
     private static volatile boolean shutdownHookAdded;
 
-    /** Saves the cache without stalling the caller: every change used to pretty-print and rewrite the whole file (all
-     *  pages, all profiles) on the render thread, once per page marked or moved item. The snapshot is taken here (a few
-     *  dozen string references); the serializing and the disk write happen on a writer thread, and a JVM shutdown hook
-     *  writes whatever is still waiting (fps pass 2026-10-21). */
+    /** Saves without stalling the caller: the snapshot is taken here, the write happens on a writer thread, and a shutdown
+     *  hook writes whatever is still waiting. */
     public void save() {
         JsonObject obj = new JsonObject();
         for (Map.Entry<String, String> entry : encoded.entrySet()) {
@@ -158,15 +135,11 @@ public final class StorageOverlayCache {
         ConfigJson.write(CACHE_PATH, obj);
     }
 
-    /** Bumped by every change to what {@link #knownKeysFor} / {@link #get} return, so a caller can keep what it built
-     *  from them until this number moves. */
+    /** Bumped by every change to what {@link #knownKeysFor} / {@link #get} return. */
     public int version() { return version; }
 
-    /** Registers a storage as known to exist (a real icon on the "Storage" overview screen) without
-     *  real contents yet - a no-op if we already have real contents for this key, or if it was
-     *  already marked (this is called every frame while the overview is open, same self-heal reason
-     *  as {@code captureIfChanged} - the set-membership check keeps that from writing to disk on
-     *  every single frame once it's already known). */
+    /** Registers a storage as known to exist without contents; a no-op if it has contents or is already marked (called
+     *  every frame while the overview is open, so the check keeps it from saving each frame). */
     public void markKnown(String key) {
         if (!encoded.containsKey(key) && knownOnly.add(key)) {
             version++;
@@ -174,9 +147,8 @@ public final class StorageOverlayCache {
         }
     }
 
-    /** Per the overview cleanup: the overview later showing this page as one of the
-     *  "empty slot" placeholder items means it was removed (e.g. a backpack slot cleared) - drop it
-     *  from the known-but-unopened set. Never touches a key that already has real contents. */
+    /** Drops a key from the known-but-unopened set (the overview now shows it as an empty-slot placeholder). Never
+     *  touches a key with contents. */
     public void unmarkKnown(String key) {
         if (knownOnly.remove(key)) {
             version++;
@@ -207,8 +179,7 @@ public final class StorageOverlayCache {
         return decode(key, blob, true);
     }
 
-    /** {@link #get} without the copy: the cached page as a read-only list (null if never captured). Safe to hold; a
-     *  later {@link #put} makes a new list rather than changing this one. For per-frame readers (fps pass 2026-10-21). */
+    /** {@link #get} without the copy: a read-only list (null if never captured); a later {@link #put} makes a new list. */
     public List<ItemStack> peek(String key) {
         String blob = encoded.get(key);
         if (blob == null) return null;
@@ -233,9 +204,7 @@ public final class StorageOverlayCache {
         }
     }
 
-    /** Every storage key currently known whose composite key starts with {@code accountProfilePrefix}
-     *  - used both to list/rename the current account/profile's own storages in the settings tab and
-     *  to lay out the 3-column overlay grid. */
+    /** Every known storage key that starts with {@code accountProfilePrefix}. */
     public List<String> knownKeysFor(String accountProfilePrefix) {
         Set<String> keys = new java.util.LinkedHashSet<>();
         for (String key : encoded.keySet()) {
@@ -251,8 +220,7 @@ public final class StorageOverlayCache {
         return new ArrayList<>(keys);
     }
 
-    /** Whether this key has real logged contents (as opposed to only being known-to-exist via the
-     *  overview screen). */
+    /** Whether this key has logged contents, not just a known-to-exist mark. */
     public boolean hasContents(String key) { return encoded.containsKey(key); }
 
     private static RegistryAccess registryAccess() {

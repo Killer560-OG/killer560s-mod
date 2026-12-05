@@ -18,16 +18,16 @@ public final class TerminalTimersConfig {
     private static TerminalTimersConfig instance;
 
     private boolean enabled = false;
-    // The reference "Terminal Times": client-side "<Terminal> solved in Xs" after each terminal you complete.
+    // Client-side "<Terminal> solved in Xs" after each terminal you complete.
     private boolean solveTimes = true;
-    // The reference "Terminal Splits": section/phase times appended to every "completed a terminal/device/lever! (n/m)"
-    // line, plus a per-section summary when the core opens.
+    // Section/phase times appended to every "completed a terminal/device/lever! (n/m)" line, plus a per-section
+    // summary when the core opens.
     private boolean splits = true;
-    // killer560's own "bundle the simon says one into this as well" - the Simon Says "Whole device solved" message.
+    // The Simon Says "Whole device solved" message.
     private boolean simonSaysTime = true;
-    // The end-of-P3 per-player count of terminals, devices and levers (featsweep-1108, item 2).
+    // The end-of-P3 per-player count of terminals, devices and levers.
     private boolean breakdown = true;
-    // Time Lost To Melody (melodylost-1118): what each P3 section lost to a Melody that was its last objective.
+    // Time Lost To Melody: what each P3 section lost to a Melody that was its last objective.
     private boolean melodyLostSplits = false;
     private boolean melodyLostHud = false;
     private boolean melodyLostPhase = false;

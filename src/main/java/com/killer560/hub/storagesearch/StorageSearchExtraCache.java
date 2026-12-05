@@ -15,11 +15,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Cached contents of the Hypixel menus that are not Ender Chest pages or backpacks but still hold items
- *  killer560 wants to find - killer560 (2026-09-21): "make sure that it scans the wardrobe, equipment wardrobe, and
- *  my pets for items". Kept out of {@code StorageOverlayCache} on purpose: every key in that cache becomes a panel
- *  in the Storage Overlay grid, and a wardrobe page is not a storage he can open from the grid. Same
- *  account+profile-prefixed key scheme, same Base64 NBT blob (see {@link StorageSearchNbtCodec}). */
+/** Cached contents of searchable menus that are not Ender Chest pages or backpacks (wardrobe, equipment, pets). Kept out
+ *  of {@code StorageOverlayCache} because every key there becomes a grid panel. Same prefixed keys and Base64 NBT blob
+ *  ({@link StorageSearchNbtCodec}). */
 public final class StorageSearchExtraCache {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
