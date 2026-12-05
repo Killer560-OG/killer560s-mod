@@ -152,14 +152,17 @@ public final class DungeonRun {
         liveLevel = level;
         resumed = false;
         ended = false;
-        server = null;
+        server = serverFor(text); // the join line that brought us here; later reads keep it (see read)
         elapsedS = -1;
         read(text);
     }
 
     private static void read(String text) {
         parsedText = text;
-        String s = serverFor(text);
+        // The sidebar's own id only: the join line (serverFor) names the NEXT server once the player is already leaving, and
+        // read here it renamed the left run to the new server, so the new dungeon waited 100 ticks as "the same run" and
+        // wiped the splits that had armed meanwhile (splitshud-1204).
+        String s = serverOf(text);
         int e = elapsedOf(text);
         if (s != null) server = s;
         if (e >= 0) elapsedS = e;
