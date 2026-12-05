@@ -838,6 +838,17 @@ public final class EtherSearch {
         return quick != null ? quick : resumeLeg(leg);
     }
 
+    /** Every landing the last search reached (x, y, z a block, start included): once it ended with none left, all that can be reached. */
+    public int[] reachedBlocks() {
+        int[] out = new int[count * 3];
+        for (int i = 0; i < count; i++) {
+            out[i * 3] = nx[i];
+            out[i * 3 + 1] = ny[i];
+            out[i * 3 + 2] = nz[i];
+        }
+        return out;
+    }
+
     /** True while a leg stopped by its deadline still has landings to expand (it can be {@link #resumeLeg resumed}). */
     public boolean pending() {
         return heapSize > 0;

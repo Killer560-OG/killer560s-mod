@@ -252,6 +252,9 @@ public final class AutoClearFeature {
     private static final int EXIT_CHECK_MAX = 256;
     /** The one-room warp search's budget for a way out; running out of it counts as a way out (never a guess against). */
     private static final long EXIT_SEARCH_MS = 25;
+    /** A search out of time below this many landings was starved, not large: it runs on (a loaded PC took 34 ms for a
+     *  63-block pocket and let him land in it). */
+    private static final int EXIT_MIN_NODES = 256;
     /** For the testkit: the way-out thread waits this long before each search (a loaded PC), so a trip surely asks first. */
     private static volatile long exitDelayMs = 0;
 
@@ -279,6 +282,8 @@ public final class AutoClearFeature {
         final int askedTick;
         final java.util.concurrent.Future<Boolean> verdict;
         volatile long spentNs;
+        /** When the search proved no way out: every landing it reached (x, y, z each), all of them without one too. */
+        volatile int[] pocket;
         /** The client thread's share: starting the search and handing it over. */
         long clientNs;
 
@@ -293,6 +298,12 @@ public final class AutoClearFeature {
                 }
                 long t = System.nanoTime();
                 Boolean r = search.step(EXIT_SEARCH_MS * 1_000_000L);
+                while (r == null && search.expanded() < EXIT_MIN_NODES) {
+                    r = search.step(EXIT_SEARCH_MS * 1_000_000L);
+                }
+                if (r == Boolean.FALSE) {
+                    pocket = search.reached();
+                }
                 spentNs = System.nanoTime() - t;
                 return r;
             });
@@ -344,14 +355,33 @@ public final class AutoClearFeature {
                 + " after it was asked", p.spentNs / 1e6, p.clientNs / 1e6, waited);
         if (r == Boolean.FALSE) {
             noExitStands.add(p.stand);
+            int more = addPocket(p);
             LOGGER.info("[AutoClear] no way out of {}: no warp, walk or warp chain from it leads back to {} ({}) - never landing"
-                    + " there", p.stand.toShortString(), p.from.toShortString(), ms);
+                    + " there{}", p.stand.toShortString(), p.from.toShortString(), ms,
+                    more > 0 ? " (nor on the " + more + " block(s) its warps reach)" : "");
         } else {
             LOGGER.info("[AutoClear] way out of {} back to {}: {} ({})", p.stand.toShortString(), p.from.toShortString(),
                     r == null ? "unknown (search out of time)" : "a warp chain back", ms);
         }
         return true;
     }
+    /**
+     * The landings a way-out search that found none reached have no way out either (a way from one of them is a way from
+     * the block): they are refused at once, so the plan does not ask them one verdict at a time (2 ticks each). The
+     * blocks next to the anchor keep their own check. Returns how many.
+     */
+    private static int addPocket(ExitProbe p) {
+        int[] xyz = p.pocket;
+        int added = 0;
+        for (int i = 0; xyz != null && i + 2 < xyz.length && noExitStands.size() < EXIT_CHECK_MAX; i += 3) {
+            BlockPos b = new BlockPos(xyz[i], xyz[i + 1], xyz[i + 2]);
+            if (p.from.distManhattan(b) > 2 && noExitStands.add(b)) {
+                added++;
+            }
+        }
+        return added;
+    }
+
     /** Where this room's first way-out check stood: every later check must lead back here (cleared in resetRoam). */
     private static BlockPos exitAnchor = null;
 

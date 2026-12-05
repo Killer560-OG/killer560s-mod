@@ -221,6 +221,16 @@ public final class EtherwarpPathfinder {
             return new ChainProbe(search, leg, from);
         }
 
+        /** After {@link #step} said FALSE: every landing the chain search reached (x, y, z a block), none of which leads back either. */
+        public int[] reached() {
+            return search.reachedBlocks();
+        }
+
+        /** Landings expanded so far, over every {@link #step}. */
+        public int expanded() {
+            return search.expanded;
+        }
+
         /** Searches up to {@code sliceNs} more: TRUE a chain exists, FALSE none (all reachable searched), null not yet. */
         public Boolean step(long sliceNs) {
             leg.deadlineNanos = System.nanoTime() + sliceNs;
