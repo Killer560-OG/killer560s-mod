@@ -92,7 +92,7 @@ public final class QuizSolverFeature {
                     String body = alpha ? line.substring(ALPHA_TAG.length()) : line;
                     int tab = body.indexOf('\t');
                     Map<String, String> into = alpha ? LEARNED_ALPHA : LEARNED;
-                    if (tab > 0 && into.size() < MAX_LEARNED && !isHeaderLine(body.substring(0, tab))) {
+                    if (tab > 0 && into.size() < MAX_LEARNED && isQuestionLine(body.substring(0, tab))) {
                         into.put(body.substring(0, tab), body.substring(tab + 1));
                     }
                 }
@@ -145,6 +145,12 @@ public final class QuizSolverFeature {
         return HEADER.matcher(line.trim()).matches();
     }
 
+    /** A real quiz question ends in a question mark (or is a table key); the stash reminder and headers are not. */
+    public static boolean isQuestionLine(String line) {
+        String t = line.trim();
+        return !isHeaderLine(t) && (t.endsWith("?") || tableAnswers(ANSWERS, t) != null || tableAnswers(ALPHA_ANSWERS, t) != null);
+    }
+
     /** Oruo called the question correct and the table had no matching option: keep the option that was clicked. */
     private static void learnFromClick(boolean alpha) {
         if (!noAnswer || question == null || clickedOption < 0 || optionText[clickedOption] == null) {
@@ -156,6 +162,7 @@ public final class QuizSolverFeature {
 
     /** Keeps an answer for one server and saves both servers' answers. Public for the testkit. */
     public static void learn(boolean alpha, String q, String answer) {
+        if (!isQuestionLine(q)) return;
         Map<String, String> into = alpha ? LEARNED_ALPHA : LEARNED;
         into.put(q, answer);
         if (into.size() > MAX_LEARNED) {
@@ -196,12 +203,10 @@ public final class QuizSolverFeature {
             lastRoomEntry = current;
             if (QuizState.inProgress()) {
                 // Oruo asks the next question wherever he is: a question asked in another room must still be known on return.
-                for (TriviaOption option : options) {
-                    option.blockPos = null;
-                }
+                // Pillar positions stay, so the highlight also draws outside the room.
                 if (!"none".equals(LOG.roomKey) || (current != null && "Quiz".equals(current.name))) {
                     LOGGER.info("[QuizSolver] room changed to {} while the quiz is in progress ({}): keeping the question"
-                                    + " (answers known={}), recomputing pillar positions",
+                                    + " (answers known={}), keeping pillar positions",
                             current == null ? "no known room" : current.name, QuizState.describe(), triviaAnswers != null);
                 }
             } else {
@@ -276,12 +281,12 @@ public final class QuizSolverFeature {
         String trimmed = msg.trim();
         int slot = startsWithAnswerLetter(trimmed) ? "\u24d0\u24d1\u24d2".indexOf(Character.toLowerCase(trimmed.charAt(0))) : -1;
         if (slot >= 0) optionText[slot] = trimmed.substring(1).trim();
-        // The question is the line after Oruo's "Question #N" header (its centering padding shrinks with its length).
+        // The question is the first non-blank line after Oruo's "Question #N" header (its centering padding shrinks
+        // with its length); a stash reminder or other centered line before it is ignored.
         if (isHeaderLine(trimmed) && !trimmed.isEmpty()) {
             afterHeader = true;
-        } else {
-            if (question == null && slot < 0 && !trimmed.isEmpty()
-                    && (afterHeader || msg.startsWith("          ") && QuizState.inProgress())) question = trimmed;
+        } else if (!trimmed.isEmpty()) {
+            if (question == null && slot < 0 && afterHeader) question = trimmed;
             afterHeader = false;
         }
         if (startsWithAnswerLetter(trimmed) && triviaAnswers != null

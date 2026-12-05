@@ -8,7 +8,8 @@
     "blurb": "Changes in this update.",
     "items": [
      "Quick Drop: \"You cannot drop items yet!\" right after joining a lobby no longer makes it skip that item for the whole session; it waits 2 seconds and throws it again.",
-     "Blood Rush Helper: with Hide Secret Waypoints on, a rush room that is cleared and whose wither door toward blood is open shows its secret waypoints again."
+     "Blood Rush Helper: with Hide Secret Waypoints on, a rush room that is cleared and whose wither door toward blood is open shows its secret waypoints again.",
+     "Quiz Solver: a stash reminder between questions no longer replaces the question, the unique minions answer is known, and the answer highlight also draws outside the Quiz room."
     ]
    }
   ]
