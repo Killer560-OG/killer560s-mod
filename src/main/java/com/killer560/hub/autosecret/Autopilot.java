@@ -542,19 +542,22 @@ final class Autopilot {
         if (key != null) {
             return key;
         }
-        // Every secret route, clear and go-back is done: now the prince's tomb Auto Clear left, if the score still wants it.
-        String prince = party || princeFinalGiven || s.currentTotal() >= 300 ? null : AutoClearFeature.princeLater();
-        if (prince != null) {
-            for (RoomStatus.Room r : rooms) {
-                if (r.name().equals(prince) && dist.containsKey(r.room())) {
-                    princeFinalGiven = true;
-                    AutoClearFeature.princeNow(prince);
-                    AutopilotPlanner.Candidate pc = new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.CLEAR, keyOf(r), 1.0,
-                            30, false, -1);
-                    return begin(layout, head, new AutopilotPlanner.Choice(pc, "the last step: the prince's tomb in "
-                            + prince, List.of(pc)), rooms);
-                }
+        // Every secret route, clear and go-back is done: now the prince's tomb or crypts Auto Clear left (crypt-step-1204: the
+        // nearest first, one room a decision, while the score is still short of 300).
+        RoomStatus.Room last = null;
+        for (RoomStatus.Room r : party || s.currentTotal() >= 300 ? List.<RoomStatus.Room>of() : rooms) {
+            if (AutoClearFeature.princeLaterHas(r.name()) && dist.containsKey(r.room())
+                    && (last == null || dist.get(r.room()) < dist.get(last.room()))) {
+                last = r;
             }
+        }
+        if (last != null) {
+            princeFinalGiven = true;
+            AutoClearFeature.princeNow(last.name());
+            AutopilotPlanner.Candidate pc = new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.CLEAR, keyOf(last), 1.0,
+                    30, false, -1);
+            return begin(layout, head, new AutopilotPlanner.Choice(pc, "the last step: the prince's tomb or a crypt in "
+                    + last.name(), List.of(pc)), rooms);
         }
         LOGGER.info("{} | nothing left it can reach ({} candidate(s), none worth score)", head, cands.size());
         return finish(!party || !AutopilotScore.reached300(s), "nothing left it can reach");

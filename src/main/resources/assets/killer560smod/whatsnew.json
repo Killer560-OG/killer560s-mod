@@ -38,7 +38,8 @@
      "Auto Clear and Interactive Map: a path warp sent two ticks after the sneak now waits one tick when the standing eye would land it more than 3 blocks past its aim, instead of being cast from the wrong height and landing far off.",
      "Auto Secret and Autopilot: a room's last chest is no longer left behind when the route ends on a warp that lands in reach of it (his Chains), Pipes is no longer counted done before its rotation is known, a go-back for a room whose route never ran starts at the route's start node, and New Trap and Old Trap count as one secret room for the planner.",
      "Dungeons Autopilot Secret Then Clear now gets every secret needed for 300 score before it clears a single room: the chest rule's come-back and a missed insta clear wait for the clears phase",
-     "AP3: a Blink Charge that started while you stood in a terminal now ends when you leave the charge node's box (a lava push, a dropped terminal), so it no longer starts charging in midair far from its node."
+     "AP3: a Blink Charge that started while you stood in a terminal now ends when you leave the charge node's box (a lava push, a dropped terminal), so it no longer starts charging in midair far from its node.",
+     "Auto Clear now opens and kills a plain crypt in or beside the room it clears while the tab shows fewer than 5 crypts and the score is under 300, and Dungeons Autopilot Solo's last phase goes to each room that still has a crypt or prince tomb, nearest first."
     ]
    }
   ]

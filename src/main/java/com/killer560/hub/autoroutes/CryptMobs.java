@@ -71,6 +71,11 @@ public final class CryptMobs {
         return near(client, player, range, true);
     }
 
+    /** Every crypt undead or prince alive within {@code range} blocks (crypt-step-1204: Auto Clear kills what a crypt it opened gives). */
+    public static List<LivingEntity> cryptNear(Minecraft client, LocalPlayer player, double range) {
+        return near(client, player, range, false);
+    }
+
     private static boolean named(String raw, boolean princeOnly) {
         return isCryptName(raw) && (!princeOnly || ChatFormatting.stripFormatting(raw).contains("Prince"));
     }

@@ -3999,9 +3999,9 @@ public final class AutoClearFeature {
         princeLast = on;
     }
 
-    /** A room whose prince tomb was left for last, or null. */
-    public static String princeLater() {
-        return princeLater.isEmpty() ? null : princeLater.iterator().next();
+    /** Whether {@code room}'s prince tomb or crypt was left for last. */
+    public static boolean princeLaterHas(String room) {
+        return princeLater.contains(room);
     }
 
     /** The last phase goes to {@code room} for its prince: the next visit looks at the tomb again and opens it. */
@@ -4014,10 +4014,29 @@ public final class AutoClearFeature {
         }
     }
 
-    /** Whether the score still wants the prince's bonus point and Blood Rush Split is not what is running. */
+    /** The kind of tomb the step is on: a prince's, or one of the five crypts (crypt-step-1204). */
+    private static com.killer560.hub.secretwaypoints.CryptScanner.Type tombType =
+            com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE;
+    /** The tab's "Crypts: N" when the crypt's tomb was opened. */
+    private static int cryptsAtOpen = -1;
+
+    /** Whether the tab's crypt count (read fresh) is known and short of the five the score counts. */
+    private static boolean cryptsShort() {
+        int n = com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(Minecraft.getInstance());
+        return n >= 0 && n < com.killer560.hub.autosecret.AutopilotScore.CRYPT_CAP;
+    }
+
+    /** Whether a tomb of this type still adds score: the prince's point, or one of the five crypts. */
+    private static boolean tombWanted(com.killer560.hub.secretwaypoints.CryptScanner.Type t) {
+        return t == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE
+                ? !com.killer560.hub.scorecalc.ScoreCalculatorFeature.isPrinceKilled() : cryptsShort();
+    }
+
+    /** Whether the score still wants the prince's or a crypt's point and Blood Rush Split is not what is running. */
     private static boolean princeNeeded() {
-        if (com.killer560.hub.scorecalc.ScoreCalculatorFeature.isPrinceKilled()
-                || AutoClearConfig.getInstance().getMode() == AutoClearConfig.Mode.BLOOD_RUSH_SPLIT || doorOnly) {
+        if (AutoClearConfig.getInstance().getMode() == AutoClearConfig.Mode.BLOOD_RUSH_SPLIT || doorOnly
+                || !tombWanted(com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE)
+                && !tombWanted(com.killer560.hub.secretwaypoints.CryptScanner.Type.CRYPT)) {
             return false;
         }
         var res = com.killer560.hub.scorecalc.ScoreCalculatorFeature.currentResult();
@@ -4028,7 +4047,9 @@ public final class AutoClearFeature {
     private static List<Entity> starredAndPrince(Minecraft client, java.util.Map<Integer, String> tags) {
         List<Entity> out = MobEspFeature.starredMobs(client, tags);
         if (princeHunt && client.player != null) {
-            for (Entity p : com.killer560.hub.autoroutes.CryptMobs.princeNear(client, client.player, 64)) {
+            for (Entity p : tombType == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE
+                    ? com.killer560.hub.autoroutes.CryptMobs.princeNear(client, client.player, 64)
+                    : com.killer560.hub.autoroutes.CryptMobs.cryptNear(client, client.player, 64)) {
                 if (!out.contains(p)) {
                     out.add(p);
                     homeRooms.putIfAbsent(p.getId(), roomName);
@@ -4074,9 +4095,11 @@ public final class AutoClearFeature {
             }
             int[] wide = {b[0] - PRINCE_BESIDE, b[1] - PRINCE_BESIDE, b[2] + PRINCE_BESIDE, b[3] + PRINCE_BESIDE};
             for (var f : com.killer560.hub.secretwaypoints.CryptScanner.scan(client.level, wide)) {
-                double sq = client.player.distanceToSqr(f.anchor().getX(), f.anchor().getY(), f.anchor().getZ());
-                if (f.type() == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE && sq < bestSq
-                        && !princeTried.contains(f.anchor().asLong()) && princeStanding(client, f.blocks()) == f.blocks().size()) {
+                // The prince's tomb first (a standing prince is the rarer point), then the nearest crypt.
+                double sq = client.player.distanceToSqr(f.anchor().getX(), f.anchor().getY(), f.anchor().getZ())
+                        + (f.type() == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE ? 0 : 1.0e9);
+                if (tombWanted(f.type()) && sq < bestSq && !princeTried.contains(f.anchor().asLong())
+                        && princeStanding(client, f.type(), f.blocks()) == f.blocks().size()) {
                     best = f;
                     bestSq = sq;
                 }
@@ -4092,18 +4115,21 @@ public final class AutoClearFeature {
             return;
         }
         princeTried.add(best.anchor().asLong());
+        tombType = best.type();
+        cryptsAtOpen = com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(client);
         princeAnchor = best.anchor();
         midasLid = best.blocks();
         princeDone = false;
-        LOGGER.info("[AutoClear] Prince: tomb of {} blocks at {} in or beside {} - opening it (the bonus point is still wanted)",
+        LOGGER.info("[AutoClear] Prince: {} of {} blocks at {} in or beside {} - opening it (the bonus point is still wanted)",
+                tombType == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE ? "tomb" : "crypt",
                 midasLid.size(), princeAnchor.toShortString(), roomName);
     }
 
-    private static int princeStanding(Minecraft client, List<BlockPos> blocks) {
+    private static int princeStanding(Minecraft client, com.killer560.hub.secretwaypoints.CryptScanner.Type type,
+                                      List<BlockPos> blocks) {
         int n = 0;
         for (BlockPos p : blocks) {
-            if (com.killer560.hub.secretwaypoints.CryptScanner.stillThere(client.level,
-                    com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE, p)) {
+            if (com.killer560.hub.secretwaypoints.CryptScanner.stillThere(client.level, type, p)) {
                 n++;
             }
         }
@@ -4126,12 +4152,15 @@ public final class AutoClearFeature {
         }
         if (princeHunt) {
             // The prince is killed, not just seen: it ends only on its death (the score), or with none left in reach.
-            boolean gone = com.killer560.hub.scorecalc.ScoreCalculatorFeature.isPrinceKilled()
-                    || princeSeen && com.killer560.hub.autoroutes.CryptMobs.princeNear(client, player, 64).isEmpty();
+            boolean prince = tombType == com.killer560.hub.secretwaypoints.CryptScanner.Type.PRINCE;
+            boolean gone = (prince ? com.killer560.hub.scorecalc.ScoreCalculatorFeature.isPrinceKilled()
+                    : com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(client) > cryptsAtOpen && cryptsAtOpen >= 0)
+                    || princeSeen && (prince ? com.killer560.hub.autoroutes.CryptMobs.princeNear(client, player, 64)
+                    : com.killer560.hub.autoroutes.CryptMobs.cryptNear(client, player, 64)).isEmpty();
             if (gone
                     || ClearExecutor.clientTick() - princeOpenedAt
                     > PRINCE_SPAWN_TICKS + com.killer560.hub.util.ServerLag.ticksSince(princeLag)) {
-                LOGGER.info("[AutoClear] Prince: {}", princeSeen || com.killer560.hub.scorecalc.ScoreCalculatorFeature.isPrinceKilled()
+                LOGGER.info("[AutoClear] Prince: {}", princeSeen || gone
                         ? "killed or gone - on with the clear" : "none appeared after its tomb opened - on with the clear");
                 princeHunt = false;
                 princeDone = true;
@@ -4141,12 +4170,12 @@ public final class AutoClearFeature {
             action = "waiting for the prince";
             return true;
         }
-        if (princeStanding(client, midasLid) < midasLid.size()) {
+        if (princeStanding(client, tombType, midasLid) < midasLid.size()) {
             princeHunt = true;
             princeOpenedAt = ClearExecutor.clientTick();
             princeLag = com.killer560.hub.util.ServerLag.mark();
             LOGGER.info("[AutoClear] Prince: tomb at {} opened ({} of {} blocks gone{})", princeAnchor.toShortString(),
-                    midasLid.size() - princeStanding(client, midasLid), midasLid.size(), midasBooms > 0 ? ", " + midasWait
+                    midasLid.size() - princeStanding(client, tombType, midasLid), midasLid.size(), midasBooms > 0 ? ", " + midasWait
                             + " tick(s) after Superboom " + midasBooms : ", not by Auto Clear");
             midasWait = -1;
             return true;
