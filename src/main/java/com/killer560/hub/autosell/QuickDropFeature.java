@@ -4,6 +4,7 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.FeatureGuard;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
@@ -28,7 +29,7 @@ import java.util.Set;
  * throw click (button 1, the whole stack) per tick through {@link ActionGate}. Any click, key press or scroll of his resets
  * the wait and so stops it on the next tick; mouse movement does not. Only the 36 main and hotbar slots are touched, never
  * armor, the crafting grid or the off hand; the held hotbar slot is included. The never-sell list always wins. Each slot is
- * thrown once per opening, and a "cannot drop" line from the server marks that identity skipped for the session: no retry loop.
+ * thrown once per opening, and a "cannot drop" line from the server marks that identity skipped until the next join; "cannot drop items yet" only holds throws 2 s and retries.
  */
 public final class QuickDropFeature {
 
@@ -42,6 +43,9 @@ public final class QuickDropFeature {
     /** A client tick that runs right after a stalled one must not put a second throw into the same server tick. */
     private static long lastThrowNanos;
     private static int tickNo;
+    private static int lastThrownSlot = -1;
+    /** "You cannot drop items yet!" is temporary: no throws until this tick. */
+    private static int holdUntilTick;
     /** Stacks thrown since the screen opened, for the testkit. */
     private static int thrownCount;
 
@@ -59,9 +63,16 @@ public final class QuickDropFeature {
             ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> touch());
             ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, sx, sy) -> touch());
         });
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> refused.clear());
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-            if (lastThrown != null && tickNo - lastThrownTick < 60
-                    && ChatFormatting.stripFormatting(message.getString()).toLowerCase(java.util.Locale.ROOT).contains("cannot drop")) {
+            if (lastThrown == null || tickNo - lastThrownTick >= 60) {
+                return;
+            }
+            String text = ChatFormatting.stripFormatting(message.getString()).toLowerCase(java.util.Locale.ROOT);
+            if (text.contains("cannot drop items yet")) {
+                thrown.remove(lastThrownSlot);
+                holdUntilTick = tickNo + 40;
+            } else if (text.contains("cannot drop")) {
                 refused.add(lastThrown);
             }
         });
@@ -102,6 +113,7 @@ public final class QuickDropFeature {
         skip.add(slot.index);
         lastThrown = AutoSellFeature.keepOrIdentity(slot.getItem(), AutoSellConfig.getInstance().isKeepMaxSkeletonMaster());
         lastThrownTick = tickNo;
+        lastThrownSlot = slot.index;
         thrownCount++;
         lastThrowNanos = System.nanoTime();
         client.gameMode.handleContainerInput(menu.containerId, slot.index, 1, ContainerInput.THROW, client.player);
@@ -122,7 +134,7 @@ public final class QuickDropFeature {
         if (!cfg.isQuickDropEnabled() || client.player == null || client.gameMode == null) {
             return;
         }
-        if (idleTicks++ < cfg.getQuickDropDelayTenths() * 2) {
+        if (idleTicks++ < cfg.getQuickDropDelayTenths() * 2 || tickNo < holdUntilTick) {
             return;
         }
         AbstractContainerMenu menu = screen.getMenu();

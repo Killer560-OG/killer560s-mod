@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-05",
+  "summary": "Quick Drop: \"You cannot drop items yet!\" right after joining",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Quick Drop: \"You cannot drop items yet!\" right after joining a lobby no longer makes it skip that item for the whole session; it waits 2 seconds and throws it again."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-04",
   "summary": "Auto Clear no longer stands still after warping into a room:",
   "sections": [
