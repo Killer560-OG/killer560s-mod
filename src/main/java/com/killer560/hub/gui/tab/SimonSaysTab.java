@@ -13,20 +13,11 @@ import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
-/** Simon Says solver + automation settings - see {@link com.killer560.hub.simonsays.SimonSaysFeature}'s
- *  class doc for the real device layout/detection logic this is built on (/
- *  the reference, confirmed against this exact Minecraft version). The cheat-build rows (Trigger Bot, Auto
- *  Start, Auto Solve) moved to their own red section, {@link AutoSimonSaysTab}, on 2026-10-04 (killer560:
- *  "Move all the cheat stuff from Simon Says into its own red Simon Says portion"); the history below is
- *  theirs. Re-laid-out (2026-09-21, killer560's own explicit request) into one
- *  red divider per feature - Trigger Bot, then Auto Start, then Auto Solve, in that order - instead of
- *  one shared "Cheat Build - Automation" divider over all three; Auto Restart SS/Restart Key now nest
- *  under Auto Solve's own divider and only draw while it, respectively Auto Restart itself, is on. Same
- *  red-header convention every other cheat-only section in this mod uses (see SectionHeaders, and
- *  MaskInvincibilityTab/ObjectHiderTab for the header+toggle pattern this copies). Column widths are
- *  computed from the real {@code contentWidth} passed in rather than a hardcoded guess - a hardcoded
- *  108px column is what clipped "Announce Progress: ON" / "Announce Key: Not Set" in a real screenshot
- *  killer560 sent, since the real panel is noticeably wider than that. */
+/** Simon Says solver + automation settings, see {@link com.killer560.hub.simonsays.SimonSaysFeature}'s class doc for the
+ *  device layout/detection logic. The cheat rows (Trigger Bot, Auto Start, Auto Solve) are in {@link AutoSimonSaysTab},
+ *  one red divider per feature; Auto Restart SS/Restart Key nest under Auto Solve and draw only while it, and Auto
+ *  Restart itself, are on. Column widths come from the real {@code contentWidth}, not a hardcoded 108px that clipped
+ *  "Announce Progress: ON". */
 public class SimonSaysTab extends BaseTab implements KeyCaptureTab {
 
     private boolean capturingAnnounceKey = false;
@@ -87,10 +78,8 @@ public class SimonSaysTab extends BaseTab implements KeyCaptureTab {
         }
         y += 20;
 
-        // Opens a real color-picker screen (hue bar + saturation/value square + alpha) instead of
-        // cycling a fixed palette - killer560's explicit request. Each button's own click handler
-        // captures a fresh Minecraft/Screen reference each press so re-opening after a rebuild still
-        // points at the current tab's own screen instance.
+        // Opens a color-picker screen (hue bar, saturation/value square, alpha) rather than cycling a palette. Each button
+        // captures a fresh Minecraft/Screen reference per press so re-opening after a rebuild points at the current screen.
         widgets.add(SettingsButtonWidget.builder(com.killer560.hub.gui.ColorSwatch.label("1st Color", cfg.getFirstColor()), btn -> {
                     Minecraft client = Minecraft.getInstance();
                     McCompat.setScreen(client, new ColorPickerScreen(McCompat.screen(client), "First Color",

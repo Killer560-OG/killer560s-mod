@@ -35,20 +35,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 /**
- * The menu click sound (killer560, 2026-10-15: "custom click sounds in the gui with an option for them to work in normal
- * minecraft settings as well ... preset options and ways to import your own").
+ * The menu click sound. {@code SoundManagerClickMixin} hands every {@code minecraft:ui.button.click} instance to
+ * {@link #replace}, which swaps it for a bundled preset ({@code killer560smod:click_*}) or an imported file from
+ * {@link #importDir()}, on every screen; Default changes nothing (a volume above 100% still layers the vanilla click).
+ * Every other game sound goes to {@link SoundEffects#replace}.
  *
- * <p>Every button in the game, this mod's and Minecraft's, plays {@code minecraft:ui.button.click} through
- * {@code SoundManager.play}. The {@code SoundManagerClickMixin} hands each such instance to {@link #replace}, which swaps
- * it for the chosen sound: a bundled preset (a {@code killer560smod:click_*} event from {@code sounds.json}) or an
- * imported .ogg from {@link #importDir()}. The swap happens on every screen. Choosing Default changes nothing at all
- * (except that a volume above 100% still layers the vanilla click). Every other game sound goes to
- * {@link SoundEffects#replace}, which does the same for the Sound Effects the player has turned on.
- *
- * <p>An imported file is played through {@link ImportedSoundInstance}; {@code SoundBufferLibraryClickMixin} lets the
- * sound engine read it from the folder (it is not in any resource pack), via {@link ClickSoundBuffers}.
- *
- * <p>The presets are original synthesized sounds (tools/gen-click-sounds.py), CC0; see docs/SOUND-LICENSES.md.
+ * <p>An imported file plays through {@link ImportedSoundInstance}; {@code SoundBufferLibraryClickMixin} lets the engine
+ * read it from the folder via {@link ClickSoundBuffers}. The presets are original synthesized sounds (CC0, docs/SOUND-LICENSES.md).
  */
 public final class ClickSounds {
 
@@ -58,8 +51,7 @@ public final class ClickSounds {
     public static final String IMPORT_PREFIX = "import:";
     /** The sound event every button click plays. */
     public static final String VANILLA_CLICK = "minecraft:ui.button.click";
-    /** {@link #VANILLA_CLICK} as an id: every sound the game plays is checked against it, so the check compares ids
-     *  rather than building each sound's id string (mixin FPS pass, 2026-10-15). */
+    /** {@link #VANILLA_CLICK} as an id: compared per played sound, so no id string is built each time. */
     private static final Identifier VANILLA_CLICK_ID = Identifier.withDefaultNamespace("ui.button.click");
     static final String NAMESPACE = "killer560smod";
     /** An imported file may be at most this big (a click is a fraction of a second; this stops a song being dropped in). */
@@ -113,9 +105,7 @@ public final class ClickSounds {
         return PRESETS;
     }
 
-    /** The import folder's path, resolved once: {@code ModPaths.config} and {@code createDirectories} stat the disk, and
-     *  {@link #make} runs on the render thread for every click and sound effect. A vanished file is caught by the
-     *  {@code isRegularFile} check there, so the folder itself need not be re-checked per sound. */
+    /** The import folder's path, resolved once: {@link #make} runs on the render thread per sound, and the {@code isRegularFile} check there catches a vanished file. */
     private static volatile Path importDirPath;
 
     private static Path importDirPath() {
@@ -199,9 +189,8 @@ public final class ClickSounds {
     }
 
     /**
-     * The sound {@code id} makes at {@code volume}, or null (Default, or an import that is gone). {@code at} is the game
-     * sound it replaces when it is a sound effect: the new one is then heard from the same place, at the same pitch and
-     * source, and fades with distance. Null {@code at} is a UI click (master volume, no position).
+     * The sound {@code id} makes at {@code volume}, or null (Default, or a vanished import). {@code at} is the game
+     * sound it replaces: the new one is heard from the same place, pitch and source. Null {@code at} is a UI click.
      */
     public static SoundInstance make(String id, float volume, SoundInstance at) {
         if (id == null || DEFAULT_ID.equals(id)) {
@@ -234,11 +223,7 @@ public final class ClickSounds {
         return null;
     }
 
-    /**
-     * {@code at}'s pitch. A sound the game has just handed {@code SoundManager.play} is not resolved yet, and its
-     * {@code getPitch()} throws on the null sound - which made every Sound Effect fall back to the game's sound until
-     * 2026-10-20 - so an unresolved one plays at 1.0.
-     */
+    /** {@code at}'s pitch; a sound not yet resolved has a null Sound and {@code getPitch()} throws, so it plays at 1.0. */
     private static float pitchOf(SoundInstance at) {
         try {
             return at.getPitch();
@@ -247,10 +232,7 @@ public final class ClickSounds {
         }
     }
 
-    /**
-     * Whether {@code id} can be played: Default always; a preset when the loaded resources have its sound event (a
-     * resource pack or a broken jar can leave it out); an import while its file is still in {@link #importDir()}.
-     */
+    /** Whether {@code id} can be played: a preset needs its sound event loaded, an import its file still in {@link #importDir()}. */
     public static boolean available(String id, SoundManager sounds) {
         if (id == null || DEFAULT_ID.equals(id)) {
             return true;
@@ -287,12 +269,9 @@ public final class ClickSounds {
     private static volatile int slotClicks;
 
     /**
-     * Called for every instance handed to {@code SoundManager.play}: a vanilla button click comes back as the chosen
-     * sound, a sound effect is handed on to {@link SoundEffects}, anything else comes back untouched. It applies on every
-     * screen (killer560, 2026-10-18: "the click sounds if on should work for all menus regardless"). Above 100% the click
-     * is played in layers - the sound engine clamps one instance's gain to 1.0, so 300% is three copies playing together
-     * (each source adds to the mix). Null means play nothing: the hook then drops {@code in} and plays no sound in its
-     * place. Anything other than {@code in} is played INSTEAD of it; {@code in} itself never reaches the engine then.
+     * Called for every instance handed to {@code SoundManager.play}: a button click comes back as the chosen sound, a
+     * sound effect goes to {@link SoundEffects}, anything else comes back untouched. Above 100% the click is layered
+     * (the engine clamps one instance to gain 1.0). Null means play nothing; anything but {@code in} is played instead.
      */
     public static SoundInstance replace(SoundInstance in) {
         return replace(in, 0);
@@ -382,13 +361,11 @@ public final class ClickSounds {
         }
     }
 
-    /** Extra layers started for loud clicks (testkit evidence). */
     public static int layersPlayed() {
         return layersPlayed;
     }
 
-    /** Plays the chosen click for a left click on an item slot in any container screen (Hypixel's menus are chests; vanilla
-     *  makes no sound there). Does nothing on Default. */
+    /** Plays the chosen click for a left click on an item slot in any container screen (Hypixel's menus are chests). */
     public static void playSlotClick() {
         ClickSoundConfig cfg = ClickSoundConfig.getInstance();
         if (DEFAULT_ID.equals(cfg.getChoice())) {
@@ -405,14 +382,11 @@ public final class ClickSounds {
         }
     }
 
-    /** Slot clicks in container screens that played the click (testkit evidence). */
     public static int slotClicks() {
         return slotClicks;
     }
 
-    /** Hooks every container screen - a Skyblock chest, the mod's own inventory-style screens and the vanilla ones (killer560,
-     *  2026-10-18: the chest hook used to match only the vanilla ContainerScreen class): a left click on a slot holding an
-     *  item plays the click. */
+    /** Hooks every container screen, the mod's own included: a left click on a slot holding an item plays the click. */
     public static void register() {
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (!(screen instanceof AbstractContainerScreen<?> container)) {
@@ -454,8 +428,7 @@ public final class ClickSounds {
     }
 
     /**
-     * Imports the file whose path is on the clipboard (the quotes Explorer's "Copy as path" adds are stripped). Returns the
-     * name it was saved as.
+     * Imports the file whose path is on the clipboard. Returns the name it was saved as.
      * @throws IOException with the message to show him when it is refused
      */
     public static String importClipboard(String clip) throws IOException {
@@ -463,8 +436,7 @@ public final class ClickSounds {
     }
 
     /**
-     * The path on the clipboard, with the quotes Explorer's "Copy as path" adds stripped: the import path every import
-     * button shares (Click Sounds, Sound Effects, Theme Music, Theme Background).
+     * The path on the clipboard with Explorer's "Copy as path" quotes stripped; shared by every import button.
      * @param empty the message for an empty clipboard
      * @throws IOException with the message to show him when it is not a path
      */
@@ -484,13 +456,11 @@ public final class ClickSounds {
     }
 
     /**
-     * Copies {@code source} into the import folder after checking it is a short, readable sound. An .ogg, .wav, .mp3, .aiff
-     * or .au that is at most {@link #MAX_SECONDS} long and {@link #MAX_IMPORT_BYTES} big is kept as it is, with no ffmpeg
-     * needed. Anything else - a video (only its audio is used), another audio type, or a longer or bigger sound - is cut to
-     * its first {@link #CONVERT_SECONDS} and saved as .ogg by ffmpeg, which must be installed (killer560, 2026-10-18: "any
-     * sound file type can be used even a video but it just uses the audio").
+     * Copies {@code source} into the import folder after checking it is a short, readable sound. A native format within
+     * {@link #MAX_SECONDS} and {@link #MAX_IMPORT_BYTES} is kept as it is; anything else (video: only its audio) is cut
+     * to its first {@link #CONVERT_SECONDS} and saved as .ogg by ffmpeg, which must be installed.
      * @return the file name it was saved as
-     * @throws IOException with a message fit to show him when it is refused; a file with no sound says so
+     * @throws IOException with a message fit to show him when it is refused
      */
     public static String importFile(Path source) throws IOException {
         if (source == null || !Files.isRegularFile(source)) {
@@ -577,30 +547,23 @@ public final class ClickSounds {
         }
     }
 
-    /**
-     * The id of the last sound this hook handed the engine for a button click or a replaced Sound Effect (testkit
-     * evidence): the chosen sound's id, {@link #SILENT_ID} for a click silenced on the Sound Effects tab, "" before any.
-     */
+    /** The id of the last sound handed to the engine for a click or replaced effect ({@link #SILENT_ID} when silenced), "" before any. */
     public static String lastPlayedId() {
         return lastPlayedId;
     }
 
-    /** A replaced Sound Effect records the sound it played here too. */
     static void recordPlayed(String id) {
         lastPlayedId = id;
     }
 
-    /** Button clicks silenced because the Sound Effects tab was open (testkit evidence). */
     public static int silentClicks() {
         return silentClicks;
     }
 
-    /** Button clicks seen by {@link #replace}. */
     public static int clicksSeen() {
         return played;
     }
 
-    /** Button clicks {@link #replace} swapped for the chosen sound. */
     public static int clicksReplaced() {
         return replaced;
     }

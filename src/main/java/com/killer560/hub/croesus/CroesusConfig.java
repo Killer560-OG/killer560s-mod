@@ -9,16 +9,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted settings for Chest Profit, the Croesus Profit Logger and Auto Croesus - see
- *  {@link ChestProfitFeature}, {@link CroesusProfitLog}, {@link AutoCroesusFeature}. Everything ships OFF. */
+/** Settings for Chest Profit, the Croesus Profit Logger and Auto Croesus; everything ships OFF. */
 public final class CroesusConfig {
 
-    /** What decides whether Auto Croesus spends a real Dungeon Chest Key on a second chest - killer560
-     *  (2026-09-27): "have an option for it to use based off of key insta buy price, buy offer price, or
-     *  by set profit." {@link #SET_PROFIT} is the original, sole behavior ({@link #autoKeyMinProfitK});
-     *  the other two swap that fixed number for the key's own live Bazaar price (see
-     *  {@link AutoCroesusFeature#keyModeThreshold}) - falling back to {@link #autoKeyMinProfitK} if that
-     *  price hasn't loaded yet, same as every other "prices not ready" case in Croesus. */
+    /** What decides whether Auto Croesus spends a real Dungeon Chest Key on a second chest: a set profit ({@link #autoKeyMinProfitK}) or the key's live Bazaar price, falling back to the set profit while prices have not loaded. */
     public enum ChestKeyMode {
         SET_PROFIT("Set Profit"), KEY_INSTA_BUY("Key Insta-Buy"), KEY_BUY_OFFER("Key Buy-Offer");
 
@@ -38,10 +32,8 @@ public final class CroesusConfig {
     }
 
     /**
-     * What a Bazaar item in a dungeon chest is worth (killer560, 2026-10-11: "croesus should have a profit option by insta
-     * sell or sell offer"). Hypixel's quick_status names them backward (docs/LESSONS.md): {@code sellPrice} is what an
-     * instant sell gets, {@code buyPrice} is the cheapest sell offer, i.e. what a sell order of yours has to undercut.
-     * Auction-house items stay on lowest BIN in both modes.
+     * What a Bazaar item in a dungeon chest is worth. Hypixel's quick_status names them backward (docs/LESSONS.md):
+     * {@code sellPrice} is an instant sell, {@code buyPrice} the cheapest sell offer. Auction items stay on lowest BIN.
      */
     public enum PriceMode {
         INSTA_SELL("Insta-Sell"), SELL_OFFER("Sell Offer");
@@ -64,21 +56,17 @@ public final class CroesusConfig {
     public static final int MAX_DELAY_BOUND_MS = 2000;
     /** Min-profit slider range for Auto Croesus, in thousands of coins (0 - 20M). */
     public static final int MAX_MIN_PROFIT_K = 20_000;
-    /** Chest Key Min Profit runs 0 to 2,000,000 in 20k steps (killer560, 2026-10-13). */
+    /** Chest Key Min Profit runs 0 to 2,000,000 in 20k steps. */
     public static final int MAX_KEY_MIN_PROFIT_K = 2_000;
     public static final int KEY_MIN_PROFIT_STEP_K = 20;
 
     private static CroesusConfig instance;
 
-    // Both profit trackers ON by default since 2026-10-04 (killer560: "Make all profit trackers on by default").
     private boolean chestProfitEnabled = false;
     private boolean includeEssence = true;
-    /** In a run's chest view: the most profitable chest at its normal cost, green - the free claim (killer560,
-     *  2026-10-13). Was "Highlight Best" (key highlightBest), carried over on load. */
+    /** In a run's chest view: the most profitable chest at its normal cost, green (the free claim). Was "Highlight Best", carried over on load. */
     private boolean highlightFreeChest = true;
-    /** In a run's chest view: the one chest worth coming back for with a Dungeon Chest Key, orange - the same rule that
-     *  makes a run "needs a key" in the run list. Replaces "Second Best With Key" (highlightSecondWithKey, default off),
-     *  which is not carried over: he asked for this one on (2026-10-13). */
+    /** In a run's chest view: the one chest worth coming back for with a Dungeon Chest Key, orange (the same rule as "needs a key" in the run list). Not carried over from the old "Second Best With Key". */
     private boolean highlightKeyChest = true;
     public static final int DEFAULT_CHEST_FREE_COLOR = 0x3FD94A;
     public static final int DEFAULT_CHEST_KEY_COLOR = 0xFF9A1F;
@@ -86,45 +74,31 @@ public final class CroesusConfig {
     private int chestKeyColor = DEFAULT_CHEST_KEY_COLOR;
     /** Color the run heads in the Croesus menu by whether anything has been claimed from them yet. */
     private boolean highlightRuns = false;
-    /** Highlight Runs' colors (killer560, 2026-10-12: "the highlight runs portion of croesus just kind of looks like
-     *  poop"): a light tint and a thin inset border on a run nothing was claimed from, a dark tint on one already
-     *  claimed. RGB; the alphas are fixed in ChestProfitFeature. */
+    /** Highlight Runs' colors: a light tint and thin inset border on a run nothing was claimed from, a dark tint on a claimed one. RGB; alphas are fixed in ChestProfitFeature. */
     public static final int DEFAULT_RUN_UNCLAIMED_COLOR = 0xFF8C1A;
     public static final int DEFAULT_RUN_CLAIMED_COLOR = 0x202020;
-    /** killer560, 2026-10-12: "if i need to go back and use a chest key it should also have a different highlight" -
-     *  a claimed run whose second chest is worth a key (Auto Croesus's key rules); never hidden. Magenta since
-     *  2026-10-12 ("these colors are hard to actually tell if they are different": the old gold read as the unclaimed
-     *  orange over Hypixel's green and red heads), with a thicker border and a key mark; a solid
-     *  purple-magenta fill since 2026-10-13 (0xCC0096 sat 28.6 deltaE from the key-used gray). */
+    /** A claimed run whose second chest is worth a key (Auto Croesus's key rules); never hidden. Solid purple-magenta fill with a thick border and key mark so it reads apart from the other states. */
     public static final int DEFAULT_RUN_KEY_COLOR = 0x9B00B2;
-    /** Earlier needs-a-key defaults (gold, then 0xCC0096): a config still on one moves to the new one. */
+    /** Earlier needs-a-key defaults (gold, 0xCC0096): a config still on one moves to the new one. */
     static final int[] LEGACY_RUN_KEY_COLORS = {0xFFD000, 0xCC0096};
-    /** A claimed run whose chests were not looked at yet: a solid 2 px outline in a muted teal, no fill, no mark (a
-     *  full outline since 2026-10-13, his ask; muted so the filled action states still stand out) - nothing to do until
-     *  he looks. */
+    /** A claimed run whose chests were not looked at yet: a solid 2 px muted teal outline, no fill, no mark. */
     public static final int DEFAULT_RUN_UNKNOWN_COLOR = 0x728F8D;
-    /** Earlier not-looked-at default (bright cyan, which as a full outline outshone the action states - 2026-10-13):
-     *  a config still on it moves to the muted one. */
+    /** Earlier not-looked-at default (bright cyan): a config still on it moves to the muted one. */
     static final int[] LEGACY_RUN_UNKNOWN_COLORS = {0x7DF9FF};
     private int runUnknownColor = DEFAULT_RUN_UNKNOWN_COLOR;
     /** A one-line key to the run colors in the Croesus info box. */
     private boolean showRunLegend = true;
-    /** "If no chest key then it should be different": claimed, no key used, nothing left worth a key. A muted gray-blue
-     *  2 px outline (2026-10-13), so it reads apart from the dark key-used tint and, for a protanope, from the deep magenta
-     *  needs-a-key (2026-10-12; 0x2F6FD0 was too close to it). */
+    /** Claimed, no key used, nothing left worth a key: a muted gray-blue 2 px outline, apart from the key-used tint and the needs-a-key magenta (also for a protanope). */
     public static final int DEFAULT_RUN_OPENED_COLOR = 0x798FAD;
-    /** Earlier opened defaults (0x3A4A66, 0x2F6FD0, then 0x578DD9 until the full outlines of 2026-10-13 needed a muted
-     *  blue): a config still on one moves to the new one. */
+    /** Earlier opened defaults (0x3A4A66, 0x2F6FD0, 0x578DD9): a config still on one moves to the new one. */
     static final int[] LEGACY_RUN_OPENED_COLORS = {0x3A4A66, 0x2F6FD0, 0x578DD9};
     private int runKeyColor = DEFAULT_RUN_KEY_COLOR;
     private int runOpenedColor = DEFAULT_RUN_OPENED_COLOR;
     private int runUnclaimedColor = DEFAULT_RUN_UNCLAIMED_COLOR;
     private int runClaimedColor = DEFAULT_RUN_CLAIMED_COLOR;
-    /** killer560, 2026-10-12: "make an option to hide opened chests" - runs already claimed from draw as empty
-     *  slots, show no tooltip and take no click (Auto Croesus still reads and clicks the real slots). */
+    /** Runs already claimed from draw as empty slots, show no tooltip and take no click (Auto Croesus still reads and clicks the real slots). */
     private boolean hideOpenedRuns = false;
-    /** See {@link PriceMode}. Before it existed Croesus followed the RNG Meter's "Use Instant-Buy Price", so a config
-     *  without the key starts where that setting left it (on = buyPrice = Sell Offer). */
+    /** See {@link PriceMode}. A config without the key starts where the RNG Meter's "Use Instant-Buy Price" left it (on = buyPrice = Sell Offer). */
     private PriceMode priceMode = PriceMode.INSTA_SELL;
     private boolean loggerEnabled = false;
     private boolean loggerChatSummary = true;
@@ -135,25 +109,22 @@ public final class CroesusConfig {
     /** Spend a Dungeon Chest Key on a further chest in the same run when it clears {@link #autoKeyMinProfitK}. */
     private boolean autoUseChestKeys = false;
     private int autoKeyMinProfitK = 1_000;
-    /** Key Buy-Offer by default since 2026-10-13 (killer560: "Use Key Based On defaults to Key Buy Offer"). */
+    /** Key Buy-Offer by default. */
     private ChestKeyMode chestKeyMode = ChestKeyMode.KEY_BUY_OFFER;
-    /** One-time: a file saved before the default changed always carries the old default (Set Profit), which is moved to
-     *  Key Buy-Offer once; a Set Profit picked after that stays. */
+    /** One-time: a file saved before the default changed carries the old default (Set Profit), which is moved to Key Buy-Offer once; a later pick stays. */
     private boolean chestKeyModeDefaulted = true;
     /** Spend a Kismet Feather on a Bedrock chest whose profit is below {@link #autoRerollBelowK}. */
     private boolean autoUseKismets = false;
     private int autoRerollBelowK = 1_000;
-    /** The floors Auto Croesus may spend a Kismet on (killer560, 2026-11-01: "I should be able to select which floors I
-     *  want it to reroll on"); every floor by default, as before. "F1".."F7", "M1".."M7". */
+    /** The floors Auto Croesus may spend a Kismet on, every floor by default: "F1".."F7", "M1".."M7". */
     private final java.util.Set<String> rerollFloors = new java.util.LinkedHashSet<>(java.util.List.of("F7", "M7"));
     public static final java.util.List<String> ALL_FLOORS = java.util.List.of(
             "F1", "F2", "F3", "F4", "F5", "F6", "F7", "M1", "M2", "M3", "M4", "M5", "M6", "M7");
-    /** Reroll Protection ("Reroll Value"): his click on a reward chest's Kismet "Reroll Chest"
-     *  button is dropped while the chest's profit is above {@link #rerollProtectAboveK}. Ctrl lets it through. */
+    /** Reroll Protection ("Reroll Value"): his click on a chest's Kismet "Reroll Chest" button is dropped while the chest's profit is above {@link #rerollProtectAboveK}. Ctrl lets it through. */
     private boolean rerollProtection = false;
     /** The default, 5M. */
     private int rerollProtectAboveK = 5_000;
-    /** The Kismet Feathers he carries, drawn as the reroll button's stack number (the reference "Kismet Amount"). */
+    /** The Kismet Feathers he carries, drawn as the reroll button's stack number. */
     private boolean kismetCount = false;
     /** Reroll Advice: the reroll button reads whether a fresh chest is worth more, on average, than this one (advice only). */
     private boolean rerollAdvice = false;
@@ -450,8 +421,7 @@ public final class CroesusConfig {
         this.loggerChatSummary = v;
     }
 
-    /** Gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED} - real automated clicking,
-     *  same gate as SecretsConfig / TerminalSolverConfig's auto features. */
+    /** Gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED}: real automated clicking. */
     public boolean isAutoCroesusEnabled() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && autoCroesusEnabled && com.killer560.hub.util.SkyblockGate.allows();
     }

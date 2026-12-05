@@ -16,13 +16,8 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import com.killer560.hub.compat.McCompat;
 
-/**
- * Blessings settings - the dungeon blessing tracker's HUD and which blessings it shows (see
- * {@link BlessingsFeature}). Everything defaults OFF.
- * <p>
- * Removed 2026-09-27 (killer560: "remove the announcments tab in blessings") - this used to also have an
- * "Announcements" section (chat/party announce toggles); that section and its settings are gone.
- */
+/** Blessings settings: the dungeon blessing tracker's HUD and which blessings it shows (see {@link BlessingsFeature}).
+ *  Everything defaults OFF. */
 public class BlessingsTab extends BaseTab {
 
     public BlessingsTab() {
@@ -80,7 +75,6 @@ public class BlessingsTab extends BaseTab {
         }
         y += 6;
 
-        // "Levels only - no source gives a blessing stat table" already lives in the tab's own tooltip.
         return widgets;
     }
 

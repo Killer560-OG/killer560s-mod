@@ -11,11 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Secret Sound settings - split out of {@code DungeonAlertsTab} 2026-09-21 into the "Secrets" folder per
- *  killer560's menu-structure request ("secret sound, messages, secret waypoints, etherwarp waypoints,
- *  Secret Aura, Secret Triggerbot and Lever Aura all in one place"). Still backed by
- *  {@link DungeonAlertsConfig} - same JSON keys, unchanged - so this is a GUI-only move, not a config
- *  split. See {@link SecretSound} for the actual detection logic. */
+/** Secret Sound settings, backed by {@link DungeonAlertsConfig}. See {@link SecretSound} for the detection logic. */
 public class SecretSoundTab extends BaseTab {
 
     public SecretSoundTab() {

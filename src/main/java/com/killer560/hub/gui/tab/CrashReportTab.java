@@ -13,9 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Home's Crash Reports section (killer560, 2026-11-04: Auto Crash Reports, "opt-in like Auto Report Bans ... next to it in
- * Home"): the same loud switch, whether his name may go on a report, and a short list of what is and is not sent. See
- * {@code crashreport/CrashReportFeature}.
+ * Home's Crash Reports section: the same loud opt-in switch as Auto Report Bans, whether his name may go on a report, and what is
+ * and is not sent. See {@code crashreport/CrashReportFeature}.
  */
 public class CrashReportTab extends BaseTab {
 

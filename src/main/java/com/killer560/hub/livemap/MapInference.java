@@ -11,33 +11,23 @@ import java.util.List;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Map Inference (mapinfer-1105). killer560, 2026-11-05: "the very bottom left room isnt filled in. however you should know
- * that pit is a 4 long so you should be able to infer that that portion also has to be connected to pit. furthermore you
- * know that the map is full then so there has to be a pathway going into old trap there. implement this logic to our map."
- *
- * <p>On the maps that draw the scanned floor (Funny Map, the Interactive Map) it fills in what the evidence the map already
- * has settles about the parts nobody has seen. A tile is SEEN when it is in a room group (world scan or map item), or the
- * world scan read its column in a loaded chunk and found nothing ({@link LiveMapFeature#seenEmpty}); a gap is a seen door
- * (world scan or map item), a seen join (room blocks in the gap, or the map's separator), a seen wall (an empty loaded
- * column, or the map showing the rooms on both sides and nothing between), or unknown.
+ * Map Inference: on the maps that draw the scanned floor (Funny Map, the Interactive Map) it fills in what the map's own
+ * evidence settles about parts nobody has seen. A tile is SEEN when it is in a room group or the world scan read its
+ * column in a loaded chunk and found nothing ({@link LiveMapFeature#seenEmpty}); a gap is a seen door, a seen join, a seen
+ * wall (an empty loaded column, or rooms on both sides and nothing between), or unknown.
  * <ol>
  * <li><b>Shape completion.</b> A room showing fewer tiles than its database shape: every placement of that shape inside the
- * floor that covers all its seen tiles and otherwise only unseen tiles, crosses no seen door or wall between its own tiles
- * and leaves no seen join to an unseen tile outside it. Exactly one: its missing tiles and the joins to them are drawn as
- * that room. Two or more: nothing. A placement over an unidentified room's tile counts as a fit but is never drawn. Two
- * rooms whose only placements claim one tile: nothing for either. A claimed tile counts as that room's in the next round,
- * so one room's completion can settle another's (until nothing changes).</li>
- * <li><b>Forced door.</b> Every room has a door. A room whose whole shape is known (seen, or completed by rule 1), with no
- * seen door, and exactly one side that could still hold one (an unknown gap, or a seen join to another room the scan may
- * have misread, never towards a slot seen empty), has its door there.</li>
+ * floor that covers all its seen tiles and otherwise only unseen ones, crosses no seen door or wall between its own tiles
+ * and leaves no seen join to an unseen tile outside it. Exactly one: its missing tiles and joins are drawn as that room.
+ * Two or more: nothing. A placement over an unidentified room's tile counts as a fit but is never drawn. Rooms whose only
+ * placements claim one tile get nothing. A claimed tile counts as that room's in the next round, until nothing changes.</li>
+ * <li><b>Forced door.</b> A room whose whole shape is known, with no seen door and exactly one side that could still hold
+ * one (an unknown gap, or a seen join to another room the scan may have misread, never towards a slot seen empty), has
+ * its door there.</li>
  * </ol>
- * Drawn in the room's (or door's) own color, as if seen, and only on cells nothing was seen on (killer560, 2026-11-05,
- * his Pipes: "the guess is perfect just have it as the same color as the rest of pipes"; until mapq-1105 it was darkened by
- * PredictedRoomsPainter.GUESS_DARKEN, and a full floor's unclaimed unseen tiles were gray "?" rooms: "dont show those
- * question mark rooms"). Real data replaces it the moment it arrives: the
- * result is worked out again whenever the map data changes ({@link LiveMapFeature#mapVersion}, the map item's version,
- * the floor), never per frame. Display only: {@link DungeonLayout}, the pathfinders and every automation read the real
- * data, never this.
+ * Drawn in the room's (or door's) own color, as if seen, and only on cells nothing was seen on; real data replaces it at
+ * once. Worked out again only when the map data changes ({@link LiveMapFeature#mapVersion}, the map item's version, the
+ * floor), never per frame. Display only: {@link DungeonLayout}, the pathfinders and every automation read the real data.
  */
 final class MapInference {
 
@@ -64,7 +54,6 @@ final class MapInference {
     private MapInference() {
     }
 
-    // ------------------------------------------------------------------------------------------------- the inference
 
     /**
      * @param cols   room slots across
@@ -342,7 +331,6 @@ final class MapInference {
         return Math.abs(ax - bx) + Math.abs(az - bz) == 2 && (ax == bx || az == bz) ? (a + b) / 2 : -1;
     }
 
-    // ------------------------------------------------------------------------------------------- from the live map
 
     /** One per map kind (the map item map, a scanned-floor map): the HUD and the Interactive Map may both draw in one
      *  frame, and a single slot would work the floor out again on every frame. */
@@ -443,7 +431,6 @@ final class MapInference {
         return infer(cols, rows, tile, gap, shapes);
     }
 
-    // ------------------------------------------------------------------------------------------------------ drawing
 
     /** Draws the current inference, on a map that draws the scanned floor. Called from inside the map's draw cache. */
     static void draw(GuiGraphicsExtractor graphics, LiveMapConfig cfg, float ox, float oy, float ppu) {
@@ -484,10 +471,9 @@ final class MapInference {
         rects.submit();
     }
 
-    // ---------------------------------------------------------------------------------------------------- test hooks
 
     /**
-     * Test hook (testkit 1105-logic-mapinfer-*): the inference on a floor written as text, one string per grid row
+     * Test hook: the inference on a floor written as text, one string per grid row
      * (2 x rows - 1 of them, 2 x cols - 1 characters each). A room cell: a letter (room a, b, ...), '.' unseen, 'x' seen
      * empty. A gap: ' ' or '?' unknown, 'D' door, '#' wall, '=' join. {@code shapes[letter]}: the room's shape, or null
      * when unidentified. Answers {@link #describe}.

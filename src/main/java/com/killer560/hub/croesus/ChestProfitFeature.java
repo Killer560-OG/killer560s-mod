@@ -38,15 +38,11 @@ import com.killer560.hub.gui.ThemeAccent;
 /**
  * Chest Profit overlay + Croesus Profit Logger claim detection (both builds).
  * <ul>
- *   <li>Open dungeon reward chest ("Bedrock Chest", in the end-of-run room or via Croesus): a panel next
- *   to the container listing each reward's value, the cost and the profit.</li>
- *   <li>Croesus run view ("Catacombs - Floor VII"): every unopened chest's profit, sorted, with the best
- *   one's slot highlighted green.</li>
- *   <li>Claim logging: a click on the slot-31 open button of a claimable chest (manual - via Fabric
- *   {@code ScreenMouseEvents} - or Auto Croesus calling {@link #onClaimClick}) becomes a pending claim.
- *   It is committed once the chest screen changes/closes or the button turns "Already opened!", and
- *   dropped on "You cannot afford this!" / "Whoa! Slow down there!" - the exact rollback pair the
- *   KuudraTracker.kt uses for Hypixel's identical reward-chest UI - or if nothing changes within 6s.</li>
+ *   <li>Open dungeon reward chest: a panel next to the container listing each reward's value, the cost and the profit.</li>
+ *   <li>Croesus run view: every unopened chest's profit, sorted, the best one's slot highlighted green.</li>
+ *   <li>Claim logging: a click on the slot-31 open button of a claimable chest (manual, or Auto Croesus calling
+ *   {@link #onClaimClick}) becomes a pending claim, committed once the chest screen changes/closes or the button turns
+ *   "Already opened!", and dropped on "You cannot afford this!" / "Whoa! Slow down there!" or after 6 s of no change.</li>
  * </ul>
  */
 public final class ChestProfitFeature {
@@ -59,22 +55,17 @@ public final class ChestProfitFeature {
 
     private static final int PANEL_BG = 0xD0141008;
     private static final int PANEL_BORDER = 0xFF663D1A;
-    /** Chest view: the free claim / the key chest are filled at this alpha with a 2 px solid border, like the run list's
-     *  action states. */
+    /** Chest view: the free claim / the key chest are filled at this alpha with a 2 px solid border, like the run list's action states. */
     private static final int CHEST_MARK_FILL_ALPHA = 0xA0;
-    /** Run heads in the Croesus menu (2026-10-12 redesign): an unclaimed run gets a light tint of its color and a 1 px
-     *  border INSIDE its 16x16 slot (slots are 18 apart, so no two borders touch); a claimed run a darker tint, no
-     *  border. Drawn behind the item from {@code croesus/mixin/CroesusSlotMixin}, so the item and tooltip cover it. */
-    // killer560, 2026-10-13: "it is really hard still to tell what needs opened now". The two states that need him
-    // (unclaimed, needs a key) are near-solid fills with a 2 px border; everything with nothing to do recedes: a light
-    // tint or an outline with no fill (both blue states are solid 2 px outlines since 2026-10-13). Testkit 898 measures the gap (salience) as well as distinctness.
+    /** Run heads in the Croesus menu: an unclaimed run gets a light tint and a 1 px border INSIDE its 16x16 slot (slots are 18 apart, so no two borders touch); a claimed run a darker tint, no border. Drawn behind the item from {@code CroesusSlotMixin}. */
+    // The two states that need him (unclaimed, needs a key) are near-solid fills with a 2 px border; everything with nothing to do recedes (light tint or an outline with no fill).
     private static final int RUN_UNCLAIMED_FILL_ALPHA = 0xB0;
     private static final int RUN_UNCLAIMED_BORDER_ALPHA = 0xFF;
     private static final int RUN_KEY_FILL_ALPHA = 0xB0;
     /** Key used: the darkest look, a heavier tint than "opened" and no border. */
     private static final int RUN_USED_FILL_ALPHA = 0x48;
     private static final int RUN_KEY_BORDER_ALPHA = 0xFF;
-    /** A run head's state (killer560, 2026-10-12): what is left to do in it. */
+    /** A run head's state: what is left to do in it. */
     static final byte RUN_NONE = 0;
     static final byte RUN_UNCLAIMED = 1;
     /** Claimed, no key used, and a second chest clears Auto Croesus's key floor: go back with a key. Never hidden. */
@@ -83,35 +74,27 @@ public final class ChestProfitFeature {
     static final byte RUN_OPENED = 3;
     /** "No more chests to open!": a key was used, the run is done. Hidden by Hide Opened Runs. */
     static final byte RUN_DONE = 4;
-    /** Claimed, no key used, its chests not looked at this session: drawn as "needs a look" (key color, border only),
-     *  never hidden, until the run view is opened once (by him or Auto Croesus). */
+    /** Claimed, no key used, its chests not looked at this session: drawn as "needs a look" (key color, border only), never hidden, until the run view is opened once. */
     static final byte RUN_UNKNOWN = 5;
-    /** The head line once a run is fully used up - the {@code chest.state.keyused} pattern ("No more chests to
-     *  open!", CroesusChestTracker.kt, read 2026-10-12), beside another mod's "No chests opened yet!" and "Opened Chest: ...". */
+    /** The head line once a run is fully used up ("No more chests to open!"), beside "No chests opened yet!" and "Opened Chest: ...". */
     static final String RUN_DONE_LORE = "No more chests to open!";
-    /** Each run's unopened chests (type -> profit after a key), by run (name, floor, players), from the run views
-     *  opened this session. Session only: a run not looked at since the game started is RUN_UNKNOWN. */
-    // Each run's chests and claims live in CroesusRunMemory (kept with the run when it moves, and across restarts).
+    /** Each run's unopened chests (type -> profit after a key), by run (name, floor, players), from the run views opened this session; a run not looked at since the game started is RUN_UNKNOWN. Claims live in CroesusRunMemory. */
     private static final java.util.regex.Pattern OPENED_CHEST = java.util.regex.Pattern.compile("^Opened [cC]hests?: (.{1,24})$");
-    /** The run whose view is open (or about to be): the head last clicked, by him or by Auto Croesus. Cleared on a world
-     *  change, so a dungeon's own reward chest is never claimed on it. */
+    /** The run whose view is open (or about to be): the head last clicked. Cleared on a world change, so a dungeon's own reward chest is never claimed on it. */
     private static volatile CroesusRunMemory.Run openRun = null;
     /** The remembered run of each slot of the Croesus page read last ({@link #readRunHeads}). */
     private static Map<Integer, CroesusRunMemory.Run> runBySlot = Map.of();
     private static Map<Integer, CroesusRunMemory.Entry> entryBySlot = Map.of();
     /**
-     * Claims seen in a reward chest screen, by run key (killer560, 2026-10-12: "after claiming a chest sometimes the chest
-     * will reappear orange ... when it should read it while I am in the chest"). Hypixel's list head can still say
-     * "No chests opened yet!" (or not yet "No more chests to open!") for a refresh after a claim; for
-     * {@link #CLAIM_TRUST_MS} the claim seen here wins over a head that has not caught up.
+     * Claims seen in a reward chest screen, by run key. Hypixel's list head can still say "No chests opened yet!" for a
+     * refresh after a claim; for {@link #CLAIM_TRUST_MS} the claim seen here wins over a head that has not caught up.
      */
     static final long CLAIM_TRUST_MS = 60_000L;
-    /** Last state logged per run key, and the rate limit on those INFO lines (his next log shows any flip). */
+    /** Last state logged per run key, and the rate limit on those INFO lines. */
     private static final Map<String, Byte> LOGGED_STATE = new java.util.concurrent.ConcurrentHashMap<>();
     private static long logWindowStartMs = 0L;
     private static int logLinesInWindow = 0;
-    /** "Croesus can keep up to 60 runs, and each run has a 72 hours expiry date." - hypixelskyblock.minecraft.wiki/w/Croesus
-     *  (read 2026-10-12). 28 run slots a page, so 60 runs is the "(n/3)" pages killer560's screenshot shows. */
+    /** Croesus keeps up to 60 runs, each expiring after 72 hours; 28 run slots a page. */
     public static final int MAX_STORED_RUNS = 60;
     private static final java.util.regex.Pattern MENU_PAGE = java.util.regex.Pattern.compile("^\\((\\d{1,2})/(\\d{1,2})\\) Croesus$");
 
@@ -121,13 +104,9 @@ public final class ChestProfitFeature {
     }
 
     private static Kind kind = Kind.NONE;
-    /** Per run-head slot in the Croesus menu: 0 = not a run, 1 = nothing claimed yet, 2 = already claimed.
-     *  Built once per tick (not per frame) - the fps pass found lore scans in render paths. */
+    /** Per run-head slot in the Croesus menu: 0 = not a run, 1 = nothing claimed yet, 2 = already claimed. Built once per tick, not per frame. */
     private static byte[] runHeadState = new byte[0];
-    /** The screen and the exact stacks {@link #runHeadState} was read from (killer560, 2026-10-12: "whenever I open the
-     *  menu it does this quick flash showing the old run stuff"). The states are worked out in the frame, from the
-     *  slots on screen, whenever either changes - a tick-only read left every frame between the content packet and the
-     *  next tick drawing the runs unhidden and unhighlighted, which is the flash. */
+    /** The screen and the exact stacks {@link #runHeadState} was read from. The states are worked out in the frame whenever either changes: a tick-only read left frames between the content packet and the next tick drawing the runs unhidden (a flash). */
     private static AbstractContainerScreen<?> runHeadScreen = null;
     private static int runHeadFingerprint = 0;
     /** The container the run states above were read from, so a newer screen never borrows them. */
@@ -143,7 +122,7 @@ public final class ChestProfitFeature {
     private ChestProfitFeature() {
     }
 
-    /** The panel's place in Edit HUD (2026-10-12): drawn here over the menu, moved and scaled like any element. */
+    /** The panel's place in Edit HUD: drawn over the menu, moved and scaled like any element. */
     public static final String PANEL_ELEMENT_ID = "croesus_profit_panel";
     private static com.killer560.hub.hud.ContainerOverlayElement panelElement;
     /** The lines last drawn, for Edit HUD's preview over the same menu; a sample until a panel has drawn. */
@@ -169,9 +148,7 @@ public final class ChestProfitFeature {
             runHeadState = new byte[0];
             runHeadContainerId = Integer.MIN_VALUE;
             runHeadScreen = null;
-            // The run clicked in Croesus is only the one being claimed while he stays in that world. The reward chest at
-            // the end of a dungeon run is in the dungeon's world, reached by a world change, and its claim used to be
-            // recorded on whichever Croesus run he had opened last.
+            // The run clicked in Croesus is only the one being claimed while he stays in that world; a dungeon's own reward chest (a world change away) must not be recorded on it.
             openRun = null;
         });
         ChatObserver.subscribe(message -> {
@@ -235,8 +212,7 @@ public final class ChestProfitFeature {
         return out;
     }
 
-    /** Floor for a run-view title ("Master Catacombs - Floor VII" -> "M7"), falling back to the floor read
-     *  off the Croesus head that was last clicked when the title is truncated ("Master Catacombs - Flo"). */
+    /** Floor for a run-view title ("Master Catacombs - Floor VII" -> "M7"), falling back to the last clicked head's floor when the title is truncated. */
     public static String floorFromRunViewTitle(String title) {
         Matcher m = DungeonChestValuer.RUN_VIEW_TITLE.matcher(title);
         if (!m.matches()) {
@@ -280,8 +256,7 @@ public final class ChestProfitFeature {
         return "Unknown";
     }
 
-    /** Call right BEFORE a click on slot 31 of a reward chest screen is sent. No-op unless the logger is on
-     *  and the button is a real claimable chest. */
+    /** Call right BEFORE a click on slot 31 of a reward chest screen is sent. No-op unless the logger is on and the button is a real claimable chest. */
     public static void onClaimClick(AbstractContainerScreen<?> screen, String source) {
         noteClaim(screen);
         if (!CroesusConfig.getInstance().isLoggerEnabled()) {
@@ -319,9 +294,8 @@ public final class ChestProfitFeature {
                 LOGGER.error("[ChestProfit] Render failed", e);
             }
         });
-        // Only Escape and the Emergency Cancel Key stop a run (macrostop/MacroStop, raw, ahead of this hook; killer560,
-        // 2026-11-01). While one runs every other key is swallowed, since a stray number key inside a Hypixel menu is a
-        // real hotbar-swap packet; Escape is let through so the menu still closes the way it normally would.
+        // Only Escape and the Emergency Cancel Key stop a run (macrostop/MacroStop, raw, ahead of this hook). While one
+        // runs every other key is swallowed (a stray number key in a Hypixel menu is a real hotbar-swap packet); Escape still closes the menu.
         ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> {
             try {
                 // A hidden run takes no hotbar swap or drop either (each is a real click on it); Escape still closes.
@@ -405,24 +379,17 @@ public final class ChestProfitFeature {
     }
 
     /**
-     * killer560, 2026-09-20: "add a highlight for opened chests vs unopened chests by run as well. So before
-     * I even open a run it tells me if i have a claimed chest there yet or not."
-     * <p>
-     * The head's own lore is the only thing the client is told: {@code "No chests opened yet!"} is present on
-     * a completely untouched run and gone the moment anything in it is claimed ( reads the
-     * same line). So this is a two-state answer - untouched vs. something claimed - and cannot tell a run with
-     * one chest left from a fully emptied one.
+     * The head's own lore is all the client is told: {@code "No chests opened yet!"} is present on an untouched run and
+     * gone once anything is claimed, so this is a two-state answer and cannot tell one chest left from fully emptied.
      */
     /**
-     * The run states of {@code screen}'s slots as they are right now: re-read whenever the screen or any run slot's stack
-     * changed (a cheap identity fingerprint, so a frame costs 28 comparisons, not 28 lore scans). Empty for anything but
-     * the Croesus menu and for a Croesus menu whose items have not arrived - never another screen's or page's states.
+     * The run states of {@code screen}'s slots as they are right now, re-read whenever the screen or any run slot's stack
+     * changed (an identity fingerprint, 28 comparisons a frame). Empty for anything but a Croesus menu whose items have arrived.
      */
     private static final byte[] NO_STATES = new byte[0];
 
     private static byte[] statesFor(AbstractContainerScreen<?> screen) {
-        // Called once per drawn slot per frame with Highlight Runs on, in every container: the title test goes through
-        // the per-title cache instead of building, stripping and matching the title for each slot (fps pass 2026-10-19).
+        // Called per drawn slot per frame in every container: the title test goes through the per-title cache.
         if (screen == null) {
             return NO_STATES;
         }
@@ -438,9 +405,7 @@ public final class ChestProfitFeature {
         }
         fp = 31 * fp + (pageComplete(slots) ? 1 : 0);
         if (screen == runHeadScreen && !screen.getMenu().getCarried().isEmpty()) {
-            // A click on a run head shows it on the cursor (its slot empty) until the server answers. That is not the
-            // list changing: re-reading it then let the next run of the same party take the clicked run's place and
-            // its memory (testkit 889). Keep what this screen showed before the click.
+            // A click on a run head shows it on the cursor (slot empty) until the server answers; re-reading then would let the next run of the same party take the clicked run's place and memory. Keep what this screen showed before the click.
             return runHeadState;
         }
         if (screen != runHeadScreen || fp != runHeadFingerprint) {
@@ -483,9 +448,7 @@ public final class ChestProfitFeature {
                     runSignature(head, lore), lore, now));
             entryHeads.add(head);
         }
-        // Hypixel sends the page one set_slot at a time over several frames (logger, 2026-11-18), heads first, the bottom bar
-        // last. A half page only draws: matching it for good moved and stamped runs by the heads that had arrived so far,
-        // and the full page then paired heads with other runs' memory (fake "needs key", "not looked at"; croesusreload-1119).
+        // Hypixel sends the page one set_slot at a time, heads first and the bottom bar last. Matching a half page for good would pair later heads with other runs' memory (fake "needs key", "not looked at").
         boolean complete = pageComplete(screen.getMenu().slots);
         CroesusRunMemory.Run[] matched = CroesusRunMemory.match(entries, complete);
         Map<Integer, CroesusRunMemory.Run> bySlot = new HashMap<>();
@@ -512,21 +475,18 @@ public final class ChestProfitFeature {
         Matcher m = MENU_PAGE.matcher(titleOf(screen));
         int page = headPage;
         int pages = m.matches() ? Math.max(1, Integer.parseInt(m.group(2))) : 1;
-        // killer560, 2026-10-12: "count from all pages combined out of how many at max it can store". Each page as read
-        // (each run's expiry and state) is kept with the run memory, saved, so the totals survive a restart.
+        // Each page as read (each run's expiry and state) is kept with the run memory, saved, so the totals survive a restart.
         List<CroesusRunMemory.PageRun> pageRuns = entries.stream()
                 .map(e -> new CroesusRunMemory.PageRun(e.expiresAt(), e.tolMs(), state[e.slot()])).toList();
         CroesusRunMemory.notePage(page, pages, pageRuns, now);
     }
 
-    /** {unclaimed, claimed, pages seen and current, pages, worth a key, not looked at} across every Croesus page read,
-     *  this session or before a restart (CroesusRunMemory keeps them, past-expiry runs left out). */
+    /** {unclaimed, claimed, pages seen and current, pages, worth a key, not looked at} across every Croesus page read, this session or before a restart (past-expiry runs left out). */
     public static int[] runTotals() {
         return CroesusRunMemory.pageTotals(System.currentTimeMillis(), RUN_UNCLAIMED, RUN_NEEDS_KEY, RUN_UNKNOWN);
     }
 
-    /** A run's state from its head: the lore says unclaimed / done / which chest was opened; whether the rest is worth a
-     *  key comes from the run's chests as last seen in its run view this session (by him or Auto Croesus). */
+    /** A run's state from its head (unclaimed / done / which chest was opened); whether the rest is worth a key comes from the run's chests as last seen in its run view this session. */
     private static byte headState(CroesusRunMemory.Run run, ItemStack head) {
         List<String> lore = DungeonChestValuer.cleanLore(head);
         if (lore.contains(RUN_DONE_LORE)) {
@@ -571,8 +531,7 @@ public final class ChestProfitFeature {
         return opened;
     }
 
-    /** Which run a head is, stable while Croesus keeps it: its name (Master or not), floor and players. The expiry and
-     *  "Completed: x ago" lines change with time, and "Opened Chest" changes with a claim, so neither is used. */
+    /** Which run a head is, stable while Croesus keeps it: name (Master or not), floor and players; the expiry, "Completed: x ago" and "Opened Chest" lines change, so they are not used. */
     static String runSignature(ItemStack head, List<String> lore) {
         StringBuilder sb = new StringBuilder(DungeonChestValuer.strip(head.getHoverName().getString()).trim());
         boolean players = false;
@@ -597,8 +556,7 @@ public final class ChestProfitFeature {
 
     /**
      * The head the run view about to open belongs to (his click, or Auto Croesus's): the remembered run the last read of
-     * that page matched to the slot, or a new one. Runs are no longer known by their slot (killer560, 2026-10-12: "if it
-     * moves it still needs to be tracked") but by party, floor and expiry instant - see {@link CroesusRunMemory}.
+     * that page matched to the slot, or a new one. Runs are known by party, floor and expiry instant, not slot ({@link CroesusRunMemory}).
      */
     public static void rememberRunHead(int page, int slot, ItemStack head) {
         if (head == null || head.isEmpty() || floorFromCroesusHead(head) == null) {
@@ -617,8 +575,7 @@ public final class ChestProfitFeature {
         openRun = run != null ? run : CroesusRunMemory.create(e);
     }
 
-    /** In a reward chest screen, right before its claim is sent: this run's chest of that type is taken (with a key if
-     *  the button listed one). Recorded whatever the logger setting. */
+    /** In a reward chest screen, right before its claim is sent: this run's chest of that type is taken (with a key if the button listed one). Recorded whatever the logger setting. */
     private static void noteClaim(AbstractContainerScreen<?> screen) {
         CroesusRunMemory.Run run = openRun;
         ChestType type = ChestType.fromName(titleOf(screen));
@@ -635,7 +592,7 @@ public final class ChestProfitFeature {
                 keyed ? " (with a key)" : "");
     }
 
-    /** INFO when a run's state changes (at most 20 lines a minute), so a flip in his game shows in his log. */
+    /** INFO when a run's state changes (at most 20 lines a minute). */
     private static void logTransition(String key, byte st, CroesusRunMemory.Run run) {
         Byte was = LOGGED_STATE.put(key, st);
         if (was == null || was == st) {
@@ -664,10 +621,9 @@ public final class ChestProfitFeature {
     }
 
     /**
-     * In a run view: each chest not opened yet, with what it would make after a key (a chest that lists the key already
-     * has it in its profit - DungeonChestValuer.profitWithKey), recorded for the run's head. The head's "Opened Chest: X"
-     * then says which one was taken, and the run needs a key while any other clears Auto Croesus's key floor
-     * ({@code AutoCroesusFeature.keyWorthFloor()}, read when drawn, so a changed setting applies at once).
+     * In a run view: each chest not opened yet, with what it would make after a key, recorded for the run's head. The
+     * head's "Opened Chest: X" then says which one was taken, and the run needs a key while any other clears Auto
+     * Croesus's key floor ({@code AutoCroesusFeature.keyWorthFloor()}, read when drawn).
      */
     private static void noteKeyWorth(List<ChestValue> chests) {
         CroesusRunMemory.Run run = openRun;
@@ -683,7 +639,6 @@ public final class ChestProfitFeature {
         CroesusRunMemory.noteChests(run, left);
     }
 
-    // ---- a run's chest view: the free claim green, the key chest orange -------------------------------------------
 
     static final byte CHEST_FREE = 1;
     static final byte CHEST_KEY = 2;
@@ -693,12 +648,10 @@ public final class ChestProfitFeature {
     private static volatile byte[] chestMarks = new byte[0];
 
     /**
-     * killer560, 2026-10-13: "in a chest menu if something is worth coming back and buying with a key, highlight it
-     * yellow or orange. If there are multiple only highlight the best one." Nothing claimed yet: GREEN on the most
-     * profitable chest at its normal cost (the free claim) when that profit is positive, ORANGE on the best of the rest whose profit after a key clears
-     * Auto Croesus's key floor. One chest claimed without a key: no green, the same orange rule over what is left. A key
-     * used (two chests opened, or a keyed claim just seen): nothing. The orange rule is exactly {@link #headState}'s
-     * "needs a key" (same profitWithKey, same floor, same claimed chest excluded), so the list and this view agree.
+     * Nothing claimed yet: GREEN on the most profitable chest at its normal cost (the free claim) when that profit is
+     * positive, ORANGE on the best of the rest whose profit after a key clears Auto Croesus's key floor. One chest
+     * claimed without a key: no green, the same orange rule over what is left. A key used: nothing. The orange rule
+     * is exactly {@link #headState}'s "needs a key", so the list and this view agree.
      */
     static byte[] chestMarks(List<ChestValue> chests, CroesusRunMemory.Run run, int size) {
         byte[] out = new byte[size];
@@ -738,8 +691,7 @@ public final class ChestProfitFeature {
                 keyProfit = p;
             }
         }
-        // Green only on a free claim that makes money (killer560, 2026-10-13). The best chest stays out of the orange
-        // pick either way, so a losing best chest changes nothing about the orange.
+        // Green only on a free claim that makes money; the best chest stays out of the orange pick either way.
         if (free != null && free.profit() > 0 && free.slot() < size) {
             out[free.slot()] = CHEST_FREE;
         }
@@ -749,7 +701,6 @@ public final class ChestProfitFeature {
         return out;
     }
 
-    /** For the testkit: the chest-view mark of every slot of the run view last read (0 none, 1 free, 2 key). */
     public static byte[] chestMarksForTest() {
         return runViewScreen == null ? new byte[0] : chestMarks.clone();
     }
@@ -770,12 +721,10 @@ public final class ChestProfitFeature {
         filledOutline(graphics, x, y, CHEST_MARK_FILL_ALPHA, 0xFF, rgb);
     }
 
-    /** For the testkit: the RUN_* state of every slot of the Croesus menu last read. */
     public static byte[] runStatesForTest() {
         return runHeadState.clone();
     }
 
-    /** For the testkit: forget every "worth a key" answer. */
     public static void clearKeyWorthForTest() {
         CroesusRunMemory.clearForTest();
         LOGGED_STATE.clear();
@@ -784,7 +733,6 @@ public final class ChestProfitFeature {
         entryBySlot = Map.of();
     }
 
-    /** For the testkit: drop what is in memory and read the run file again, as a restart does. */
     public static void reloadRunMemoryForTest() {
         CroesusRunMemory.load();
         LOGGED_STATE.clear();
@@ -800,13 +748,11 @@ public final class ChestProfitFeature {
         return slot.index >= 0 && slot.index < state.length ? state[slot.index] : 0;
     }
 
-    /** For the testkit: the RUN_* state the menu would draw for {@code slot} of {@code screen} in this frame. */
     public static int runStateForTest(AbstractContainerScreen<?> screen, int slot) {
         return slot >= 0 && slot < screen.getMenu().slots.size() ? runState(screen, screen.getMenu().slots.get(slot)) : 0;
     }
 
-    /** Highlight Runs, behind the item: called at the one {@code Slot.isFake()} call in {@code extractSlot}, where the
-     *  pose is the container's (slot-local coordinates), so the item, the hover highlight and the tooltip all cover it. */
+    /** Highlight Runs, behind the item: called at the one {@code Slot.isFake()} call in {@code extractSlot}, where the pose is the container's, so the item, hover highlight and tooltip all cover it. */
     public static void drawRunSlot(GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot) {
         CroesusConfig cfg = CroesusConfig.getInstance();
         if (!cfg.isChestProfitEnabled()) {
@@ -830,13 +776,10 @@ public final class ChestProfitFeature {
                 filledOutline(graphics, x, y, RUN_UNCLAIMED_FILL_ALPHA, RUN_UNCLAIMED_BORDER_ALPHA, cfg.getRunUnclaimedColor());
             }
             case RUN_NEEDS_KEY -> {
-                // Hue AND treatment (2026-10-12, "these colors are hard to actually tell if they are different"):
-                // a stronger fill and a 2 px border, plus the key mark drawn over the item (drawRunGlyph).
+                // A stronger fill and a 2 px border, plus the key mark over the item (drawRunGlyph), so the hue is not the only cue.
                 filledOutline(graphics, x, y, RUN_KEY_FILL_ALPHA, RUN_KEY_BORDER_ALPHA, cfg.getRunKeyColor());
             }
-            // killer560, 2026-10-13: "can you change that light blue to be a full outline". Both blue states are a
-            // solid outline as thick as the action states' borders, with no fill: the fill is what keeps unclaimed and
-            // needs-a-key louder, and both colors are muted (898 salience). Teal = not looked at, gray-blue = opened.
+            // Both blue states are solid 2 px outlines with no fill (the fill keeps unclaimed and needs-a-key louder); teal = not looked at, gray-blue = opened.
             case RUN_UNKNOWN -> outline(graphics, x, y, 0xFF000000 | cfg.getRunUnknownColor());
             case RUN_OPENED -> outline(graphics, x, y, 0xFF000000 | cfg.getRunOpenedColor());
             default -> graphics.fill(x, y, x + 16, y + 16, (RUN_USED_FILL_ALPHA << 24) | cfg.getRunClaimedColor());
@@ -870,11 +813,7 @@ public final class ChestProfitFeature {
     /** 5x5 marks, drawn on a dark plate in the slot's top-right corner, so a state reads without its color too. */
     private static final String[] KEY_MARK = {".....", "XX...", "XXXXX", "...XX", "....."};
 
-    /**
-     * The corner mark over the item (called at the end of {@code extractSlot}, after the item, still under the tooltip):
-     * a key on a run worth a key. (The "?" on a run not looked at was removed, killer560 2026-10-13: "please remove that
-     * question mark symbol I don't like it".)
-     */
+    /** The corner mark over the item (end of {@code extractSlot}, still under the tooltip): a key on a run worth a key. */
     public static void drawRunGlyph(GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot) {
         CroesusConfig cfg = CroesusConfig.getInstance();
         if (!cfg.isChestProfitEnabled() || !cfg.isHighlightRuns()) {
@@ -899,10 +838,9 @@ public final class ChestProfitFeature {
     }
 
     /**
-     * Hide Opened Runs: a run with nothing left to do (opened with nothing worth a key, or done with a key) is not drawn.
-     * Only its texture: killer560, 2026-10-12, "I should still be able to click where there is no run to open it, just
-     * the texture is missing" - so the click, a number key, the hover square and the tooltip all still work there.
-     * A run that needs a key, or whose chests were not looked at yet, is never hidden.
+     * Hide Opened Runs: a run with nothing left to do (opened with nothing worth a key, or done with a key) is not
+     * drawn, only its texture; click, number key, hover and tooltip still work there. A run that needs a key or was not
+     * looked at yet is never hidden.
      */
     public static boolean hidesSlot(AbstractContainerScreen<?> screen, Slot slot) {
         if (slot == null || !CroesusConfig.getInstance().isHideOpenedRuns()) {
@@ -1006,10 +944,7 @@ public final class ChestProfitFeature {
         return r + g + b > 3 * 90 ? rgb : ((r + 96) << 16) | ((g + 96) << 8) | (b + 96);
     }
 
-    // titleOf() and the Croesus title regex for the screen drawn last frame. A Screen's title is a final field and a
-    // Component's text depends only on it and the Language, so keying on the title object (and the Language) is exact:
-    // before, every frame of every container screen built the title String, regex-stripped it and matched it
-    // (Chest Profit is on by default; fps pass 2026-10-19).
+    // titleOf() and the Croesus title regex for the screen drawn last frame: a Screen's title is final and a Component's text depends only on it and the Language, so keying on the title object (and Language) is exact and saves a String build and regex per frame per container.
     private static net.minecraft.network.chat.Component frameTitleKey;
     private static net.minecraft.locale.Language frameTitleLanguage;
     private static String frameTitle = "";
@@ -1031,24 +966,21 @@ public final class ChestProfitFeature {
         if (McCompat.screen(Minecraft.getInstance()) != screen) {
             return;
         }
-        // Drawn from the container screen's own pass, so it sits over the menu rather than under its
-        // darkened background - see AutoCroesusFeature.renderStartButton.
+        // Drawn from the container screen's own pass, so it sits over the menu, not under its darkened background (see AutoCroesusFeature.renderStartButton).
         AutoCroesusFeature.renderStartButton(graphics);
         if (!CroesusConfig.getInstance().isChestProfitEnabled()) {
             return;
         }
         String title = frameTitle(screen);
         boolean croesusMenu = frameTitleIsCroesus;
-        // Every other container (any chest, the inventory, storage) draws nothing below: return before the panel's
-        // position and line list are built, so those cost nothing per frame (fps pass 2026-10-19).
+        // Every other container draws nothing: return before the panel's position and lines are built.
         if (!croesusMenu && kind != Kind.RUN_VIEW && kind != Kind.CHEST) {
             return;
         }
         ContainerPos pos = positions(screen);
         List<Line> lines = new ArrayList<>();
         if (croesusMenu) {
-            // The run highlight itself is drawn per slot, behind each item (drawRunSlot). This is only the info box -
-            // drawn once THIS screen's items are in, so it never shows the totals of before the page loaded.
+            // The run highlight is drawn per slot (drawRunSlot); this is only the info box, drawn once THIS screen's items are in.
             if (!CroesusConfig.getInstance().isHighlightRuns()) {
                 return;
             }
@@ -1172,8 +1104,7 @@ public final class ChestProfitFeature {
         return lines.size() * 10 + PANEL_PADDING * 2 - 1;
     }
 
-    /** A line color on a menu theme: the mod's orange, light orange, text and dim map onto the theme's accent, hover accent,
-     *  text and dim; good / bad greens and reds and every other color stay. */
+    /** A line color on a menu theme: the mod's orange, light orange, text and dim map onto the theme's accent, hover accent, text and dim; greens, reds and every other color stay. */
     static int themed(com.killer560.hub.gui.OverlayPalette menu, int argb) {
         int rgb = argb & 0xFFFFFF;
         if (menu == null) {
@@ -1195,7 +1126,7 @@ public final class ChestProfitFeature {
         Font font = Minecraft.getInstance().font;
         int panelW = panelWidth(lines);
         int panelH = panelHeight(lines);
-        // Menu Theme (2026-10-15): Default draws exactly the colors below; anything else maps them onto the menu's.
+        // Menu Theme: Default draws exactly the colors below; anything else maps them onto the menu's.
         com.killer560.hub.gui.OverlayPalette menu = com.killer560.hub.gui.OverlayThemes.of(com.killer560.hub.gui.OverlayThemes.CHEST_PROFIT);
         graphics.fill(x, y, x + panelW, y + panelH, menu == null ? PANEL_BG : com.killer560.hub.gui.OverlayPalette.alpha(menu.panel(), 0xD0));
         graphics.outline(x, y, panelW, panelH, menu == null ? ThemeAccent.dim(PANEL_BORDER) : menu.border());

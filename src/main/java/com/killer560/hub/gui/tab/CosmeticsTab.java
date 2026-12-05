@@ -23,22 +23,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * killer560's cosmetics tab: "Create a custom cosmetic tab that houses all of your personal custom cosmetics and
- * whatnot and there you can toggle global cosmetics." Laid out per his 2026-10-04 list: the global toggle, then
- * three dropdowns - <b>Custom Names</b> (the Name Changer, delegated to {@link NameChangerTab} unchanged in how it
- * works), <b>Player Size</b>, and <b>Held Item</b> (delegated to {@link HeldItemTab}). Randomize Others lives in its
- * own {@link NickhiderTab}.
- * <p>
- * <b>Player Size.</b> "My Size" scales your own model locally and, while Share if Supporter is on and the account
- * is a linked supporter, is the scale shared through the relay - one toggle covers name and size ("there shouldn't
- * be separate toggles"). "Others' Size" is a local multiplier on every other real player's model, on top of any
- * supporter scale they share. Both run 0.05-2.0 with their own reset. See
- * {@code com.killer560.hub.supporters.PlayerNameDisplay#modelScaleFor} for how the two combine without your own
- * shared size ever being applied twice. Width/Height/Thickness stay as before: purely local, your own F5 model only.
- * <p>
- * This tab instance is built once and reused for the whole game session, so {@link #status} and the dropdown
- * open flags are plain instance state. The supporter status is fetched from the relay automatically (no Refresh
- * button - removed at his request) on first build and again once it is {@link #REFRESH_COOLDOWN_MS} old.
+ * Cosmetics tab: the global toggle, then Custom Names ({@link NameChangerTab}), Player Size and Held Item ({@link HeldItemTab}) dropdowns.
+ * Built once per session, so {@link #status} and the open flags are instance state; supporter status is fetched on first build and again
+ * once {@link #REFRESH_COOLDOWN_MS} old. Size scaling: {@code com.killer560.hub.supporters.PlayerNameDisplay#modelScaleFor}.
  */
 public class CosmeticsTab extends BaseTab {
 
@@ -79,8 +66,7 @@ public class CosmeticsTab extends BaseTab {
         super("Player Cosmetics");
     }
 
-    /** Each of these draws or reads others' cosmetics on its own flag. Several independent features side by side, so the card is ON while any is on
-     *  (CLAUDE.md masterToggles rule; menufix-1102 sweep). */
+    /** Each of these draws or reads others' cosmetics on its own flag, so the card is ON while any is on. */
     @Override
     public java.util.List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(
             java.util.List<net.minecraft.client.gui.components.AbstractWidget> built) {
@@ -94,8 +80,7 @@ public class CosmeticsTab extends BaseTab {
         SupportersConfig cfg = SupportersConfig.getInstance();
         int y = contentY;
 
-        // Two switches side by side (killer560, 2026-10-05: "two different things I flip one to hide names one for
-        // sizes. Both hides everything"), on the one row the old single toggle used.
+        // Two switches side by side (hide names, hide sizes) on the one row the old single toggle used.
         int half = (contentWidth - 4) / 2;
         widgets.add(onOffButton("Supporter Names", cfg::isShowSupporterNames, cfg::setShowSupporterNames, cfg::save,
                 null, contentX, y, half, 20));
@@ -106,10 +91,8 @@ public class CosmeticsTab extends BaseTab {
         widgets.add(onOffButton("Share if Supporter", cfg::isShareIfSupporter, cfg::setShareIfSupporter, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 20;
-        // Trails (killer560, 2026-10-13: "it should be toggleable to see in cosmetics for whether it is shared or not
-        // and it can only be shared by a supporter"): Share Trail is grayed out, with the reason under it, until the
-        // relay says this account is a linked supporter. Only the Ribbon Trail is shared (2026-10-14); the same two
-        // switches are on the Ribbon Trail tab too. "Share Ribbon Trail" since 2026-10-20.
+        // Share Trail is grayed out, with the reason under it, until the relay says this account is a linked supporter.
+        // Only the Ribbon Trail is shared; the same two switches are on the Ribbon Trail tab too.
         String trailBlocker = SupportersAutoShare.trailShareBlocker();
         boolean canShareTrail = SupportersAutoShare.isLinked();
         SettingsButtonWidget shareTrail = SettingsButtonWidget.builder(onOff("Share Ribbon Trail", cfg.isShareTrail() && canShareTrail),
@@ -130,7 +113,7 @@ public class CosmeticsTab extends BaseTab {
             widgets.add(new StringWidget(contentX, y, contentWidth, 12, Component.literal("§7" + trailBlocker), font));
             y += 14;
         }
-        // The status line wraps to the tab's width, so the whole sentence can be read (killer560, 2026-10-18).
+        // The status line wraps to the tab's width, so the whole sentence can be read.
         String status = statusLine();
         String colour = status.length() >= 2 && status.charAt(0) == '§' ? status.substring(0, 2) : "";
         String rest = status.substring(colour.length());
@@ -149,10 +132,8 @@ public class CosmeticsTab extends BaseTab {
             y += 14;
         }
 
-        // Fetched here rather than on a constructor hook - see the class doc. Only when the tab is really being shown:
-        // the search's setting hits, a card's switch state and a slider's twin all build this tab off screen too, and
-        // none of them may fire a live GET. (The share below stays: it sends nothing unless a setting changed, and a
-        // card's switch changes settings through an off-screen build.)
+        // Fetched here, not on a constructor hook, and only when the tab is really shown: off-screen builds (search, a card's
+        // switch state, a slider's twin) must not fire a live GET. The share below stays: it sends nothing unless a setting changed.
         if (isOnScreenBuild()) {
             boolean neverFetched = lastFetchAtMs < 0;
             boolean stale = !neverFetched && System.currentTimeMillis() - lastFetchAtMs > REFRESH_COOLDOWN_MS;
@@ -167,8 +148,7 @@ public class CosmeticsTab extends BaseTab {
                 null, contentX, y, contentWidth, 18));
         y += 22;
 
-        // --- Spotify In F5 (killer560, 2026-11-01: "move the whole f5 section to there as well. But actually double face
-        // them"): the Spotify Lyrics tab's Lyrics In F5 rows, built by the same SpotifyF5Rows and sharing their values.
+        // --- Spotify In F5: the Spotify Lyrics tab's Lyrics In F5 rows, built by the same SpotifyF5Rows and sharing their values.
         y = CollapsibleSection.header(widgets, contentX, y, contentWidth, "Spotify In F5", false, spotifyF5Open,
                 () -> {
                     spotifyF5Open = !spotifyF5Open;
@@ -206,7 +186,7 @@ public class CosmeticsTab extends BaseTab {
             y = buildPlayerSize(widgets, contentX, y, contentWidth, font, cfg, requestRebuild);
         }
 
-        // --- Cape (killer560, 2026-10-19: "cape should not be its own setting, it should be under the other cosmetic section")
+        // --- Cape
         y = CollapsibleSection.header(widgets, contentX, y, contentWidth, "Cape", false, capeOpen,
                 () -> {
                     capeOpen = !capeOpen;
@@ -221,8 +201,7 @@ public class CosmeticsTab extends BaseTab {
             y = bottomOf(built, y) + 6;
         }
 
-        // --- Play as Mob (killer560, 2026-10-18: "Make an option to change your character to any ingame mob. Still have
-        // scale sliders apply. If you are a supporter it can be shared.")
+        // --- Play as Mob
         y = CollapsibleSection.header(widgets, contentX, y, contentWidth, "Play as Mob", false, playAsMobOpen,
                 () -> {
                     playAsMobOpen = !playAsMobOpen;
@@ -232,7 +211,7 @@ public class CosmeticsTab extends BaseTab {
             y = buildPlayAsMob(widgets, contentX, y, contentWidth, font, cfg);
         }
 
-        // --- Ribbon Trail (killer560, 2026-10-18: the shareable trail is adjusted here and nowhere else)
+        // --- Ribbon Trail (adjusted here and nowhere else)
         y = CollapsibleSection.header(widgets, contentX, y, contentWidth, "Ribbon Trail", false, ribbonTrailOpen,
                 () -> {
                     ribbonTrailOpen = !ribbonTrailOpen;
@@ -313,8 +292,7 @@ public class CosmeticsTab extends BaseTab {
                     SupportersAutoShare.shareCurrent(err -> shareError = err);
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 20;
-        // The picker is its own menu (killer560, 2026-10-18): the search box and the list live there. Picking a mob
-        // saves it, shares it as Share if Supporter does, and returns here, where the rebuilt button shows it.
+        // The picker is its own menu: picking a mob saves it, shares it as Share if Supporter does, and returns here.
         widgets.add(SettingsButtonWidget.builder(myMobLabel(cfg.getOwnMob()), btn -> {
                     Minecraft mc = Minecraft.getInstance();
                     mc.setScreenAndShow(new MobPickerScreen(McCompat.screen(mc), cfg.getOwnMob(), id -> {
@@ -370,7 +348,7 @@ public class CosmeticsTab extends BaseTab {
 
             @Override
             protected void applyValue() {
-                // the label shows what is saved (it used to show the unsnapped drag: "0.51x" saved as 0.50)
+                // the label shows what is saved
                 float snapped = snapDimension(min + (float) (this.value * (max - min)));
                 setter.accept(snapped);
                 saveOnRelease(() -> cfg.save());

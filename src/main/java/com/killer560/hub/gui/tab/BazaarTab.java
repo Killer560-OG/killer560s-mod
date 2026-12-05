@@ -9,8 +9,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Bazaar Browser settings - killer560's item 8.1 ("the same for Bazaar"). See
- *  {@link com.killer560.hub.bazaar.BazaarFeature}. */
+/** Bazaar Browser settings; see {@link com.killer560.hub.bazaar.BazaarFeature}. */
 public class BazaarTab extends BaseTab {
 
     public BazaarTab() {

@@ -11,8 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
-/** Custom Friends List settings - see {@link com.killer560.hub.social.FriendsListCommands}. New tab, off by
- *  default: the "Use Our /fl" toggle especially must never hijack {@code /fl} until killer560 turns it on. */
+/** Custom Friends List settings - see {@link com.killer560.hub.social.FriendsListCommands}. Off by default: "Use Our /fl" must
+ *  never hijack {@code /fl} until it is turned on. */
 public class FriendsListTab extends BaseTab {
 
     public FriendsListTab() {
@@ -33,8 +33,7 @@ public class FriendsListTab extends BaseTab {
         y += 26;
         widgets.add(com.killer560.hub.gui.ScreenThemes.button(com.killer560.hub.social.FriendsListScreen.THEME_ID, contentX, y, 220, 20));
         y += 26;
-        // killer560 (2026-10-08) asked for the "/fl opens our list..." line and the "N friends on your list." line
-        // to go; the Use Our /fl tooltip says what /fl and /flcustom do.
+        // The Use Our /fl tooltip says what /fl and /flcustom do.
 
         widgets.add(SettingsButtonWidget.builder(Component.literal("Open Friends List (/flcustom)"), btn -> {
                     Minecraft client = Minecraft.getInstance();

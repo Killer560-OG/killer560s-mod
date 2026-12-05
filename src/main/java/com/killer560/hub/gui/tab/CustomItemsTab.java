@@ -14,9 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Custom Items (Armor Recolor until 2026-10-08) in the Cosmetics category. killer560: "it should just have the
- * toggle, a reset all button, and a way to open the menu" - everything else (picking items, colors, skins, removing
- * them) happens in {@link CustomItemsScreen}, also {@code /customitems}. Reset All asks for a second press.
+ * Custom Items in the Cosmetics category: the toggle, Reset All (asks for a second press) and a button into
+ * {@link CustomItemsScreen} ({@code /customitems}), where items, colors and skins are set.
  */
 public class CustomItemsTab extends BaseTab {
 

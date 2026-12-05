@@ -28,28 +28,16 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Fetches and caches the real, complete Skyblock item catalog from Hypixel's own public
- * {@code /v2/resources/skyblock/items} endpoint - a real "resources" endpoint (unlike
- * {@code /v2/skyblock/profiles}), meaning it needs no API key at all, unauthenticated and rate-limit-
- * generous by design. Real response (re-verified live, 2026-09-21): 5,655 real items.
+ * Fetches and caches the Skyblock item catalog from Hypixel's public {@code /v2/resources/skyblock/items} endpoint (no API
+ * key). Fields used: {@code material}/{@code item_model}/{@code skin} for the icon ({@link SkyblockItemStackFactory});
+ * {@code tier}/{@code category}/{@code category_display}/{@code npc_sell_price}/{@code description} for the tooltip;
+ * {@code recipes}/{@code requirements}/{@code catacombs_requirements}/{@code generator}/{@code generator_tier}/
+ * {@code museum}/{@code salvage}/{@code salvages} for {@link ItemCraftView}. Almost no item still carries a {@code recipes}
+ * entry, so {@code recipeIngredients} is null on purpose.
  * <p>
- * Real fields actually present on the live catalog (checked against the full live response, not
- * assumed) and what this repository does with each: {@code material}/{@code item_model}/{@code skin}
- * for the icon (see {@link SkyblockItemStackFactory}); {@code tier}/{@code category}/
- * {@code category_display}/{@code npc_sell_price}/{@code description} for the hover tooltip;
- * {@code recipes}/{@code requirements}/{@code catacombs_requirements}/{@code generator}/
- * {@code generator_tier}/{@code museum}/{@code salvage}/{@code salvages} for
- * {@link ItemCraftView}'s craft/obtain popup. Real crafting-recipe data is now almost entirely gone
- * from this endpoint - of the full live catalog, exactly 1 item ({@code PRECURSOR_APPARATUS}) still
- * carries a {@code recipes} entry; every other item's {@code recipeIngredients} is null on purpose,
- * and {@link ItemCraftView} says plainly that no recipe data exists rather than drawing an empty grid.
- * <p>
- * Cached to disk (just the fields this mod actually uses, not the raw ~5MB response) since the real
- * item catalog only changes with real Skyblock content updates, not every session - refreshed in the
- * background if the cache is missing or older than {@link #CACHE_TTL_MS}, while the previous cache
- * (however old) keeps serving {@link #getItems()} in the meantime so the panel is never empty just
- * because a background refresh hasn't finished yet. The on-disk cache stores the already-flattened
- * fields (not Hypixel's raw shape) so a reload never needs to re-run the requirement/recipe humanizers.
+ * Cached to disk (only the fields this mod uses), refreshed in the background if missing or older than
+ * {@link #CACHE_TTL_MS}; the previous cache keeps serving {@link #getItems()} meanwhile. The cache stores the
+ * already-flattened fields, so a reload never re-runs the requirement/recipe humanizers.
  */
 public final class SkyblockItemRepository {
 
@@ -58,9 +46,8 @@ public final class SkyblockItemRepository {
     private static final Path CACHE_PATH =
             ModPaths.config("killer560smod-itembrowser-items-cache.json");
     private static final long CACHE_TTL_MS = 12L * 60 * 60 * 1000;
-    /** Bump when the cache gains a field. Schema 2 added leather {@code color}; an older cache is still served
-     *  but treated as stale, so one refresh rewrites it with color. Schema 3 added {@code unstackable} (the Bazaar Flipper's
-     *  stack sizes, 2026-11-01). */
+    /** Bump when the cache gains a field. An older cache is still served but treated as stale, so one refresh rewrites it
+     *  (schema 2 added leather {@code color}, 3 added {@code unstackable}). */
     private static final int CACHE_SCHEMA = 3;
     private static final long SCHEMA_RETRY_MS = 5L * 60 * 1000;
 
@@ -68,10 +55,8 @@ public final class SkyblockItemRepository {
             .connectTimeout(Duration.ofSeconds(15))
             .build();
 
-    /** Hypixel's own real {@code %%color_name%%} description tokens (verified against the live
-     *  catalog's full set of 494 real {@code description} values) mapped to the matching vanilla
-     *  section-sign code, so the craft/obtain popup and hover tooltip show real color instead of the
-     *  raw token text. {@code critter} isn't a color (a rare icon-substitution token) - dropped. */
+    /** Hypixel's {@code %%color_name%%} description tokens mapped to the vanilla section-sign code. {@code critter} isn't
+     *  a color (an icon-substitution token) and is dropped. */
     private static final Map<String, String> DESCRIPTION_COLOR_TOKENS = Map.ofEntries(
             Map.entry("black", "§0"), Map.entry("dark_green", "§2"),
             Map.entry("dark_aqua", "§3"), Map.entry("dark_purple", "§5"),
@@ -95,10 +80,9 @@ public final class SkyblockItemRepository {
     private static volatile long schemaRetryAtMs = 0;
 
     /**
-     * Ids Hypixel's catalog marks {@code unstackable} or {@code has_uuid} (each copy is unique, so none stack): 539 and 181
-     * items of 5,682 on 2026-11-01. Kept beside the entries, not in {@link SkyblockItemEntry}, so the record keeps its shape.
-     * Only grows within a session: an item that turned stackable is wrong here until the next start, the safe direction for
-     * the Bazaar Flipper, which reads it to size purchases.
+     * Ids the catalog marks {@code unstackable} or {@code has_uuid} (each copy is unique, so none stack). Kept beside the
+     * entries, not in {@link SkyblockItemEntry}. Only grows within a session, the safe direction for the Bazaar Flipper,
+     * which reads it to size purchases.
      */
     private static final java.util.Set<String> UNSTACKABLE = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
@@ -119,8 +103,7 @@ public final class SkyblockItemRepository {
         return items;
     }
 
-    /** Real Hypixel item id (e.g. {@code ENCHANTED_IRON}) lookup, used to resolve a recipe's real
-     *  ingredient ids back into a real {@link SkyblockItemEntry} for {@link ItemCraftView}'s grid icons. */
+    /** Item id lookup, used to resolve a recipe's ingredient ids back into a {@link SkyblockItemEntry} for the grid icons. */
     public static SkyblockItemEntry findById(String id) {
         if (id == null) {
             return null;
@@ -129,10 +112,9 @@ public final class SkyblockItemRepository {
         return byId.get(id);
     }
 
-    /** The catalog entry for {@code id} from the on-disk cache alone (the compactor preview reads it that way; killer560,
-     *  2026-10-18: "only shows paper"). The one exception is a cache older than {@link #CACHE_SCHEMA}: that starts a single
-     *  refresh (retried at most every {@link #SCHEMA_RETRY_MS} while it keeps failing) so leather color reaches the disk
-     *  even with the Item Browser off. Everything else here stays download-free. */
+    /** The catalog entry for {@code id} from the on-disk cache alone (the compactor preview reads it). A cache older than
+     *  {@link #CACHE_SCHEMA} starts a single refresh (retried at most every {@link #SCHEMA_RETRY_MS}) so leather color
+     *  reaches the disk even with the Item Browser off; everything else here stays download-free. */
     public static SkyblockItemEntry findOnDisk(String id) {
         if (id == null) {
             return null;
@@ -146,9 +128,8 @@ public final class SkyblockItemRepository {
         return byId.get(id);
     }
 
-    /** Loads the on-disk cache (any age) on first real use so the panel has data immediately, then kicks
-     *  off a background refresh if that cache is missing or stale. Safe to call every render frame -
-     *  every real check here is a cheap volatile/AtomicBoolean read after the first call. */
+    /** Loads the on-disk cache (any age) on first use so the panel has data immediately, then starts a background refresh
+     *  if it is missing or stale. Safe every frame: after the first call each check is a cheap volatile read. */
     private static void loadCacheOnce() {
         if (!triedCache) {
             triedCache = true;
@@ -158,8 +139,7 @@ public final class SkyblockItemRepository {
 
     private static void ensureLoaded() {
         loadCacheOnce();
-        // A failed refresh leaves lastFetchAtMs where it was, so without the attempt gate every frame after a failure
-        // (offline, a 5xx, DNS) started another request and logged another warning.
+        // A failed refresh leaves lastFetchAtMs where it was, so without the attempt gate every frame would start another request.
         long now = System.currentTimeMillis();
         if (now - lastFetchAtMs > CACHE_TTL_MS && now - lastAttemptAtMs > SCHEMA_RETRY_MS) {
             refreshAsync();
@@ -214,8 +194,7 @@ public final class SkyblockItemRepository {
         }
     }
 
-    /** Parses Hypixel's own real, raw item shape (both the live response and - since it mimics that
-     *  same raw shape - {@link #loadFromDisk}'s cache file). */
+    /** Parses Hypixel's raw item shape (the live response and, since it mimics it, {@link #loadFromDisk}'s cache file). */
     private static List<SkyblockItemEntry> parseHypixelItems(JsonArray array) {
         List<SkyblockItemEntry> result = new ArrayList<>(array.size());
         for (JsonElement element : array) {
@@ -269,10 +248,8 @@ public final class SkyblockItemRepository {
     private record RecipeData(List<String> ingredients, String outputId, int outputCount) {
     }
 
-    /** Hypixel's own real {@code recipes[0]} shape: a 3x3 {@code matrix} of one-letter symbols (or a
-     *  blank space for an empty cell) resolved through {@code ingredient_symbols}. Verified live
-     *  (2026-09-21) against the full catalog - only {@code PRECURSOR_APPARATUS} still has this; every
-     *  other item's {@code recipes} field is simply absent, which this returns null for. */
+    /** Hypixel's {@code recipes[0]} shape: a 3x3 {@code matrix} of one-letter symbols (or a blank for an empty cell)
+     *  resolved through {@code ingredient_symbols}. Returns null when {@code recipes} is absent. */
     private static RecipeData parseRecipe(JsonObject item) {
         if (!item.has("recipes") || !item.get("recipes").isJsonArray() || item.getAsJsonArray("recipes").isEmpty()) {
             return null;
@@ -292,8 +269,7 @@ public final class SkyblockItemRepository {
                 } else if (symbols.has(symbol)) {
                     ingredients.add(symbols.get(symbol).getAsString());
                 } else {
-                    // Real fallback: some real symbols map straight to their own real item id with no
-                    // separate symbols table entry.
+                    // Fallback: some symbols map straight to their own item id with no symbols table entry.
                     ingredients.add(symbol);
                 }
             }
@@ -315,14 +291,10 @@ public final class SkyblockItemRepository {
         }
     }
 
-    /** Real, pre-formatted "how do I get this" lines built only from fields the live catalog actually
-     *  has for this item - never invented. See the class doc for which real fields feed this. */
+    /** Pre-formatted "how do I get this" lines built only from the fields the catalog has for this item. */
     private static List<String> buildObtainLines(JsonObject item) {
-        // The on-disk cache round-trips through this exact same parser (see saveToDisk) but stores the
-        // already-derived lines directly under "obtain_lines_cache" instead of Hypixel's raw
-        // requirement/generator/museum/salvage sub-fields - reading that back here (when present) avoids
-        // needing a second parser just for the cache file, and avoids losing this data to a cache
-        // round-trip between real background refreshes.
+        // The on-disk cache stores the already-derived lines under "obtain_lines_cache" instead of the raw sub-fields:
+        // reading that back avoids a second parser for the cache file.
         if (item.has("obtain_lines_cache") && item.get("obtain_lines_cache").isJsonArray()) {
             return item.getAsJsonArray("obtain_lines_cache").asList().stream().map(JsonElement::getAsString)
                     .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
@@ -370,9 +342,8 @@ public final class SkyblockItemRepository {
         return lines;
     }
 
-    /** Builds one plain-English line from a real requirement object. Real known {@code type}s (checked
-     *  against the live catalog's full set) get a tailored phrasing; anything else still gets a real,
-     *  honest line built from whatever fields it actually has instead of being silently dropped. */
+    /** Builds one plain-English line from a requirement object: known {@code type}s get a tailored phrasing, anything
+     *  else a line built from whatever fields it has. */
     private static String humanizeRequirement(JsonObject req) {
         String type = req.has("type") ? req.get("type").getAsString() : "";
         try {
@@ -442,9 +413,8 @@ public final class SkyblockItemRepository {
         return sb.toString();
     }
 
-    /** Converts Hypixel's own real {@code %%color_name%%} tokens into vanilla section-sign codes (see
-     *  {@link #DESCRIPTION_COLOR_TOKENS}); an unrecognized token is just stripped rather than left as
-     *  raw {@code %%...%%} text. */
+    /** Converts {@code %%color_name%%} tokens into section-sign codes (see {@link #DESCRIPTION_COLOR_TOKENS}); an
+     *  unrecognized token is stripped. */
     private static String cleanDescription(String raw) {
         Matcher matcher = DESCRIPTION_TOKEN.matcher(raw);
         StringBuilder sb = new StringBuilder();
@@ -486,9 +456,7 @@ public final class SkyblockItemRepository {
         }
     }
 
-    /** Writes back out in the exact same real Hypixel raw shape {@link #parseHypixelItems} reads, so a
-     *  reload uses the identical parser (and identical requirement/recipe humanizing) instead of a
-     *  second, separately-maintained deserializer. */
+    /** Writes back in the raw Hypixel shape {@link #parseHypixelItems} reads, so a reload uses the same parser. */
     private static void saveToDisk(List<SkyblockItemEntry> toSave) {
         try {
             Files.createDirectories(CACHE_PATH.getParent());

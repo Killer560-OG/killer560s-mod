@@ -4,15 +4,12 @@ import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.hud.GuiRects;
 
 /**
- * Amber's richer main-menu background (killer560, 2026-10-15): a dungeon colonnade at dusk. A low forge-sun sits on
- * the horizon behind a row of far pillars and a lintel, its light running down the dark floor as a shimmering
- * reflection; heat shimmer ripples over the horizon; two near pillars frame each side with a swaying lantern whose
- * flame flickers and throws sparks; embers drift up from the floor. The middle stays dim and open so the menu reads.
+ * Amber's richer main-menu background: a dungeon colonnade at dusk with a low forge-sun, its reflection on the floor,
+ * heat shimmer, swaying lanterns and rising embers. The middle stays dim and open so the menu reads.
  * <p>
- * Same rules as {@link MainMenuScenes}: every position is a function of the clock, the size and a per-item hash (no
- * state, nothing accumulates), and everything goes into the caller's one {@link GuiRects} batch. The code itself
- * allocates nothing (no arrays, strings, boxing or lambdas); the only objects per frame are the batch's own rectangle
- * parts, as in every other scene. {@link MainMenuScenes#AMBER_SCENE} chooses between this and the old embers.
+ * Every position is a function of the clock, the size and a per-item hash (no state), drawn into the caller's one
+ * {@link GuiRects} batch with no allocation of its own. {@link MainMenuScenes#AMBER_SCENE} chooses between this and
+ * the old embers.
  */
 final class AmberForgeScene {
 
@@ -42,7 +39,6 @@ final class AmberForgeScene {
         MainMenuScenes.glow(r, (int) sunX, hy - (int) (sunR * 0.3), w * 0.5, h * 0.42, hot, (int) (0x44 * breathe), 8);
         MainMenuScenes.disc(r, sunX, hy - sunR * 0.35, sunR, MenuStyle.alpha(warm, 0xB8));
         MainMenuScenes.disc(r, sunX, hy - sunR * 0.35, sunR * 0.62, MenuStyle.alpha(hot, 0xC8));
-        // Haze lying on the horizon.
         r.gradient(0, hy - (int) (h * 0.13), w, hy, MenuStyle.alpha(hot, 0), MenuStyle.alpha(hot, 0x40));
 
         // Far colonnade: a lintel across the hall and the pillars under it, each with a rim of light on the sun's side.
@@ -78,7 +74,6 @@ final class AmberForgeScene {
             }
         }
 
-        // The floor and the sun's reflection running down it.
         int floorTop = MenuStyle.mix(horizon, BLACK, 0.45f);
         r.gradient(0, hy, w, h, floorTop, MenuStyle.mix(BLACK, accent, 0.03f));
         r.fill(0, hy, w, hy + 1, MenuStyle.alpha(hot, 0x40));
@@ -106,7 +101,6 @@ final class AmberForgeScene {
             lantern(r, side == 0 ? (int) (w * 0.255) : (int) (w * 0.745), h, t, side, s, hot, warm, accent, density);
         }
 
-        // Embers lifting off the floor.
         if (density > 0f) {
             int n = (int) Math.max(Math.round(14 * density), Math.min(Math.round(46 * density), Math.round(w * h / 9000.0 * density)));
             double travel = hy + 40.0;

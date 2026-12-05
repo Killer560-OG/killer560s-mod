@@ -10,8 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Terminal Aura settings - cheat build only, so the whole tab only exists on the cheat jar and its
- *  headers are drawn red. See {@code TerminalAuraFeature} for what it actually does. */
+/** Terminal Aura settings: cheat build only, so the tab exists only on the cheat jar and its headers are red.
+ *  See {@code TerminalAuraFeature}. */
 public class TerminalAuraTab extends BaseTab {
 
     private static final int ROW = 18;
@@ -42,13 +42,8 @@ public class TerminalAuraTab extends BaseTab {
         }
         y += 24;
 
-        // Range is a SLIDER now, 0.5 to 4.5 - killer560 (2026-10-01). It was a click-to-step button that wrapped
-        // back to 1.0 at the top, so reaching a particular value meant clicking round the whole range.
-        //
-        // The label turns red past TerminalAuraConfig.SAFE_RANGE, and that is not decoration: 3.0 is the largest
-        // range his own GrimAC harness measured without drawing a Reach violation, because a terminal is an
-        // ARMOR STAND and an entity gets a tighter limit than a block's 4.5. The warning lives on the control
-        // so it is in front of him while he sets it.
+        // Range is a slider, 0.5 to 4.5. The label turns red past TerminalAuraConfig.SAFE_RANGE: 3.0 is the largest range
+        // the GrimAC harness measured without a Reach violation, because a terminal is an armor stand (tighter limit than a block's 4.5).
         widgets.add(rangeSlider(contentX, y, halfW, cfg));
         widgets.add(SettingsButtonWidget.cycling(delayText(cfg), (btn, dir) -> {
                     cfg.setDelayMs((int) SettingsButtonWidget.step(cfg.getDelayMs(), 50, 0, TerminalAuraConfig.MAX_DELAY_MS, dir));
@@ -63,7 +58,7 @@ public class TerminalAuraTab extends BaseTab {
                 requestRebuild, contentX + halfW + GAP, y, Math.max(1, contentWidth - halfW - GAP), ROW));
         y += ROW + GAP;
 
-        // "Pause On Movement Keys", and the label says KEYS on purpose: it reads the keys, not the velocity.
+        // "Pause On Movement Keys": the label says KEYS on purpose, it reads the keys, not the velocity.
         widgets.add(SettingsButtonWidget.builder(
                 onOff("Pause On Movement Keys", cfg.isPauseOnMovementKeys()), btn -> {
                     cfg.setPauseOnMovementKeys(!cfg.isPauseOnMovementKeys());
@@ -90,13 +85,9 @@ public class TerminalAuraTab extends BaseTab {
     }
 
     /**
-     * The range slider, {@value TerminalAuraConfig#MIN_RANGE} to {@value TerminalAuraConfig#MAX_RANGE} blocks.
-     *
-     * <p>Stored in quarter-block steps so a handle position maps to a value he can actually hit again, and
-     * rounded the same way {@code CosmeticsTab}'s scale slider rounds: through the arithmetic once, not twice.
-     * The normalized position is computed from the CLAMPED range, so the handle can never start off the track -
-     * which is the failure CLAUDE.md records for the Breaker Aura cooldown slider, where a start position
-     * computed negative was the tell that the widget and the setter disagreed.
+     * The range slider, {@value TerminalAuraConfig#MIN_RANGE} to {@value TerminalAuraConfig#MAX_RANGE} blocks, in
+     * quarter-block steps rounded through the arithmetic once (as {@code CosmeticsTab}'s scale slider). The normalized
+     * position uses the CLAMPED range so the handle can never start off the track.
      */
     private static com.killer560.hub.gui.ThemedSliderButton rangeSlider(int x, int y, int width,
                                                                         TerminalAuraConfig cfg) {
@@ -104,10 +95,7 @@ public class TerminalAuraTab extends BaseTab {
         double normalized = Math.max(0.0, Math.min(1.0,
                 (cfg.getRange() - TerminalAuraConfig.MIN_RANGE) / span));
         return new com.killer560.hub.gui.ThemedSliderButton(x, y, width, ROW, rangeText(cfg), normalized) {
-            // Reads the span off the constants rather than closing over the local above, because
-            // AbstractSliderButton's constructor calls updateMessage() - so this runs once before the
-            // anonymous class is finished being built, and a captured local read there is not something to
-            // rely on.
+            // Reads the span off the constants, not a captured local: AbstractSliderButton's constructor calls updateMessage() before the anonymous class is built.
             private double valueAt() {
                 double full = TerminalAuraConfig.MAX_RANGE - TerminalAuraConfig.MIN_RANGE;
                 double raw = TerminalAuraConfig.MIN_RANGE + this.value * full;
@@ -158,7 +146,7 @@ public class TerminalAuraTab extends BaseTab {
         return rangeLabel(cfg.getRange());
     }
 
-    /** Red past the measured-safe range - see the comment at the slider and {@code TerminalAuraConfig}. */
+    /** Red past the measured-safe range, see the slider comment and {@code TerminalAuraConfig}. */
     private static Component rangeLabel(double range) {
         String colour = range > TerminalAuraConfig.SAFE_RANGE ? "§c" : "";
         return Component.literal(String.format(Locale.US, "Range: %s%.2f", colour, range));

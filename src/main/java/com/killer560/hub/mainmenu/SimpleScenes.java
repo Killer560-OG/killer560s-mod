@@ -6,25 +6,20 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.joml.Matrix3x2fStack;
 
 /**
- * The Simple main menu scenes (killer560, 2026-10-16: "Look at ambers simple theme and apply that concept to all the other
- * color palletes ... Simple is just the floating particles of their right color and whatnot with the right shading theme").
- * One family, the Amber Simple concept ({@link AmberCalmScene}): a dark backdrop in the theme's own base gradient, a low glow
- * that breathes slowly, a fainter pool of light drifting along the bottom, a faint warmth behind the title, and particles in
- * three depths that thin out behind the button column and stay clear of the title. Each theme reskins it:
+ * The Simple main menu scenes, one family (the Amber Simple concept, {@link AmberCalmScene}): a dark backdrop in the
+ * theme's base gradient, a low breathing glow, a fainter drifting pool of light, a faint warmth behind the title, and
+ * particles in three depths that thin out behind the button column and stay clear of the title. Each theme reskins it:
  * <ul>
- *   <li>{@link Flavour#EMBERS} (Amber, and Custom in its own accent): embers rising and flickering, the near ones with a
- *       hot center and a soft halo, over a warm floor of light;</li>
- *   <li>{@link Flavour#BUBBLES} (Ocean): bubbles rising and wobbling (a faint body, a bright rim, a highlight), with tiny
- *       motes drifting in the water, light from the surface above and a deep teal glow below;</li>
- *   <li>{@link Flavour#STARDUST} (Dark): a fine field of stars twinkling and drifting, dust rising slowly, a few soft near
- *       motes, two faint nebula glows that wander and the odd shooting star, nearly black and white;</li>
- *   <li>{@link Flavour#FIREFLIES} (Viridian): fireflies wandering and blinking in yellow-green with soft halos, spores
- *       drifting down, a mossy glow along the floor under a darker canopy.</li>
+ *   <li>{@link Flavour#EMBERS} (Amber, and Custom in its own accent): rising, flickering embers over a warm floor;</li>
+ *   <li>{@link Flavour#BUBBLES} (Ocean): rising, wobbling bubbles and tiny motes, light from above, a deep teal glow;</li>
+ *   <li>{@link Flavour#STARDUST} (Dark): twinkling drifting stars, rising dust, near motes, two wandering nebula glows
+ *       and the odd shooting star, nearly black and white;</li>
+ *   <li>{@link Flavour#FIREFLIES} (Viridian): wandering, blinking fireflies with halos, falling spores, a mossy glow.</li>
  * </ul>
- * HD (killer560: "in hd"): the backdrop is one full-screen quad through {@code scene_simple_bg}, composited in float and
- * dithered with blue noise (no banding), and every particle is an exactly antialiased {@code scene_simple_mote} quad at its
- * sub-pixel place, at the screen's full resolution; positions come from the nanosecond scene clock, so motion is smooth at
- * any frame rate. Without the scene shaders (VulkanMod, a failure) the same plan is drawn through {@link GuiRects}.
+ * The backdrop is one full-screen quad through {@code scene_simple_bg} (float composite, blue-noise dither, no banding)
+ * and every particle an antialiased {@code scene_simple_mote} quad at its sub-pixel place; positions come from the
+ * nanosecond scene clock, so motion is smooth at any frame rate. Without the scene shaders (VulkanMod, a failure) the
+ * same plan is drawn through {@link GuiRects}.
  * <p>
  * Every position is a function of the clock, the size and a per-particle hash (no state). The plan is built into static
  * arrays (render thread only), so a frame allocates only the shader elements themselves.
@@ -66,7 +61,6 @@ public final class SimpleScenes {
         };
     }
 
-    // ---------------------------------------------------------------- the plan (GUI units)
 
     private static int baseTop;
     private static int baseBottom;
@@ -165,7 +159,6 @@ public final class SimpleScenes {
         return u * u * (3 - 2 * u);
     }
 
-    // ---------------------------------------------------------------- Embers (Amber, Custom)
 
     private static void embers(int w, int h, double t, int accent, float density) {
         int hot = MenuStyle.mix(accent, WHITE, 0.45f);
@@ -209,7 +202,6 @@ public final class SimpleScenes {
         }
     }
 
-    // ---------------------------------------------------------------- Bubbles (Ocean)
 
     private static void bubbles(int w, int h, double t, int accent, int panel, int text, float density) {
         int surface = MenuStyle.mix(accent, WHITE, 0.35f);
@@ -269,7 +261,6 @@ public final class SimpleScenes {
         }
     }
 
-    // ---------------------------------------------------------------- Stardust (Dark)
 
     private static void stardust(int w, int h, double t, int accent, int text, int second, float density) {
         int star = MenuStyle.mix(text, WHITE, 0.4f);
@@ -344,7 +335,6 @@ public final class SimpleScenes {
         }
     }
 
-    // ---------------------------------------------------------------- Fireflies (Viridian)
 
     private static void fireflies(int w, int h, double t, int accent, int panel, int text, float density) {
         int glowCol = MenuStyle.mix(accent, 0xFFEAFF8A, 0.55f);

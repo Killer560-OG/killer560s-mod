@@ -10,13 +10,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Replaces vanilla's white hover-slot highlight with a themed Amber one. Vanilla splits this into two
- *  private methods (verified via javap: {@code extractSlotHighlightBack(GuiGraphicsExtractor)} runs
- *  before the slot items draw, {@code extractSlotHighlightFront(GuiGraphicsExtractor)} after) - same
- *  targets {@code SpiritLeapHideMixin} already cancels successfully for its own hide-everything case.
- *  This mixin draws the one themed highlight box in the "Back" pass (so it still sits behind the item,
- *  matching vanilla's own layering) and only cancels vanilla's "Front" pass outright - no second themed
- *  draw needed there. {@code require = 0} on both, same safety margin as every other injection here. */
+/** Replaces vanilla's white hover-slot highlight with a themed one. Vanilla splits it into two private methods:
+ *  {@code extractSlotHighlightBack(GuiGraphicsExtractor)} before the slot items draw and
+ *  {@code extractSlotHighlightFront(GuiGraphicsExtractor)} after (the targets {@code SpiritLeapHideMixin} also cancels).
+ *  {@code require = 0} on both. */
 @Mixin(AbstractContainerScreen.class)
 public abstract class InventoryThemeHighlightMixin {
 

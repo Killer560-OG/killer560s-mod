@@ -20,28 +20,15 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The actual "can this item move?" decisions behind Item Protection - kept out of
- * {@link ItemProtectFeature} (screens/keybinds/rendering) and out of the two mixins so the mixins stay
- * three-line delegates.
+ * The "can this item move?" decisions behind Item Protection, kept out of {@link ItemProtectFeature} and the two mixins so
+ * the mixins stay thin delegates. A protected ITEM is stopped by any action that would lose it; with Lock In Place on it
+ * can't be clicked at all.
  * <p>
- * Ported from (the shared cancel funnel + its
- * {@code BadScreen} sell/salvage/trade detection), {@code SlotLocking.kt}, {@code ProtectItem.kt} and
- * {@code ProtectStarredItems.kt},
- * The reference {@code features/impl/handlers/{SlotLocking,ItemFeatures}.kt} (branch {@code 1.x}) and the reference
- * {@code features/inventory/{ItemProtection,SlotLocking}.kt}. A protected ITEM is stopped by any action that would
- * actually lose it; with Lock In Place on it can't be clicked at all, which is what the removed Slot Lock did for a
- * slot (killer560, 2026-10-08).
+ * <b>Only client-initiated actions are blocked</b>: {@code AbstractContainerScreen#slotClicked} (the funnel for every click,
+ * shift-click, number-key swap, Q-throw and quick-craft drag) and {@code LocalPlayer#drop(boolean)} (only called for the
+ * real drop key). No incoming packet is touched, so the client never disagrees with the server.
  * <p>
- * <b>Only client-initiated actions are ever blocked.</b> Both call sites are vanilla client input paths -
- * {@code AbstractContainerScreen#slotClicked} (the single funnel every mouse click, shift-click, number-key
- * swap, Q-throw and quick-craft drag in a container screen goes through before the packet is built) and
- * {@code LocalPlayer#drop(boolean)} (only ever called from {@code Minecraft#handleKeybinds} for the real
- * drop key, verified by javap on 26.1.2). Nothing here touches an incoming packet, so the server can still
- * take, move or consume any item it wants and the client never silently disagrees with it.
- * <p>
- * <b>Every block is visible.</b> {@link #announceBlock} always sends a themed chat line and (unless the
- * sound is turned off) plays a low bass note, so a blocked click reads as "the mod stopped that" instead of
- * a dead inventory.
+ * <b>Every block is visible</b>: {@link #announceBlock} sends a themed chat line and (unless sound is off) a low bass note.
  */
 public final class ItemProtect {
 
@@ -72,14 +59,12 @@ public final class ItemProtect {
         if (stack == null || stack.isEmpty()) {
             return null;
         }
-        // Read only (every caller here only reads keys): asked for every slot of an open menu every frame, where
-        // copyTag deep-copied each item's whole ExtraAttributes up to three times per slot (FPS sweep).
+        // Read only: asked for every slot of an open menu every frame, where copyTag deep-copied the item's ExtraAttributes.
         return com.killer560.hub.util.ItemNbt.view(stack);
     }
 
-    /** The key this item is remembered by in the protected list: its UUID, or (with the fallback setting on)
-     *  its Skyblock item id. Null when the item has neither - an item that can't be identified is never
-     *  added own behavior rather than silently protecting the wrong stack. */
+    /** The key this item is remembered by in the protected list: its UUID, or (with the fallback setting on) its Skyblock
+     *  item id. Null when it has neither: an item that can't be identified is never protected. */
     public static String protectKeyFor(ItemStack stack, ItemProtectConfig cfg) {
         String uuid = itemUuid(stack);
         if (uuid != null && !uuid.isBlank()) {
@@ -94,9 +79,8 @@ public final class ItemProtect {
         return null;
     }
 
-    /** Dungeon-starred item test. NBT first ({@code upgrade_level} / {@code dungeon_item_level}, exactly the
-     *  two keys the {@code ProtectStarredItems} reads), then the visible star characters as a fallback
-     *  for stacks whose extra attributes the client never received. */
+    /** Dungeon-starred item test: NBT first ({@code upgrade_level} / {@code dungeon_item_level}), then the visible star
+     *  characters as a fallback for stacks whose extra attributes the client never received. */
     public static boolean isStarred(ItemStack stack) {
         CompoundTag tag = extraAttributes(stack);
         if (tag != null && (tag.getInt("upgrade_level").isPresent() || tag.getInt("dungeon_item_level").isPresent())) {
@@ -139,9 +123,8 @@ public final class ItemProtect {
     }
 
     /**
-     * Protected by name on the list - its UUID, its item id (fallback on) or a typed name fragment - and NOT merely
-     * because it is dungeon-starred. This is what earns the star marker and what Lock In Place holds still
-     * (killer560, 2026-10-08: "Do not have a symbol for starred items being locked even though they are").
+     * Protected by name on the list (UUID, item id with the fallback on, or a typed name fragment) and NOT merely because
+     * it is dungeon-starred: this earns the star marker and what Lock In Place holds still.
      */
     public static boolean isExplicitlyProtected(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
@@ -161,8 +144,8 @@ public final class ItemProtect {
                 return true;
             }
         }
-        // The star marker asks this for every slot of an open menu every frame. With no typed name on the list the
-        // answer is already no (nameMatchesProtected says so), so the item's name is not built and stripped for it.
+        // Asked for every slot of an open menu every frame: with no typed name on the list the answer is already no, so the
+        // item's name is not built and stripped.
         if (!cfg.hasProtectedNames()) {
             return false;
         }
@@ -205,8 +188,7 @@ public final class ItemProtect {
         return slot != null && inv != null && slot.container == inv;
     }
 
-    /** Screens where clicking one of your own items hands it away. Ported from the {@code BadScreen}
-     *  (Salvage / Trade / Sell) plus the anvil and auction-creation menus named in this feature's brief. */
+    /** Screens where clicking one of your own items hands it away: Salvage, Trade, Sell, the anvil and auction creation. */
     public enum LossScreen {
         SALVAGE("salvaging"),
         TRADE("trading"),
@@ -365,10 +347,9 @@ public final class ItemProtect {
     private static final int ANVIL_UPGRADE = 29, ANVIL_SACRIFICE = 33;
 
     /**
-     * The anvil rule (itemprotect-anvil-1123, owner: a protected axe could not be put in to be upgraded). Returns the
-     * verdict (true = block) or null to fall through to the general rule. Only what lands in the sacrifice slot is
-     * guarded: a click on that slot with a protected carried stack or swapped hotbar item, and a shift-click that
-     * would land there (the upgrade slot is already filled; Hypixel fills it first). Everything else is allowed.
+     * The anvil rule. Returns the verdict (true = block) or null to fall through to the general rule. Only what lands in the
+     * sacrifice slot is guarded: a click on that slot with a protected carried stack or swapped hotbar item, and a
+     * shift-click that would land there (Hypixel fills the upgrade slot first). Everything else is allowed.
      */
     private static Boolean anvilDecision(AbstractContainerScreen<?> screen, Slot slot, int slotId, int button,
                                          ContainerInput type, Inventory inv) {
@@ -398,9 +379,8 @@ public final class ItemProtect {
     }
 
     /**
-     * On the anvil a dungeon-starred item may go in: the anvil is for combining, and Starred items were being blocked
-     * there (owner, 2026-10-20: "Blocked using in the anvil Storm's Chestplate - this should not exist"). An item
-     * protected by hand (Protect Item) still stops at the anvil.
+     * On the anvil a dungeon-starred item may go in: the anvil is for combining. An item protected by hand (Protect Item)
+     * still stops at the anvil.
      */
     private static boolean starredAllowed(LossScreen loss, ItemStack stack) {
         return (loss == LossScreen.ANVIL || loss == LossScreen.TRADE) && !stack.isEmpty() && !isExplicitlyProtected(stack)
@@ -408,10 +388,9 @@ public final class ItemProtect {
     }
 
     /**
-     * Decision for the real drop key. Returns true to swallow the key press. Never forced through, except that in a dungeon the key is the class
-     * ability and ultimate and always goes out: a protected item, or
-     * any hotbar item with Block Every Drop on, can not be dropped by the key (killer560, 2026-11-18, lockdrop-1118;
-     * the old Confirm To Force let a repeated press drop it).
+     * Decision for the real drop key. Returns true to swallow the key press. In a dungeon the key is the class ability and
+     * ultimate and always goes out; otherwise a protected item, or any hotbar item with Block Every Drop on, can not be
+     * dropped by the key.
      */
     public static boolean shouldBlockHotbarDrop() {
         ItemProtectConfig cfg = ItemProtectConfig.getInstance();

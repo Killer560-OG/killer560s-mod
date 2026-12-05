@@ -4,15 +4,9 @@ import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.hud.GuiRects;
 
 /**
- * Amber's calm main-menu background (killer560, 2026-10-15: "I like the more simplistic style of the [old embers]"):
- * the embers refined rather than replaced. A low warm glow lies along the bottom and breathes very slowly, a fainter
- * pool of heat drifts and swells beside it, and embers rise in three depths - far ones tiny, dim and slow, near ones brighter
- * with a soft halo and a lazy sway. Embers thin out behind the button column and fade before they reach the title, so
- * the menu text stays clear. No architecture, no objects.
- * <p>
- * Same rules as {@link MainMenuScenes}: every position is a function of the clock, the size and a per-ember hash (no
- * state), everything goes into the caller's one {@link GuiRects} batch, and the code allocates nothing of its own. It
- * draws fewer rectangles than the old embers (testkit 1568 checks both).
+ * Amber's calm main-menu background: a low breathing warm glow, a drifting pool of heat, and embers in three depths
+ * that thin out behind the button column and fade before the title. Every position is a function of the clock, the
+ * size and a per-ember hash (no state), drawn into the caller's one {@link GuiRects} batch with no allocation.
  */
 final class AmberCalmScene {
 

@@ -13,11 +13,10 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 /**
- * The Spotify F5 rows, built in two places (killer560, 2026-11-01: "Move the whole f5 section to there as well. But actually
- * double face them. So the settings exist in both areas and always keep the same value"): the Spotify Lyrics tab's
- * "Lyrics In F5" section and Player Cosmetics' "Spotify In F5" section. Both are built by this one method and every row
- * reads and writes the same config instance ({@link SongShareConfig}, and {@link SupportersConfig} for My Name in F5),
- * fresh on every click, so a change in one place is the value in the other the next time it is drawn.
+ * The Spotify F5 rows, built in two places: the Spotify Lyrics tab's "Lyrics In F5" section and Player Cosmetics'
+ * "Spotify In F5" section. Both use this one method and every row reads and writes the same config instance
+ * ({@link SongShareConfig}, and {@link SupportersConfig} for My Name in F5), fresh on every click, so the two always
+ * show the same value.
  */
 final class SpotifyF5Rows {
 

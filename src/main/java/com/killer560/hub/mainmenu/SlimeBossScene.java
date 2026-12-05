@@ -4,29 +4,23 @@ import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.hud.GuiRects;
 
 /**
- * The Green theme's main menu background, the slime boss (the theme's designer, 2026-10-15, with a reference picture for
- * the composition only: "the hollow knight is just the silhouette of a minecraft looking character, and the radiance is
- * the slime boss. The slime would kind of be emerging from the acid lake"; and "everything else about the style of the cave
- * and fog looks good"). It is {@link AcidCaveScene}'s cave - walls, stalactites, pillars, waterfall, lake, fog and tint
- * unchanged - with a new composition in place of the ledge and the fight:
+ * The Green theme's main menu background, the slime boss: {@link AcidCaveScene}'s cave (walls, stalactites, pillars,
+ * waterfall, lake, fog and tint unchanged) with a new composition in place of the ledge and the fight:
  * <ul>
- *   <li>right, in the waterfall's pool, a huge Minecraft slime rising half out of the lake, its core blazing, with soft
- *       bloom halos (layered translucent fills), rays fanning away from the menu, the lake lit and ringed around it, and a
- *       blocky crown of light (a nod to the reference's boss);</li>
- *   <li>left, cropped by the screen edge, a big close-up silhouette of the designer's Minecraft character (AGreenCatgirl:
- *       slim arms, a hat-layer head one pixel wider than the head, long hair down the back) facing the boss, sword held
- *       low, its edge lit by the glow. Cat ears only when {@link #EARS} is on (unconfirmed, so off).</li>
+ *   <li>right, in the waterfall's pool, a huge slime rising half out of the lake, its core blazing, with bloom halos,
+ *       rays fanning away from the menu, the lake lit and ringed around it, and a blocky crown of light;</li>
+ *   <li>left, cropped by the screen edge, a big close-up silhouette of the character facing the boss, sword held low, its
+ *       edge lit by the glow. Cat ears only when {@link #EARS} is on.</li>
  * </ul>
- * A still for now (killer560: "ONLY the still image first"): the cave is drawn at a fixed moment ({@link #FROZEN_S}) and
- * nothing moves; the side-to-side sway comes only if the designer likes the picture. Allocation-free like the cave.
+ * A still: the cave is drawn at a fixed moment ({@link #FROZEN_S}) and nothing moves. Allocation-free like the cave.
  */
 final class SlimeBossScene {
 
     private SlimeBossScene() {
     }
 
-    /** The character as a smooth, natural silhouette ({@link SmoothSilhouette}, the designer, 2026-10-16: "un-minecraft-ify
-     *  my skin ... It looks weird all pixelated"); false draws the earlier blocky Minecraft one below. */
+    /** The character as a smooth, natural silhouette ({@link SmoothSilhouette}); false draws the earlier blocky
+     *  Minecraft one below. */
     static final boolean SMOOTH = true;
 
     /** Cat ears on the character's head: unconfirmed by the designer, so off. */

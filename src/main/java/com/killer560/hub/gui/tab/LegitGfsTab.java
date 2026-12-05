@@ -54,8 +54,7 @@ public class LegitGfsTab extends BaseTab implements KeyCaptureTab {
     @Override
     public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
         List<AbstractWidget> widgets = new ArrayList<>();
-        // The main switch: off stops the keybinds and /k gfs (killer560, 2026-10-19).
-        // Written like every other tab's master row ("Name: ON" / "Name: OFF") so the menu draws it as the card's switch.
+        // Written like every other master row ("Name: ON" / "Name: OFF") so the menu draws it as the card's switch.
         widgets.add(SettingsButtonWidget.builder(onOff("Legit GFS", LegitGfs.isEnabled()), btn -> {
                     LegitGfs.setEnabled(!LegitGfs.isEnabled());
                     requestRebuild.run();

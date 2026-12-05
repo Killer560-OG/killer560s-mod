@@ -13,12 +13,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted "Custom Inventory Overlay" settings (killer560's item 5.8: "Custom inventory overlay in
- *  the mod's theme") - re-skins the vanilla chest/inventory GUI (background, per-slot backdrops, hover
- *  highlight, title text) to match the mod's own Amber look instead of Minecraft's stone texture, the
- *  same kind of thing other implementations already do. Follows the same per-key {@link ConfigJson} load/save
- *  shape every neighboring {@code XyzConfig} in this mod uses, so a single malformed/missing key never
- *  resets the whole file. OFF by default per the New-tab rule - killer560 hasn't confirmed this live. */
+/** Persisted "Custom Inventory Overlay" settings: re-skins the vanilla chest/inventory GUI (background, per-slot
+ *  backdrops, hover highlight, title text) to match the mod's theme. Per-key {@link ConfigJson} load/save, so one
+ *  malformed key never resets the file. OFF by default. */
 public final class InventoryThemeConfig {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -32,23 +29,21 @@ public final class InventoryThemeConfig {
     public static final float MIN_OPACITY = 0.2f;
     public static final float MAX_OPACITY = 1.0f;
 
-    /** Border / grid line width in real SCREEN PIXELS (killer560, 2026-10-07: "right now 1 is far too large, I want to
-     *  be able to make it thinner"), so 1 is one physical pixel at any GUI scale; 0 draws no lines at all. It was GUI
-     *  units until then (0-4, so 1 drew 2 pixels at GUI 2): a file with only the old key is migrated by
-     *  {@link #getLineWidth()} at the GUI scale it is first drawn at, so its look does not change. The tab's slider spans
-     *  exactly this range. */
+    /** Border / grid line width in real SCREEN PIXELS, so 1 is one physical pixel at any GUI scale; 0 draws no
+     *  lines. A file with only the old GUI-unit key (0-4) is migrated by {@link #getLineWidth()} at the GUI scale it
+     *  is first drawn at, so its look does not change. The tab's slider spans exactly this range. */
     public static final int MIN_LINE_WIDTH = 0;
     public static final int MAX_LINE_WIDTH = 12;
     /** New installs: two pixels, the old default (one unit) at GUI 2. */
     public static final int DEFAULT_LINE_WIDTH = 2;
-    /** Hotbar scale (killer560, 2026-10-07: "a custom scale option"), about the hotbar's bottom center. */
+    /** Hotbar scale, about the hotbar's bottom center. */
     public static final float MIN_HOTBAR_SCALE = 0.5f;
     public static final float MAX_HOTBAR_SCALE = 2.0f;
 
     /**
-     * The presets of 2026-10-12 ("Default ... the normal vanilla inventory colours", "Dark", "Mod Theme", "Custom"). Since
-     * 2026-10-18 (killer560) the look is ONE Theme choice stored under {@link #CHOICE_ID} in {@code ScreenThemes}; this enum
-     * is only read, once, to carry a saved preset over to it (Default was vanilla then, so it becomes Vanilla).
+     * The old presets (Default, Dark, Mod Theme, Custom). The look is now ONE Theme choice stored under
+     * {@link #CHOICE_ID} in {@code ScreenThemes}; this enum is only read, once, to carry a saved preset over to it
+     * (the old Default was vanilla, so it becomes Vanilla).
      */
     public enum Preset {
         DEFAULT("Default"), DARK("Dark"), MOD_THEME("Mod Theme"), CUSTOM("Custom");
@@ -70,27 +65,23 @@ public final class InventoryThemeConfig {
     private static volatile InventoryThemeConfig instance;
 
     private boolean enabled = false;
-    /** Per killer560's brief: "whether to theme Hypixel menus only or every container" - defaults to
-     *  the narrower, safer scope (only hypixel.net/p3sim.net) rather than reskinning every vanilla
-     *  singleplayer/creative chest the moment this is turned on. */
+    /** Whether to theme Hypixel menus only or every container; defaults to the narrower scope (only
+     *  hypixel.net/p3sim.net). */
     private boolean hypixelOnly = true;
     private float backgroundOpacity = 0.85f;
     private boolean useCustomAccent = false;
     private int customAccentColor = THEME_ACCENT;
-    // Hide Potion Effects left this file on 2026-10-18 (killer560: "no longer needs to exist just make it always on") and
-    // is its own card since 2026-11-02 (hideeffects.HideEffectsConfig, ON by default, independent of the theme). A
-    // "hidePotionEffects" key in an old file here is ignored.
+    // Hide Potion Effects is its own card (hideeffects.HideEffectsConfig); a "hidePotionEffects" key in an old file here is ignored.
     /** Amber (the look before themes existed), Dark or Light - the same three the Storage Overlay offers. */
     private PanelTheme theme = PanelTheme.AMBER;
-    /** killer560, 2026-10-07: "Make the custom inventory also apply to my normal toolbar." ON by default, but only
-     *  ever acts while the Inventory Theme itself is on (which is OFF by default). */
+    /** Applies the theme to the hotbar too. ON by default, but only acts while the Inventory Theme itself is on. */
     private boolean themeHotbar = true;
     private float hotbarScale = 1.0f;
     private int lineWidth = DEFAULT_LINE_WIDTH;
     /** A width in GUI units from a file written before pixels ({@code lineWidth} without {@code lineWidthPx}), waiting
      *  for a GUI scale to convert it; -1 when there is none. */
     private int legacyLineUnits = -1;
-    /** Slot backdrop recolor (killer560, 2026-10-07: "an option to recolor it"): off follows the theme. */
+    /** Slot backdrop recolor: off follows the theme. */
     private boolean useCustomSlotColor = false;
     private int customSlotColor = PanelTheme.AMBER.invSlotBg;
     /** True once the old preset has been carried over to the Theme choice (written to the file as themeChoiceMigrated). */
@@ -355,13 +346,12 @@ public final class InventoryThemeConfig {
         return com.killer560.hub.gui.MenuTheme.DARK.name().equals(getChoice());
     }
 
-    /** The shades everything is drawn in, from the Theme choice (killer560, 2026-10-18): Default follows the mod menu's
+    /** The shades everything is drawn in, from the Theme choice: Default follows the mod menu's
      *  theme, a named theme is that theme's colors, Vanilla is vanilla's grays, Custom is what the Customize screen
      *  sets (its Base / Slot Color / Accent Color). The Slot and Accent overrides apply to Custom only. */
     public InventoryPalette getPalette() {
-        // Asked once per slot per frame: remembered until the Theme choice, the menu's colors or one of this config's own
-        // color settings changes (the versions move on every such change), instead of four locked lookups and a new
-        // palette (a record plus its derived shades) for each of ~90 slots.
+        // Asked once per slot per frame: remembered until the Theme choice, the menu's colors or one of this
+        // config's color settings changes (the versions move on every such change).
         PaletteMemo memo = paletteMemo;
         int sv = com.killer560.hub.gui.ScreenThemes.version();
         int mv = com.killer560.hub.gui.MenuConfig.version();

@@ -309,7 +309,7 @@ public final class Mineshaft {
             if (!(e instanceof ArmorStand s) || CORPSES.size() >= MAX_CORPSES) {
                 continue;
             }
-            // Most stands carry no Skyblock id: Map.of throws on a null key, which switched the whole feature off in a mineshaft.
+            // Most stands carry no Skyblock id, and Map.of throws on a null key.
             String id = ItemIdentity.skyblockId(s.getItemBySlot(EquipmentSlot.HEAD));
             String t = id == null ? null : HELMETS.get(id.toUpperCase(Locale.ROOT));
             // Without Corpse Scan a corpse counts only once it has been in sight; once listed it stays, drawn through walls.
@@ -344,7 +344,6 @@ public final class Mineshaft {
         return false;
     }
 
-    // ---- chat -----------------------------------------------------------------------------------------------------
 
     private static void onChat(Component message) {
         if (!anyOn() && lootType == null) {
@@ -436,7 +435,6 @@ public final class Mineshaft {
                 t, total, priced, LOOT.size())));
     }
 
-    // ---- world ----------------------------------------------------------------------------------------------------
 
     private static void render(LevelRenderContext ctx) {
         DRAWN.clear();

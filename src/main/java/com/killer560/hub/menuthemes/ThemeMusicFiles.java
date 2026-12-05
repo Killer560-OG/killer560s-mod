@@ -31,14 +31,10 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /**
- * Theme Music you import yourself (killer560, 2026-10-21: "and their own sounds for the themes as well"). The same import
- * path as Click Sounds: copy the file's path (Shift + right click, Copy as path), press Import Music, and it is copied
- * into {@code killer560smod-menu-thememusic/} (Open Music Folder) and set as that theme's track.
- * <p>An Ogg Vorbis file is kept as it is. Anything else - an mp3, a wav, a video (its sound only) - is turned into .ogg by
- * ffmpeg (which must be installed), its first {@link #MAX_SECONDS} s. Unlike a click, a song is long, so it is never
- * decoded whole: the sound engine STREAMS it, through {@code SoundBufferLibraryThemeMusicMixin}, which answers the
- * engine's stream request for {@code killer560smod:sounds/thememusic/<key>.ogg} from the file (looping the way vanilla's
- * music loops, {@link LoopingAudioStream}). The import itself runs on its own thread.
+ * Theme Music you import yourself (copy the file's path, press Import Music): copied into
+ * {@code killer560smod-menu-thememusic/}. Ogg Vorbis is kept as is; anything else is turned into .ogg by ffmpeg, its
+ * first {@link #MAX_SECONDS} s. A song is STREAMED, never decoded whole, through {@code SoundBufferLibraryThemeMusicMixin}
+ * ({@link LoopingAudioStream}). The import runs on its own thread.
  */
 public final class ThemeMusicFiles {
 

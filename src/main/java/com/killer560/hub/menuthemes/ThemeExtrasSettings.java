@@ -18,10 +18,9 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 /**
- * The Menu Theme tab's Theme Extras section (killer560, 2026-10-21): what each theme brings besides its colors. "Extras
- * For" picks the theme being set up (it starts on the menu's own theme); every row below it acts on that theme. Built by
- * {@code MenuThemeTab}; every row reads {@link ThemeExtrasConfig#getInstance()} at press time, so a profile load that
- * replaced the config object is honored.
+ * The Menu Theme tab's Theme Extras section: what each theme brings besides its colors. "Extras For" picks the theme
+ * being set up (it starts on the menu's own theme). Built by {@code MenuThemeTab}; every row reads
+ * {@link ThemeExtrasConfig#getInstance()} at press time, so a profile load that replaced the config object is honored.
  */
 public final class ThemeExtrasSettings {
 
@@ -57,8 +56,8 @@ public final class ThemeExtrasSettings {
                     btn.setMessage(musicOnText());
                 }).bounds(x, y, w, 20).build());
         y += 24;
-        // Play Preview (killer560, 2026-10-22), under the Music row: the chosen track once, at Music Volume; a second
-        // press, the track ending, a new Music choice or the mod menu closing stops it.
+        // Play Preview, under the Music row: the chosen track once, at Music Volume; a second press, the track ending,
+        // a new Music choice or the mod menu closing stops it.
         SettingsButtonWidget[] preview = new SettingsButtonWidget[1];
         widgets.add(SettingsButtonWidget.cycling(musicText(), (btn, dir) -> {
                     stepMusic(dir);

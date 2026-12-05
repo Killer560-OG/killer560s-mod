@@ -11,10 +11,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Auction House Browser + Listing Helper settings - killer560's item 8.1. See
- *  {@link com.killer560.hub.auction.AuctionHouseFeature} and
- *  {@link com.killer560.hub.auction.ListingHelperFeature}. Explanatory text lives in tooltips (hover each
- *  control) per the mod-wide "no in-panel paragraphs" rule; only live status stays inline. */
+/** Auction House Browser + Listing Helper settings; see {@link com.killer560.hub.auction.AuctionHouseFeature} and
+ *  {@link com.killer560.hub.auction.ListingHelperFeature}. Explanatory text lives in tooltips; only live status stays inline. */
 public class AuctionHouseTab extends BaseTab implements KeyCaptureTab {
 
     private boolean capturingKey = false;
@@ -25,8 +23,7 @@ public class AuctionHouseTab extends BaseTab implements KeyCaptureTab {
         super("Auction House");
     }
 
-    /** The Listing Helper runs with the browser off (ListingHelperFeature). Several independent features side by side, so the card is ON while any is on
-     *  (CLAUDE.md masterToggles rule; menufix-1102 sweep). */
+    /** The Listing Helper runs with the browser off; independent features side by side, so the card is ON while any is on. */
     @Override
     public java.util.List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(
             java.util.List<net.minecraft.client.gui.components.AbstractWidget> built) {
@@ -77,8 +74,7 @@ public class AuctionHouseTab extends BaseTab implements KeyCaptureTab {
         y += 26;
 
 
-        // The unified Auction House (2026-10-07): Hypixel's real AH menus drawn in the browser's look - part of the
-        // Auction House Browser switch above since 2026-10-11, so only its Hypixel Menu key is left here.
+        // Hypixel's real AH menus drawn in the browser's look, under the Auction House Browser switch, so only its Hypixel Menu key is left here.
         AuctionHouseConfig ah = AuctionHouseConfig.getInstance();
         Component vanillaLabel = capturingVanillaKey ? Component.literal("Press any key...") : vanillaKeyText(ah);
         widgets.add(SettingsButtonWidget.builder(vanillaLabel, btn -> {

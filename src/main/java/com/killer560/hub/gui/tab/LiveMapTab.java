@@ -25,20 +25,8 @@ import java.util.function.Supplier;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Dungeon Map - the HUD map itself, how both maps look, and its themes.
- * <p>
- * killer560, 2026-09-17: "make the section related to dungeon map called Dungeon Map ... However Interactive Map should
- * be in its own tab" ({@link InteractiveMapTab}). killer560, 2026-10-15 rebuilt this tab:
- * <ul>
- *   <li>no Room Size slider ("they scroll to adjust it" - the HUD editor's scroll sizes the map);</li>
- *   <li>Player Heads only under Show Teammates when that is on; Recolor by Class also rings a teammate's head in his
- *       class color; a Player Marker Size slider;</li>
- *   <li>Custom Checkmark Sprite (off = Hypixel's own marks, on = the mod's or his own PNGs);</li>
- *   <li>Map Theme: Real Map, each menu preset, Match Menu Theme or Custom; room colors only exist under Custom, in
- *       {@link MapSchemeEditorScreen} with a sample map, and New Custom Scheme makes another saved scheme;</li>
- *   <li>Funny Map (the scan) with Show Mimic Room and its color, cheat build only, at the bottom.</li>
- * </ul>
- * A row that has no partner is drawn the full width, so its switch sits on the right edge with every other row's.
+ * Dungeon Map: the HUD map, how both maps look, and its themes. Room colors exist only under the Custom theme
+ * ({@link MapSchemeEditorScreen}). Funny Map rows are cheat build only, at the bottom.
  */
 public class LiveMapTab extends BaseTab {
 
@@ -61,13 +49,7 @@ public class LiveMapTab extends BaseTab {
                 requestRebuild, contentX, y, contentWidth, 20));
         y += 24;
         if (cfg.isEnabledRaw()) {
-            // Predictive Rooms lives here, under the map's switch like every other map setting, not in a card of its own
-            // (killer560, 2026-10-18: "predictive rooms should be inside of the map not its own toggle"). Same config and
-            // key as before; the Special Room Guess split rides with it.
-            // Hidden while Funny Map is on (killer560, 2026-11-02: "if i have funny map on then it doesnt need to show stuff
-            // like predictive rooms and other such things that funny map already covers"): the Dungeon Map then draws the
-            // scanned floor and neither has any effect on it (PredictedRoomsPainter.shown; the guess also needs the
-            // map-item-only map). Their saved values are untouched and the rows come back when Funny Map goes off.
+            // Predictive Rooms sits under the map's switch. Hidden while Funny Map is on, which already covers it; saved values are kept.
             if (!cfg.isFunnyMap()) {
                 PredictiveRoomsConfig pcfg = PredictiveRoomsConfig.getInstance();
                 widgets.add(onOffButton("Predictive Rooms", pcfg::isEnabledRaw, pcfg::setEnabled, pcfg::save,
@@ -84,8 +66,7 @@ public class LiveMapTab extends BaseTab {
                     requestRebuild, contentX, y, full, 18));
             y += 20;
             if (cfg.isShowTeammates()) {
-                // killer560, 2026-10-15: "For show teammates if that is on then have it show the player heads option
-                // as well below it."
+                // Player Heads shows only under Show Teammates.
                 widgets.add(toggle("Player Heads", cfg::isPlayerHeads, cfg::setPlayerHeads, cfg, contentX, y, full));
                 y += 20;
             }
@@ -109,12 +90,10 @@ public class LiveMapTab extends BaseTab {
         widgets.add(slider("Font Scale", cfg::getFontScale, v -> cfg.setFontScale((float) v), 0.5, 3, "x", cfg, contentX, y, colW));
         widgets.add(toggle("Text Shadow", cfg::isTextShadow, cfg::setTextShadow, cfg, colB, y, colW));
         y += 20;
-        // OFF by default (to-do Doc, 2026-11-01: wither doors black, "no orange highlight. That is the default").
         widgets.add(onOffButton("Wither Door Outline", cfg::isWitherDoorOutline, cfg::setWitherDoorOutline, cfg::save,
                 requestRebuild, contentX, y, full, 18));
         y += 20;
         if (cfg.isWitherDoorOutline()) {
-            // killer560, 2026-11-02: "add an option to change the wither door outline in dungeon map."
             widgets.add(colour("Wither Door Outline Color", cfg::getWitherDoorOutlineColor, cfg::setWitherDoorOutlineColor,
                     LiveMapConfig.DEFAULT_WITHER_DOOR_OUTLINE_COLOR, cfg, contentX, y, colW));
             widgets.add(slider("Wither Door Outline Thickness", cfg::getWitherDoorOutlineThickness,
@@ -153,8 +132,7 @@ public class LiveMapTab extends BaseTab {
                 }).bounds(contentX, y, full, 18).build());
         y += 20;
         if (cfg.getMapTheme() == MapThemes.Theme.CUSTOM && cfg.getActiveScheme() >= 0) {
-            // Room colors exist only here: "Make it so you can only adjust room colors on custom otherwise it doesnt
-            // show room colors and make custom its own menu where you are shown a dummy map to edit it."
+            // Room colors can only be adjusted under Custom.
             widgets.add(SettingsButtonWidget.cycling(schemeText(cfg), (btn, dir) -> {
                         cfg.useScheme(SettingsButtonWidget.step(cfg.getActiveScheme(), dir, cfg.getSchemes().size()));
                         cfg.save();
@@ -188,12 +166,11 @@ public class LiveMapTab extends BaseTab {
         y += 16;
         widgets.add(mappingToggle("Extra Info Overlay", mapping::isExtraInfoEnabled, mapping::setExtraInfoEnabled, mapping,
                 contentX, y, colW));
-        // to-do Doc, 2026-11-01: "Make the extra info overlay have a slider bar for the scale of it."
         widgets.add(slider("Extra Info Scale", mapping::getExtraInfoScale, v -> mapping.setExtraInfoScale((float) v),
                 MappingConfig.MIN_EXTRA_INFO_SCALE, MappingConfig.MAX_EXTRA_INFO_SCALE, "x", mapping::save, colB, y, colW));
         y += 24;
 
-        // ---------------------------------------------------------------- cheat build: Funny Map, at the bottom
+        // ---- cheat build: Funny Map, at the bottom
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Cheat Build - Funny Map", true));
             y += 16;
@@ -206,7 +183,7 @@ public class LiveMapTab extends BaseTab {
                         colW));
                 y += 20;
             }
-            // killer560, 2026-11-18: viewers of a stream or recording see the normal map, he still sees the Funny Map.
+            // Viewers of a stream or recording see the normal map; only he sees the Funny Map.
             if ((cfg.isFunnyMapRaw() || isSearchScan()) && com.killer560.hub.livemap.StreamSafeMap.SUPPORTED) {
                 widgets.add(toggle("Stream Safe", cfg::isStreamSafeRaw, cfg::setStreamSafe, cfg, contentX, y, colW));
                 y += 20;

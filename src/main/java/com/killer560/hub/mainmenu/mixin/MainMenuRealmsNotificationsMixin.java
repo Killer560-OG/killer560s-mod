@@ -11,12 +11,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.killer560.hub.compat.McCompat;
 
-/** The themed title layout removes the Realms button, but TitleScreen still renders its
- *  RealmsNotificationsScreen, whose news / invite / unseen-notification / trial icons are drawn at the
- *  hard-coded Realms slot (height/4+48+48, right of centre+100 - javap 26.1.2 extractIcons). Cancel that draw
- *  while the layout is applied so the icons don't float next to whatever button now sits there. The
- *  notifications screen itself is left alive (tick / added / removed untouched) so vanilla lifecycle and
- *  data-fetch subscriptions stay balanced; it has no widgets, so it never consumes clicks. */
+/** The themed title layout removes the Realms button, but TitleScreen still renders RealmsNotificationsScreen, whose
+ *  icons sit at the hard-coded Realms slot. Cancel that draw while the layout is applied; the screen itself stays alive
+ *  (tick / added / removed untouched) so vanilla subscriptions stay balanced. It has no widgets, so it never consumes clicks. */
 @Mixin(RealmsNotificationsScreen.class)
 public abstract class MainMenuRealmsNotificationsMixin {
 

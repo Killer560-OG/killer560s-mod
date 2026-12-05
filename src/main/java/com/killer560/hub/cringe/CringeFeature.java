@@ -8,10 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
-/** Picks a random line from {@link CringeLines} and sends it - routed through the same Auto
- *  Correct/Chat Emotes/Translate pipeline real typed chat uses, so it still comes out in whatever
- *  language killer560 currently has Translate set to. Optionally routed to a specific Hypixel chat
- *  channel, e.g. "/cringe party" or "/cringe r", instead of whatever the default channel is. */
+/** Sends a random {@link CringeLines} line through the same Auto Correct/Chat Emotes/Translate pipeline as typed chat, optionally to a chat channel ("/cringe party"). */
 public final class CringeFeature {
 
     /** Alias (as typed after "/cringe") -&gt; the real channel command word to send through. */
@@ -34,8 +31,7 @@ public final class CringeFeature {
         return lines.get(ThreadLocalRandom.current().nextInt(lines.size()));
     }
 
-    /** @return the real channel command word for {@code alias} (e.g. "party" -&gt; "pc"), or null
-     *  if it isn't a recognized channel. */
+    /** @return the real channel command word for {@code alias} (e.g. "party" -&gt; "pc"), or null. */
     public static String resolveChannel(String alias) {
         return CHANNEL_ALIASES.get(alias.toLowerCase(Locale.US));
     }

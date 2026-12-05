@@ -14,8 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
-/** Wither Doors settings - see {@link com.killer560.hub.witherdoors.WitherDoorsFeature}'s class doc for
- *  how the closest-door search, the Wither/Blood distinction and the key-held color switch all work. */
+/** Wither Doors settings, see {@link com.killer560.hub.witherdoors.WitherDoorsFeature}'s class doc for the closest-door
+ *  search, the Wither/Blood distinction and the key-held color switch. */
 public class WitherDoorsTab extends BaseTab {
 
     public WitherDoorsTab() {
@@ -56,8 +56,7 @@ public class WitherDoorsTab extends BaseTab {
                 }).bounds(col2bX, y, col2W, 18).build());
         y += 22;
 
-        // Style and fill (killer560, 2026-10-07: "make it so wither doors also have a fill colour option"). Always shown,
-        // whatever the style, so the rows never move under the cursor when the style is cycled.
+        // Style and fill: always shown, whatever the style, so rows never move under the cursor when the style is cycled.
         widgets.add(SettingsButtonWidget.cycleEnum(() -> styleText(cfg), cfg::getStyle, cfg::setStyle, cfg::save).bounds(col2aX, y, col2W, 18).build());
         int fMin = WitherDoorsConfig.MIN_FILL_OPACITY;
         int fMax = WitherDoorsConfig.MAX_FILL_OPACITY;
@@ -109,8 +108,7 @@ public class WitherDoorsTab extends BaseTab {
         });
         y += 22;
 
-        // The Blood door is drawn in both builds since 2026-10-15 (killer560: "For some reason blood door isnt
-        // highlighting unless I have all doors on"), so its colors left the cheat section with it.
+        // The Blood door is drawn in both builds, so its colors are not in the cheat section.
         widgets.add(SettingsButtonWidget.builder(ColorSwatch.label("Blood Door Color", cfg.getBloodLockedColor()), btn -> {
                     Minecraft client = Minecraft.getInstance();
                     McCompat.setScreen(client, new ColorPickerScreen(McCompat.screen(client), "Blood Door Color",
@@ -129,8 +127,8 @@ public class WitherDoorsTab extends BaseTab {
                 }).bounds(col2bX, y, col2W, 18).build());
         y += 22;
 
-        // The Fairy door, both builds since 2026-10-15: without Show All Doors only once the held map and his own eyes
-        // say it is the Fairy door. Both rows always built, so cycling the toggle never moves a row under the cursor.
+        // The Fairy door, both builds: without Show All Doors only once the held map and his own eyes say it is the Fairy
+        // door. Both rows always built, so cycling the toggle never moves a row under the cursor.
         widgets.add(onOffButton("Fairy Door", cfg::isFairyDoorRaw, cfg::setFairyDoor, cfg::save,
                 null, col2aX, y, col2W, 18));
         widgets.add(SettingsButtonWidget.builder(ColorSwatch.label("Fairy Door Color", cfg.getFairyDoorColor()), btn -> {
@@ -143,7 +141,7 @@ public class WitherDoorsTab extends BaseTab {
                 }).bounds(col2bX, y, col2W, 18).build());
         y += 22;
 
-        // Waypoint labels over the held map's doors (killer560, 2026-10-15: "it would be waypoint style").
+        // Waypoint labels over the held map's doors.
         widgets.add(onOffButton("Door Labels", cfg::isDoorLabels, cfg::setDoorLabels, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 22;

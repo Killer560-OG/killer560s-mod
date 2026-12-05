@@ -10,11 +10,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * The same panel draw as {@code ItemBrowserRenderMixin}, for the screens with a recipe book (the player inventory,
- * crafting table, furnaces). {@code AbstractRecipeBookScreen#extractRenderState} replaces
- * {@code AbstractContainerScreen#extractRenderState} outright - it calls {@code extractContents}, the carried item
- * and {@code extractTooltip} itself and never the super method (javap 26.1.2 and 26.2) - so the container TAIL never
- * runs there and the panel was not drawn in the E inventory at all (testkit 709/710, 2026-10-11).
+ * The same panel draw as {@code ItemBrowserRenderMixin}, for the screens with a recipe book (player inventory, crafting
+ * table, furnaces): {@code AbstractRecipeBookScreen#extractRenderState} never calls the container super method, so the
+ * container TAIL never runs there.
  */
 @Mixin(AbstractRecipeBookScreen.class)
 public abstract class ItemBrowserRecipeBookRenderMixin {

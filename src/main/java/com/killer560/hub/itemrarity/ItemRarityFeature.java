@@ -26,24 +26,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * "Item Rarity Backgrounds" - draws a translucent rarity-colored square / circle / outline behind every
- * Skyblock item in container slots (and optionally the hotbar) "Item Rarity Backgrounds"
- * and the "Item Rarity" feature. Purely visual.
- * <p>
- * Rarity detection, in order (same order the {@code ItemUtils#getItemRarity} uses):
- * <ol>
- *   <li>Pets (Skyblock id {@code PET}): the {@code petInfo} JSON's {@code tier}, one tier higher if the
- *       held item is {@code PET_ITEM_TIER_BOOST}.</li>
- *   <li>Lore, scanned bottom-up: the first line that STARTS with a rarity word, allowing the leading
- *       obfuscated recombobulator character ("a LEGENDARY DUNGEON CHESTPLATE a") and "SHINY ".</li>
- *   <li>Pet display names ("[Lvl 100] Golden Dragon" - menus without petInfo): the color of the name
- *       segment after the level bracket.</li>
- *   <li>A non-vanilla {@code tooltip_style} component whose path names a rarity (the fallback
- *       for reforge stones etc.).</li>
- * </ol>
- * Results are cached per {@link ItemStack} instance (weak keys - ItemStack uses identity equality) and the
- * cached entry is only trusted while the stack still holds the exact same lore/custom-data/name/tooltip
- * component instances, so lore is parsed once per stack rather than every frame.
+ * Draws a translucent rarity-colored square / circle / outline behind Skyblock items in container slots and the hotbar.
+ * Rarity comes from the pet info tier, else the bottom-most lore rarity line, else the pet name color, else a rarity
+ * tooltip_style. Cached per ItemStack (weak keys, identity) while its components are unchanged.
  */
 public final class ItemRarityFeature {
 
@@ -95,8 +80,7 @@ public final class ItemRarityFeature {
         int alpha = Math.round(cfg.getOpacity() * 2.55f);
         int color = (alpha << 24) | entry.rarity.rgb;
         switch (cfg.getStyle()) {
-            // OUTLINE and CIRCLE are several fills per slot; submitted as one render-state element each (GuiRects) so a
-            // full menu is not hundreds of elements each intersection-tested against every item before it. Same fills.
+            // OUTLINE and CIRCLE are several fills per slot; one GuiRects element each keeps a full menu cheap.
             case OUTLINE -> {
                 // Inset rings, one per pixel of width, so a thicker outline grows inward and never leaves the slot.
                 int w = cfg.getOutlineWidth();
@@ -119,8 +103,7 @@ public final class ItemRarityFeature {
                 rects.submit();
             }
             default -> {
-                // Under the Inventory Theme the color fills the slot's frame from line to line, with no gray ring between
-                // (killer560, 2026-10-12: "there shouldn't be that grey space around the outlines for the item rarity").
+                // Under the Inventory Theme the color fills the slot's frame with no gray ring.
                 if (!themedInner(graphics, x, y, hotbar, color, 0)) {
                     graphics.fill(x, y, x + 16, y + 16, color);
                 }
@@ -134,11 +117,8 @@ public final class ItemRarityFeature {
     }
 
     /**
-     * The same rarity box {@link #drawBackground} draws in a container slot, sized to a {@code size} x {@code size} cell
-     * of one of the mod's own item grids (Inventory Sorter, Custom Items, the AH / Bazaar / Storage reskins, the Item
-     * Browser; see {@code gui/ItemCell}). Same switch, Skyblock Only gate, color, opacity, style and outline width; nothing
-     * when the feature is off or the item has no rarity. The Inventory Theme's frame is not involved: these grids draw
-     * their own cells.
+     * The rarity box of {@link #drawBackground} for a {@code size} x {@code size} cell of the mod's own item grids
+     * (see {@code gui/ItemCell}); nothing when the feature is off or the item has no rarity.
      */
     public static void drawBox(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y, int size) {
         drawColorBox(graphics, boxColor(stack), x, y, size);

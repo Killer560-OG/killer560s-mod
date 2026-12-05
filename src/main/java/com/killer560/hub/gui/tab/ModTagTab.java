@@ -43,7 +43,7 @@ public class ModTagTab extends BaseTab {
             y += 6;
             widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Cheat", true));
             y += 16;
-            // Arrows like the other cycling settings: left click steps forward, right click back (killer560, 2026-10-19).
+            // Arrows like the other cycling settings: left click steps forward, right click back.
             widgets.add(SettingsButtonWidget.cycling(showAsText(cfg), (btn, dir) -> {
                         cfg.setShareAs("cheat".equals(cfg.getShareAs()) ? "legit" : "cheat");
                         cfg.save();

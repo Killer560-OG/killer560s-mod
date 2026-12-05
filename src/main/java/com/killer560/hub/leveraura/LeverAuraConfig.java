@@ -6,19 +6,17 @@ import com.killer560.hub.util.ConfigJson;
 
 import java.nio.file.Path;
 
-/** Persisted Lever Aura settings - see {@link LeverAuraFeature}. Cheat build only; ships disabled. Every getter that
- *  can make the aura click is gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED} and
- *  {@link com.killer560.hub.util.SkyblockGate#allows()} (the {@code ...Raw()} getters are for tab labels).
+/** Persisted Lever Aura settings ({@link LeverAuraFeature}). Cheat build only; ships disabled. Every getter that can make
+ *  the aura click is gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED} and
+ *  {@link com.killer560.hub.util.SkyblockGate#allows()} ({@code ...Raw()} getters are for tab labels).
  *  <p>
- *  Since 2026-10-15 the Lever Aura is the "In Boss" part of the Secret Aura tab: its on/off switch is Secret Aura's
- *  {@code auraBossLevers} ({@link com.killer560.hub.cheatutils.CheatUtilsConfig#isAuraBossLevers}), no longer a key of
- *  this file. A file that still has {@code "enabled": true} turns In Boss on when it loads, then is rewritten without
- *  the key ({@link #load}).
+ *  The Lever Aura is the "In Boss" part of the Secret Aura tab: its switch is Secret Aura's {@code auraBossLevers}
+ *  ({@link com.killer560.hub.cheatutils.CheatUtilsConfig#isAuraBossLevers}), not a key of this file; an old file with
+ *  {@code "enabled": true} turns In Boss on at load, then is rewritten without it ({@link #load}).
  *  <p>
- *  Since the same day the Lights device is its own feature ({@code lightsdevice.LightsDeviceConfig}): a file that still
- *  has {@code lightsPreFlick} / {@code lightsFinish} hands them (with the range, CPS, swing and chat settings they ran
- *  with, and whether In Boss was on) to {@code LightsDeviceConfig#migrateFromLeverAura} when it loads, then is rewritten
- *  without them. What is left here is S2's section levers and their range, CPS, swing and chat. */
+ *  The Lights device is its own feature ({@code lightsdevice.LightsDeviceConfig}): an old file's {@code lightsPreFlick} /
+ *  {@code lightsFinish} and the settings they ran with go to {@code LightsDeviceConfig#migrateFromLeverAura} at load.
+ *  What is left here is S2's section levers and their range, CPS, swing and chat. */
 public final class LeverAuraConfig {
 
     private static final Path CONFIG_PATH =
@@ -27,10 +25,10 @@ public final class LeverAuraConfig {
     public static final double MIN_RANGE = 2.1;
     // Capped at the reach measured to be accepted and unflagged - see CheatUtilsConfig.MEASURED_MAX_REACH.
     public static final double MAX_RANGE = com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH;
-    /** Lever cooldown slider ends in ms (killer560, 2026-11-09, replacing the Lever CPS): 50 is one flick a tick (the old 20 CPS). */
+    /** Lever cooldown slider ends in ms: 50 is one flick a tick. */
     public static final int MIN_COOLDOWN_MS = 50;
     public static final int MAX_COOLDOWN_MS = 1000;
-    /** 50 ms (killer560, 2026-11-17; was 250): a saved value is kept. */
+    /** Default cooldown, 50 ms; a saved value is kept. */
     public static final int DEFAULT_COOLDOWN_MS = 50;
     private static final int DEFAULT_CPS = 4;
 
@@ -75,7 +73,7 @@ public final class LeverAuraConfig {
             cfg.setRange(ConfigJson.getDouble(o, "range", cfg.range));
             if (o.has("cooldownMs")) {
                 cfg.setCooldownMs(ConfigJson.getInt(o, "cooldownMs", DEFAULT_COOLDOWN_MS));
-            } else if (o.has("cps")) { // the Lever CPS of before 2026-11-09: cooldown = 1000 / cps
+            } else if (o.has("cps")) { // the old Lever CPS: cooldown = 1000 / cps
                 cfg.setCooldownMs((int) Math.round(1000.0 / Math.max(1, ConfigJson.getInt(o, "cps", DEFAULT_CPS))));
             } else if (o.has("minDelayMs") || o.has("maxDelayMs")) {
                 // A config or profile from before the CPS slider: the old random delay band's middle, as clicks a second.

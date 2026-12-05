@@ -7,9 +7,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** A section rebuilt synchronously on the render thread ({@code RenderSection.compileSync}, both versions, argument type
- *  differs: {@code RenderRegionCache} / {@code RenderSectionRegion}), for {@link FrameStats} (stutter-1026). Calls on
- *  other threads are ignored by FrameStats. */
+/** A section rebuilt synchronously on the render thread ({@code RenderSection.compileSync}), for {@link FrameStats};
+ *  calls on other threads are ignored. */
 @Mixin(SectionRenderDispatcher.RenderSection.class)
 public abstract class FrameStatsSectionMixin {
 

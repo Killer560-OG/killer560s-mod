@@ -10,11 +10,9 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Blood Camp settings - see {@link com.killer560.hub.bloodcamp.BloodCampFeature}'s class doc for the
- *  real mechanic this is built on. Every label reads a {@code...Raw} getter: the gated
- *  getters are false outside Skyblock, so reading them here made every row show OFF and made a click
- *  write true no matter what the saved value was. The cheat build's Trigger Bot and Aura rows moved to their
- *  own {@link AutoBloodCampTab} on 2026-10-07 (killer560: "make auto blood camp its own cheat tab"). */
+/** Blood Camp settings; see {@link com.killer560.hub.bloodcamp.BloodCampFeature}'s class doc for the mechanic. Every label
+ *  reads a {@code ...Raw} getter: the gated getters are false outside Skyblock, so rows would show OFF and a click would
+ *  write true whatever was saved. */
 public class BloodCampTab extends BaseTab {
 
     public BloodCampTab() {
@@ -81,7 +79,7 @@ public class BloodCampTab extends BaseTab {
             });
             y += 22;
 
-            // killer560, 2026-10-18: a color for Blood Camp's text - the countdown on each box. White by default.
+            // A color for Blood Camp's text (the countdown on each box); white by default.
             widgets.add(SettingsButtonWidget.builder(
                     com.killer560.hub.gui.ColorSwatch.label("Timer Text Color", cfg.getTimerTextColor()), btn -> {
                         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
@@ -118,7 +116,7 @@ public class BloodCampTab extends BaseTab {
             }
         }
 
-        // Blood Camp Stats (killer560, 2026-11-01): mobs left, mob ticks alive, camp lag, and the end-of-run party message.
+        // Blood Camp Stats: mobs left, mob ticks alive, camp lag, and the end-of-run party message.
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Blood Camp Stats", false));
         y += 16;
         widgets.add(onOffButton("Mobs Left HUD", cfg::isHudMobsLeft, cfg::setHudMobsLeft, cfg::save,
@@ -140,9 +138,8 @@ public class BloodCampTab extends BaseTab {
         }
         y += 4;
 
-        // Kill Sound (killer560, 2026-10-07; 2026-10-18 "The sound should play only on the tick the trigger bot should
-        // hit to kill a mob, not every tick while a mob is on the wall or starting to spawn"): one sound, on the hit tick.
-        // The Countdown Start Sound was that "starting to spawn" sound and is gone; its saved value is still read.
+        // Kill Sound: one sound, on the tick the trigger bot hits to kill a mob. The old Countdown Start Sound is gone;
+        // its saved value is still read.
         widgets.add(onOffButton("Kill Sound", cfg::isKillSound, cfg::setKillSound, cfg::save,
                 requestRebuild, contentX, y, contentWidth, 18));
         y += 22;

@@ -10,19 +10,17 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.valueproviders.ConstantFloat;
 
 /**
- * One theme's music while the main menu is open: looping, not positional, on the master channel (so the game's Music
- * slider, which many Skyblock players keep at 0, does not silence a track he switched on; Theme Music Volume is its own
- * slider). Tickable, so a volume change is heard at once and {@link #finish} ends it on the next engine tick.
- * <p>Every track is a file (a theme's own loop downloaded by ThemeAssets since themedl-1104, or one imported through
- * {@link ThemeMusicFiles}): it names a streamed {@link Sound} no resource pack has, and the engine's stream request for it
- * is answered from the file; the engine streams and loops it exactly as it does vanilla's music.
+ * One theme's music while the main menu is open: looping, not positional, on the master channel (a Music slider at 0
+ * does not silence it). Tickable, so a volume change is heard at once and {@link #finish} ends it on the next engine
+ * tick. Every track is a file (a downloaded loop or an import) naming a streamed {@link Sound} that the engine's stream
+ * request answers from the file.
  */
 class ThemeMusicInstance extends com.killer560.hub.compat.McSoundInstance implements TickableSoundInstance {
 
     private volatile boolean stopped;
     /** Ticks since a menu track started; its volume ramps up over {@link #FADE_IN_TICKS} so it does not start abruptly. */
     private int ticksPlaying;
-    /** Two seconds of ticks. Play Preview is not faded: he asked for the menu track to ease in as the menu boots. */
+    /** Two seconds of ticks. Play Preview is not faded. */
     private static final int FADE_IN_TICKS = 40;
 
     ThemeMusicInstance(Identifier event) {

@@ -18,12 +18,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Home's Menu Theme section (killer560, 2026-10-12): the color preset the mod menu draws in - Amber (the default),
- * Dark, Light or Custom - and Custom's five colors, each opened in the usual color picker. Changing a color while a
- * preset is in use starts Custom from that preset; Reset puts Custom back to the preset it started from. Saved in
- * {@code killer560smod-menu.json} with Favorites ({@link MenuConfig}).
- * <p>Saved Themes (killer560, 2026-10-13): Save as New Theme keeps the colors on screen as a named theme; each saved
- * theme has Use, a name box to rename it, and Delete (a second click confirms). They are kept in the same file.
+ * Home's Menu Theme section: the color preset (Amber, Dark, Light or Custom) and Custom's five colors. Changing a color under a preset
+ * starts Custom from it; Reset puts Custom back. Saved themes (Use, rename, Delete with a second click to confirm) live in
+ * {@code killer560smod-menu.json} ({@link MenuConfig}).
  */
 public class MenuThemeTab extends BaseTab {
 
@@ -47,7 +44,7 @@ public class MenuThemeTab extends BaseTab {
                     requestRebuild.run(); // the color rows show the new theme's colors
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 22;
-        // killer560, 2026-10-15: "for the mod menu can you make animations for it smooth" (gui/MenuAnim).
+        // Menu animations (gui/MenuAnim).
         widgets.add(SettingsButtonWidget.cycling(animationsText(), (btn, dir) -> {
                     MenuConfig c = MenuConfig.getInstance(); // a profile load replaces the instance this tab was built with
                     c.setAnimations(SettingsButtonWidget.step(c.getAnimations(), dir));
@@ -55,8 +52,7 @@ public class MenuThemeTab extends BaseTab {
                     btn.setMessage(animationsText());
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 22;
-        // killer560, 2026-10-15: "add a slider for the speed of animations ... fast, then make an extra fast, a normal
-        // and a slow". Four stops, Slow on the left; the label names the stop.
+        // Four stops, Slow on the left; the label names the stop.
         MenuAnim.Speed[] speeds = MenuAnim.Speed.values();
         widgets.add(new com.killer560.hub.gui.ThemedSliderButton(contentX, y, contentWidth, 20, speedText(),
                 cfg.getAnimationSpeed().ordinal() / (double) (speeds.length - 1)) {
@@ -155,12 +151,12 @@ public class MenuThemeTab extends BaseTab {
                     }).bounds(contentX + useW + gap + nameW + gap, y, deleteW, 18).danger(armed).build());
             y += 22;
         }
-        // ---- Font and Main Menu (killer560, 2026-10-15) ----
+        // ---- Font and Main Menu ----
         y += 6;
         y = com.killer560.hub.fonts.FontSettings.build(widgets, contentX, y, contentWidth, requestRebuild);
         y += 6;
         y = com.killer560.hub.mainmenu.MainMenuSettings.build(widgets, contentX, y, contentWidth, requestRebuild);
-        // ---- Theme Extras: each theme's music, font and background (killer560, 2026-10-21) ----
+        // ---- Theme Extras: each theme's music, font and background ----
         y += 6;
         com.killer560.hub.menuthemes.ThemeExtrasSettings.build(widgets, contentX, y, contentWidth, requestRebuild);
         return widgets;

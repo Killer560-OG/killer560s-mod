@@ -5,20 +5,18 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.Identifier;
 
 /**
- * Themed "chrome" for every non-title menu (2026-09-15, killer560: every other menu should "fit the same type
- * of theme" as the black+orange title screen): the out-of-world background, the translucent menu tint, the
- * header/footer separators, list backgrounds, the selected-row highlight and scrollbars.
+ * Themed "chrome" for every non-title menu: the out-of-world background, the translucent menu tint, the header/footer
+ * separators, list backgrounds, the selected-row highlight and scrollbars.
  * <p>
- * Drawing only - the mixins in {@code mainmenu.mixin} (MainMenuPanoramaMixin, MenuScreenBackgroundMixin,
- * MenuTextureMixin, MenuListMixin, MenuScrollbarMixin, MenuModMenuListMixin) decide when. Scope:
- * {@link MainMenuTheme#activeOnMenuBackground()} for the opaque background / tint (out of world only, so
- * in-game menus keep the blurred world), {@link MainMenuTheme#activeOnMenus()} for everything else. Every
- * caller wraps these in try/catch -> {@link MainMenuTheme#fail}. Pure chrome: no solver/state colors.
+ * Drawing only; the mixins in {@code mainmenu.mixin} decide when. Scope: {@link MainMenuTheme#activeOnMenuBackground()}
+ * for the opaque background / tint (out of world only, so in-game menus keep the blurred world),
+ * {@link MainMenuTheme#activeOnMenus()} for everything else. Every caller wraps these in try/catch ->
+ * {@link MainMenuTheme#fail}. Pure chrome: no solver/state colors.
  */
 public final class MenuChrome {
 
     // Palette (shared with MainMenuTheme / ModScreen).
-    // Derived from the main menu's theme by MenuWidgets.sync() -> derive() (2026-10-15); call sync() before reading.
+    // Derived from the main menu's theme by MenuWidgets.sync() -> derive(); call sync() before reading.
     public static int ACCENT = 0xFFCC6600;
     public static int ACCENT_LIGHT = 0xFFFFA040;
     public static int BORDER = 0xFF663D1A;
@@ -29,7 +27,7 @@ public final class MenuChrome {
     /** Selected-row fills - opaque, because vanilla's extractSelection paints them over the border fill. */
     public static int SELECTION_FILL = 0xFF1A1108;
     public static int SELECTION_FILL_HOVER = 0xFF261A0D;
-    /** Opaque list / panel colors (killer560, 2026-10-15: lists must be readable, no animated background behind text). */
+    /** Opaque list / panel colors: lists must be readable, so no animated background behind text. */
     public static int LIST_BG = 0xFF120C07;
     public static int HEADER_BG = 0xFF0D0906;
     public static int ROW_HOVER = 0x1ECC6600;
@@ -143,7 +141,7 @@ public final class MenuChrome {
         MenuWidgets.sync();
         if (w <= 0 || h <= 0) return;
         // The main menu's own animated scene, calmer (half the particles) and under a veil, so every out-of-world menu
-        // reads as the same place as the main menu (2026-10-15). Lists and panels on top are opaque (drawListBackground).
+        // reads as the same place as the main menu. Lists and panels on top are opaque (drawListBackground).
         MainMenuScenes.draw(g, w, h, MainMenuLook.current().calm());
         g.fill(0, 0, w, h, com.killer560.hub.gui.MenuStyle.alpha(com.killer560.hub.gui.MenuStyle.PANEL_BOTTOM,
                 com.killer560.hub.gui.MenuStyle.LIGHT ? 0x50 : 0x60));

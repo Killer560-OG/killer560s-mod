@@ -18,12 +18,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-/**
- * Bouncing "DVD screensaver" boxes - a list of configured ones, several can run at once (see
- * {@link DvdFeature} for the bounce/render logic). Adding (or editing) one walks through a short
- * wizard rather than one big page of every field at once: pick content type first, then a page of
- * settings specific to that type, then a final page of settings both types share.
- */
+/** Bouncing "DVD screensaver" boxes, several can run at once (see {@link DvdFeature}). Adding or editing one walks through a wizard:
+ *  content type, a page of settings for that type, then a final page both types share. */
 public class DvdTab extends BaseTab {
 
     private static final int ROW_H = 20;
@@ -40,7 +36,7 @@ public class DvdTab extends BaseTab {
 
     @Override
     public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
-        // DVD as a whole (killer560, 2026-10-13): first on every page, so it is the card's switch. Off, no box draws
+        // DVD as a whole: first on every page, so it is the card's switch. Off, no box draws
         // (DvdFeature#renderOverlay) and the list and wizard are hidden.
         DvdConfig dc = DvdConfig.getInstance();
         List<AbstractWidget> all = new ArrayList<>();
@@ -168,7 +164,6 @@ public class DvdTab extends BaseTab {
         List<AbstractWidget> widgets = new ArrayList<>();
         int y = contentY;
 
-        // "Box size follows the text automatically" moved into the "Scale" tooltip (mod-wide in-panel-paragraph cleanup, 2026-09-21).
         CommitEditBox textField = new CommitEditBox(Minecraft.getInstance().font, contentX, y, 220, ROW_H, Component.literal("Text"));
         textField.setMaxLength(100);
         textField.setValue(e.text);
@@ -182,7 +177,7 @@ public class DvdTab extends BaseTab {
         textField.pressOnEnter(textFieldSet);
         y += ROW_H + 4;
 
-        // The color picker (hex box, Copy / Paste, Recent) instead of a bare 6-digit hex field (2026-10-13).
+        // The color picker (hex box, Copy / Paste, Recent) instead of a bare 6-digit hex field.
         widgets.add(SettingsButtonWidget.builder(com.killer560.hub.gui.ColorSwatch.label("Text Color", e.textColor()), btn -> {
                     Minecraft client = Minecraft.getInstance();
                     com.killer560.hub.compat.McCompat.setScreen(client, new com.killer560.hub.gui.ColorPickerScreen(
@@ -326,7 +321,7 @@ public class DvdTab extends BaseTab {
         scaleField.pressOnEnter(scaleFieldSet);
         y += ROW_H + 4;
 
-        // Game sounds first (killer560, 2026-11-01: "add default corner sounds there arent any"), then his own files.
+        // Game sounds first, then his own files.
         List<String> soundOptions = new ArrayList<>();
         soundOptions.add("");
         for (com.killer560.hub.dungeonalerts.SecretSound.SoundChoice c
@@ -343,13 +338,13 @@ public class DvdTab extends BaseTab {
                 }).bounds(contentX, y, contentWidth, ROW_H).build());
         y += ROW_H + 4;
 
-        // Corner Volume, 0-500% (killer560, 2026-11-01).
+        // Corner Volume, 0-500%.
         widgets.add(steppedSlider(contentX, y, contentWidth, ROW_H, cornerVolumeText(e), 0, DvdFeature.MAX_CORNER_VOLUME,
                 e.cornerHitVolume, 0.05, v -> e.cornerHitVolume = (float) v, () -> cornerVolumeText(e),
                 () -> DvdConfig.getInstance().save()));
         y += ROW_H + 4;
 
-        // The text box's own heading (killer560, 2026-11-01: "put a line that says on screen corner text above").
+        // The text box's own heading.
         widgets.add(new StringWidget(contentX, y, contentWidth, 12,
                 Component.literal("On Screen Corner Text"), Minecraft.getInstance().font));
         y += 13;
@@ -367,7 +362,6 @@ public class DvdTab extends BaseTab {
         cornerTextField.pressOnEnter(cornerTextFieldSet);
         y += ROW_H + 6;
 
-        // Already covered by the "Corner Hit Message" tooltip.
         widgets.add(SettingsButtonWidget.builder(Component.literal("<- Back"), btn -> {
                     step = e.contentType == DvdContentType.TEXT ? Step.TEXT_DETAILS : Step.GIF_SELECT;
                     requestRebuild.run();

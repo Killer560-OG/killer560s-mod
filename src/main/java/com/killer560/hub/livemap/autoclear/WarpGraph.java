@@ -15,45 +15,29 @@ import java.util.function.Supplier;
 /**
  * The whole floor as one etherwarp graph, searched by the NUMBER OF WARPS.
  *
- * <p>killer560 (2026-10-04): "it is taking a lot of warps and taking like 40ms [...] Get it to the point where it
- * is only a few ms every time and prioritize using as few warps as physically possible." His log: "11 leg(s) ...
- * total 94.02 ms, 40 warp(s)". The planner before this went ROOM BY ROOM - one weighted-A* leg per doorway on
- * {@link DungeonMapPathfinder}'s room route, each leg bounded to the two rooms it joins - so a warp could never
- * skip a room even when one etherwarp reaches 57+ blocks straight through two doorways, and every leg paid for
- * its own search.
+ * <p><b>Nodes.</b> The floor's landing blocks, thinned to one per bucket (for every {@code bucket x bucket} square of
+ * columns and every height, the landing nearest the square's center). A landing is what {@link EtherSearch#etherwarpable}
+ * accepts, minus the landing blacklist and whatever {@code landingOk} refuses (the dungeon's bounds, the sim's roofs).
+ * Columns {@link Fine} accepts (doorways and tile center lines) keep every landing as its own node.
  *
- * <p><b>Nodes.</b> The floor's landing blocks, thinned to one per bucket: for every {@code bucket x bucket}
- * square of columns and every height, the landing nearest the square's center (its representative). A landing
- * is what {@link EtherSearch#etherwarpable} accepts, minus the landing blacklist, minus whatever
- * {@code landingOk} refuses (the dungeon's bounds, the sim's roofs). Columns {@link Fine} accepts (the game passes
- * the doorways and tile center lines) keep every landing as its own node.
+ * <p><b>Edges.</b> From a node, an edge to every representative within reach that {@link EtherSearch#aim}'s rule reaches:
+ * the real hop (the float yaw and pitch, the executor's look vector, exactly {@code range} blocks) is cast, and only a
+ * hop seen to land on the block is an edge. A line to the top center stopped early is refused without the other aim
+ * points (see fastAim and {@link #partialFrom}). Aiming at every representative, not a fan, is what lets long rooms be
+ * crossed in few hops.
  *
- * <p><b>Edges.</b> From a node, an edge to every representative within reach that {@link EtherSearch#aim}'s rule
- * reaches: a yaw/pitch is worked out, the real hop - that float yaw and pitch, the executor's look vector,
- * exactly {@code range} blocks - is cast, and only a hop seen to land on the block is an edge. So every hop of
- * every path is verified the way the old search verified it. A line to the top center stopped early is refused
- * without the other aim points (see fastAim and {@link #partialFrom}).
+ * <p><b>Search.</b> A* on (warps, distance) lexicographically. Once the floor is warm the heuristic is EXACT: a room click
+ * reads a per-tile distance field built when warming completed, and any other goal gets a backward breadth-first search
+ * from its goal set, stopped at one of his own landings, so the A* only looks at nodes on fewest-warp paths. Before the
+ * floor is warm it falls back to a geometric bound.
  *
- * <p><b>Why not the fan.</b> The old search moved along the rays of a 6 x 7 degree fan. Near the horizon a
- * 7-degree pitch row lands on a flat floor only at about 22 blocks (pitch -6) and then 10 (pitch -13): nothing
- * between 22 and 57 blocks along a floor is ever hit, so long rooms were crossed in 9-to-20-block hops. On
- * tools/bench/FloorBench a 2-degree fan cut the warps by 30%, and aiming at every representative cut them by a
- * third.
+ * <p><b>Why it is fast.</b> A node's edges depend only on the blocks its rays read, so they are worked out once and kept.
+ * Every section a node's rays read is recorded, and {@link #sectionChanged}/{@link #columnChanged} throw away exactly the
+ * nodes that read it, plus every node whose candidates came from a column whose landings changed. {@link #warm} works
+ * edges out ahead of time from wherever he is, on worker threads when given any.
  *
- * <p><b>Search.</b> A* on (warps, distance) lexicographically: the fewest warps the graph has, and the shortest
- * total distance among those. Once the floor is warm the heuristic is EXACT: a room click reads a per-tile
- * distance field built when warming completed, and any other goal gets a backward breadth-first search from its
- * goal set, stopped as soon as it reaches one of his own landings - so the A* only ever looks at nodes on
- * fewest-warp paths. Before the floor is warm it falls back to a geometric bound.
- *
- * <p><b>Why it is fast.</b> A node's edges depend only on the blocks its rays read, so they are worked out once
- * and kept. Every section a node's rays read is recorded, and {@link #sectionChanged}/{@link #columnChanged}
- * throw away exactly the nodes that read it, plus every node whose candidates came from a column whose landings
- * changed. {@link #warm} works edges out ahead of time from wherever he is, on worker threads when it is given
- * any, so the click itself rarely has to.
- *
- * <p>No Minecraft imports, so {@code tools/bench/FloorBench} compiles it on its own. NOT thread-safe except for
- * the change notifications: one planner thread owns an instance, and only {@link #warm} uses other threads.
+ * <p>No Minecraft imports, so {@code tools/bench/FloorBench} compiles it on its own. NOT thread-safe except for the
+ * change notifications: one planner thread owns an instance, and only {@link #warm} uses other threads.
  */
 public final class WarpGraph {
 
@@ -63,10 +47,7 @@ public final class WarpGraph {
     public final double standOffset;
     /** Bucket width in blocks; 1 is every landing (the bench's reference). */
     public final int bucket;
-    /**
-     * Where a landing may be at all (dungeon bounds, the sim's "under cover"); fixed for the graph's life. Given
-     * the grid of the thread asking, because warm-up workers each read through their own.
-     */
+    /** Where a landing may be at all (dungeon bounds, the sim's "under cover"); fixed for the graph's life. Given the grid of the thread asking, since warm-up workers read through their own. */
     public interface LandingRule {
         boolean ok(EtherSearch.Grid grid, int x, int y, int z);
     }
@@ -99,11 +80,7 @@ public final class WarpGraph {
     public boolean usedFields;
     /** Whether the last search ended on the near fallback rather than the goal itself. */
     public boolean endedNear;
-    /**
-     * Whether the last search's "nothing" is a proof: the floor was warm, the exact heuristic was on, and every landing
-     * his first warp reaches had been walked by warm-up - so no path exists on the graph at all, and the room-by-room
-     * planner (whose landings are a subset) is not worth its 670 ms.
-     */
+    /** Whether the last search's "nothing" is a proof: the floor was warm, the heuristic exact, and every landing his first warp reaches had been walked, so the room-by-room planner is not worth its 670 ms. */
     public boolean provedNoWay;
     private boolean aimSetEmpty;
     /** Whether the last search ran out of time. */
@@ -161,10 +138,7 @@ public final class WarpGraph {
         return k;
     }
 
-    /**
-     * Representatives per chunk column (the buckets whose first column lies in it), packed positions. Written
-     * only by the owning thread; workers only read it, and every column a batch needs is filled before it goes.
-     */
+    /** Representatives per chunk column (the buckets whose first column lies in it), packed positions. Written only by the owning thread; workers read it, and every column a batch needs is filled first. */
     private final Map<Long, long[]> repsByColumn = new ConcurrentHashMap<>();
 
     private long[] repsOf(int cx, int cz) {
@@ -191,10 +165,7 @@ public final class WarpGraph {
         }
     }
 
-    /**
-     * One thread's ray caster: its own grid wrapper (which records the 16^3 sections the rays read), its own
-     * {@link EtherSearch}, its own buffers. The owner has one; each warm-up worker makes its own.
-     */
+    /** One thread's ray caster: its own grid wrapper (which records the 16^3 sections the rays read), {@link EtherSearch} and buffers. The owner has one; each warm-up worker makes its own. */
     private final class Expander implements EtherSearch.Grid {
         EtherSearch.Grid inner;
         boolean tracking;
@@ -330,8 +301,7 @@ public final class WarpGraph {
             return Arrays.copyOf(out, n);
         }
 
-        /** The representatives of a column: the shared table, or (a worker meeting a column the owner did not
-         *  fill, which it should not) worked out locally and not kept. */
+        /** The representatives of a column: the shared table, or (a worker meeting a column the owner did not fill) worked out locally and not kept. */
         long[] reps(int cx, int cz) {
             if (this == owner) {
                 return repsOf(cx, cz);
@@ -340,10 +310,7 @@ public final class WarpGraph {
             return reps != null ? reps : scanReps(cx, cz);
         }
 
-        /**
-         * Every representative in reach that a verified aim from this standing position lands on, into
-         * {@link #outPos} etc. With {@code track}, the sections read are recorded from scratch.
-         */
+        /** Every representative in reach that a verified aim from this standing position lands on, into {@link #outPos} etc. With {@code track}, the sections read are recorded from scratch. */
         void expandFrom(double sx, double sy, double sz, long self, boolean track) {
             if (track) {
                 Arrays.fill(tKeys, EMPTY);
@@ -401,12 +368,7 @@ public final class WarpGraph {
             tracking = false;
         }
 
-        /**
-         * {@link EtherSearch#aim}, cheaply refused when the straight line to the block's top center is stopped
-         * well short of it: the other aim points are inside the same block, so a wall in the way of one is in the
-         * way of all of them. Only a line stopped within two blocks of the target (a lip, a step, a railing) gets
-         * the full eighteen-point aim. Sets the search's aimYaw/aimPitch.
-         */
+        /** {@link EtherSearch#aim}, cheaply refused when the straight line to the block's top center is stopped well short of it (the other aim points are in the same block). Only a line stopped within two blocks of the target (a lip, a step, a railing) gets the full eighteen-point aim. Sets the search's aimYaw/aimPitch. */
         boolean fastAim(double ex, double ey, double ez, int x, int y, int z) {
             if (fullAim) {
                 return search.aim(ex, ey, ez, x, y, z, range);
@@ -454,8 +416,7 @@ public final class WarpGraph {
         }
     }
 
-    /** Columns where every landing is its own node (doorways: the bottlenecks, where a block either way decides
-     *  whether a line passes through). Null for none. */
+    /** Columns where every landing is its own node (doorways: where a block either way decides whether a line passes). Null for none. */
     public interface Fine {
         boolean fine(int x, int z);
     }
@@ -479,11 +440,7 @@ public final class WarpGraph {
     public boolean fullAim;
     /** A line blocked this far along (fraction of the way) still gets the full aim; 1 = only the last 2 blocks. */
     public double partialFrom = 0.6;
-    /**
-     * The same for the click's own start, which is paid for on every click: the partial-occlusion aims doubled its
-     * worst case (7 ms on the bench) for a first hop that, without them, still reaches every landing it sees the
-     * middle of.
-     */
+    /** The same for the click's own start, which is paid for on every click: the partial-occlusion aims doubled its worst case for a first hop that still reaches every landing it sees the middle of. */
     public double startPartialFrom = 1.0;
 
     /** The owning thread's expander; also what plan() aims and checks with. */
@@ -521,12 +478,7 @@ public final class WarpGraph {
         blocksChanged(sx << 4, sy << 4, sz << 4, (sx << 4) + 15, (sy << 4) + 15, (sz << 4) + 15);
     }
 
-    /**
-     * These blocks (inclusive box) changed in a way the flags can see. Any thread. Unlike {@link #sectionChanged},
-     * which throws away every node whose rays read any of the section's 4,096 blocks (one door: 2,000 to 6,000 of
-     * the floor's 15,000 nodes), this re-checks only the aims whose line of sight can pass within reach of the box
-     * and keeps every other edge as it was - see {@link #revalidate}.
-     */
+    /** These blocks (inclusive box) changed in a way the flags can see. Any thread. Unlike {@link #sectionChanged} (which throws away every node whose rays read the section), this re-checks only the aims whose line of sight passes within reach of the box; see {@link #revalidate}. */
     public void blocksChanged(int x0, int y0, int z0, int x1, int y1, int z1) {
         changes.add(new int[]{Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1), Math.max(x0, x1),
                 Math.max(y0, y1), Math.max(z0, z1)});
@@ -554,10 +506,7 @@ public final class WarpGraph {
         }
     }
 
-    /**
-     * Another graph of the same floor that is told about every change this one is told about ({@link FloorGraphs}:
-     * the quick graph follows the full one, so LevelEtherGrid keeps reporting to one listener).
-     */
+    /** Another graph of the same floor that is told about every change this one is told about ({@link FloorGraphs}: the quick graph follows the full one). */
     public volatile WarpGraph follower;
 
     /** Nodes whose rays read a section / any section of a column. */
@@ -606,7 +555,7 @@ public final class WarpGraph {
             byColumn.clear();
             byRepColumn.clear();
             repsByColumn.clear();
-            bannedEdges.clear();   // a new floor (a ban left after a smaller change only ever costs a warp)
+            bannedEdges.clear();   // a new floor
             SETTLED_MISSES.clear();
         }
         int[] c;
@@ -651,9 +600,8 @@ public final class WarpGraph {
         if (edgesChangedSinceWarm) {
             edgesChangedSinceWarm = false;
             if ((warmComplete || fieldBuild != null) && dropped == 0) {
-                // Only edges changed. Every node keeps its edges, so there is nothing to find again from where he
-                // stands: carry on the finished pass with just the nodes the new edges lead to (none, usually),
-                // then rebuild the fields. A re-seed would walk all ~2M edges for nothing.
+                // Only edges changed: every node keeps its edges, so carry on the finished pass with just the nodes the
+                // new edges lead to (none, usually), then rebuild the fields. A re-seed would walk all ~2M edges.
                 warmSeeded = true;
             }
             warmComplete = false;
@@ -695,14 +643,11 @@ public final class WarpGraph {
     /**
      * Block-level changes. Every node that could be affected is re-checked rather than thrown away:
      * <ul>
-     *   <li>a node whose rays read a changed section has every aim whose cone from its eye into the target block
-     *       passes within {@link #BOX_REACH} of a changed block cast again; every other aim keeps its answer, because
-     *       an aim's answer depends only on the blocks its casts cross, and those all lie in that cone;</li>
-     *   <li>a node that chose candidates from a column whose landings changed aims at the new candidates and
-     *       loses its edges to the ones that went; its other answers stand (if its rays read no changed section,
-     *       none of them crossed a changed block).</li>
+     *   <li>a node whose rays read a changed section has every aim whose cone from its eye into the target block passes
+     *       within {@link #BOX_REACH} of a changed block cast again; every other aim keeps its answer;</li>
+     *   <li>a node that chose candidates from a column whose landings changed aims at the new candidates and loses its
+     *       edges to the ones that went.</li>
      * </ul>
-     * The answers are the same as expanding the node again from scratch would give, for a fraction of the rays.
      * Returns how many nodes lost their edges outright (none, now; kept for the caller's bookkeeping).
      */
     private int applyBoxes(List<int[]> boxes) {
@@ -865,8 +810,7 @@ public final class WarpGraph {
             for (int k = 0; k < n; k++) {
                 to[k] = node(r.pos[k]);
                 if (to[k] < countBefore && reach.took(u) && !reach.took(to[k])) {
-                    // A door opened onto what the ahead pass worked out: the reach pass walks on into it (known edges
-                    // are passed over; what the ahead pass had not got to yet is worked out as before).
+                    // A door opened onto what the ahead pass worked out: the reach pass walks on into it.
                     newSinceWarm.add(to[k]);
                 }
             }
@@ -879,8 +823,7 @@ public final class WarpGraph {
             newSinceWarm.add(v);
         }
         if (edgesAdded + edgesRemoved > 0) {
-            // The fields and reverse edges describe the old edges, and an added edge may lead somewhere never
-            // expanded: the next warm pass rebuilds both and expands what is new.
+            // The fields and reverse edges describe the old edges: the next warm pass rebuilds both and expands what is new.
             edgesChangedSinceWarm = true;
         }
         nanosRevalidate = System.nanoTime() - t0;
@@ -917,11 +860,7 @@ public final class WarpGraph {
         }
     }
 
-    /**
-     * Whether the segment from the eye to the target block's center passes through any of the widened boxes. The
-     * boxes are grown by {@link #BOX_REACH}, which covers the block's half-diagonal: every cast an aim makes runs
-     * from the eye to a point inside the target block (or stops short of it), so it stays inside that cone.
-     */
+    /** Whether the segment from the eye to the target block's center passes through any of the widened boxes (grown by {@link #BOX_REACH}, which covers the block's half-diagonal, so every cast an aim makes stays inside that cone). */
     private static boolean nearAnyBox(double ex, double ey, double ez, double tx, double ty, double tz, double[] bx) {
         double dx = tx - ex;
         double dy = ty - ey;
@@ -934,12 +873,7 @@ public final class WarpGraph {
         return false;
     }
 
-    /**
-     * Seen from above, the wedge from the eye through each widened box: {@code {all, ax, az, bx, bz}} per box, where
-     * a and b are the box's clockwise-most and anticlockwise-most corners relative to the eye, or all = 1 when the
-     * eye is inside the box (every direction can pass through it). A segment from the eye that misses the wedge
-     * misses the box, so this only prunes; {@link #nearAnyBox} still decides.
-     */
+    /** Seen from above, the wedge from the eye through each widened box: {@code {all, ax, az, bx, bz}} per box (a and b the clockwise-most and anticlockwise-most corners relative to the eye; all = 1 when the eye is inside). Only prunes; {@link #nearAnyBox} still decides. */
     private static double[] wedges(double ex, double ez, double[] bx) {
         int n = bx.length / 6;
         double[] w = new double[n * 5];
@@ -1049,12 +983,7 @@ public final class WarpGraph {
         return true;
     }
 
-    /**
-     * Re-checks one node's aims (any thread with its own expander; reads only). The candidates are the same
-     * representatives in the same order {@link Expander#expandFrom} takes them. A candidate it had no answer for
-     * before (a representative that just appeared) is aimed at; a reader's candidate whose cone passes near a
-     * changed block is aimed at again; every other candidate keeps the answer it had - an edge, with its aim, or none.
-     */
+    /** Re-checks one node's aims (any thread with its own expander; reads only), over the same candidates in the same order as {@link Expander#expandFrom}. A new candidate is aimed at; a candidate whose cone passes near a changed block is aimed at again; every other keeps its answer. */
     private Reval revalCompute(Expander x, int u, double[] bx, boolean reader, ColumnChange cc) {
         int[] oldTo = eTo[u];
         float[] oldYaw = eYaw[u];
@@ -1146,9 +1075,8 @@ public final class WarpGraph {
             }
         }
         x.tracking = false;
-        // Targets that are no longer candidates at all (a representative that went).
-        // A bucket's list is kept under the column its FIRST block is in, which is not always the target's own
-        // column, so look in every changed list.
+        // Targets that are no longer candidates at all (a representative that went). A bucket's list is kept under the
+        // column its FIRST block is in, so look in every changed list.
         for (int k = 0; k < on; k++) {
             if (removed[k]) {
                 continue;
@@ -1384,10 +1312,7 @@ public final class WarpGraph {
         /** The tile whose click region holds this landing, or -1. */
         int tileOf(int x, int y, int z);
 
-        /**
-         * The map cell whose 32 x 32 column holds this block at ANY height, or -1 off the floor. Every landing on the
-         * floor is in exactly one; the exact-goal bounds use them (see altSetup).
-         */
+        /** The map cell whose 32 x 32 column holds this block at ANY height, or -1 off the floor; the exact-goal bounds use them (see altSetup). */
         int cellOf(int x, int z);
 
         int count();
@@ -1415,12 +1340,7 @@ public final class WarpGraph {
     /** How long the last field build took, nanoseconds (all its steps, not the gaps between them). */
     public long nanosFields;
 
-    /**
-     * A field build in progress: warming has reached every node and the fields are being worked out a few tiles per
-     * {@link #warm} call, so a search waiting for the planner thread gets it within one step (acwaits5-1122: one
-     * build of 72 fields over ~2M edges held a server correction's replan 656 ms). Nothing is visible until the last
-     * tile is done: the fields, reverse edges and warmComplete are set together in {@link #publishFields}.
-     */
+    /** A field build in progress: warming has reached every node and the fields are worked out a few tiles per {@link #warm} call, so a waiting search gets the planner thread within one step. Nothing is visible until the last tile is done ({@link #publishFields}). */
     private FieldBuild fieldBuild;
 
     private static final class FieldBuild {
@@ -1456,12 +1376,7 @@ public final class WarpGraph {
         }
     }
 
-    /**
-     * One step of the field build (see {@link #fieldBuild}) until {@code end}, at least one unit of work: the reverse
-     * edges (CSR) first, then breadth first BACKWARD from every tile's click region over them - the exact fewest warps
-     * from any node into that tile, which makes a room click's A* walk straight down its optimal paths. Returns true
-     * once the fields are published.
-     */
+    /** One step of the field build ({@link #fieldBuild}) until {@code end}, at least one unit of work: the reverse edges (CSR) first, then breadth first BACKWARD from every tile's click region (the exact fewest warps from any node into that tile). True once the fields are published. */
     private boolean stepFields(long end) {
         long tf0 = System.nanoTime();
         try {
@@ -1610,12 +1525,7 @@ public final class WarpGraph {
         public EtherSearch.CellTest region;
         /** The map tile {@link #region} is the click region of ({@link Tiles}), or -1. */
         public int tile = -1;
-        /**
-         * Not NaN: of the landings in the region reached in the FEWEST warps, the one nearest this point (x, z - the
-         * clicked tile's center). Never a warp more for it. killer560 (2026-10-06): "the quadrant I click on it takes
-         * me essentially still in the hallway to that room" and "I want it to go as central and far into the square as
-         * possible with the exact same etherwarps."
-         */
+        /** Not NaN: of the landings in the region reached in the FEWEST warps, the one nearest this point (x, z: the clicked tile's center). Never a warp more for it. */
         public double preferX = Double.NaN;
         public double preferZ = Double.NaN;
 
@@ -1739,12 +1649,7 @@ public final class WarpGraph {
         return top;
     }
 
-    /**
-     * Among nodes with the same bound on the total warps, which to look at first. With {@link #deepFirst} the one
-     * already more warps along (then nearer the goal), which walks one optimal path instead of widening over all of
-     * them; the warp count is the same either way (nodes still come off in order of the bound), only the total
-     * distance among equally short paths may differ. Without it, the shortest distance so far plus the straight line.
-     */
+    /** Among nodes with the same bound on the total warps, which to look at first. With {@link #deepFirst} the one already more warps along (then nearer the goal), which walks one optimal path instead of widening over all of them; the warp count is the same either way. Without it, the shortest distance so far plus the straight line. */
     public boolean deepFirst = true;
 
     private double key(int f, int g, double dist, double toGoal) {
@@ -1764,9 +1669,8 @@ public final class WarpGraph {
     private float[] startPitch = new float[256];
 
     /**
-     * Fewest warps from {@code start} to the goal, ties to the shortest distance; when an exact goal cannot be
-     * reached at all (no node can aim at it - a chest in a sealed alcove), the nearest landing {@link Goal#near}
-     * accepts.
+     * Fewest warps from {@code start} to the goal, ties to the shortest distance; when an exact goal cannot be reached at
+     * all (a chest in a sealed alcove), the nearest landing {@link Goal#near} accepts.
      *
      * @param start where he stands (his real position)
      * @return the hops, each standing where a warp starts and carrying the aim used FROM there (the form
@@ -1781,8 +1685,7 @@ public final class WarpGraph {
         if (!shortcut || path == null || path.size() < 2) {
             return path;
         }
-        // The graph's warps are an upper bound: its 18-point aims miss the far, half-hidden landings an exact aim
-        // reaches, so the same stops often take fewer warps (EtherSearch.shortcut).
+        // The graph's warps are an upper bound: its 18-point aims miss far, half-hidden landings an exact aim reaches (EtherSearch.shortcut).
         long c0 = System.nanoTime();
         EtherSearch es = new EtherSearch(grid);
         EtherSearch.Hop last = path.get(path.size() - 1);
@@ -1798,8 +1701,8 @@ public final class WarpGraph {
         int lz = es.hitZ;
         List<EtherSearch.Hop> hops = path;
         List<EtherSearch.Hop> cut = es.shortcut(path, lx, ly, lz, range, System.nanoTime() + SHORTCUT_NANOS,
-                // An exact aim holds by construction, so firmUp's bans (no 18-point aim held) do not apply; a hop
-                // that really missed in play (SETTLED_MISSES) and a landing refused for the first warp still do.
+                // An exact aim holds by construction, so firmUp's bans do not apply; a hop that really missed in play
+                // (SETTLED_MISSES) and a landing refused for the first warp still do.
                 (i, j) -> {
                     int bx = j < hops.size() ? hops.get(j).bx : lx;
                     int by = j < hops.size() ? hops.get(j).by : ly;
@@ -1821,7 +1724,7 @@ public final class WarpGraph {
     public int shortcutSaved;
     /** How long the last plan's shortcut took. */
     public long shortcutNanos;
-    /** The shortcut's own budget: about a millisecond on a whole-floor trip (pathfind-bench-1126). */
+    /** The shortcut's own budget: about a millisecond on a whole-floor trip. */
     private static final long SHORTCUT_NANOS = 6_000_000L;
 
     private List<EtherSearch.Hop> planFirm(EtherSearch.Grid grid, EtherSearch.Hop start, Goal goal, long deadlineNanos,
@@ -1862,19 +1765,14 @@ public final class WarpGraph {
                 firmDropped++;
             }
         }
-        // Still a hop that only lands at the exact float aim: run it anyway (the executor plans again from wherever
-        // the server leaves him), but say so in the log.
+        // Still a hop that lands only at the exact float aim: run it anyway (the executor plans again from where the server leaves him), but say so in the log.
         fragileLeft = true;
         return path;
     }
 
     /** How many times a plan is searched again after dropping a hop that lands only at its exact aim. */
     private static final int MAX_FIRM_REPLANS = 6;
-    /**
-     * The firm-up loop's own time: past it the plan goes with its fragile hop and the executor plans again from where the
-     * server leaves him. A near goal's six searches took 317-385 ms standing (rlfe-searchtime-door-warm, ac-near-replan-1128)
-     * and still ended fragile.
-     */
+    /** The firm-up loop's own time: past it the plan goes with its fragile hop and the executor plans again from where the server leaves him. */
     private static final long FIRM_BUDGET_NANOS = 40_000_000L;
     /** Hops of the last plan whose aim was moved to one that holds (EtherSearch.AIM_MARGIN). */
     public int firmFixed;
@@ -1888,13 +1786,7 @@ public final class WarpGraph {
     /** Edges (from << 32 | to) no aim holds for: never taken again by this graph. */
     private final java.util.HashSet<Long> bannedEdges = new java.util.HashSet<>();
 
-    /**
-     * Hops (packed stand block, packed landing block) with no ray left once he settled 0.05 under the landing they were
-     * aimed from: a hop held behind a block click (util/RightClick) goes from there. Every graph bans them as edges at its
-     * next plan, so no trip takes them again on this floor. Before (clickgap-loop-1125, 1015-sim-clickgap imap+clicks on
-     * 26.2): the replan warped onto his own block to get the 0.05 back, the hop was held again, its look met the Oak
-     * Leaves it cleared by 0.05 and he landed on them, and every plan from there took the same hop, 300 times over.
-     */
+    /** Hops (packed stand block, packed landing block) with no ray left once he settled 0.05 under the landing they were aimed from (a hop held behind a block click goes from there). Every graph bans them as edges at its next plan, so no trip takes them again on this floor. */
     private static final java.util.Set<long[]> SETTLED_MISSES = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private static boolean settledMiss(long stand, long landing) {
@@ -1928,11 +1820,7 @@ public final class WarpGraph {
         return !bannedEdges.isEmpty() && bannedEdges.contains(edgeKey(from, to));
     }
 
-    /**
-     * Makes every hop of a path land for any aim within {@link EtherSearch#AIM_MARGIN} of the one it will send: a hop
-     * that lands only at its exact float aim is aimed again at the same block through another aim point, if one holds.
-     * Returns the indices of the hops no aim holds for (empty when every hop is firm).
-     */
+    /** Makes every hop of a path land for any aim within {@link EtherSearch#AIM_MARGIN} of the one it will send: a hop that lands only at its exact float aim is aimed again at the same block through another aim point, if one holds. Returns the indices of the hops no aim holds for. */
     private List<Integer> firmUp(List<EtherSearch.Hop> path, Goal goal) {
         List<Integer> bad = new ArrayList<>();
         EtherSearch s = owner.search;
@@ -1982,9 +1870,9 @@ public final class WarpGraph {
         if (startFromNode < 0 || path == null || path.isEmpty()) {
             return path;
         }
-        // Planned from the node he is standing on, whose edges were aimed from its landing height (+1.05); he is
-        // standing a little lower once he has settled. The first hop is aimed again from where he really is, and
-        // if that cannot reach the same block the click is planned again from his own position.
+        // Planned from the node he is standing on, whose edges were aimed from its landing height (+1.05); he stands a
+        // little lower once settled, so the first hop is aimed again from where he really is, and if that cannot reach
+        // the same block the click is planned again from his own position.
         EtherSearch.Hop first = path.get(0);
         int from = startFromNode;
         double[] look = new double[3];
@@ -2060,10 +1948,7 @@ public final class WarpGraph {
         return near;
     }
 
-    /**
-     * Whether every landing the click's first warp reaches was visited by the finished warm-up pass - so every node
-     * reachable from them has its edges, and the fields are exact for them.
-     */
+    /** Whether every landing the click's first warp reaches was visited by the finished warm-up pass, so every node reachable from them has its edges and the fields are exact for them. */
     /** Why the last search's "nothing" was or was not a proof, for the log. */
     public String noWayWhy = "";
 
@@ -2112,11 +1997,9 @@ public final class WarpGraph {
                     + ", warm " + warmComplete + ", fields " + fieldsValid + ", start " + startCoverage();
         }
         if (out == null && usedFields && !timedOut && !covered) {
-            // The fields only know the edges of nodes reachable from where warming started, so a start outside
-            // that can be pruned wrongly. Never let that fail a click. (When every landing his first warp can
-            // reach was walked by the finished warm-up, everything beyond them is known too, so "no way" from the
-            // fields is the answer - and searching the floor again without them only takes time: up to 670 ms
-            // per click into a room a closed door cuts off.)
+            // The fields only know the edges of nodes reachable from where warming started, so a start outside that can be
+            // pruned wrongly; never let that fail a click. When every landing his first warp reaches was walked, "no way"
+            // from the fields is the answer, and searching again without them only costs time.
             noFields = true;
             try {
                 out = searchOnce(start, region, exact, goal, deadlineNanos, maxWarps);
@@ -2127,17 +2010,12 @@ public final class WarpGraph {
         return out;
     }
 
-    /**
-     * Every node that can aim at the exact goal: the representatives within reach of it, each tried with the
-     * same verified aim an edge uses. These are the goal's in-edges, so "reached one of these" is "one warp from
-     * the goal", and an empty set ends an exact search at once.
-     */
+    /** Every node that can aim at the exact goal: the representatives within reach of it, each tried with the same verified aim an edge uses. These are the goal's in-edges, and an empty set ends an exact search at once. */
     private int collectAimSet(Goal goal) {
         goalN = 0;
         int g = find(EtherSearch.pack(goal.x, goal.y, goal.z));
         if (g >= 0 && g < fieldNodes && fieldsValid && warmComplete) {
-            // The goal is a node itself (a doorway, a spot on a tile's center line): its aim set IS its in-edges,
-            // worked out by the same aim, so read them rather than aim again.
+            // The goal is a node itself (a doorway, a spot on a tile's center line): its aim set IS its in-edges, so read them.
             int n = 0;
             for (int k = revStart[g]; k < revStart[g + 1]; k++) {
                 int u = rev[k];
@@ -2243,13 +2121,11 @@ public final class WarpGraph {
     private boolean looseGoal;
 
     /**
-     * Lower bounds for an exact goal from the tile fields built at warm-up, instead of a backward breadth-first
-     * search on every click (13-73 ms on a dense graph). The goal is reached by one warp from a node of its aim set,
-     * so warps(v -> goal) = 1 + min over the aim set of warps(v -> a). Split the aim set by the tile whose click
-     * region holds each node: for the nodes in tile T's region, warps(v -> a) >= field_T(v), exactly the field. For
-     * the rest ("loose"), landmarks: for any tile L, warps(v -> a) >= field_L(v) - field_L(a), so the loose part is
-     * at least field_L(v) - max over the loose nodes of field_L(a). The minimum over the parts is admissible, so the
-     * A* still returns the fewest warps; and a node no part can be reached from is pruned.
+     * Lower bounds for an exact goal from the tile fields built at warm-up, instead of a backward breadth-first search on
+     * every click. warps(v -> goal) = 1 + min over the aim set of warps(v -> a). Nodes of the aim set in tile T's click
+     * region are bounded exactly by field_T(v); the rest ("loose") by landmarks: warps(v -> a) >= field_L(v) - field_L(a)
+     * for any tile L. The minimum over the parts is admissible, so the A* still returns the fewest warps, and a node no
+     * part can be reached from is pruned.
      */
     private void altSetup() {
         lmN = 0;
@@ -2289,12 +2165,7 @@ public final class WarpGraph {
         return best == NO_WAY ? Integer.MAX_VALUE : 1 + best;
     }
 
-    /**
-     * Backward breadth first from the goal set over every known edge, layer by layer, until the layer that holds
-     * one of the start's own landings. Then {@code label} is the exact number of warps left from any labeled
-     * node and anything unlabeled needs at least {@code labelFloor}: the A* that follows only looks at nodes on
-     * fewest-warp paths. Needs the reverse edges, so only once the floor is warm.
-     */
+    /** Backward breadth first from the goal set over every known edge, layer by layer, until the layer that holds one of the start's own landings. Then {@code label} is the exact number of warps left from any labeled node and anything unlabeled needs at least {@code labelFloor}. Needs the reverse edges, so only once the floor is warm. */
     private void backwardLabels(int base, int maxWarps) {
         labels = false;
         labelField = null;
@@ -2307,8 +2178,7 @@ public final class WarpGraph {
         }
         int head = 0;
         int tail = 0;
-        // Visited as a bitset: a few kilobytes that stay in the first-level cache, where the stamp array does not -
-        // every in-edge of the floor is tested against it once.
+        // Visited as a bitset: a few kilobytes that stay in the first-level cache, where the stamp array does not.
         int words = (n + 63) >>> 6;
         if (visited.length < words) {
             visited = new long[words];
@@ -2362,9 +2232,8 @@ public final class WarpGraph {
         labelFloor = reachedStart || budgetHit || level >= maxWarps + 1 ? level + 1 : Integer.MAX_VALUE;
         labels = true;
         if (budgetHit) {
-            // Stopped early to save time: layer `level` (queue[head, tail)) is complete, and every path from an
-            // unlabeled node enters the goal's labeled ball through it. So warps(v -> goal) >= level + warps(v ->
-            // that layer), and the second term is at least the cell field of the layer's cells.
+            // Stopped early: layer `level` (queue[head, tail)) is complete and every path from an unlabeled node enters the
+            // goal's labeled ball through it, so warps(v -> goal) >= level + the cell field of the layer's cells.
             boolean[] seenCell = new boolean[tileFieldCount];
             boolean ok = true;
             for (int k = head; k < tail && ok; k++) {
@@ -2402,8 +2271,7 @@ public final class WarpGraph {
         double gx = goal.x + 0.5;
         double gy = goal.y + 0.5;
         double gz = goal.z + 0.5;
-        // A tile click: ties among equally few warps go to the landing nearest the tile's center, not the clicked
-        // block (which is the tile's block nearest HIM, so on his side of the room - the doorway).
+        // A tile click: ties among equally few warps go to the landing nearest the tile's center, not the clicked block (the tile's block nearest HIM).
         boolean preferOn = region != null && !Double.isNaN(goal.preferX) && !Double.isNaN(goal.preferZ);
         if (preferOn) {
             gx = goal.preferX;
@@ -2546,9 +2414,7 @@ public final class WarpGraph {
                 continue;
             }
             if (bestU >= 0 && (fW[u] > bestW || System.nanoTime() > preferUntil)) {
-                // Every landing with the fewest warps has come off once f passes them. Never a warp more for a
-                // landing nearer the center (killer560, 2026-10-06: "if it is going to take even 1 extra
-                // etherwarp to go more center I don't want that").
+                // Every landing with the fewest warps has come off once f passes them. Never a warp more for a landing nearer the center.
                 break;
             }
             closed[u] = true;
@@ -2598,8 +2464,7 @@ public final class WarpGraph {
                 if (anyBanned && bannedEdges.contains(edgeKey(u, v))) {
                     continue;   // no aim along it holds (firmUp)
                 }
-                // Deep-first ignores distance entirely; otherwise the hop's length, worked out here rather than
-                // stored with every one of a few million edges.
+                // Deep-first ignores distance entirely; otherwise the hop's length is worked out here rather than stored with every edge.
                 double nd = deepFirst ? 0.0 : base + hopLength(u, v);
                 if (seen[v] == stamp) {
                     if (closed[v] || gWarps[v] < ng || (gWarps[v] == ng && gDist[v] <= nd)) {
@@ -2759,12 +2624,7 @@ public final class WarpGraph {
     public int lastLandY = Integer.MIN_VALUE;
     public int lastLandZ = Integer.MIN_VALUE;
 
-    /**
-     * After a plan that found nothing: every node this graph's own edges reach from that plan's start landings. From a
-     * nook whose landings join nothing else of the graph (his Pirate mast top, imap-nopath-1127) it is a handful of
-     * nodes, and the planner looks for a way out of them with every landing of his room (EtherwarpPathfinder.escapePlan).
-     * Planner thread.
-     */
+    /** After a plan that found nothing: every node this graph's own edges reach from that plan's start landings. From a nook whose landings join nothing else it is a handful of nodes, and the planner looks for a way out with every landing of his room (EtherwarpPathfinder.escapePlan). Planner thread. */
     public java.util.BitSet lastStartReach() {
         java.util.BitSet seen = new java.util.BitSet(count);
         int[] queue = new int[Math.max(1, count)];
@@ -2859,10 +2719,10 @@ public final class WarpGraph {
     private static final int BATCH_PER_WORKER = 8;
 
     /**
-     * Works out edges ahead of time, breadth first from where he stands, for about {@code budgetNanos}, and when
-     * everything reachable is known builds the tile fields. Returns true while there is more to do. Same thread
-     * as {@link #plan}. Keeps to the budget (plus one node or one field per worker): a worker batch and the field build
-     * stop at its end and go on from there next call, so a search queued behind a warm-up waits at most one slice.
+     * Works out edges ahead of time, breadth first from where he stands, for about {@code budgetNanos}, and when everything
+     * reachable is known builds the tile fields. Returns true while there is more to do. Same thread as {@link #plan}.
+     * A worker batch and the field build stop at the budget's end and go on next call, so a search queued behind a
+     * warm-up waits at most one slice.
      *
      * @param grids    makes a grid for a worker (each worker reads through its own); null with no workers
      * @param workers  worker threads, or null to do it all on this thread
@@ -2882,11 +2742,7 @@ public final class WarpGraph {
         return System.nanoTime() > end || warmStop.getAsBoolean();
     }
 
-    /**
-     * {@link #warm} that also stops as soon as {@code yieldTo} says a search is waiting, after the node (or field) in
-     * hand rather than at the slice's end. acoptimal-next3-1125: with the full graph warming for 12-20 s of each floor,
-     * Auto Clear's searched trips waited 5-12 ms in the planner's queue behind a 10 ms slice and left a tick late.
-     */
+    /** {@link #warm} that also stops as soon as {@code yieldTo} says a search is waiting, after the node (or field) in hand, so Auto Clear's searched trips do not wait behind a whole slice. */
     public boolean warm(EtherSearch.Grid grid, Supplier<EtherSearch.Grid> grids, ExecutorService workers, int threads,
                         double sx, double sy, double sz, long budgetNanos, BooleanSupplier yieldTo) {
         warmStop = yieldTo;
@@ -2903,8 +2759,7 @@ public final class WarpGraph {
             return !stepFields(end);
         }
         if (!warmSeeded) {
-            // Seed (again) from where he is. Anything already known is passed over cheaply, and anything a change
-            // dropped since is found again.
+            // Seed (again) from where he is: anything known is passed over cheaply and anything a change dropped is found again.
             warmSeeded = true;
             reach.restart();
             ensureRepsAround(sx, sz);
@@ -2991,8 +2846,7 @@ public final class WarpGraph {
                     Expander x = new Expander();
                     x.inner = grids.get();
                     List<Result> out = new ArrayList<>(selves.length);
-                    // Up to the slice's end (at least one node): the rest go back on the queue, so a whole batch never
-                    // holds a waiting search past the slice.
+                    // Up to the slice's end (at least one node): the rest go back on the queue, so a batch never holds a waiting search past the slice.
                     for (int k = 0; k < selves.length && (k == 0 || System.nanoTime() <= end && !stop.getAsBoolean()); k++) {
                         x.expandFrom(pos[3 * k], pos[3 * k + 1], pos[3 * k + 2], selves[k], true);
                         out.add(capture(x, selves[k]));
@@ -3047,10 +2901,7 @@ public final class WarpGraph {
         return false;
     }
 
-    /**
-     * Where the ahead pass starts: x, z pairs of columns (the doorway ends either side of every seam a door can stand
-     * on) whose landings from {@code y0} to {@code y1} are its first nodes. Owning thread. Null: no ahead pass.
-     */
+    /** Where the ahead pass starts: x, z pairs of columns (the doorway ends either side of every seam a door can stand on) whose landings from {@code y0} to {@code y1} are its first nodes. Owning thread. Null: no ahead pass. */
     public void setAheadSeeds(int[] xz, int y0, int y1) {
         aheadSeeds = xz;
         aheadY0 = y0;
@@ -3066,14 +2917,7 @@ public final class WarpGraph {
         return aheadSeeds == null || (!aheadDirty && ahead.head == ahead.tail && !aheadGrew);
     }
 
-    /**
-     * One slice of the ahead pass, once the reach pass is complete: the edges of everything the seeds reach, which a
-     * closed wither or blood door (or the entrance before the run) still cuts off from where he stands. Those edges
-     * are true of the world as it is; nothing reaches them until the door goes, and then its block change joins them
-     * with a re-check of the aims near it instead of the first trip through working the whole region out
-     * (rlfe-searchtime-door-warm: 88-600 ms inside that trip's click). When the pass ends having grown the graph the
-     * fields are built again (the next {@link #warm} calls), so they cover it. Returns true while there is more.
-     */
+    /** One slice of the ahead pass, once the reach pass is complete: the edges of everything the seeds reach that a closed wither or blood door (or the entrance before the run) still cuts off. When the door goes, its block change joins them with a re-check of the aims near it instead of working the whole region out in that click. When the pass grows the graph the fields are built again. Returns true while there is more. */
     public boolean warmAhead(EtherSearch.Grid grid, Supplier<EtherSearch.Grid> grids, ExecutorService workers,
                              int threads, long budgetNanos, BooleanSupplier yieldTo) {
         warmStop = yieldTo;
@@ -3120,12 +2964,7 @@ public final class WarpGraph {
         return warmedOnce;
     }
 
-    /**
-     * For a click on a graph that was warm and has had blocks change since: finish re-warming now, on the workers the
-     * last {@link #warm} call was given, for at most {@code budgetNanos}. After a change that is the re-checked edges'
-     * new neighbors (usually none) and the fields - tens of milliseconds - and it puts the exact heuristic back, so
-     * the click does not have to search the floor without it. Returns whether the graph is warm now.
-     */
+    /** For a click on a graph that was warm and has had blocks change since: finish re-warming now, on the workers the last {@link #warm} call was given, for at most {@code budgetNanos} (the re-checked edges' new neighbors and the fields: tens of milliseconds), so the exact heuristic is back. Returns whether the graph is warm now. */
     public boolean finishWarm(EtherSearch.Grid grid, double sx, double sy, double sz, long budgetNanos) {
         return finishWarm(grid, lastGrids, lastGrids == null ? null : lastWorkers, lastGrids == null ? 1 : lastThreads,
                 sx, sy, sz, budgetNanos);
@@ -3142,12 +2981,7 @@ public final class WarpGraph {
         return warmComplete;
     }
 
-    /**
-     * Start the warm-up pass again from wherever the next {@link #warm} call stands, keeping every edge already known
-     * (they are passed over cheaply). For a graph whose finished pass began somewhere that saw nothing of what is
-     * now reachable - a pass from inside a sealed entrance that found no landing at all stays "warm" with no nodes,
-     * and a door opening re-checks only existing nodes' aims. Owning thread.
-     */
+    /** Starts the warm-up pass again from wherever the next {@link #warm} call stands, keeping every edge already known. For a graph whose finished pass began somewhere that saw nothing of what is now reachable (a sealed entrance). Owning thread. */
     public void reseed() {
         warmSeeded = false;
         warmComplete = false;

@@ -19,21 +19,15 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Persisted Item Protection settings - see {@link ItemProtectFeature}'s class doc for what each sub-feature
- * actually blocks. Everything here ships OFF, same as every other new feature in this mod.
+ * Persisted Item Protection settings - see {@link ItemProtectFeature}'s class doc. Everything here ships OFF.
  * <p>
- * Read with {@link ConfigJson}'s per-key readers (2026-09-15 persistence audit): one malformed value only
- * loses that one key instead of resetting every setting in the file. The protected-item list is read element by
- * element too, so a single bad entry in a hand-edited file can't wipe someone's whole protected list.
+ * Read with {@link ConfigJson}'s per-key readers: one malformed value only loses that one key, and the protected-item list
+ * is read element by element.
  * <p>
- * <b>Slot Lock is gone</b> (killer560, 2026-10-08: "Slot lock and protect item are essentially doing the same thing
- * but one is for slots and one is for UUID, so remove the slot lock because protect item does everything you need").
- * A file written before that still carries {@code slotLockEnabled} / {@code lockedSlots}; {@link #load} reads them
- * ONCE, from the old file's own keys (docs/LESSONS.md: a migration decides from the old keys, never from the new
- * fields), and turns them into {@link #pendingSlotMigration} - the slot indices whose items still have to be looked
- * at. {@link ItemProtectFeature} carries each locked slot's item over by its Skyblock UUID the first time the
- * inventory is readable, then clears the list. Lock In Place is switched on with it, so a migrated item keeps the
- * "cannot be moved at all" behavior its slot had.
+ * <b>Slot Lock is gone.</b> A file written before that still carries {@code slotLockEnabled} / {@code lockedSlots};
+ * {@link #load} reads them ONCE from the old file's own keys into {@link #pendingSlotMigration}, and
+ * {@link ItemProtectFeature} carries each locked slot's item over by its Skyblock UUID the first time the inventory is
+ * readable, then clears the list. Lock In Place is switched on with it, so a migrated item stays unmovable.
  */
 public final class ItemProtectConfig {
 
@@ -46,9 +40,8 @@ public final class ItemProtectConfig {
     /** Default star color: gold, the color a "protected" star reads as at a glance. */
     public static final int DEFAULT_STAR_COLOR = 0xFFFFAA00;
 
-    /** Mouse buttons are stored as {@code MOUSE_CODE_BASE - button} (left -100, right -101, middle -102, ...)
-     *  so one int field keeps holding a whole bind - killer560 (2026-09-20): "make all of the keybind things
-     *  compatible with mouse buttons and middle mouse buttons". Same encoding as {@code CommandKeybindsConfig}. */
+    /** Mouse buttons are stored as {@code MOUSE_CODE_BASE - button} (left -100, right -101, middle -102, ...) so one int
+     *  field holds a whole bind. Same encoding as {@code CommandKeybindsConfig}. */
     public static final int MOUSE_CODE_BASE = -100;
     public static final int MAX_MOUSE_BUTTON = 7;
 
@@ -63,8 +56,7 @@ public final class ItemProtectConfig {
     private boolean useItemIdFallback = false;
     /** Color of the small star drawn in the top-right corner of every protected item's slot. */
     private int protectedColor = DEFAULT_STAR_COLOR;
-    /** Show Star (killer560, 2026-11-03: "add an option to not show the star as well"): OFF draws no star on any
-     *  protected item; protection itself is unchanged. ON keeps the old look. */
+    /** Show Star: OFF draws no star on any protected item; protection itself is unchanged. */
     private boolean showStar = true;
     /** What Slot Lock used to do, per item instead of per slot: a protected item cannot be clicked at all - not
      *  picked up, shift-moved, number-key swapped or thrown - in any menu, your own inventory included. */
@@ -176,7 +168,7 @@ public final class ItemProtectConfig {
 
             readIndices(ConfigJson.getArray(obj, "pendingSlotMigration"), cfg.pendingSlotMigration);
 
-            // ---- Slot Lock migration: decided from the OLD file's keys only ----
+            // Slot Lock migration: decided from the OLD file's keys only.
             if (obj.has("slotLockEnabled") || obj.has("lockedSlots")) {
                 migrated = true;
                 boolean wasOn = ConfigJson.getBool(obj, "slotLockEnabled", false);

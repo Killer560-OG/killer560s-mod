@@ -8,12 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** A top-level tab that's really a small folder of other tabs, shown as a stack of collapsible
- *  accordion sections (click a header to expand/collapse it inline) instead of each
- *  sub-tab getting its own top-level sidebar slot. Multiple sections can be open at once - collapsing
- *  one doesn't affect the others. Redesigned (2026-09-07) from the earlier "mini sub-sidebar beside the
- *  content" layout as part of the black+orange GUI overhaul, per killer560's "similar to this one" (a
- *  screenshot of the config, whose categories expand feature-by-feature this same way). */
+/** A top-level tab that is a folder of other tabs, shown as collapsible accordion sections (several can be open at once). */
 public abstract class FolderTab extends BaseTab {
 
     private static final int HEADER_HEIGHT = 20;
@@ -22,17 +17,12 @@ public abstract class FolderTab extends BaseTab {
     private static final int SECTION_GAP = 10;
 
     private List<BaseTab> subTabs;
-    // Empty by default so everything starts collapsed, matching the reference screenshot.
+    // Empty by default so everything starts collapsed.
     private final Set<Integer> expanded = new HashSet<>();
-    /** When true, sub-tab 0 renders inline at the top with no accordion header and cannot be collapsed -
-     *  for a folder whose first section is the thing you always came here for (killer560, 2026-09-16:
-     *  "Remove the mod and hud dropdown, those settings should always be visible at the top"). */
+    /** When true, sub-tab 0 renders inline at the top with no accordion header and cannot be collapsed. */
     private int pinnedCount;
-    // Set by ModScreen right before buildWidgets, since a FolderTab has no other way to see the menu's
-    // own search field text (2026-09-14, killer560's own report: "if i search for simon says it shows
-    // the whole new category, it should hide everything in that category that isnt simon says" - the
-    // OUTER sidebar already narrowed to just this folder via matchesSearch, but the folder's own
-    // accordion list still showed every single sub-tab regardless of the query once you were inside it).
+    // Set by ModScreen right before buildWidgets: a FolderTab cannot otherwise see the menu's search text, so its accordion
+    // would list every sub-tab regardless of the query.
     private String activeSearchQuery = "";
 
     /** Marks sub-tab 0 as always-open and header-less. Call from the subclass constructor. */
@@ -40,9 +30,8 @@ public abstract class FolderTab extends BaseTab {
         this.pinnedCount = Math.max(this.pinnedCount, 1);
     }
 
-    /** Every section renders inline, one after another, with no accordion headers - for a folder short enough that
-     *  a dropdown only costs a click (killer560, 2026-10-04: "don't have a dropdown for the DRP" on Home). Each
-     *  sub-tab is expected to draw its own section heading. Call from the subclass constructor. */
+    /** Every section renders inline with no accordion headers, for a folder short enough that a dropdown only costs a click. Each
+     *  sub-tab draws its own heading. Call from the subclass constructor. */
     protected void pinAllSections() {
         this.pinnedCount = subTabs.size();
     }
@@ -144,8 +133,7 @@ public abstract class FolderTab extends BaseTab {
         return widgets;
     }
 
-    /** A folder is cheat-only only if every sub-tab in it is (none of the current top-level folders are -
-     *  they all mix in legit tabs - but a future all-cheat folder then gets a red sidebar title for free). */
+    /** A folder is cheat-only only if every sub-tab in it is. */
     @Override
     public boolean isCheatOnly() {
         if (subTabs.isEmpty()) {
@@ -159,8 +147,7 @@ public abstract class FolderTab extends BaseTab {
         return true;
     }
 
-    /** Matches if this folder's own name matches, OR any of its sub-tabs' names do - so this folder
-     *  stays visible in the main sidebar as long as something inside it matches the search. */
+    /** Matches if this folder's name or any sub-tab's name does, so the folder stays visible in the sidebar while something inside matches. */
     @Override
     public boolean matchesSearch(String query) {
         if (ownNameMatches(query)) {
@@ -174,24 +161,16 @@ public abstract class FolderTab extends BaseTab {
         return false;
     }
 
-    /** Just this folder's own name, ignoring its sub-tabs - lets a caller tell whether a match came
-     *  from the folder itself or had to come from one of its children. Deliberately calls
-     *  {@link #nameMatches} rather than the full {@link #matchesSearch} - the latter would also scan
-     *  this folder's own widgets (just its accordion headers, i.e. its sub-tabs' names again),
-     *  redundant with the explicit per-child search below. */
+    /** Just this folder's own name, ignoring sub-tabs. Calls {@link #nameMatches} rather than {@link #matchesSearch}, which would also
+     *  scan the accordion headers (the sub-tabs' names again). */
     public boolean ownNameMatches(String query) {
         return !query.isBlank() && nameMatches(query);
     }
 
-    /** @return whichever currently-EXPANDED sub-tab is actively listening for a keybind capture, or
-     *  null if none are. Real bug found and fixed (2026-09-07): {@code ModScreen#keyPressed} used to
-     *  only check the top-level selected tab for {@link KeyCaptureTab} - harmless while every
-     *  {@code KeyCaptureTab} (just {@code ExperimentsTab} at the time) was itself top-level, but broke
-     *  silently the moment Experiments moved inside a new {@code HelpersTab} folder during the
-     *  category reshuffle, since a folder itself was never a {@code KeyCaptureTab}. */
+    /** @return the currently expanded sub-tab listening for a keybind capture, or null. A folder is never a {@link KeyCaptureTab}
+     *  itself, so {@code ModScreen#keyPressed} needs this. */
     public KeyCaptureTab findListeningKeyCaptureTab() {
-        // Pinned sections are always open but never in `expanded`, so they were never asked - which left Home's
-        // "Edit HUD Keybind" button (in the pinned Mod & HUD section) stuck on "Press any key..." (2026-10-04).
+        // Pinned sections are always open but never in `expanded`, so they must be asked too (Home's "Edit HUD Keybind" button lives in one).
         for (int index = 0; index < Math.min(pinnedCount, subTabs.size()); index++) {
             if (subTabs.get(index) instanceof KeyCaptureTab captureTab && captureTab.isListeningForKey()) {
                 return captureTab;

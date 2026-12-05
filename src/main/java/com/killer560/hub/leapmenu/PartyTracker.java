@@ -40,8 +40,7 @@ public final class PartyTracker {
     private static final Logger LOGGER = ModLog.get("killer560smod-leapmenu");
 
     private static final String NAME = "(?:\\[[^]]+] )?([A-Za-z0-9_]{1,16})";
-    /** Hoisted (2026-09-20, FPS pass): this was compiled fresh for every comma-separated member of
-     *  every "You'll be partying with" line. */
+    /** Hoisted: compiled once, not per comma-separated member of every "You'll be partying with" line. */
     private static final Pattern NAME_ONLY = Pattern.compile("^" + NAME + "$");
     private static final Pattern TAB_REGEX = Pattern.compile("^\\[\\d+] (?:\\[[^]]+] )*([A-Za-z0-9_]{1,16}) .*\\((\\w+)(?: (\\w+))?\\)$");
     /** Trailing IGN of a leap-menu head name - the same pattern the custom leap menu reads its heads with. */
@@ -58,21 +57,21 @@ public final class PartyTracker {
     private static final Pattern KICKED_OFFLINE = Pattern.compile("^Kicked " + NAME + " because they were offline\\.$");
     // Other implementations PartyUtils transferLeave: the old leader left (no separate "has left the party." line).
     private static final Pattern TRANSFER_LEAVE = Pattern.compile("^The party was transferred to " + NAME + " because " + NAME + " left$");
-    // Names anchored like everywhere else: ".+ has disbanded the party!" let ANY player wipe the member list by
-    // typing that line in any chat (found by the testkit logic suite, 2026-10-04).
+    // Names anchored like everywhere else: an unanchored ".+ has disbanded the party!" let ANY player wipe the member list
+    // by typing it in chat.
     private static final String ANY_NAME = "(?:\\[[^]]+] )?[A-Za-z0-9_]{1,16}";
     private static final Pattern CLEARED = Pattern.compile("^(?:You left the party\\.|You are not currently in a party\\.|You have been kicked from the party by " + ANY_NAME + "|"
             + ANY_NAME + " has disbanded the party!|The party was disbanded because .+|You are not in a party.*|You must be in a party to join the party channel!)$");
-    // Hypixel's own lines naming YOUR class (leaporder-1102, all seen in his logs): the class menu, the dungeon's
-    // pre-start broadcast (checked against your own name), a Party Finder group, and the run's first line when your class
-    // is unique. Anchored on the whole line with a bare name group, so no player's chat can forge one.
+    // Hypixel's own lines naming YOUR class: the class menu, the dungeon's pre-start broadcast (checked against your own
+    // name), a Party Finder group, and the run's first line when your class is unique. Anchored on the whole line with a
+    // bare name group, so no player's chat can forge one.
     private static final String CLASS_WORD = "(Mage|Tank|Healer|Archer|Berserk|Berserker)";
     private static final Pattern YOU_SELECTED = Pattern.compile("^You have selected the " + CLASS_WORD + " Dungeon Class!$");
     private static final Pattern NAME_SELECTED = Pattern.compile("^([A-Za-z0-9_]{1,16}) selected the " + CLASS_WORD + " Class!$");
     private static final Pattern PF_SET_CLASS = Pattern.compile("^Party Finder > ([A-Za-z0-9_]{1,16}) set their class to " + CLASS_WORD + " Level \\d{1,3}!$");
     private static final Pattern STATS_DOUBLED = Pattern.compile("^Your " + CLASS_WORD + " stats are doubled because you are the only player using this class!$");
 
-    // Leader and membership lines every party feature used to parse for itself (partystate-1118): one copy here.
+    // Leader and membership lines every party feature used to parse for itself: one copy here.
     private static final Pattern INVITE = Pattern.compile("^" + NAME + " invited " + NAME + " to the party! They have \\d+ seconds to accept\\.$");
     private static final Pattern PROMOTED = Pattern.compile("^" + NAME + " has promoted " + NAME + " to Party Leader$");
     private static final Pattern TRANSFER_BY = Pattern.compile("^The party was transferred to " + NAME + " by " + NAME + "$");
@@ -93,7 +92,7 @@ public final class PartyTracker {
     /** Lowercase names the dungeon tab list currently shows as "(DEAD)". */
     private static final Set<String> DEAD = new HashSet<>();
     /** Lowercase names that left or were kicked: Hypixel's dungeon tab keeps them until the run ends, so the tab read
-     *  must not put them back (partyleft-1110). Cleared on a rejoin, a new party and the end of the dungeon. */
+     *  must not put them back. Cleared on a rejoin, a new party and the end of the dungeon. */
     private static final Set<String> LEFT_NAMES = new HashSet<>();
     private static boolean wasInDungeon = false;
     private static boolean readingList = false;
@@ -103,7 +102,7 @@ public final class PartyTracker {
      *  disband and a new connection says no), and who leads it (null = unknown). */
     private static boolean inParty = false;
     private static String leader = null;
-    /** When a chat line last changed the party, and the tab widget reading waiting to be seen twice (partystate-1118). */
+    /** When a chat line last changed the party, and the tab widget reading waiting to be seen twice. */
     private static long chatChangeMs = 0L;
     private static String lastWidget = null;
     /** The connection the party was learned on (weak: a closed one is not kept alive). Render thread only. */
@@ -114,14 +113,9 @@ public final class PartyTracker {
 
     public static void register() {
         ChatObserver.subscribe(PartyTracker::onChat);
-        // A new connection starts with nobody known. Hypixel's leave, kick and disband lines cannot reach a player who
-        // is offline, so names kept from before a rejoin were never taken out, and a solo player's Custom Party Finder
-        // listing went up as 5/5 and came straight down as "your party is full" (killer560, 2026-10-22; testkit
-        // 1022-hx-pf-solo-queue). JOIN runs on the render thread (handleLogin), before any chat of the new connection.
-        // Only a NEW connection: Hypixel fires JOIN again on every server switch (party warp, island, hub) over the same
-        // Connection, and the party lives on through it. Clearing there split a party's relay room: the warped member
-        // forgot the leader while the leader kept the member, so Song Tag and Mod Chat went to two different rooms
-        // (spotshare-1105, his log 2026-11-05 23:06-23:08 with autowd; testkit 1105-hx-songtag-party-warp).
+        // A new connection starts with nobody known (leave, kick and disband lines never reach an offline player). Only
+        // a NEW connection: Hypixel fires JOIN again on every server switch over the same Connection, and the party lives
+        // on through it.
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             if (lastConnection.get() != handler.getConnection()) {
                 lastConnection = new java.lang.ref.WeakReference<>(handler.getConnection());
@@ -189,7 +183,7 @@ public final class PartyTracker {
             }
         }
         // Every pattern below needs "party"/"Party" in the line, except KICKED_OFFLINE's "Kicked ...": a cheap test
-        // before eleven Matchers (fps-idle-1015; LIST_HEADER / LIST_LINE above start with "Party " too).
+        // before eleven Matchers.
         if (!plain.contains("arty") && !plain.startsWith("Kicked ")) {
             return;
         }
@@ -321,8 +315,8 @@ public final class PartyTracker {
         // that order and InteractiveMapFeature.players pairs them up by position (getListedOnlinePlayers is a hash set).
         for (PlayerInfo info : com.killer560.hub.util.TabOrder.listed(client)) {
             String plain = com.killer560.hub.util.TabText.plain(info);
-            // TAB_REGEX needs "[" first and ")" last once trimmed; most of the ~80 lines are neither, and skipping
-            // them spares a trim and a Matcher each (95-perf, 2026-10-15).
+            // TAB_REGEX needs "[" first and ")" last once trimmed; most of the ~80 lines are neither, so skipping them
+            // spares a trim and a Matcher each.
             if (plain == null || !com.killer560.hub.util.TabText.bracketedLine(plain)) {
                 continue;
             }
@@ -435,7 +429,7 @@ public final class PartyTracker {
     }
 
     /** You left, were kicked, or the party ended (not a reconnect, which only forgets): the class you picked for yourself
-     *  and the Leap Order layout reset, and only now (leaporder-class-1118, killer560 11-18). */
+     *  and the Leap Order layout reset, and only now. */
     private static void leftParty() {
         boolean was = inParty;
         clearAll();
@@ -485,10 +479,8 @@ public final class PartyTracker {
      *  come in is Hypixel's own leap menu order (container slot order), which the Leap Order editor lays its spots
      *  out in. Remembered (and persisted) so the editor's spots start where the real menu puts them. */
     public static void noteTeammates(List<String> namesInSlotOrder) {
-        // Normalized here, not at the call sites: the custom leap menu already hands over bare IGNs but the fast-leap
-        // path hands over raw head names ("[MVP+] Name"). Un-normalized those would enter MEMBERS as a second,
-        // never-matching "teammate", would match nobody in #teammatesInLeapOrder, and - when both paths poll the same
-        // open menu - would make the two disagree about the stored order and save the config on every tick.
+        // Normalized here, not at the call sites: the fast-leap path hands over raw head names ("[MVP+] Name"), which would
+        // enter MEMBERS as a second, never-matching teammate and make the two paths disagree about the stored order.
         List<String> names = namesInSlotOrder.stream().map(PartyTracker::leapIgn).filter(n -> !n.isEmpty()).toList();
         if (names.isEmpty()) {
             return;
@@ -541,10 +533,8 @@ public final class PartyTracker {
         return name != null && DEAD.contains(name.toLowerCase(Locale.US));
     }
 
-    /** A teammate's class: the mod-wide manual override for that IGN when one is set ({@link ClassOverrides} -
-     *  killer560: "five mages but one mage is doing berserk's term"), else what the dungeon tab list / Party Finder
-     *  showed. The leap menus, Live Map, Run Stats, Teammates, Ability Cooldown, Run Summary, Core Entry Times and
-     *  {@code P5State.selfClass()} all read through here, so one override fixes all of them at once. */
+    /** A teammate's class: the mod-wide manual override for that IGN when set ({@link ClassOverrides}), else what the
+     *  dungeon tab list / Party Finder showed. Every class reader goes through here, so one override fixes all of them. */
     public static DungeonClass classOf(String name) {
         if (name == null) return null;
         DungeonClass tab = CLASSES.get(name.toLowerCase(Locale.US));
@@ -558,8 +548,8 @@ public final class PartyTracker {
         return name == null ? null : CLASSES.get(name.toLowerCase(Locale.US));
     }
 
-    /** Your own class: what the tab list / Hypixel showed for you (a class swap switches everything at once; a Leap Order
-     *  pick on your own name no longer overrides it, 11-19: "everything should have swapped"), else your own pick, else null. */
+    /** Your own class: what the tab list / Hypixel showed for you (a Leap Order pick on your own name no longer
+     *  overrides it), else your own pick, else null. */
     public static DungeonClass selfClass() {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) {

@@ -24,18 +24,17 @@ public enum ProfitTracker {
     CROESUS("Dungeon Profit", "Croesus dungeon chests", List.of("croesus", "dungeon"),
             parent -> new CroesusTrackerScreen(parent, CroesusTrackerScreen.View.OVERVIEW),
             ProfitTracker::croesusSummary),
-    /** Coins per hour per floor from the run history and the Croesus claims (idea bestfloor-1124). */
+    /** Coins per hour per floor from the run history and the Croesus claims. */
     FLOORS("Best Floor To Farm", "Coins per hour for each floor", List.of("floors", "bestfloor"),
             BestFloorProfitScreen::new, ProfitTracker::floorsSummary),
     EXPERIMENTS("Experimentation Table", "Superpairs, Chronomatron, Ultrasequencer", List.of("etable", "experiments"),
             ExperimentsProfitScreen::new, ProfitTracker::experimentsSummary),
-    /** How Lucky Are You (doc-rng-1101): drops against the odds; also {@code /luck}. */
+    /** How Lucky Are You: drops against the odds; also {@code /luck}. */
     LUCK("How Lucky Are You", "Drops against the odds: chests, slayers, dyes", List.of("luck", "rng"),
             com.killer560.hub.luck.LuckScreen::new, ProfitTracker::luckSummary),
     /**
-     * Cheat build only (killer560, 2026-10-16: "only have it show on cheat version"). Every string and the screen and log
-     * references sit behind {@code CHEAT_FEATURES_ENABLED ? ... : ...}, which javac folds, so a legit jar's copy of this
-     * constant has an empty name, no words, and no reference to the Bazaar Flipper at all; {@link #available()} skips it.
+     * Cheat build only. Every string and reference sits behind {@code CHEAT_FEATURES_ENABLED ? ... : ...}, which javac
+     * folds, so a legit jar's copy has an empty name, no words and no Bazaar Flipper reference; {@link #available()} skips it.
      */
     BAZAAR_FLIP(com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED ? "Bazaar Flipper" : "",
             com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED ? "Bazaar instant buys sold to the NPC" : "",
@@ -43,7 +42,7 @@ public enum ProfitTracker {
             com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED ? BazaarFlipProfitScreen::new : parent -> parent,
             com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED ? ProfitTracker::bazaarFlipSummary
                     : () -> new Summary("", ProfitPanels.DIM)),
-    // The Mining category's Profit Per Hour tracker and Nucleus Run Profit (from staging-mining-3, 2026-11-04).
+        // The Mining category's Profit Per Hour tracker and Nucleus Run Profit.
     MINING("Mining Profit", "Items gained per hour", List.of("mining"),
             com.killer560.hub.gui.profit.MiningProfitScreen::new, ProfitTracker::miningSummary),
     NUCLEUS("Nucleus Runs", "Crystal Nucleus run loot", List.of("nucleus"),

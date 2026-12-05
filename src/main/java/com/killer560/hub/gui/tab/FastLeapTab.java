@@ -12,21 +12,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Fast/Auto Leap - the reference AutoLeap port, split out of the Leap Menu tab into a tab of its own
- * (2026-09-15, killer560: "For fast leap put that in its own complete section outside of the leap menu.
- * Title it fast/auto leap. Then reformat it to look better."). The Leap Menu tab keeps the legit stuff:
- * Custom Leap Menu, Leap Order and Leap Message. The i4 leap stays in the Sharp Shooter (i4) tab, where it
- * sits next to the rest of the i4 device settings it depends on.
- * <p>
- * Three pages since 2026-11-02 (killer560: "have two buttons. one for universal and one to set class ... right now
- * everything feels very hard to read"): the front page (switch, Targets, the two page buttons, Target Mode, Click
- * Behavior, every leap's Off/Fast/Auto row) and the Universal Targets and Set Class Targets pages, each opened by its
- * button and left with "&lt; Back". {@link FastLeapSection} builds them and holds which one shows; every page starts with
- * the Fast Leap switch, so the card's switch ({@link BaseTab#masterToggle}'s default, the first control) is right on all
- * three. Search scans all three pages with their hidden rows laid open, and {@link #revealSetting} opens the page a hit
- * is on.
- * <p>
- * Cheat-only, so the tab title is red; its section headers take the theme's accent ({@link SectionHeaders}).
+ * Fast/Auto Leap, three pages: the front page (switch, Targets, the two page buttons, Target Mode, Click Behavior, every leap's
+ * Off/Fast/Auto row) and the Universal Targets and Set Class Targets pages, left with "&lt; Back". {@link FastLeapSection} builds
+ * them and holds which one shows; every page starts with the Fast Leap switch (the card's switch). Cheat-only, so the tab title
+ * is red; its section headers take the theme's accent ({@link SectionHeaders}).
  */
 public class FastLeapTab extends BaseTab {
 

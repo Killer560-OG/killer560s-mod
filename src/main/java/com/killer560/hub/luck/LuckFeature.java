@@ -14,12 +14,9 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * How Lucky Are You / Full RNG Tracker (killer560, to-do Doc 2026-11-01, pre-2.0): every drop he gets against the drops
- * the odds say he should have got. {@link LuckDetector} finds attempts and drops, {@link LuckStore} keeps them in the
- * shared store, {@link LuckScreen} shows them, {@link LuckShare} trades summaries with other mod users who opted in.
- *
- * <p>Commands: {@code /luck} opens the screen (also {@code /profit luck}); {@code /luck calc <attempts> <magicFind>
- * <drop>} prints the expected drops and the chance of at least one, for every table entry with that name.
+ * How Lucky Are You / Full RNG Tracker: every drop he gets against the drops the odds say he should have got.
+ * {@link LuckDetector} finds attempts and drops, {@link LuckStore} keeps them, {@link LuckScreen} shows them, {@link LuckShare} trades summaries.
+ * Commands: {@code /luck} (also {@code /profit luck}) and {@code /luck calc <attempts> <magicFind> <drop>}.
  */
 public final class LuckFeature {
 

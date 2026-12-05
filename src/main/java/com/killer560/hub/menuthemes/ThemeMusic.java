@@ -22,17 +22,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Theme Music (killer560, 2026-10-21: "Can you add an option for menu themes to have their own background music as well
- * for all themes"). While the main menu is open, the main menu's theme ({@link MainMenuLook#current()}, so Match, Separate
- * and Custom styles all hear the theme they show) plays its track on a loop; leaving the main menu for a world or a server
- * stops it at once. The menus opened from the title screen (Options, Singleplayer, Multiplayer, this mod's menu) keep it
- * going, so stepping into Options does not restart the song; a connecting or loading screen ends it.
- * <p>While a theme track plays, vanilla's own menu music is held off ({@code MusicManagerThemeMixin}); with Theme Music
- * off, or the theme's track set to Off, the game's music plays exactly as before. Default ON (killer560, 2026-10-22: on by default, each theme
- * its own track); a config that saved OFF keeps OFF.
- * <p>Bundled tracks: one original loop per preset theme, made for this mod by its owner (see
- * {@code theme-assets/readme-music.txt}; release assets since themedl-1104, downloaded by {@link ThemeAssets}). Custom has no track of its own; it can pick any of them.
- * <p>Ticked at END_CLIENT_TICK; nothing here waits: a change of theme or track is heard on the next tick.
+ * Theme Music: while the main menu is open, its theme ({@link MainMenuLook#current()}) plays its track on a loop; leaving
+ * for a world or server stops it, and menus opened from the title screen keep it going. Vanilla's menu music is held off
+ * meanwhile ({@code MusicManagerThemeMixin}). Default ON; a config that saved OFF keeps OFF. Tracks are one loop per
+ * preset theme downloaded by {@link ThemeAssets}; Custom can pick any. Ticked at END_CLIENT_TICK.
  */
 public final class ThemeMusic {
 
@@ -40,8 +33,7 @@ public final class ThemeMusic {
 
     public static final String BUNDLED_PREFIX = "bundled:";
 
-    /** A theme's own loop: its id, label and the stream id it plays under. Not in the jar since themedl-1104: it is a
-     *  {@link ThemeAssets} download ({@link #asset}), streamed from the cached file like an imported track. */
+    /** A theme's own loop: id, label and stream id. A {@link ThemeAssets} download ({@link #asset}), streamed from the cached file like an imported track. */
     public record Bundled(String id, String label, Identifier event) {
         /** Its release asset name, {@code theme_amber.ogg}. */
         public String asset() { return "theme_" + id + ".ogg"; }
@@ -304,7 +296,7 @@ public final class ThemeMusic {
     public static boolean playing() { return current != null || preview != null; }
 
 
-    /** The preview playing now (Menu Theme's Play Preview, killer560 2026-10-22), or null. */
+    /** The preview playing now (Menu Theme's Play Preview), or null. */
     private static ThemeMusicInstance preview;
     private static String previewKey;
     /** Run on the render thread when a preview ends by itself, so the button's label follows. */
@@ -312,9 +304,8 @@ public final class ThemeMusic {
     private static volatile int previewStarts;
     private static volatile String lastPreviewResult = "";
 
-    /** Play Preview's press: starts {@code theme}'s chosen track once, at Music Volume, through the same sound path as
-     *  the menu music; a press while one plays stops it. Nothing waits: the sound starts in this call. Returns whether a
-     *  preview is playing afterward (false too when the theme's choice is Off or its file is gone). */
+    /** Play Preview's press: starts {@code theme}'s chosen track once at Music Volume; a press while one plays stops it.
+     *  Returns whether a preview plays afterward. */
     public static boolean togglePreview(MenuTheme theme) {
         Minecraft mc = Minecraft.getInstance();
         if (preview != null) {

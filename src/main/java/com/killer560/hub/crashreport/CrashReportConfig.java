@@ -15,9 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Auto Crash Reports' settings (killer560, 2026-11-04): the switch (OFF by default, only the player turns it on: a profile
- * never changes it, ProfileManager's import-locked fields), whether his name and UUID may go on a report, when he turned it
- * on (a crash from before that is never sent), and the hashed keys of the crashes already sent and when.
+ * Auto Crash Reports' settings: the switch (OFF by default; a profile never changes it), whether his name and UUID may
+ * go on a report, when he turned it on (an earlier crash is never sent), and the hashed keys of crashes already sent.
  */
 public final class CrashReportConfig {
 
@@ -28,7 +27,6 @@ public final class CrashReportConfig {
     private static CrashReportConfig instance;
 
     private boolean enabled;
-    /** ON by default (killer560, 2026-11-05: "Have share name on by default"); the switch itself stays OFF. */
     private boolean shareName = true;
     /** Name the linked Discord too (Discord Link); only with shareName, and the relay adds it only when linked. */
     private boolean shareDiscord = true;

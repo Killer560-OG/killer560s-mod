@@ -18,28 +18,11 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Scrolling lists (26.1.2 AbstractSelectionList - base of ObjectSelectionList / ContainerObjectSelectionList,
- * so the server list, world list, options/keybind/language/pack lists and ModMenu's ModListWidget +
- * DescriptionListWidget). extractWidgetRenderState calls, in order: extractListBackground -> scissor ->
- * extractListItems (-> extractItem -> extractSelection for the selected row, then Entry.extractContent) ->
- * extractListSeparators (themed in MenuTextureMixin) -> extractScrollbar (MenuScrollbarMixin).
- * <p>
- * AbstractSelectionList.Entry is a protected nested class, so no handler here names it (javac would refuse
- * and @Inject handler descriptors must match exactly): entries are handled as {@link LayoutElement}s /
- * Objects via public API.
- * <ul>
- * <li>{@code extractListBackground(G)}: menu_list_background / inworld_menu_list_background blit -> a
- * translucent warm-dark panel. Subclasses overriding it with an empty body (StatsScreen lists,
- * SocialInteractionsPlayerList) never reach this.</li>
- * <li>{@code extractListItems(G, int, int, float)} HEAD (no cancel): remembers the mouse position for the
- * selection colors and draws a faint hover wash under a hovered, non-selected row of a list whose entries
- * can be selected (skipping the server list's LAN "Scanning" header and the world list's loading /
- * no-worlds rows). Inside the list scissor, before any entry content.</li>
- * <li>{@code extractSelection(G, E, int)}: vanilla does fill(entry rect, colourArg) then fill(rect inset 1,
- * 0xFF000000). The two color args are swapped (ordinal 0 -> orange / light-orange border, ordinal 1 ->
- * opaque warm-dark fill), giving a 1px orange outline without re-implementing the geometry.</li>
- * </ul>
- * ModMenu's ModListWidget draws its selection through its own drawSelectionHighlight (MenuModMenuListMixin).
+ * Scrolling lists (AbstractSelectionList: server/world/options/pack lists, ModMenu's list widgets). Entry is protected,
+ * so entries are handled as {@link LayoutElement}s / Objects via public API. {@code extractListBackground} becomes a
+ * translucent warm-dark panel; {@code extractListItems} HEAD remembers the mouse and draws a hover wash under a hovered,
+ * non-selected row; {@code extractSelection} gets its two color args swapped (orange border, warm-dark fill) for a 1px
+ * outline. ModMenu's list is in MenuModMenuListMixin.
  */
 @Mixin(AbstractSelectionList.class)
 public abstract class MenuListMixin {

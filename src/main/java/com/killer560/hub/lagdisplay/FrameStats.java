@@ -23,30 +23,19 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Individual frame times and stutter attribution for the Performance HUD (stutter-1026).
+ * Individual frame times and stutter attribution for the Performance HUD. {@code Minecraft.getFps()} counts frames in
+ * the last second, so one long hitch barely moves it; this times every frame on the render thread.
  *
- * <p>killer560: "I feel like I keep having large frame stutters but the fps thing isn't picking it up." The FPS line is
- * {@code Minecraft.getFps()}, a count of frames in the last second, so one 300 ms hitch moves it by a frame or two. This
- * class times every frame on the render thread instead.
+ * <p>A frame is one {@code Minecraft.runTick} (HEAD to next HEAD, {@code FrameStatsMinecraftMixin}). The mixins time the
+ * phases inside it (client ticks, queued tasks, world and GUI extract/render, the FPS limiter's sleep, chunk work on the
+ * render thread); GC pauses come from the GarbageCollectorMXBeans; the mod's own callbacks from {@link ModCallbackTimes}.
  *
- * <p><b>A frame</b> is one {@code Minecraft.runTick}: from its HEAD to the next one's ({@code FrameStatsMinecraftMixin}).
- * Inside it the mixins time the phases that can hold a hitch: the client ticks run in that frame ({@code Minecraft.tick},
- * with how many), queued packets and tasks, the world and the GUI/HUD, each in both halves of 26.x's frame (extract:
- * {@code LevelRenderer.extractLevel} / 26.2 {@code LevelExtractor.extract} and {@code extractGui} / 26.2
- * {@code Gui.extractRenderState}; render: {@code GameRenderer.renderLevel} and {@code GuiRenderer.render}), the FPS
- * limiter's sleep ({@code FramerateLimiter.limitDisplayFPS}), and chunk work done on the render thread (section scheduling,
- * synchronous section rebuilds, terrain buffer uploads). GC pauses come from the GarbageCollectorMXBeans' counters, read
- * once a frame. The mod's own tick handlers and HUD elements are timed per callback by {@link ModCallbackTimes}.
+ * <p>Frame time is the frame length minus the limiter's sleep (a deliberate cap is not lag). A frame of at least the
+ * Stutter Threshold is a stutter: one INFO line to the log and {@code killer560smod-lagdisplay-stutters.log} (rolled at
+ * 1 MB). 1% Low uses the raw frame lengths: 1000 / the 99th-percentile frame time over five seconds.
  *
- * <p><b>Frame time</b> for the Frame line and the stutter test is the frame's length minus the FPS limiter's sleep: the
- * limiter waiting on purpose (a frame cap, the unfocused-window cap) is not lag. A frame of at least the Stutter Threshold
- * is a stutter: one INFO line goes to the log and to {@code killer560smod-lagdisplay-stutters.log} (rolled at 1 MB, kept
- * out of profiles as a log). 1% Low is from the raw frame lengths (what
- * the screen showed): 1000 / the 99th-percentile frame time over the last five seconds.
- *
- * <p>Off (the Performance HUD off, or Frame, 1% Low and Log Stutters all off) every hook is one static boolean read.
- * On, about two dozen {@code System.nanoTime()} calls and three GC counter reads a frame, no allocation except on a
- * stutter frame (testkit 95-perf-stutter). Render thread only.
+ * <p>Off, every hook is one static boolean read. On: about two dozen nanoTime calls and three GC reads a frame, no
+ * allocation except on a stutter frame. Render thread only.
  */
 public final class FrameStats {
 
@@ -89,7 +78,6 @@ public final class FrameStats {
     private static final long[] GC_COUNT = new long[GC.length];
     private static final long[] GC_TIME = new long[GC.length];
 
-    // ---- rolling frame window (render thread) -----------------------------------------------------------------------
     private static final int RING = 8192;
     private static final long[] RING_END = new long[RING];
     private static final int[] RING_RAW_US = new int[RING];
@@ -135,7 +123,6 @@ public final class FrameStats {
     private FrameStats() {
     }
 
-    // ---- hooks (render thread) --------------------------------------------------------------------------------------
 
     /** HEAD of {@code Minecraft.runTick}: closes the previous frame and opens this one. */
     public static void frameStart() {
@@ -210,7 +197,6 @@ public final class FrameStats {
             GC_COUNT[i] = c;
             GC_TIME[i] = t;
         }
-        // ring
         int idx = ringHead;
         RING_END[idx] = now;
         RING_RAW_US[idx] = (int) Math.min(Integer.MAX_VALUE, raw / 1000L);
@@ -295,9 +281,8 @@ public final class FrameStats {
         long sinceNs = lastStutterNs == 0L ? -1L : now - lastStutterNs;
         lastStutterNs = now;
         stutterTotal++;
-        // The game's own phases (what the render thread spent inside the game's code) against the rest of the frame:
-        // wall time outside every phase, where the thread was not running the game's work at all (the OS did not run it,
-        // or a driver, or another program held the PC). The swap is its own share: a GPU/driver wait, vsync included.
+        // Game phases vs the rest of the frame: wall time outside every phase means the OS, a driver or another program
+        // held the PC. The swap (GPU/driver wait, vsync) is its own share.
         long game = NS[TICK] + NS[TASKS] + NS[EXTRACT] + NS[RENDER];
         long outside = Math.max(0L, raw - game - NS[LIMITER] - NS[SWAP]);
         long world = NS[EXTRACT_LEVEL] + NS[RENDER_LEVEL];
@@ -391,10 +376,8 @@ public final class FrameStats {
     }
 
     /**
-     * The plain-words reason (killer560, 2026-10-26: "I think the fps freeze thing is my PC, not the game"). Outside time
-     * is a hitch of the PC when the render thread barely ran (its CPU time is far under the wall time) or a background
-     * thread that does nothing but sleep 10 ms at a time stalled too; GC pauses stop every Java thread, so a stall that
-     * GC explains is Java's, not the PC's.
+     * The plain-words reason: outside time is the PC's when the render thread barely ran or a sleeping background thread
+     * stalled too; a stall GC explains is Java's.
      */
     static String verdict(long work, long game, long outside, long swap, long gcNs, long cpu, long stall) {
         if (gcNs >= work / 2) {

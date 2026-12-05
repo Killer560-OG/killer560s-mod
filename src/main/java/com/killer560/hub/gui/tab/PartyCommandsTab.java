@@ -12,15 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Party Commands - exactly three sections since 2026-10-08 (killer560: "The only 3 sets should be the general toggle,
- * which chats can use (kc gc pc ac etc) then the commands you want able to be used"):
- * <ol>
- * <li>the master toggle (replies go out at once, 2026-11-12: no reply delay setting);</li>
- * <li><b>Chats</b> - one toggle per {@link Channel} that may trigger a command;</li>
- * <li><b>Commands</b> - every command in one list, one toggle each (party management and the old informational
- *     replies together; the destructive switch, Confirm Invites and the joke command are gone).</li>
- * </ol>
- * Everything lives in {@link PartyCommandsConfig}; see its class doc for how older settings were carried over.
+ * Party Commands, three sections: the master toggle (replies go out at once), Chats (one toggle per {@link Channel} that may trigger
+ * a command) and Commands (one toggle each). Everything lives in {@link PartyCommandsConfig}, whose class doc says how older
+ * settings were carried over.
  */
 public class PartyCommandsTab extends BaseTab {
 
@@ -38,7 +32,7 @@ public class PartyCommandsTab extends BaseTab {
         int colAX = contentX;
         int colBX = contentX + colW + gap;
 
-        // ------------------------------------------------------------ 1. the general toggle
+        // 1. the general toggle
         if (masterClosed(widgets, "Party Commands", cfg::isEnabledRaw, cfg::setEnabled, cfg::save, requestRebuild,
                 contentX, y, contentWidth)) {
             return widgets;
@@ -46,7 +40,7 @@ public class PartyCommandsTab extends BaseTab {
         y += 26;
 
 
-        // ------------------------------------------------------------ 2. which chats can use them
+        // 2. which chats can use them
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Chats", false));
         y += 16;
         boolean left = true;
@@ -64,7 +58,7 @@ public class PartyCommandsTab extends BaseTab {
         }
         y = left ? y + 6 : y + 28;
 
-        // ------------------------------------------------------------ 3. the commands
+        // 3. the commands
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Commands", false));
         y += 16;
         left = true;

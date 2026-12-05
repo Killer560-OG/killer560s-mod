@@ -15,15 +15,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Inventory Walk's Look Key (killer560, 2026-11-05; reworked 2026-11-09: "looking in my inventory is kinda laggy and the
- * sense feels off"). In a menu the cursor is NORMAL, so its motion carried the OS pointer acceleration, was not raw and
- * stopped at the screen edge. While the key is held the mouse is grabbed the way the game grabs it (SDL relative mode on
- * 26.3, GLFW_CURSOR_DISABLED with raw motion when the option is on on 26.2, through {@code McWindow.reapplyMouseGrab}), and
- * vanilla's own {@code mouseGrabbed} flag is set so {@code onMove} accumulates exactly as in play; once a frame
- * {@code turnPlayer} turns the player (sensitivity, invert, smoothing, every turn mixin), and the screen sees no motion, no
- * click and no scroll. Let go, screen closed or window unfocused: the cursor is put back where the menu last had it.
- * {@code MouseHandler.grabMouse} is never called (it closes the screen); the real one, if the game asks while looking,
- * finds the flag cleared first.
+ * Inventory Walk's Look Key. A menu's cursor is NORMAL (OS acceleration, stops at the screen edge), so while the key is
+ * held the mouse is grabbed the way the game grabs it ({@code McWindow.reapplyMouseGrab}) and vanilla's {@code mouseGrabbed}
+ * flag is set so {@code onMove} accumulates as in play; once a frame {@code turnPlayer} turns the player, and the screen
+ * sees no motion, click or scroll. On release, close or focus loss the cursor goes back where the menu last had it.
+ * {@code MouseHandler.grabMouse} is never called (it closes the screen); if the game grabs while looking it finds the flag
+ * cleared first.
  */
 @Mixin(MouseHandler.class)
 public abstract class InventoryWalkLookMixin {
@@ -98,10 +95,9 @@ public abstract class InventoryWalkLookMixin {
     }
 
     /**
-     * The screen's pointer while looking: the menu's last spot (invlook-1110, killer560: "the mouse keeps moving around like
-     * i am not looking"). {@code onMove} writes the moving absolute position into xpos/ypos even while grabbed (SDL relative
-     * mode on 26.3, a disabled GLFW cursor on 26.2), and the screen's hover, slot highlight and tooltip read it through these.
-     * xpos itself must keep moving: 26.2 takes its deltas from it.
+     * The screen's pointer while looking: the menu's last spot. {@code onMove} writes the moving absolute position into
+     * xpos/ypos even while grabbed, and the screen's hover and tooltip read it through these; xpos itself must keep
+     * moving because 26.2 takes its deltas from it.
      */
     @Inject(method = "getScaledXPos(Lcom/mojang/blaze3d/platform/Window;)D", at = @At("HEAD"), cancellable = true)
     private void killer560smod$frozenX(CallbackInfoReturnable<Double> cir) {

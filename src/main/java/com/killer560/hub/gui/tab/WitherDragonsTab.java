@@ -12,17 +12,16 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** M7 Phase 5 settings - Wither Dragons and King Relics (see
- *  {@link com.killer560.hub.witherdragons.WitherDragonsFeature} / {@code KingRelicsFeature} for the reference /
- *  the reference sources every timing, coordinate and priority rule is ported from). Both masters ship OFF; every
- *  change saves immediately. Info/render only, except the cheat build's Auto Debuff, the red last section. */
+/** M7 Phase 5 settings: Wither Dragons and King Relics (see {@link com.killer560.hub.witherdragons.WitherDragonsFeature} /
+ *  {@code KingRelicsFeature}). Both masters ship OFF; every change saves immediately. Info/render only, except the
+ *  cheat build's Auto Debuff, the red last section. */
 public class WitherDragonsTab extends BaseTab {
 
     public WitherDragonsTab() {
         super("Wither Dragons");
     }
 
-    /** The card is ON while any of its features is, OFF only when all are (killer560, 2026-10-14): Wither Dragons and King Relics are separate features. */
+    /** The card is ON while any of its features is, OFF only when all are: Wither Dragons and King Relics are separate features. */
     @Override
     public List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
         return switchRows(built, "Wither Dragons", "King Relics");
@@ -138,17 +137,14 @@ public class WitherDragonsTab extends BaseTab {
         y[0] = hudTextRows(w, "king_relic_timer", "King Relic Timer ", true, contentX, contentWidth);
 
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && (cfg.isEnabled() || isSearchScan())) {
-            // Auto Debuff lives here rather than in its own tab because everything it needs - the split, the
-            // spawn timers, the priority dragon - is this feature's data. Cheat build only, so it is the LAST section,
-            // under a red header (killer560, 2026-10-07: cheat settings at the bottom, not right under their setting);
-            // it sat between Dragon Alerts and Dragon Priority with an orange one. Shown while Wither Dragons is on, as before.
+            // Auto Debuff lives here because everything it needs (the split, spawn timers, priority dragon) is this
+            // feature's data. Cheat build only, so it is the LAST section under a red header. Shown while Wither Dragons is on.
             var ad = com.killer560.hub.autodebuff.AutoDebuffConfig.getInstance();
             cheatHeader(w, contentX, y, contentWidth, "Auto Debuff (M7)");
             toggleAd(w, contentX, y[0], half, "Auto Debuff", ad::isEnabled, ad::setEnabled, ad);
             toggleAd(w, colB, y[0], half, "Auto Pathing", ad::isAutoPathing, ad::setAutoPathing, ad);
             y[0] += 22;
-            // Per class, because he asked to pick which he is playing. Archer and Berserker are absent on
-            // purpose - they take no part in the debuff and there is nothing to switch on for them.
+            // Per class; Archer and Berserker are absent because they take no part in the debuff.
             toggleAd(w, contentX, y[0], half, "On Mage", ad::isOnMage, ad::setOnMage, ad);
             toggleAd(w, colB, y[0], half, "On Healer", ad::isOnHealer, ad::setOnHealer, ad);
             y[0] += 22;

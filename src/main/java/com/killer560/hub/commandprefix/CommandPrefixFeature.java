@@ -21,9 +21,8 @@ import org.slf4j.Logger;
 import java.util.function.Function;
 
 /**
- * Chosen names for the main command and the alternate command character. Every name gets the whole tree
- * (built once per name from {@code tree}) behind {@code requires(switch on)}, so a switch takes effect at once;
- * tab completion for a name switched on later is re-merged by {@link CommandTreeRefresh}. The chat hook works only on send.
+ * Registers the whole command tree once per chosen name behind {@code requires(switch on)}; a name switched on later
+ * is re-merged into tab completion by {@link CommandTreeRefresh}.
  */
 public final class CommandPrefixFeature {
 
@@ -64,10 +63,7 @@ public final class CommandPrefixFeature {
         }
     }
 
-    /** A typed character while no screen is open (KeyboardHandler.charTyped, ahead of nothing: vanilla drops it then):
-     *  with the Alternate Prefix and its "Prefix Key Opens Chat" row on, a non-letter/digit prefix opens the chat with the
-     *  prefix typed, like "/" does. True when it opened the chat: the mixin then cancels
-     *  the event, or the new screen would type the character a second time. */
+    /** Opens the chat with a typed non-letter/digit prefix (Prefix Key Opens Chat). True when it did: the mixin then cancels the event so the character is not typed twice. */
     public static boolean onChar(Minecraft mc, int codePoint) {
         CommandPrefixConfig cfg = CommandPrefixConfig.getInstance();
         if (!cfg.isAltOn() || !cfg.isOpensChat() || cfg.altChar().codePointAt(0) != codePoint

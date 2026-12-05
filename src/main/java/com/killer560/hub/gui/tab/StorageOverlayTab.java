@@ -10,16 +10,10 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Storage Overlay settings: the main on/off toggle, the Amber/Dark/Light theme, and a scale slider - per
- *  killer560's "add a scale bar... this should rescale everything while still keeping my inventory at
- *  the bottom and it centered at the top" request (2026-09-08), one explicit control that resizes both
- *  the grid and the relocated Inventory panel together without moving either one's anchor point (grid
- *  stays pinned near the top, Inventory panel stays pinned to the bottom, both horizontally centered).
- *  Screen POSITION for the grid is still handled by the shared HUD editor (drag to move) like every
- *  other HUD element - only scale moved here. Renaming a storage is done inline in the grid itself
- *  (double-click its title) - per killer560's explicit "that shouldn't be done through /killer560...
- *  double click the actual text and edit it there" request (2026-09-08), this tab has no renaming UI
- *  of its own at all. */
+/** Storage Overlay settings: the main on/off toggle, the Amber/Dark/Light theme, and a scale slider that resizes the
+ *  grid and the relocated Inventory panel together without moving their anchors (grid pinned near the top, Inventory
+ *  panel at the bottom, both horizontally centered). The grid's position is the shared HUD editor's. Renaming a storage
+ *  is done inline in the grid (double-click its title), so this tab has no renaming UI. */
 public class StorageOverlayTab extends BaseTab {
 
     public StorageOverlayTab() {
@@ -39,7 +33,7 @@ public class StorageOverlayTab extends BaseTab {
                 }).bounds(contentX, y, 220, 20).build());
         y += 24;
 
-        // Amber -> Dark -> Light (killer560, 2026-10-07); Amber is the old Dark look, unchanged.
+        // Amber -> Dark -> Light; Amber is the old Dark look.
         widgets.add(SettingsButtonWidget.cycling(themeText(), (btn, dir) -> {
                     StorageOverlayConfig cfg = StorageOverlayConfig.getInstance();
                     // Menu Theme -> Amber -> Dark -> Light -> Menu Theme
@@ -54,7 +48,7 @@ public class StorageOverlayTab extends BaseTab {
                 }).bounds(contentX, y, 220, 20).build());
         y += 24;
 
-        // Menu Theme (2026-10-15): Default keeps the Overlay Theme above; anything else draws in the mod menu's colors.
+        // Menu Theme: Default keeps the Overlay Theme above; anything else draws in the mod menu's colors.
         widgets.add(com.killer560.hub.gui.OverlayThemes.button(com.killer560.hub.gui.OverlayThemes.STORAGE_OVERLAY,
                 contentX, y, 220, 20));
         y += 26;
@@ -78,10 +72,7 @@ public class StorageOverlayTab extends BaseTab {
         });
         y += 26;
 
-        // Per killer560's "add a new slider to dictate the amount of columns shown from 1-5" request
-        // (2026-09-08) - snaps to whole columns (same discrete-step trick as ExperimentsTab's own
-        // sliders): the grid always stays centered on whatever the current column count/scale work out
-        // to (see StorageOverlayFeature's defaultX()), so this alone re-centers it too.
+        // Columns 1-5: snaps to whole columns (as ExperimentsTab's sliders); the grid stays centered for any count/scale (StorageOverlayFeature's defaultX()).
         int columnRange = StorageOverlayConfig.MAX_COLUMNS - StorageOverlayConfig.MIN_COLUMNS;
         double columnsNormalized = (StorageOverlayConfig.getInstance().getColumns() - StorageOverlayConfig.MIN_COLUMNS)
                 / (double) columnRange;

@@ -23,9 +23,8 @@ import java.util.Locale;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Crystal Hollows Map + Interactive Map settings (killer560, verbatim: "interactive map for ch auto crystal
- * crystal hollows map") - see {@link com.killer560.hub.mining.chmap.CrystalHollowsMapScreen}'s class doc for exactly what the map does and
- * does not draw. Not cheat-gated: opening the map and adding waypoints never sends an interaction.
+ * Crystal Hollows Map + Interactive Map settings - see {@link com.killer560.hub.mining.chmap.CrystalHollowsMapScreen}'s class doc
+ * for what the map does and does not draw. Not cheat-gated: opening the map and adding waypoints never sends an interaction.
  */
 public class CrystalHollowsMapTab extends BaseTab {
 
@@ -55,8 +54,7 @@ public class CrystalHollowsMapTab extends BaseTab {
     }
 
     /** Structure Scanner (cheat only; reads blocks, never acts): its own config and switch, at the bottom of the map's tab
-     *  under a red Cheat header (killer560, 2026-11-05: "structure scanner should not be here it should be inside of the
-     *  crystal hollows map at the bottom as a cheat setting"). Its toggle key keeps the old card's id. */
+     *  under a red Cheat header. Its toggle key keeps the old card's id. */
     private void scannerWidgets(List<AbstractWidget> w, int x, int y, int width, Runnable requestRebuild) {
         StructureScannerConfig cfg = StructureScannerConfig.getInstance();
         int half = (width - 8) / 2;

@@ -12,12 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Custom Scoreboard settings - see {@link com.killer560.hub.scoreboard.CustomScoreboardFeature}.
- * <p>
- * Since 2026-10-11 the tab holds only the on/off switch and the button into {@link ScoreboardEditorScreen}, where the
- * board is edited by dragging its own lines (killer560: "make it so the main way of editing it is through that open
- * visual editor. The other things on that page should be removed."). The Lines/Events/Chunked Stats lists and the
- * General and Background pages that lived here are all in the editor now.
+ * Custom Scoreboard settings - see {@link com.killer560.hub.scoreboard.CustomScoreboardFeature}: the on/off switch and the button into
+ * {@link ScoreboardEditorScreen}, where the board is edited by dragging its own lines.
  */
 public class CustomScoreboardTab extends BaseTab {
 
@@ -41,7 +37,7 @@ public class CustomScoreboardTab extends BaseTab {
                     Minecraft client = Minecraft.getInstance();
                     McCompat.setScreen(client, new ScoreboardEditorScreen(McCompat.screen(client)));
                 }).primary().bounds(contentX, y, contentWidth, 20).build());
-        // The themes (the board's and the editor's) moved into the Visual Editor's Settings page (killer560, 2026-10-18).
+        // The themes (the board's and the editor's) live on the Visual Editor's Settings page.
         return widgets;
     }
 }

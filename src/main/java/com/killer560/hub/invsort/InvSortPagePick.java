@@ -10,14 +10,9 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import org.slf4j.Logger;
 
 /**
- * Put Others In's page pick (killer560, 2026-11-02: "'Put Others In' should open the storage and let him pick the page").
- * The layouts menu closes and {@code /storage} is sent - the same command he would type. He opens a page from there
- * as he always does (a click on its icon, or on its panel in the Storage Overlay), and the first Ender Chest page or
- * backpack that opens is the layout's page: it is saved, the page is closed and the layouts menu comes back with the
- * layout selected. Nothing here clicks a slot or sends anything but that one command: every click on the storage
- * menu is his own.
- * <p>
- * Closing the storage (Escape) with no page opened, or another menu opening, cancels and changes nothing.
+ * Put Others In's page pick: the layouts menu closes and {@code /storage} is sent; the first Ender Chest page or backpack
+ * the player opens is the layout's page, which is saved, then the layouts menu returns. Nothing here clicks a slot or
+ * sends anything but that one command. Escape with no page opened, or another menu opening, cancels.
  */
 final class InvSortPagePick {
 

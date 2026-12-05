@@ -9,9 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Chat History settings: the Chat History switch (OFF is vanilla's 100 lines, killer560 2026-11-02), then while it is
- * ON the length, Limited (a slider from 200 to 10000 in steps of 200, 2026-11-01) or Unlimited (2026-10-18). See
- * {@link ChatHistoryConfig}.
+ * Chat History settings: the switch (OFF is vanilla's 100 lines), then while ON the length, Limited (a slider from 200 to
+ * 10000 in steps of 200) or Unlimited. See {@link ChatHistoryConfig}.
  */
 public class ChatHistoryTab extends BaseTab {
 
@@ -27,8 +26,7 @@ public class ChatHistoryTab extends BaseTab {
         List<AbstractWidget> widgets = new ArrayList<>();
         ChatHistoryConfig cfg = ChatHistoryConfig.getInstance();
         int y = contentY;
-        // A real switch first (killer560, 2026-11-02: "this needs an actual toggle"), so the card shows it; OFF is
-        // vanilla's 100 lines. The length stays as it was while the switch is off.
+        // A real switch first, so the card shows it; OFF is vanilla's 100 lines. The length stays as it was while the switch is off.
         widgets.add(onOffButton("Chat History", cfg::isEnabled, cfg::setEnabled, cfg::save, requestRebuild,
                 contentX, y, contentWidth, ROW));
         y += GAP;

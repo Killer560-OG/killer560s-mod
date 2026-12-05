@@ -13,7 +13,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
- * A movable HUD element that draws a few lines of text (staging-mining): the Mining category's HUDs are all this shape.
+ * A movable HUD element that draws a few lines of text: the Mining category's HUDs are all this shape.
  * Lines may carry section-sign color codes. While the HUD editor is open and there is nothing to show, it draws its
  * sample lines instead, so it can be placed off the island; it marks itself drawn ({@link HudSeen}) only for real lines.
  */

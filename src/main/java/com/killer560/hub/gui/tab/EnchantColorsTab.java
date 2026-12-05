@@ -17,17 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
-/** Enchant Colors settings - see {@link EnchantColorsFeature} for what actually gets recolored and where
- *  the behavior was. Ships OFF.
- *  <p>
- *  2026-09-20 rewrite: killer560 wanted tier-based colors ("should follow another mod where the color is based
- *  off of tier not enchant"), so the old per-enchant override list (add/edit/remove, a filterable page of
- *  color swatches) is gone - replaced with one picker tier, which is also just five widgets
- *  instead of a whole paginated editor.
- *  <p>
- *  2026-09-27 correction: the tier default colors were actually wrong (see {@code EnchantColorsDefaults}'
- *  class doc) - fixed, and a "Perfect Chroma" toggle added since the REAL Perfect default is an
- *  animated rainbow, not a fixed swatch. The static "Perfect" picker only shows while that toggle is off. */
+/** Enchant Colors settings (ships OFF) - see {@link EnchantColorsFeature} for what gets recolored. One tier picker; the static
+ *  "Perfect" picker shows only while Perfect Chroma is off, since the real Perfect default is an animated rainbow. */
 public class EnchantColorsTab extends BaseTab {
 
     public EnchantColorsTab() {
@@ -67,9 +58,8 @@ public class EnchantColorsTab extends BaseTab {
         }
         y += 26;
 
-        // The mixin config is required:false so a signature change can never stop the game booting - but
-        // that also means it could quietly do nothing, which is exactly how killer560 found this feature
-        // completely dead in-game (2026-09-20). Say so rather than let him wonder why lore never changed.
+        // The mixin config is required:false so a signature change can never stop the game booting, but then it could quietly
+        // do nothing: say so rather than let the player wonder why lore never changed.
         if (!EnchantColorsFeature.renderHookSeen()) {
             widgets.add(new StringWidget(contentX, y, contentWidth, 12, Component.literal(
                     "§8Render hook hasn't fired yet - hover an item. If this stays, the mixin didn't apply."), mc.font));
@@ -138,16 +128,14 @@ public class EnchantColorsTab extends BaseTab {
         }
         y += 22;
 
-        // killer560, 2026-09-27: "make the enchant colours the exact same as another mod's" - the real
-        // Perfect default is an animated rainbow, not the fixed swatch above (see EnchantColorsDefaults'
-        // class doc), so that's the default here too. The static "Perfect" swatch only reappears once this
-        // is turned off, same pattern as "Only Known Enchantments" / "Unknown Enchants" above.
+        // The real Perfect default is an animated rainbow (see EnchantColorsDefaults' class doc), so it is the default here too;
+        // the static "Perfect" swatch reappears once this is off, like "Only Known Enchantments" / "Unknown Enchants" above.
         widgets.add(onOffButton("Perfect Chroma", cfg::isPerfectChroma, cfg::setPerfectChroma, cfg::save,
                 requestRebuild, contentX, y, contentWidth, 18));
         y += 22;
 
-        // killer560, 2026-10-13: the chroma waterfalls diagonally across the whole tooltip (util/ChromaWave);
-        // these set how fast the bands sweep and how wide they are. Only while Perfect Chroma is on.
+        // The chroma waterfalls diagonally across the whole tooltip (util/ChromaWave); these set how fast the bands sweep
+        // and how wide they are. Only while Perfect Chroma is on.
         if (cfg.isPerfectChroma()) {
             widgets.add(slider(contentX, y, half, "Chroma Speed", EnchantColorsConfig.MIN_CHROMA_SPEED,
                     EnchantColorsConfig.MAX_CHROMA_SPEED, 0.1f, cfg.getChromaSpeed(), v -> {
@@ -166,10 +154,8 @@ public class EnchantColorsTab extends BaseTab {
                 null, contentX, y, contentWidth, 18));
         y += 22;
 
-        // killer560, 2026-09-27: "something like gk5 being a t7" - a Giant Killer VII (real max, see
-        // EnchantColorsDefaults) is Perfect only because this is on; off falls back to never calling
-        // anything above Good "Perfect" at all, the old "clamped to the table's top color" behavior, kept
-        // as an escape hatch rather than removed.
+        // A Giant Killer VII (real max, see EnchantColorsDefaults) is Perfect only because this is on; off never calls
+        // anything above Good "Perfect" (it clamps to the table's top color).
         widgets.add(onOffButton("True Max Detection", cfg::isTrueMaxDetection, cfg::setTrueMaxDetection, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 26;

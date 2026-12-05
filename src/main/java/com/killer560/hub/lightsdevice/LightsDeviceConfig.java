@@ -10,19 +10,15 @@ import com.killer560.hub.util.SkyblockGate;
 import java.nio.file.Path;
 
 /**
- * Persisted Lights Device settings - see {@link LightsDeviceFeature}. Cheat build only; ships with both halves off.
- * Every getter that can make it click is gated on {@link BuildVariant#CHEAT_FEATURES_ENABLED} and
- * {@link SkyblockGate#allows()} (the {@code ...Raw()} getters are for the tab's labels).
+ * Persisted Lights Device settings, see {@link LightsDeviceFeature}. Cheat build only; ships with both halves off. Every
+ * getter that can make it click is gated on {@link BuildVariant#CHEAT_FEATURES_ENABLED} and {@link SkyblockGate#allows()}
+ * (the {@code ...Raw()} getters are for the tab's labels).
  * <p>
- * Two independent switches, no switch over the whole (killer560, 2026-10-15: "Make lights have its own aura trigger and
- * own triggerbot"): the <b>Aura</b> (flicks the device's levers in range, with its own range, CPS, swing and chat, and
- * the Pre-Flick / Finish options) and the <b>Triggerbot</b> (flicks the lever under the crosshair, with its own delay,
- * cooldown and swing). Nothing here is shared with Secret Aura or In Boss.
+ * Two independent switches, nothing shared with Secret Aura or In Boss: the <b>Aura</b> (flicks levers in range, with its
+ * own range, CPS, swing, chat and the Pre-Flick / Finish options) and the <b>Triggerbot</b> (flicks the lever under the
+ * crosshair, with its own delay, cooldown and swing).
  * <p>
- * Migration: until 2026-10-15 the Lights options were In Boss's (the old Lever Aura's, {@code killer560smod-leveraura.json}
- * keys {@code lightsPreFlick} / {@code lightsFinish}). {@code LeverAuraConfig.load} hands them over once through
- * {@link #migrateFromLeverAura}: the Aura is ON when In Boss was on with either Lights option on, and it takes the range,
- * CPS, swing and chat settings those flicks ran with.
+ * {@code LeverAuraConfig.load} hands the old In Boss Lights options over once through {@link #migrateFromLeverAura}.
  */
 public final class LightsDeviceConfig {
 
@@ -31,7 +27,7 @@ public final class LightsDeviceConfig {
     public static final double MIN_RANGE = 2.1;
     /** Capped at the reach measured to be accepted and unflagged - see CheatUtilsConfig.MEASURED_MAX_REACH. */
     public static final double MAX_RANGE = com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH;
-    /** Gap between Aura flicks in ms (sliderunits-1118; was Aura CPS, 4 CPS = 250 ms): RateMs.MIN is one flick a tick. */
+    /** Gap between Aura flicks in ms; RateMs.MIN is one flick a tick. */
     public static final int DEFAULT_COOLDOWN_MS = 250;
     public static final int MAX_TRIGGER_DELAY_MS = 500;
     public static final int MAX_TRIGGER_COOLDOWN_MS = 2000;
@@ -82,11 +78,7 @@ public final class LightsDeviceConfig {
         instance = cfg;
     }
 
-    /**
-     * The Lights options of an In Boss (Lever Aura) file from before 2026-10-15, moved here once. The Aura is switched ON
-     * only when In Boss was on and at least one Lights option was - exactly when the old code flicked the device - and
-     * never switched off by a migration. Saved at once.
-     */
+    /** Moves the Lights options of an old In Boss file here once: the Aura turns ON only when In Boss and a Lights option were on, never off. Saved at once. */
     public static void migrateFromLeverAura(boolean preFlick, boolean finish, boolean inBossOn, double range, int cooldownMs,
                                             boolean swingHand, boolean chatFeedback) {
         LightsDeviceConfig cfg = getInstance();

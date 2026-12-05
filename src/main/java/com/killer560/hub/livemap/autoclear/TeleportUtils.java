@@ -16,9 +16,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.Set;
 
 /**
- * Java port of the {@code TeleportUtils} (etherwarp voxel traversal, transmission prediction), the parts of
- * {@code VecUtils} it uses ({@code getLook}, {@code getDirection}, {@code getVisiblePoint}), {@code WorldUtils.etherwarpable}
- * and {@code CachedSphere}. Pure world reads - safe from the pathfinder worker threads the same way the reference reads them.
+ * Etherwarp voxel traversal and transmission prediction, with the parts of {@code VecUtils} it uses and
+ * {@code WorldUtils.etherwarpable}. Pure world reads, safe from the pathfinder worker threads.
  */
 public final class TeleportUtils {
 
@@ -41,12 +40,7 @@ public final class TeleportUtils {
 
     /** The modern sneaking eye height (1.14+ crouching pose), which Hypixel's etherwarp casts from. */
     public static final double SNEAK_EYE = 1.27;
-    /**
-     * Minecraft 1.8.9's sneaking eye height: {@code EntityPlayer.getEyeHeight()} is {@code 1.62F}, minus {@code 0.08F}
-     * while sneaking (MCP 9.19, Marcelektro/MCP-919 @1717f759 EntityPlayer.java:2326-2340; the usual
-     * {@code fastEyeHeight} uses the same 1.54). p3sim.net casts its etherwarp from it (killer560, 2026-10-08: "p3sim's
-     * etherwarp is slightly off from main"), so on p3sim, and only there, every etherwarp prediction casts from 1.54.
-     */
+    /** Minecraft 1.8.9's sneaking eye height (1.62 - 0.08). p3sim.net casts its etherwarp from it, so there every prediction casts from 1.54. */
     public static final double SNEAK_EYE_1_8 = 1.54;
 
     public static double eyeHeight(boolean sneak) {
@@ -163,11 +157,7 @@ public final class TeleportUtils {
         return !((head & PASSABLE) == 0 || (head & BLOCKS_FEET) != 0);
     }
 
-    /**
-     * {@link #etherwarpable} and also a block he may land on on the way: not a bottom slab or any other block he would
-     * drop half a block or more from, nor on the landing blacklist ({@link LevelEtherGrid#fullLanding}). What every
-     * goal the mod picks for itself must be; only a block he chose (a path node placed on a bottom slab) may be less.
-     */
+    /** {@link #etherwarpable} and also a block he may land on on the way: not a block he would drop half a block or more from, nor on the landing blacklist ({@link LevelEtherGrid#fullLanding}). Only a block he chose himself may be less. */
     public static boolean landable(BlockPos pos) {
         Level level = level();
         return level != null && etherwarpable(pos) && LevelEtherGrid.fullLanding(level, pos);
@@ -188,27 +178,16 @@ public final class TeleportUtils {
     }
 
     /**
-     * The reference {@code getEtherwarpDirection} (Aton), made to aim where it will actually land.
-     *
-     * <p>killer560 (2026-10-04): "sometimes it doesn't aim at the right block so it ends up off one or so."
-     * The version returned the direction to the first of {@link #VISIBLE_OFFSETS} a ray could reach, and
-     * those are mostly points 0.001 from a block's EDGE - and its top-center point sits exactly on the top face,
-     * which the voxel walk files under the AIR block above, so from above it never matched and the edge points
-     * were what got used. A ray grazing an edge is a coin toss: a twentieth of a block of eye height or one
-     * rounding of the float yaw puts it on the neighbor. So the aim now goes for the middle of a face first
-     * ({@link #AIM_POINTS}), and every answer is checked by casting the REAL hop - the float yaw and pitch it
-     * will be sent with, along {@link #getLook}, for exactly {@code dist} blocks - and refused unless that ray
-     * lands on {@code to}. The old points remain as a last resort, under the same check.
+     * The reference {@code getEtherwarpDirection} (Aton), made to aim where it will actually land: it aims at the middle
+     * of a face first ({@link #AIM_POINTS}), since a ray grazing an edge is a coin toss, and every answer is checked by
+     * casting the REAL hop (the float yaw and pitch it is sent with, along {@link #getLook}, for exactly {@code dist}
+     * blocks) and refused unless that ray lands on {@code to}. The edge points remain as a last resort, under the same check.
      */
     public static Rotation getEtherwarpDirection(Vec3 from, BlockPos to, double dist) {
         return getEtherwarpDirection(from, to, dist, true);
     }
 
-    /**
-     * The same, with {@code thorough == false} trying only the face-center {@link #AIM_POINTS}: 18 rays instead
-     * of 48 for a block that turns out not to be visible, which is what most of the pairs the path smoother asks
-     * about are. The edge points it skips are the fragile aims this method exists to avoid anyway.
-     */
+    /** The same, with {@code thorough == false} trying only the face-center {@link #AIM_POINTS} (18 rays instead of 48), for pairs the path smoother asks about that are mostly not visible. */
     public static Rotation getEtherwarpDirection(Vec3 from, BlockPos to, double dist, boolean thorough) {
         double cx = to.getX() + 0.5 - from.x;
         double cy = to.getY() + 0.5 - from.y;
@@ -216,14 +195,10 @@ public final class TeleportUtils {
         if (cx * cx + cy * cy + cz * cz > (dist + 1) * (dist + 1)) {
             return null;
         }
-        // FIRM FIRST (path-wrongblock-1015). An aim that lands for its exact float yaw and pitch can still be a coin toss:
-        // from a stand at a block's center, a line to a face point on the half-block lattice (0.3/0.7 of a block, the
-        // center) often runs EXACTLY through a block's vertical edge on the way, and the voxel walk's tie-break then
-        // decides which of the two blocks it enters. The server reads the yaw a few float bits off (the running yaw a
-        // use carries), breaks the tie the other way, and the warp goes into the neighbor - a path hop re-aimed this way
-        // left his 2026-10-15 22:47:07 sim run at -149, 262, -189 where -149, 261, -188 was aimed at. So an aim that
-        // still lands for every look within EtherSearch.AIM_MARGIN (the planner's own rule, holds()) is taken first, over
-        // the off-lattice points too; only when there is none does the first exact landing go, as before.
+        // FIRM FIRST: an aim that lands for its exact float yaw and pitch can still be a coin toss, since a line to a point
+        // on the half-block lattice often runs exactly through a block edge and the server, reading the yaw a few float
+        // bits off, breaks the tie the other way. So an aim that lands for every look within EtherSearch.AIM_MARGIN
+        // (holds()) is taken first; only when there is none does the first exact landing go.
         Rotation fragile = null;
         for (double[][] set : thorough ? new double[][][]{AIM_POINTS, FIRM_POINTS, VISIBLE_OFFSETS}
                 : new double[][][]{AIM_POINTS, FIRM_POINTS}) {
@@ -251,8 +226,7 @@ public final class TeleportUtils {
             }
         }
         if (fragile != null) {
-            // Every point of every visible face, down to a sixteenth of a block: the planner's own "one warp reaches it"
-            // (EtherSearch.aimExact), which only takes aims that hold. Only for a block already seen to be reachable.
+            // Every point of every visible face, down to a sixteenth of a block (EtherSearch.aimExact), only for a block already seen to be reachable.
             Rotation exact = exactEtherwarpDirection(from, to, dist);
             if (exact != null) {
                 return exact;
@@ -262,11 +236,7 @@ public final class TeleportUtils {
         return fragile;
     }
 
-    /**
-     * The planner's exhaustive firm aim ({@link EtherSearch#aimExact}: every point of every visible face down to a
-     * sixteenth of a block, only aims that hold within {@link EtherSearch#AIM_MARGIN}) from {@code from} onto {@code to},
-     * or null. Costly next to {@link #getEtherwarpDirection}; for a run-time aim that found nothing on the sample points.
-     */
+    /** The planner's exhaustive firm aim ({@link EtherSearch#aimExact}) from {@code from} onto {@code to}, or null. Costly; for a run-time aim that found nothing on the sample points. */
     public static Rotation exactEtherwarpDirection(Vec3 from, BlockPos to, double dist) {
         Level level = level();
         if (level == null) {
@@ -287,10 +257,7 @@ public final class TeleportUtils {
         return real.succeeded() && to.equals(real.pos());
     }
 
-    /**
-     * {@link #landsOn} for the look itself and for it nudged {@link EtherSearch#AIM_MARGIN} either way in yaw and in
-     * pitch: the server's float reading of the look may be that far off ({@code EtherSearch.holds}, the planner's rule).
-     */
+    /** {@link #landsOn} for the look itself and nudged {@link EtherSearch#AIM_MARGIN} either way in yaw and pitch (the server's float reading of the look may be that far off). */
     public static boolean holdsOn(Vec3 from, float yaw, float pitch, double dist, BlockPos to) {
         float m = EtherSearch.AIM_MARGIN;
         return landsOn(from, yaw, pitch, dist, to) && landsOn(from, yaw + m, pitch, dist, to)
@@ -305,19 +272,14 @@ public final class TeleportUtils {
         return fragileAims;
     }
 
-    /** Top-face points off the half-block lattice ({@code EtherSearch.FIRM_POINTS}): lines from a block center to them do
-     *  not run exactly through block edges, so a firm aim is usually among them when the lattice points are all fragile. */
+    /** Top-face points off the half-block lattice ({@code EtherSearch.FIRM_POINTS}): lines to them do not run exactly through block edges. */
     private static final double[][] FIRM_POINTS = {
             {0.37, 0.97, 0.61}, {0.63, 0.97, 0.39}, {0.41, 0.97, 0.43}, {0.59, 0.97, 0.57},
             {0.23, 0.97, 0.62}, {0.77, 0.97, 0.38}, {0.62, 0.97, 0.23}, {0.38, 0.97, 0.77},
             {0.03, 0.43, 0.41}, {0.97, 0.57, 0.59}, {0.41, 0.43, 0.03}, {0.59, 0.57, 0.97}
     };
 
-    /**
-     * Aim points well inside a block's faces, best first: the top face (where almost every etherwarp lands from
-     * above), then the four sides at mid height, then the bottom. All of them are a few hundredths INSIDE the
-     * block, so the voxel walk files them under the block itself and not under its neighbor.
-     */
+    /** Aim points a few hundredths INSIDE a block's faces, best first: top, the four sides at mid height, then the bottom. */
     private static final double[][] AIM_POINTS = {
             {0.5, 0.97, 0.5},
             {0.3, 0.97, 0.3}, {0.7, 0.97, 0.3}, {0.3, 0.97, 0.7}, {0.7, 0.97, 0.7},
@@ -356,11 +318,7 @@ public final class TeleportUtils {
         return traverseVoxels(level(), x0, y0, z0, x1, y1, z1, etherwarp);
     }
 
-    /**
-     * The same walk over a given level. The dungeon sim's server-side etherwarp ({@code roomsim.SimAbilities})
-     * resolves a use packet with this against the integrated server's own level, so the sim's server and the
-     * planner share one model of where a hop lands - the planner's model of Hypixel's server.
-     */
+    /** The same walk over a given level; the dungeon sim's server-side etherwarp uses it so the sim and the planner share one model of where a hop lands. */
     public static RaycastResult traverseVoxels(Level level, double x0, double y0, double z0, double x1, double y1, double z1,
                                                boolean etherwarp) {
         if (level == null) {
@@ -398,8 +356,8 @@ public final class TeleportUtils {
             int cx = ((int) x) >> 4;
             int cz = ((int) z) >> 4;
             if (cx != lastChunkX || cz != lastChunkZ) {
-                // On the client getChunk never returns null: a chunk it does not have comes back as the empty chunk,
-                // all air, and the ray went straight through whatever wall is really there. Unknown is no landing.
+                // On the client getChunk never returns null: a missing chunk comes back empty (all air) and the ray
+                // would go through a real wall. Unknown is no landing.
                 chunk = !level.isClientSide() || com.killer560.hub.util.ClientChunks.isLoaded(level, cx, cz)
                         ? level.getChunk(cx, cz) : null;
                 lastChunkX = cx;
@@ -496,8 +454,8 @@ public final class TeleportUtils {
             int cx = ((int) x) >> 4;
             int cz = ((int) z) >> 4;
             if (cx != lastChunkX || cz != lastChunkZ) {
-                // On the client getChunk never returns null: a chunk it does not have comes back as the empty chunk,
-                // all air, and the ray went straight through whatever wall is really there. Unknown is no landing.
+                // On the client getChunk never returns null: a missing chunk comes back empty (all air) and the ray
+                // would go through a real wall. Unknown is no landing.
                 chunk = !level.isClientSide() || com.killer560.hub.util.ClientChunks.isLoaded(level, cx, cz)
                         ? level.getChunk(cx, cz) : null;
                 lastChunkX = cx;
@@ -580,9 +538,7 @@ public final class TeleportUtils {
         return nearestEtherwarpable(center, (BlockPos) null);
     }
 
-    /** {@link #nearestEtherwarpable(BlockPos)} on {@code center}'s own side of a door ({@code door} its lock block, null =
-     *  anywhere): entrance-noroute-1126, Blood's approach on a sim F7 had no stand on its side within reach and the
-     *  nearest was 11 blocks INTO Blood, so Door Only planned a trip behind the shut door ~90 times and never left. */
+    /** {@link #nearestEtherwarpable(BlockPos)} on {@code center}'s own side of a door ({@code door} its lock block, null = anywhere). */
     public static BlockPos nearestEtherwarpable(BlockPos center, BlockPos door) {
         long[] table = sphere;
         if (table == null) {
@@ -599,11 +555,7 @@ public final class TeleportUtils {
         return null;
     }
 
-    /**
-     * The nearest landing to {@code center} (not it), within {@code radius} on its side of {@code door}, that an etherwarp
-     * can leave again ({@link #hasWayOut}); at most {@code tries} landings are tested, null with none (ap-roompick-1130:
-     * his 11-30 R5 door's own stand was a pocket nothing warps out of, and the run stopped behind it).
-     */
+    /** The nearest landing to {@code center} (not it), within {@code radius} on its side of {@code door}, that an etherwarp can leave again ({@link #hasWayOut}); at most {@code tries} are tested, null with none. */
     public static BlockPos nearestWithWayOut(BlockPos center, BlockPos door, int radius, int tries) {
         long[] table = sphere;
         if (table == null) {
@@ -643,8 +595,7 @@ public final class TeleportUtils {
         return level == null ? null : nearestEtherwarpable(center, new EtherSearch(new LevelEtherGrid(level)), door);
     }
 
-    /** Whether column x, z lies on {@code center}'s side of {@code door} along the door's axis (always with no door, or a
-     *  center in the doorway itself). */
+    /** Whether column x, z lies on {@code center}'s side of {@code door} along its axis (always with no door or a center in the doorway). */
     private static boolean sameSide(BlockPos center, BlockPos door, int x, int z) {
         if (door == null) {
             return true;
@@ -654,10 +605,7 @@ public final class TeleportUtils {
         return Math.abs(ax) >= Math.abs(az) ? ax == 0 || ax * (x - door.getX()) > 0 : az * (z - door.getZ()) > 0;
     }
 
-    /**
-     * {@link #nearestEtherwarpable(BlockPos)} read through the planner's own view of the world ({@code search}'s grid)
-     * instead of the client's chunks - for a spot in a chunk the client does not have, which the client reads as air.
-     */
+    /** {@link #nearestEtherwarpable(BlockPos)} read through the planner's own view of the world instead of the client's chunks, for a spot in a chunk the client does not have (it reads as air). */
     public static BlockPos nearestEtherwarpable(BlockPos center, EtherSearch search, BlockPos door) {
         long[] table = sphere;
         if (table == null) {
@@ -684,23 +632,10 @@ public final class TeleportUtils {
     /**
      * Whether a landing is somewhere INSIDE the dungeon rather than on top of it, in the sim and on Hypixel.
      *
-     * <p>killer560 (2026-10-01): "somehow my etherwarp pathfound onto the roof of the dungeon while using
-     * interactive map."
-     *
-     * <p>This used to run in the sim only, on the belief that a real dungeon is a solid block of rock with no
-     * outside surface to stand on. It is not: on 2026-10-06 an F5 map path on Hypixel stood him at y 100 on the
-     * corner where four rooms meet (Dungeons log, "running 5 warp(s) from (-41.50, 100.00, -169.50)"), and
-     * killer560: "It should never take me outside of the map." So it applies everywhere now. The sim is the
-     * more extreme shape. Each room is pasted as its own captured column - rock above the ceiling
-     * included, which is why the room files run up to y 99 and beyond - but the CELLS BETWEEN the rooms are
-     * simply empty air, because nothing was captured there. So the sim's map is a cluster of rock towers with
-     * open sky over them and gaps you can see out through, and a pathfinder whose moves are "etherwarp at
-     * anything you can see" will happily climb one.
-     *
-     * <p>The test is the thing that is actually different: a landing inside the dungeon has the dungeon's own
-     * rock above it, and a landing on top of one has nothing above it at all. Skipped entirely within
-     * {@link #COVER_FLOOR_SLACK} of floor height, which is where nearly every landing on a clear is - so the
-     * column read costs nothing on the normal path and only runs for a candidate that is already suspicious.
+     * <p>A landing inside has the dungeon's own rock above it; one on top has nothing above. In the sim the cells between
+     * rooms are empty air, so the map is rock towers with open sky, and a pathfinder that warps anywhere it can see
+     * would climb one. Skipped within {@link #COVER_FLOOR_SLACK} of floor height, where nearly every landing is, so the
+     * column read only runs for a suspicious candidate.
      */
     public static boolean underCover(BlockPos landing) {
         int floor = 69 + com.killer560.hub.livemap.DungeonLayout.simYOffset();
@@ -711,8 +646,7 @@ public final class TeleportUtils {
         if (level == null) {
             return true;
         }
-        // From +3, not +1: the two blocks of standing room over the landing are air by definition (that is what
-        // etherwarpable means), so starting at +1 would only ever read them and find nothing.
+        // From +3, not +1: the two blocks of standing room over the landing are air by definition.
         int top = Math.min(level.getMaxY(), landing.getY() + COVER_SCAN);
         BlockPos.MutableBlockPos mut = new BlockPos.MutableBlockPos();
         for (int y = landing.getY() + 3; y <= top; y++) {
@@ -728,27 +662,16 @@ public final class TeleportUtils {
     private static final int TILE_HALF = 14;
 
     /**
-     * An etherwarpable block inside ONE map tile, nearest to {@code from} - "anywhere in that room, whatever is
-     * fastest".
-     *
-     * <p>killer560 (2026-10-01): "For the interactive map etherwarp it doesn't need to go the exact spot that I
-     * click instead it just needs to go to that room, more specifically if that room is a 1x2 then it should go
-     * into that rooms quadrant that I clicked. It can choose anywhere in that room whatever is fastest."
-     *
-     * <p>{@link #nearestEtherwarpable} was what that fell back to, and it is the wrong search for this: it is a
-     * 25-block sphere around the tile center sorted by distance from that center, so it can and does leave the
-     * tile, pick a block 20 blocks up, or land on a wall - and it has no idea where the player is, so "nearest"
-     * meant nearest to the middle of the room rather than nearest to him. This one stays inside the clicked
-     * tile's own footprint, at that tile's own floor height, and picks the candidate closest to where he is
-     * standing.
+     * An etherwarp-able block inside ONE map tile, nearest to {@code from}: anywhere in the clicked room, whatever is
+     * fastest. Unlike {@link #nearestEtherwarpable} (a 25-block sphere around the tile center, which can leave the tile
+     * or land on a wall), this stays inside the tile's footprint at its floor height and picks the candidate closest to him.
      *
      * @param tileCentre {@code DungeonLayout.cellCenter} of the clicked tile - its y is one ABOVE the floor
      * @param from where the player is now, so "fastest" means something
      */
     public static BlockPos etherwarpableInTile(BlockPos tileCentre, Vec3 from) {
-        // Two passes: the floor course first, then a wider band for a room whose clicked quadrant is a pit or a
-        // raised platform. Widening rather than starting wide keeps a normal room's answer on its own floor.
-        // A landing nothing warps back out of is passed over for the next nearest (hasWayOut).
+        // Two passes: the floor course first, then a wider band for a room whose clicked quadrant is a pit or a raised
+        // platform. A landing nothing warps back out of is passed over for the next nearest (hasWayOut).
         Set<BlockPos> sealed = new java.util.HashSet<>();
         for (int band : new int[]{2, 8}) {
             for (int tries = 0; tries < 4; tries++) {
@@ -786,18 +709,16 @@ public final class TeleportUtils {
     private static final int[] WAY_OUT_PITCHES = {20, 40, 5, 60, -10, 80, -35, -60};
 
     /**
-     * Whether an etherwarp from {@code land} can land anywhere but on {@code land} itself (strand-cages-1126: the block
-     * at Cages' main tile center is inside an iron-bar cage under a cobblestone lid; a trip ended there and nothing
-     * warped back out, until the Autopilot stopped with "nothing left it can reach"). The voxel walk the sim's server
-     * and the planner share, from the sneaking eye over the block, out to the hop range; a coarse fan first, then one
-     * every 3 degrees before saying no (only a real pocket pays for that).
+     * Whether an etherwarp from {@code land} can land anywhere but on {@code land} itself (a block inside a cage is a
+     * pocket nothing warps out of). The voxel walk from the sneaking eye over the block, out to the hop range; a coarse
+     * fan first, then one every 3 degrees before saying no.
      */
     public static boolean hasWayOut(BlockPos land) {
         Level level = level();
         if (level == null) {
             return true;
         }
-        // Chunks around it not here yet (a door rooms away): unloaded reads as air, so no ray lands - not a pocket.
+        // Chunks around it not loaded yet: unloaded reads as air, so no ray lands - not a pocket.
         if (!com.killer560.hub.util.ClientChunks.allLoaded(level, land.getX() - 16, land.getZ() - 16, land.getX() + 16, land.getZ() + 16)) {
             return true;
         }

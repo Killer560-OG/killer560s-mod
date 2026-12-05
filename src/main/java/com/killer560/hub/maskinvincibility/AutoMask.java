@@ -14,25 +14,11 @@ import org.slf4j.Logger;
 import java.util.List;
 
 /**
- * Auto Mask's two modes, its swap order and its location gates (killer560, 2026-10-16: "for auto mask have a swap
- * keybind and a full auto mode. It should have an option of swap mask first or swap phoenix first. If the keybind is
- * used then on keybind press it should swap to a mask or swap masks. on auto its just once one gets procced. Also have
- * a dungeons only toggle, a boss only toggle").
- * <p>
- * This decides WHEN and TO WHAT; {@link MaskSwapper} is still the one thing that swaps (the {@code /stats} menu click
- * for a mask, the rod or {@code /pets} for Phoenix), with its one-interaction-per-tick {@code ActionGate} actors, its
- * step delay and its no-retry rule. Cheat build only: everything here is behind
- * {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED}, which javac folds to nothing in the legit jar.
- * <ul>
- *   <li><b>Keybind</b>: a press of {@link MaskInvincibilityConfig#getSwapKey()} (no screen open) picks the first usable
- *       target in the order - a mask when none is worn, the other mask when one is, or Phoenix where the order says.</li>
- *   <li><b>Full Auto</b>: {@link #onProc} from Mask Invincibility's own proc detection swaps once per proc. A proc that
- *       lands while a screen is open or another swap is running is kept for {@link #PENDING_TICKS} and started on the
- *       first tick it can be - never under a screen.</li>
- * </ul>
- * Nothing on cooldown, already worn, turned off in Auto Mask's Swap To switches, not owned (Mask Invincibility's
- * Spirit/Bonzo/Phoenix switches) or already summoned is picked; with nothing left it says so in chat once, for that press
- * or that proc (and says the masks are turned off in Auto Mask when every Swap To switch is off).
+ * Auto Mask's two modes, swap order and location gates: this decides WHEN and TO WHAT, {@link MaskSwapper} does the
+ * swap. Cheat build only. <b>Keybind</b>: a press of {@link MaskInvincibilityConfig#getSwapKey()} (no screen open) picks
+ * the first usable target in the order. <b>Full Auto</b>: {@link #onProc} swaps once per proc; one landing under a screen
+ * or during another swap is kept {@link #PENDING_TICKS} and started when it can be. Nothing on cooldown, worn, switched
+ * off, not owned or already summoned is picked; with nothing left it says so in chat once.
  */
 public final class AutoMask {
 
@@ -169,8 +155,7 @@ public final class AutoMask {
         // false (the command floor): kept, asked again next tick - a local check, nothing is sent.
     }
 
-    /** killer560, 2026-10-18: the Swap To Spirit / Bonzo / Phoenix switches on the Auto Mask tab. Off means Auto Mask
-     *  never swaps to that one, whatever its place in the order. */
+    /** The Swap To Spirit / Bonzo / Phoenix switches: off means Auto Mask never swaps to that one, whatever its place in the order. */
     static boolean allowedToSwapTo(MaskSwapper.Target target) {
         MaskInvincibilityConfig cfg = MaskInvincibilityConfig.getInstance();
         return switch (target) {

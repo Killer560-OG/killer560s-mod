@@ -17,18 +17,10 @@ import java.util.List;
 import java.util.Locale;
 import com.killer560.hub.compat.McCompat;
 
-/** Posmsg (position message) waypoints - a ring drawn on the ground that types its own line into party
- *  chat the moment you walk into it, only during the F7/M7 boss fight. Preloaded room presets (Simon
- *  Says/EE2/EE3/Outcore/Recore/Necron's Platform/P5, per killer560's list, shipped with his real
- *  coordinates) plus any custom ones added here or via {@code /posmsg add <message> <x> <y> <z> <radius>}.
- *  <p>
- *  Controls per waypoint are the ones killer560 asked for (2026-09-16): the message field with its Set
- *  button, Enabled, Set To My Position, Show Radius, Radius, Border Thickness, Only Send Once Per Run,
- *  the color, and (his test-round additions) Text Scale and Text Height for the floating label. Radius
- *  is a slider rather than a cycling button at his request. Enabled sits directly under the waypoint's
- *  title and collapses everything below it when off, so an unused waypoint costs one line in a list
- *  that is already 7 entries long. Every waypoint starts OFF - flipping the master switch lights up
- *  nothing until you opt each spot in ("if you turn it on by default every individual one is off"). */
+/** Posmsg (position message) waypoints: a ring on the ground that types its own line into party chat when you walk into it, only
+ *  during the F7/M7 boss fight. Preloaded room presets plus custom ones added here or via
+ *  {@code /posmsg add <message> <x> <y> <z> <radius>}. Every waypoint starts OFF; Enabled sits under the title and collapses the
+ *  rest of the waypoint when off. */
 public class PosmsgTab extends BaseTab {
 
     private static final int ROW = 18;
@@ -78,9 +70,7 @@ public class PosmsgTab extends BaseTab {
                 Minecraft.getInstance().font));
         y += 14;
 
-        // Enabled sits directly under the title and collapses the rest of the waypoint when it's off
-        // (killer560, 2026-09-16) - with 7+ waypoints in one scrolling list, the ones you aren't using
-        // should take one line, not six.
+        // Enabled sits directly under the title and collapses the rest of the waypoint when off.
         widgets.add(onOffButton("Enabled", () -> e.enabled, v -> e.enabled = v, () -> PosmsgConfig.getInstance().save(), requestRebuild, contentX, y, contentWidth, ROW));
         y += ROW + GAP;
 
@@ -140,9 +130,7 @@ public class PosmsgTab extends BaseTab {
 
         widgets.add(onOffButton("Show Radius", () -> e.showRadius, v -> e.showRadius = v, () -> PosmsgConfig.getInstance().save(), null, col2, y, colW, ROW));
 
-        // A slider, not a cycling button (killer560's test round, 2026-09-16). 1.0-10.0 in half-block
-        // steps; a radius typed wider than that via "/posmsg add" still loads and fires - the handle just
-        // pins to the end until you drag it.
+        // A slider, 1.0-10.0 in half-block steps; a wider radius from "/posmsg add" still loads and fires, the handle just pins to the end.
         widgets.add(slider(col3, y, col3W, radiusText(e),
                 PosmsgEntry.MIN_RADIUS, PosmsgEntry.MAX_RADIUS, e.radius, 0.5, v -> e.radius = v, () -> radiusText(e)));
         y += ROW + GAP;
@@ -153,8 +141,7 @@ public class PosmsgTab extends BaseTab {
                     btn.setMessage(thicknessText(e));
                 }).bounds(col1, y, colW, ROW).build());
 
-        // Plain on/off, default off = fires every time you walk in (killer560, 2026-09-16: "by default
-        // it will do it an infinate amount of times... It will be an on or off button though").
+        // Plain on/off; default off fires every time you walk in.
         widgets.add(onOffButton("Only Send Once Per Run", () -> e.onceOnlyPerRun, v -> e.onceOnlyPerRun = v, () -> PosmsgConfig.getInstance().save(), null, col2, y, colW, ROW));
 
         widgets.add(SettingsButtonWidget.builder(ColorSwatch.label("Color", e.color()), btn -> {
@@ -167,9 +154,7 @@ public class PosmsgTab extends BaseTab {
                 }).bounds(col3, y, col3W, ROW).build());
         y += ROW + GAP;
 
-        // Label controls (killer560's test round, 2026-09-16): size of the floating message text, and
-        // how far above the waypoint it floats. 0 height = sitting on the waypoint, exactly how it
-        // looked before the option existed.
+        // Label controls: size of the floating text and how far above the waypoint it floats (0 = sitting on it).
         widgets.add(slider(col1, y, colW, textScaleText(e),
                 PosmsgEntry.MIN_TEXT_SCALE, PosmsgEntry.MAX_TEXT_SCALE, e.textScale, 0.05,
                 v -> e.textScale = v, () -> textScaleText(e)));
@@ -187,9 +172,7 @@ public class PosmsgTab extends BaseTab {
         return y;
     }
 
-    /** One themed slider over {@code [min, max]} snapped to {@code step}, saving on every change - same
-     *  shape as the sliders in {@code LeapMenuTab}/{@code TerminalSolverTab}, just factored out because
-     *  this tab draws three of them per waypoint. */
+    /** One themed slider over {@code [min, max]} snapped to {@code step}, saving on every change. */
     private static ThemedSliderButton slider(int x, int y, int w, Component label, double min, double max,
                                              double current, double step, java.util.function.DoubleConsumer apply,
                                              java.util.function.Supplier<Component> text) {

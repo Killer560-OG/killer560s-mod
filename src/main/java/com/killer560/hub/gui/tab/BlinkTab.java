@@ -16,10 +16,9 @@ import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
 /**
- * Blink - cheat-only (see {@link com.killer560.hub.blink.BlinkFeature} and {@link com.killer560.hub.blink.BlinkCharge}).
- * The switch and the display rows, then a Charge section (key, Toggle/Hold, ticks) and a Hold section (key, ticks). No
- * explanation lines: each row explains itself in its hover tooltip (gui/SettingTooltipsData, killer560 2026-10-26).
- * Only added to its category behind {@code BuildVariant.CHEAT_FEATURES_ENABLED}.
+ * Blink, cheat-only (see {@link com.killer560.hub.blink.BlinkFeature} and {@link com.killer560.hub.blink.BlinkCharge}).
+ * The switch and display rows, then a Charge section (key, Toggle/Hold, ticks) and a Hold section (key, ticks). Each row
+ * explains itself in its hover tooltip (gui/SettingTooltipsData).
  */
 public class BlinkTab extends BaseTab implements KeyCaptureTab {
 

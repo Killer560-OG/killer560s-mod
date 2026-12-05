@@ -21,55 +21,17 @@ import java.util.Map;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * HUD position editor: every listed {@link HudElement} is drawn at its current
- * position with a bounding box, click-and-drag anywhere on a box to move it, release to save.
- * Scrolling while holding a box (or just hovering one) resizes it.
+ * HUD position editor: every listed {@link HudElement} is drawn with a bounding box; drag to move, drag a
+ * corner or scroll to resize, release to save. Alt while dragging places freely (see {@link HudSnap}).
  * <p>
- * Which elements are draggable (2026-09-30, sharpening the 2026-09-16 "only edit huds that are supposed to
- * be open right now"). killer560: "if a setting is disabled i shouldn't be able to edit its gui... any hud
- * that has been on my screen in the last 10s i should be able to edit." So two independent tests, and an
- * element must pass both:
- * <ul>
- *   <li>{@link HudElement#isEnabledInSettings()} - its own toggle. Off means it is not listed at all, not
- *       even grayed: there is nothing there to place.</li>
- *   <li>{@link HudSeen} - it actually drew within {@link HudSeen#GRACE_MS} of this screen opening. This is
- *       stamped by the element's real render path, so it is the drawing itself and not a guess about it.</li>
- * </ul>
- * An element that is on but has not drawn recently is simply not shown. Until 2026-10-04 it was also named,
- * with the reason, in a dim side panel and counted in the status line; killer560 asked for both to go ("Remove
- * the section in Edit HUDs about things that are on but not moveable currently"). The "Show Unseen" button
- * drops the second test only - so pre-arranging the
- * P5 dragon timers from the hub still works - and never brings back a switched-off element; its state
- * persists in {@link HudConfig}. Except for container-only overlays ({@link HudElementRegistry#isContainerOnly}: the
- * Croesus Chest Profit panel, the Chocolate Factory info line, Start Croesus, Start ETable): Show Unseen never brings
- * one of those back, so such an element is listed only when it drew within {@link HudSeen#GRACE_MS} (over its own menu,
- * or just after it closed) - killer560, 2026-10-12: "Only if it falls in that last 10s".
+ * An element is listed only if its own toggle is on ({@link HudElement#isEnabledInSettings()}) and it drew within
+ * {@link HudSeen#GRACE_MS} of the last live HUD frame; "Show Unseen" drops only the second test. Container-only
+ * overlays ({@link HudElementRegistry#isContainerOnly}) always need the recent draw. Lists are fixed when the screen
+ * opens or the toggle flips, so a timer expiring mid-drag cannot move a box, and {@link #asOfMs} (not wall time) is the
+ * grace reference because nothing draws while a screen is open.
  * <p>
- * Both lists are fixed when the screen opens / the toggle flips rather than re-evaluated every frame, so a
- * timer expiring mid-drag can't yank the box out from under the cursor. The grace window is measured against
- * {@link #asOfMs} - the last frame the HUD was really live - rather than against wall time, for the same
- * reason: nothing draws while a screen is open, so a running clock would empty the list ten seconds after he
- * opened this screen, and would empty it before he ever got here if he reached it through the settings menu.
- * <p>
- * Resizing like a desktop window (2026-10-07, killer560: "make it so it is draggable to resize as well as the scroll, so
- * I think it'll act the same as a normal Chrome window or PC window"). Every box's corners resize it: dragging one
- * changes the element's own scale with its shape kept, the opposite corner staying put. A {@link ResizableHudElement}
- * (the stat bars) also has edge handles, and its edges and corners change its width and height separately - the bar's
- * length and thickness - instead of its scale. The cursor turns into the matching resize arrow over a handle (vanilla's
- * {@code requestCursor}, plus GLFW's diagonal standard cursors, which vanilla does not define). Scroll still scales.
- * <p>
- * Snapping (same day: "Those should kind of do a snapping style where they snap to align with things. You can choose
- * what all they will align with."): see {@link HudSnap}. The Snapping settings pick what to snap to; Alt
- * held while dragging places freely. Since 2026-10-08 those settings are in the mod menu (Home, HUD Editor section), not on
- * this screen: killer560, "the snapping stuff and all that ... blocks a lot of my screen". The screen keeps one hint
- * line, hidden while dragging, and Escape closes it.
- * <p>
- * Health and Mana Bars' Predefined layout (same day: "predefined spots or fully custom... look at how the reference has
- * their snap-to-area kind of set up"): its readouts are placed by {@link StatLayout}, not by position. Dragging one shows
- * every area it can go to (the one under the cursor highlighted) and the others making room for it where it would land;
- * dropping it there moves it into that area at that place, Hidden included (the tray at the left). Dropped anywhere else
- * it goes back. No handles: the area decides a bar's length; scroll still scales it. Its own saved position is never
- * written here, so switching back to Custom finds it where it was.
+ * Every box resizes from its corners (scale, shape kept); a {@link ResizableHudElement} also has edge handles that
+ * change width and height. Health and Mana Bars' Predefined readouts are placed by {@link StatLayout} areas instead.
  */
 public class HudEditorScreen extends Screen implements com.killer560.hub.gui.MenuThemedScreen {
 
@@ -91,19 +53,15 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
 
     private final Screen parent;
     private final Map<String, int[]> livePositions = new HashMap<>();
-    /** Each element's OWN scale (what is saved). Boxes are drawn at this times the global HUD scale - see
-     *  {@link #drawScale}. */
+    /** Each element's OWN scale (what is saved). Boxes are drawn at this times the global HUD scale, see {@link #drawScale}. */
     private final Map<String, Float> liveScales = new HashMap<>();
     /** Elements currently draggable, in registry order (topmost last). */
     private final List<HudElement> shown = new ArrayList<>();
-    /** Edit HUD only: the switched-on stat bars (Health and Mana Bars), drawn where they sit in game but with no box and
-     *  no way to move them - they are placed in Edit Bars (killer560, 2026-11-01: "I shouldnt be able to move them but
-     *  i should be able to see them"). */
+    /** Edit HUD only: the switched-on stat bars, drawn where they sit in game with no box; they are placed in Edit Bars. */
     private final List<HudElement> fixedBars = new ArrayList<>();
     private int disabledCount = 0;
-    /** The reference point the grace window is measured from: the last frame the HUD was actually live, which
-     *  is not the same as now - see {@link HudSeen#markHudFrame()}. Snapshotted in the constructor rather than
-     *  {@link #init()}, which re-runs on every window resize. */
+    /** The reference point of the grace window: the last live HUD frame, see {@link HudSeen#markHudFrame()}.
+     *  Snapshotted in the constructor because {@link #init()} re-runs on every resize. */
     private final long asOfMs = HudSeen.lastLiveFrameMs();
 
     /** The element being moved or resized, or null. */
@@ -126,11 +84,9 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
     private StatLayout.Layout dragZones;
     private StatLayout.Target dragTarget;
 
-    /** Edit Bars (2026-10-08, killer560: "the custom health bars and stuff are not editable through that either;
-     *  they should be their own button"): true lists ONLY Health and Mana Bars' readouts, false lists every other
-     *  element and never those. Same screen class, so every "is the HUD editor open" check covers both. */
+    /** Edit Bars: true lists ONLY Health and Mana Bars' readouts, false every other element. */
     private final boolean barsMode;
-    /** Edit Bars only: the bar settings beside the boxes (barsedit-1104); null in Edit HUD. */
+    /** Edit Bars only: the bar settings beside the boxes; null in Edit HUD. */
     private final BarsSettingsPanel panel;
     /** The panel's widgets now on screen (its side button first). */
     private List<net.minecraft.client.gui.components.AbstractWidget> panelWidgets = List.of();
@@ -141,14 +97,13 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
     static final int RIGHT = 2;
     static final int TOP = 4;
     static final int BOTTOM = 8;
-    /** Pixels outside the box outline that still grab its edge, and inside it. Inside is kept small so a click near
-     *  the edge of a small box still moves it (and the HUD editor smoke case's grab 4 px in stays a move). */
+    /** Pixels outside the box outline that still grab its edge, and inside it (kept small so small boxes still move). */
     static final int HANDLE_OUT = 3;
     static final int HANDLE_IN = 2;
 
     private static final int BOX_BG = 0x55FFFFFF;
     private static final int BOX_BG_DRAGGING = 0x8055FF55;
-    // The accent colors come from the theme (screen sweep, 2026-10-13): MenuStyle, which holds the open screen's theme.
+    // Accent colors come from MenuStyle, which holds the open screen's theme.
     private static int boxOutline() {
         return MenuStyle.OR;
     }
@@ -166,24 +121,13 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
     }
 
     private static final int TRAY_FILL = 0x66000000;
-    /**
-     * Screen pixels the box stands out from the element on every side - the same for every element at every scale.
-     *
-     * <p>2026-10-07 (killer560: "those split timers the box is way too large for how big they actually are"): the
-     * box is the element's own {@code width()/height()} at its drawn scale, grown by this, and the preview is drawn
-     * at exactly the position it is drawn at in game. It used to be drawn 2 px right and down of the box's corner,
-     * so every preview sat 2 px off its real spot and against the box's left/top edge while the padding all landed
-     * on the right and bottom.
-     */
+    /** Screen pixels the box stands out from the element on every side, the same at every scale. */
     static final int BOX_PAD = 2;
     private static final float SCALE_STEP = 0.1f;
-    // No upper bound; only a small positive floor so scale can't hit zero/negative (which would
-    // make the element invisible or flip it) - killer560 explicitly wants the old 0.5x-3x range gone.
+    // No upper bound; only a small positive floor so scale cannot reach zero or negative.
     private static final float MIN_SCALE = 0.05f;
 
-    /** GLFW's diagonal resize cursors (GLFW 3.4, LWJGL 3.4.1 on both versions); vanilla's {@link CursorTypes} has only
-     *  the straight ones. Created on first use, on the render thread; GLFW hands back nothing on a platform without
-     *  them and {@link CursorType#createStandardCursor} then returns the 4-way arrow instead. */
+    /** GLFW's diagonal resize cursors (vanilla has only the straight ones); created lazily on the render thread. */
     private static CursorType resizeNwse;
     private static CursorType resizeNesw;
 
@@ -210,7 +154,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
 
     @Override
     protected void init() {
-        // Opened over a container (2026-10-12): keep it laid out for this size, since it is drawn behind the boxes.
+        // Opened over a container: keep it laid out for this size, since it is drawn behind the boxes.
         if (parent instanceof AbstractContainerScreen<?> container
                 && (container.width != this.width || container.height != this.height)) {
             try {
@@ -276,9 +220,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
         }
     }
 
-    /** The container this editor was opened over, drawn under the boxes so its overlays are placed in context: its
-     *  background (the texture) and contents (slots, items, labels), never its tooltip, with the mouse off it. Its own
-     *  overlays are not drawn by it here (Fabric's after-extract events are not part of these calls); their boxes are. */
+    /** The container this editor was opened over, drawn under the boxes (never its tooltip, mouse off it). */
     private void drawParentContainer(GuiGraphicsExtractor graphics, float partialTick) {
         if (!(parent instanceof AbstractContainerScreen<?> container)) {
             return;
@@ -296,10 +238,8 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
         }
     }
 
-    /** True only while this editor draws its parent container. A live overlay that draws from the container's own pass
-     *  (RNG Meter, Superpairs, start buttons, ContainerOverlayElement) skips its pixels then, since the editor draws
-     *  that element itself (its box, with the live content when it has it): both drew on top of each other. It still
-     *  marks itself seen. Render thread only. */
+    /** True only while this editor draws its parent container: live overlays skip their pixels then (the editor draws
+     *  them itself) but still mark themselves seen. Render thread only. */
     public static boolean drawingParent;
 
     /** Edit HUD's fixed stat bars (ids), for the testkit. */
@@ -316,9 +256,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
         return parent;
     }
 
-    /** The one hint line at the top left: what the mouse does, and how to leave. Drawn only while nothing is being
-     *  dragged, so it never covers an element being placed there. Every option that used to sit on this screen as
-     *  buttons (Snapping and its targets, Show Unseen, Done) lives in the mod menu's Home tab since 2026-10-08. */
+    /** The one hint line at the top left, drawn only while nothing is dragged. */
     private String[] hintLine() {
         // Longest first; fit() takes the first that fits the window, so a narrow window gets a shorter hint, never a cut one.
         return barsMode
@@ -346,26 +284,22 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
         int disabled = 0;
         for (HudElement element : HudElementRegistry.all()) {
             if (StatElements.isStatElementId(element.id()) != barsMode) {
-                // Edit HUD never lists a bar; Edit Bars lists nothing else. Edit HUD still shows a switched-on bar,
-                // fixed in place (see fixedBars).
+                // Edit HUD never lists a bar; Edit Bars lists nothing else (Edit HUD shows switched-on bars as fixedBars).
                 if (!barsMode && HudElementRegistry.isEnabledInSettings(element) && !isHiddenReadout(element)) {
                     fixedBars.add(element);
                 }
                 continue;
             }
             if (!HudElementRegistry.isEnabledInSettings(element)) {
-                // killer560: "if a setting is disabled i shouldn't be able to edit its gui." Not even with
-                // Show Unseen on - that button is about where you are, not about what is switched on.
+                // A switched-off element is never listed, even with Show Unseen on.
                 disabled++;
                 continue;
             }
-            // A Predefined readout in Hidden never draws, so it can never be "seen"; it is listed in the tray regardless,
-            // or it could never be dragged back out.
+            // A Predefined readout in Hidden never draws, so it is listed in the tray regardless or it could not be dragged back out.
             boolean hiddenReadout = isHiddenReadout(element);
             // Edit Bars lists every bar that is switched on: it is opened from the menu, often where no bar has drawn.
             boolean seen = HudSeen.drawnWithinGrace(element.id(), asOfMs);
-            // A container-only overlay is listed only when it drew in the last 10 s (over its menu, or just after it
-            // closed), Show Unseen or not: anywhere else its default spot means nothing (killer560, 2026-10-12).
+            // A container-only overlay is listed only when it drew in the last 10 s, Show Unseen or not.
             if (HudElementRegistry.isContainerOnly(element.id()) && !seen) {
                 continue;
             }
@@ -386,9 +320,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
         drawParentContainer(graphics, partialTick);
         graphics.fill(0, 0, this.width, this.height, 0x33000000);
         MenuStyle.use();
-        // One dim line, gone while something is dragged (2026-10-08, killer560: the editor's panels "block a lot of my
-        // screen"). With nothing listed, the line says why instead. Since the screen sweep (2026-10-13) it sits on a
-        // small chip in the theme, so it reads over any world and on a light theme.
+        // One dim line on a themed chip, gone while something is dragged; with nothing listed it says why.
         hintShown = "";
         boolean hints = com.killer560.hub.gui.DescriptionConfig.getInstance().editorShown();
         if (draggingId == null && (shown.isEmpty() || hints)) {
@@ -505,7 +437,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
                 g.fill(z.x0(), z.y0(), z.x1(), z.y1(), zone(target ? 0x55 : 0x33));
                 g.outline(z.x0(), z.y0(), z.x1() - z.x0(), z.y1() - z.y0(), zone(target ? 0xFF : 0xCC));
                 if (z.area() == StatLayout.Area.HIDDEN) {
-                    tray = null; // drawn here already
+                    tray = null;
                     g.text(this.font, "§6Hidden", z.x0() + 3, z.y0() + 2, 0xFFFFFFFF);
                 }
             }
@@ -634,7 +566,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
                 return v;
             }
         }
-        // Even the shortest does not fit: drop whole words off its end (no ellipsis; killer560, 2026-10-15).
+        // Even the shortest does not fit: drop whole words off its end (no ellipsis).
         String[] words = variants[variants.length - 1].split(" ");
         int n = words.length;
         while (n > 1 && this.font.width(String.join(" ", java.util.Arrays.copyOf(words, n))) > room) {
@@ -699,7 +631,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
      */
     int handleAt(HudElement element, double mx, double my) {
         if (StatLayout.manages(element)) {
-            return 0; // its area decides its length; it only moves (between areas) and scrolls (scale)
+            return 0;
         }
         HudSnap.Box b = box(element);
         int x0 = b.x0() - BOX_PAD;
@@ -785,7 +717,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
             return true;
         }
         if (inPanel(event.x(), event.y())) {
-            return true; // the panel's background never grabs a bar under it
+            return true;
         }
         if (com.killer560.hub.compat.McInput.button(event) == 0) {
             for (int i = shown.size() - 1; i >= 0; i--) {
@@ -857,7 +789,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
         }
         boolean took = super.mouseDragged(event, dragX, dragY);
         if (took) {
-            refreshManagedScales(); // a panel slider: the boxes follow it live
+            refreshManagedScales();
         }
         return took;
     }
@@ -1012,12 +944,12 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
             draggingId = null;
             resizeEdges = 0;
             guides.clear();
-            panelDirty = panel != null; // a bar dropped into the panel's column makes the panel move clear of it
+            panelDirty = panel != null;
             return true;
         }
         boolean took = super.mouseReleased(event);
         if (panel != null && (took || inPanel(event.x(), event.y()))) {
-            panelDirty = true; // a bar may have grown into the panel's room, or a row was switched
+            panelDirty = true;
         }
         return took;
     }
@@ -1035,7 +967,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
         String targetId = draggingId != null ? draggingId : (elementAt(mouseX, mouseY) != null ? elementAt(mouseX, mouseY).id() : null);
         HudElement scrolled = targetId == null ? null : byId(targetId);
         if (scrolled != null && scrollY != 0 && StatLayout.manages(scrolled)) {
-            // Predefined Health and Mana Bars share one scale (2026-10-07): scrolling any of them scales them all.
+            // Predefined Health and Mana Bars share one scale: scrolling any of them scales them all.
             PlayerStatsConfig ps = PlayerStatsConfig.getInstance();
             ps.setPredefinedScale(Math.max(MIN_SCALE, ps.getPredefinedScale() + (scrollY > 0 ? SCALE_STEP : -SCALE_STEP)));
             ps.save();

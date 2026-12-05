@@ -9,12 +9,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * The mouse half of Auto Scale for the mod's screens (see {@link AutoScaleScreenMixin}). These two static methods are
- * the single funnel every GUI mouse coordinate goes through on 26.1.2 and 26.2 (javap, 2026-10-05): the press,
- * release, scroll and move positions in {@code MouseHandler}, the drag position AND the drag delta, and the mouseX/Y
- * {@code GameRenderer} hands to the open screen's render. Dividing here by the open screen's layout factor puts all
- * of them in that screen's scaled coordinates at once; for any screen that is not scaled the factor is 1 and nothing
- * changes.
+ * The mouse half of Auto Scale for the mod's screens (see {@link AutoScaleScreenMixin}). These two static methods are the
+ * single funnel every GUI mouse coordinate goes through: press, release, scroll and move positions in {@code MouseHandler},
+ * the drag position and delta, and the mouseX/Y {@code GameRenderer} hands to the open screen's render. Dividing by the
+ * open screen's layout factor puts all of them in its scaled coordinates; an unscaled screen has factor 1.
  */
 @Mixin(MouseHandler.class)
 public abstract class AutoScaleMouseMixin {

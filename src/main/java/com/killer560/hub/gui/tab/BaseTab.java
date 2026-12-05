@@ -26,13 +26,10 @@ public abstract class BaseTab {
         return Component.literal(label + ": " + (on ? "§aON" : "§cOFF"));
     }
 
-    /**
-     * An ON/OFF switch row. A click flips the setting and saves, then rebuilds the tab when {@code rebuild} is given,
-     * or else relabels the button from the getter (so a setter that refuses or clamps shows what it kept).
-     */
-    /** The shared HUD Text pair (gaps-sounds-hud-1124): a header and Text Shadow / Background switches for HUD {@code id}, placed
-     *  under the lowest widget built so far ({@code defShadow} is what that HUD drew before the setting existed). Returns the
-     *  pixel just below the rows. */
+    /** An ON/OFF switch row: a click flips the setting and saves, then rebuilds if {@code rebuild} is given, else relabels
+     *  from the getter (so a setter that refuses or clamps shows what it kept). */
+    /** The shared HUD Text pair (a header plus Text Shadow / Background switches) for HUD {@code id}, under the lowest widget
+     *  built so far; {@code defShadow} is what the HUD drew before the setting existed. Returns the pixel below the rows. */
     protected static int hudTextRows(List<AbstractWidget> widgets, String id, String prefix, boolean defShadow, int x, int width) {
         int y = 0;
         for (AbstractWidget a : widgets) {
@@ -79,10 +76,7 @@ public abstract class BaseTab {
         return !get.getAsBoolean() && !isSearchScan();
     }
 
-    /**
-     * A slider whose label is {@code text} and whose knob position (0..1) goes straight to {@code apply}; the setting
-     * is saved once when the drag is released.
-     */
+    /** A slider whose knob position (0..1) goes straight to {@code apply}; saved once when the drag is released. */
     protected static ThemedSliderButton normSlider(int x, int y, int w, int h, Supplier<String> text, double normalized,
             DoubleConsumer apply, Runnable save) {
         return new ThemedSliderButton(x, y, w, h, Component.literal(text.get()), Math.max(0.0, Math.min(1.0, normalized))) {
@@ -99,10 +93,7 @@ public abstract class BaseTab {
         };
     }
 
-    /**
-     * A slider from {@code min} to {@code max} that snaps to {@code step} (clamped) before {@code apply}; the label is
-     * {@code text} once the value moves, and the setting is saved once when the drag is released.
-     */
+    /** A slider from {@code min} to {@code max} snapping to {@code step}; saved once when the drag is released. */
     protected static ThemedSliderButton steppedSlider(int x, int y, int w, int h, Component label, double min,
             double max, double current, double step, DoubleConsumer apply, Supplier<Component> text, Runnable save) {
         double span = max - min;
@@ -123,8 +114,8 @@ public abstract class BaseTab {
         };
     }
 
-    /** True only while the menu builds the open tab's rows to show them; false for every off-screen build (the search
-     *  scan, a card's switch state, a slider's twin). A tab that does network work in {@link #buildWidgets} checks it. */
+    /** True only while the menu builds the open tab to show it; false for off-screen builds (search scan, card switch
+     *  state, a slider's twin). A tab that does network work in {@link #buildWidgets} checks it. */
     private static boolean onScreenBuild;
 
     public static boolean isOnScreenBuild() {
@@ -138,19 +129,11 @@ public abstract class BaseTab {
         return was;
     }
 
-    /**
-     * Called each time this tab becomes active (or needs rebuilding) so it can build its widget
-     * list. {@code requestRebuild} lets a widget's callback ask for the whole tab to be rebuilt
-     * (e.g. switching between sub-pages), since widgets can't rebuild the screen themselves.
-     */
+    /** Builds the widget list when the tab becomes active or needs rebuilding; {@code requestRebuild} lets a callback ask for that. */
     public abstract List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth,
                                                         Runnable requestRebuild);
 
-    /** Whether this whole tab only exists in the cheat jar (i.e. it's only ever added to a folder behind
-     *  {@code BuildVariant.CHEAT_FEATURES_ENABLED}). Cheat-only tabs get their title drawn red wherever tab
-     *  names are listed (main sidebar, {@link FolderTab} accordion headers) - 2026-09-15 rule, see
-     *  {@link com.killer560.hub.gui.SectionHeaders}. Override to return true; the name string itself stays
-     *  plain so search matching and tooltips are unaffected. */
+    /** Whether the tab exists only in the cheat jar; its title is drawn red. Override to return true. */
     public boolean isCheatOnly() {
         return false;
     }
@@ -161,12 +144,8 @@ public abstract class BaseTab {
         return false;
     }
 
-    /**
-     * The menu card's switch (Option A menu, 2026-10-12): which of the widgets this tab just built is its master on/off,
-     * or null for a tab with none (the card then has no switch). The default takes the tab's first control, in reading
-     * order, when that control is an ON/OFF button; failing that, an ON/OFF button labeled with the tab's own name or
-     * "Enabled". Override where that picks the wrong one.
-     */
+    /** The card's master on/off among the widgets just built, or null for none. The default takes the first control when it
+     *  is an ON/OFF button, else one labeled with the tab's name or "Enabled". Override where that picks wrong. */
     public com.killer560.hub.gui.SettingsButtonWidget masterToggle(List<AbstractWidget> built) {
         AbstractWidget first = null;
         for (AbstractWidget w : built) {
@@ -191,12 +170,8 @@ public abstract class BaseTab {
         return null;
     }
 
-    /**
-     * The independent ON/OFF rows the card's switch stands for. One row for an ordinary tab (its {@link #masterToggle});
-     * a tab that is really several features side by side lists each feature's own row here, and its switch is ON while
-     * any of them is on ({@link com.killer560.hub.gui.MasterSwitch}). {@link #masterToggle} should still return the first
-     * of them (the default does: the tab's first control).
-     */
+    /** The independent ON/OFF rows the card's switch stands for: usually {@link #masterToggle}; a tab of several side-by-side
+     *  features lists each row, and the switch is ON while any is on ({@link com.killer560.hub.gui.MasterSwitch}). */
     public List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
         com.killer560.hub.gui.SettingsButtonWidget m = masterToggle(built);
         return m == null ? List.of() : List.of(m);
@@ -226,9 +201,8 @@ public abstract class BaseTab {
         return null;
     }
 
-    /** The labels (formatting stripped, cut at their ':') of this tab's rows that contain {@code query}, for the menu
-     *  search's setting hits. Built off-screen like {@link #widgetsMatchSearch}; a tab that scans with hidden sections
-     *  laid open overrides this the same way. */
+    /** The labels (formatting stripped, cut at ':') of this tab's rows containing {@code query}, for the search's
+     *  setting hits. Built off-screen like {@link #widgetsMatchSearch}. */
     public List<String> searchHits(String query) {
         if (query.trim().isEmpty()) {
             return new java.util.ArrayList<>();
@@ -236,8 +210,8 @@ public abstract class BaseTab {
         return searchHitsIn(buildWidgets(0, 0, 200, () -> {}), query);
     }
 
-    /** A search hit naming {@code label} (one of {@link #searchHits}) is being opened: a tab with sub-pages shows the page
-     *  that holds it, so the menu's scroll-to-row finds it (Fast/Auto Leap's Universal and Set Class pages). */
+    /** A search hit naming {@code label} is being opened: a tab with sub-pages shows the page that holds it so scroll-to-row
+     *  finds it. */
     public void revealSetting(String label) {
     }
 
@@ -267,19 +241,16 @@ public abstract class BaseTab {
         return new java.util.ArrayList<>(out);
     }
 
-    /** True while {@link com.killer560.hub.gui.MenuSearch} reads every tab's rows: a tab that leaves its settings out while
-     *  its switch is off builds them anyway, so the search finds a setting of a feature that is off (killer560, 2026-11-02:
-     *  "i keep searching for things we have and I cant find them"). Never true while a tab is drawn. */
+    /** True while {@link com.killer560.hub.gui.MenuSearch} reads every tab's rows: a tab that hides rows while its switch is
+     *  off builds them anyway. Never true while a tab is drawn. */
     private static boolean searchScan;
 
     public static boolean isSearchScan() {
         return searchScan;
     }
 
-    /**
-     * Every widget the menu search reads for this tab, built off-screen with {@link #isSearchScan()} true. A tab with a
-     * scan mode of its own (sections built open) overrides this the way it overrides {@link #searchHits}.
-     */
+    /** Every widget the menu search reads for this tab, built off-screen with {@link #isSearchScan()} true; a tab with its own
+     *  scan mode overrides this like {@link #searchHits}. */
     public List<AbstractWidget> searchScanWidgets() {
         boolean was = searchScan;
         searchScan = true;
@@ -300,37 +271,23 @@ public abstract class BaseTab {
         return null;
     }
 
-    /** Whether this tab matches the given search text (blank query always matches). Checks this tab's
-     *  own name AND (per killer560's report, 2026-09-08: search found top-level tabs by name and accordion
-     *  sub-tabs by name, but not an individual SETTING buried inside a sub-tab) the actual labels of
-     *  the widgets it builds - see {@link #widgetsMatchSearch}. {@link FolderTab} overrides this
-     *  entirely to compose its own name with its sub-tabs' {@code matchesSearch} instead (so a folder
-     *  doesn't disappear from the sidebar just because the match is one of its children), but each leaf
-     *  sub-tab still gets this default behavior. */
+    /** Whether this tab matches the search text: its own name or any widget label ({@link #widgetsMatchSearch}). FolderTab
+     *  overrides it to compose its own name with its sub-tabs' matches. */
     public boolean matchesSearch(String query) {
         return query.isBlank() || nameMatches(query) || widgetsMatchSearch(query);
     }
 
-    /** Just this tab's own name, ignoring its widgets - used by {@link FolderTab#ownNameMatches} to
-     *  tell whether a match came from the folder's own title specifically, as opposed to going through
-     *  the full {@link #matchesSearch} (which would also scan the folder's own widgets - just its
-     *  accordion headers, redundant with the explicit per-child search {@code FolderTab} already does). */
+    /** Just this tab's own name, for {@link FolderTab#ownNameMatches}. */
     protected boolean nameMatches(String query) {
         return com.killer560.hub.gui.SearchAliases.nameMatches(name, query);
     }
 
-    /** @return whether any widget this tab builds (buttons, sliders, edit boxes) has a label
-     *  containing the query - built speculatively with dummy bounds/no-op rebuild callback purely to
-     *  read each widget's {@code getMessage()} text, then discarded, never rendered. Only ever called
-     *  from a rebuild triggered by the search field's own responder (see {@code ModScreen}), never
-     *  every render frame, so building and throwing away a widget list here is cheap in practice
-     *  despite not being free. Lets search reach an individual setting's own text without every tab
-     *  needing to hand-maintain a separate keyword list. */
+    /** @return whether any widget label contains the query: builds the widgets speculatively (dummy bounds, no-op rebuild),
+     *  only from the search field's responder, never per frame. */
     protected boolean widgetsMatchSearch(String query) {
         String q = query.toLowerCase(Locale.US);
         for (AbstractWidget widget : buildWidgets(0, 0, 200, () -> {})) {
-            // Strip § codes first so a styled header (e.g. SectionHeaders' "§c§l" prefix, or a mid-string
-            // color code) never breaks a match that spans the formatting.
+            // Strip § codes so a styled header never breaks a match spanning the formatting.
             String text = net.minecraft.ChatFormatting.stripFormatting(widget.getMessage().getString());
             if (text != null && text.toLowerCase(Locale.US).contains(q)) {
                 return true;
@@ -338,7 +295,7 @@ public abstract class BaseTab {
         }
         return false;
     }
-    /** A two-handled delay range in ms ("Name: 59 - 67 ms") over {@link com.killer560.hub.util.RateMs#MIN}..MAX (sliderunits-1118). */
+    /** A two-handled delay range in ms ("Name: 59 - 67 ms") over {@link com.killer560.hub.util.RateMs#MIN}..MAX. */
     protected static RangeSliderWidget msRange(int x, int y, int w, String label, int lo, int hi,
                                                java.util.function.BiConsumer<Integer, Integer> set, Runnable save) {
         return msRange(x, y, w, label, com.killer560.hub.util.RateMs.MIN, com.killer560.hub.util.RateMs.MAX, lo, hi, set, save);
@@ -361,15 +318,15 @@ public abstract class BaseTab {
         };
     }
 
-    /** A cooldown slider in ms over {@link com.killer560.hub.util.RateMs#MIN}..MAX, one ms a step (sliderunits-1118). */
+    /** A cooldown slider in ms over {@link com.killer560.hub.util.RateMs#MIN}..MAX, one ms a step. */
     protected static ThemedSliderButton msSlider(int x, int y, int w, String label, java.util.function.IntSupplier get,
                                                  java.util.function.IntConsumer set, Runnable save) {
         return valueSlider(x, y, w, label, " ms", com.killer560.hub.util.RateMs.MIN, com.killer560.hub.util.RateMs.MAX, 1, 0,
                 get::getAsInt, v -> set.accept((int) v), save);
     }
 
-    /** A slider over {@code min}..{@code max} that snaps to {@code step}, labeled "label: value unit" (cycler replacement,
-     *  2026-11-09). {@code decimals} 0 shows whole numbers. Saves on release. */
+    /** A slider over {@code min}..{@code max} snapping to {@code step}, labeled "label: value unit"; {@code decimals} 0 shows
+     *  whole numbers. Saves on release. */
     protected static ThemedSliderButton valueSlider(int x, int y, int w, String label, String unit, double min, double max,
                                                     double step, int decimals, java.util.function.DoubleSupplier get,
                                                     DoubleConsumer set, Runnable save) {

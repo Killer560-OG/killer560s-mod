@@ -10,7 +10,6 @@ import java.nio.file.Path;
 /** Command Prefixes settings: which names open the mod's main command, and the optional alternate command character. */
 public final class CommandPrefixConfig {
 
-    /** The main command names, in menu order; index i is {@link #names}[i]. */
     public static final String[] NAMES = {"killer560", "k", "k5", "k560"};
     public static final String[] PRESETS = {".", ",", "!", "-", "#"};
 

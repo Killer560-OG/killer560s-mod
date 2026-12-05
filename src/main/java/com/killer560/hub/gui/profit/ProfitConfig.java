@@ -14,20 +14,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * The two settings every profit tracker shares (killer560, 2026-10-15: "For profit trackers by default have it separate
- * profit from different accounts on the same profile. Have an option to show all profit though from all accounts. Also
- * have options to share it between profiles or separate by profiles."):
+ * The two settings every profit tracker shares, in one file that is never part of a profile
+ * ({@code ProfileManager.EXCLUDED_FILES}), so applying a profile cannot change which pot you are looking at:
  * <ul>
- *   <li><b>Show Profit</b>: This Account (the default) counts only what the Minecraft account you are logged in on
- *       recorded; All Accounts adds every account together. The account switch on each /profit screen is this same
- *       setting, and can also pick one other account by name ({@link #getPickedAccount()}).</li>
- *   <li><b>Profit Data</b>: Shared Across Profiles (the default) shows profit recorded under any mod profile, so
- *       switching mod profile never hides it; Per Mod Profile shows only what was recorded while the mod profile you
- *       are on now was active. Every record already carries its mod profile, so switching either way moves and loses
+ *   <li><b>Show Profit</b>: This Account (the default) counts only what the logged-in account recorded; All Accounts adds
+ *       every account. The account switch on each /profit screen is this setting and can also pick one other account
+ *       by name ({@link #getPickedAccount()}).</li>
+ *   <li><b>Profit Data</b>: Shared Across Profiles (the default) shows profit recorded under any mod profile; Per Mod
+ *       Profile shows only what was recorded under the current one. Records carry their mod profile, so switching loses
  *       nothing.</li>
  * </ul>
- * One file, never part of a profile ({@code ProfileManager.EXCLUDED_FILES}): the choice is the same in every profile,
- * like the profit data itself, so applying a profile can never flip which pot you are looking at.
  */
 public final class ProfitConfig {
 

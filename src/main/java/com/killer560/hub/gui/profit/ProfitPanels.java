@@ -5,14 +5,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.Locale;
 
-/**
- * The pieces a profit screen is built from - headline cards and a net-per-run graph.
- *
- * <p>Separate from the Croesus screen on purpose. killer560 (2026-09-28): "I plan on using that concept for all
- * skills in the future but just dungeons for now" - so nothing in here knows what a dungeon is. Everything
- * arrives as plain numbers and strings, and a mining or fishing tracker can draw the same screen by handing over
- * its own.
- */
+/** The pieces a profit screen is built from: headline cards and a net-per-run graph. Nothing here knows what a dungeon
+ *  is; everything arrives as plain numbers and strings, so any tracker can draw the same screen. */
 public final class ProfitPanels {
 
     public static final int ACCENT = 0xFFCC6600;
@@ -59,12 +53,9 @@ public final class ProfitPanels {
     }
 
     /**
-     * Net-per-run bars, newest on the right, with a zero line, in the menu's active theme in a recessed well.
-     *
-     * <p>Drawn straight rather than averaged because the shape of this data is the point: dungeon profit is a
-     * long flat run of small chests with occasional enormous spikes, and any smoothing turns the one thing worth
-     * seeing into a gentle slope. Bars narrower than a pixel are merged by taking the largest magnitude in the
-     * bucket, so a spike can never be averaged away by the runs either side of it.
+     * Net-per-run bars, newest on the right, with a zero line, in the menu's active theme in a recessed well. Drawn
+     * straight, not averaged: profit is long flat runs with occasional spikes, and smoothing hides them. Bars narrower than
+     * a pixel are merged by the largest magnitude in the bucket, so a spike is never averaged away.
      *
      * @param values net profit per run, oldest first; may be empty
      */

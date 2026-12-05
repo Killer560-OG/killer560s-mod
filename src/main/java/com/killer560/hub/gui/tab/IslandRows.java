@@ -19,9 +19,8 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /**
- * The rows every Kuudra, Dojo and Other Islands tab is built from (staging-islands, 2026-10-25), so the tabs stay one
- * shape: a 20-high switch first, then 18-high toggles, color buttons, sliders, buttons, headers and gray notes, each
- * row's setter followed by {@code save}. Returns the next row's y.
+ * The rows every Kuudra, Dojo and Other Islands tab is built from, so the tabs stay one shape: a 20-high switch first, then 18-high
+ * toggles, color buttons, sliders, buttons, headers and gray notes, each row's setter followed by {@code save}. Returns the next row's y.
  */
 final class IslandRows {
 

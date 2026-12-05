@@ -8,15 +8,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Restyles the title/"Inventory" label text to the mod's Amber accent - covers every screen that uses
- *  {@code AbstractContainerScreen}'s own generic {@code extractLabels} (verified via javap: this is the
- *  ONE place that method is actually declared; {@code ContainerScreen} itself has no override, so this
- *  single mixin covers every generic chest-style menu). {@code InventoryScreen} declares its own
- *  separate override and is handled by {@code InventoryThemeInventoryLabelsMixin} instead. Cancel-and-
- *  redraw rather than recoloring vanilla's own draw call in place, matching the already-shipped
- *  {@code StorageOverlaySlotMixin#killer560smod$hideStorageLabels}/{@code SpiritLeapHideMixin}'s exact
- *  same technique for this exact method - safer than an {@code @ModifyArg} into a two-call method where
- *  picking the wrong ordinal recolors the wrong line. */
+/** Restyles the title/"Inventory" label text to the theme's accent. {@code AbstractContainerScreen} is the one place
+ *  that declares the generic {@code extractLabels}, so this covers every chest-style menu; {@code InventoryScreen}
+ *  has its own override, handled by {@code InventoryThemeInventoryLabelsMixin}. Cancel-and-redraw, as
+ *  {@code StorageOverlaySlotMixin} does, is safer than a {@code @ModifyArg} into a two-call method where the
+ *  wrong ordinal recolors the wrong line. */
 @Mixin(AbstractContainerScreen.class)
 public abstract class InventoryThemeContainerLabelsMixin {
 

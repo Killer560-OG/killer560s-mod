@@ -10,11 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Collection Tracker settings ({@code killer560smod-collectiontracker.json}): the switch, the picked collections (Hypixel
- * collection ids such as {@code WHEAT} or {@code INK_SACK:3}, in the order picked, at most {@link #MAX_SELECTED}) and
- * Show Rate. Off by default.
- */
+/** Collection Tracker settings ({@code killer560smod-collectiontracker.json}): the switch, up to {@link #MAX_SELECTED} picked collection ids in pick order, and Show Rate. */
 public final class CollectionTrackerConfig {
 
     public static final int MAX_SELECTED = 30;
@@ -46,8 +42,7 @@ public final class CollectionTrackerConfig {
             cfg.enabled = ConfigJson.getBool(obj, "enabled", cfg.enabled);
             cfg.showRate = ConfigJson.getBool(obj, "showRate", cfg.showRate);
             cfg.onlyRecent = ConfigJson.getBool(obj, "onlyRecent", cfg.onlyRecent);
-            // Set the field, never the setter: the setter calls selectionChanged, which asks for the instance this
-            // load has not stored yet, and the first load then recursed until the stack overflowed.
+            // Set the field, never the setter: it calls selectionChanged, which needs the instance this load has not stored yet.
             cfg.recentSeconds = Math.max(RECENT_MIN, Math.min(RECENT_MAX,
                     ConfigJson.getInt(obj, "recentSeconds", cfg.recentSeconds)));
             JsonArray arr = ConfigJson.getArray(obj, "selected");
@@ -77,7 +72,6 @@ public final class CollectionTrackerConfig {
 
     public boolean isEnabled() { return enabled && com.killer560.hub.util.SkyblockGate.allows(); }
 
-    /** The switch itself, whatever the Skyblock Only gate says (the menu row and the HUD editor). */
     public boolean isEnabledRaw() { return enabled; }
 
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
@@ -96,7 +90,6 @@ public final class CollectionTrackerConfig {
         CollectionTracker.selectionChanged();
     }
 
-    /** Only Recent's window in seconds, {@link #RECENT_MIN} to {@link #RECENT_MAX}. */
     public int getRecentSeconds() { return recentSeconds; }
 
     public void setRecentSeconds(int seconds) {
@@ -104,12 +97,10 @@ public final class CollectionTrackerConfig {
         CollectionTracker.selectionChanged();
     }
 
-    /** The picked ids in pick order; do not modify. */
     public List<String> getSelected() { return selected; }
 
     public boolean isSelected(String id) { return selected.contains(id); }
 
-    /** Picks or drops {@code id}; a pick past {@link #MAX_SELECTED} is refused. */
     public void setSelected(String id, boolean on) {
         if (id == null || id.isBlank()) return;
         if (!on) {

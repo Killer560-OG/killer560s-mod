@@ -4,12 +4,10 @@ import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.hud.GuiRects;
 
 /**
- * The Green theme's first, simpler main menu background (killer560, 2026-10-15): a calm green forest at dusk over a
- * mossy floor. Kept beside the full forest ({@link MainMenuFireflies}) while the theme's designer picks; chosen by
- * {@link MainMenuScenes#GREEN_SCENE}. Mist bands drift low
- * between the trunks, leaves fall slowly, and fireflies wander and pulse. Like every scene, each position is a function
- * of the clock and a per-particle hash, so nothing is allocated or remembered between frames; it draws into the
- * {@link GuiRects} batch {@link MainMenuScenes#draw} already opened.
+ * The Green theme's first, simpler main menu background: a calm forest at dusk over a mossy floor with drifting mist,
+ * falling leaves and wandering fireflies. Kept beside the full forest ({@link MainMenuFireflies}), chosen by
+ * {@link MainMenuScenes#GREEN_SCENE}. Each position is a function of the clock and a per-particle hash, so nothing is
+ * allocated or remembered between frames.
  */
 final class MainMenuFirefliesSimple {
 
@@ -24,12 +22,10 @@ final class MainMenuFirefliesSimple {
 
         // Moonlight from above and a canopy glow.
         MainMenuScenes.glow(r, w / 2, -10, w * 0.6, h * 0.35, mint, 0x22, 6);
-        // A mossy forest floor: the lower third warms toward the switch-on green (designer, 2026-10-15: greener, with a
-        // gradient), under the trunks so they stand on it.
+        // A mossy forest floor: the lower third warms toward the switch-on green, under the trunks so they stand on it.
         int moss = MenuStyle.mix(panel, accent, 0.35f);
         r.gradient(0, h * 2 / 3, w, h, MenuStyle.alpha(moss, 0), MenuStyle.alpha(moss, 0x38));
 
-        // Tree trunks: tall soft columns at fixed hash positions, wider and dimmer toward the back.
         int trunks = Math.max(5, w / 90);
         for (int i = 0; i < trunks; i++) {
             double depth = MainMenuScenes.hash(i, 71);
@@ -40,7 +36,6 @@ final class MainMenuFirefliesSimple {
             r.fill(x + tw - 1, 0, x + tw, h, MenuStyle.alpha(trunkEdge, (int) (0x30 + depth * 0x40)));
         }
 
-        // Mist: wide faint bands sliding sideways at the foot of the trees.
         for (int k = 0; k < 3; k++) {
             double drift = Math.sin(t * (0.05 + k * 0.02) + k * 2.0) * w * 0.15;
             int cy = h - 20 - k * Math.max(14, h / 9);
@@ -48,7 +43,6 @@ final class MainMenuFirefliesSimple {
             MainMenuScenes.glow(r, (int) (w / 2 + drift), cy, w * 0.7, h * 0.09, mint, a, 5);
         }
 
-        // Leaves drifting down, tumbling side to side.
         int leaves = MainMenuFireflies.scaled(w * h / 7000.0, density, 10, 44);
         int leafLight = MenuStyle.mix(accent, 0xFFFFFFFF, 0.25f);
         double travel = h + 30.0;
@@ -69,7 +63,6 @@ final class MainMenuFirefliesSimple {
             r.fill(px, py, px + lw, py + lh, MenuStyle.alpha(r1 > 0.5 ? leafLight : accent, a));
         }
 
-        // Fireflies: a slow looping wander, each pulsing on its own beat.
         int flies = MainMenuFireflies.scaled(w * h / 6500.0, density, 12, 56);
         for (int i = 0; i < flies; i++) {
             double r1 = MainMenuScenes.hash(i, 91);

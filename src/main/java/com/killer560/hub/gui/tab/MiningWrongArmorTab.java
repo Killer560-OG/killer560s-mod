@@ -37,7 +37,7 @@ public class MiningWrongArmorTab extends BaseTab {
         return w;
     }
 
-    /** Each feature here has its own switch, so the card is ON while either is (menufix-1102 rule). */
+    /** Each feature here has its own switch, so the card is ON while either is. */
     @Override
     public List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
         return switchRows(built, "Wrong Armor Alert", "Jungle Pickaxe Alert");

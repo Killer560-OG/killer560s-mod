@@ -11,17 +11,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Dungeon Map + Interactive Map settings - see {@link LiveMapFeature} and {@link InteractiveMapFeature}.
+/** Persisted Dungeon Map + Interactive Map settings, see {@link LiveMapFeature} and {@link InteractiveMapFeature}.
  *  Everything new ships disabled / unbound.
  *  <p>
- *  The whole Interactive Map is cheat-build only as of 2026-09-20 - killer560: "the interactive map is the one where
- *  I click on a room and it etherwarps me to that room. and it can also start my secret route by clicking on it
- *  again and whatnot. That is a cheat." Auto Blood Rush, which only runs from that screen, is already cheat-gated.
- *  The HUD Dungeon Map stays legit, and on the legit jar it paints only what the vanilla dungeon map item has
- *  revealed (see {@link MapPainter}).
+ *  The whole Interactive Map is cheat-build only (it etherwarps to a room and starts its secret route); Auto Blood Rush,
+ *  which only runs from that screen, is cheat-gated too. The HUD Dungeon Map stays legit and on the legit jar paints only
+ *  what the vanilla map item has revealed (see {@link MapPainter}).
  *  <p>
- *  killer560, 2026-09-27: "the entire portion of interactive map is the teleport pathing" - Teleport Pathing's old
- *  separate on/off is gone; {@link #isInteractiveMapEnabled()} is now the only gate its settings need. */
+ *  Teleport Pathing has no on/off of its own: {@link #isInteractiveMapEnabled()} is the only gate its settings need. */
 public final class LiveMapConfig {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -32,69 +29,48 @@ public final class LiveMapConfig {
 
     private boolean enabled = false;
     private boolean showTeammates = true;
-    /** Teammates' names by their markers on this map while he holds a Spirit Leap or Infinileap (killer560, 2026-10-13:
-     *  "if i am holding my spirit leap i can choose if someones name on my map shows up or doesnt via a toggle"). */
+    /** Teammates' names by their markers on this map while he holds a Spirit Leap or Infinileap. */
     private boolean leapNames = false;
     private boolean classRecolorTeammates = true;
-    /** killer560s-mod-relay task (2026-09-21): dim/mark a room or door PartyRoomIntel reported but this
-     *  client has not scanned itself. Default ON, unlike most new settings - it only ever adds what a
-     *  teammate's own mod legitimately shared, same as the merge itself. */
+    /** Dim/mark a room or door PartyRoomIntel reported but this client has not scanned. Default ON: it only adds what a teammate's own mod shared. */
     private boolean markReportedRooms = true;
-    /** killer560, 2026-10-07: "make an option to have people's symbols be by player head for the default ones. It
-     *  should work on your own head as well." Both maps draw each player as their skin's face (with an orbiting
-     *  heading tick) instead of the arrow; a player whose skin is not known falls back to the arrow. Default OFF.
-     *  Saved under a NEW key: the old {@code playerHeads} option was removed on 2026-09-20, and an ancient config
-     *  still carrying it must not switch this on by itself.
-     *  Default ON since 2026-10-19: the map draws every player as their head ({@code MapRenderer.drawPlayerHead},
-     *  "Vanilla Head Marker" off by default). */
+    /** Both maps draw each player as their skin's face (with an orbiting heading tick) instead of the arrow; an unknown skin
+     *  falls back to the arrow. Default ON. Saved under a NEW key so an ancient config with the removed {@code playerHeads}
+     *  option cannot switch it on by itself. */
     private boolean playerHeads = true;
-    /** Pixels per 16-unit room. The map is 116 units square (6 rooms + 5 gaps), so the HUD map is
-     *  {@code 116 * roomPx / 16} pixels wide - see {@link MapPainter}. Replaced the old uniform "cellSize". */
+    /** Pixels per 16-unit room. The map is 116 units square (6 rooms + 5 gaps), so the HUD map is {@code 116 * roomPx / 16} pixels wide, see {@link MapPainter}. */
     private int roomPx = 16;
-    /** 0 Off, 1 Checkmarks, 2 Secrets, 3 Room Name, 4 Room Name + Secrets - the Checkmark Style.
-     *  ONE setting for both maps: the Dungeon Map HUD and the Interactive Map both read this, and both settings
-     *  tabs' "Room Labels" buttons write it (2026-10-05; the Interactive Map had its own copy until then). */
+    /** 0 Off, 1 Checkmarks, 2 Secrets, 3 Room Name, 4 Room Name + Secrets - the Checkmark Style. ONE setting for both maps; both tabs' "Room Labels" buttons write it. */
     private int roomLabels = 1;
 
     // ---- shared map appearance (HUD + interactive map) ----
-    // Defaults are the real dungeon map's own colors, decoded from Hypixel's MapColor bytes by the
-    // RoomType.kt / DoorType.kt - see MapPainter. killer560, 2026-09-17: ours drew every room the same gray.
+    // Defaults are the real dungeon map's own colors (see MapPainter).
     private boolean colourByType = true;
-    /** Undiscovered rooms are this much darker than their color. killer560, 2026-10-19: 0.4 made them too dark to read.
-     *  Default 0 since the reference colors (2026-10-19): the gray "?" room is then exactly the 65,65,65 and a
-     *  Funny Map room he has not opened exactly its {@code darker().darker()} (see {@link MapPainter#unexploredFill}). */
+    /** Undiscovered rooms are this much darker than their color. Default 0: the gray "?" room is exactly 65,65,65 and an unopened Funny Map room its {@code darker().darker()} (see {@link MapPainter#unexploredFill}). */
     public static final float DEFAULT_DARKEN_UNOPENED = 0f;
     private float darkenUnopened = DEFAULT_DARKEN_UNOPENED;
-    /** The look (killer560, 2026-10-19): a faint white wash, {@code MapConfig.kt} "Map Background Color"
-     *  (255, 255, 255, 50), with a 1px white border ("Map Border Color", "Border Thickness" 1). Until then 60% black with
-     *  the mod's orange border; {@link #migrateNoammLook} moves a file still holding those defaults. */
+    /** A faint white wash (255, 255, 255, 50) with a 1px white border; {@link #migrateNoammLook} moves a file still holding the old 60% black and orange border. */
     public static final int DEFAULT_MAP_BACKGROUND = 0x32FFFFFF;
     public static final int DEFAULT_MAP_BORDER = 0xFFFFFFFF;
     private static final int OLD_MAP_BACKGROUND = 0x99000000;
     private static final int OLD_MAP_BORDER = 0xFFCC6600;
     private int mapBackground = DEFAULT_MAP_BACKGROUND;
     private int mapBorderColor = DEFAULT_MAP_BORDER;
-    /** killer560, 2026-10-15: "Change checkmarks sprites to custom checkmark sprite so by default if it is off it uses
-     *  hypixels sprites. If it is on then it uses the one you created or they can make their own custom sprite." Off:
-     *  Hypixel's own marks (read off the map item, see {@link MapMarks}). On: {@link #checkmarkSource}. */
+    /** Off: Hypixel's own marks (read off the map item, see {@link MapMarks}). On: {@link #checkmarkSource}. */
     private boolean customCheckmarks = false;
     /** With Custom Checkmark Sprite on: 0 the mod's own sprites, 1 his own PNGs ({@link MapMarks}). */
     private int checkmarkSource = 0;
 
-    // ---- the cheat build's Funny Map (killer560, 2026-10-15: "Funnymap the toggle should be in cheat version only and
-    // that means it scans for rooms ... if on it should have show mimic room as a toggle and a recolor option for it
-    // there. In the normal map it cannot scan for mimic") ----
+    // ---- the cheat build's Funny Map (scans for rooms; Show Mimic Room and its recolor live here) ----
     private boolean funnyMap = false;
     private boolean showMimicRoom = true;
-    /** Stream Safe (cheat, killer560 2026-11-18): the game window draws the normal map, the Funny Map goes to a
-     *  capture-excluded overlay window only he sees (StreamSafeMap). */
+    /** Stream Safe (cheat): the game window draws the normal map, the Funny Map goes to a capture-excluded overlay window only he sees (StreamSafeMap). */
     private boolean streamSafe = false;
     /** Blended over the mimic room's own color at this color's alpha; 0x33 = the 20% red. */
     private int mimicColor = 0x33FF0000;
 
-    // ---- map themes (killer560, 2026-10-15, see MapThemes): Real Map, each menu preset, Match Menu Theme, Custom. The
-    // room colors are not settings of their own any more; they are the active theme's palette. Only Custom's are his,
-    // as named schemes edited in MapSchemeEditorScreen. ----
+    // ---- map themes (see MapThemes): Real Map, each menu preset, Match Menu Theme, Custom. Room colors are the active
+    // theme's palette; only Custom's are his, as named schemes edited in MapSchemeEditorScreen. ----
     private MapThemes.Theme mapTheme = MapThemes.Theme.REAL;
     private final java.util.List<MapThemes.Scheme> schemes = new java.util.ArrayList<>();
     private int activeScheme = 0;
@@ -108,71 +84,51 @@ public final class LiveMapConfig {
     private float mapScale = 5f;
     /** The reference "Font scale" 0.5..3. */
     private float fontScale = 1f;
-    /** On by default since 2026-10-19: the reference draws every room name and secret count with a shadow
-     *  ({@code Render2D.drawCenteredString}, {@code shadow = true}). */
+    /** On by default: the reference draws every room name and secret count with a shadow. */
     private boolean textShadow = true;
-    /** The double amber outline round a locked wither door (killer560, 2026-09-20: "wither doors are very hard to see").
-     *  OFF by default since 2026-11-01 (to-do Doc, "PREDICTIVE MAP MODE": "the wither doors should be black and the fairy
-     *  door should be pink no orange highlight. That is the default."). */
+    /** The double amber outline round a locked wither door. OFF by default. */
     private boolean witherDoorOutline = false;
-    /** The outline's color and thickness in rings of 1 px (killer560, 2026-11-02: "add an option to change the wither door
-     *  outline in dungeon map"). The defaults are the look it always had: the mod's amber, two rings. */
+    /** The outline's color and thickness in rings of 1 px; the defaults are the mod's amber, two rings. */
     public static final int DEFAULT_WITHER_DOOR_OUTLINE_COLOR = 0xFFFFAA00;
     public static final int DEFAULT_WITHER_DOOR_OUTLINE_THICKNESS = 2;
     public static final int MIN_WITHER_DOOR_OUTLINE_THICKNESS = 1;
     public static final int MAX_WITHER_DOOR_OUTLINE_THICKNESS = 4;
     private int witherDoorOutlineColor = DEFAULT_WITHER_DOOR_OUTLINE_COLOR;
     private int witherDoorOutlineThickness = DEFAULT_WITHER_DOOR_OUTLINE_THICKNESS;
-    /** Whether the Interactive Map's side panel shows the full Controls list or just its one-line hint
-     *  (2026-10-05: "See how cluttered that right side is, clean it up a bit"). Collapsed by default. */
+    /** Whether the Interactive Map's side panel shows the full Controls list or just its one-line hint. Collapsed by default. */
     private boolean mapControlsExpanded = false;
     private boolean classBorderColour = false;
     /** 0 Off, 1 Holding Leap, 2 Always. */
     private int playerNames = 0;
     private float iconScale = 1f;
-    /** killer560, 2026-09-27: "for the extra info it needs to show things like bat, mimic, prince. Also it
-     *  needs to tell me s+ secrets ..." - the Interactive Map legend's own readout of what
-     *  {@code ScoreCalculatorFeature} already tracks for the run. Default ON like Mark Reported Rooms - it
-     *  only ever adds information, never changes what's drawn. */
+    /** The Interactive Map legend's readout of what {@code ScoreCalculatorFeature} tracks (bat, mimic, prince, S+ secrets). Default ON: it only adds information. */
     private boolean showExtraInfo = true;
 
     // ---- Teleport pathing / automation (cheat) ----
-    // killer560, 2026-09-27: "You do not need teleport pathing. The entire portion of interactive map is the
-    // teleport pathing. Add into interactive map as a whole the settings under the pathing section of it." -
-    // there is no separate on/off for this any more; whatever ran while "Teleport Pathing" was on now just
-    // runs whenever Interactive Map itself (isInteractiveMapEnabled()) is on. The settings below moved under
-    // the Interactive Map tab's own Automation section, unchanged otherwise.
+    // No separate on/off: these run whenever Interactive Map itself (isInteractiveMapEnabled()) is on.
     private int startKeyCode = -1;
     private int lockedDoorKeyCode = -1;
-    /** killer560, 2026-09-29: "Make a third button bind for go to a room and secret it." - a separate bind that
-     *  does what the double press does (path to the room's Auto Routes START node, then run its secrets) on a
-     *  single press. Unbound by default so it cannot clash with a key he already uses. */
+    /** A separate bind that does what the double press does (path to the room's Auto Routes START node, then run its secrets) on one press. Unbound by default. */
     private int goSecretKeyCode = -1;
     private boolean faceDoorOnArrival = false;
-    /** killer560, 2026-09-27: "Keep the keep chunks loaded section on by default." */
+    /** Keep chunks loaded: on by default. */
     private boolean keepChunksLoaded = true;
     /** The reference PathSettings defaults. */
     private float yawStep = 6f;
     private float pitchStep = 7f;
     private double hWeight = 6.7;
     private int timeoutMs = 670;
-    /** Client ticks from one etherwarp hop to the next (killer560, 2026-10-09: "add an amount of ticks to make the
-     *  etherwarps as well. I want to be sure it is actually etherwarping every tick"). 1 = a hop every tick. */
+    /** Client ticks from one etherwarp hop to the next; 1 = a hop every tick. */
     private int etherwarpTickGap = 1;
     public static final int MIN_ETHERWARP_TICK_GAP = 1;
     public static final int MAX_ETHERWARP_TICK_GAP = 10;
-    /** killer560, 2026-09-27: "it shows a small circle at each etherwarp spot ... and a line from one spot to
-     *  another. Make it a toggleable section." Off by default like every other new toggle. */
+    /** A small circle at each etherwarp spot and a line between them. Off by default. */
     private boolean showEtherwarpPath = false;
-    /** killer560, 2026-09-29: "If I click a different room mid path then it goes doesn't have to be a double
-     *  click same with dooring." - a press on another room (or door) while a path is already running cancels
-     *  that path and re-plans to the new goal. Without it the press is swallowed: {@code ClearExecutor.etherPath}
-     *  refuses a second search while one is in flight, and a path planned from a position you have since warped
-     *  away from can never execute ({@code ClearNode.inside} wants you within 0.32 blocks of its first hop). */
+    /** A press on another room (or door) while a path runs cancels it and re-plans: otherwise the press is swallowed, since
+     *  {@code ClearExecutor.etherPath} refuses a second search in flight and a path planned from a spot you warped away from
+     *  can never execute ({@code ClearNode.inside} wants you within 0.32 blocks of its first hop). */
     private boolean mapRetargetMidPath = true;
-    /** killer560, 2026-09-29: "If I double click a room then it should auto pathfind to the start node to start
-     *  secreting." - a second press on the same room inside {@link #mapDoublePressMs} goes to that room's Auto
-     *  Routes START node instead of to the room's own standing spot. */
+    /** A second press on the same room inside {@link #mapDoublePressMs} goes to that room's Auto Routes START node instead of its own standing spot. */
     private boolean mapDoublePressStartNode = true;
     /** How long after a map press a second press on the same room still counts as a double press. */
     private int mapDoublePressMs = 400;
@@ -223,16 +179,13 @@ public final class LiveMapConfig {
         if (obj != null) {
             BOOLS.load(cfg, obj);
             cfg.playerHeads = ConfigJson.getBool(obj, "playerHeadMarkers", true);
-            // Migration: the old uniform "cellSize" (4..16, default 8) was one grid step; a room is now two
-            // of those, so an existing config keeps roughly the map size it had.
+            // Migration: the old uniform "cellSize" was one grid step; a room is now two, so keep roughly the map size.
             cfg.setRoomPx(ConfigJson.getInt(obj, "roomPx", ConfigJson.getInt(obj, "cellSize", 8) * 2));
             cfg.setRoomLabels(ConfigJson.getInt(obj, "roomLabels", 1));
 
             cfg.setDarkenUnopened(ConfigJson.getFloat(obj, "darkenUnopened", DEFAULT_DARKEN_UNOPENED));
-            // Migration, once (2026-10-19): a file saved with an OLD default (0.4, then 0.15, then 0.05) never picks up
-            // the new one, because a saved key wins over the default - every instance he has still read 0.4, the value
-            // he called too dark to read. Exactly an old default is taken as never chosen; anything else he set stays.
-            // The second flag covers files saved while 0.05 was the default (before the reference colors).
+            // Migration, once: a file saved with an OLD default (0.4, 0.15, 0.05) never picks up the new one (a saved key wins),
+            // so exactly an old default is taken as never chosen; anything else he set stays.
             boolean firstDone = ConfigJson.getBool(obj, "darkenUnopenedDefault1019", false);
             if (!ConfigJson.getBool(obj, "darkenUnopenedNoamm1019", false)
                     && ((!firstDone && (Math.abs(cfg.darkenUnopened - 0.4f) < 1e-4f
@@ -240,8 +193,7 @@ public final class LiveMapConfig {
                         || Math.abs(cfg.darkenUnopened - 0.05f) < 1e-4f)) {
                 cfg.darkenUnopened = DEFAULT_DARKEN_UNOPENED;
             }
-            // "hatchUnexplored" (Stripe Unexplored) is gone and a saved value is ignored: killer560, 2026-10-19, "That
-            // stripe should never exist no matter what setting." An old file still holding the key loads fine.
+            // "hatchUnexplored" (Stripe Unexplored) is gone; a saved value is ignored.
             cfg.mapBackground = ConfigJson.getInt(obj, "mapBackground", DEFAULT_MAP_BACKGROUND);
             cfg.mapBorderColor = ConfigJson.getInt(obj, "mapBorderColor", DEFAULT_MAP_BORDER);
             // "checkmarkSprites" (sprites vs font glyphs) is gone: the marks are Hypixel's unless he picks his own.
@@ -258,17 +210,14 @@ public final class LiveMapConfig {
             cfg.setWitherDoorOutlineThickness(ConfigJson.getInt(obj, "witherDoorOutlineThickness",
                     DEFAULT_WITHER_DOOR_OUTLINE_THICKNESS));
             migrateNoammLook(cfg, obj);
-            // "mapRoomLabels" (the Interactive Map's own copy of Room Labels) is gone: killer560 (2026-10-05)
-            // "have the map have the same settings for room name having the secrets ... as the regular map,
-            // they should be the same and synced". Both maps read roomLabels; an old key is simply ignored.
+            // "mapRoomLabels" is gone: both maps read roomLabels and an old key is ignored.
             cfg.setPlayerNames(ConfigJson.getInt(obj, "playerNames", 0));
             cfg.setIconScale(ConfigJson.getFloat(obj, "iconScale", 1f));
 
             cfg.startKeyCode = com.killer560.hub.util.KeyUtil.sanitizeBind(ConfigJson.getInt(obj, "startKeyCode", -1));
             cfg.lockedDoorKeyCode = com.killer560.hub.util.KeyUtil.sanitizeBind(ConfigJson.getInt(obj, "lockedDoorKeyCode", -1));
             cfg.goSecretKeyCode = com.killer560.hub.util.KeyUtil.sanitizeBind(ConfigJson.getInt(obj, "goSecretKeyCode", -1));
-            // Migration: files saved before 2026-09-27 have an explicit "keepChunksLoaded" (usually false,
-            // the old default) - honor it. A file with no key at all (fresh install) now ships true.
+            // Migration: an explicit "keepChunksLoaded" in a file saved before the default changed is honored; no key ships true.
             cfg.keepChunksLoaded = ConfigJson.getBool(obj, "keepChunksLoaded", true);
             cfg.yawStep = clamp(ConfigJson.getFloat(obj, "yawStep", 6f), 2f, 10f);
             cfg.pitchStep = clamp(ConfigJson.getFloat(obj, "pitchStep", 7f), 2f, 10f);
@@ -285,10 +234,8 @@ public final class LiveMapConfig {
     }
 
     /**
-     * Once (2026-10-19, the reference look): a file saved before it holds every setting, so the new defaults would never
-     * reach him - a saved key wins over the default, as with Darken Unexplored above. A value that is exactly an OLD
-     * default is taken as never chosen and moved to the new one: the 60% black background, the orange border, Text Shadow
-     * off and Player Heads off. Anything else he set stays, and the flag saved with the file stops it running again.
+     * Once: moves a value that is exactly an OLD default (60% black background, orange border, Text Shadow off, Player
+     * Heads off) to the new one, since a saved key would otherwise win. Anything else he set stays; the saved flag stops a rerun.
      */
     private static void migrateNoammLook(LiveMapConfig cfg, JsonObject obj) {
         if (ConfigJson.getBool(obj, "noammLook1019", false)) {
@@ -305,10 +252,8 @@ public final class LiveMapConfig {
     }
 
     /**
-     * killer560, 2026-10-15: "dont have a room size slider since they scroll to adjust it" - the Room Size slider is
-     * gone and the map is sized only by the HUD editor's scroll (its own HUD scale). A config still carrying a Room
-     * Size other than 16 has that folded into the map's HUD scale once, so the map stays the size he had it, and Room
-     * Size goes back to 16 where nothing can change it.
+     * The Room Size slider is gone; the map is sized by the HUD editor's scroll. A Room Size other than 16 is folded into the
+     * map's HUD scale once, so the map keeps its size, and Room Size goes back to 16.
      */
     private static void migrateRoomPx(LiveMapConfig cfg) {
         if (cfg.roomPx == 16) {
@@ -476,8 +421,7 @@ public final class LiveMapConfig {
         this.colourByType = v;
     }
 
-    /** The palette the maps paint with right now: the active theme's, or the active Custom scheme's. Never changed by
-     *  the caller. */
+    /** The palette the maps paint with right now: the active theme's, or the active Custom scheme's. Never changed by the caller. */
     public int[] palette() {
         if (mapTheme == MapThemes.Theme.CUSTOM) {
             MapThemes.Scheme s = activeSchemeOrNull();
@@ -542,8 +486,7 @@ public final class LiveMapConfig {
         this.mapBackground = v;
     }
 
-    /** The border as drawn: the untouched default (white; also the old orange) follows the menu theme's accent, a color the
-     *  player picked stays (killer560, 2026-11-08: the map outline was not following the theme). Amber keeps the default. */
+    /** The border as drawn: the untouched default (white; also the old orange) follows the menu theme's accent, a picked color stays. Amber keeps the default. */
     public int drawnBorderColor() {
         return mapBorderColor == DEFAULT_MAP_BORDER && com.killer560.hub.gui.ThemeAccent.themed() != null
                 ? com.killer560.hub.gui.ThemeAccent.accent(0xFFCC6600) : mapBorderColor;
@@ -592,8 +535,7 @@ public final class LiveMapConfig {
         this.funnyMap = v;
     }
 
-    /** Whether the Dungeon Map may draw what the world scan found beyond what the dungeon map item shows. Cheat build
-     *  only: on the legit jar javac folds this to false. */
+    /** Whether the Dungeon Map may draw what the world scan found beyond the map item. Cheat build only: on the legit jar javac folds this to false. */
     public boolean isFunnyMap() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && funnyMap && !StreamSafeMap.hidingFunny();
     }
@@ -677,8 +619,7 @@ public final class LiveMapConfig {
         }
     }
 
-    /** "New Custom Scheme": a new scheme starting from the palette on screen, made active (Custom). Caller saves.
-     *  @return its index */
+    /** "New Custom Scheme": starts from the palette on screen, made active (Custom). Caller saves. @return its index */
     public int newScheme() {
         java.util.Set<String> taken = new java.util.HashSet<>();
         for (MapThemes.Scheme s : schemes) {
@@ -732,10 +673,9 @@ public final class LiveMapConfig {
     }
 
     /**
-     * Reads the theme and the saved schemes. A config from before 2026-10-15 has {@code mapTheme} 0 Real, 1 Amber or
-     * 2 Custom, the live colors as {@code colorNormal}... and the old Custom slot as {@code customColorNormal}...: a
-     * file whose theme was Custom, or whose live colors were hand-edited away from both stock presets, keeps them as
-     * "Scheme 1" (and a different saved Custom slot as "Saved Custom"), so nothing he picked is lost.
+     * Reads the theme and the saved schemes. An old config ({@code mapTheme} 0 Real, 1 Amber or 2 Custom, live colors as
+     * {@code colorNormal}..., old slot as {@code customColorNormal}...) whose theme was Custom or whose live colors were
+     * hand-edited keeps them as "Scheme 1" (a different Custom slot as "Saved Custom").
      */
     private static void loadThemes(LiveMapConfig cfg, JsonObject obj) {
         if (obj.has("mapSchemes") && obj.get("mapSchemes").isJsonArray()) {
@@ -912,8 +852,7 @@ public final class LiveMapConfig {
     }
 
     // ---------------------------------------------------------------- teleport pathing / automation (cheat)
-    // killer560: "the entire portion of interactive map is the teleport pathing" - no separate enabled flag;
-    // every getter below is gated on Interactive Map's own cheatGate() instead of a second toggle.
+    // Every getter below is gated on Interactive Map's own cheatGate().
 
     public int getStartKeyCode() {
         return startKeyCode;
@@ -1020,9 +959,7 @@ public final class LiveMapConfig {
         return mapDoublePressMs;
     }
 
-    /** Clamped to the slider's own 150-1000 range, which contains the 400 default - a setter that clamps to a
-     *  range its field's default falls outside makes the default unreachable once the setter has run (see the
-     *  Breaker Aura cooldown bug, fixed 2026-09-27). */
+    /** Clamped to the slider's own 150-1000 range, which contains the 400 default (a clamp excluding the default makes it unreachable). */
     public void setMapDoublePressMs(int v) {
         this.mapDoublePressMs = Math.max(150, Math.min(1000, v));
     }

@@ -12,11 +12,8 @@ import net.minecraft.client.Minecraft;
 import java.util.List;
 
 /**
- * {@code /invsort} - opens the layouts menu ({@link InventorySorterScreen}), where layouts are made, saved, renamed,
- * deleted and bound to keys. The commands only APPLY a layout (killer560, 2026-10-08: "You should be able to set
- * keybinds to swap to different inventories and do it through commands still, just not saving through commands"):
- * {@code /invsort apply <name>}, {@code /invsort list}, {@code /invsort stop}. Cheat build only - the whole command
- * is never registered in a legit jar.
+ * {@code /invsort} opens the layouts menu ({@link InventorySorterScreen}); the commands only APPLY a layout:
+ * {@code /invsort apply <name>}, {@code /invsort list}, {@code /invsort stop}. Cheat build only.
  */
 public final class InventorySorterCommands {
 

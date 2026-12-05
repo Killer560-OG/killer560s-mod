@@ -12,9 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Loadout Keybinds settings - see {@link LoadoutKeybindsFeature}'s class doc for the real
- *  loadout-navigation this is built on. Ships disabled by default, same as every other new
- *  feature in this mod. */
+/** Persisted Loadout Keybinds settings, off by default; see {@link LoadoutKeybindsFeature}. */
 public final class LoadoutKeybindsConfig {
 
     private static final Path CONFIG_PATH =
@@ -25,21 +23,18 @@ public final class LoadoutKeybindsConfig {
     private boolean enabled = false;
     private int nextPageKey = Keys.RIGHT;
     private int previousPageKey = Keys.LEFT;
-    /** A key that sends /loadouts from anywhere (killer560, 2026-10-18: "a bind to open the loadouts page"). -1 = unbound. */
+    /** A key that sends /loadouts from anywhere. -1 = unbound. */
     private int openKey = -1;
-    /** Highlight Selected Loadout (killer560, 2026-11-03: "also in loadout if one is selected have it highlighted"). */
+    /** Highlight Selected Loadout. */
     private boolean highlightSelected = true;
-    // Real default keys own: 1-9, 0, minus, equals - matching a real vanilla keyboard
-    // row's natural left-to-right order for slots 1-12.
+    // Default keys: 1-9, 0, minus, equals, left to right for slots 1-12.
     private final int[] slotKeys = {
             Keys.NUM_1, Keys.NUM_2, Keys.NUM_3, Keys.NUM_4,
             Keys.NUM_5, Keys.NUM_6, Keys.NUM_7, Keys.NUM_8,
             Keys.NUM_9, Keys.NUM_0, Keys.MINUS, Keys.EQUAL
     };
 
-    /** What each slot's key does (killer560, 2026-10-13: "a toggle per keybind to have that keybind open the menu and
-     *  swap then close it or just only swap if you are in the menu"). Default {@link Mode#ONLY_IN_MENU}, the
-     *  behavior every bind had before, so nothing changes until he flips one. */
+    /** What each slot's key does; default {@link Mode#ONLY_IN_MENU}. */
     public enum Mode {
         ONLY_IN_MENU("Only In Menu"),
         OPEN_SWAP_CLOSE("Open, Swap, Close");

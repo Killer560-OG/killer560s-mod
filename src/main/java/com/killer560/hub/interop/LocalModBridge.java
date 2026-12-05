@@ -5,23 +5,17 @@ import java.util.Map;
 /**
  * Optional extra: read another dungeon mod's own dungeon state out of this Minecraft's memory.
  * <p>
- * <b>This only does anything if the player already has that mod installed here</b>, which is exactly why it is
- * off by default and why nothing else in the mod is allowed to depend on it - killer560 (2026-09-20): "The
- * issue with reading their mods based of me having them assumes someone else using my mod also has them. Which
- * I don't want them to have to do." It helps his own instance and nothing more; {@link SelfDerivation} and
- * {@link InteropChatParser} are what make the feature real for everyone else.
+ * <b>This only does anything if the player already has that mod installed here</b>, so it is off by default and
+ * nothing else may depend on it; {@link SelfDerivation} and {@link InteropChatParser} serve everyone else.
  * <p>
- * <b>Read-only, and local-only.</b> Every access goes through {@link ReadOnlyReflect}, which will only resolve
- * a zero-argument {@code get*}/{@code is*} method and refuses anything else, so there is no code path in this
- * package that can set a field, call a setter, trigger an action, or make one of those mods send anything.
- * Those mods each run their own relay/websocket to share party data between their users; we do not connect to
- * any of them, and nothing here touches their networking classes.
+ * <b>Read-only, and local-only.</b> Every access goes through {@link ReadOnlyReflect}, which resolves only
+ * zero-argument {@code get*}/{@code is*} methods, so nothing here can set a field, trigger an action or make those
+ * mods send anything. We never connect to their relays or touch their networking classes.
  * <p>
- * Every lookup is resolved once and cached - including failures - so a mod that is missing, or that renamed a
- * field in its next update, costs one reflective miss for the whole session and then degrades silently to "no
- * data". Nothing here logs per poll and nothing here can throw into the caller.
+ * Every lookup is resolved once and cached, failures included, so a missing or renamed field costs one reflective
+ * miss per session and then degrades silently to "no data". Nothing logs per poll or throws into the caller.
  * <p>
- * What we read, per mod (source checked on disk, 2026-09-20):
+ * What we read, per mod:
  * <ul>
  * <li><b>NoammAddons</b> {@code utils.dungeons.map.handlers.ScoreCalculation} (Kotlin {@code object}):
  * {@code getMimicKilled()}, {@code getPrinceKilled()}, {@code getBatKilled()}, {@code getFoundSecrets()},
@@ -117,9 +111,8 @@ public final class LocalModBridge {
         }
     }
 
-    /** Odin exposes everything we want through one read-only facade object, so this is six getter calls and
-     *  no walking of its internals. Odin has no per-room secret map worth reading here - its room objects are
-     *  map tiles, and the party-chat route already covers what it announces (nothing, for secrets). */
+    /** Odin exposes everything we want through one read-only facade: six getter calls, no walking of internals.
+     *  Its room objects are map tiles, so there is no per-room secret map to read. */
     private static void pollOdin() {
         String who = "Odin";
         if (Boolean.TRUE.equals(ReadOnlyReflect.objectGetter(ODIN_DUNGEON, "getMimicKilled").readBoolean())) {

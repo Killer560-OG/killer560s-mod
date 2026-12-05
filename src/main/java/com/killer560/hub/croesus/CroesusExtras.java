@@ -33,17 +33,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Croesus extras (2026-10-25, dungeon-gaps-1025 item 5), all legit - they only drop a click he made or show a number:
+ * Croesus extras, all legit (they only drop a click he made or show a number):
  * <ul>
- *   <li>Reroll Protection ("Reroll Value"): his click on a reward chest's Kismet
- *   "Reroll Chest" button (slot 50) is dropped while the chest's profit is above the threshold, or while prices have not
- *   loaded (the chest's worth is then unknown). Ctrl lets it through. One chat line per chest screen.</li>
- *   <li>Kismet Count ("Kismet Amount"): the Kismet Feathers in his inventory as
- *   the reroll button's stack number. Inventory only: the client is never told what his sacks hold.</li>
- *   <li>Croesus Chests HUD: Hypixel's own tab line {@code " Unclaimed chests: N"} (
- *   {@code unclaimedChestsRegex}) as "N/60", and his Kismet Feathers, outside the menu; a chat warning once N reaches
- *   Chest Warning At (the threshold, 55). Never a guess: the number is the tab's, with its age once it is not in the
- *   tab of the world he is in.</li>
+ *   <li>Reroll Protection: his click on a chest's Kismet "Reroll Chest" button (slot 50) is dropped while the chest's
+ *   profit is above the threshold or prices have not loaded; Ctrl lets it through. One chat line per chest screen.</li>
+ *   <li>Kismet Count: the Kismet Feathers in his inventory (never sacks) as the reroll button's stack number.</li>
+ *   <li>Croesus Chests HUD: the tab's " Unclaimed chests: N" as "N/60" and his Kismet Feathers, with a chat warning at
+ *   Chest Warning At. Never a guess: the number is the tab's, with its age once it is not from the current world.</li>
  * </ul>
  */
 public final class CroesusExtras {
@@ -143,8 +139,7 @@ public final class CroesusExtras {
         }
     }
 
-    /** From {@code croesus/mixin/CroesusRerollMixin} at HEAD of {@code AbstractContainerScreen#slotClicked}: his clicks
-     *  only (Auto Croesus sends through the game mode directly and never passes here). */
+    /** From {@code CroesusRerollMixin} at HEAD of {@code slotClicked}: his clicks only (Auto Croesus never passes here). */
     public static boolean shouldBlockSlotClick(AbstractContainerScreen<?> screen, Slot slot, int slotId, ContainerInput input) {
         CroesusConfig cfg = CroesusConfig.getInstance();
         if (!cfg.isRerollProtection() || slot == null || slotId != DungeonChestValuer.REROLL_BUTTON_SLOT
@@ -189,12 +184,10 @@ public final class CroesusExtras {
         return true;
     }
 
-    /** For the testkit: rerolls Reroll Protection has dropped. */
     public static int blockedRerolls() {
         return blockedRerolls;
     }
 
-    // ---- Kismet Count on the reroll button -----------------------------------------------------------------------
 
     /** After the slot's item is drawn (CroesusSlotMixin TAIL): his Kismet Feathers as the reroll button's number. */
     public static void drawKismetCount(GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot) {
@@ -212,7 +205,6 @@ public final class CroesusExtras {
 
     private static volatile String lastDrawnKismetText = null;
 
-    /** For the testkit: the number last drawn on a reroll button (null before any). */
     public static String lastDrawnKismetText() {
         return lastDrawnKismetText;
     }
@@ -302,7 +294,6 @@ public final class CroesusExtras {
 
     private static volatile List<String> lastHudLines = List.of();
 
-    /** For the testkit: the lines the Croesus Chests HUD drew last. */
     public static List<String> lastHudLines() {
         return lastHudLines;
     }

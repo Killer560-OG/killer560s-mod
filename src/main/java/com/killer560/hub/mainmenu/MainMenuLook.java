@@ -4,9 +4,9 @@ import com.killer560.hub.gui.MenuConfig;
 import com.killer560.hub.gui.MenuTheme;
 
 /**
- * What the main menu draws right now, resolved from its Style (killer560, 2026-10-15): Match Menu Theme takes the mod
- * menu's theme and that theme's background; Separate Theme takes the main menu's own theme and ITS background; Custom
- * takes its own theme and every look setting. Cached until either config changes.
+ * What the main menu draws right now, resolved from its Style: Match Menu Theme takes the mod menu's theme and
+ * background; Separate Theme takes the main menu's own theme and ITS background; Custom takes its own theme and every
+ * look setting. Cached until either config changes.
  *
  * @param colours  the five base colors (accent, panel, card, text, on-switch), as {@link MenuTheme#base()}
  * @param theme    the theme they came from (CUSTOM for the menu's Custom colors)
@@ -104,10 +104,9 @@ public record MainMenuLook(int[] colours, MenuTheme theme, MainMenuThemeConfig.S
     public static MainMenuThemeConfig.Scene sceneFor(MenuTheme theme) { return sceneFor(theme, false); }
 
     /**
-     * Each theme's own background in the Main Menu Scene mode (killer560, 2026-10-16). Fancy: Amber's aurora picture, Ocean's
-     * Cavern Falls, Dark's Milky Way, Light's Soft Light, Viridian's slime boss. Simple: each theme's floating particles
-     * ({@link SimpleScenes}) - embers, bubbles, stardust, fireflies; Light keeps Soft Light ("Keep light as only the one
-     * option"). Custom shows the embers in its own colors in both.
+     * Each theme's own background in the Main Menu Scene mode. Fancy: Amber's aurora picture, Ocean's Cavern Falls,
+     * Dark's Milky Way, Light's Soft Light, Viridian's slime boss. Simple: each theme's floating particles
+     * ({@link SimpleScenes}); Light keeps Soft Light. Custom shows the embers in its own colors in both.
      */
     public static MainMenuThemeConfig.Scene sceneFor(MenuTheme theme, boolean simple) {
         if (theme == null) return simple ? MainMenuThemeConfig.Scene.SIMPLE_EMBERS : MainMenuThemeConfig.Scene.EMBERS;
@@ -117,9 +116,7 @@ public record MainMenuLook(int[] colours, MenuTheme theme, MainMenuThemeConfig.S
             case DARK -> simple ? MainMenuThemeConfig.Scene.SIMPLE_STARDUST : MainMenuThemeConfig.Scene.STARFIELD;
             case LIGHT -> MainMenuThemeConfig.Scene.SOFT_LIGHT;
             case GREEN -> simple ? MainMenuThemeConfig.Scene.SIMPLE_FIREFLIES : MainMenuThemeConfig.Scene.FIREFLIES;
-            // killer560 (2026-10-16): "remove aurora from custom, we won't have a custom one", then "for custom on fancy or
-            // plain have it do the colors of their custom theme" - Custom has no painted scene; in both modes it shows the
-            // Simple embers in its own colors.
+            // Custom has no painted scene; in both modes it shows the Simple embers in its own colors.
             case CUSTOM -> MainMenuThemeConfig.Scene.SIMPLE_EMBERS;
             // A theme added later: a light one gets the soft light, a dark one embers in its own colors.
             default -> com.killer560.hub.gui.MenuStyle.luminance(theme.base()[1]) > 0.5f

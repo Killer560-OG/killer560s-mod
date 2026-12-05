@@ -7,16 +7,15 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Architect's First Draft - see {@link com.killer560.hub.architect.ArchitectDraftFeature}. The Auto Get row only
- *  exists on the cheat build, at the bottom under the red Cheat header (killer560, 2026-10-14). */
+/** Architect's First Draft; see {@link com.killer560.hub.architect.ArchitectDraftFeature}. The Auto Get row only exists on
+ *  the cheat build, at the bottom under the red Cheat header. */
 public class ArchitectDraftTab extends BaseTab {
 
     public ArchitectDraftTab() {
         super("Architect's First Draft");
     }
 
-    /** The click message and Auto Get each run alone (ArchitectDraftFeature checks either). Several independent features side by side, so the card is ON while any is on
-     *  (CLAUDE.md masterToggles rule; menufix-1102 sweep). */
+    /** The click message and Auto Get each run alone (ArchitectDraftFeature checks either). Independent features side by side, so the card is ON while any is on. */
     @Override
     public java.util.List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(
             java.util.List<net.minecraft.client.gui.components.AbstractWidget> built) {

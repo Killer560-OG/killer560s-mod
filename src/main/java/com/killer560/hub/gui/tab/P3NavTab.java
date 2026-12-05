@@ -18,11 +18,8 @@ import java.util.function.IntSupplier;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * P3 Nav settings - the F7/M7 Phase 3 gate highlight and terminal/device ESP
- * (see {@link com.killer560.hub.p3nav.P3NavFeature}). Everything here defaults OFF.
- * <p>
- * "Through Walls" only exists on the cheat build, and its section header is the red cheat-only one
- * ({@link SectionHeaders#header(String, boolean)}), same as Dungeon Mob Highlight's.
+ * P3 Nav settings: the F7/M7 Phase 3 gate highlight and terminal/device ESP ({@link com.killer560.hub.p3nav.P3NavFeature}).
+ * All default OFF. "Through Walls" exists only on the cheat build, under a red header ({@link SectionHeaders#header(String, boolean)}).
  */
 public class P3NavTab extends BaseTab {
 
@@ -46,8 +43,7 @@ public class P3NavTab extends BaseTab {
         int col2X = contentX + colW + gap;
         int y = contentY;
 
-        // No switch over the whole tab (killer560, 2026-10-14): the gate, terminal and device highlights are independent,
-        // each has its own switch, and the card is ON while any is.
+        // No switch over the whole tab: each highlight has its own and the card is ON while any is.
 
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Gate Highlight", false));
         y += 16;
@@ -77,7 +73,7 @@ public class P3NavTab extends BaseTab {
                 cfg::save, null, contentX, y, colW, 18));
         y += 30;
 
-        // ---- Terminal / Device Highlight (depth-tested; "ESP" was inaccurate AND cheat-sounding) ----
+        // ---- Terminal / Device Highlight (depth-tested) ----
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Terminal / Device Highlight", false));
         y += 16;
 

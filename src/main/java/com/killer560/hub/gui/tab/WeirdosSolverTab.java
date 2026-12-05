@@ -6,8 +6,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Weirdos Solver settings - see {@link com.killer560.hub.puzzlesolvers.WeirdosSolverFeature}'s class doc
- *  for the real dialogue-matching logic this is built on. */
+/** Weirdos Solver settings, see {@link com.killer560.hub.puzzlesolvers.WeirdosSolverFeature}'s class doc for the dialogue matching. */
 public class WeirdosSolverTab extends BaseTab {
 
     public WeirdosSolverTab() {

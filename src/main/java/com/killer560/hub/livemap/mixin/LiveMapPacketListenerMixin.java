@@ -18,13 +18,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Interactive Map packet hooks (the reference InteractiveMap / ClearExecutor):
- * <ul>
- * <li>"Keep chunks loaded" - the reference cancels {@code ClientboundForgetLevelChunkPacket} so far rooms stay scannable and
- * raycastable for long teleport paths.
- * <li>{@code ClientboundPlayerPositionPacket} - the executor's "server synced the last teleport" signal.
- * </ul>
- * Both inject after {@code PacketUtils.ensureRunningOnSameThread}, so they run once, on the client thread.
+ * Interactive Map packet hooks: "Keep chunks loaded" cancels {@code ClientboundForgetLevelChunkPacket} so far rooms stay
+ * scannable, and {@code ClientboundPlayerPositionPacket} tells the executor the server synced the last teleport.
+ * Both inject after {@code ensureRunningOnSameThread}, so they run once, on the client thread.
  */
 @Mixin(ClientPacketListener.class)
 public abstract class LiveMapPacketListenerMixin {
@@ -63,14 +59,8 @@ public abstract class LiveMapPacketListenerMixin {
         }
     }
 
-    // THE PATHFINDER'S BLOCK CACHE (LevelEtherGrid) forgets a section the moment a block in it changes.
-    //
-    // At RETURN, not after ensureRunningOnSameThread: the planner reads the cache from its own thread, and
-    // invalidating BEFORE vanilla applies the change would let a search refill the section from the old blocks
-    // in between. When the handler is first called on the network thread, ensureRunningOnSameThread throws to
-    // reschedule it, so RETURN is only ever reached on the client thread, once, after the change is in. Targets
-    // checked with javap against both merged jars (26.1.2 and 26.2): all three are public void handlers taking
-    // just the packet.
+    // Invalidates the pathfinder's block cache (LevelEtherGrid) when a block changes. At RETURN, not before: invalidating
+    // before vanilla applies the change would let the planner thread refill the section from the old blocks.
 
     @Inject(method = "handleBlockUpdate", at = @At("RETURN"), require = 0)
     private void killer560smod$etherGridBlock(ClientboundBlockUpdatePacket packet, CallbackInfo ci) {
@@ -99,9 +89,8 @@ public abstract class LiveMapPacketListenerMixin {
         }
     }
 
-    // An exception out of a clientbound packet hook does not just log: ClientCommonPacketListenerImpl
-    // .onPacketError disconnects the client with disconnect.packetError ("Network Protocol Error"). Fail
-    // closed to a log line and let vanilla handle the packet - see BloodCampPacketMixin for the real case.
+    // An exception out of a packet hook disconnects the client ("Network Protocol Error"), so fail closed to a log line
+    // and let vanilla handle the packet.
     @Unique
     private static void killer560smod$liveMap$hookThrew(String what, RuntimeException e) {
         ModLog.get("killer560smod-livemap").error("[LiveMap] {} packet hook threw", what, e);

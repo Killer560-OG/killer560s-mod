@@ -14,10 +14,9 @@ import net.minecraft.network.chat.Component;
 import java.util.regex.Pattern;
 
 /**
- * Milestone Display (featF-1108; the reference DungeonMilestonesDisplay): a small HUD "Milestone: N" counting the dungeon
- * milestone lines Hypixel prints ("Milestone ❖: You have dealt 1.2M damage so far! (3s)") this run, up to 9: red at 0 and 1,
- * orange at 2, green from 3 on. The count is per world: a new dungeon is a new level and starts at 0. Reads
- * the line through {@link ChatObserver}, hides nothing. The HUD is drawn by {@code hud/HudInGameRenderer}.
+ * Milestone Display: a small HUD "Milestone: N" counting the dungeon milestone lines Hypixel prints ("Milestone ❖: You
+ * have dealt 1.2M damage so far! (3s)") this run, up to 9: red at 0 and 1, orange at 2, green from 3 on. Per world: a
+ * new dungeon starts at 0. Reads the line through {@link ChatObserver}, hides nothing. Drawn by {@code hud/HudInGameRenderer}.
  */
 public final class MilestoneFeature {
 

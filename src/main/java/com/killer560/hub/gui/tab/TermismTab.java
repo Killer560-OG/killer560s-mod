@@ -10,9 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
-/** Opens {@link TermismMenuScreen} - killer560's practice-mode request (2026-09-09): "I should be able
- *  to run /termism or be able to open it through the settings." This tab is that settings entry point;
- *  {@code /termism} (registered in Killer560ModClient) opens the same screen directly. */
+/** Opens {@link TermismMenuScreen}, the practice mode. {@code /termism} (registered in Killer560ModClient) opens the same screen directly. */
 public class TermismTab extends BaseTab {
 
     public TermismTab() {

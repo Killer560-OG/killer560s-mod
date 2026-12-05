@@ -37,20 +37,13 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Inventory Walk (cheat build only; killer560, 2026-10-25: "can you try making inventory walk"). Vanilla lets go of
- * every key when a screen opens ({@code Minecraft.setScreen} -> {@code KeyMapping.releaseAll}, javap 26.1.2) and, while
- * one is open, keyboard events go to the screen and never to the key mappings, so he stops dead in every chest, menu
- * and terminal. With this on, while an eligible screen is open, each tick at START_CLIENT_TICK - before the player's
- * tick reads its input - sets the movement mappings (forward, back, left, right, and optionally jump and sprint) to
- * what the keyboard really has held. Whole key presses only, exactly as vanilla's own key handling sets them: nothing
- * fractional, no position or velocity written, no rotation (the mouse is the screen's). Sneak is never set (shift is
- * the screen's shift-click).
+ * Inventory Walk (cheat build only). Vanilla lets go of every key when a screen opens and sends keyboard events to the
+ * screen only, so he stops dead in every menu. With this on, each tick at START_CLIENT_TICK, while an eligible screen is
+ * open, the movement mappings (forward, back, left, right, optionally jump and sprint) are set to what the keyboard really
+ * has held. Whole key presses only: nothing fractional, no position or velocity written, no rotation. Sneak is never set.
  *
- * <p>Eligible: a container screen (Containers) or any screen (All Screens), never while a text box has focus, nor a
- * chat, sign or book screen. Optionally the keys are let go for a few ticks after each slot click (Pause After Click).
- *
- * <p>Every activation, key change, click and deactivation is logged (logger killer560smod-invwalk), with a summary line
- * every second while it is active, so a test on Hypixel can be read back from the log.
+ * <p>Eligible: a container screen (Containers) or any screen (All Screens), never with a text box focused nor in a chat,
+ * sign or book screen. Every activation, key change, click and deactivation is logged (killer560smod-invwalk).
  */
 public final class InventoryWalkFeature {
 
@@ -67,9 +60,9 @@ public final class InventoryWalkFeature {
     private static String lastKeys = "";
     private static int pauseLeft;
     /**
-     * Clicks and menu closes made while moving, in order, held until a still tick has reached the server (Stop To Click).
-     * GrimAC MultiActionsC flags a click, and MultiActionsD a close, while the server has a movement key in his last input,
-     * a sprint or a sneak - and drops the click, so its item move is lost (testkit 1027-iw-timing, 2026-10-27).
+     * Clicks and menu closes made while moving, in order, held until a still tick has reached the server (Stop To Click):
+     * GrimAC MultiActionsC flags a click, and MultiActionsD a close, while the server's last input has a movement key, a
+     * sprint or a sneak, and drops the click.
      */
     private static final ArrayDeque<Packet<?>> heldClicks = new ArrayDeque<>();
     private static boolean sendingHeld;
@@ -79,8 +72,7 @@ public final class InventoryWalkFeature {
     private static int walkHeldTicks;
     /**
      * The open screen and, for the "[InvWalk] server closed" line, its ticks open, the tick his keys first went down in it,
-     * the tick of his last click there (-1 = none) and where it opened (invlook-1110: his next log tells what Hypixel closes
-     * a server menu on; Stand Still In Server Menus was removed at his word, "find a way for me to walk around").
+     * the tick of his last click there (-1 = none) and where it opened.
      */
     private static Screen menuScreen;
     private static int menuTicks;
@@ -94,20 +86,16 @@ public final class InventoryWalkFeature {
     private static long closesHeld;
     private static long gaveUp;
     /**
-     * Own inventory (container 0), the vanilla shape (invwalk-1105, from invwalk-legit-1027): Hypixel limbos "Bad client
-     * inventory move." when he moves while the server has his inventory open - after a container-0 click and before its
-     * close, worst with an item on the server's cursor (his 26.3 log, 2026-11-05 23:14:34 and 23:15:54). So a pick-up waits
-     * HERE, not sent, while he keeps walking with the item on his cursor; the click that empties the cursor completes the
-     * run, which then goes to {@link #heldClicks}: one keyless tick, the clicks, a close of container 0, his keys back -
-     * what a vanilla client sends when he opens his inventory mid-run, moves an item and closes it. With Carry In Chests
-     * (iwbypass-1108) a storage menu's pick-up waits here too; its put-down then takes the plain full stop (no close).
+     * Own inventory (container 0), the vanilla shape: Hypixel limbos "Bad client inventory move." when he moves while the
+     * server has his inventory open, worst with an item on the server's cursor. So a pick-up waits HERE, unsent, while he
+     * walks carrying it; the click that empties the cursor completes the run, which goes to {@link #heldClicks}: one keyless
+     * tick, the clicks, a close of container 0, his keys back. Carry In Chests: a storage menu's pick-up waits here too.
      */
     private static final ArrayDeque<Packet<?>> carrying = new ArrayDeque<>();
     private static long inventoryCloses;
     /**
-     * Ticks to wait for him to come to a full stop. Past this the held packets are DROPPED, never sent while he moves
-     * (a click sent while sliding put him in Hypixel's limbo, 2026-10-27). A dropped click only desyncs the menu until the
-     * server's next resync; a limbo is a flag.
+     * Ticks to wait for him to come to a full stop. Past this the held packets are DROPPED, never sent while he moves (a
+     * click sent while sliding limbos him). A dropped click only desyncs the menu until the next resync; a limbo is a flag.
      */
     private static final int GIVE_UP_TICKS = 40;
     /** Below this (blocks per tick) he counts as standing still. */
@@ -123,18 +111,17 @@ public final class InventoryWalkFeature {
      */
     private static volatile Input serverInput;
     /**
-     * Menu Walk is holding the server's input (invwalkmenu-1111): in a Hypixel menu that closes on movement no
-     * player_input and no sprint change reaches the server, so it keeps the keys he walked in with and simulates him
-     * walking; Hypixel resyncs him about a block back every 2-3 ticks and the walk goes on (measured on Hypixel 11-11).
-     * A movement key it hears in a menu closes it 1-4 ticks later; keyless input never does.
+     * Menu Walk is holding the server's input: in a Hypixel menu that closes on movement no player_input or sprint change
+     * reaches the server, so it keeps the keys he walked in with and simulates him walking (Hypixel resyncs him about a
+     * block back every 2-3 ticks). A movement key it hears in a menu closes it 1-4 ticks later; keyless input never does.
      */
     private static boolean masking;
     /** Ticks since Menu Walk last ended (a setback in this window is still Menu Walk's). */
     private static int unmaskedTicks = Integer.MAX_VALUE;
     /**
-     * The input Menu Walk owes the server, sent just before this tick's movement packet (or its client_tick_end when
-     * none goes) unless vanilla sent one of its own first: two input packets in one client tick are GrimAC's experimental
-     * BadPacketsZ (testkit 1108-iw-termwalk), and any packet between a movement packet and client_tick_end is PacketOrderO.
+     * The input Menu Walk owes the server, sent just before this tick's movement packet (or its client_tick_end when none
+     * goes) unless vanilla sent one first: two input packets in one client tick are GrimAC's experimental BadPacketsZ, and
+     * any packet between a movement packet and client_tick_end is PacketOrderO.
      */
     private static Input owedInput;
     /** The sprint state the server must hear with the owed input (null: it has it). */
@@ -144,9 +131,9 @@ public final class InventoryWalkFeature {
     private static int menuPullbacks;
     private static int menuKeyTicks;
     /**
-     * An action that may open a server menu went out (a use, an interact, a click on the SkyBlock Menu star): input
-     * changes wait until then, so none reaches the server after it opened the menu (his 26.3 log 11-11 14:08:59: an input
-     * sent just before the menu showed closed it after 1 tick). The current input goes when the window ends with no menu.
+     * An action that may open a server menu went out (a use, an interact, a click on the SkyBlock Menu star): input changes
+     * wait until then, so none reaches the server after it opened the menu and closes it. The current input goes when the
+     * window ends with no menu.
      */
     private static long inputHoldUntilMs;
     private static boolean inputHeldOutside;
@@ -186,8 +173,8 @@ public final class InventoryWalkFeature {
             unmaskedTicks++;
         }
         if (player != null && !carrying.isEmpty() && player.containerMenu.getCarried().isEmpty()) {
-            // The server reset his cursor (a resync, a new or closed menu) while the pick-up was still unsent: it never had
-            // these clicks, and the client now shows its truth, so they are dropped, never replayed onto another state.
+            // The server reset his cursor while the pick-up was still unsent: it never had these clicks, so they are
+            // dropped, never replayed onto another state.
             LOGGER.info("[InvWalk] {} carried click(s) dropped: the server reset the cursor before the put-down", carrying.size());
             carrying.clear();
         }
@@ -209,7 +196,7 @@ public final class InventoryWalkFeature {
             boolean inv = inventoryBatch(player);
             if (inv && keylessTickLeft(player)) {
                 // The keyless tick has left: the clicks and a close of container 0 go now, between ticks, and his keys come
-                // back this tick, as vanilla's KeyMapping.setAll does when a screen closes (MouseHandler.grabMouse).
+                // back this tick, as vanilla does when a screen closes.
                 if (!(heldClicks.peekLast() instanceof ServerboundContainerClosePacket)) {
                     heldClicks.addLast(new ServerboundContainerClosePacket(0));
                     inventoryCloses++;
@@ -222,8 +209,7 @@ public final class InventoryWalkFeature {
             } else if (heldClickTicks > GIVE_UP_TICKS) {
                 gaveUp++;
                 int before = heldClicks.size();
-                // Clicks are dropped; a menu close still goes (the server must not think the menu is open, and a close
-                // while walking was fine on Hypixel in his test).
+                // Clicks are dropped; a menu close still goes (the server must not think the menu is open).
                 heldClicks.removeIf(p -> !(p instanceof ServerboundContainerClosePacket));
                 LOGGER.info("[InvWalk] {} held click(s) DROPPED: he never stopped in {} ticks (a click sent while moving"
                         + " flags on Hypixel)", before - heldClicks.size(), GIVE_UP_TICKS);
@@ -272,8 +258,7 @@ public final class InventoryWalkFeature {
         }
         if (menuWalking) {
             // Hypixel moves him in its menus only by the input it held when the menu opened: any input change closes the
-            // menu, and moving apart from it is pulled back (his 11-11 logs: net 0.00 blocks). So the keys play the
-            // server's held input, whatever the keyboard does, until the menu goes.
+            // menu, and moving apart from it is pulled back. So the keys play the server's held input until the menu goes.
             Input in = serverInput != null ? serverInput : Input.EMPTY;
             if (!heldClicks.isEmpty() && owedInput == null && moving(serverInput)) {
                 // A held click's still tick: his local input may already read keyless (vanilla then sends nothing), so the
@@ -393,8 +378,8 @@ public final class InventoryWalkFeature {
 
     /**
      * {@code mixin/InventoryWalkSendMixin}: every packet this client sends. Returns true when a click is held back (Stop To
-     * Click): GrimAC's MultiActionsC flags a container click whose server-side state has a movement key in the last input
-     * packet, a sprint, or a sneak - every click made while walking drew it (testkit 1025-invwalk-inventory, 2026-10-25).
+     * Click): GrimAC MultiActionsC flags a container click while the server's last input has a movement key, a sprint or
+     * a sneak.
      */
     public static boolean onPacketSent(Packet<?> packet) {
         if (packet instanceof ServerboundPlayerInputPacket) {
@@ -407,11 +392,9 @@ public final class InventoryWalkFeature {
                 sendRaw(new ServerboundPlayerInputPacket(owed));
             }
             LocalPlayer p = Minecraft.getInstance().player;
-            // Not when vanilla's own sprint command already told the server (his 26.3 logger 12-01 15:12:56: a click's
-            // still tick in a server menu sent STOP_SPRINTING twice before one move, a repeat of the server's state).
+            // Not when vanilla's own sprint command already told the server (a repeat of its state would be sent twice).
             if (owedSprint != null && p != null && !owedSprint.equals(serverSprinting)) {
-                // Keep Input held his sprint changes back: the server hears where it stands now, as vanilla sends it
-                // (before the movement packet).
+                // Keep Input held his sprint changes back: the server hears where it stands now, before the movement packet.
                 sendRaw(new ServerboundPlayerCommandPacket(p, owedSprint ? ServerboundPlayerCommandPacket.Action.START_SPRINTING
                         : ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
             }
@@ -446,8 +429,7 @@ public final class InventoryWalkFeature {
         if (!heldClicks.isEmpty() && (packet instanceof ServerboundUseItemOnPacket || packet instanceof ServerboundUseItemPacket
                 || packet instanceof ServerboundInteractPacket)) {
             // A use can open a new menu: a close still held must not reach the server after it (it would close that one).
-            // While he still moves the held clicks cannot go (MultiActionsC, and GrimAC drops them: testkit 1108-iw-termwalk
-            // "same tick USE", invlook-1110), so the use waits behind them and the still tick sends all in order.
+            // While he still moves the held clicks cannot go (MultiActionsC), so the use waits behind them.
             Minecraft mc = Minecraft.getInstance();
             if (mc.isSameThread() && mc.player != null && !readyToSend(mc.player)) {
                 heldClicks.addLast(packet);
@@ -490,9 +472,8 @@ public final class InventoryWalkFeature {
             return true;
         }
         if (!carrying.isEmpty()) {
-            // Anything else while an item is carried (a close, a button, a click that cannot wait - a put-down into the
-            // craft grid, a storage page's top row): the waiting clicks go first, in order, then this packet. Before
-            // iwbypass-1108 only a close did, and a put-down into the craft grid reached the server AHEAD of its pick-up.
+            // Anything else while an item is carried (a close, a button, a put-down into the craft grid or a page's top row):
+            // the waiting clicks go first, in order, then this packet.
             if (heldClicks.isEmpty()) {
                 heldClickTicks = 0;
             }
@@ -505,7 +486,7 @@ public final class InventoryWalkFeature {
             }
         }
         // An own-inventory click is held even when he stands still: it goes with a close of container 0, or the server has
-        // his inventory open when he walks off later (23:15:48-52 in his 2026-11-05 log: clicks standing still, then walking).
+        // his inventory open when he walks off later.
         if (holds && (!heldClicks.isEmpty() || !readyToSend(mc0.player) || ownInventoryClick)) {
             heldClicks.addLast(packet);
             if (isClose) {
@@ -548,10 +529,8 @@ public final class InventoryWalkFeature {
 
     /**
      * His container click, close or button going out while the server still hears Auto Clear's etherwarp sneak is GrimAC
-     * MultiActionsC / D (ackilllogic-1122, 62-argrim-1122-same-plan-openclick). The server hears him stand up just before
-     * it, vanilla is told so, and the path yields its sneak (and a short walk starting then its keys) through the next tick's
-     * input (so that input sends nothing: BadPacketsZ) and its warp waits for the sneak to be heard again. His packet goes
-     * at once.
+     * MultiActionsC / D. The server hears him stand up just before it, and the path yields its sneak (and a short walk its
+     * keys) through the next tick's input, so that input sends nothing (BadPacketsZ). His packet goes at once.
      */
     private static void standUpForMenu(Minecraft mc) {
         LocalPlayer p = mc.player;
@@ -569,9 +548,8 @@ public final class InventoryWalkFeature {
 
     /**
      * His menu packet while a short walk (Auto Clear, Auto M5, Green Room) has its keys or sprint at the server is GrimAC
-     * MultiActionsC (lane1125-0321, 62-argrim-1125-walk-openclick). A stop-sprint cannot follow the tick's movement packet
-     * (GrimAC Post), so the packet waits one tick: the walk yields that tick's keys and sprint, vanilla tells the server
-     * before its movement packet, and the packet goes at the next tick's start (acoptimal-next2-1125b).
+     * MultiActionsC. A stop-sprint cannot follow the tick's movement packet (GrimAC Post), so the packet waits one tick:
+     * the walk yields that tick's keys and sprint, and the packet goes at the next tick's start.
      */
     private static boolean holdForWalk(Minecraft mc, Packet<?> packet) {
         LocalPlayer p = mc.player;
@@ -614,8 +592,8 @@ public final class InventoryWalkFeature {
         if (!heldClicks.isEmpty() || (com.killer560.hub.autoroutes.RouteExecutor.isRunning()
                 && mc.player.getLastSentInput().shift())) {
             // Auto Routes' etherwarp sneak is at the server: his click or close in a menu now is GrimAC MultiActionsC /
-            // MultiActionsD, Inventory Walk on or off (arsneak-1116, 62-argrim-1116-ar-same-*-openclick). The route lets
-            // the sneak go while one is held (RouteExecutor.closeHeld), and the still tick sends it.
+            // MultiActionsD, Inventory Walk on or off. The route lets the sneak go while one is held
+            // (RouteExecutor.closeHeld), and the still tick sends it.
             return true;
         }
         InventoryWalkConfig cfg = InventoryWalkConfig.getInstance();
@@ -637,15 +615,11 @@ public final class InventoryWalkFeature {
         if (!keylessTickLeft(player)) {
             return false;
         }
-        // He must really be standing still, not just have no keys down: Hypixel limboed him for a click sent while he was
-        // still sliding from a sprint after a one-tick "no keys" input (his log, 2026-10-27 16:39:06 and 16:40:02). The
-        // position the server saw last tick must equal this one, and his velocity must be gone. Flying (a dungeon ghost) he
-        // is never on the ground and drifts for seconds on air drag: the keyless tick is enough there (his 26.3 log
-        // 2026-11-08 21:19:27-32, a ghost's leap clicks were held 40 ticks at 0.00 blocks/s and dropped).
-        // Motion that is not his own input is no reason to wait (iwfall-1112, his log 2026-11-12 18:54: a lava bounce and
-        // a fall kept Auto Terminals' clicks held until all were dropped, with his input empty). Airborne, vanilla clicks
-        // too; and once the keys have been held up for SLIDE_TICKS his sprint slide is over, so a push, a knockback or a
-        // bounce cannot hold a click forever.
+        // He must really be standing still, not just have no keys down: a click sent while still sliding from a sprint
+        // limbos him. The position the server saw last tick must equal this one and his velocity must be gone. Flying (a
+        // ghost) he drifts for seconds on air drag, so the keyless tick is enough there. Motion that is not his own input
+        // (a lava bounce, a fall) is no reason to wait: airborne, vanilla clicks too, and after SLIDE_TICKS with the keys up
+        // his sprint slide is over, so a push or knockback cannot hold a click forever.
         if (player.getAbilities().flying || !player.onGround() || heldClickTicks >= SLIDE_TICKS) {
             return true;
         }
@@ -673,9 +647,9 @@ public final class InventoryWalkFeature {
     }
 
     /**
-     * Carry In Chests (iwbypass-1108): a click in a server storage menu that may wait, unsent, while he walks with the item
-     * on his cursor - a chest, large chest, ender chest or barrel, or a Hypixel Ender Chest page / backpack (not its top
-     * row, which is Hypixel's buttons). Every other server menu is buttons: a held click there would never press them.
+     * Carry In Chests: a click in a server storage menu that may wait, unsent, while he walks with the item on his cursor
+     * (a chest, large chest, ender chest, barrel, or an Ender Chest page / backpack, not its top row of buttons). Every
+     * other server menu is buttons: a held click there would never press them.
      */
     private static boolean storageClick(Minecraft mc, ServerboundContainerClickPacket click) {
         LocalPlayer player = mc.player;
@@ -893,12 +867,10 @@ public final class InventoryWalkFeature {
     private static long arrowTurns;
 
     /**
-     * Arrow Keys Turn (invwalk-main-1201, killer560 2026-12-01: "Nor is there a way to turn when I'm actually in that
-     * menu"): once a frame (InventoryWalkLookMixin, HEAD of {@code handleAccumulatedMovement}), while Inventory Walk is on
-     * in this screen with no text box focused, the arrow keys turn him at the set speed. The turn is made of whole mouse
-     * counts at his sensitivity and goes through {@code player.turn} exactly as vanilla's mouse look does (pitch held to
-     * -90..90 there, yaw never wrapped), so the server sees an ordinary mouse turn; the rest of a count waits for the
-     * next frame.
+     * Arrow Keys Turn: once a frame (InventoryWalkLookMixin, HEAD of {@code handleAccumulatedMovement}), while Inventory
+     * Walk is on in this screen with no text box focused, the arrow keys turn him at the set speed. The turn is whole mouse
+     * counts at his sensitivity through {@code player.turn} exactly as vanilla's mouse look does, so the server sees an
+     * ordinary mouse turn; the rest of a count waits for the next frame.
      */
     public static void arrowTurn(Minecraft mc, double seconds) {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || !active) {
@@ -946,8 +918,8 @@ public final class InventoryWalkFeature {
     }
 
     /**
-     * {@code mixin/InventoryWalkCloseMixin}: the server closed a menu Inventory Walk was on in. One INFO line with what led up
-     * to it, so his log tells whether Hypixel closes on keys, on distance or on time.
+     * {@code mixin/InventoryWalkCloseMixin}: the server closed a menu Inventory Walk was on in. One INFO line with what led
+     * up to it.
      */
     public static void onServerClose() {
         LocalPlayer player = Minecraft.getInstance().player;
@@ -1027,8 +999,7 @@ public final class InventoryWalkFeature {
 
     /**
      * {@code blink/mixin/BlinkPacketListenerMixin}: every server position. A setback while (or just after) keys were hidden
-     * is Menu Walk's pullback: reported, honored (vanilla applies it), and walking carries on from there. The INFO line
-     * says how far and how often, for his Hypixel log.
+     * is Menu Walk's pullback: reported, honored (vanilla applies it), and walking carries on from there.
      */
     public static void onServerPosition(Vec3 from, Vec3 to) {
         if (from == null || to == null || !(menuWalking || unmaskedTicks <= 20)) {

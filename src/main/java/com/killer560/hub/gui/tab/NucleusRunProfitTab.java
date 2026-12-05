@@ -15,10 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Nucleus Run Profit tracker (killer560, verbatim: "nuc run profit tracker") - see
- * {@link NucleusRunProfitTracker}'s class doc for exactly how a "run" is detected (Hypixel's own Crystal
- * Nucleus loot-bundle chat message, verified against the public the reference mod's real detector) and how
- * per-item value is priced. Observational only, not cheat-gated. Defaults OFF.
+ * Nucleus Run Profit tracker, see {@link NucleusRunProfitTracker} for how a run is detected and per-item value priced.
+ * Observational only, not cheat-gated. Defaults OFF.
  */
 public class NucleusRunProfitTab extends BaseTab {
 

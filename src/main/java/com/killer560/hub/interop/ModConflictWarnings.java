@@ -23,14 +23,11 @@ import java.nio.file.Path;
  * will override it. Checked once, a few seconds after the first join to Hypixel or p3sim, so it lands after
  * the join spam instead of inside it. Reads the other mods' own config files; never writes them.
  * <ul>
- * <li>Skyblocker's terminal solver drawing over ours (settled 2026-09-21: warn once on join).</li>
+ * <li>Skyblocker's terminal solver drawing over ours.</li>
  * <li>Devonian's Party Finder Overview rewriting the party items' lore every tick, which replaces our style
- *     and leaves our parser nothing it recognizes - found 2026-09-21 as the cause of "the current style does
- *     not work". killer560 9.1: this warning alone wasn't enough (a scrollback chat line is easy to miss, and
- *     the party finder screen stays broken for the rest of the session), so
- *     {@link com.killer560.hub.partyfinder.PartyFinderOverlay} also checks
- *     {@link DetectedMods#isDevonianPartyFinderOverviewOn()} live and flags it in the tooltip itself every
- *     time the menu is open, not just once on join.</li>
+ *     and leaves our parser nothing it recognizes. {@link com.killer560.hub.partyfinder.PartyFinderOverlay}
+ *     also checks {@link DetectedMods#isDevonianPartyFinderOverviewOn()} live and flags it in the tooltip
+ *     every time the menu opens.</li>
  * </ul>
  */
 public final class ModConflictWarnings {

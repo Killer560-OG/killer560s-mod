@@ -12,15 +12,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Header/footer separators and the Create World / Statistics tab-header band, hooked at the one draw call
- * they all share instead of at each screen: {@code GuiGraphicsExtractor.blit(RenderPipeline, Identifier,
- * int x, int y, float u, float v, int w, int h, int texW, int texH)}. Every 26.1.2 use of
- * Screen.HEADER_SEPARATOR / FOOTER_SEPARATOR / INWORLD_* (AbstractSelectionList.extractListSeparators,
- * TabNavigationBar.extractRenderState, CreateWorldScreen / StatsScreen.extractRenderState) and of
- * CreateWorldScreen.TAB_HEADER_BACKGROUND (CreateWorldScreen / StatsScreen.extractMenuBackground) goes
- * through this exact overload (javap), and mods referencing Screen's public constants hit it too.
- * <p>
- * Per-call cost for unrelated blits: four reference compares and one string-length compare.
+ * Header/footer separators and the Create World / Statistics tab-header band, hooked at the one
+ * {@code GuiGraphicsExtractor.blit(RenderPipeline, Identifier, int, int, float, float, int, int, int, int)} they all
+ * share. Cost for unrelated blits: four reference compares and one string-length compare.
  */
 @Mixin(GuiGraphicsExtractor.class)
 public abstract class MenuTextureMixin {

@@ -10,21 +10,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Announces every Spirit Leap to Party Chat, per killer560's request - the part of the Leap Menu
- * he actually wanted (its "Announce Leap"/"Leap Message" sub-feature), not the whole custom menu.
- * Detected off Hypixel's own "You have teleported to X!" chat line (the exact string
- * other leap menus match on - confirmed, not guessed). Two independent message types,
- * each with its own toggle - if both are on, both get sent:
+ * Announces every Spirit Leap to Party Chat, detected off Hypixel's own "You have teleported to X!" line. Two independent
+ * message types, each with its own toggle (both on: both are sent):
  * <ul>
- *   <li>Leaping To - a custom, user-typed message ({@link LeapMessageConfig#getCustomMessage()}),
- *   with any {@code {name}} in it replaced by the target's IGN. Sent first.</li>
- *   <li>Cringe - runs this mod's own random cringe-line generator (the actual reason this feature
- *   exists: the leap-message setting can only send fixed text, it has no way to invoke a
- *   different mod's command, which is what killer560 originally tried and couldn't get working). Sent
- *   after Leaping To if both are on.</li>
+ *   <li>Leaping To: the user-typed message ({@link LeapMessageConfig#getCustomMessage()}) with any {@code {name}}
+ *   replaced by the target's IGN. Sent first.</li>
+ *   <li>Cringe: this mod's random cringe-line generator. Sent after Leaping To.</li>
  * </ul>
- * Both go through {@link com.killer560.hub.util.OutgoingChat}, which sends the first at once and spaces the next by
- * its gap, so Hypixel never refuses either as too fast.
+ * Both go through {@link com.killer560.hub.util.OutgoingChat}, which sends the first at once and spaces the next by its
+ * gap, so Hypixel never refuses either as too fast.
  */
 public final class LeapMessageFeature {
 
@@ -35,11 +29,8 @@ public final class LeapMessageFeature {
      *  in the party message (same trailing-IGN pattern the custom leap menu reads heads with). */
     private static final Pattern IGN = Pattern.compile("([A-Za-z0-9_]{1,16})\\s*$");
 
-    // Real bug found and fixed (2026-09-14): matched message.getString() without stripping § codes (unlike the
-    // other chat features here), so a formatted "§dYou have teleported to §bName§d!" line could never match -
-    // and only listened on Fabric's GAME event, which never fires for a line another mod cancels via
-    // ALLOW_GAME and re-adds to chat itself (confirmed happening to device lines with Odin installed).
-    // ChatObserver sees both paths once; the text is stripped before matching.
+    // Matched on the stripped text, through ChatObserver, which sees both paths: Fabric's GAME event never fires for a line
+    // another mod cancels via ALLOW_GAME and re-adds itself.
     public static void register() {
         ChatObserver.subscribe(message -> onGameMessage(ChatObserver.strip(message)));
     }
@@ -57,16 +48,15 @@ public final class LeapMessageFeature {
         Matcher m = LEAP_MESSAGE.matcher(text);
         if (!m.matches()) {
             if (text.contains("You have teleported to")) {
-                // Diagnostic (2026-09-14): a leap line that the exact regex rejected (e.g. stray formatting).
+                // Diagnostic: a leap line the exact regex rejected (e.g. stray formatting).
                 LOGGER.warn("[LeapMessage] Leap-like line did NOT match regex (no party message sent): \"{}\"", text);
             }
             return;
         }
         String targetName = ign(m.group(1));
 
-        // Both take their place in util/OutgoingChat now, in this order; the queue spaces them (it replaced the
-        // fixed 10-tick wait before Cringe, 2026-11-02) and anything asked for after the leap - a Posmsg callout for
-        // the spot he landed in - goes after them.
+        // Both take their place in util/OutgoingChat in this order; anything asked for after the leap (a Posmsg callout)
+        // goes after them.
         if (cfg.isLeapingToEnabled()) {
             sendLeapingTo(targetName);
         }

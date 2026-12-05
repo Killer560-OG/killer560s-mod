@@ -15,23 +15,13 @@ import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
-/** Terminal Solver settings: master toggle, a scale slider for the highlight overlay, and a per-type
- *  toggle for each of the 5 covered terminals - per killer560's explicit request (2026-09-08) for
- *  "a toggleable option for gui scale size, and selecting which terminals it works on." Auto Terminals
- *  (2026-09-09) - real auto-clicking, cheat build only - moved out to its own {@link AutoTerminalTab}
- *  per killer560's explicit "make auto terms into its own section in dungeons" follow-up request; this
- *  tab's own solving/highlighting works identically on both builds regardless.
+/** Terminal Solver settings: master toggle, a scale slider for the highlight overlay, a per-type toggle for each of the
+ *  5 covered terminals, and Overlay Colors (one picker per drawing role, see {@link TerminalSolverConfig.OverlayColor},
+ *  plus Reset Colors). Auto Terminals (cheat only) is its own {@link AutoTerminalTab}.
  *  <p>
- *  Overlay Colors (2026-09-15, killer560: "add the option to set custom colours for terminal overlays")
- *  - one picker button per real drawing role (see {@link TerminalSolverConfig.OverlayColor}), plus a
- *  Reset Colors button. Everything is legit-build behavior, so every header here is the normal orange
- *  {@link SectionHeaders} one, not the cheat red.
- *  <p>
- *  Terminal QoL (2026-09-16) - five small terminal-adjacent features, see
- *  {@link com.killer560.hub.terminals.TerminalQolFeature}. They live under this tab because they are all
- *  terminal-scoped, but none of them touches the solver: every one works with the solver toggle off.
- *  Legit-build behavior too (Melody Keys sends one click per keypress, the same class as the mod's existing
- *  Slot Binds / Loadout Keybinds / Custom Leap Menu keys), so orange headers throughout. */
+ *  Terminal QoL ({@link com.killer560.hub.terminals.TerminalQolFeature}) lives here because it is terminal-scoped, but
+ *  none of it touches the solver: every one works with the solver toggle off. All of it is legit-build behavior, so
+ *  every header is the normal orange {@link SectionHeaders} one, not the cheat red. */
 public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
 
     /** True while the Drop Key button is waiting for the next keypress - see {@link #onKeyCaptured}. */
@@ -46,7 +36,7 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
         return capturingDropKey;
     }
 
-    /** The drop key can be a mouse button (killer560, 2026-11-01: "I cant set the terminal drop key to my mouse buttons"). */
+    /** The drop key can be a mouse button. */
     @Override
     public boolean supportsMouseCapture() {
         return true;
@@ -68,16 +58,14 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
     @Override
     public void onKeyCaptured(int keyCode) {
         TerminalQolConfig cfg = TerminalQolConfig.getInstance();
-        // Escape clears the binding, same convention DoorHelpersTab already uses. -1 here means
-        // "unbound", which for this feature is a real, useful setting: nothing at all can drop an item while a
-        // terminal is open (the default for TerminalDropKey is GLFW_KEY_UNKNOWN too).
+        // Escape clears the binding (as DoorHelpersTab does); -1 means unbound, so nothing can drop an item while a terminal is open.
         cfg.setDropKeyCode(keyCode == com.killer560.hub.util.Keys.ESCAPE ? -1 : keyCode);
         capturingDropKey = false;
         cfg.save();
     }
 
-    /** Protection, Drop Key, Melody Keys and the completion hides run with the solver off (TerminalQolConfig). Several independent features side by side, so the card is ON while any is on
-     *  (CLAUDE.md masterToggles rule; menufix-1102 sweep). */
+    /** Protection, Drop Key, Melody Keys and the completion hides run with the solver off (TerminalQolConfig). Several
+     *  independent features side by side, so the card is ON while any is on (CLAUDE.md masterToggles rule). */
     @Override
     public java.util.List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(
             java.util.List<net.minecraft.client.gui.components.AbstractWidget> built) {
@@ -141,9 +129,7 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
                 null, contentX, y, 220, 20));
         y += 24;
 
-        // Per killer560's "there is no melody toggle in the terminals to solve box" report (2026-09-09,
-        // round 11) - Melody has no solving logic of its own, but this still controls whether it's
-        // detected at all (Custom GUI's hide-inventory treatment).
+        // Melody has no solving logic of its own, but this still controls whether it is detected at all (Custom GUI's hide-inventory treatment).
         widgets.add(SettingsButtonWidget.builder(melodyText(), btn -> {
                     TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
                     cfg.setMelodyEnabled(!cfg.isMelodyEnabled());
@@ -153,9 +139,7 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, 220, 20).build());
         y += 24;
 
-        // "It should have an option to also send coords on open mel" (killer560, 2026-09-16) - took over
-        // from the Posmsg "Mel" preset. Only shown while Melody detection is on, because that detection
-        // is what fires it.
+        // Send coords on open Melody (took over from the Posmsg "Mel" preset); shown only while Melody detection is on, since that fires it.
         if (TerminalSolverConfig.getInstance().isMelodyEnabled()) {
             widgets.add(SettingsButtonWidget.builder(melodySendCoordsText(), btn -> {
                         TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
@@ -228,9 +212,8 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
         };
     }
 
-    /** Terminal QoL - Protection / Drop Key / Melody Keys / GUI Scale / Hide Completion. Each master toggle
-     *  reveals its own sub-settings on a rebuild, the same collapse pattern {@code DoorHelpersTab} uses, so the
-     *  section is five buttons tall until something is actually turned on. */
+    /** Terminal QoL - Protection / Drop Key / Melody Keys / GUI Scale / Hide Completion. Each master toggle reveals its
+     *  own sub-settings on a rebuild (the {@code DoorHelpersTab} collapse pattern). */
     private int buildQolSection(List<AbstractWidget> widgets, int contentX, int y, int contentWidth,
                                 Runnable requestRebuild) {
         TerminalQolConfig cfg = TerminalQolConfig.getInstance();
@@ -241,9 +224,7 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Terminal QoL", false));
         y += 16;
 
-        // Hold To Click (killer560, 2026-10-26, legit: "make drop terms in the legit version not cheat"; moved into Terminal
-        // QoL 2026-11-01: "move the hold to click option to the terminal qol section"). It repeats his
-        // own held left click on the slot under his cursor, and only when the solver marks that slot correct.
+        // Hold To Click (legit): repeats his own held left click on the slot under the cursor, only when the solver marks that slot correct.
         widgets.add(SettingsButtonWidget.builder(holdToClickText(), btn -> {
                     TerminalSolverConfig solver = TerminalSolverConfig.getInstance();
                     solver.setHoldToClickEnabled(!solver.isHoldToClickEnabledRaw());
@@ -421,12 +402,9 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
         return Component.literal("Drop Key: " + name);
     }
 
-    /** One color-picker button per real drawing role, grouped the same way the overlay itself is:
-     *  per-terminal-type highlights first, then Melody's own per-role board palette, then the shared
-     *  panel/text chrome. Every button opens the existing {@link ColorPickerScreen} (live preview while
-     *  dragging) and saves on every change, so a color survives a restart like every other setting in
-     *  this mod. Single 220-wide column, matching the toggles above - two 108-wide columns would clip
-     *  labels like "Melody Moving Piece Color". */
+    /** One color-picker button per real drawing role: per-terminal-type highlights, then Melody's board palette, then
+     *  the shared panel/text chrome. Each opens the {@link ColorPickerScreen} (live preview) and saves on every change.
+     *  Single 220-wide column, since two 108-wide columns would clip labels like "Melody Moving Piece Color". */
     private static int buildColorSection(List<AbstractWidget> widgets, int contentX, int y, int contentWidth,
                                          Runnable requestRebuild) {
         Minecraft mc = Minecraft.getInstance();
@@ -463,8 +441,7 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
                     TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
                     cfg.resetOverlayColors();
                     cfg.save();
-                    // Full rebuild - every swatch above has to redraw in its restored color, and a
-                    // button can't reach its siblings' labels on its own.
+                    // Full rebuild: every swatch must redraw in its restored color, and a button cannot reach its siblings' labels.
                     requestRebuild.run();
                 }).bounds(contentX, y, 220, 20).build());
         y += 24;
@@ -472,9 +449,8 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
         return y;
     }
 
-    /** One color row. The swatch on the button label is redrawn live from the picker's own callback, so
-     *  the menu matches the in-game color the moment you let go of the slider (2026-09-14 rule - see
-     *  {@link ColorSwatch}), without needing a whole tab rebuild per drag. */
+    /** One color row. The swatch on the button label is redrawn live from the picker's own callback (see
+     *  {@link ColorSwatch}), without a whole tab rebuild per drag. */
     private static AbstractWidget colorButton(TerminalSolverConfig.OverlayColor key, int x, int y, int width) {
         TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
         return SettingsButtonWidget.builder(ColorSwatch.label(key.label(), cfg.getOverlayColor(key)), btn -> {
@@ -488,9 +464,8 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(x, y, width, 18).build();
     }
 
-    /** The "already default" hint goes AFTER a colon on purpose - {@code SettingTooltips#key} cuts the
-     *  label at the first ':', so the tooltip key stays "reset colors" in both states instead of
-     *  changing out from under {@code SettingTooltipsData} whenever the colors are stock. */
+    /** The "already default" hint goes AFTER a colon on purpose: {@code SettingTooltips#key} cuts the label at the
+     *  first ':', so the tooltip key stays "reset colors" in both states. */
     private static Component resetText() {
         return Component.literal("Reset Colors"
                 + (TerminalSolverConfig.getInstance().isOverlayColorsDefault() ? ": §7default" : ""));

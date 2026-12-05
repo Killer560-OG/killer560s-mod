@@ -9,41 +9,16 @@ import java.util.List;
 import com.killer560.hub.compat.McItems;
 
 /**
- * Read-only Floor 7 Melody terminal board parsing - a plain per-tick scan of the container's current items,
- * never a click. This is a DUPLICATE of the minimal read half of
- * {@code com.killer560.hub.terminals.TerminalSolverFeature#tickMelodyAutoClick} (the cheat-only Auto Melody
- * click loop), not a shared call into it: that method's board-reading fields
- * ({@code melodyButtonRow}/{@code melodyCurrentColumn}/{@code melodyCorrectColumn}) are private, only
- * populated while Auto Melody itself runs (cheat build, {@code isAutoMelodyEnabled()}), and folded into the
- * same method that also fires real clicks - there is no seam to call into without either changing Auto
- * Melody's own behavior or reaching into its private state. {@link MelodyTrackerFeature} needs to work in
- * BOTH builds (legit included) and must never click anything, so this package duplicates only the read math,
- * ported byte-for-byte from that class's own comments (which cite the decompiled {@code MelodyMessage}):
- * <ul>
- * <li>The moving lime-pane indicator's row is {@code floor(limeSlot / 9)} and its column within that row is
- * {@code limeSlot % 9 - 1} (real formulas confirmed via decompile, same ones {@code TerminalSolverFeature}
- * already ships).</li>
- * <li>The target marker pane can render as either {@code DyeColor.MAGENTA} or a purple close enough to read
- * as the same color but is really a distinct DyeColor (see that class's {@code isMelodyEndpointColor}) -
- * both count here too. Its column is {@code targetSlot % 9 - 1}.</li>
- * <li>These two formulas already land in the {@code type=2}/{@code type=5} column range (0-4,
- * {@code BridgeTables.MELODY_MIN_COLUMN..MELODY_MAX_COLUMN}) - confirmed against
- * {@code com.killer560.hub.bridge.BridgeTables}'s own resolved {@code mapToRange} math, so nothing here needs
- * to re-derive or guess that mapping.</li>
- * <li>"Which rows are complete" (clay/terracotta) is NOT something
- * {@code TerminalSolverFeature} ever reads (it only ever looks at the moving lime PANE, never the clay
- * BUTTON's own item) - ported instead straight from {@code BridgeTables}' the reference research: the real client
- * sends {@code type=1} exactly when one of the four clay slots (16/25/34/43, same slots
- * {@code TerminalSolverFeature.MELODY_CLAY_SLOTS} clicks) becomes {@code McItems.LIME_TERRACOTTA} - so this
- * scans those same four slots each tick for that exact item, never a click, and reports the highest row
- * currently lit. <b>Not verified live</b> - see the staging notes' risk section.</li>
- * </ul>
+ * Read-only F7 Melody board parsing: a per-tick scan of the container's items, never a click. A deliberate DUPLICATE of
+ * the read half of {@code TerminalSolverFeature#tickMelodyAutoClick}, whose fields are private and only filled while the
+ * cheat-only Auto Melody runs. Lime pane row {@code limeSlot / 9}, column {@code limeSlot % 9 - 1}; target pane
+ * ({@code DyeColor.MAGENTA} or a distinct purple, see {@code isMelodyEndpointColor}) column {@code targetSlot % 9 - 1},
+ * both in the 0-4 range of {@code BridgeTables}. Completed rows: a clay button turning {@code McItems.LIME_TERRACOTTA} is
+ * scanned each tick and the highest lit row reported (not verified live).
  */
 final class MelodySlotReader {
 
-    // The clay/terracotta buttons are read off the board each scan (TerminalLayouts.melodyButtonSlots, the same
-    // call TerminalSolverFeature clicks through): 16/25/34/43 on the old 4-row layout, three on the 2026-10-06
-    // 3-row one.
+    // The clay buttons are read off the board each scan (TerminalLayouts.melodyButtonSlots, as TerminalSolverFeature clicks through).
 
     /** @param highestLitClayRow 1-4 (1-3 on the 3-row layout; the clay row numbering), or -1 if none is lit yet.
      *  @param target            0-4 target/purple column, or -1 if no target pane is visible this scan.

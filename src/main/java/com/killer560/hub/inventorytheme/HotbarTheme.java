@@ -13,18 +13,16 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * The Inventory Theme on the in-game hotbar - killer560, 2026-10-07: "Make the custom inventory also apply to my normal
- * toolbar", plus "a custom scale option, an option to recolor it, and a line width slider".
+ * The Inventory Theme on the in-game hotbar, with a scale option, a recolor option and a line width slider.
  * <p>
- * <b>How.</b> Vanilla's hotbar is a Fabric HUD layer ({@code VanillaHudElements.HOTBAR}, which wraps
- * {@code Gui.extractItemHotbar} on 26.1.2 and {@code Hud.extractItemHotbar} on 26.2 - javap of fabric-rendering-v1 23.3.1
- * and 25.3.3). This wraps that layer, the same no-version-specific-mixin way the Custom Crosshair wraps its own: it draws
- * the themed panel, slot squares, selected slot and offhand square, then runs VANILLA'S layer with its four background
- * sprites dropped ({@link com.killer560.hub.inventorytheme.mixin.InventoryThemeHotbarSpriteMixin}). So the items, their
- * pickup "pop", stack counts, durability bars, cooldown overlays and the hotbar attack indicator are vanilla's own
- * pixels, not a copy that could drift. Scale is a pose transform about the hotbar's bottom center around both halves.
+ * <b>How.</b> Vanilla's hotbar is a Fabric HUD layer ({@code VanillaHudElements.HOTBAR}). This wraps that layer the
+ * way the Custom Crosshair wraps its own: it draws the themed panel, slot squares, selected slot and offhand
+ * square, then runs VANILLA'S layer with its four background sprites dropped
+ * ({@link com.killer560.hub.inventorytheme.mixin.InventoryThemeHotbarSpriteMixin}). So the items, pickup "pop",
+ * counts, durability bars, cooldown overlays and attack indicator are vanilla's own pixels. Scale is a pose
+ * transform about the hotbar's bottom center around both halves.
  * <p>
- * Geometry is vanilla's (javap, identical on both versions): bar 182x22 at (w/2 - 91, h - 22); item i at
+ * Geometry is vanilla's: bar 182x22 at (w/2 - 91, h - 22); item i at
  * (w/2 - 90 + 20i + 2, h - 19); offhand item at (w/2 - 91 - 26, h - 19) on the left or (w/2 + 91 + 10, h - 19) on the right,
  * drawn only when the offhand holds something.
  */
@@ -104,13 +102,11 @@ public final class HotbarTheme {
     }
 
     /**
-     * The hotbar in vanilla's shape, recolored (killer560, 2026-10-12: "a reskin of the original with its coloring"):
-     * the 182 x 22 bar with a one-unit outline and the panel fill, each of the nine slots a sunken square exactly round
-     * its item (item x - 1 .. x + 17, the same square the inventory draws), the selected slot ringed two units wide in the
-     * accent where vanilla puts its 24 x 24 selection frame, and the offhand's own square when it holds something.
-     * Colors from {@link InventoryPalette}, all opaque (killer560, 2026-10-12: "make the inventories not transparent").
-     * Pixel-exact through
-     * {@link PixelRects}, also under Hotbar Scale.
+     * The hotbar in vanilla's shape, recolored: the 182 x 22 bar with a one-unit outline and the panel fill, each of
+     * the nine slots a sunken square exactly round its item (item x - 1 .. x + 17, the same square the inventory
+     * draws), the selected slot ringed two units wide in the accent where vanilla puts its 24 x 24 selection frame,
+     * and the offhand's own square when it holds something. Colors from {@link InventoryPalette}, all opaque.
+     * Pixel-exact through {@link PixelRects}, also under Hotbar Scale.
      */
     private static void drawBackground(GuiGraphicsExtractor graphics, InventoryThemeConfig cfg, Player player, int cx,
                                        int bottom) {
@@ -131,8 +127,8 @@ public final class HotbarTheme {
                 int sx = x0 + 3 + 20 * i;
                 InventoryThemeFeature.slotSquare(r, sx - 1, bottom - 20, sx + 17, bottom - 2, p.slotFill(), p);
             }
-            // Vanilla's ring in every preset, its light band in the preset's color (killer560, 2026-10-12: "Mimic that for
-            // all presets"): Mod Theme and Custom in the accent, Dark in a muted gray so it does not glare.
+            // Vanilla's ring in every preset, its light band in the preset's color: Mod Theme and Custom in the
+            // accent, Dark in a muted gray so it does not glare.
             int ringMain = cfg.isDarkChoice()
                     ? DARK_RING : withAlpha(p.accent(), 0xFF);
             int frameDark = withAlpha(p.panel(), 0xFF);
@@ -154,8 +150,7 @@ public final class HotbarTheme {
         }
     }
 
-    // Vanilla's hotbar shades (read off the game's own hotbar, 26.1.2). Vanilla's slot insides are translucent; here they
-    // are opaque (killer560, 2026-10-12: "make the inventories not transparent") in a dark gray close to how vanilla's read.
+    // Vanilla's hotbar shades. Vanilla's slot insides are translucent; here they are opaque, in a dark gray close to vanilla's.
     private static final int V_BORDER = 0xFF000000;
     private static final int V_TOP_LIGHT = 0xFF939393;
     private static final int V_LIGHT = 0xFF7E7E7E;
@@ -163,7 +158,7 @@ public final class HotbarTheme {
     private static final int V_END_DARK = 0xFF474747;
     public static final int V_INSIDE = 0xFF2E2E2E;
     public static final int V_INSIDE_EDGE = 0xFF1E1E1E;
-    // Vanilla's selection ring, read off the game's own (26.1.2): a black top, dark sides, then light / mid / faint bands.
+    // Vanilla's selection ring: a black top, dark sides, then light / mid / faint bands.
     private static final int V_RING_TOP = 0xFF000000;
     private static final int V_RING_SIDE = 0xFF2B2B2B;
     private static final int V_RING_LIGHT = 0xFFFFFFFF;
@@ -171,12 +166,12 @@ public final class HotbarTheme {
     private static final int V_RING_FAINT = 0xFF5F5F5F;
 
     /**
-     * The Default preset's hotbar: vanilla's own look, drawn by the mod (killer560, 2026-10-12: Default is "the normal"
-     * vanilla look). The 182 x 22 bar has a black outline, a light top row and left column, then a dark row / column, and
-     * a light-then-dark pair along the bottom and right end. Between two slots there are four columns, light, dark, light,
-     * dark, so each slot's inside is exactly its 16-unit item box. The insides are an opaque dark gray, a shade darker
-     * along their top and left. The selection ring is vanilla's (see {@link #selectionRing}). Coordinates are GUI units through {@link PixelRects}; the bottom outline is
-     * kept on the window when the GUI's last row hangs off it.
+     * The Default preset's hotbar: vanilla's own look, drawn by the mod. The 182 x 22 bar has a black outline, a light
+     * top row and left column, then a dark row / column, and a light-then-dark pair along the bottom and right end.
+     * Between two slots there are four columns (light, dark, light, dark), so each slot's inside is exactly its 16-unit
+     * item box. The insides are an opaque dark gray, a shade darker along their top and left. The selection ring is
+     * vanilla's (see {@link #selectionRing}). Coordinates are GUI units through {@link PixelRects}; the bottom
+     * outline is kept on the window when the GUI's last row hangs off it.
      */
     private static void drawVanillaBar(GuiGraphicsExtractor graphics, Player player, int cx, int bottom) {
         int x0 = cx - 91;
@@ -248,10 +243,8 @@ public final class HotbarTheme {
     }
 
     /**
-     * The selected slot's ring, vanilla's own structure in every preset (killer560, 2026-10-12: "it should have an orange
-     * that kind of fades it into that outer border ... Mimic that for all presets"), read pixel by pixel off the game's
-     * selection sprite: a 24 x 24 square from one unit left of / above the slot's 20-unit cell, four one-unit frames from
-     * the outside in -
+     * The selected slot's ring, vanilla's own structure in every preset (the game's selection sprite): a 24 x 24
+     * square from one unit left of / above the slot's 20-unit cell, four one-unit frames from the outside in -
      * <ol>
      *   <li>the outline: {@code top} along the top (and the off-screen bottom), {@code side} down both sides - the bar's own
      *   edge color, so the ring reads as the bar's frame bulging round the slot;</li>
@@ -297,10 +290,9 @@ public final class HotbarTheme {
     }
 
     /**
-     * The bar's pixel box {x0, y0, x1, y1}: vanilla's 182 x 22. killer560, 2026-10-12: "the orange outlines are missing on
-     * the bottom". The GUI height is the window height divided by the GUI scale ROUNDED UP (Window adds one when it does
-     * not divide), so on a window whose height is not a multiple of the scale the last GUI row hangs off the screen and
-     * the bottom edge drawn on it was cut off whole. The bottom edge is pulled back onto the window and the top edge down
+     * The bar's pixel box {x0, y0, x1, y1}: vanilla's 182 x 22. The GUI height is the window height divided by the GUI
+     * scale ROUNDED UP, so on a window whose height is not a multiple of the scale the last GUI row hangs off the
+     * screen and the bottom edge would be cut off. The bottom edge is pulled back onto the window and the top edge down
      * by the same amount, so the bar keeps equal room above and below its slots.
      */
     private static int[] barBox(PixelRects r, int cx, int bottom) {

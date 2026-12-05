@@ -12,8 +12,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** How Lucky Are You (doc-rng-1101) - see {@link com.killer560.hub.luck.LuckFeature}. Legit: it only reads chat, the
- *  sidebar, his inventory and the Croesus claim log, and sends nothing to Hypixel. */
+/** How Lucky Are You, see {@link com.killer560.hub.luck.LuckFeature}. Legit: it only reads chat, the sidebar, the inventory and
+ *  the Croesus claim log, and sends nothing to Hypixel. */
 public class LuckTab extends BaseTab {
 
     private static final int GAP = 6;

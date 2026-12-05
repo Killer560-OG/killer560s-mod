@@ -16,11 +16,8 @@ import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.Supplier;
 
-/** Lights Device settings (F7/M7 P3 S2's Lights levers) - cheat build only, in the Dungeons category's cheat block. Its
- *  own feature since 2026-10-15 (killer560: "Make lights have its own aura trigger and own triggerbot stuff it should not
- *  be impacted by other auras. It should be its own cheat."), out of Secret Aura's In Boss. Two halves, each with its own
- *  switch and settings - the Aura and the Triggerbot - and no switch over the whole: the card is ON while either is.
- *  See {@link LightsDeviceFeature}. */
+/** Lights Device settings (F7/M7 P3 S2's Lights levers), cheat build only. Two halves, the Aura and the Triggerbot, each with its own
+ *  switch; the card is ON while either is. See {@link LightsDeviceFeature}. */
 public class LightsDeviceTab extends BaseTab {
 
     private static final int BTN_W = 220;

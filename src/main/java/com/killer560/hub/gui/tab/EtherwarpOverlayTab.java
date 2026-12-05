@@ -13,9 +13,7 @@ import java.util.List;
 import java.util.function.IntConsumer;
 import com.killer560.hub.compat.McCompat;
 
-/** Etherwarp Overlay settings - see {@link com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature}'s
- *  class doc for the real landing-prediction this is built on, and why the client-side
- *  predicted-execution half of the feature was deliberately left out. */
+/** Etherwarp Overlay settings - see {@link com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature}'s class doc. */
 public class EtherwarpOverlayTab extends BaseTab {
 
     public EtherwarpOverlayTab() {
@@ -57,7 +55,7 @@ public class EtherwarpOverlayTab extends BaseTab {
                 null, contentX, y, contentWidth, 18));
         y += 22;
 
-        // Style + colors (2026-09-16, killer560's testing feedback: a color option and a filled option).
+        // Style + colors (a color option and a filled option).
         widgets.add(SettingsButtonWidget.cycling(styleText(cfg), (btn, dir) -> {
                     cfg.setStyle(dir > 0 ? cfg.getStyle().next() : cfg.getStyle().previous());
                     cfg.save();
@@ -73,7 +71,6 @@ public class EtherwarpOverlayTab extends BaseTab {
         }
         y += 26;
 
-        // In-panel description moved into the "Etherwarp Overlay" tooltip (mod-wide in-panel-paragraph cleanup, 2026-09-21).
         return widgets;
     }
 

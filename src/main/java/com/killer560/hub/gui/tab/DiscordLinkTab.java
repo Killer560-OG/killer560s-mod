@@ -15,10 +15,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Home's Discord Link section (discordlink-1105, killer560 2026-11-05): link this Minecraft account to your Discord with a
- * one-time code typed as {@code /link code:<code>} in killer560's Discord; shows the linked Discord and unlinks. Opt-in, both
- * builds, nothing stored in the mod. See {@code discordlink/DiscordLink}. The status is asked for once when the card is first
- * really shown ({@link #isOnScreenBuild()}, never in the search scan), then only on a button.
+ * Home's Discord Link section: link this Minecraft account to your Discord with a one-time code typed as {@code /link code:<code>} in
+ * killer560's Discord; shows the linked Discord and unlinks. Opt-in, both builds. The status is asked for once when the card is first
+ * really shown ({@link #isOnScreenBuild()}, never in the search scan), then only on a button. See {@code discordlink/DiscordLink}.
  */
 public class DiscordLinkTab extends BaseTab {
 

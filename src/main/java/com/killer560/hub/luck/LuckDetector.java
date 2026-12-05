@@ -28,27 +28,20 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Finds what How Lucky Are You counts, from three places, never from a player's chat line or a re-picked item:
+ * Finds what How Lucky Are You counts, never from a player's chat line or a re-picked item:
  * <ul>
- * <li><b>Drop lines.</b> Hypixel's {@code RARE DROP!}, {@code VERY RARE DROP!}, {@code CRAZY RARE DROP!},
- *     {@code INSANE DROP!}, {@code PRAY TO RNGESUS DROP!}, {@code RNGESUS INCARNATE DROP!} and {@code PET DROP!} lines,
- *     anchored at the start of the line, so {@code [VIP] Bob: RARE DROP! Warden Heart} (any typed chat starts with a
- *     channel, rank or name) never matches. Formats from the regex tests (slayer drops are in
- *     brackets, often with "2x "), not copied code.</li>
- * <li><b>Slayer kills.</b> {@code SLAYER QUEST COMPLETE!} / {@code NICE! SLAYER BOSS SLAIN!} (once per 5 s, both can
- *     come for one boss) count one attempt at the boss and tier the sidebar showed in the last minute ("Revenant Horror
- *     V"; the sidebar cannot be typed into by other players). The kill waits up to 3 s for Hypixel's "Zombie Slayer LVL
- *     7 - ..." line, so drops above his slayer level add nothing, and the slayer's RNG Meter (read from the /rng menu)
- *     raises its selected drop 1x to 3x as it fills.</li>
- * <li><b>Mob kills</b> ({@link LuckKills}): a mob he hit that dies counts one attempt at its wiki table (every mob and
- *     sea creature page), with the Looting of the weapon he holds and his Magic Find.</li>
+ * <li><b>Drop lines.</b> Hypixel's {@code RARE DROP!} ... {@code PET DROP!} lines, anchored at the start of the line, so
+ *     typed chat (which starts with a channel, rank or name) never matches.</li>
+ * <li><b>Slayer kills.</b> {@code SLAYER QUEST COMPLETE!} / {@code NICE! SLAYER BOSS SLAIN!} (once per 5 s) count one
+ *     attempt at the boss and tier the sidebar showed in the last minute. The kill waits up to 3 s for Hypixel's
+ *     "Zombie Slayer LVL 7 - ..." line so drops above his slayer level add nothing, and the slayer's RNG Meter raises its
+ *     selected drop 1x to 3x as it fills.</li>
+ * <li><b>Mob kills</b> ({@link LuckKills}): a mob he hit that dies counts one attempt at its wiki table.</li>
  * <li><b>Claims</b>: a Kuudra Paid Chest ({@link LuckKuudra}), a Crystal Nucleus loot message and a Superpairs claim
- *     (from the Experiments profit tracker) each count an attempt with their items as drops.</li>
- * <li><b>Inventory gains</b> of a table item that has no drop line (dyes), only with no screen open (a chest, trade, Auction
- *     House or storage move is never a drop). A gain is NOT a drop when the stack's Skyblock UUID was already seen in his
- *     inventory, or when the same item left his inventory in the last 10 minutes (thrown with Q and picked back up, moved
- *     out and back): that is the "dropped it and picked it up" case the owner named. A gain within 20 s of a drop line for
- *     the same item is that drop line's, not a second drop.</li>
+ *     each count an attempt with their items as drops.</li>
+ * <li><b>Inventory gains</b> of a table item that has no drop line (dyes), only with no screen open. A gain is NOT a drop
+ *     when the stack's Skyblock UUID was already seen in his inventory, when the same item left it in the last 10 minutes,
+ *     or within 20 s of a drop line for the same item.</li>
  * </ul>
  * Dungeon chests are counted from the Croesus claim log instead ({@link LuckStore}).
  */
@@ -66,11 +59,7 @@ public final class LuckDetector {
     static final Pattern SLAYER_SIDEBAR = Pattern.compile("(Revenant Horror|Atoned Horror|Tarantula Broodfather|Conjoined Brood"
             + "|Sven Packmaster|Voidgloom Seraph|Inferno Demonlord|Riftstalker Bloodfiend|Bloodfiend)(?: (V|IV|III|II|I))?\\b");
     private static final Pattern PET_RARITY = Pattern.compile("^(?:COMMON|UNCOMMON|RARE|EPIC|LEGENDARY|MYTHIC) ");
-    /**
-     * Hypixel's line after a slayer kill: "Zombie Slayer LVL 7 - Next LVL in 46,100 XP!" or "... LVL 9 - LVL MAXED OUT!"
-     * (the slayer level regexes; an optional "» " lead). Whole line: another player's chat line
-     * starts with a channel, rank or name and never matches.
-     */
+    /** Hypixel's line after a slayer kill: "Zombie Slayer LVL 7 - Next LVL in 46,100 XP!" or "... LVL 9 - LVL MAXED OUT!". Whole line, so chat never matches. */
     static final Pattern SLAYER_LEVEL = Pattern.compile("^(?:» )?(Zombie|Spider|Wolf|Enderman|Blaze|Vampire) Slayer LVL "
             + "(\\d{1,2}) - (?:Next LVL in [\\d,]{1,15} XP!|LVL MAXED OUT!)$");
     /** "RNG Meter - 123,456 Stored XP" after a slayer kill (wording not seen live; a mismatch only skips the update). */
@@ -107,16 +96,14 @@ public final class LuckDetector {
     private static final java.util.ArrayDeque<String> RECENT_MOBS = new java.util.ArrayDeque<>();
     private static List<String> nucleusItems;
     private static long nucleusAtMs;
-    /** The loot message ends with the same bar it opens with, and ChatObserver drops a line repeated within 250 ms,
-     *  so the closing bar can be swallowed: the bundle also ends this long after its header. */
+    /** The loot message ends with the bar it opens with, which ChatObserver drops as a repeat within 250 ms: the bundle also ends this long after its header. */
     private static final long NUCLEUS_MAX_MS = 1_500;
 
     private static Map<String, Integer> snapshot;
     private static final Set<String> SEEN_UUIDS = new HashSet<>();
     /** Item names whose stacks have carried a Skyblock UUID. */
     private static final Set<String> UUID_NAMES = new HashSet<>();
-    /** Units per item name, kept as (time, count) batches oldest first, so a 2,000-unit stack is one entry and a
-     *  match is O(batches), not O(units). */
+    /** Units per item name, kept as (time, count) batches oldest first, so a match is O(batches), not O(units). */
     private static final class Ledger {
         private record Batch(long atMs, int[] n) {
         }
@@ -172,8 +159,8 @@ public final class LuckDetector {
     }
 
     public static void register() {
-        // Drop lines come straight from the server's system-chat event, not ChatObserver: that drops an identical line within
-        // 250 ms, and two mobs dying in one Implosion send identical drop lines a few ms apart (14 of ~250 lost, luckcount-1118).
+        // Drop lines come straight from the system-chat event, not ChatObserver, which drops an identical line within
+        // 250 ms (two mobs dying in one Implosion send identical drop lines a few ms apart).
         ChatObserver.subscribe(message -> {
             String raw = ChatObserver.raw(message);
             if (raw != null && !raw.contains("DROP!")) {
@@ -330,10 +317,7 @@ public final class LuckDetector {
         }
     }
 
-    /**
-     * Counts the waiting slayer kill: drops above his slayer level (from the level line, or the last one seen) add
-     * nothing, and the RNG Meter's selected drop is raised by its fill. Then the meter gains the tier's slayer XP.
-     */
+    /** Counts the waiting slayer kill: drops above his slayer level add nothing, and the RNG Meter's selected drop is raised by its fill; then the meter gains the tier's slayer XP. */
     private static void finishSlayerKill() {
         PendingKill k = pendingKill;
         pendingKill = null;
@@ -359,10 +343,7 @@ public final class LuckDetector {
                 level < 0 ? "unknown" : level, m == null ? "" : ", RNG Meter on " + m.item());
     }
 
-    /**
-     * The RNG Meter menu was read ({@code RngMeterOverlay}): remembers a slayer meter's selected drop and fill. The
-     * menu's title names the slayer ("Revenant Horror", or its "Zombie" word); dungeon and other meters are not used.
-     */
+    /** The RNG Meter menu was read ({@code RngMeterOverlay}): remembers a slayer meter's selected drop and fill. Dungeon and other meters are not used. */
     public static void onMeterMenu(String title, String item, long current, long required) {
         if (title == null || item == null || item.isBlank() || required <= 0) {
             return;
@@ -507,10 +488,7 @@ public final class LuckDetector {
         announce(key);
     }
 
-    /**
-     * The drop's key: the mob or slayer boss just killed (the more recent first; a slayer quest on the sidebar counts as
-     * the boss being fought), else the table's only line-dropped activity for it.
-     */
+    /** The drop's key: the mob or slayer boss just killed (more recent first), else the table's only line-dropped activity for it. */
     static String keyFor(DropTable table, String name) {
         long now = System.currentTimeMillis();
         String slayer = now - lastKillMs < KILL_MEMORY_MS ? lastKillActivity

@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** AH Price Buttons settings (2026-11-03, was the AH Price Copier): the switch and the Undercut Copy LBIN takes off. */
+/** AH Price Buttons settings: the switch and the Undercut Copy LBIN takes off. */
 public class AhPriceButtonsTab extends BaseTab {
 
     public AhPriceButtonsTab() {

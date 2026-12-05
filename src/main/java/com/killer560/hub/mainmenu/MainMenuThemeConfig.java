@@ -9,9 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted "Themed Main Menu" toggle (2026-09-15). Default ON - killer560 explicitly asked for the
- *  black+orange title screen redesign; switching it off restores the vanilla panorama, gray buttons and
- *  white/yellow text. Not gated by SkyblockGate: the title screen is never "in Skyblock". */
+/** Persisted "Themed Main Menu" toggle, default ON: off restores the vanilla panorama, gray buttons and white/yellow
+ *  text. Not gated by SkyblockGate: the title screen is never "in Skyblock". */
 public final class MainMenuThemeConfig {
 
     private static final Path CONFIG_PATH =
@@ -24,11 +23,10 @@ public final class MainMenuThemeConfig {
     /** Extends the theme past the title screen (multiplayer, options, world select, other mods' menus). */
     private boolean otherMenus = true;
     /** Leaves the pause menu's icon row (Report Bugs, Give Feedback, Friends, Player Reporting) out of the layout, so
-     *  Statistics is followed directly by the next row (killer560, 2026-11-01: "I dont think they are needed"). */
+     *  Statistics is followed directly by the next row. */
     private boolean hidePauseIcons = true;
 
-    // ---- the redesigned main menu (killer560, 2026-10-15: "Redo the main menu overlay to fit the new mod themes ...
-    // have toggle options for it to match, customize it, or have a different main menu than mod menu") ----
+    // The redesigned main menu.
 
     /** How the main menu picks its look. */
     public enum Style {
@@ -47,8 +45,8 @@ public final class MainMenuThemeConfig {
     }
 
     /** The animated background. AUTO is the theme's own, in the Main Menu Scene mode ({@link SceneMode}). EMBERS to PLAIN
-     *  are the Fancy scenes (their saved names are kept from before they were pictures: EMBERS is Amber's, WATERFALL
-     *  Ocean's, STARFIELD Dark's, FIREFLIES Viridian's); the SIMPLE_ ones are the Simple scenes ({@link SimpleScenes}). */
+     *  are the Fancy scenes (saved names predate the pictures: EMBERS is Amber's, WATERFALL Ocean's, STARFIELD Dark's,
+     *  FIREFLIES Viridian's); the SIMPLE_ ones are the Simple scenes ({@link SimpleScenes}). */
     public enum Scene {
         AUTO("Theme Default"),
         EMBERS("Amber Aurora"),
@@ -73,8 +71,7 @@ public final class MainMenuThemeConfig {
         public boolean simple() { return SimpleScenes.flavour(this) != null; }
     }
 
-    /** Main Menu Scene (killer560, 2026-10-16: "on the real mod they should have a toggle for fancy main screen or simple"):
-     *  Fancy is each theme's painted scene, Simple its floating particles. Light has Soft Light in both. */
+    /** Main Menu Scene: Fancy is each theme's painted scene, Simple its floating particles. Light has Soft Light in both. */
     public enum SceneMode {
         FANCY("Fancy"),
         SIMPLE("Simple");
@@ -189,9 +186,8 @@ public final class MainMenuThemeConfig {
         version++;
     }
 
-    /** The custom title screen as one switch (Display Options' Themed Main Menu, Menu Theme's Custom Title Screen, the
-     *  tour's Vanilla Main Menu): the theme, its particles and the themed vanilla menus together (killer560, 2026-09-15).
-     *  Off is "no custom title screen": Minecraft's own, and no theme download ever ({@link ThemeAssets}). */
+    /** The custom title screen as one switch: the theme, its particles and the themed vanilla menus together. Off is
+     *  "no custom title screen": Minecraft's own, and no theme download ever ({@link ThemeAssets}). */
     public void setThemed(boolean on) {
         setEnabled(on);
         setParticles(on);

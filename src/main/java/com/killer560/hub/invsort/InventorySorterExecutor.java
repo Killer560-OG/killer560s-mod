@@ -30,31 +30,21 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Applies a saved {@link InventoryLayout} with the fewest clicks there are (killer560: "I should be able to save item
- * locations in my inventory and have them sorted there"; 2026-11-01: "double check that any move you make is the most
- * optimized method that there is no way to do it in less clicks").
+ * Applies a saved {@link InventoryLayout} with the fewest clicks. The plan comes from {@link InvSortPlanner} (minimality in
+ * docs/INVSORT-OPTIMALITY.md), made from the live inventory once the sort starts; before every click the inventory must
+ * still be what the plan predicted, or it is planned again, at most {@link #MAX_REPLANS} times.
  * <p>
- * <b>The plan</b> comes from {@link InvSortPlanner}: number-key swaps around a hotbar slot for every cycle that has one,
- * the cursor carried round a cycle for the rest, displaced items put back where the moved item came from. Its minimality
- * argument and the exhaustive check against every click a player can send are in docs/INVSORT-OPTIMALITY.md. The plan is
- * made from the live inventory once the sort starts; before every click the inventory must still be what the plan
- * predicted, or it is planned again from what is there (a click the server refused), at most {@link #MAX_REPLANS} times.
+ * <b>Normal</b>: the inventory opens as a {@link SortingInventoryScreen} (swallows every click and key but Escape / the
+ * inventory key) and one click goes out every {@code Ticks Between Moves} (+ random) ticks through {@link ActionGate}.
+ * <b>Instant (0-tick)</b>: every click in ONE client tick on the inventory menu, with no screen opened.
  * <p>
- * <b>Normal</b>: the vanilla inventory opens as a {@link SortingInventoryScreen}, which swallows every click and key but
- * Escape / the inventory key while it works (killer560, 2026-11-01: "blocks all clicks while the thing is happening and
- * you cannot override it"), and one click goes out every {@code Ticks Between Moves} (+ random) ticks through
- * {@link ActionGate}. <b>Instant (0-tick)</b>: every click in ONE client tick, on the inventory menu without opening any
- * screen (the player's own inventory has no open packet), so nothing is ever on screen to click into.
+ * <b>GrimAC</b>: MultiActionsC flags a container click while the server's last input has a movement key, sprint or sneak
+ * (docs/LESSONS-AUTOMATION.md), so every movement key and sneak is held off from the first tick and no click goes out until
+ * the input that LEFT the connection is still ({@link InventoryWalkFeature#serverHasStillInput}).
  * <p>
- * <b>GrimAC</b>: MultiActionsC flags a container click while the server's last input from him has a movement key, a
- * sprint or a sneak (docs/LESSONS-AUTOMATION.md, Inventory Walk). So the run holds every movement key and sneak off from
- * its first tick, and no click goes out until the input that LEFT the connection is still
- * ({@link InventoryWalkFeature#serverHasStillInput}).
- * <p>
- * <b>Storage mode</b> ({@link InvSortStorage}) runs first when the layout has it on.
- * <p>
- * <b>Stops cleanly</b> on: the inventory closing, a world change, another screen, and the inventory's CONTENTS changing
- * under the sort (every move only rearranges, so the multiset of items, cursor included, must hold until it finishes).
+ * <b>Storage mode</b> ({@link InvSortStorage}) runs first when the layout has it on. The run stops cleanly when the
+ * inventory closes, on a world change, another screen, or the CONTENTS changing (the multiset of items, cursor included,
+ * must hold until it finishes).
  */
 public final class InventorySorterExecutor {
 
@@ -62,8 +52,7 @@ public final class InventorySorterExecutor {
 
     private static final int MAX_CLICKS = 250;
     private static final int MAX_REPLANS = 3;
-    /** The planner's search budget here (it runs on the render thread): every plan is still legal and at its own cycle
-     *  bound; past the budget it is not proven to be the best choice of copies (docs/INVSORT-OPTIMALITY.md). */
+    /** The planner's search budget here (it runs on the render thread): plans stay legal but past it are not proven best. */
     private static final int PLAN_BUDGET = 20_000;
     /** Ticks to wait for the inventory screen to come up (and for a closing screen to go away). */
     private static final int WAIT_FOR_SCREEN_TICKS = 40;
@@ -75,8 +64,7 @@ public final class InventorySorterExecutor {
     private enum State { IDLE, WAITING_LOBBY, LOADOUT, STORAGE, SACKS, CLEAN, WAIT_SCREEN, SORTING }
 
     /** Hypixel will not open a backpack, the Ender Chest or the storage menu for about this long after a warp or server
-     *  switch (killer560, 2026-11-03: "it needs to wait to open backpacks and stuff for 4 seconds after a warp"; his own
-     *  measurement - no Hypixel message for it exists in the mod or his logs). */
+     *  switch (measured; no Hypixel message for it exists). */
     public static final long LOBBY_WAIT_MS = 4000;
     private static long lastWorldChange;
 
@@ -133,7 +121,7 @@ public final class InventorySorterExecutor {
         }
         InvSortSacks.register();
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("InventorySorterExecutor.tick", InventorySorterExecutor::tick));
-        // Escape (which also closes the inventory) and the Emergency Cancel Key stop it (killer560, 2026-11-01).
+        // Escape (which also closes the inventory) and the Emergency Cancel Key stop it.
         com.killer560.hub.macrostop.MacroStop.register("Inventory Sorter", com.killer560.hub.macrostop.MacroStop.Kind.CLICK, InventorySorterExecutor::isRunning,
                 why -> stop("you pressed " + why));
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("InventorySorterExecutor.keys", InventorySorterExecutor::pollKeys));
@@ -220,8 +208,8 @@ public final class InventorySorterExecutor {
     private static void afterClean(Minecraft client) {
         InventoryLayout layout = targetLayout;
         if (layout.loadout() > 0) {
-            // The layout's Hypixel loadout first (killer560, 2026-11-04): a loadout swap can change what he carries, so
-            // storage and the sort plan from the inventory it leaves, not the one it started with.
+            // The layout's Hypixel loadout first: a swap can change what he carries, so storage and the sort plan from the
+            // inventory it leaves.
             setState(State.LOADOUT);
             return;
         }
@@ -509,8 +497,7 @@ public final class InventorySorterExecutor {
         boolean[] locked = new boolean[36];
         for (int i = 0; i < 36; i++) {
             ItemStack stack = inv.getItem(i);
-            // The exact key (InvSortMatch): a layout slot saved with one takes that copy only (two runebooks are two
-            // items, killer560 2026-11-02); an older slot holding just the id still takes any copy.
+            // The exact key (InvSortMatch): a layout slot saved with one takes that copy only; an id-only slot takes any copy.
             cur[i] = stack.isEmpty() ? null : InvSortMatch.exact(stack);
             if (!stack.isEmpty() && cur[i] == null) {
                 cur[i] = "?" + i; // unidentifiable: never matches a layout slot, never moved for one
@@ -535,9 +522,8 @@ public final class InventorySorterExecutor {
         return true;
     }
 
-    /** Holds every real movement key and sneak off, discrete key state only - the same "stop all movement" step
-     *  {@code Ap3Executor} already uses, never a position/velocity write. Sneak too: GrimAC MultiActionsC flags a click
-     *  made while sneaking. */
+    /** Holds every real movement key and sneak off (discrete key state only, never a position write); GrimAC
+     *  MultiActionsC flags a click made while sneaking. */
     private static void blockMovementKeys(Minecraft client) {
         if (client.options == null) {
             return;
@@ -706,8 +692,7 @@ public final class InventorySorterExecutor {
                         + " slot(s) of the layout could not be filled (item not in your inventory, or locked in place)."));
         boolean fullTold = storage != null && storage.dumpFull(); // the page-full line already gave the count
         if (!fullTold) {
-            // Put Others In: None leaves them where they are, by design - say so (killer560, 2026-11-03: "it kept a bunch of
-            // items in my inventory that arent a part of it").
+            // Put Others In: None leaves them where they are, by design - say so.
             Inventory inv = client.player.getInventory();
             int left = 0;
             for (int i = 0; i < 36; i++) {

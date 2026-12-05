@@ -8,9 +8,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** General server/session behavior - a home for features that don't fit the more specific
- *  categories, starting with Auto Join Skyblock (2026-09-08). Since 2026-10-04 this is the pinned top of the
- *  {@link GeneralTab} folder (it was the whole General tab before Etherwarp Overlay moved in); it keeps the
+/** General server/session behavior, starting with Auto Join Skyblock: the pinned top of the {@link GeneralTab} folder. Keeps the
  *  name "General" so its tooltip scope is unchanged. */
 public class GeneralMainTab extends BaseTab {
 

@@ -9,16 +9,15 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Split Timers settings - see {@link com.killer560.hub.splittimers.SplitTimersFeature}'s class doc
- *  for the real boss-dialogue split points this is built on. */
+/** Split Timers settings, see {@link com.killer560.hub.splittimers.SplitTimersFeature}'s class doc for the boss-dialogue split points. */
 public class SplitTimersTab extends BaseTab {
 
     public SplitTimersTab() {
         super("Split Timers");
     }
 
-    /** Core Entry Times runs with the splits off only while Show With Splits Off is on (isCoreEntryActive). Several independent features side by side, so the card is ON while any is on
-     *  (CLAUDE.md masterToggles rule; menufix-1102 sweep). */
+    /** Core Entry Times runs with the splits off only while Show With Splits Off is on (isCoreEntryActive). Several
+     *  independent features side by side, so the card is ON while any is on (CLAUDE.md masterToggles rule). */
     @Override
     public java.util.List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(
             java.util.List<net.minecraft.client.gui.components.AbstractWidget> built) {
@@ -39,7 +38,7 @@ public class SplitTimersTab extends BaseTab {
         y += 26;
 
         if (!cfg.isEnabled() && !isSearchScan()) {
-            // Core Entry can run with the splits off (killer560, 2026-11-01), so its rows stay reachable.
+            // Core Entry can run with the splits off, so its rows stay reachable.
             coreEntryRows(widgets, cfg, contentX, y, contentWidth, requestRebuild);
             return widgets;
         }
@@ -48,8 +47,7 @@ public class SplitTimersTab extends BaseTab {
                 null, contentX, y, 220, 18));
         y += 24;
 
-        // The layout itself is fixed (killer560, 2026-10-08): Blood Open, Watcher, Portal Entry, Boss Entry, a line, the
-        // boss phases and Boss, a line, Total and Lag. Only the "(lagless)" parentheses and the extra rows/blocks toggle.
+        // The layout is fixed: Blood Open, Watcher, Portal Entry, Boss Entry, a line, the boss phases and Boss, a line, Total and Lag. Only the "(lagless)" parentheses and the extra rows/blocks toggle.
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Split Layout", false));
         y += 14;
         widgets.add(onOffButton("Lagless Times", cfg::isLaglessTimes, cfg::setLaglessTimes, cfg::save,
@@ -58,7 +56,7 @@ public class SplitTimersTab extends BaseTab {
                 null, contentX + 168, y, 160, 18));
         y += 26;
 
-        // Legit (killer560, 2026-11-02: "this cheat portion should be legit"): how the times count.
+        // Legit: how the times count.
         widgets.add(SettingsButtonWidget.cycling(countingLabel(cfg), (btn, dir) -> {
                     cfg.setTickCounting(!cfg.isTickCountingRaw());
                     cfg.save();
@@ -91,7 +89,7 @@ public class SplitTimersTab extends BaseTab {
         return widgets;
     }
 
-    /** Core entry times (2026-09-16, killer560: "time to enter core after terms finish"). @return the y under them. */
+    /** Core entry times: time to enter core after terms finish. @return the y under them. */
     private static int coreEntryRows(List<AbstractWidget> widgets, SplitTimersConfig cfg, int contentX, int y,
                                      int contentWidth, Runnable requestRebuild) {
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Core Entry (F7/M7)", false));
@@ -111,8 +109,7 @@ public class SplitTimersTab extends BaseTab {
             widgets.add(onOffButton("Only Slowest", cfg::isCoreEntryOnlySlowest, cfg::setCoreEntryOnlySlowest,
                     cfg::save, null, contentX, y, 220, 18));
             y += 22;
-            // killer560, 2026-09-20: "at the very bottom of the split timers show the slowest person into
-            // core and their time" - separate from the chat/party lines above, which stay chat-only.
+            // The slowest person into core and their time, at the very bottom; separate from the chat/party lines above, which stay chat-only.
             widgets.add(onOffButton("Slowest In HUD", cfg::isCoreEntrySlowestHud, cfg::setCoreEntrySlowestHud,
                     cfg::save, null, contentX, y, 220, 18));
             y += 22;

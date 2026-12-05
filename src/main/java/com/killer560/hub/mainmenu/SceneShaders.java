@@ -22,31 +22,27 @@ import java.util.Arrays;
 import java.util.Random;
 
 /**
- * The main menu scenes' own shaders (killer560, 2026-10-16: "make that one super high quality and 120fps"): what a vertex
- * color cannot do. A {@code GuiRects} gradient is interpolated in the GPU and then rounded to the 8-bit framebuffer once per
- * layer, so a faint slow gradient (a ray fading down a near-white sky, a glow's falloff) shows as contour bands, and nothing
- * drawn with vertex colors can be dithered. The pipelines, all {@link RenderPipelines#GUI_TEXTURED_SNIPPET} (position, uv,
- * color, {@code Sampler0}) with this mod's shaders in {@code assets/killer560smod/shaders/core/}:
+ * The main menu scenes' own shaders, for what a vertex color cannot do: a {@code GuiRects} gradient is rounded to the
+ * 8-bit framebuffer once per layer, so a faint slow gradient shows contour bands, and vertex colors cannot be dithered.
+ * The pipelines, all {@link RenderPipelines#GUI_TEXTURED_SNIPPET} with this mod's shaders in
+ * {@code assets/killer560smod/shaders/core/}:
  * <ul>
- *   <li>{@code scene_soft_light}: Light's whole Soft Light backdrop in one full-screen quad - the base gradient, the four
- *       slanted rays with smooth sides, the title glow and the stepless vignette, composited in float and dithered once with
- *       blue noise at the end, so the 8-bit result has no bands at all;</li>
- *   <li>{@code scene_soft_disc}: one drifting light, an analytically antialiased disc (exact coverage at any GUI scale and any
- *       sub-pixel position). The glow and vignette above it are an affine map of the color, so the shader applies them to
- *       the disc's own color, which is exactly the result of drawing the disc under them;</li>
- *   <li>{@code scene_cone_glow}: a radial glow (Viridian's slime glow and fog), the stepped glow's nested ellipses averaged
- *       into one smooth falloff, its alpha dithered with blue noise;</li>
- *   <li>{@code scene_simple_bg} and {@code scene_simple_mote}: the Simple scenes ({@link SimpleScenes}) - a backdrop of base
- *       gradient, washes, glows and vignette in one dithered quad, and antialiased particles (discs, haloed discs, bubbles).</li>
+ *   <li>{@code scene_soft_light}: Light's whole Soft Light backdrop in one full-screen quad, composited in float and
+ *       dithered once with blue noise, so the 8-bit result has no bands;</li>
+ *   <li>{@code scene_soft_disc}: one drifting light, an analytically antialiased disc; the glow and vignette above it
+ *       are applied to the disc's own color, which equals drawing the disc under them;</li>
+ *   <li>{@code scene_cone_glow}: a radial glow (Viridian's slime glow and fog) as one smooth falloff, dithered;</li>
+ *   <li>{@code scene_simple_bg} and {@code scene_simple_mote}: the Simple scenes ({@link SimpleScenes}), a dithered
+ *       backdrop quad and antialiased particles.</li>
  * </ul>
- * Parameters ride in a small data texture ({@link #data}): rows 0-63 are a 64x64 blue-noise tile (void-and-cluster,
- * generated once at startup), rows 64-71 four slots of 128 floats, each float stored bit-exact as one RGBA8 texel and read
- * back with {@code uintBitsToFloat}. A slot is written and uploaded once per scene draw; the vertex shader reads it into flat
+ * Parameters ride in a small data texture ({@link #data}): rows 0-63 are a 64x64 blue-noise tile (generated once at
+ * startup), rows 64-71 four slots of 128 floats, each stored bit-exact as one RGBA8 texel and read back with
+ * {@code uintBitsToFloat}. A slot is written and uploaded once per scene draw; the vertex shader reads it into flat
  * varyings, so no fragment fetches parameters.
  * <p>
- * Registered at client init ({@link #register}) so {@code ShaderManager} precompiles them with vanilla's pipelines (a broken
- * shader fails the resource reload; see {@code ScoreboardBlur}). Off with VulkanMod, or when anything fails: {@link #available}
- * goes false and the scenes draw their {@code GuiRects} versions.
+ * Registered at client init ({@link #register}) so {@code ShaderManager} precompiles them (a broken shader fails the
+ * resource reload). Off with VulkanMod or on any failure: {@link #available} goes false and the scenes draw their
+ * {@code GuiRects} versions.
  */
 public final class SceneShaders {
 

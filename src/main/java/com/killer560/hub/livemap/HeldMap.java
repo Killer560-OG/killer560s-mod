@@ -8,18 +8,14 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * What the dungeon map in his hotbar shows - and nothing more - for the features that may only know what that map
- * knows: Wither Doors without Show All Doors (killer560, 2026-10-15: "it will only show the door it can see from the
- * normal map"), the Fairy door inference, and Predictive Rooms' "which tiles are already opened".
+ * What the dungeon map in his hotbar shows, and nothing more, for the features that may only know what that map knows:
+ * Wither Doors without Show All Doors, the Fairy door inference, and Predictive Rooms' "which tiles are already opened".
+ * On Hypixel every answer is {@link DungeonMapScanner}'s reading of the map item; nothing here reads the world.
  *
- * <p>On Hypixel every answer is {@link DungeonMapScanner}'s reading of the map item. Nothing here reads the world.
- *
- * <p><b>The sim</b> sends no map item, so without a stand-in every one of those features would show nothing in there.
- * The stand-in follows the rule the real map follows: the Entrance and every room someone has stood in are opened,
- * a room joined to an opened room by a door is shown unopened, and a door is shown once one of its rooms is opened.
- * A door's color is the door the sim built (coal = wither, red terracotta = blood), except the door into a Fairy room
- * nobody has entered, which Hypixel draws black although the doorway is empty (his F1, 2026-10-08_15.48.34) - so the
- * stand-in draws it black too. Sim only: {@link #emulated()} is false whenever the sim is not active.
+ * <p><b>The sim</b> sends no map item, so a stand-in follows the real map's rule: the Entrance and every room someone has
+ * stood in are opened, a room joined to an opened room by a door is shown unopened, and a door is shown once one of its
+ * rooms is opened. A door's color is the sim's door (coal = wither, red terracotta = blood), except the door into an
+ * unentered Fairy room, which Hypixel draws black. {@link #emulated()} is false whenever the sim is not active.
  */
 public final class HeldMap {
 
@@ -47,8 +43,7 @@ public final class HeldMap {
         return false;
     }
 
-    /** What the sim's stand-in answers can have changed since the last different value. Refreshes it first, as every
-     *  question asked of it does; on Hypixel (not emulated) it never runs the refresh. */
+    /** What the sim's stand-in answers can have changed since the last different value; refreshes it first. On Hypixel it never refreshes. */
     static int drawVersion() {
         if (emulated()) {
             simRefresh();
@@ -73,9 +68,8 @@ public final class HeldMap {
     public static boolean emulated() {
         boolean sim = com.killer560.hub.roomsim.SimState.isActive();
         boolean calibrated = DungeonMapScanner.isCalibrated();
-        // Not during a run's countdown: Hypixel hands the map over when the run starts (Mort's first line), so before it
-        // there is no map to read, and features that may only know what the map knows must cope with none (Predictive
-        // Rooms' pre-run peek, to-do Doc 2026-11-01). The sim answers as the server does.
+        // Not during a run's countdown: Hypixel hands the map over when the run starts, so before it features that may only
+        // know what the map knows must cope with none (Predictive Rooms' pre-run peek). The sim answers as the server does.
         boolean preRun = com.killer560.hub.roomsim.SimRun.isArmed() && !com.killer560.hub.roomsim.SimRun.hasStarted();
         boolean emulated = sim && !calibrated && !preRun;
         // Asked every frame: logged only when the source of the map's answers changes.
@@ -92,8 +86,7 @@ public final class HeldMap {
     /** The answer source last logged (logging only): -1 none yet, 0 no map, 1 sim stand-in, 2 map item. */
     private static int lastSource = -1;
 
-    /** A room tile's state as the map shows it: {@link #STATE_OPENED} or lower (green, cleared, failed counted as
-     *  opened: anything below {@link #STATE_UNOPENED}), {@link #STATE_UNOPENED}, or {@link #STATE_NOT_SHOWN}. */
+    /** A room tile's state as the map shows it: {@link #STATE_OPENED} or lower (green, cleared, failed count as opened), {@link #STATE_UNOPENED}, or {@link #STATE_NOT_SHOWN}. */
     public static int roomState(int tile) {
         if (tile < 0 || tile >= GRID * GRID) {
             return STATE_NOT_SHOWN;
@@ -140,8 +133,7 @@ public final class HeldMap {
         return DungeonMapScanner.kindAt(idx) == DungeonMapScanner.KIND_SEPARATOR;
     }
 
-    /** An OPENED tile's room type as the map colors it ("FAIRY", "PUZZLE", "TRAP", "CHAMPION", "BLOOD", "ENTRANCE",
-     *  "RARE", "NORMAL"), or null for a tile that is not opened (an unopened room is gray whatever it is). */
+    /** An OPENED tile's room type as the map colors it ("FAIRY", "PUZZLE", ...), or null for a tile not opened (an unopened room is gray whatever it is). */
     public static String roomType(int tile) {
         if (!roomOpened(tile)) {
             return null;
@@ -177,7 +169,6 @@ public final class HeldMap {
         return (gx % 2 == 1) != (gz % 2 == 1);
     }
 
-    // ------------------------------------------------------------------------------------------- the sim's stand-in
 
     /** Rooms someone stands in become opened; ticked from whoever asks first each client tick. */
     private static void simRefresh() {
@@ -196,7 +187,7 @@ public final class HeldMap {
         Minecraft client = Minecraft.getInstance();
         DungeonLayout layout = DungeonLayout.current();
         if (!layout.numbersLike(simNumberedBy)) {
-            // A new snapshot numbers its rooms afresh: map the opened rooms over by their cells (roomidx-1104).
+            // A new snapshot numbers its rooms afresh: map the opened rooms over by their cells.
             layout.sameRooms(simNumberedBy, SIM_VISITED);
             simVersion++;
         }

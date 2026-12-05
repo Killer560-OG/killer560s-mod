@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-/** P3 Status (2026-10-25): the F7/M7 Phase 3 status HUD and title rewrite. See
- *  {@link com.killer560.hub.p3status.P3StatusFeature}. The switch is the first row; every part under it defaults ON. */
+/** P3 Status: the F7/M7 Phase 3 status HUD and title rewrite, see {@link com.killer560.hub.p3status.P3StatusFeature}.
+ *  The switch is the first row; every part under it defaults ON. */
 public class P3StatusTab extends BaseTab {
 
     public P3StatusTab() {

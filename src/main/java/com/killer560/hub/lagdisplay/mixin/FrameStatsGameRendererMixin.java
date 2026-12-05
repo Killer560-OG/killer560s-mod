@@ -8,14 +8,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * World vs GUI/HUD time in both halves of a 26.x frame, for {@link FrameStats} (stutter-1026). javap, both versions:
- * {@code extract(DeltaTracker, boolean)} calls the level extraction (26.1.2 {@code LevelRenderer.extractLevel}, 26.2
- * {@code LevelExtractor.extract}, both {@code (DeltaTracker, Camera, float)}) and then the GUI's (26.1.2 this class's
- * {@code extractGui}, 26.2 {@code Gui.extractRenderState}, both {@code (DeltaTracker, boolean, boolean)});
- * {@code render(DeltaTracker, boolean)} calls {@code renderLevel(DeltaTracker)} and {@code GuiRenderer.render}
- * ({@code (GpuBufferSlice)} on 26.1.2, {@code ()} on 26.2). Each pair lists both versions' targets; one matches.
- * 26.3 (javap): {@code render()} and {@code renderLevel()} take no arguments (the frame reads its render state), so
- * those are listed too; extract and GuiRenderer.render() are as on 26.2.
+ * World vs GUI/HUD time in both halves of a 26.x frame, for {@link FrameStats}: {@code extract} calls the level
+ * extraction then the GUI's, {@code render} calls {@code renderLevel} and {@code GuiRenderer.render}. Each pair lists
+ * every version's target (names and signatures differ on 26.1.2, 26.2 and 26.3); one matches.
  */
 @Mixin(GameRenderer.class)
 public abstract class FrameStatsGameRendererMixin {

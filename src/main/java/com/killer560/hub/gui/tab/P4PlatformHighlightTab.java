@@ -7,9 +7,8 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import java.util.ArrayList;
 import java.util.List;
 
-/** P4 Platform Highlight settings - see
- *  {@link com.killer560.hub.p4platform.P4PlatformHighlightFeature}'s class doc for the real
- *  "highlight the 3x3 to mine after Goldor dies" this is built on. */
+/** P4 Platform Highlight settings: highlights the 3x3 to mine after Goldor dies, see
+ *  {@link com.killer560.hub.p4platform.P4PlatformHighlightFeature}. */
 public class P4PlatformHighlightTab extends BaseTab {
 
     public P4PlatformHighlightTab() {
@@ -28,7 +27,7 @@ public class P4PlatformHighlightTab extends BaseTab {
         }
         y += 26;
 
-        // The same highlight rows as the solvers (p4style-1129): highlight switch, through walls, style, color, line width.
+        // The same highlight rows as the solvers: highlight switch, through walls, style, color, line width.
         SolverEspRows.append(widgets, SolverEspConfig.Solver.P4_PLATFORM, contentX, contentWidth, y, true);
 
         return widgets;

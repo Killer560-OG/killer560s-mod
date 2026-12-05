@@ -78,7 +78,6 @@ public class AbilityKeybindsTab extends BaseTab implements KeyCaptureTab {
                     btn.setMessage(Component.literal("Press any key..."));
                 }).bounds(contentX, y, contentWidth, 18).build());
 
-        // The three explanatory lines that used to sit here are hover tooltips now (2026-09-20 mod-wide rule).
         return widgets;
     }
 

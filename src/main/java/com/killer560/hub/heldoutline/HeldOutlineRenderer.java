@@ -41,33 +41,22 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Held Item Outline: an outline, a fill, or both, around the FIRST-PERSON held item model - never the hotbar, never
- * third person.
- *
- * <p>The technique is the one every outline/glow mod uses (vanilla's own glowing-entity outline, Meteor Client's
- * shader ESP): draw the object again into an off-screen mask, then run an edge pass over the mask and composite onto
- * the frame. Here:
+ * Held Item Outline: an outline, a fill, or both, around the FIRST-PERSON held item model (never the hotbar or third
+ * person), drawn as an off-screen mask plus an edge pass composited onto the frame.
  * <ol>
- * <li>Each first-person item vanilla draws is recorded with its full pose and a way to submit it again
- * ({@link ItemRedraw}). 26.2: {@code ItemInHandRenderer.renderItem} HEAD. 26.3, which replaced ItemInHandRenderer
- * with {@code FirstPersonHandsAndItemsRenderer}: {@code ItemStackRenderState.submit} HEAD while
+ * <li>Each first-person item vanilla draws is recorded with its pose and a way to submit it again ({@link ItemRedraw}):
+ * 26.2 from {@code ItemInHandRenderer.renderItem} HEAD, 26.3 from {@code ItemStackRenderState.submit} HEAD while
  * {@code submitArmWithItem} runs. Nothing is changed in the vanilla draw.</li>
- * <li>After the hands, before the screen effect is submitted (before the GUI) - 26.2 in {@code renderLevel}, 26.3 in
- * {@code render3dHud} - each recorded item is submitted again into a storage of our own and drawn into a cleared
- * window-sized mask target ({@code McRender.drawHandMask}: 26.2 through {@code RenderSystem.outputColorTextureOverride}/
- * {@code outputDepthTextureOverride}, 26.3 through a render pass opened on the mask itself) under the model-view
- * vanilla drew the hands with. A mask texel that took depth or any color is the item's silhouette (not every item
- * pipeline writes alpha).</li>
+ * <li>After the hands, before the GUI, each recorded item is submitted again into our own storage and drawn into a
+ * cleared window-sized mask target ({@code McRender.drawHandMask}) under the hands' model-view. A mask texel with depth
+ * or any color is the silhouette (not every item pipeline writes alpha).</li>
  * <li>A post chain ({@code assets/killer560smod/heldoutline/held_outline.json}) runs a horizontal pass storing the
- * distance to the nearest mask pixel in each row, then a vertical pass that turns those into the exact Euclidean
- * distance within the outline width (2 x (2w + 1) texel reads per pixel, not (2w + 1)^2), blends the outline
- * (solid out to the width, fading over the next pixel) outside the silhouette and the fill inside it, and blits back
- * onto the main target.</li>
+ * distance to the nearest mask pixel per row, then a vertical pass giving the exact Euclidean distance within the
+ * outline width (2 x (2w + 1) reads per pixel), blends outline and fill, and blits onto the main target.</li>
  * </ol>
- * Because it composites before the GUI is drawn, the hotbar and every HUD element sit on top of it; with no item in
- * the hand, in third person, with F1, or with the feature off, nothing is recorded and nothing at all runs.
- * The chain is built and failure-handled like {@link com.killer560.hub.motionblur.MotionBlurRenderer}: any failure
- * logs once, says so in chat and switches the feature off.
+ * It composites before the GUI, so the hotbar and HUD sit on top; with nothing held, in third person, F1 or the feature
+ * off, nothing runs. The chain is failure-handled like {@link com.killer560.hub.motionblur.MotionBlurRenderer}: one log,
+ * a chat line, and the feature switches off.
  */
 public final class HeldOutlineRenderer {
 
@@ -244,8 +233,7 @@ public final class HeldOutlineRenderer {
             segmentCount = 0;
             int drawn = captures.size();
             if (sides) {
-                // The two faces alone, each drawn with only its own big quad (filterSubmit). They borrow the full mask's
-                // depth, so they go first, and the full silhouette last leaves its own depth for the edge pass.
+                // The two faces alone, each with only its own big quad (filterSubmit); they borrow the full mask's depth, so they go first.
                 ((com.killer560.hub.heldoutline.mixin.HeldOutlineProjectionAccessor) mc.gameRenderer)
                         .killer560smod$hudProjection().getMatrix(hudProjection);
                 drawMask(mc, collector, nearMask, 1);
@@ -293,8 +281,7 @@ public final class HeldOutlineRenderer {
     private static void writeUniforms(HeldOutlineConfig cfg, HeldOutlineConfig.Side side) {
         HeldOutlineConfig.Style style = cfg.getStyle();
         float w = cfg.getWidth();
-        // Mode: 0 Far (the whole silhouette, the original look), 1 Near, 2 Both. Near and Both need the two faces; a
-        // model without them (a shield's special model) falls back to Far.
+        // Mode: 0 Far (whole silhouette), 1 Near, 2 Both. Near and Both need two faces; a model without them falls back to Far.
         float mode = side == HeldOutlineConfig.Side.FAR || !facesFound ? 0f
                 : side == HeldOutlineConfig.Side.NEAR ? 1f : 2f;
         McRender.writeUniformVec4s(hBuffer, new float[]{style.outline ? w : 0f, (float) McRender.FAR_DEPTH, mode, 0f});
@@ -364,16 +351,12 @@ public final class HeldOutlineRenderer {
      * {@code SubmitNodeStorage.submitItem} HEAD while a face mask is drawn: re-submits only the item's near face
      * ({@link #faceFilter} 1) or far face (2), and returns true so the original call is canceled.
      *
-     * <p>A flat item's model (ItemModelGenerator) is two full-size quads facing NORTH and SOUTH - the sprite's front and
-     * back, its shape coming from the texture's alpha - plus thin wall quads along the texel edges; a cube is six full
-     * quads. The near face is the one whose center is nearer the camera. The far face points away, so back-face culling
-     * would drop it; it is re-submitted with its vertex order reversed, which covers the same pixels facing the camera.
-     * A layer without such a pair draws nothing here (a shield's special model never comes here at all), and the frame
-     * falls back to Far.
+     * <p>A flat item's model is two full-size quads facing NORTH and SOUTH plus thin wall quads; a cube is six full
+     * quads. The near face is the one nearer the camera. The far face points away, so back-face culling would drop it:
+     * it is re-submitted with reversed vertex order. A layer without such a pair draws nothing and the frame falls back to Far.
      *
-     * <p>While the near face is drawn, the "lines between the two at points" for Outline Side: Both are collected: a wall
-     * edge running from the near face to the far face that two walls of different directions share is a corner of the
-     * slab, and its two ends are projected to window pixels.
+     * <p>While the near face is drawn, the connector lines for Outline Side: Both are collected: a wall edge from the
+     * near to the far face shared by two walls of different directions is a slab corner, projected to window pixels.
      */
     public static boolean filterSubmit(PoseStack pose, List<net.minecraft.client.resources.model.geometry.BakedQuad> quads,
                                        java.util.function.Consumer<List<net.minecraft.client.resources.model.geometry.BakedQuad>> resubmit) {

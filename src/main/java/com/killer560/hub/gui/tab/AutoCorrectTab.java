@@ -15,8 +15,7 @@ public class AutoCorrectTab extends BaseTab {
         super("Auto Correct");
     }
 
-    /** Correct Commands works with Auto Correct off (AutoCorrectConfig). Several independent features side by side, so the card is ON while any is on
-     *  (CLAUDE.md masterToggles rule; menufix-1102 sweep). */
+    /** Correct Commands works with Auto Correct off (AutoCorrectConfig). Independent features side by side, so the card is ON while any is on. */
     @Override
     public java.util.List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(
             java.util.List<net.minecraft.client.gui.components.AbstractWidget> built) {
@@ -43,7 +42,6 @@ public class AutoCorrectTab extends BaseTab {
                     btn.setMessage(correctCommandsText());
                 }).bounds(contentX, y, 220, 20).build());
 
-        // The old three-line explanation lives in the hover tooltips now (2026-09-20 mod-wide rule).
         return widgets;
     }
 

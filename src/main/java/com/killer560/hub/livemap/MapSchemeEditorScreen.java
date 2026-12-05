@@ -15,9 +15,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * The Custom map scheme editor (killer560, 2026-10-15: "make custom its own menu where you are shown a dummy map to edit
- * it. Make creating a custom color scheme its own button as well instead of toggling through the arrows to get there and
- * make sure you can save them").
+ * The Custom map scheme editor.
  * <p>
  * Left: a sample floor in the scheme's colors, drawn with the Dungeon Map's own geometry (16-unit rooms, 4-unit doors) -
  * every room type, an unexplored room, a locked wither door and the blood door, with checkmarks. Right: the scheme's name,
@@ -218,7 +216,7 @@ public class MapSchemeEditorScreen extends Screen implements MenuThemedScreen {
         McCompat.setScreen(this.minecraft, parent);
     }
 
-    /** Client-only: never pause the singleplayer sim under it (automation-in-mod-screens-1126). */
+    /** Client-only: never pause the singleplayer sim under it. */
     @Override
     public boolean isPauseScreen() {
         return false;

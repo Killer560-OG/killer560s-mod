@@ -6,12 +6,11 @@ import com.killer560.hub.util.ConfigJson;
 
 import java.nio.file.Path;
 
-/** Persisted "Held Item Transform" settings - resize/reposition/reorient the first-person held item, plus
- *  no-swing / no-equip / no-hand-sway toggles and a swing speed multiplier. Ported from the
- *  "Animations" (itself the "Item Animation" idea). Purely visual, both builds, ships OFF.
+/** Persisted "Held Item Transform" settings: resize/reposition/reorient the first-person held item, plus
+ *  no-swing / no-equip / no-hand-sway toggles and a swing speed multiplier. Purely visual, both builds, ships OFF.
  *  <p>
- *  The mixins in {@code helditem.mixin} read {@link #active} first - one static boolean read is the entire
- *  disabled-path cost - and only touch {@link #getInstance()} once it's true. */
+ *  The mixins in {@code helditem.mixin} read {@link #active} first (one static boolean read is the whole disabled-path
+ *  cost) and touch {@link #getInstance()} only once it is true. */
 public final class HeldItemConfig {
 
     public static final float MIN_SCALE = 0.1f;
@@ -20,11 +19,10 @@ public final class HeldItemConfig {
     public static final float MAX_OFFSET = 1.0f;
     public static final float MIN_ROTATION = -180f;
     public static final float MAX_ROTATION = 180f;
-    // killer560 (2026-09-20): "allow swing speed down to 0.05x" - the old 0.25x floor still swung far too
-    // fast for the slow-motion look he wanted (0.05x = a 6-tick vanilla swing stretched to 120 ticks).
+    // Swing speed goes down to 0.05x (a 6-tick vanilla swing stretched to 120 ticks).
     public static final float MIN_SWING_SPEED = 0.05f;
     public static final float MAX_SWING_SPEED = 4.0f;
-    /** Swing Range (killer560, 2026-11-01): how far the item travels on each hit, as a multiple of vanilla's. */
+    /** Swing Range: how far the item travels on each hit, as a multiple of vanilla's. */
     public static final float MIN_SWING_RANGE = 0.0f;
     public static final float MAX_SWING_RANGE = 3.0f;
 
@@ -36,14 +34,13 @@ public final class HeldItemConfig {
 
     private static HeldItemConfig instance;
 
-    // Load on first class touch (the first frame's mixin read of `active`), so the feature comes back on
-    // after a restart without needing a register call in the client entrypoint.
+    // Load on first class touch (the first frame's mixin read of `active`), so no register call is needed in the client entrypoint.
     static {
         load();
     }
 
-    /** One hand's transform. X offset and Y/Z rotations are mirrored for whichever hand renders on the
-     *  left side (same convention vanilla uses), so a positive X always means "outward" on both hands. */
+    /** One hand's transform. X offset and Y/Z rotations are mirrored for the hand that renders on the left (vanilla's
+     *  convention), so a positive X always means "outward". */
     public static final class HandTransform {
         public float scale = 1.0f;
         public float x = 0f;

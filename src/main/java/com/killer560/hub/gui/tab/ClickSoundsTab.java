@@ -15,10 +15,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Home's Click Sounds (killer560, 2026-10-15): the sound every button click makes - Default (Minecraft's), one of the
- * bundled presets, or a sound of his own from the import folder - and how loud, from 100% to 500% (2026-10-18). It plays on
- * every screen. Import: drop a file into the folder (Open Sound Folder), or copy a file's path and press Import From
- * Clipboard (video included: only its audio is kept). See {@link ClickSounds}.
+ * Home's Click Sounds: the sound every button click makes (Default, a bundled preset, or one from the import folder) and how
+ * loud, 100% to 500%. Import: drop a file into the folder, or copy a file's path and press Import From Clipboard (a
+ * video keeps only its audio). See {@link ClickSounds}.
  */
 public class ClickSoundsTab extends BaseTab {
 
@@ -62,7 +61,7 @@ public class ClickSoundsTab extends BaseTab {
             @Override
             protected void applyValue() {
                 ClickSoundConfig cfg = ClickSoundConfig.getInstance();
-                // 100% to 500% in steps of 5 (killer560, 2026-10-18: the slider starts at 100%).
+                // 100% to 500% in steps of 5.
                 float before = cfg.getVolume();
                 cfg.setVolume(ClickSoundConfig.MIN_VOLUME
                         + Math.round(this.value * (ClickSoundConfig.MAX_VOLUME - ClickSoundConfig.MIN_VOLUME) * 20) / 20f);

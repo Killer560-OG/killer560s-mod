@@ -6,8 +6,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Water Board Solver settings - see {@link com.killer560.hub.puzzlesolvers.WaterSolverFeature}'s class
- *  doc for the real lever-timing database this is built on. */
+/** Water Board Solver settings, see {@link com.killer560.hub.puzzlesolvers.WaterSolverFeature}'s class doc for the lever-timing database. */
 public class WaterSolverTab extends BaseTab {
 
     public WaterSolverTab() {
@@ -33,8 +32,7 @@ public class WaterSolverTab extends BaseTab {
         widgets.add(onOffButton("Show Tracer", cfg::isShowTracer, cfg::setShowTracer, cfg::save,
                 null, col2aX, y, col2W, 18));
 
-        // Renamed from "Alt. Timing" (killer560, 2026-09-20: "rename alt timing to optimized solutions") -
-        // same setting, same data (the alternate lever-timing set), clearer label.
+        // Optimized solutions: the alternate lever-timing set.
         widgets.add(onOffButton("Optimized Solutions", cfg::isOptimizedPath, cfg::setOptimizedPath, cfg::save,
                 null, col2bX, y, col2W, 18));
 

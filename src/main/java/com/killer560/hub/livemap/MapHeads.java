@@ -14,19 +14,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Where a map marker's skin comes from when Player Heads is on (killer560, 2026-10-07). Only ever the server's own
- * word - no session-server fetch, so nothing leaves the client for this:
+ * Where a map marker's skin comes from when Player Heads is on. Only the server's own word, no session-server fetch:
  * <ol>
- *   <li>yourself: your own {@link PlayerInfo} (by UUID), which the server always sends;</li>
- *   <li>a teammate: the {@link PlayerInfo} the server sent for that exact player name (a real player, v4 UUID). On
- *       Hypixel that entry exists whether or not the teammate is in render distance, because the server lists every
- *       player in the instance;</li>
- *   <li>else Hypixel's dungeon tab list: the fake entry whose text is {@code [lvl] (rank )Name ...} carries the
- *       teammate's face for the tab list. Taken only when that entry has a {@code textures} property - a fake
- *       entry without one would give a random default Steve/Alex for the fake UUID, which is not their skin;</li>
- *   <li>else null, and the painter draws the ordinary arrow for that player.</li>
+ *   <li>yourself: your own {@link PlayerInfo} (by UUID);</li>
+ *   <li>a teammate: the {@link PlayerInfo} the server sent for that exact name (Hypixel lists every player in the instance);</li>
+ *   <li>else Hypixel's dungeon tab list: the fake entry {@code [lvl] (rank )Name ...}, taken only when it has a
+ *       {@code textures} property (else it gives a random default skin);</li>
+ *   <li>else null, and the painter draws the ordinary arrow.</li>
  * </ol>
- * Lookups by name are cached for a second (the map draws every frame; the tab list is ~80 entries).
+ * Lookups by name are cached for a second (the map draws every frame).
  */
 final class MapHeads {
 

@@ -10,10 +10,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Home's Correction Alarm (killer560, 2026-10-06): a server position correction never stops an automation; it posts a
- *  chat line and plays this siren (util/ServerCorrections, util/ModSounds). Cheat build only. It sat in the middle of
- *  Mod &amp; HUD until 2026-10-07, when killer560 asked for cheat settings to sit at the bottom of their category rather
- *  than under a legit one; it is now Home's last section, after Discord Rich Presence. Same CorrectionAlarmConfig. */
+/** Home's Correction Alarm: a server position correction never stops an automation; it posts a chat line and plays this
+ *  siren (util/ServerCorrections, util/ModSounds). Cheat build only; Home's last section. */
 public class CorrectionAlarmTab extends BaseTab {
 
     public CorrectionAlarmTab() {

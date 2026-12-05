@@ -10,16 +10,12 @@ import java.util.Locale;
 import java.util.TreeSet;
 
 /**
- * Which exact item a layout slot means (killer560, 2026-11-02: with two runebooks, fetching a layout from storage took
- * the WRONG one into his inventory). The Skyblock id alone cannot tell two runebooks, two enchanted books or two
- * Hyperions apart, so a layout saved since 2026-11-03 also keeps an EXACT key per slot, and every place the sorter
- * matches an item (the editor, the sort, the storage fetch and dump) compares those.
+ * Which exact item a layout slot means: the Skyblock id alone cannot tell two runebooks or Hyperions apart, so a layout
+ * also keeps an EXACT key per slot, and every place the sorter matches an item compares those.
  * <p>
- * The key is {@code ID|U:<uuid>} for an item with a Skyblock {@code uuid} (one item in the whole game, whatever is done
- * to it), else {@code ID|D:<hash>} of its whole {@code ExtraAttributes} (enchantments, runes, attributes, gems...) with
- * nested tags read in sorted key order, else {@code ID|-} (no Skyblock data at all: a plain vanilla stack). A slot of an
- * older layout has only the id, which still matches any copy: {@link #same} compares the id part when one side has no
- * {@code |}, so old layouts load and sort exactly as before.
+ * The key is {@code ID|U:<uuid>} for an item with a Skyblock {@code uuid}, else {@code ID|D:<hash>} of its whole
+ * {@code ExtraAttributes} (nested tags in sorted key order), else {@code ID|-}. An older layout's slot has only the id,
+ * which still matches any copy: {@link #same} compares the id part when one side has no {@code |}.
  */
 public final class InvSortMatch {
 

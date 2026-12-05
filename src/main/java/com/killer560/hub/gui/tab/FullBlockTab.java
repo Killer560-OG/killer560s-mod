@@ -10,27 +10,9 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Full Block settings (class renamed from {@code SecretsTab} to {@code FullBlockTab} 2026-09-21, freeing
- *  up the "Secrets" name for the new folder tab that now hosts this as one of its sections - see
- *  {@link SecretsTab} - per killer560's menu-structure request ("secret sound, messages, secret waypoints,
- *  etherwarp waypoints, Secret Aura, Secret Triggerbot and Lever Aura all in one place"); Full Block wasn't
- *  named in that list, but it is the same kind of dungeon-secrets cheat feature as the rest of the new
- *  folder's contents (expanded hitboxes for secret chests/levers/buttons/essence) and having a second,
- *  separate "Secrets"-branded home for it would only recreate the naming collision this move is meant to
- *  fix - so it moved in alongside them rather than staying a lone top-level Dungeon tab. Behavior is
- *  unchanged: a master toggle on top, then an independent toggle for each covered block type's expanded
- *  interaction hitbox - killer560's explicit request (2026-09-09), "each should have their own toggle
- *  under a main secrets tab in dungeons." The master toggle is a later follow-up request so the whole
- *  feature can be flipped off in one click without losing each block type's individual on/off state - per
- *  killer560's explicit follow-up ("make it hide the other settings if it is off or on"), every setting
- *  below the master toggle is only actually built (not just disabled-looking) while it's ON, collapsing
- *  the tab down to just the master toggle itself while it's OFF. Buttons additionally gets a Flat/Full Box
- *  shape choice, plus two further optional restriction toggles (also killer560's explicit follow-up
- *  request, 2026-09-09): Dungeons Only (all 4 types) and Boss Only (Levers/Buttons only, restricts to the
- *  real F7/M7 boss fight). See {@link com.killer560.hub.secrets.SecretsFeature} for the real mechanic
- *  (ported from and cross-checked against both another mod's and the reference implementations) and
- *  {@link com.killer560.hub.secrets.DungeonState} for how the two restriction toggles are really
- *  detected. */
+/** Full Block settings: a master toggle, then an independent toggle per block type's expanded interaction hitbox (built only while the
+ *  master is ON), a Flat/Full Box shape for Buttons, and Dungeons Only (all 4 types) / Boss Only (Levers/Buttons) restrictions. See
+ *  {@link com.killer560.hub.secrets.SecretsFeature} for the mechanic and {@link com.killer560.hub.secrets.DungeonState} for the restrictions. */
 public class FullBlockTab extends BaseTab {
 
     public FullBlockTab() {

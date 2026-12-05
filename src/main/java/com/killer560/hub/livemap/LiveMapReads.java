@@ -33,8 +33,7 @@ public final class LiveMapReads {
         return out;
     }
 
-    /** Whether the dungeon map item has been read in this run (false in the sim, p3sim, boss and before the run starts).
-     *  A run held for a rejoin keeps its map past the world change; it counts only once this world is that run. */
+    /** Whether the dungeon map item has been read in this run (false in the sim, p3sim, boss and before the run starts). A run held for a rejoin counts only once this world is that run. */
     public static boolean mapItemCalibrated() {
         return DungeonMapScanner.isCalibratedInThisWorld()
                 || DungeonMapScanner.isCalibrated() && com.killer560.hub.secrets.DungeonRun.resumed();

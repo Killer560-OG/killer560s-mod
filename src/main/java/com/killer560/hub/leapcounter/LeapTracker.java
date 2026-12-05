@@ -20,50 +20,29 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Counts how many party members have spirit-leapt TO you while you stand on a leap spot in the F7/M7 boss
- * (2026-09-16, killer560: "alert me when X amount of people have leaped to me. For S2 it should be 4, S3 it should
- * only be 3, and S4 it should be 4 again"). Polled once per client tick from {@link LeapCounterFeature}; the public
- * API ({@link #count()}, {@link #target()}, {@link #isComplete()}, {@link #reset()}, {@link #countSince(long)}) is
- * what AP3's leap-detector node will read once it is rewired.
+ * Counts how many party members have spirit-leapt TO you while you stand on a leap spot in the F7/M7 boss. Polled once
+ * per client tick from {@link LeapCounterFeature}; the public API ({@link #count()}, {@link #target()},
+ * {@link #isComplete()}, {@link #reset()}, {@link #countSince(long)}) is what AP3's leap-detector node reads.
  * <p>
- * A blend of two ports:
- * <ul>
- * <li><b></b> - counts a teammate the moment a movement /
- * teleport / add-entity packet puts them in the right P3 section while you stand in one of seven hardcoded boxes,
- * deduped by entity id, target capped at {@code min(teammates excluding you, section max)}. Its packet check is
- * really encoding "they got here by a jump, not on foot" - that idea is kept, the boxes are not (they are that mod's
- * coordinates and would break the moment Hypixel moves anything, and killer560 places no nodes for this feature).</li>
- * <li><b></b> - per-tick polling of teammate entities within a
- * radius (kept, no packet mixin needed), and its important trick: Hypixel prints "You have teleported to Name!"
- * when YOU leap, and everything is suppressed for 3 seconds after that line - otherwise everyone already standing
- * near the spot you just landed on is miscounted as having leapt to you (kept). The reference compares the player's own
- * SQUARED distance against an UNSQUARED radius ({@code distanceToSqr(...) > it.dist}); every distance here is
- * compared squared-against-squared.</li>
- * </ul>
+ * Hypixel prints "You have teleported to Name!" when YOU leap; everything is suppressed for 3 seconds after it, or
+ * teammates already standing near your landing spot would be counted. Distances are compared squared against squared.
  * <h2>How an arrival is judged a leap</h2>
  * Every tracked teammate keeps a short ring of {@code (tick, position)} samples. A teammate counts when, on one tick,
- * they are within {@code radius} of you, not yet counted, and EITHER moved at least {@code jumpDistance} blocks
- * since a sample at most {@link #WINDOW_TICKS} ticks old that was itself outside the radius, OR just became tracked
- * (no samples: an entity outside the server's tracking range is not in the client level at all until it is re-added
- * right next to you). The window is several ticks wide on purpose, not a single-tick delta: a remote player's
- * teleport is interpolated client-side over 3 ticks unless it is more than 64 blocks - checked with javap on the
- * 26.1.2 jar, {@code InterpolationHandler(Entity)} constructs with 3 steps and
- * {@code ClientPacketListener.handleEntityPositionSync} only {@code snapTo}s past {@code distanceToSqr > 4096} - so a
- * single-tick delta would see only a third of a short leap. Hypixel's 1.8 server sends any move of 4+ blocks as a
- * teleport, so every leap arrives that way. Sprinting is ~0.28 blocks/tick at base speed; even at the 500 speed
- * cap that is ~1.4/tick, i.e. under 7 blocks over the 5-tick window, which is why 8 is the default threshold and
- * why a walker must ALSO have been outside the radius at the start of the window. Anything that teleports a
- * teammate to you counts - a leap, an etherwarp landing on you - exactly as in both reference mods.
+ * they are within {@code radius} of you, not yet counted, and EITHER moved at least {@code jumpDistance} blocks since a
+ * sample at most {@link #WINDOW_TICKS} ticks old that was itself outside the radius, OR just became tracked (an entity
+ * outside the server's tracking range is not in the client level until re-added next to you). The window is several
+ * ticks wide because a remote player's teleport is interpolated client-side over 3 ticks (snapped only past 64 blocks),
+ * so a single-tick delta would see a third of a short leap. Sprinting is ~0.28 blocks/tick, under 7 blocks over 5 ticks
+ * even at the speed cap, hence the default threshold of 8 and the outside-the-radius start. Anything that teleports a
+ * teammate to you counts, an etherwarp landing included.
  * <h2>"Standing on a leap spot"</h2>
- * There are no spot coordinates. The rule is: you are in a countable section (P3 S1-S4, the core once "The Core
- * entrance is opening!" moves the stage to S5, or P5 for the relic) and not walking (own movement under
- * {@link #STATIONARY_MAX_DELTA} blocks that tick). Your position when the first leap lands becomes the anchor;
- * moving more than {@code radius} from it means you left the spot and the count resets. Section changes and your
- * own leap also reset it. Section detection is {@link Floor7Tracker} only ({@code getPhaseAt()} / {@code
- * getStageAt()}, falling back to the chat-driven stage when you stand between section boxes).
+ * There are no spot coordinates: you are in a countable section (P3 S1-S4, the core once "The Core entrance is opening!"
+ * moves the stage to S5, or P5 for the relic) and not walking (own movement under {@link #STATIONARY_MAX_DELTA} blocks
+ * that tick). Your position when the first leap lands is the anchor; moving more than {@code radius} from it, a section
+ * change or your own leap resets the count. Sections come from {@link Floor7Tracker} (chat-driven stage between boxes).
  * <h2>The core</h2>
- * In the CORE section a teammate counts when a leap (same jump rule, from outside the core) lands them ANYWHERE in the
- * core box, and walking about inside it does not reset the count; only leaving the core does.
+ * In the CORE section a leap from outside the core landing ANYWHERE in the core box counts, and walking inside it does
+ * not reset the count.
  */
 public final class LeapTracker {
 
@@ -121,7 +100,6 @@ public final class LeapTracker {
     private LeapTracker() {
     }
 
-    // ---- public API (names fixed: AP3 will call these) ----
 
     /** Teammates counted as having leapt to you at the current spot. */
     public static int count() {
@@ -186,13 +164,8 @@ public final class LeapTracker {
         target = 0;
         ticksInSection = 0;
         lastSelfPos = null;
-        // HISTORY too.
-        //
-        // The staleness guard is a TICK delta, and the tick counter only advances inside tick() - which does
-        // not run while the feature is off. So samples taken before it was switched off stayed "recent"
-        // forever: turn the counter off in P3, walk to another section, turn it back on, and every teammate's
-        // last known position is far away but only a few ticks old, which reads as them having just leapt to
-        // you without moving.
+        // HISTORY too: the staleness guard is a tick delta and the tick counter stops while the feature is off, so old
+        // samples would look recent when it is switched back on.
         HISTORY.clear();
     }
 
@@ -282,10 +255,8 @@ public final class LeapTracker {
     private static final int NONE = 0, JUMPED = 1, NEW = 2;
 
     /** One teammate on one tick: update its sample ring, decide whether it arrived by a leap, count it if allowed.
-     *  Outside the core "arrived" means landed within {@code radius} of you from outside it; in the core, landed
-     *  ANYWHERE in the core from outside it (killer560, 2026-11-04: "any person who leaps into core anywhere").
-     *  A nudge on the arrival tick doesn't lose the leap: the displacement is measured against the OLDEST sample in
-     *  the window, so the arrival stays visible for WINDOW_TICKS more ticks. */
+     *  Outside the core "arrived" means landed within {@code radius} of you from outside it; in the core, ANYWHERE in it.
+     *  Displacement is measured against the OLDEST sample in the window, so a nudge on the arrival tick keeps the leap. */
     private static void judge(int id, String name, Vec3 pos, Vec3 self, boolean core, double radiusSq, double jumpSq,
                               boolean selfMoving, boolean suppressed, int configured, long nowMs) {
         ArrayDeque<Sample> hist = HISTORY.computeIfAbsent(id, k -> new ArrayDeque<>());
@@ -357,7 +328,6 @@ public final class LeapTracker {
         return COUNTED.size();
     }
 
-    // ---- helpers ----
 
     /** The {@code min(dungeonTeammatesNoSelf.size, maxCount)} - a 4-man party must not wait for a 5th leap.
      *  Only alive teammates can leap. With no party known at all (p3sim.net, or the tab list not parsed yet) the

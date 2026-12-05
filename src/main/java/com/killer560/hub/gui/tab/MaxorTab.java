@@ -25,14 +25,12 @@ import java.util.function.Consumer;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Maxor's Crystals settings - the F7/M7 Phase 1 crystal respawn timer, placement timer, unplaced-crystal alert,
- * active counter, the optional crystal highlight (see {@link MaxorCrystalsFeature}) and the Aggro Sphere
- * ({@link com.killer560.hub.maxor.MaxorAggroSphere}). Everything defaults OFF.
+ * Maxor's Crystals settings: the F7/M7 Phase 1 crystal respawn and placement timers, unplaced-crystal alert, active counter,
+ * crystal highlight ({@link MaxorCrystalsFeature}) and the Aggro Sphere ({@link com.killer560.hub.maxor.MaxorAggroSphere}). All default OFF.
  */
 public class MaxorTab extends BaseTab {
 
-    /** Time the reset box stays red and locked after the first click (killer560, 2026-10-18: "click it once and it changes
-     *  red with a 2s cooldown before they click it again to actually wipe it"). */
+    /** Time the reset box stays red and locked after the first click. */
     static final long ARM_COOLDOWN_MS = 2000L;
     /** After this long armed with no second click, the box goes back to normal, so a stale arm cannot wipe the time later. */
     static final long ARM_TIMEOUT_MS = 10_000L;
@@ -57,8 +55,7 @@ public class MaxorTab extends BaseTab {
         int col2X = contentX + colW + gap;
         int y = contentY;
 
-        // No switch over the whole tab (killer560, 2026-10-14): every timer, the alert, the counter and the crystal boxes
-        // are independent, each has its own switch, and the card is ON while any is.
+        // No switch over the whole tab: every part has its own and the card is ON while any is.
 
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Crystal Timers (P1)", false));
         y += 16;
@@ -115,10 +112,8 @@ public class MaxorTab extends BaseTab {
     }
 
     /**
-     * The reset box: a card of its own, not a settings button. Idle it is a dark box with the orange edge. The first click arms
-     * it: the box turns red and shows a countdown for {@link #ARM_COOLDOWN_MS}, and clicks in that time do nothing. Once the
-     * cooldown has passed, the next click wipes the best place time. Armed with no second click for {@link #ARM_TIMEOUT_MS},
-     * it goes back to idle.
+     * The reset box, a card rather than a settings button: the first click arms it (red, a countdown for {@link #ARM_COOLDOWN_MS}
+     * during which clicks do nothing); the next click wipes the best place time; with no second click for {@link #ARM_TIMEOUT_MS} it goes idle.
      */
     private static final class ResetBox extends AbstractWidget {
         private final MaxorConfig cfg;

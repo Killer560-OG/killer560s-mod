@@ -22,65 +22,35 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * How long class picks and Leap Order pins last (killer560, 2026-10-12: "have them save until I do a run without that
- * person. Then reset that individual back to default. If a new person joins and everyone else stays the same put the new
- * person in that new spot. If more than 2 people leave then make it reset everything.").
- * <p>
- * At each dungeon run START the party is compared with the previous run's ({@link LeapMenuConfig#getLastRunParty},
- * persisted):
+ * How long class picks and Leap Order pins last. At each dungeon run START the party is compared with the previous run's
+ * ({@link LeapMenuConfig#getLastRunParty}, persisted):
  * <ol>
- *   <li>a class override or pin on anyone NOT in this run is cleared - they are back to their tab-list class and the
- *       Default Order. Everyone in the run keeps theirs.</li>
- *   <li>teammates who joined take the leap spots the departed held in the previous run's layout (for the class you are
- *       playing): the vacated spots in spot order (top-left, top-right, bottom-left, bottom-right), given to the
- *       newcomers in leap-menu order (the order Hypixel's own Spirit Leap menu shows them, else the tab list's). A
- *       newcomer is pinned there. Extra newcomers follow the Default Order.</li>
- *   <li>more than two left: every class override and every pin is cleared, so the Default Order applies fresh.</li>
+ *   <li>a class override or pin on anyone NOT in this run is cleared (back to their tab-list class and the Default Order).</li>
+ *   <li>teammates who joined take the leap spots the departed held in the previous run's layout (for the class you
+ *       play): the vacated spots in spot order go to the newcomers in leap-menu order and are pinned there; extra
+ *       newcomers follow the Default Order.</li>
+ *   <li>more than two left: every class override and pin is cleared.</li>
  * </ol>
- * <b>One-for-one swap</b> (killer560, 2026-10-23: "if 1 person leaves a party and a new person joins give them that old
- * person's role, assuming no other classes change. If other classes change, have a popup saying the leap order was reset
- * and that the owner needs to update it"). The class the mod had for each teammate at the last run's start (their pick,
- * else the tab list's; a pick set or cleared during that run counts) is kept in {@link LeapMenuConfig#getLastRunClasses}.
- * A run start is a <b>swap</b> when all of these hold:
- * <ul>
- *   <li>there was a previous run, exactly one of its teammates is missing and exactly one teammate is new;</li>
- *   <li>the leaver's class is known: their pick if they still have one, else the class recorded for them last run;</li>
- *   <li>no other class changed: for every teammate in both runs, the class now ({@link PartyTracker#classOf}) equals the
- *       one recorded last run. A teammate counts as unchanged when either class is unknown (not recorded, or the tab list
- *       has not shown it), and when their pick was set by hand outside a run since the last start (you set it for this
- *       run, so it is not a change you need telling about).</li>
- * </ul>
- * On a swap, rules 1 and 2 run as above and the newcomer is also given the leaver's class as a pick, so both the leap spot
- * and the class follow (a pick you already gave the newcomer yourself stays). Any other run whose party differs from the
- * previous one (more than one left or joined, someone left with nobody new, someone joined with nobody gone, a stayer's
- * class changed, or the leaver's class is unknown) runs rules 1-3 exactly as above and shows the <b>reset notice</b>: a
- * title on screen and a chat line saying the Leap Order was reset and needs updating with /leaporder. The same party as
- * last run, and a first run, show nothing. The notice never waits and never holds the run start up.
+ * <b>One-for-one swap</b>: when there was a previous run, exactly one teammate left and one is new, the leaver's class is
+ * known (their pick, else the class recorded last run in {@link LeapMenuConfig#getLastRunClasses}), and no other class
+ * changed ({@link PartyTracker#classOf} against the recorded class; unknown on either side, or a pick set by hand outside
+ * a run since the last start, counts as unchanged), rules 1 and 2 run and the newcomer also gets the leaver's class as a
+ * pick (a pick you already gave stays). Any other differing party runs rules 1-3 and shows the <b>reset notice</b> (a
+ * title and a chat line); the same party and a first run show nothing. The notice never holds the run start up.
  * <p>
- * A pick or pin set by hand OUTSIDE a run since the last run start (in the Hub, or in the dungeon before Mort's line) was
- * set for the coming run, so for anyone in it rules 2 and 3 leave it alone: rule 3 keeps it, rule 2 places no newcomer
- * who is already pinned and into no spot someone was pinned into (killer560, 2026-10-22: picks set in the Hub were reset
- * when the run started, because the Hub party was compared with the run before it). Rule 1 still clears it for anyone
- * who did not come.
- * <b>Run start</b> is Mort's opening line, the same anchored pattern the Split Timers use, so nobody's chat can fake it
- * (a player's line starts with their rank or name, a party line with "Party &gt;"); the party is read from the dungeon tab
- * list a second later, once the tab list has been read at least twice. Never in the room sim or the {@code /killer560 sim}
- * override: those are not runs with a party.
+ * A pick or pin set by hand OUTSIDE a run since the last run start (Hub, or the dungeon before Mort's line) was set for
+ * the coming run: rule 3 keeps it, rule 2 places no newcomer who is already pinned and into no spot someone was pinned
+ * into; rule 1 still clears it for anyone who did not come.
  * <p>
- * <b>leaporder-1102</b> (killer560, 2026-11-02: "someone leaves then a new person joins ... they will get moved to the wrong
- * position on the menu and swapped with someone else"; Reset All fixed it). Three causes, all fixed here:
- * <ul>
- *   <li>The departed's spot was found by laying the OLD party out with TODAY's classes, where the departed has none (gone
- *       from the tab list, which is cleared between runs) - not the layout the last run showed. It is now laid out with the
- *       class each had last run ({@link LeapMenuConfig#getLastRunClasses}) and for the class you played then
- *       ({@link LeapMenuConfig#getLastRunPlaying}).</li>
- *   <li>Rule 2 pinned newcomers into the vacated spots even when a stayer had changed class or you play another class,
- *       when those spots belong to another layout; the pin then held the newcomer in the wrong corner and pushed a stayer
- *       out of theirs. Now a newcomer is placed only while the old layout holds; otherwise the Default Order places them.</li>
- *   <li>Class changes were compared on the class WITH picks, so a teammate with a pick who switched class never read as
- *       changed. The tab list's own class is now kept per run ({@link LeapMenuConfig#getLastRunTabClasses}), and a stayer
- *       the tab list shows on another class loses their pick and pins (not those set before the run), with the notice.</li>
- * </ul>
+ * <b>Run start</b> is Mort's opening line, the same anchored pattern the Split Timers use, so chat cannot fake it; the
+ * party is read from the dungeon tab list a second later, once it has been read at least twice. Never in the room sim or
+ * the {@code /killer560 sim} override.
+ * <p>
+ * Class changes are judged on the tab list's own class ({@link LeapMenuConfig#getLastRunTabClasses}), since a pick masks
+ * it: a stayer the tab list shows on another class loses their pick and pins (not those set before the run), with the
+ * notice. The departed's spot is found by laying the OLD party out with the classes each had last run and the class you
+ * played then ({@link LeapMenuConfig#getLastRunPlaying}); a newcomer is placed only while that old layout still holds
+ * (no stayer changed class, you play the same class), otherwise the Default Order places them.
  */
 public final class LeapRunMemory {
 
@@ -95,7 +65,7 @@ public final class LeapRunMemory {
     private static int pendingTicks = -1;
     /** The party read at the last settle, and how many reads this run start has taken. A snapshot that is still changing
      *  (the tab list fills in after Mort's line) must not count anyone as having left: the rules below only act once two
-     *  reads agree (killer560, 2026-10-20: picks reset after a Hub setup, when the party was read before everyone was in). */
+     *  reads agree. */
     private static List<String> lastRead;
     private static int reads;
     /** Reads taken at most before a run's party is taken as it is (about 10 s of tab-list refreshes). */
@@ -187,7 +157,7 @@ public final class LeapRunMemory {
         onRunStart(party, LeapMenuFeature.playingClass());
     }
 
-    /** The party the mid-run watch last read, and ticks since it last read (leaporder-1102). */
+    /** The party the mid-run watch last read, and ticks since it last read. */
     private static List<String> midRunSeen;
     /** The world the current run started in (identity only). */
     private static Object runLevel;
@@ -201,8 +171,7 @@ public final class LeapRunMemory {
 
     /** During a run, a teammate who leaves and one who joins (the tab list changes, no Mort line): once two reads agree, the
      *  newcomer takes the leaver's spot in the layout the run had, and the run's party becomes this one, so the next run
-     *  start compares with who actually finished it (leaporder-1102: the Default Order alone gave an Archer newcomer the
-     *  top-left a Mage stayer had held, pushing the Mage into the leaver's spot). */
+     *  start compares with who actually finished it. */
     private static void watchMidRun() {
         if (DungeonState.isRoomSim() || DungeonState.isSimOverrideActive()) {
             return;
@@ -309,22 +278,19 @@ public final class LeapRunMemory {
         List<String> departed = minus(previous, party);
         List<String> joined = minus(party, previous);
         String self = selfName();
-        // Picks and pins set by hand outside a run (the Hub, or the dungeon before Mort's line) since the last run start
-        // were set FOR this run: compared with an older party they read as departures and joins, and rules 3 and 2 used
-        // to wipe or move them (killer560, 2026-10-22: "picks set in the Hub are reset when the run starts").
+        // Picks and pins set by hand outside a run since the last run start were set FOR this run: compared with an
+        // older party they read as departures and joins.
         List<String> setBefore = party.stream().filter(cfg::wasSetBeforeRun).toList();
         // The one-for-one swap (see the class javadoc), decided before rule 1 clears the leaver's pick.
         Map<String, DungeonClass> lastClasses = cfg.getLastRunClasses();
         Map<String, DungeonClass> lastTab = cfg.getLastRunTabClasses();
         DungeonClass lastPlaying = cfg.getLastRunPlaying();
         List<String> classChanges = new ArrayList<>();
-        // Stayers the TAB LIST shows on another class than last run (leaporder-1102). Compared on the tab list itself,
-        // because a pick masks it: a teammate given a pick (by hand, or a swap's) who then switched class never read as
-        // changed, and kept a pick and a spot for the class they had stopped playing.
+        // Stayers the TAB LIST shows on another class than last run, compared on the tab list itself because a pick
+        // masks it.
         List<String> tabChanged = new ArrayList<>();
         for (String n : party) {
-            // An override he set stays until he changes it (leapoverride-keep-1123, killer560 11-23: "keep it to my
-            // selection"): a tab-list class change is no change for that player, so no clearing and no notice.
+            // An override he set stays until he changes it: a tab-list class change is no change for that player.
             if (!containsIgnoreCase(previous, n) || containsIgnoreCase(setBefore, n) || ClassOverrides.has(n) && !cfg.isSwapPick(n)) {
                 continue;
             }
@@ -367,10 +333,7 @@ public final class LeapRunMemory {
                     + ", kept (set before the run) " + setBefore;
         } else {
             // Where the departed stood last run, before anything of theirs is cleared: the layout of the class you played
-            // then, with everyone on the class they had then (leaporder-1102). It used to be laid out with TODAY's
-            // classes, where the departed (gone from the tab list) has none and a stayer may have switched, so it was not
-            // the layout the last run showed: with a Tank and a Mage both wanting bottom-right, a departed Tank read as
-            // standing top-left, the newcomer was pinned there and the Mage was pushed into the Tank's corner.
+            // then, with everyone on the class they had then (today's classes would leave the departed with none).
             DungeonClass beforeClass = lastPlaying != null ? lastPlaying : playing;
             String[] before = LeapMenuFeature.layout(previous, cfg.getClassOrder(beforeClass), cfg.getDefaultOrder(),
                     lastClassOf(lastClasses));
@@ -390,23 +353,19 @@ public final class LeapRunMemory {
                 }
             }
             unpinOthers(cfg, party, cleared);
-            // A stayer now on another class keeps nothing they had for the old one (leaporder-1102): their pick and
-            // their pins were for a role they no longer play, and a pin holds them in that role's spot over the Default
-            // Order. Not what was set before this run.
+            // A stayer now on another class keeps nothing they had for the old one (pick and pins were for a role they no
+            // longer play), except what was set before this run.
             for (String n : tabChanged) {
-                // Your own pick stays (killer560 11-13): it is what you told the Leap Order you play.
+                // Your own pick stays: it is what you told the Leap Order you play.
                 boolean had = (self == null || !self.equalsIgnoreCase(n)) && ClassOverrides.clear(n);
                 if (cfg.unpinEverywhere(n) || had) {
                     stale.add(n);
                 }
             }
             // Rule 2: newcomers take the vacated spots, spot order against leap-menu order - except a newcomer already
-            // pinned by hand, and a vacated spot someone was pinned into by hand since (both set before this run).
-            // Only when the old layout still means something (leaporder-1102): nobody who stayed changed class and you
-            // play the class you played. Otherwise the vacated spots are another class's spots, and pinning a newcomer
-            // into one held them there over the Default Order and pushed a stayer out of their own corner (his log,
-            // 2026-10-31 23:55: a Healer left, a Tank joined, a stayer went Tank to Healer, and the new Tank was pinned
-            // into the Healer's spot); then they follow the Default Order, as the reset notice says.
+            // pinned by hand, and a vacated spot someone was pinned into by hand since (both set before this run). Only
+            // while the old layout still means something (nobody who stayed changed class, you play the same class);
+            // otherwise the vacated spots are another class's and the Default Order places them, as the notice says.
             List<String> placed = new ArrayList<>();
             boolean layoutHolds = classChanges.isEmpty() && !playingChanged;
             List<String> pinsNow = cfg.getClassOrder(playing);

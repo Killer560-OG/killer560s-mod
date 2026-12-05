@@ -14,21 +14,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Performance HUD settings ({@code killer560smod-lagdisplay.json} - filename kept from the old
- * "Lag Display" name so nobody's saved position/scale is lost by the rename). Ships OFF; reads go through
- * {@link ConfigJson} per key, and every GUI change calls {@link #save()} at the call site.
+ * Persisted Performance HUD settings ({@code killer560smod-lagdisplay.json}, filename kept from the old "Lag Display" name
+ * so saved positions survive). Ships OFF; reads go through {@link ConfigJson}, every GUI change calls {@link #save()}.
  *
- * <p>Renamed from "Lag Display" to "Performance HUD" (killer560, 2026-09-27) and its "server lag" ("zzz for
- * N.NNs") line replaced with a real TPS readout - see {@link com.killer560.hub.lagdisplay.LagDisplayFeature}
- * for the TPS math. The Lag Threshold slider that used to gate the old lag line is gone with it (nothing
- * left to threshold-gate).
- *
- * <p><b>Skyblock gate:</b> deliberately NOT applied here. The reference gates its own {@code LagDisplay} on
- * {@code Location.stateInSkyblock}, but ping / TPS / FPS / CPS are plain client and network readouts that
- * are just as useful on p3sim, on a test server or in a lobby, and none of them reads or reacts to anything
- * Skyblock-specific. The drawn element is still covered by {@code HudInGameRenderer}'s own
- * {@code SkyblockGate.allows()} check, so with "Skyblock Only" on it stops drawing outside Skyblock/p3sim
- * anyway - the difference is only that the setting itself stays honest about what the player turned on.
+ * <p>No Skyblock gate here on purpose: ping / TPS / FPS / CPS are plain readouts; the drawn element is still covered by
+ * {@code HudInGameRenderer}'s {@code SkyblockGate.allows()} check.
  */
 public final class LagDisplayConfig {
 
@@ -45,8 +35,7 @@ public final class LagDisplayConfig {
     private boolean showFps = true;
     private boolean showCps = false;
     private boolean colorByValue = true;
-    // Frame times (stutter-1026, killer560: "large frame stutters but the fps thing isn't picking it up"). The FPS line
-    // is a count per second, so one 300 ms hitch barely moves it; these read individual frames (FrameStats).
+    // Frame times: FrameStats reads individual frames, since the FPS line is a per-second count.
     private boolean showFrame = true;
     private boolean showLowFps = false;
     private boolean logStutters = true;
@@ -54,8 +43,8 @@ public final class LagDisplayConfig {
     /** The cycling button's steps (ms). A saved value off the list is kept as it is. */
     public static final int[] STUTTER_STEPS = {25, 33, 50, 75, 100, 150, 200, 300, 500};
     private int stutterThresholdMs = DEFAULT_STUTTER_MS;
-    // Custom colors (killer560, 2026-10-18). Good/Ok/Bad/Awful color a value when Color By Value is on; Text is
-    // every line when it is off and the CPS line always. Opaque ARGB.
+    // Opaque ARGB. Good/Ok/Bad/Awful color a value when Color By Value is on; Text colors every line otherwise and the
+    // CPS line always.
     public static final int DEFAULT_GOOD = 0xFF55FF55;
     public static final int DEFAULT_OK = 0xFFFFFF55;
     public static final int DEFAULT_BAD = 0xFFFFAA00;

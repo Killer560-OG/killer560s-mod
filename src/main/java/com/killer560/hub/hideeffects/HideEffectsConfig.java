@@ -11,14 +11,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Hide Potion Effects (killer560, 2026-11-02: "find if there is a way to hide these effects as well"). Two switches:
- * the effects panel vanilla draws beside the inventory (ON by default: his last word on it, 2026-10-18, was "just make it
- * always on"), and the effect icons in the HUD's top right (OFF by default).
+ * Hide Potion Effects. Two switches: the effects panel vanilla draws beside the inventory (ON by default) and the effect
+ * icons in the HUD's top right (OFF by default).
  * <p>
- * Until 2026-11-02 the panel was hidden only while the Inventory Theme was on, and before 2026-10-18 by a
- * {@code hidePotionEffects} key in the Inventory Theme's file. That old key is NOT read: a {@code false} saved before
- * 10-18 would bring the panel back after he asked for it always hidden. This file starts at the defaults. The panel now
- * follows this switch alone, with the theme on or off.
+ * The old {@code hidePotionEffects} key in the Inventory Theme's file is NOT read (a {@code false} saved long ago would
+ * bring the panel back); this file starts at the defaults. The panel follows this switch alone, theme on or off.
  */
 public final class HideEffectsConfig {
 

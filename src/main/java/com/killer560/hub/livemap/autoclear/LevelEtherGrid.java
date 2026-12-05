@@ -23,29 +23,22 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The world as {@link EtherSearch} reads it: one byte of flags per block, a 4096-byte array per chunk section.
  *
- * <p>Filled a section at a time, straight from the section ({@code hasOnlyAir()} first, then
- * {@code LevelChunkSection.getBlockState} with the flags of the previous state reused while the state repeats),
- * because a ray walk is a section scan in disguise - see the CLAUDE.md lesson about Secret Waypoints. And KEPT
- * between searches: a click reads a few dozen sections (median 38, p90 92 measured by
- * {@code tools/bench/EtherSearchBench}), about a millisecond to fill, and the next click reads mostly the same
- * ones. An entry is only reused while the chunk still holds the very same section object, and the packet hooks
- * in {@code LiveMapPacketListenerMixin} drop a section the moment a block in it changes ({@link #invalidate}) or
- * its chunk is resent or forgotten ({@link #invalidateColumn}); anything older than {@link #MAX_AGE_MS} is
- * refilled regardless, so a change that slips past the hooks cannot outlive a few seconds.
+ * <p>Filled a section at a time (a ray walk is a section scan in disguise) and KEPT between searches, since the next click
+ * reads mostly the same sections. An entry is reused only while the chunk still holds the same section object; the
+ * packet hooks in {@code LiveMapPacketListenerMixin} drop a section when a block in it changes ({@link #invalidate}) or its
+ * chunk is resent or forgotten ({@link #invalidateColumn}), and anything older than {@link #MAX_AGE_MS} is refilled
+ * regardless.
  *
- * <p>The floor graph ({@link WarpGraph}) keeps edges worked out from these flags, so it has to hear about
- * changes. A packet hook does not tell it directly: the section's old flags are set aside, and on the planner
- * thread {@link #processChanges} reads the section again and reports it only if the FLAGS differ - a lever, a
- * chest lid or a chunk re-sent unchanged costs the graph nothing. The 15 s refill reports a difference too.
+ * <p>The floor graph ({@link WarpGraph}) keeps edges worked out from these flags. A packet hook sets the section's old flags
+ * aside, and on the planner thread {@link #processChanges} reads it again and reports it only if the FLAGS differ, so a
+ * lever, a chest lid or a chunk re-sent unchanged costs the graph nothing.
  *
- * <p>One instance per search and one thread per instance (the graph's warm-up workers each make their own); the
- * shared cache is the only concurrent part.
+ * <p>One instance per search and one thread per instance; the shared cache is the only concurrent part.
  */
 public final class LevelEtherGrid implements EtherSearch.Grid {
 
     private static final long MAX_AGE_MS = 15_000;
-    // Air sections are cached too (one shared array), and a rays-eye view of a floor reaches ~60 blocks past it:
-    // about 10,000 sections. Overflowing clears the floor graph, so this must stay well above that.
+    // Air sections are cached too (one shared array) and a view of a floor reaches ~10,000 sections. Overflowing clears the floor graph, so this must stay well above that.
     private static final int MAX_ENTRIES = 40_000;
 
     /** A section with nothing in it, and anything outside the world: all air. */
@@ -72,8 +65,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
     private int size;
     private long lastKey = Long.MIN_VALUE;
     private byte[] last;
-    // A direct window of section refs around where the search starts - 33 x 33 columns by 32 sections, which
-    // covers any dungeon - so the common case is an array index rather than a hash probe. Outside it, the table.
+    // A direct window of section refs around where the search starts (33 x 33 columns by 32 sections, covers any dungeon), so the common case is an array index, not a hash probe.
     private static final int WIN_XZ = 33;
     private static final int WIN_Y = 32;
     private byte[][] window;
@@ -192,8 +184,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
                 section = sections[idx];
             }
         }
-        // Air is cached too (with the section it was, or null for no chunk), so that when a chunk arrives the
-        // floor graph can be told which sections really changed rather than every one it had read as air.
+        // Air is cached too (with the section it was, or null for no chunk), so the floor graph can be told which sections really changed.
         long now = System.currentTimeMillis();
         Entry e = CACHE.get(key);
         if (e != null && e.section() == section && now - e.madeAtMs() < MAX_AGE_MS) {
@@ -243,12 +234,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         return !DIRTY.isEmpty();
     }
 
-    /**
-     * Planner thread: reads every section a packet touched again and tells the floor graph about the ones whose
-     * FLAGS changed. A lever flipping or a chunk re-sent unchanged changes nothing the search reads, so it costs
-     * the graph nothing; a door opening drops exactly the nodes whose rays crossed it. A section the planner never
-     * read cannot have anything depending on it and is not queued at all.
-     */
+    /** Planner thread: reads every section a packet touched again and tells the floor graph about the ones whose FLAGS changed. A section the planner never read is not queued. */
     static void processChanges(Level level) {
         if (DIRTY.isEmpty()) {
             return;
@@ -275,10 +261,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         }
     }
 
-    /**
-     * Tells the graph the box of the blocks whose flags differ between two copies of a section, so it re-checks only
-     * the aims that pass near them (WarpGraph.blocksChanged) instead of every node that read the section.
-     */
+    /** Tells the graph the box of blocks whose flags differ between two copies of a section, so it re-checks only the aims near them. */
     private static void reportDifference(WarpGraph g, int sx, int sy, int sz, byte[] before, byte[] now) {
         int x0 = 16;
         int y0 = 16;
@@ -309,11 +292,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
                 (sz << 4) + z1);
     }
 
-    /**
-     * {@link #fill} on the planner thread while the client thread applies a chunk or block packet to the same section:
-     * the palette container throws ReportedException ("Getting block state") for a read that overlaps a write. The write is
-     * over in microseconds, so read again (the packet hook marks the section dirty and the planner compares it afterwards).
-     */
+    /** {@link #fill} on the planner thread can overlap the client thread applying a packet to the same section (the palette container throws); the write takes microseconds, so read again. */
     private static byte[] fillSettled(Level level, LevelChunkSection section, int bx, int by, int bz) {
         for (int tries = 1; ; tries++) {
             try {
@@ -347,13 +326,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         return out;
     }
 
-    /**
-     * The byte for one state: {@link TeleportUtils}' passable/feet flags, the blacklist
-     * {@code EtherwarpPathfinder} used to apply per hit, air, and the collision top {@code traverseVoxels} reads
-     * off the shape on every hit. Worked out once per state and remembered - the collision top is taken at the
-     * first position the state is met at, which is exact for every block whose shape does not depend on where it
-     * stands (all but a handful of plants nobody lands on).
-     */
+    /** The byte for one state: passable/feet flags, the landing blacklist, air, and the collision top, worked out once per state (the top at the first position it is met at). */
     private static int flagsFor(Level level, BlockState state, BlockPos pos) {
         int id = Block.getId(state);
         int[] table = stateFlags;
@@ -391,13 +364,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         return f;
     }
 
-    /**
-     * Whether the block's collision shape covers the WHOLE top of its cell, flat at the top: a full block, a top slab, a
-     * double slab, an upside-down stair. killer560 (2026-10-09): never "a half slab on the bottom of a block"; then
-     * (2026-10-11): "ONLY onto blocks with a completely flat, full top face" - so no bottom slab, chest, soul sand,
-     * farmland, path, the low half of a stair, bed, trapdoor, carpet, plate, sign, enchanting table, anvil, pane or bar
-     * either. Never a landing on the way; only a goal he chose himself (a path node placed on one) may be one.
-     */
+    /** Whether the block's collision shape covers the WHOLE top of its cell, flat (a full block, top slab, double slab, upside-down stair). Never a landing on the way; only a goal he chose may be one. */
     static boolean fullTop(net.minecraft.world.phys.shapes.VoxelShape shape) {
         return !shape.isEmpty() && Block.isFaceFull(shape, Direction.UP);
     }
@@ -421,8 +388,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
                 || block instanceof BannerBlock;
     }
 
-    /** Block changes within 32 blocks of a watched spot (client thread): Auto Secret, standing where no warp leads out,
-     *  plans again the tick one comes (a lever's door dropping) instead of after a fixed wait. null = nobody asks. */
+    /** Block changes within 32 blocks of a watched spot (client thread): Auto Secret plans again the tick one comes. null = nobody asks. */
     private static BlockPos watch;
     private static int watchHits;
     private static final double WATCH_RANGE_SQ = 32 * 32;
@@ -437,11 +403,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         return watchHits;
     }
 
-    /**
-     * Gate blocks in their barrier phase (client thread): on Hypixel a lever's gate turns to BARRIER the moment the
-     * lever registers and to air 25 ticks later, a door's 14 (his 11-29 logger sessions). Block position -> the client
-     * tick it turned; bounded, and each entry is gone when its block opens or {@link #GATE_TICKS} pass.
-     */
+    /** Gate blocks in their barrier phase (client thread): a lever's gate turns to BARRIER when the lever registers and to air 25 ticks later (a door's 14). Block position -> the client tick it turned; bounded. */
     private static final java.util.Map<Long, Long> GATE = new java.util.HashMap<>();
     private static final int GATE_TICKS = 40;
     private static final int GATE_MAX = 512;
@@ -473,8 +435,8 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         }
         markDirty(sectionKey(pos.getX() >> 4, pos.getY() >> 4, pos.getZ() >> 4));
         if (mirrorOn && FRESH_COLUMNS.add(columnKey(pos.getX() >> 4, pos.getZ() >> 4))) {
-            // The server only sends block changes for a chunk it has sent him, so his copy is current - and the
-            // whole column now reads from it instead of the snapshot, which the graph cannot compare against.
+            // The server only sends block changes for a chunk it sent him, so his copy is current and the whole column
+            // now reads from it instead of the snapshot.
             columnSwitched(pos.getX() >> 4, pos.getZ() >> 4);
         }
     }
@@ -517,23 +479,13 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
     }
 
     /**
-     * THE SIM ONLY: the floor as the integrated server holds it, for the chunks his client has not been sent
-     * since the floor was built.
+     * THE SIM ONLY: the floor as the integrated server holds it, for the chunks his client has not been sent since the
+     * floor was built. The sim rewrites a floor without telling clients, so such a chunk still holds the PREVIOUS floor
+     * (or reads as air) and the search would plan through walls that are not there.
      *
-     * <p>killer560's log (2026-10-04): "Room hop 2 of 3 failed: no warp chain from ..." for doors 30 blocks away,
-     * right after a floor was built, and fine again once he had teleported over there. The sim writes a floor
-     * without telling clients (SimBuildQueue: chunks are streamed when he is put back), and with Keep Chunks
-     * Loaded / the Chunk Cache his client keeps every chunk it ever had - so every chunk he has not been sent
-     * since the rebuild still holds the PREVIOUS floor, at the previous floor's altitude, and the search was
-     * planning through walls that are not there and doorways that are. A chunk he was never sent at all reads
-     * as air, which fails the same way.
-     *
-     * <p>{@link #mirror} is called on the server thread when a sim build has finished; a column then reads from
-     * this snapshot until his client receives that chunk (or a block change in it), after which the client's own
-     * copy - kept current by the server from then on - is used again. {@link #dropMirror} on leaving the sim.
-     * Nothing outside the sim ever calls {@link #mirror}, so on Hypixel {@code mirrorOn} is false and the grid
-     * reads exactly what it always read. Not covered: a change the server makes in a column he has not been sent
-     * since the build (out of his view) is not in the snapshot.
+     * <p>{@link #mirror} is called on the server thread when a sim build has finished; a column then reads from this
+     * snapshot until his client receives that chunk (or a block change in it). {@link #dropMirror} on leaving the sim.
+     * Nothing outside the sim calls {@link #mirror}, so on Hypixel {@code mirrorOn} is false.
      */
     private static final ConcurrentHashMap<Long, byte[]> MIRROR = new ConcurrentHashMap<>();
     private static final java.util.Set<Long> MIRROR_COLUMNS = ConcurrentHashMap.newKeySet();
@@ -544,10 +496,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         return ((long) sx << 32) ^ (sz & 0xFFFFFFFFL);
     }
 
-    /**
-     * Snapshots every chunk column touching the block box from the server's own level. SERVER THREAD ONLY
-     * ({@code getChunkNow} answers null anywhere else). Returns how many non-empty sections it copied.
-     */
+    /** Snapshots every chunk column touching the block box from the server's own level. SERVER THREAD ONLY. Returns how many non-empty sections it copied. */
     public static int mirror(net.minecraft.server.level.ServerLevel serverLevel,
                              int minX, int minZ, int maxX, int maxZ) {
         MIRROR.clear();

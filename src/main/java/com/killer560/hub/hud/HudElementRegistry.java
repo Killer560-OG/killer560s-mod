@@ -10,7 +10,7 @@ import com.killer560.hub.compat.McCompat;
 public final class HudElementRegistry {
 
     private static final List<HudElement> ELEMENTS = new ArrayList<>();
-    /** id -> the FIRST registered element with that id (what the old linear {@link #byId} scan returned). */
+    /** id -> the FIRST registered element with that id. */
     private static final java.util.Map<String, HudElement> BY_ID = new java.util.HashMap<>();
     /** Bumped on every register/unregister, so a per-frame caller can cache what it derives from {@link #all()}. */
     private static int version;
@@ -19,8 +19,7 @@ public final class HudElementRegistry {
     }
 
     /** Elements drawn only over a container (a menu overlay, a Start button). Edit HUD lists one only when it drew in the
-     *  last {@link HudSeen#GRACE_MS} - over its own menu that is always - whatever Show Unseen says (killer560,
-     *  2026-10-12: "Only if it falls in that last 10s"). */
+     *  last {@link HudSeen#GRACE_MS}, whatever Show Unseen says. */
     private static final java.util.Set<String> CONTAINER_ONLY = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public static void markContainerOnly(String id) {
@@ -37,8 +36,7 @@ public final class HudElementRegistry {
         version++;
     }
 
-    /** Removes a previously registered element (e.g. a GIF that's been toggled off) so it stops
-     *  showing up in the HUD editor and being rendered. */
+    /** Removes a previously registered element so it stops showing in the HUD editor and being rendered. */
     public static void unregister(String id) {
         ELEMENTS.removeIf(e -> e.id().equals(id));
         BY_ID.remove(id);
@@ -56,26 +54,15 @@ public final class HudElementRegistry {
         return version;
     }
 
-    /** @return the registered element with this id, or null. A map lookup: the per-frame HUD layers look their
-     *  own element up every frame, and the linear scan over ~100 elements that replaced a Stream here on
-     *  2026-09-20 was still 1.5% of the render thread in the 95-fps-bench JFR (2026-10-05). */
+    /** @return the registered element with this id, or null. A map lookup: per-frame layers call it every frame. */
     public static HudElement byId(String id) {
         return BY_ID.get(id);
     }
 
     /**
-     * Top-left position to draw {@code element} at.
-     * <p>
-     * killer560 (2026-09-16): "for all the random huds that you have make sure all of them are on screen the
-     * first time they are rendered." Most elements' {@code defaultX/Y} are fixed pixel rows (x=10, y up to 500)
-     * chosen for GUI scale 2 on 1080p; at scale 3/4 or on a small window those land below the bottom edge,
-     * and a HUD you cannot see is one you cannot drag back. So a position the player has NOT saved is clamped
-     * fully into the visible screen (element's scaled width/height taken into account) every time it is
-     * resolved - not persisted, so it keeps tracking window-size / GUI-scale changes until the player drags it.
-     * A position the player did save is returned untouched: if they parked something half off-screen on
-     * purpose, that is theirs to keep. The one exception is a saved position whose box is 100% outside the
-     * current screen (typically saved at a larger GUI size, then the window shrank) - that is pulled back into
-     * view, again without persisting, so it can still be grabbed in the editor.
+     * Top-left position to draw {@code element} at. A position the player has NOT saved is clamped fully on screen on
+     * every resolve (not persisted, so it tracks window and GUI-scale changes). A saved position is returned untouched
+     * unless its box is 100% outside the screen; then it is pulled back into view, again without persisting.
      */
     public static int[] resolvePosition(HudElement element) {
         int[] laid;
@@ -93,10 +80,8 @@ public final class HudElementRegistry {
         HudConfig cfg = HudConfig.getInstance();
         int[] pos = cfg.savedPosition(element.id());
         if (pos == null) {
-            // Never dragged. Defaults are NOT multiplied: several are computed from the live screen size already (the
-            // Storage Overlay centers itself), and they are clamped on screen here anyway. The memo answers an
-            // unchanged default without the int[] getPosition built for it every frame (one per never-moved element
-            // per frame until 2026-10-15); it allocates only on a miss.
+            // Never dragged. Defaults are NOT multiplied (several are computed from the live screen size) and are clamped
+            // here. The memo answers an unchanged default without building the int[] getPosition every frame.
             try {
                 return memoisedClamp(element, element.defaultX(), element.defaultY(), null);
             } catch (RuntimeException e) {
@@ -104,27 +89,22 @@ public final class HudElementRegistry {
             }
         }
         try {
-            // Auto Scale (2026-10-05): a saved position is in BASELINE GUI pixels - the units of his 2560x1440 /
-            // GUI 3 monitor, where it was dragged - and is drawn at that times the factor, so the layout keeps
-            // its relative placement and every element stays the same fraction of the window. Where the factor
-            // is not 1 the scaled box is clamped fully on screen (memoized, so no per-frame width() calls):
-            // positions placed on a different screen shape must not end up hanging off an edge. At factor 1 the
-            // old rule stands - a deliberate half-off-screen placement is his to keep.
+            // Auto Scale: a saved position is in BASELINE GUI pixels and drawn at that times the factor. Where the factor
+            // is not 1 the scaled box is clamped fully on screen (memoized, no per-frame width() calls); at factor 1 a
+            // deliberate half-off-screen placement is kept.
             float f = AutoScale.current();
             if (f != 1.0f) {
                 return memoisedClamp(element, Math.round(pos[0] * f), Math.round(pos[1] * f), null);
             }
             return rescueIfInvisible(element, pos);
         } catch (RuntimeException e) {
-            // A window that isn't ready yet or a width()/height() that throws must never break rendering -
-            // fall back to the raw position, exactly what this method returned before the clamp existed.
+            // A window that is not ready yet or a width()/height() that throws falls back to the raw position.
             return pos;
         }
     }
 
     /** Inverse of the Auto Scale step in {@link #resolvePosition} ({@code saved * factor}): what the HUD editor
-     *  stores for a box it dropped at screen position {@code x,y}, so that drawing it back gives the same spot.
-     *  Identity when Auto Scale is off or the factor is 1. */
+     *  stores for a box dropped at screen {@code x,y}. Identity when Auto Scale is off or the factor is 1. */
     public static int[] toSaved(int x, int y) {
         float f = AutoScale.current();
         return f == 1.0f ? new int[]{x, y} : new int[]{toSaved(x, f), toSaved(y, f)};
@@ -132,9 +112,7 @@ public final class HudElementRegistry {
 
     /**
      * The saved value that draws back at exactly {@code screen} ({@code Math.round(saved * f) == screen}) when one
-     * exists, else the nearest. Below factor 1 plain {@code round(screen / f)} always round-trips; above it not every
-     * screen pixel is reachable and plain rounding could land one pixel off a neighbor it was snapped to in the HUD
-     * editor (2026-10-07), so the neighbors of the rounded value are tried too.
+     * exists, else the nearest. Above factor 1 not every screen pixel is reachable, so the rounded value's neighbors are tried too.
      */
     static int toSaved(int screen, float f) {
         int s = Math.round(screen / f);
@@ -151,24 +129,12 @@ public final class HudElementRegistry {
     }
 
     /**
-     * Memo for the never-dragged (unsaved-position) clamp path.
+     * Memo for the never-dragged (unsaved-position) clamp path, so an element whose feature is off does not rebuild its
+     * line lists through {@code width()}/{@code height()} every frame.
      * <p>
-     * 2026-09-20 FPS pass: {@code HudInGameRenderer.draw} resolves the position of all 16 in-game-drawn
-     * elements every frame, <em>before</em> any of them gets to check whether its feature is even switched
-     * on, and for an element the player has never dragged that lands in {@link #clampIntoScreen}, which
-     * calls {@code element.width()} AND {@code element.height()}. For Score Calculator those each run
-     * {@code currentLines() -> buildLines()}, and Split Timers' each run {@code p5Lines()} +
-     * {@code displayRows()} + {@code coreLines()}: two full line-list rebuilds per frame, per element,
-     * <em>while the feature is off</em>. ({@link #rescueIfInvisible} already had a cheap short-circuit for
-     * the saved-position path; this is its missing counterpart.)
-     * <p>
-     * The clamp result can only change when the raw position, the scale, the screen size or the element's
-     * own measured size changes. The first three are cheap and are compared exactly; the fourth is covered
-     * by re-measuring at most once per {@link #CLAMP_REFRESH_MS} - and not at all while the element has not
-     * drawn recently ({@link HudSeen}), because an element that is not drawing cannot be growing either.
-     * (That test used to be {@code isRelevantNow()}, a predicate that guessed at the same thing; the draw
-     * stamp is the thing itself.) So a switched-off element measures itself once and then costs a map lookup and four
-     * int compares per frame, and a live one re-clamps within {@link #CLAMP_REFRESH_MS} of changing size.
+     * The clamp result changes only with the raw position, scale, screen size (compared exactly) or the element's own
+     * measured size (re-measured at most once per {@link #CLAMP_REFRESH_MS}, and not at all while the element has not
+     * drawn recently, see {@link HudSeen}).
      */
     private static final class ClampMemo {
         int rawX;
@@ -184,24 +150,22 @@ public final class HudElementRegistry {
 
     private static final java.util.Map<String, ClampMemo> CLAMP_MEMOS = new java.util.HashMap<>();
 
-    /** {@code pos} may be null: the Auto Scale path passes the scaled x/y as ints and only allocates the array when
-     *  the memo misses, so a scaled, unchanged element costs no allocation per frame (same rule as getPosition). */
+    /** {@code pos} may be null: the Auto Scale path allocates the array only when the memo misses. */
     private static int[] memoisedClamp(HudElement element, int rawX, int rawY, int[] pos) {
         Minecraft client = Minecraft.getInstance();
         Window window = client == null ? null : client.getWindow();
         if (window == null) {
             return pos != null ? pos : new int[]{rawX, rawY};
         }
-        // Read straight off the window: screenSize() allocated an array for every element every frame just to compare.
+        // Read straight off the window: screenSize() allocated an array per element per frame.
         int screenW = window.getGuiScaledWidth();
         int screenH = window.getGuiScaledHeight();
         float scale = resolveScale(element);
         ClampMemo memo = CLAMP_MEMOS.get(element.id());
         if (memo != null && memo.rawX == rawX && memo.rawY == rawY && memo.scale == scale
                 && memo.screenW == screenW && memo.screenH == screenH
-                // Within the TTL nothing needs re-measuring; beyond it, only an element that is actually
-                // live (or being previewed in the HUD editor, where a disabled element draws demo content
-                // and so does have a size) can have changed size.
+                // Within the TTL nothing needs re-measuring; beyond it, only a live element (or one previewed in the
+                // HUD editor) can have changed size.
                 && (System.currentTimeMillis() - memo.measuredAtMs < CLAMP_REFRESH_MS
                     || (!editorOpen() && !HudSeen.drawnRecently(element.id())))) {
             return memo.result;
@@ -224,19 +188,17 @@ public final class HudElementRegistry {
     }
 
     /**
-     * Draws {@code element} in game at its HUD-editor position and scale ({@link #resolvePosition},
-     * {@link #resolveScale}): push, translate, scale, {@code render(graphics, 0, 0)}, pop. A throw from the element is
-     * swallowed so one broken element never takes the rest of the HUD frame down, and the pose is always popped.
-     * The one shared copy of what a dozen draw sites each spelled out by hand until 2026-10-05.
+     * Draws {@code element} in game at its HUD-editor position and scale: push, translate, scale, render, pop. A throw
+     * from the element is swallowed so one broken element never takes the HUD frame down.
      */
     public static void drawAt(net.minecraft.client.gui.GuiGraphicsExtractor graphics, HudElement element) {
         if (element == null) {
             return;
         }
         if (com.killer560.hub.perfprobe.PerfProbe.ENABLED) {
-            com.killer560.hub.perfprobe.PerfProbe.enterHud(); // debug-only per-element timer (testkit 95-perf-*)
+            com.killer560.hub.perfprobe.PerfProbe.enterHud(); // debug-only per-element timer
         }
-        // Stutter attribution (Performance HUD, stutter-1026): this element's share of the frame, only while measured.
+        // Stutter attribution (Performance HUD): this element's share of the frame, only while measured.
         long stutterT0 = com.killer560.hub.lagdisplay.ModCallbackTimes.active ? System.nanoTime() : 0L;
         int[] pos = resolvePosition(element);
         float scale = resolveScale(element);
@@ -260,8 +222,8 @@ public final class HudElementRegistry {
         }
     }
 
-    /** The scale {@code element} is DRAWN at: its own scale times the global HUD scale times Auto Scale. Every draw site, the clamp
-     *  and the editor's box use this, so they all measure the same box (see the width() lesson in docs/LESSONS.md). */
+    /** The scale {@code element} is DRAWN at: its own scale times the global HUD scale times Auto Scale. Draw sites, the
+     *  clamp and the editor's box all use this so they measure the same box. */
     public static float resolveScale(HudElement element) {
         return elementScale(element) * HudConfig.getInstance().getEffectiveGlobalScale();
     }
@@ -324,9 +286,7 @@ public final class HudElementRegistry {
         if (window == null) {
             return pos;
         }
-        // Top-left corner on screen means at least that pixel is visible - skip width()/height() (which for some
-        // elements builds their whole line list) on this per-frame path unless the corner is actually outside.
-        // (And no screen array for that test: this runs for every saved element every frame at Auto Scale 1.)
+        // Top-left corner on screen means at least that pixel is visible: skip width()/height() on this per-frame path.
         if (pos[0] >= 0 && pos[0] < window.getGuiScaledWidth() && pos[1] >= 0 && pos[1] < window.getGuiScaledHeight()) {
             return pos;
         }
@@ -336,9 +296,8 @@ public final class HudElementRegistry {
         return visible ? pos : clampIntoScreen(element, pos);
     }
 
-    /** Whether {@code element}'s own setting is on; an exception counts as yes so a broken check can never
-     *  make an element uneditable (see {@link HudElement#isEnabledInSettings()}). This is only half of what
-     *  the HUD editor asks - the other half is {@link HudSeen}, which says whether it has actually drawn. */
+    /** Whether {@code element}'s own setting is on; an exception counts as yes so a broken check cannot make an element
+     *  uneditable. Only half of what the HUD editor asks; the other half is {@link HudSeen}. */
     public static boolean isEnabledInSettings(HudElement element) {
         try {
             return element.isEnabledInSettings();

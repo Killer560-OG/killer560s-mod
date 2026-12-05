@@ -10,9 +10,8 @@ import org.spongepowered.asm.mixin.injection.At;
 /**
  * A chest moved up clear of the Inventory Search bar ({@link InventorySearchScreenShiftMixin} lowers {@code topPos}) must
  * draw its background there too: {@code ContainerScreen#extractBackground} does not read {@code topPos}, it centers the
- * texture again from {@code height} (javap 26.2 and 26.3: one {@code getfield ContainerScreen.height} at offset 23), so the
- * slots, title and items moved while the gray panel stayed put (testkit 1102-ui-storagesearch-screens picture, 2026-11-02).
- * The height read there is answered so the centering lands on the moved {@code topPos}; nothing else reads it.
+ * texture again from {@code height}, so the slots would move while the gray panel stayed put. The height read there
+ * is answered so the centering lands on the moved {@code topPos}; nothing else reads it.
  */
 @Mixin(ContainerScreen.class)
 public abstract class InventorySearchChestBackgroundMixin {

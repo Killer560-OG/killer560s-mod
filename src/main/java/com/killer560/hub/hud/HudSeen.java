@@ -4,38 +4,25 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * "When did this HUD element last actually draw?" - the one source of truth the HUD position editor uses to
- * decide what may be dragged.
+ * "When did this HUD element last actually draw?": the source of truth the HUD position editor uses to decide what may
+ * be dragged (any HUD on screen in the last 10 s, plus its own enabled toggle).
  * <p>
- * killer560 (2026-09-30): "lets say I am doing nothing and the only gui element on my screen is the real
- * time. I am in an area where i could open the etable to see its gui but im not there right now. Then I
- * should only be able to edit the time element. There should be a 10 second grace window. So any hud that
- * has been on my screen in the last 10s i should be able to edit."
+ * Every element stamps itself from inside its own real render path, past all of its gates, rather than the editor
+ * evaluating a second "should this be visible?" predicate that would drift from the render path. The element is
+ * asked directly only for {@link HudElement#isEnabledInSettings()}.
  * <p>
- * The honest answer to "was it on screen?" is the draw call itself, so every element stamps itself from
- * inside its own real render path, past all of its own gates - not from a second "should this be visible?"
- * predicate evaluated in the editor, which is a different opinion that drifts from the first one the moment
- * a render path grows a condition the predicate does not know about. (It already had: {@code SplitTimers}'
- * old {@code isRelevantNow} tested {@code isInDungeon()} and its {@code render} did not.) The only thing
- * still asked of the element directly is {@link HudElement#isEnabledInSettings()}, which is the setting
- * toggle and nothing else.
- * <p>
- * Opening the editor is deliberately NOT a draw: {@link #markDrawn} ignores every stamp while
- * {@link HudEditorScreen} is the open screen, because the editor calls {@code render()} on each listed
- * element to draw its preview and that preview must not be what keeps the element listed next time.
+ * Opening the editor is NOT a draw: {@link #markDrawn} ignores stamps while {@link HudEditorScreen} is open, because
+ * the editor renders each listed element for its preview and that must not keep it listed.
  */
 public final class HudSeen {
 
     /**
-     * How long after an element last drew it stays editable in the HUD position editor. killer560 asked
-     * for ten seconds; this is the only place that number lives.
+     * How long after an element last drew it stays editable in the HUD position editor.
      */
     public static final long GRACE_MS = 10_000L;
 
-    /** id -> a one-element long array holding the last draw's {@code System.currentTimeMillis()}. A mutable
-     *  slot rather than a {@code Map<String, Long>} because {@link #markDrawn} runs once per drawing element
-     *  per frame, and re-boxing a Long there would allocate on every frame of every HUD (same reason
-     *  {@code HudConfig.getPosition} stopped using {@code getOrDefault}). */
+    /** id -> a one-element long array holding the last draw's {@code System.currentTimeMillis()}; a mutable slot so
+     *  {@link #markDrawn} (once per drawing element per frame) does not re-box a Long. */
     private static final Map<String, long[]> LAST_DRAWN = new HashMap<>();
 
     /** See {@link #markHudFrame}. */
@@ -45,29 +32,21 @@ public final class HudSeen {
     }
 
     /**
-     * Called once per frame from {@link HudInGameRenderer}, past its own gates: the HUD layer is live right
-     * now, so the grace clock is running.
-     * <p>
-     * It has to be a separate clock from wall time because the "Edit HUD Positions" button lives on a
-     * settings screen, and no HUD draws while a screen is open. Measured against wall time, browsing settings
-     * for eleven seconds and then pressing that button would have shown him an editor with nothing in it -
-     * which is the failure this whole change exists to avoid. So a HUD that is not drawing because something
-     * is covering it does not age; only time he spent with the HUD actually live counts against the window.
+     * Called once per frame from {@link HudInGameRenderer}, past its own gates: the HUD is live, so the grace clock runs.
+     * It is separate from wall time because no HUD draws while a settings screen is open, which would empty the editor.
      */
     public static void markHudFrame() {
         lastLiveFrameMs = System.currentTimeMillis();
     }
 
-    /** The moment the HUD was last live, which is what the editor measures its grace window from. Falls back
-     *  to now if the HUD has never drawn this session (nothing will be within grace either way). */
+    /** The moment the HUD was last live, which the editor measures its grace window from (now if it never drew). */
     public static long lastLiveFrameMs() {
         return lastLiveFrameMs == 0L ? System.currentTimeMillis() : lastLiveFrameMs;
     }
 
     /**
-     * Called by an element from inside its own draw path, at the point it has committed to putting pixels on
-     * screen - past the feature's enabled check, past its location/phase gates, and past any "nothing to show
-     * right now" early-out. Stamping earlier than that would make an element that renders nothing look seen.
+     * Called by an element from inside its own draw path once it has committed to putting pixels on screen (past its
+     * enabled check, gates and "nothing to show" early-outs); stamping earlier would make an empty element look seen.
      */
     public static void markDrawn(String id) {
         if (id == null || HudVisibility.editorOpen()) {
@@ -87,21 +66,18 @@ public final class HudSeen {
         return slot == null ? Long.MAX_VALUE : asOfMs - slot[0];
     }
 
-    /** Whether the element had drawn within {@link #GRACE_MS} of {@code asOfMs}. The editor passes the moment
-     *  it was opened, not "now": nothing draws while the editor is up, so measuring against a running clock
-     *  would quietly empty the list ten seconds after he opened it. */
+    /** Whether the element had drawn within {@link #GRACE_MS} of {@code asOfMs}. The editor passes the moment it was
+     *  opened, since nothing draws while it is up. */
     public static boolean drawnWithinGrace(String id, long asOfMs) {
         return msSince(id, asOfMs) <= GRACE_MS;
     }
 
-    /** Live version of {@link #drawnWithinGrace} for callers outside the editor (currently the clamp memo in
-     *  {@link HudElementRegistry}, which skips re-measuring an element that is not drawing). */
+    /** Live version of {@link #drawnWithinGrace} for callers outside the editor (the clamp memo in {@link HudElementRegistry}). */
     public static boolean drawnRecently(String id) {
         return drawnWithinGrace(id, System.currentTimeMillis());
     }
 
-    /** Drops an element's stamp - paired with {@link HudElementRegistry#unregister}, so a GIF that is
-     *  removed and a different one later registered under the same id cannot inherit its "seen" time. */
+    /** Drops an element's stamp (paired with {@link HudElementRegistry#unregister}) so a reused id cannot inherit it. */
     public static void forget(String id) {
         LAST_DRAWN.remove(id);
     }

@@ -18,13 +18,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Leap Order editor's chat panel (killer560, 2026-10-21: players type their class in chat, and he reads it and
- * answers himself - no auto-fill from chat, because of misspellings). It is read-only plus send: the lines are the chat
- * window's own history ({@code ChatComponent.allMessages}, through {@code ChatTidyAccessor}, so Unlimited Chat History
- * and Chat Tidy's stacking apply here too), newest at the bottom, scrolled with the mouse wheel, following new lines while
- * at the bottom. The input sends exactly as vanilla's {@code ChatScreen.handleChatInput} does (javap 26.1.2 and 26.2:
- * trim, collapse spaces, {@code StringUtil.trimChatMessage}, {@code addRecentChat}, then {@code sendCommand} for a leading
- * "/" and {@code sendChat} otherwise), so the server gets it as ordinary chat. Nothing here waits.
+ * The Leap Order editor's chat panel: read-only chat history plus a send box (players type their class in chat and he
+ * reads it; no auto-fill, because of misspellings). Lines come from the chat window's own history
+ * ({@code ChatComponent.allMessages} via {@code ChatTidyAccessor}), newest at the bottom, mouse-wheel scrolled, following
+ * new lines at the bottom. The input sends exactly as vanilla's {@code ChatScreen.handleChatInput} does.
  */
 final class LeapChatPanel {
 
@@ -60,7 +57,7 @@ final class LeapChatPanel {
         return Math.max(MIN_W, Math.min(want, screenW - 24 - CONTENT_MIN));
     }
 
-    /** The panel's left edge: inside the editor's 12 unit margin, on the left of the screen (killer560, 2026-10-22). */
+    /** The panel's left edge: inside the editor's 12 unit margin, on the left of the screen. */
     private static final int X = 12;
 
     /** Lays the panel out on the left of the screen, from {@code top} down to just above the bottom button row, and

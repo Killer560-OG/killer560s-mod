@@ -18,23 +18,18 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.ThemeAccent;
 
 /**
- * Inventory HUD - draws the player's 27 main-inventory slots (not the hotbar) as an always-on HUD panel,
- * the "Inventory HUD" section of the Inventory HUD+ mod (armor/potion sections deliberately not ported).
- * Slot order and the main-inventory index math ({@code 9 + row * 9 + col}) follow briansemrau/InventoryHUD's
- * {@code InGameHudMixin}; the option set (mini/normal, horizontal/vertical, background transparency,
- * animation on/off, key-driven show/hide) follows Inventory HUD+'s own documented inventory options.
+ * Inventory HUD - draws the player's 27 main-inventory slots (not the hotbar) as an always-on HUD panel. Slot
+ * order and the index math ({@code 9 + row * 9 + col}) follow briansemrau/InventoryHUD's {@code InGameHudMixin}.
  * <p>
- * Drawn in game through its own Fabric HUD layer rather than {@code HudInGameRenderer}'s id list: that
- * renderer keeps drawing while the HUD editor is open, which would double-draw this element beneath the
- * editor's own preview (every other listed element avoids that by refusing to draw with any screen open,
- * which this one can't do because "Hide in Screens" is optional). {@link InventoryHudElement#render} is
+ * Drawn through its own Fabric HUD layer rather than {@code HudInGameRenderer}'s id list: that renderer keeps
+ * drawing while the HUD editor is open and would double-draw beneath the editor's preview, and this element cannot
+ * refuse to draw with a screen open ("Hide in Screens" is optional). {@link InventoryHudElement#render} is
  * therefore the HUD-editor preview path only.
  * <p>
- * Background Opacity fades the panel, its outline and the slots. Item Opacity fades the items: they are not tinted (item
- * textures cannot be on 26.1.2, see {@link #drawStack}), so each occupied cell gets a veil in the slot color at
- * (100 - item opacity)% drawn over its item, and an item fades toward the slot color rather than the world. Not a true
- * per-item alpha.
- * Where it sits when never moved: centered above the hotbar, a little way up ({@link InventoryHudElement#defaultX}).
+ * Background Opacity fades the panel, its outline and the slots. Item Opacity fades the items: they cannot be
+ * tinted (see {@link #drawStack}), so each occupied cell gets a veil in the slot color at (100 - item opacity)%
+ * over its item. Not a true per-item alpha.
+ * Unmoved, it sits centered above the hotbar ({@link InventoryHudElement#defaultX}).
  */
 public final class InventoryHudFeature {
 
@@ -159,21 +154,17 @@ public final class InventoryHudFeature {
         int opacity = cfg.getBackgroundOpacity();
         InventoryHudConfig.Background bg = cfg.getBackground();
 
-        // Background Opacity 0 hides the panel entirely, items included (item opacity does not override it).
-        //
-        // Without this the dimming overlay at the bottom of this method is fully opaque at 0, so dragging the
-        // slider to the bottom produced a SOLID BLACK BOX over the world - the exact opposite of what a 0%
-        // opacity control implies. Hiding it is what the number means.
+        // Background Opacity 0 hides the panel entirely, items included; otherwise the dimming overlay below would
+        // be fully opaque at 0 and draw a solid black box.
         if (opacity <= 0) {
             return;
         }
 
         if (bg != InventoryHudConfig.Background.NONE) {
-            // Menu Theme (2026-10-15): Default keeps the colors below; anything else takes the menu theme's.
+            // Menu Theme: Default keeps the colors below; anything else takes the menu theme's.
             com.killer560.hub.gui.OverlayPalette menu = com.killer560.hub.gui.OverlayThemes.of(com.killer560.hub.gui.OverlayThemes.INVENTORY_HUD);
-            // The panel, its outline, the 27 slot backdrops and the slot grid: the same fills in the same order, all
-            // before the items, submitted as ONE render-state element (GuiRects) instead of up to 32 that each paid
-            // vanilla's intersection scan against the HUD drawn before it, every frame (2026-10-15).
+            // The panel, outline, slot backdrops and slot grid go before the items as ONE render-state element
+            // (GuiRects): separate fills each paid vanilla's intersection scan against the HUD drawn before.
             com.killer560.hub.hud.GuiRects rects = com.killer560.hub.hud.GuiRects.begin(graphics);
             rects.fill(x, y, x + w, y + h, withAlpha(menu == null ? PANEL_BG : menu.panel(), opacity));
             rects.outline(x, y, w, h, withAlpha(menu == null ? ThemeAccent.accent(PANEL_BORDER) : menu.accent(), opacity));
@@ -240,11 +231,9 @@ public final class InventoryHudFeature {
     }
 
     /**
-     * The veil drawn over each occupied cell after its item, as ARGB at (100 - itemOpacity)%: the color the panel is drawn
-     * behind the items with (the slot backdrop, or the panel fill when there are no slot backdrops), so the item fades
-     * toward that color. Returns 0 (no veil, no extra draw) at 100% item opacity, and with no panel under the items (None),
-     * where there is no color to fade toward. At 0% the veil is opaque, so every item is hidden behind the color; the
-     * panel itself still follows the background opacity (0 there hides the whole panel, see drawPanel).
+     * The veil drawn over each occupied cell after its item, as ARGB at (100 - itemOpacity)%, in the color behind the
+     * items (the slot backdrop, else the panel fill) so the item fades toward it. Returns 0 (no draw) at 100% item
+     * opacity and with no panel under the items (None). At 0% the veil is opaque and hides every item.
      */
     private static int itemVeil(InventoryHudConfig.Background bg, int itemOpacity, com.killer560.hub.gui.OverlayPalette menu) {
         if (itemOpacity >= 100 || bg == InventoryHudConfig.Background.NONE) {
@@ -257,19 +246,16 @@ public final class InventoryHudFeature {
     }
 
     /**
-     * Every slot's 1px outline ({@code cell} x {@code cell} at each grid position, as vanilla {@code outline} draws
-     * it: a full-width top and bottom row and the two sides between them) as whole grid lines: one fill per
-     * horizontal line (two adjacent slots' bottom and top rows together) and one per vertical segment (two adjacent
-     * slots' right and left columns together). The same pixels with no overlaps, so a translucent color blends
-     * the same - (rows + 1) + rows * (cols + 1) fills (34 for the 3x9 grid) instead of 108, each a GUI element
-     * that pays vanilla's intersection scan (95-fps-bench JFR, 2026-10-05).
+     * Every slot's 1px outline as whole grid lines: one fill per horizontal line (adjacent slots' bottom and top
+     * rows together) and one per vertical segment. The same pixels with no overlaps, so a translucent color blends
+     * the same: (rows + 1) + rows * (cols + 1) fills (34 for 3x9) instead of 108, each a GUI element that pays
+     * vanilla's intersection scan.
      */
     private static void drawSlotGrid(com.killer560.hub.hud.GuiRects rects, int x0, int y0, int cols, int rows, int cell,
                                      int color) {
         int right = x0 + cols * cell;
         int bottom = y0 + rows * cell;
-        // The same 34 fills, added to the panel's one render-state element (GuiRects): every separate fill was
-        // intersection-tested against the whole HUD drawn before it, every frame (95-fps-bench JFR, 2026-10-07).
+        // The same 34 fills, added to the panel's one render-state element (GuiRects).
         rects.fill(x0, y0, right, y0 + 1, color);
         for (int r = 1; r < rows; r++) {
             int ly = y0 + r * cell;
@@ -300,12 +286,9 @@ public final class InventoryHudFeature {
      *  at full alpha; the Opacity fade is {@link #itemVeil}, drawn by {@link #drawPanel} over this method's output. */
     private static void drawStack(GuiGraphicsExtractor graphics, Font font, ItemStack stack, int x, int y,
                                   InventoryHudConfig cfg, float partialTick) {
-        // Why the item itself is not faded (checked in the 26.1.2 and 26.2 merged jars, 2026-10-18): RenderSystem has no
-        // setShaderColor any more, and GuiGraphicsExtractor.item(ItemStack, int, int, int) only takes a position and a
-        // seed. It builds a TrackingItemStackRenderState and adds a GuiItemRenderState (pose, state, x, y, scissor),
-        // which carries no color either. The only per-item color is the tints array on submitItem, which a mixin
-        // would have to rewrite, and blending of its alpha has not been verified in game. So the fade is the veil
-        // drawn by drawPanel (see itemVeil): an approximation, not a true per-item alpha.
+        // The item itself is not faded: RenderSystem has no setShaderColor and GuiGraphicsExtractor.item takes only a
+        // position and seed; the only per-item color is the tints array on submitItem, which would need a mixin.
+        // So the fade is the veil drawn by drawPanel (see itemVeil), an approximation.
         float pop = cfg.isPickupAnimation() ? stack.getPopTime() - partialTick : 0f;
         if (pop > 0f) {
             // Same squash-and-stretch as vanilla Gui#extractSlot.
@@ -349,9 +332,8 @@ public final class InventoryHudFeature {
 
         @Override
         public int defaultX() {
-            // Centered above the hotbar (killer560, 2026-10-18). Computed from the live window like the Storage Overlay's;
-            // resolvePosition clamps it on screen and re-asks whenever the window or the scale changes. A position he
-            // saved in the HUD editor is never replaced by this.
+            // Centered above the hotbar, computed from the live window like the Storage Overlay's; resolvePosition
+            // clamps it and re-asks when the window or scale changes. A saved HUD editor position is never replaced.
             var window = Minecraft.getInstance().getWindow();
             if (window == null) {
                 return 10;

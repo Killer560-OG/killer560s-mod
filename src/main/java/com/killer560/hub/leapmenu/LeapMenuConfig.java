@@ -22,20 +22,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-/** Leap Order settings: the default order ({@link LeapOrderMode}), per class YOU are playing which teammates were
- *  moved by hand into which of the 4 leap menu spots (everyone else follows the default order), plus the class last
- *  picked in the editor. (The old sort/display/assign/customize/GUI-scale settings were removed
- *  2026-09-15 with the class-first Leap Order redo.)
+/** Leap Order settings: the default order ({@link LeapOrderMode}), per class you play which teammates were moved by hand
+ *  into which of the 4 leap menu spots (everyone else follows the default order), plus the class last picked in the editor.
  * <p>
- * 2026-09-21, killer560's standing rule ("anything that remembers a player keys on their UUID, never their IGN,
- * and shows the current IGN client-side by resolving it from the UUID - incase they ever change their name"):
- * each saved spot keys on a {@link PlayerNames} UUID once one resolves - see {@link SlotRef}. The Leap Order
- * editor ({@code LeapOrderScreen}) only ever deals in names (it swaps live party members between the 4 spots),
- * so {@link #getClassOrder}/{@link #setClassOrder} keep their {@code List<String>} shape unchanged and do the
- * UUID bookkeeping internally: a spot almost always resolves instantly (a live party member's UUID is already
- * known from the tab list), and one that can't yet (added while its owner was offline, or loaded from a
- * pre-2026-09-21 save) keeps working exactly as before under its typed name until {@link PlayerNames} resolves
- * it - never dropped. */
+ * Saved spots key on a {@link PlayerNames} UUID once one resolves ({@link SlotRef}); the editor only deals in names, so
+ * {@link #getClassOrder}/{@link #setClassOrder} keep their {@code List<String>} shape and do the UUID bookkeeping
+ * internally. A spot that cannot resolve yet keeps working under its typed name, never dropped. */
 public final class LeapMenuConfig {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -54,53 +46,45 @@ public final class LeapMenuConfig {
      *  bottom-right); {@code null} = spot follows the default order. */
     private final Map<String, List<SlotRef>> classOrders = new LinkedHashMap<>();
     private String lastEditedClass = null;
-    /** Where every teammate NOT moved by hand goes (2026-10-09). The saved spots above are only the hand-moved ones. */
+    /** Where every teammate NOT moved by hand goes. The saved spots above are only the hand-moved ones. */
     private LeapOrderMode defaultOrder = LeapOrderMode.ODIN;
     private boolean showResetNotice = true;
-    /** Spots saved before 2026-10-09, when the editor saved all 4 spots on every swap (so every one read as "moved by
-     *  hand" and no default order could ever apply). Kept verbatim in the file, never read, so nothing is lost. */
+    /** Old full-layout format (every spot saved, so every one read as moved by hand): kept verbatim in the file, never read. */
     private JsonObject legacyClassOrders = null;
-    /** 2: {@code classOrders} holds only hand-moved spots. Missing = the pre-2026-10-09 format. */
+    /** 2: {@code classOrders} holds only hand-moved spots. Missing = the old format. */
     private static final int FORMAT = 2;
-    /** The teammate order Hypixel's own Spirit Leap menu last showed (container slot order) - the order the Leap
-     *  Order editor lays its spots out in, so the editor starts from the real menu's order instead of the party
-     *  listing order. Persisted so it survives a restart (the first edit after an update is otherwise blind).
-     *  Deliberately left as plain names, not UUIDs: it's a pure ordering hint matched against
-     *  {@code PartyTracker}'s live (name-only) tab-list listing, not an identity a feature is set to remember. */
+    /** The teammate order Hypixel's own Spirit Leap menu last showed (container slot order), so the editor starts from the
+     *  real menu's order. Persisted; plain names, not UUIDs: an ordering hint matched against {@code PartyTracker}'s
+     *  name-only listing. */
     private final List<String> lastLeapOrder = new ArrayList<>();
     /** The teammates of the last dungeon run that started, in leap-menu order ({@link LeapRunMemory}); persisted so the
      *  next run is compared with it across a restart. Empty until a run has started. */
     private final List<String> lastRunParty = new ArrayList<>();
     /** Lower-case name -&gt; the class the mod had for each of {@link #lastRunParty} at that run's start (their pick, else
-     *  the tab list's), kept up to date by a pick set or cleared during that run. {@link LeapRunMemory} compares it with
-     *  the next run to tell a one-for-one swap from a party whose classes changed (killer560, 2026-10-23). Persisted;
-     *  empty in a file from before then (every class then reads as unknown). */
+     *  the tab list's), kept up to date by a pick set or cleared during that run; {@link LeapRunMemory} compares it with the
+     *  next run to tell a one-for-one swap from a party whose classes changed. Persisted. */
     private final Map<String, DungeonClass> lastRunClasses = new LinkedHashMap<>();
     /** Lower-case name -&gt; the class the dungeon TAB LIST showed for each of {@link #lastRunParty} at that run's start,
-     *  picks ignored (leaporder-1102). A pick masks the tab list in {@link #lastRunClasses}, so a teammate with a pick who
-     *  switched class never read as changed and kept a pick and a spot for a class they no longer play. Persisted. */
+     *  picks ignored: a pick masks the tab list in {@link #lastRunClasses}, so a teammate with a pick who switched class
+     *  never read as changed. Persisted. */
     private final Map<String, DungeonClass> lastRunTabClasses = new LinkedHashMap<>();
     /** Lower-case names whose pick the mod gave (a one-for-one swap's newcomer), not him: such a pick still goes when the
-     *  tab list shows another class, while one he set stays (leapoverride-keep-1123). Persisted. */
+     *  tab list shows another class, while one he set stays. Persisted. */
     private final java.util.Set<String> swapPicks = new java.util.LinkedHashSet<>();
     /** The class you played at the last run's start ({@link LeapRunMemory}): the layout the last run's spots belong to.
      *  Null before the first run with this field (then the current class is assumed). Persisted. */
     private String lastRunPlaying = null;
-    /** Your own class as Hypixel last announced it ("You have selected the Tank Dungeon Class!", "Killer560 selected the
-     *  Tank Class!", "Party Finder &gt; Killer560 set their class to Tank Level 40!", "Your Tank stats are doubled ..."), the
-     *  class you play next when no dungeon tab list is showing it ({@link LeapMenuFeature#playingClass}). Persisted:
-     *  Hypixel keeps your selected class across sessions too. */
+    /** Your own class as Hypixel last announced it (class menu, Party Finder, class-selected lines): the class you play
+     *  next when no dungeon tab list shows it ({@link LeapMenuFeature#playingClass}). Persisted. */
     private String lastSelectedClass = null;
-    /** Lower-case names given a class pick or a pin by hand outside a run (in the Hub, or in the dungeon before Mort's
-     *  line) since the last run start: that is a choice made FOR the coming run, so its start keeps them for anyone in it
-     *  ({@link LeapRunMemory}; killer560, 2026-10-22: picks set in the Hub were reset when the run started). Persisted,
-     *  so a restart in the Hub keeps them; emptied at every run start. */
+    /** Lower-case names given a class pick or a pin by hand outside a run (Hub, or dungeon before Mort's line) since the
+     *  last run start: a choice for the coming run, so its start keeps them ({@link LeapRunMemory}). Persisted; emptied at
+     *  every run start. */
     private final List<String> setBeforeRun = new ArrayList<>();
 
-    // ---- class picks (formerly the separate Class Overrides file; one store with the Leap Order, 2026-10-15) ------------
 
     /** The legacy file the picks used to live in ({@code killer560smod-classoverrides.json}): read once into
-     *  {@link #classPicks} and removed. A profile saved before 2026-10-15 can put it back; the next load migrates it again. */
+     *  {@link #classPicks} and removed; an old profile can put it back, and the next load migrates it again. */
     private static final Path LEGACY_PICKS_PATH = ModPaths.config("killer560smod-classoverrides.json");
     /** A friend's file, not a network input - but still bounded. */
     public static final int MAX_PICKS = 64;
@@ -244,9 +228,8 @@ public final class LeapMenuConfig {
         }
     }
 
-    /** Moves the old Class Overrides file into this config: its picks are added (a pick already here wins), the result
-     *  is saved, and only then is the old file deleted - so a failed save loses nothing. Both file formats the old
-     *  store ever wrote are read (an array of {ign, uuid?, class}, and the pre-2026-09-21 ign -> class object). */
+    /** Moves the old Class Overrides file into this config (a pick already here wins), saves, and only then deletes it,
+     *  so a failed save loses nothing. Reads both formats it ever wrote. */
     private static void migrateLegacyPicks(LeapMenuConfig cfg) {
         if (!Files.exists(LEGACY_PICKS_PATH)) {
             return;
@@ -289,8 +272,8 @@ public final class LeapMenuConfig {
         }
     }
 
-    /** {@code null}/blank = empty slot. A plain string is the pre-2026-09-21 format (an IGN, "" = empty); an
-     *  object is the current {@code {"ign", "uuid"?}} form. */
+    /** {@code null}/blank = empty slot. A plain string is the old format (an IGN, "" = empty); an object is the current
+     *  {@code {"ign", "uuid"?}} form. */
     private static SlotRef parseSlot(JsonElement el) {
         if (el == null || el.isJsonNull()) {
             return null;
@@ -318,12 +301,9 @@ public final class LeapMenuConfig {
         }
     }
 
-    /** Asks {@link PlayerNames} to resolve {@code ign} and, if it does, upgrades the slot at
-     *  {@code (classKey, index)} to the UUID form - but only if that slot is still exactly what it was when the
-     *  lookup started (still unresolved, still the same name), so a user who re-edited that spot in the
-     *  meantime isn't clobbered by a slow lookup landing late. Mutates {@code cfg} directly, never
-     *  {@link #getInstance()} - while {@link #load()} builds a new instance, {@code getInstance()} may still be
-     *  the OLD one (or null). */
+    /** Asks {@link PlayerNames} to resolve {@code ign} and upgrades the slot at {@code (classKey, index)} to the UUID form,
+     *  only if it is still exactly what it was when the lookup started. Mutates {@code cfg} directly, never
+     *  {@link #getInstance()}, which may be the OLD instance while {@link #load()} builds a new one. */
     private static void resolveSlotAsync(LeapMenuConfig cfg, String classKey, int index, String ign) {
         PlayerNames.resolveAsync(ign, uuid -> {
             if (uuid == null) {
@@ -538,10 +518,8 @@ public final class LeapMenuConfig {
         return current != null ? current : slot.ign();
     }
 
-    /** Saves the 4 spots for this class, given by name - the Leap Order editor only ever hands over live party
-     *  members, so each incoming name is resolved to a UUID right here: immediately if {@link PlayerNames}
-     *  already knows it (true for almost every live party member, straight from the tab list), or
-     *  asynchronously otherwise, without ever blocking the editor. */
+    /** Saves the 4 spots for this class, given by name; each is resolved to a UUID here, at once if {@link PlayerNames}
+     *  knows it, else asynchronously, never blocking the editor. */
     public void setClassOrder(DungeonClass playing, List<String> slots) {
         if (playing == null) {
             return;
@@ -744,7 +722,6 @@ public final class LeapMenuConfig {
         this.lastEditedClass = playing == null ? null : playing.name();
     }
 
-    // ---- class picks API (ClassOverrides is the static front for it) --------------------------------------------------
 
     private static String keyOf(Pick p) {
         return p.uuid() != null ? p.uuid().toString() : UNRESOLVED_PREFIX + p.ign().toLowerCase(Locale.ROOT);

@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Chocolate Factory - the legit, helper ({@link com.killer560.hub.chocolatefactory.ChocolateFactoryHelper}).
- *  Its own tab under Helpers (killer560, 2026-10-11); the cheat Auto Chocolate Factory keeps its red tab at the bottom. */
+/** Chocolate Factory, the legit helper ({@link com.killer560.hub.chocolatefactory.ChocolateFactoryHelper}); the cheat Auto
+ *  Chocolate Factory keeps its own red tab at the bottom. */
 public class ChocolateFactoryTab extends BaseTab {
 
     private static final int BTN_W = 220;
@@ -29,16 +29,14 @@ public class ChocolateFactoryTab extends BaseTab {
         if (!cfg.isEnabled() && !isSearchScan()) {
             return w;
         }
-        // Split (killer560, 2026-10-19): what shows inside the factory menu, then Hoppity's Hunt outside it, then Cheat.
+        // What shows inside the factory menu, then Hoppity's Hunt outside it, then Cheat.
         section(w, contentX, y, "Inside the Chocolate Factory menu");
         toggle(w, contentX, y, "Highlight Best Upgrade", cfg::isHighlightBestUpgrade, cfg::setHighlightBestUpgrade, null);
         toggle(w, contentX, y, "Highlight Strays", cfg::isHighlightStrays, cfg::setHighlightStrays, null);
         toggle(w, contentX, y, "Stray Alert", cfg::isStrayAlert, cfg::setStrayAlert, null);
         toggle(w, contentX, y, "Time Tower Reminder", cfg::isTimeTowerReminder, cfg::setTimeTowerReminder, null);
         toggle(w, contentX, y, "Extra Stat Counter", cfg::isInfoLine, cfg::setInfoLine, null);
-        // Hoppity's Hunt, simplified 2026-10-19 (killer560: "see if you can simplify the settings in that menu though and
-        // combine them"): the timers HUD, its Extra Info (which took in Duplicate Rabbit Values), the Egglocator's line
-        // and the tracker.
+        // Hoppity's Hunt: the timers HUD, its Extra Info (which took in Duplicate Rabbit Values), the Egglocator's line and the tracker.
         section(w, contentX, y, "Hoppity's Hunt (outside the menu)");
         toggle(w, contentX, y, "Hoppity Egg Timers", cfg::isEggHud, cfg::setEggHud, requestRebuild);
         if (cfg.isEggHud()) {

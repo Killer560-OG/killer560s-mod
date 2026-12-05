@@ -20,22 +20,16 @@ import java.util.function.IntSupplier;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Starred mob / bat / wither highlight settings - see {@link com.killer560.hub.mobesp.MobEspFeature}. Sections, in
- * order (2026-09-16 killer560: "make it so there is a starred mob hitbox's section for bats and starred mobs then
- * there should be a red section under it that is esp"; 2026-09-20: "for mob esp make wither esp its own section ...
- * also add a regular wither highlight that isn't esp"):
+ * Starred mob / bat / wither highlight settings, see {@link com.killer560.hub.mobesp.MobEspFeature}. Sections:
  * <ul>
- * <li><b>Starred Mob Hitboxes</b> (orange) - starred mobs + bats, colors, box style, line width. Starred mobs are never
- *     range-limited (the starred ESP: drawn until they die); bats follow Room Scoped or the Range slider. Always depth-tested / line-of-sight.</li>
- * <li><b>Wither Boss Highlight</b> (orange) - the non-ESP F7/M7 wither highlight: Glow Hitbox or Hitbox Fill, never
- *     through walls, never range-limited, with an optional Tracer line to a wither you can see. Exists on both builds.</li>
- * <li><b>ESP</b> (red, cheat jar only) - ONE switch for everything ESP (2026-10-09): the starred mobs and bats above
- *     through walls, and the F7/M7 wither bosses through walls at any range. It uses the Wither Boss Highlight's
- *     color and Tracer, the tracer then going to every wither through walls.</li>
+ * <li><b>Starred Mob Hitboxes</b> (orange): starred mobs and bats, colors, box style, line width. Starred mobs are never range-limited;
+ *     bats follow Room Scoped or the Range slider. Always depth-tested.</li>
+ * <li><b>Wither Boss Highlight</b> (orange): Glow Hitbox or Hitbox Fill, never through walls or range-limited, with an optional Tracer
+ *     to a wither you can see. On both builds.</li>
+ * <li><b>ESP</b> (red, cheat jar only): ONE switch for starred mobs and bats through walls and the F7/M7 wither bosses through walls at
+ *     any range, using the Wither Boss Highlight's color and Tracer.</li>
  * </ul>
- * The legit jar never constructs a single widget of the red sections (killer560: "If you are on the legit version it
- * shouldnt mention cheat things at all"), which is also why the tab itself is named "Starred Mob Hitboxes" there and
- * only "Dungeon Mob Highlight" on the cheat build.
+ * The legit jar builds no widget of the red sections, so the tab is "Starred Mob Hitboxes" there and "Dungeon Mob Highlight" on cheat.
  */
 public class MobEspTab extends BaseTab {
 
@@ -43,7 +37,7 @@ public class MobEspTab extends BaseTab {
         super(com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED ? "Dungeon Mob Highlight" : "Starred Mob Hitboxes");
     }
 
-    /** The card is ON while any of its features is, OFF only when all are (killer560, 2026-10-14): Starred Mob and Bat hitboxes, the Wither Boss Highlight and the cheat ESP are separate features. */
+    /** The card is ON while any of its features is, OFF only when all are: the hitboxes, the Wither Boss Highlight and the cheat ESP are separate. */
     @Override
     public List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
         return switchRows(built, "Starred Mobs", "Bats", "Blood Mobs", "Fel Skulls", "Mimic", "Hide Ghost Mobs", "Wither Boss Highlight", "Mob ESP", "Wither ESP");
@@ -67,12 +61,11 @@ public class MobEspTab extends BaseTab {
         targetRow(widgets, contentX, col2X, y, colW, "Bats", cfg::getBatsRaw, cfg::setBats,
                 "Bat", cfg::getBatColor, cfg::setBatColor, MobEspConfig.DEFAULT_BAT_COLOR, requestRebuild, false);
         y += 22;
-        // killer560, 2026-10-15: "add in blood mob ESP, which is the same as starred mob ESP just for blood mobs and
-        // will highlight them red". Same style and rules as the rows above; never limited by Range or Room Scoped.
+        // Blood mob ESP: same style and rules as the rows above; never limited by Range or Room Scoped.
         targetRow(widgets, contentX, col2X, y, colW, "Blood Mobs", cfg::getBloodMobsRaw, cfg::setBloodMobs,
                 "Blood Mob", cfg::getBloodColor, cfg::setBloodColor, MobEspConfig.DEFAULT_BLOOD_COLOR, requestRebuild, false);
         y += 22;
-        // killer560, 2026-11-01: "Make that a toggle to highlight fels" and "Add an option for mimic highlight as well".
+        // Fel and mimic highlights.
         targetRow(widgets, contentX, col2X, y, colW, "Fel Skulls", cfg::getFelSkullsRaw, cfg::setFelSkulls,
                 "Fel Skull", cfg::getFelColor, cfg::setFelColor, MobEspConfig.DEFAULT_FEL_COLOR, requestRebuild, false);
         y += 22;
@@ -80,8 +73,7 @@ public class MobEspTab extends BaseTab {
                 "Mimic", cfg::getMimicColor, cfg::setMimicColor, MobEspConfig.DEFAULT_MIMIC_COLOR, requestRebuild, false);
         y += 26;
 
-        // A row shows only while a switch it matters for is ON (killer560, 2026-11-18: "dont show the color options
-        // unless the setting is on"); a menu search scan still builds it. Saved values are kept while hidden.
+        // A row shows only while a switch it matters for is ON; a menu search scan still builds it. Saved values are kept while hidden.
         boolean anyMob = cfg.getStarredMobsRaw() || cfg.getBatsRaw() || cfg.getBloodMobsRaw() || cfg.getFelSkullsRaw()
                 || cfg.getMimicRaw() || isSearchScan();
         if (anyMob) {
@@ -146,20 +138,19 @@ public class MobEspTab extends BaseTab {
         }
         y += 22;
         }
-        // killer560, 2026-11-09: a mob a far teammate killed stays on screen ("ghost mobs"); its own switch (GhostMobs).
+        // A mob a far teammate killed stays on screen ("ghost mobs"); its own switch (GhostMobs).
         widgets.add(onOffButton("Hide Ghost Mobs", cfg::isHideGhostMobs, cfg::setHideGhostMobs, cfg::save,
                 null, contentX, y, colW, 18));
         y += 28;
 
-        // ---- Wither Boss Highlight (legit, its own section since 2026-09-20; renamed 2026-10-09, killer560: "make it
-        // 'wither boss highlight' instead of 'wither highlight' for the name") ----
+        // ---- Wither Boss Highlight (legit, its own section) ----
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Wither Boss Highlight", false));
         y += 16;
         targetRow(widgets, contentX, col2X, y, colW, "Wither Boss Highlight", cfg::getWitherHighlightRaw,
                 cfg::setWitherHighlight, "Wither Boss Highlight", cfg::getWitherHighlightColor,
                 cfg::setWitherHighlightColor, MobEspConfig.DEFAULT_WITHER_COLOR, requestRebuild, cfg.getWithersRaw());
         y += 22;
-        // Per-boss switches (killer560, 2026-11-18: "an option for which bosses are highlighted"): by boss phase.
+        // Per-boss switches, by boss phase.
         boolean witherOn = cfg.getWitherHighlightRaw() || cfg.getWithersRaw() || isSearchScan();
         if (witherOn) {
             for (int i = 0; i < 4; i++) {
@@ -175,8 +166,6 @@ public class MobEspTab extends BaseTab {
                     }).bounds(contentX, y, colW, 18).build());
             y += 22;
         }
-        // killer560, 2026-09-21: "for the esp also have an option to have a tracer line to him"; 2026-10-15: "for legit
-        // have the tracer option there but only have tracers appear for the bosses if the boss can be seen legitly."
         // One Tracer for both modes: the legit highlight draws it only to a wither it can see, the cheat ESP to every one.
         if (witherOn) {
         widgets.add(onOffButton("Tracer", cfg::getWitherTracerRaw, cfg::setWitherTracer, cfg::save,
@@ -205,10 +194,8 @@ public class MobEspTab extends BaseTab {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             return widgets;
         }
-        // One switch for the whole section (killer560, 2026-10-09: "Make it so there is one toggle for ESP and that is
-        // for all things in that section"): starred mobs and bats through walls, and the wither bosses through walls.
-        // The old Through Walls and Wither Bosses toggles are gone. The wither color and the tracer are the Wither Boss
-        // Highlight's above (killer560, 2026-10-15), so the ESP has no color or tracer of its own.
+        // One switch for the whole section: starred mobs and bats through walls, and the wither bosses through walls.
+        // The wither color and the tracer are the Wither Boss Highlight's above.
         y += 6;
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "ESP", true));
         y += 16;

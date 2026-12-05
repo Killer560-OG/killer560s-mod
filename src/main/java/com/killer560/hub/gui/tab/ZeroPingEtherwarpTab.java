@@ -14,14 +14,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Etherwarp tab (killer560, 2026-11-01, to-do Doc "ZPEW": "the new etherwarp tab. This will contain zpew and left
- * click etherwarp"): Zero Ping Etherwarp ({@link com.killer560.hub.zpew.ZeroPingEtherwarp}) and Left Click Etherwarp
- * ({@link com.killer560.hub.leftclickew.LeftClickEtherwarp}) under a red header at the bottom. The whole tab is
- * cheat-only since 2026-11-02 (killer560: "all zero ping etherwarp stuff should be cheat only nothing in legit"): it
- * is built only in DungeonTab's cheat block. Three features side by side (Zero Ping Etherwarp, Multi Warps, Left Click
- * Etherwarp), so the card's switch stands for all three ({@link #masterToggles}); Multi Warps works with Zero Ping
- * Etherwarp off (zpewunify-1111). Each row says what it does in its hover tooltip. The class keeps its old name so a
- * starred card and a toggle key (both kept by class name) carry over.
+ * The Etherwarp tab: Zero Ping Etherwarp ({@link com.killer560.hub.zpew.ZeroPingEtherwarp}) and Left Click Etherwarp
+ * ({@link com.killer560.hub.leftclickew.LeftClickEtherwarp}) under a red header at the bottom. Cheat-only: built only in
+ * DungeonTab's cheat block. Three features side by side (Zero Ping Etherwarp, Multi Warps, Left Click Etherwarp), so the
+ * card's switch stands for all three ({@link #masterToggles}); Multi Warps works with Zero Ping Etherwarp off. The class
+ * keeps its old name so a starred card and a toggle key (both kept by class name) carry over.
  */
 public class ZeroPingEtherwarpTab extends BaseTab {
 
@@ -84,16 +81,14 @@ public class ZeroPingEtherwarpTab extends BaseTab {
                 }
             });
             y += ROW + 6;
-            // Works For (killer560, 2026-11-11: "the only thing i should have to select is auto routes, interactive map,
-            // auto puzzles and manual"). Camera only: Auto Routes' warps chain a tick apart with or without it (2026-11-27).
+            // Works For: camera only; Auto Routes' warps chain a tick apart with or without it.
             w.add(SectionHeaders.row(contentX, y, contentWidth, "Works For", true));
             y += 16;
             y = sourceRows(w, null, cfg::getWorksForSetting, cfg::setWorksFor, cfg, contentX, y, contentWidth,
                     ZpewSource.Group.values());
             y += 6;
         }
-        // Multi Warps (killer560, 2026-11-01 "Make a toggle for the multi warps"; 2026-11-11 "in etherwarp if i have zero ping
-        // off it should still show multiwarp"): its own feature, built whatever Zero Ping Etherwarp's switch says.
+        // Multi Warps: its own feature, built whatever Zero Ping Etherwarp's switch says.
         w.add(SectionHeaders.row(contentX, y, contentWidth, MULTI, true));
         y += 16;
         w.add(onOffButton(MULTI, cfg::isMultiWarps, cfg::setMultiWarps, cfg::save, requestRebuild, contentX, y, contentWidth, ROW));
@@ -106,8 +101,7 @@ public class ZeroPingEtherwarpTab extends BaseTab {
                         btn.setMessage(warpsPerTickText(cfg));
                     }).bounds(contentX, y, contentWidth, ROW).build());
             y += ROW + 4;
-            // Multi Warp Mode (mwtick-1111, killer560 2026-11-11: "make an option for the burst or to multiwarp"): Blink
-            // (a banked Blink Charge tick per warp, never flags) or No Blink (flags), for every source under Multi Warps For.
+            // Multi Warp Mode: Blink (a banked Blink Charge tick per warp, never flags) or No Blink (flags), for every source under Multi Warps For.
             w.add(SettingsButtonWidget.cycling(multiWarpModeText(cfg), (btn, dir) -> {
                         cfg.setNoBlink(SettingsButtonWidget.step(cfg.isNoBlink() ? 1 : 0, dir, 2) == 1);
                         cfg.save();
@@ -120,9 +114,8 @@ public class ZeroPingEtherwarpTab extends BaseTab {
             w.add(onOffButton("Aimed Warps", cfg::isAimedWarps, cfg::setAimedWarps, cfg::save, null,
                     contentX, y, contentWidth, ROW));
             y += ROW + 6;
-            // Which sources Multi Warps acts for: Manual (Warps Per Tick, Aimed Warps), Auto Routes and the Interactive
-            // Map (a chain of warps in one tick from Blink Charge's bank, the old Charged Chain). Auto Puzzles sends single
-            // repositions, so there is nothing to multiply there. Scoped, so their hovers differ from Works For's.
+            // Which sources Multi Warps acts for: Manual (Warps Per Tick, Aimed Warps), Auto Routes and the Interactive Map
+            // (a chain of warps in one tick from Blink Charge's bank). Auto Puzzles sends single repositions. Scoped hovers differ from Works For's.
             w.add(SectionHeaders.row(contentX, y, contentWidth, "Multi Warps For", true));
             y += 16;
             y = sourceRows(w, MULTI, cfg::getMultiWarpsForSetting, cfg::setMultiWarpsFor, cfg, contentX, y, contentWidth,

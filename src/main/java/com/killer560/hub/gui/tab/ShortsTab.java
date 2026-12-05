@@ -25,7 +25,7 @@ public class ShortsTab extends BaseTab implements KeyCaptureTab {
     private int capturing = -1;
 
     public ShortsTab() {
-        // Renamed from "YT Shorts" 2026-09-21: it plays Shorts, normal YouTube, TikTok, Reels, Twitch or any URL.
+        // Plays Shorts, normal YouTube, TikTok, Reels, Twitch or any URL.
         super("Video Browser");
     }
 
@@ -90,7 +90,7 @@ public class ShortsTab extends BaseTab implements KeyCaptureTab {
                 0, ShortsConfig.MAX_MARGIN, v -> "Margin: " + v + "px", cfg));
         y += 20;
 
-        // killer560: "add a reset to default size button for the size."
+        // Reset-to-default-size button.
         widgets.add(SettingsButtonWidget.builder(Component.literal("Reset to Default Size"), btn -> {
                     cfg.setSizePercent(ShortsConfig.DEFAULT_SIZE_PERCENT);
                     cfg.save();
@@ -122,8 +122,7 @@ public class ShortsTab extends BaseTab implements KeyCaptureTab {
                 null, col2bX, y, col2W, 18));
         y += 20;
 
-        // 2026-09-16, killer560: "make an option for dark or light mode. Otherwise it is perfect." Applies live
-        // to a running window (no relaunch needed); a fresh launch also starts in the chosen scheme.
+        // Dark or light mode: applies live to a running window; a fresh launch also starts in the chosen scheme.
         widgets.add(SettingsButtonWidget.cycling(themeText(cfg), (btn, dir) -> {
                     cfg.setTheme(dir > 0 ? cfg.getTheme().next() : cfg.getTheme().previous());
                     cfg.save();
@@ -147,7 +146,7 @@ public class ShortsTab extends BaseTab implements KeyCaptureTab {
         }
         y += 6;
 
-        // ---- 2026-09-21 expansion (killer560 item 8.8: "YT Shorts expansion") ----
+        // ---- Expansion ----
         widgets.add(label(contentX, y, contentWidth, "§6Site §7(the profile stays signed into all of them at once)"));
         y += 14;
         widgets.add(SettingsButtonWidget.cycling(siteText(cfg), (btn, dir) -> {
@@ -187,7 +186,7 @@ public class ShortsTab extends BaseTab implements KeyCaptureTab {
         widgets.add(onOffButton("Comments Scroll Guard", cfg::isCommentsScrollGuard, cfg::setCommentsScrollGuard,
                 cfg::save, null, col2bX, y, col2W, 18));
         y += 20;
-        // killer560, 2026-11-01 (to-do Doc "VIDEO BROWSER"): next video once the one playing ends.
+        // Next video once the one playing ends.
         widgets.add(onOffButton("Auto Scroll", cfg::isAutoScroll, cfg::setAutoScroll, cfg::save, null,
                 contentX, y, contentWidth, 18));
         y += 26;

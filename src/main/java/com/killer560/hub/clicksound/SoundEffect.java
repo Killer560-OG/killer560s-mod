@@ -3,10 +3,8 @@ package com.killer560.hub.clicksound;
 import net.minecraft.resources.Identifier;
 
 /**
- * The game sounds the Sound Effects tab can replace (killer560, 2026-10-18). Each is matched by the sound event the game
- * plays: vanilla ids seen in the repo already ({@code entity.arrow.hit_player} in SecretSound, {@code entity.player.attack.*}
- * and {@code block.*.break} are the names Minecraft's own sound events use). A match is a SoundEvent id, so a resource pack
- * that renames them changes what it covers, which is the intended behavior.
+ * The game sounds the Sound Effects tab can replace, matched by the game's own sound event ids (a resource pack that
+ * renames them changes what it covers).
  */
 public enum SoundEffect {
     ARROW_HIT("arrow_hit", "Arrow Hit", "an arrow hitting a mob or a player"),
@@ -32,11 +30,8 @@ public enum SoundEffect {
     TOTEM("totem", "Totem", "a totem of undying popping"),
     FISHING("fishing", "Fishing", "a fishing bobber splashing or a rod reeling in");
 
-    /** The key the config file uses. */
     public final String key;
-    /** The row's name in the tab. */
     public final String label;
-    /** What it covers, for the tooltip. */
     public final String covers;
 
     SoundEffect(String key, String label, String covers) {
@@ -45,7 +40,6 @@ public enum SoundEffect {
         this.covers = covers;
     }
 
-    /** Whether the game's sound event {@code id} is this effect. Only Minecraft's own sounds are matched. */
     public boolean matches(Identifier id) {
         if (!"minecraft".equals(id.getNamespace())) {
             return false;
@@ -80,7 +74,6 @@ public enum SoundEffect {
     /** Cached: {@link #values()} copies the array, and {@link #of} runs for every sound the game plays. */
     private static final SoundEffect[] ALL = values();
 
-    /** The effect a played sound is, or null when it is none of them. */
     public static SoundEffect of(Identifier id) {
         for (SoundEffect e : ALL) {
             if (e.matches(id)) {

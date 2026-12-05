@@ -8,8 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Hands every pong to {@link PingTracker}. {@code handlePongResponse(ClientboundPongResponsePacket)V} is the same on
- *  26.1.2 and 26.2 (javap) and runs on the Netty thread; vanilla's own handling (the F3 chart) is left alone. */
+/** Hands every pong to {@link PingTracker}; runs on the Netty thread, vanilla's own handling is left alone. */
 @Mixin(ClientPacketListener.class)
 public abstract class PingPongMixin {
 

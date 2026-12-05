@@ -18,19 +18,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** Dungeon Score Calculator settings - see {@link ScoreCalculatorFeature} / {@link ScoreCalculator}. Also
- *  the Score HUD's settings tab per killer560's secret/score/time HUD split (2026-09-21): "a score hud that
- *  has all the send messages and the score display" - the Bonus Kill Alerts section and the 270/300 "Send
- *  Now" buttons below moved here from {@code DungeonInfoTab}, see {@link ScoreCalculatorConfig}'s class doc
- *  for what was merged vs kept. */
+/** Dungeon Score Calculator settings, see {@link ScoreCalculatorFeature} / {@link ScoreCalculator}. Also the Score HUD's tab: the Bonus
+ *  Kill Alerts and the 270/300 "Send Now" buttons live here ({@link ScoreCalculatorConfig}). */
 public class ScoreCalculatorTab extends BaseTab {
 
     public ScoreCalculatorTab() {
         super("Score Calculator");
     }
 
-    /** The card reads ON while the calculator or any 270/300 alert is on: the alerts run without the calculator
-     *  (killer560, 2026-11-03: "if the 300 title is on then it doesnt show the score calc setting on"). */
+    /** The card reads ON while the calculator or any 270/300 alert is on: the alerts run without the calculator. */
     @Override
     public List<SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
         return switchRows(built, "Score Calculator", "270 Title", "300 Title", "270 Party Message", "300 Party Message");
@@ -50,8 +46,7 @@ public class ScoreCalculatorTab extends BaseTab {
         y += 24;
 
         if (!cfg.isEnabled() && !isSearchScan()) {
-            // The 270/300 title popups and party messages work without the calculator (killer560, 2026-11-03). Only the
-            // chat note still needs it.
+            // The 270/300 title popups and party messages work without the calculator; only the chat note needs it.
             widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Score Alerts", false));
             y += 16;
             widgets.add(toggle("270 Title", cfg.isTitle270(), v -> cfg.setTitle270(v), cfg, contentX, y, colW));
@@ -79,7 +74,6 @@ public class ScoreCalculatorTab extends BaseTab {
         widgets.add(toggle("Crypts", cfg.isShowCrypts(), v -> cfg.setShowCrypts(v), cfg, contentX, y, colW));
         widgets.add(toggle("Deaths", cfg.isShowDeaths(), v -> cfg.setShowDeaths(v), cfg, col2X, y, colW));
         y += 22;
-        // "Mimic & Prince" until 2026-10-07, when the Murkbat bat joined them on the same row.
         widgets.add(toggle("Bonus Kills", cfg.isShowMimicPrince(), v -> cfg.setShowMimicPrince(v), cfg, contentX, y, colW));
         widgets.add(toggle("Score Text Shadow", cfg.isTextShadow(), v -> cfg.setTextShadow(v), cfg, col2X, y, colW));
         y += 22;
@@ -104,7 +98,7 @@ public class ScoreCalculatorTab extends BaseTab {
         widgets.add(toggle("Count Blaze And Tic Tac Toe From Chat", cfg.isChatPuzzleDone(), v -> cfg.setChatPuzzleDone(v), cfg, contentX, y, contentWidth));
         y += 28;
 
-        // ---- Bonus Kill Alerts (moved from DungeonInfoTab 2026-09-21 - see class doc) ----
+        // ---- Bonus Kill Alerts ----
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Bonus Kill Alerts", false));
         y += 16;
         y = alertRow(widgets, "Mimic Killed Msg",
@@ -190,8 +184,7 @@ public class ScoreCalculatorTab extends BaseTab {
         return y + 22;
     }
 
-    /** A bonus-kill alert row (toggle + trigger description + its message text box) - ported from the old
-     *  {@code DungeonInfoTab.buildAlertRow} 2026-09-21 when the mimic/prince/bat alerts moved here. */
+    /** A bonus-kill alert row: toggle, trigger description and its message text box. */
     private static int alertRow(List<AbstractWidget> widgets, String label, int contentX, int y, int contentWidth,
                                  boolean enabled, Consumer<Boolean> enabledSetter, String message, Consumer<String> messageSetter) {
         ScoreCalculatorConfig cfg = ScoreCalculatorConfig.getInstance();
@@ -203,7 +196,6 @@ public class ScoreCalculatorTab extends BaseTab {
                     btn.setMessage(onOff(label, state[0]));
                 }).bounds(contentX, y, 160, 18).build());
 
-        // No gray "Trigger: ..." line beside the switch (removed, killer560 2026-11-01); its tooltip names the trigger.
         y += 20;
 
         return textBox(widgets, label + " message", message, messageSetter, cfg, contentX, y, contentWidth);

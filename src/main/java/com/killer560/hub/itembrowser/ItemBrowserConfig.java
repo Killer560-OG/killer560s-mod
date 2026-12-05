@@ -12,9 +12,7 @@ import java.nio.file.Path;
 /** Persisted Item Browser settings - see {@link ItemBrowserFeature}. Ships disabled by default. */
 public final class ItemBrowserConfig {
 
-    /** Horizontal screen anchor for the panel - killer560 (2026-09-21): "make it so I can adjust... how
-     *  it is centered as well". The panel is always full screen height (see {@link ItemBrowserFeature}),
-     *  so only the horizontal anchor is meaningful. */
+    /** Horizontal screen anchor for the panel (always full screen height, see {@link ItemBrowserFeature}). */
     public enum HorizontalAlign {
         LEFT("Left"), CENTER("Center"), RIGHT("Right");
 
@@ -37,11 +35,8 @@ public final class ItemBrowserConfig {
         }
     }
 
-    /** Sort order for the panel's item grid - killer560 (2026-09-21... request logged 2026-09-27): "make
-     *  a button at the bottom of it in my inventory to sort by things like value, a-z, ect." Value comes
-     *  from {@link SkyblockItemValue} (the mod's existing Bazaar/AH price data, same source the new
-     *  tooltip setting uses) - an item with no known price always sorts to the end of a value-sorted
-     *  list, in both directions, rather than being placed arbitrarily. */
+    /** Sort order for the panel's item grid. Value comes from {@link SkyblockItemValue}; an item with no known price
+     *  sorts to the end in both directions. */
     public enum SortMode {
         AZ("A-Z"), ZA("Z-A"), VALUE_HIGH_LOW("Value: High-Low"), VALUE_LOW_HIGH("Value: Low-High");
 
@@ -77,23 +72,15 @@ public final class ItemBrowserConfig {
     private boolean enabled = false;
     private int columns = 5;
     private float scale = 1.0f;
-    /** Fill order of the grid - killer560 (2026-09-21): "make it so I can adjust if it is horizontal or
-     *  vertical". True = fills left-to-right then wraps to the next row (row-major, scrolls a row at a
-     *  time - the original behavior). False = fills top-to-bottom then wraps to the next column
-     *  (column-major, scrolls a column at a time). Either way the grid is always {@link #columns} wide
-     *  and always fills the full available screen height. */
+    /** Fill order of the grid. True = left-to-right then the next row (scrolls a row at a time); false = top-to-bottom
+     *  then the next column. The grid is always {@link #columns} wide and the full available screen height. */
     private boolean horizontal = true;
     private HorizontalAlign align = HorizontalAlign.RIGHT;
-    /** Value high to low by default; the old "Default" (catalog order) sort was removed (killer560, 2026-10-11:
-     *  "Remove the default sorting option and instead have it default to high - low"). A saved CATALOG reads back as
-     *  this default. */
+    /** Value high to low by default; a saved CATALOG (the removed "Default" sort) reads back as this default. */
     private SortMode sortMode = SortMode.VALUE_HIGH_LOW;
-    /** "Item Value" tooltip line - killer560 (2026-09-27): "make a whole new setting just
-     *  like another mod that shows the items value on its tooltip". Off by default like every other new
-     *  tooltip-altering feature in this mod (EnchantColorsTooltipMixin etc.). */
+    /** "Item Value" tooltip line. Off by default. */
     private boolean showItemValue = false;
-    /** Only draw the panel on the player's inventory screen (killer560, 2026-10-18: "only have the item browser only show in
-     *  inventory open not all menus"). Off = every container screen, the old behavior. On by default. */
+    /** Only draw the panel on the player's inventory screen; off = every container screen. On by default. */
     private boolean inventoryOnly = true;
 
     private ItemBrowserConfig() {

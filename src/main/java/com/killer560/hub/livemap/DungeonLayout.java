@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * Immutable snapshot of the scanned dungeon (rooms, doors, lock state) taken on the client thread, so the teleport
  * pathfinders ({@code livemap.autoclear}) can read it from worker threads without racing {@link LiveMapFeature}'s
- * regrouping. The reference equivalent is {@code ScanUtils.grid} ({@code OdonRoom}/{@code OdonDoor} per cell).
+ * regrouping.
  */
 public final class DungeonLayout {
 
@@ -62,8 +62,7 @@ public final class DungeonLayout {
         }
     }
 
-    /** Every cell's door type and lock, four bits a cell, sixteen cells a word: what the Dungeon Map's doors are drawn
-     *  from, for its draw cache to compare exactly. */
+    /** Every cell's door type and lock, four bits a cell, sixteen cells a word: what the Dungeon Map's doors are drawn from, for its draw cache to compare exactly. */
     private final long[] doorBits = new long[(GRID * GRID + 15) / 16];
 
     long doorBits(int word) {
@@ -74,20 +73,16 @@ public final class DungeonLayout {
         return (GRID * GRID + 15) / 16;
     }
 
-    /** Per-tick cached snapshot for the two map renderers (client thread only). {@link #capture()} walks all 121
-     *  cells and block-checks every wither/blood door, which the fps report (2026-09-20) caught the map doing on
-     *  every single frame; nothing it reads can change more often than a tick. The pathfinders keep calling
-     *  {@link #capture()} directly so they always start from a freshly taken snapshot. */
+    /** Per-tick cached snapshot for the two map renderers (client thread only): {@link #capture()} walks all 121 cells and
+     *  block-checks every wither/blood door, too much per frame. Pathfinders call {@link #capture()} directly for a fresh one. */
     public static DungeonLayout current() {
         int tick = LiveMapFeature.tickCount();
         int generation = LiveMapFeature.resetGeneration();
         if (cached != null && tick == cachedTick && generation == cachedGeneration) {
             return cached;
         }
-        // A new tick. The snapshot is taken again only when something it is made of changed - the rooms and their
-        // identities (the map's version), a clay corner or rotation, the map item's reading, a door's lock block, the
-        // floor's height shift, the world - and otherwise kept, with only the room he stands in updated. Capturing it
-        // afresh every tick was ~4 KB a tick in every dungeon for InstaClear's tracker alone (FPS pass, 2026-10-16).
+        // A new tick. The snapshot is retaken only when something it is made of changed (rooms and identities, a clay corner
+        // or rotation, the map item's reading, a door's lock block, the height shift, the world); else only his room updates.
         Minecraft client = Minecraft.getInstance();
         DungeonLayout keep = cached;
         if (keep != null && generation == cachedGeneration && LiveMapFeature.mapVersion() == cachedMapVersion
@@ -180,7 +175,7 @@ public final class DungeonLayout {
     private static int cachedYOffset;
     private static Object cachedLevel;
 
-    /** Test hook: "" when {@link #current} equals a snapshot taken afresh now, else what differs (testkit 95-perf-livemap). */
+    /** Test hook: "" when {@link #current} equals a snapshot taken afresh now, else what differs. */
     public static String currentMismatch() {
         DungeonLayout a = current();
         DungeonLayout b = capture();
@@ -220,8 +215,7 @@ public final class DungeonLayout {
         };
     }
 
-    /** Whether a wither or blood door's lock block is there; out of render distance the map decides (an opened wither
-     *  door turns normal-colored there). */
+    /** Whether a wither or blood door's lock block is there; out of render distance the map decides. */
     private static boolean lockedAt(Minecraft client, int idx, int type) {
         BlockPos pos = doorBlock(idx);
         if (client.level != null && ChunkCacheManager.isLoadedOrCached(client.level, pos)) {
@@ -232,8 +226,7 @@ public final class DungeonLayout {
 
     /**
      * Whether a wither or blood door still stands, read straight off the blocks without building a layout: shut while any
-     * block of the door's center column (its lower three layers) is there, so the way through is clear the tick this says
-     * open. Out of render distance the map decides, as in {@link #isLocked}.
+     * block of the door's center column (lower three layers) is there. Out of render distance the map decides.
      */
     public static boolean doorShut(int idx, boolean blood) {
         Minecraft client = Minecraft.getInstance();
@@ -272,17 +265,9 @@ public final class DungeonLayout {
             }
             LiveMapFeature.Tile tile = LiveMapFeature.effectiveTile(idx);
             LiveMapFeature.Tile mapDoor = DungeonMapScanner.doorTileAt(idx);
-            // killer560, 2026-09-27: "it does not draw the wither door on the fairy room door if it is
-            // the first door in the run and it should." The cell right next to the Entrance is
-            // deliberately refused a room union in rebuildGroups() ("Never next to the Entrance -
-            // The reference turns that gap into an entrance door"), so when the world scan's own roof-
-            // height/block read couldn't tell that gap apart from a plain connector, classifyDoor()
-            // never ran on it at all and it was left classified Tile.ROOM by scan() forever - nothing
-            // downstream ever reconsidered it, so it fell straight to DOOR_NONE below and never drew.
-            // This cell only reaches this switch once the loop above has confirmed no room group ever
-            // claimed it (roomOf[idx] < 0), so a Tile.ROOM here is already known to be an orphaned
-            // connector, not a real room tile - safe to trust the vanilla map's own door byte instead,
-            // exactly like the DOOR_NORMAL case above already does for a plain misread.
+            // The cell next to the Entrance is refused a room union in rebuildGroups(), so when the world scan could not tell
+            // it from a plain connector it stays Tile.ROOM. Here no room group claimed it (roomOf[idx] < 0), so it is an
+            // orphaned connector: trust the vanilla map's own door byte, as the DOOR_NORMAL case above does.
             int type = tile == LiveMapFeature.Tile.DOOR_NORMAL
                     ? (mapDoor == LiveMapFeature.Tile.DOOR_WITHER ? DOOR_WITHER : DOOR_NORMAL)
                     : typeOfDoorTile(tile == LiveMapFeature.Tile.ROOM ? mapDoor : tile);
@@ -291,14 +276,9 @@ public final class DungeonLayout {
                 layout.doorLocked[idx] = lockedAt(client, idx, type);
             }
         }
-        // killer560s-mod-relay task (2026-09-21): refresh which cells teammates have reported that THIS
-        // client has not scanned itself (PartyRoomIntel, via the relay or the Cross-Mod Bridge), at most
-        // once a tick (PartyMapIntel.mergeIfNeeded's own guard). Deliberately NOT written into doorType/
-        // doorLocked/roomOf above: those arrays also drive the teleport pathfinders and Auto Blood Rush
-        // (livemap.autoclear) - unverified network data must never steer automation, only the display
-        // (MapPainter.drawReportedRoom/drawReportedDoors, fed straight from PartyMapIntel). Local scans
-        // always win here too: the predicates are this same in-progress layout's own arrays, so a cell this
-        // pass just resolved locally is never handed to a reported cell.
+        // Refreshes which cells teammates reported that this client has not scanned (PartyRoomIntel), at most once a tick.
+        // Deliberately NOT written into doorType/doorLocked/roomOf: those drive the pathfinders and Auto Blood Rush, and
+        // unverified network data must never steer automation, only the display. Local scans always win.
         PartyMapIntel.mergeIfNeeded(LiveMapFeature.tickCount(), LiveMapFeature.resetGeneration(),
                 idx -> layout.roomOf[idx] >= 0, idx -> layout.doorType[idx] != DOOR_NONE);
 
@@ -307,12 +287,8 @@ public final class DungeonLayout {
     }
 
     /**
-     * How far the floor is shifted from Hypixel's own heights, which is zero everywhere except the sim.
-     *
-     * <p>Here, in one place, because four separate callers derived a height from {@link #doorBlock} and then
-     * overwrote its y with a literal 68, 70 or 71 - so the one site that had been fixed was undone by its
-     * own neighbors. Anything that wants a height near the dungeon floor asks for it relative to the door
-     * block or adds this.
+     * How far the floor is shifted from Hypixel's own heights, which is zero everywhere except the sim. Anything wanting a
+     * height near the dungeon floor asks for it relative to the door block or adds this, never a literal 68, 70 or 71.
      */
     public static int simYOffset() {
         return com.killer560.hub.roomsim.SimState.isActive()
@@ -321,9 +297,7 @@ public final class DungeonLayout {
 
     /** World position of a door cell's lock block (the reference {@code OdonDoor.pos} at y 69). */
     public static BlockPos doorBlock(int idx) {
-        // y 69 is Hypixel's floor height. In the sim the whole map is shifted vertically, so the block that
-        // tells a wither door apart from an open one is somewhere else entirely - and read at 69 it is always
-        // air, which reads as "already open".
+        // y 69 is Hypixel's floor height; in the sim the map is shifted vertically, and read at 69 the lock block is always air ("open").
         int y = 69 + simYOffset();
         return new BlockPos(LiveMapFeature.START_X + (idx % GRID) * LiveMapFeature.HALF_ROOM, y,
                 LiveMapFeature.START_Z + (idx / GRID) * LiveMapFeature.HALF_ROOM);
@@ -335,11 +309,8 @@ public final class DungeonLayout {
     }
 
     /**
-     * The same center, from grid coordinates rather than an index, so a cell just OFF the grid still has one.
-     *
-     * <p>The sim needs that: a room on the edge of the map can have a doorway pointing outward, and the wall
-     * it has to brick up stands at the cell beyond the last one. {@link #cellCenter(int)} cannot express that,
-     * because {@code idx % GRID} wraps a negative column round to the far side of the map.
+     * The same center, from grid coordinates rather than an index, so a cell just OFF the grid still has one (the sim needs
+     * it for a doorway on the map's edge): {@link #cellCenter(int)} wraps a negative column via {@code idx % GRID}.
      */
     public static BlockPos cellCenter(int gx, int gz) {
         return new BlockPos(LiveMapFeature.START_X + gx * LiveMapFeature.HALF_ROOM, 70 + simYOffset(),
@@ -354,9 +325,7 @@ public final class DungeonLayout {
         return idx >= 0 && idx < roomOf.length ? roomOf[idx] : -1;
     }
 
-    /** Whether {@code old}'s room indices mean the same rooms here: a snapshot numbers its rooms afresh (rebuildGroups
-     *  walks a HashMap), so an index kept across ticks is good only while this holds; else map it with
-     *  {@link #sameRoom} or keep a cell instead (fairydoor-1104, roomidx-1104). */
+    /** Whether {@code old}'s room indices mean the same rooms here: rooms are numbered afresh each snapshot, so an index kept across ticks is good only while this holds; else map it with {@link #sameRoom} or keep a cell. */
     public boolean numbersLike(DungeonLayout old) {
         return old == null || old.names == names;
     }
@@ -387,19 +356,10 @@ public final class DungeonLayout {
 
     /** The reference {@code ScanUtils.getRoomFromPos}: clamped grid tile under a world position, or -1. */
     public int roomAtWorld(double x, double z) {
-        // Math.floor, not a cast.
-        //
-        // (int) truncates TOWARD ZERO, so at negative coordinates - which is the entire dungeon grid, anchored
-        // at -185 - it rounds the wrong way and the last block of each tile on the +x and +z sides was
-        // assigned to the neighboring room. LiveMapFeature.gridCellFor uses the double directly and was
-        // right; this disagreed with it by one block, and roomAtWorld feeds canPath, getLockedDoor,
-        // nearestDoorOut, Blood Rush and the pathfinder's start room.
-        //
-        // Measured from the middle of the tile's center block (START + 0.5), on the position itself (2026-10-12): the
-        // one-block gap between two tiles is exactly halfway, and from the block's floor every position in it went to
-        // the +x / +z tile. Now each half of the gap block goes to the tile it is nearer - a doorway's two sides to
-        // their own rooms. Inside one room both sides are the same room anyway; where the nearer tile is no room at all
-        // (the missing quarter of an L, next to its inner corner) the nearest tile that IS a room answers.
+        // Math.floor, not a cast: (int) truncates toward zero, and the grid is anchored at -185, so the last block of each
+        // tile on the +x/+z sides went to the neighboring room. Measured from the tile center block (START + 0.5), each half
+        // of the one-block gap goes to the nearer tile; where that tile is no room (an L's missing quarter) the nearest
+        // tile that IS a room answers.
         double fx = (x - 0.5 - LiveMapFeature.START_X) / 32.0;
         double fz = (z - 0.5 - LiveMapFeature.START_Z) / 32.0;
         int ix = Math.max(0, Math.min(5, (int) Math.round(fx)));
@@ -483,7 +443,7 @@ public final class DungeonLayout {
 
     public static Vec3 doorCentre(int idx) {
         BlockPos p = doorBlock(idx);
-        // Relative to the door block, which already follows the floor's shift - not a literal 71.
+        // Relative to the door block, which already follows the floor's shift.
         return new Vec3(p.getX() + 0.5, p.getY() + 2.0, p.getZ() + 0.5);
     }
 }

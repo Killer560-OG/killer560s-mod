@@ -32,19 +32,9 @@ import java.util.function.Supplier;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * AP3 settings - automated F7/M7 boss-fight movement. Cheat build only (its category's cheat block), red headers,
- * collapses to the master toggle while OFF (AutoRoutesTab / LeverAuraTab pattern: an unused feature costs one line).
- * <p>
- * Top to bottom (killer560's 2026-09-21 order): the master toggle; right under it "Choose AP3 Config" (which chains
- * file is in use - {@link Ap3ConfigScreen} lists the folder and creates new ones) with Open Folder + Reload beside
- * it; the boss-only status line with Stop / Test Mode (Stop "must work at any time"); Movement - exactly "45 Degree
- * Strafe" and "Chat Feedback"; the world-label settings; the stopwatch HUD; then the two collapsible sections,
- * Colors and Keybinds ({@link CollapsibleSection}, closed by default, remembered across restarts).
- * <p>
- * Nodes are ADDED, edited and removed with {@code /ap3 ...} or the keybinds only - killer560 (2026-09-20): "Do not
- * list the add node section in the settings tab"; (2026-09-21): "Remove the chain s4 section entirely" - the per-area
- * chain list with its node rows and edit page is gone with it. Every button that reaches the executor goes through
- * {@link Action#run()} - the same path as the chat command - so the GUI can't do anything a command can't.
+ * AP3 settings, cheat build only, red headers; collapses to the master toggle while OFF. Nodes are added, edited and
+ * removed only with {@code /ap3 ...} or keybinds. Every button that reaches the executor goes through {@link Action#run()},
+ * the same path as the chat command.
  */
 public class Ap3Tab extends BaseTab implements KeyCaptureTab {
 
@@ -54,8 +44,7 @@ public class Ap3Tab extends BaseTab implements KeyCaptureTab {
 
     /** Which keybind row is waiting for a key, or null. */
     private Action capturing;
-    /** Set only while {@link #matchesSearch} builds: both collapsible sections are laid out open so search can see
-     *  every setting in them without forcing them open on screen. */
+    /** True while search builds: both collapsible sections are laid out open. */
     private boolean scanningForSearch;
 
     public Ap3Tab() {
@@ -103,7 +92,6 @@ public class Ap3Tab extends BaseTab implements KeyCaptureTab {
         int half = (contentWidth - GAP) / 2;
 
         header(w, contentX, y, contentWidth, "AP3");
-        // Full width (killer560, 2026-09-21: "make the ap3 on button take up the full width").
         w.add(onOffButton("AP3", cfg::isEnabledRaw, cfg::setEnabled, cfg::save,
                 requestRebuild, contentX, y[0], contentWidth, 20));
         y[0] += 24;
@@ -111,9 +99,7 @@ public class Ap3Tab extends BaseTab implements KeyCaptureTab {
             return w;
         }
 
-        // Reorganized 2026-09-21 (killer560: "go through and reorganize the menu"): config file, then the controls
-        // you reach for while testing, then how it moves, how it talks, how nodes look, and the collapsibles last.
-        // The "AP3 status:" line is gone (killer560: "remove the ap3 status: line").
+        // Order: config file, test controls, movement, chat, node look, collapsibles last.
         w.add(SettingsButtonWidget.builder(Component.literal("Choose AP3 Config: \u00a76" + cfg.getChainsFile()), btn -> {
                     Minecraft client = Minecraft.getInstance();
                     McCompat.setScreen(client, new Ap3ConfigScreen(McCompat.screen(client)));
@@ -128,9 +114,7 @@ public class Ap3Tab extends BaseTab implements KeyCaptureTab {
         y[0] += 24;
 
         header(w, contentX, y, contentWidth, "Controls");
-        // The Stop AP3 button is gone (killer560, 2026-09-21: "I do not need that"); the Stop AP3 keybind and
-        // /ap3 stop remain. Force Dungeon ("add a force dungeon tab to the ap3 so I can config outside of dungeons")
-        // is session only (Ap3Feature, not the config): off on every launch and world change.
+        // No Stop AP3 button (the keybind and /ap3 stop remain). Force Dungeon is session only (Ap3Feature): off on every launch and world change.
         boolean forced = safe(Ap3Feature::isForceDungeon);
         w.add(SettingsButtonWidget.builder(onOff("Test Mode", safe(Ap3Executor::isTestMode)), btn -> {
                     Action.TEST_MODE.run();
@@ -182,10 +166,9 @@ public class Ap3Tab extends BaseTab implements KeyCaptureTab {
             header(w, contentX, y, contentWidth, "Dev Tools");
             toggle(w, contentX, y, "Align Timer (dev)", cfg::isAlignTimerDevRaw, cfg::setAlignTimerDev, null);
         }
-        // killer560 (2026-09-21): colors "right above the keybinds section and also make that collapsible".
         buildColorSection(w, cfg, contentX, y, contentWidth, half, requestRebuild);
         buildKeybindSection(w, cfg, contentX, y, contentWidth, requestRebuild);
-        // The AP3 screens' Theme (Choose AP3 Config, /ap3 edit; screen sweep 2026-10-13).
+        // The AP3 screens' Theme (Choose AP3 Config, /ap3 edit).
         com.killer560.hub.gui.ScreenThemes.append(w, Ap3ConfigScreen.THEME_ID, contentX, contentWidth, contentY);
         return w;
     }
@@ -226,14 +209,12 @@ public class Ap3Tab extends BaseTab implements KeyCaptureTab {
     }
 
     /**
-     * The world labels (killer560, 2026-09-16: "have it label nodes that i make. For instance the very first node
-     * is 1 the second is 2 and so on. It should be toggleable for color and if it shows"): a master switch, the
-     * three parts of a label, the color choice, and the same scale / height knobs Posmsg's waypoints have.
+     * The world labels: a master switch, the three parts of a label, the color choice, and the same scale / height knobs
+     * Posmsg's waypoints have.
      */
     private void buildLabelSection(List<AbstractWidget> w, Ap3Config cfg, int x, int[] y, int width, int half, Runnable rebuild) {
         header(w, x, y, width, "Node Labels");
-        // Laid out 2026-09-21 (killer560: "adjust the node labels as that section looks funny"): full-width master
-        // switch, then even two-column rows - the old three narrow cells cut their text off.
+        // Full-width master switch, then even two-column rows.
         w.add(onOffButton("Show Node Labels", cfg::isShowLabels, cfg::setShowLabels, cfg::save,
                 rebuild, x, y[0], width, 20));
         y[0] += 24;
@@ -245,7 +226,7 @@ public class Ap3Tab extends BaseTab implements KeyCaptureTab {
         toggleCell(w, x + half + GAP, y[0], right, "Show Node Type", cfg::isShowNodeType, cfg::setShowNodeType);
         y[0] += ROW + GAP;
         toggleCell(w, x, y[0], half, "Show Node Details", cfg::isShowNodeDetails, cfg::setShowNodeDetails);
-        // "toggleable for colour": the node's own color (so the number matches its box) or one fixed color.
+        // The node's own color (so the number matches its box) or one fixed color.
         w.add(SettingsButtonWidget.cycling(labelColorModeText(cfg), (btn, dir) -> {
                     cfg.setLabelUseNodeColor(!cfg.isLabelUseNodeColor());
                     cfg.save();
@@ -288,9 +269,8 @@ public class Ap3Tab extends BaseTab implements KeyCaptureTab {
         y[0] += GAP;
     }
 
-    /** Search has to see the settings inside a collapsed section (Colors, Keybinds) without opening it on screen
-     *  (ModScreen's rule: a match never force-expands a section), so the scan builds with both laid out open.
-     *  Only ever run from the search field's responder, never per frame. */
+    /** Search must see the settings inside collapsed sections, so the scan builds with both laid out open. Only from the
+     *  search field's responder, never per frame. */
     @Override
     public List<AbstractWidget> searchScanWidgets() {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
@@ -368,9 +348,7 @@ public class Ap3Tab extends BaseTab implements KeyCaptureTab {
         return Component.literal(String.format(Locale.US, "Label Height: %.2f", cfg.getLabelHeightOffset()));
     }
 
-    /** Delegates to the config rather than keeping a second copy - the duplicate table had drifted from
-     *  the real defaults for 10 of the 11 node types, so "reset" set a color that was never the default
-     *  (2026-09-16 review). */
+    /** Delegates to the config; no second copy of the defaults. */
     private static int defaultColor(Ap3Node.Type type) {
         return Ap3Config.defaultNodeColor(type);
     }
@@ -393,7 +371,6 @@ public class Ap3Tab extends BaseTab implements KeyCaptureTab {
         }
     }
 
-    // ---- widget helpers (AutoRoutesTab pattern) ----
 
     private static void header(List<AbstractWidget> w, int x, int[] y, int width, String text) {
         y[0] += 6;

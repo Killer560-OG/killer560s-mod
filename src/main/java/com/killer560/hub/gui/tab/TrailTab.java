@@ -13,12 +13,9 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Settings for the cosmetic squares trail - killer560's item 8.4: "one square per tick, 1-100, orange
- *  while grounded, blue while airborne, nothing while standing still." See
- *  {@link com.killer560.hub.trail.TrailFeature} for the actual tick/render logic. Master ships OFF;
- *  every change saves immediately. Purely visual with no gameplay effect, so no cheat-only (red)
- *  headers here. Squares only and never shared (killer560, 2026-10-14: "that is for configging specifically"); the
- *  ribbon is {@link RibbonTrailTab}. */
+/** Settings for the cosmetic squares trail: one square per tick, 1-100, orange while grounded, blue while airborne,
+ *  nothing while standing still. See {@link com.killer560.hub.trail.TrailFeature}. Master ships OFF; every change saves
+ *  immediately. Purely visual, so no cheat-only (red) headers. Squares only and never shared; the ribbon is {@link RibbonTrailTab}. */
 public class TrailTab extends BaseTab {
 
     public TrailTab() {

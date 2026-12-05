@@ -12,20 +12,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * killer560 (2026-09-21): "by default all of the information sharing/receiving [should] be on ... if they want to
- * toggle it off they can but it should be on by default."
- * <p>
- * Changing a default only reaches players with no saved config. Everyone who had already launched the mod has these
- * saved as OFF simply because OFF used to be the default, so this switches them ON exactly once, then records that it
- * ran. Only settings whose OLD default was OFF are touched - one that already defaulted ON and is saved OFF was turned
- * off on purpose, and stays off. After this runs once, anything the player turns off stays off.
+ * Information sharing/receiving is ON by default. A changed default only reaches players with no saved config, so
+ * this switches saved-OFF settings ON exactly once, then records that it ran. Only settings whose OLD default was
+ * OFF are touched (one that defaulted ON and is saved OFF was turned off on purpose). Afterwards a player's OFF stays.
  */
 public final class SharingDefaults {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-interop");
     static final String MARKER_FILE = "killer560smod-sharing-defaults-v1.json";
     private static final Path MARKER = ModPaths.config(MARKER_FILE);
-    /** Second one-time step: Mod Chat on by default (killer560, 2026-09-21, after v1 had already run). */
+    /** Second one-time step: Mod Chat on by default. */
     static final String MARKER_FILE_V2 = "killer560smod-sharing-defaults-v2.json";
     private static final Path MARKER_V2 = ModPaths.config(MARKER_FILE_V2);
 

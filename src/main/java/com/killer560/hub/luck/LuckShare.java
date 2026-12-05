@@ -18,14 +18,12 @@ import java.util.Map;
 import java.util.function.BiPredicate;
 
 /**
- * Other mod users' luck (killer560: "If someone else uses my mod it would be nice to be able to see what all they have
- * gotten"). One relay {@code data} packet, key {@link #KEY}, to the mod users in your relay room (party or lobby, the
- * room Mod Chat is in): your overall luck and your 12 drops with the most expected. Nothing else.
+ * Other mod users' luck: one relay {@code data} packet, key {@link #KEY}, to the mod users in your relay room carrying
+ * your overall luck and your 12 drops with the most expected.
  *
- * <p>Opt-in on both ends, on the consent the mod already has: SENT only while Share My Luck (this feature, default OFF)
- * and Show Me As A Mod User ({@link ModUserConfig#isShare}) are both on; RECEIVED only while See Other Mod Users
- * ({@link ModUserConfig#isSeeOthers}) is on. Sent on change, every 2 minutes, and soon after someone joins the room (the
- * relay does not replay data to late joiners); every inbound packet is checked field by field and bounded.
+ * <p>Opt-in on both ends: SENT only while Share My Luck (default OFF) and Show Me As A Mod User ({@link ModUserConfig#isShare})
+ * are on; RECEIVED only while See Other Mod Users ({@link ModUserConfig#isSeeOthers}) is on. Sent on change, every 2
+ * minutes, and soon after someone joins; every inbound packet is checked field by field and bounded.
  */
 public final class LuckShare {
 

@@ -21,35 +21,26 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Interactive Map trips planned before anybody asks for them (killer560, 2026-10-15: "Every time a new map is loaded ...
- * have it figure ways to get to other rooms that it can see automatically - it just needs to get something ready within
- * the first 5s so my first warp goes out near instantly. Then as it loads in all rooms it should calculate from the very
- * last node of every auto routes to the start node of every other room's auto routes and every other room ... and save
- * them so it always hits the most optimal route afterward").
+ * Interactive Map trips planned before anybody asks for them, so a map press goes out near instantly.
  *
- * <p><b>What is planned.</b> Phase 1: from where he stands (re-planned whenever he settles somewhere new) to every room
- * the map knows - each of its tiles as a map press goes there ({@link AutoClearUtils#pathToRoom}: its recorded spot, or
- * the whole tile) and its Auto Routes start node - nearest rooms first, the rooms on the way to Blood and the routed
- * rooms ahead of the rest. Phase 2: from the end of every room's route ({@code RouteExecutor.predictedEnd}) to every
- * other room's start node, or to its main tile when it has no route. Every trip is the floor graph's own plan, the same
- * search a press makes ({@link EtherwarpPathfinder#planForCache}), so a cached trip costs exactly what planning it fresh
- * would have; a goal the graph cannot plan is left to the press.
+ * <p><b>What is planned.</b> Phase 1: from where he stands (re-planned when he settles somewhere new) to every room the
+ * map knows (each tile as a press goes there, {@link AutoClearUtils#pathToRoom}, and its Auto Routes start node), nearest
+ * rooms first, the rooms on the way to Blood and the routed rooms ahead of the rest. Phase 2: from the end of every
+ * room's route ({@code RouteExecutor.predictedEnd}) to every other room's start node, or its main tile when it has no
+ * route. Every trip is the floor graph's own plan, the same search a press makes ({@link EtherwarpPathfinder#planForCache});
+ * a goal the graph cannot plan is left to the press.
  *
- * <p><b>Where it runs.</b> On the Interactive Map's planner thread - the one thread the floor graph may be used from, and
- * where every map search already runs - in slices of at most {@link #SLICE_NANOS}, queued behind anything else there and
- * giving way between searches to a trip somebody asked for ({@link ClearExecutor#tripSearchWaiting}). Only once a search
- * takes milliseconds ({@link EtherwarpPathfinder#searchReady}: the quick graph warm and no change waiting); a trip planned
- * on the quick graph is planned again once the full graph is warm. The client tick only picks the next batch and
- * resolves a few goals; nothing at all runs outside a dungeon, in the boss, or with the Interactive Map switched off
- * (killer560, 2026-10-15: it runs whenever the Interactive Map is on in a dungeon, map screen open or not - no setting of
- * its own). At most {@link #MAX_ENTRIES} trips are kept.
+ * <p><b>Where it runs.</b> On the Interactive Map's planner thread, in slices of at most {@link #SLICE_NANOS}, giving way
+ * between searches to a trip somebody asked for ({@link ClearExecutor#tripSearchWaiting}). Only once a search takes
+ * milliseconds ({@link EtherwarpPathfinder#searchReady}); a trip planned on the quick graph is planned again once the full
+ * graph is warm. Nothing runs outside a dungeon, in the boss, or with the Interactive Map off. At most
+ * {@link #MAX_ENTRIES} trips are kept.
  *
  * <p><b>A cached trip is only a starting point.</b> {@link ClearExecutor} takes one when he stands within
- * {@link #MATCH_XZ} of where it starts and checks it on the spot like any plan (every hop cast in the world as it is now,
- * the first warp aimed again from exactly where he stands, the last landing where it was planned); one that does not
- * hold is dropped and the trip planned fresh at once. A block change drops every trip whose rays pass within a block of
- * it ({@link #blocksChanged}, from the planner thread's change check) and marks the rest to be planned again soon, since
- * an opened door may have made a shorter way; a trip that goes wrong in flight is dropped too.
+ * {@link #MATCH_XZ} of where it starts and checks it on the spot like any plan; one that does not hold is dropped and
+ * planned fresh. A block change drops every trip whose rays pass within a block of it ({@link #blocksChanged}) and marks
+ * the rest to be planned again soon, since an opened door may have made a shorter way; a trip that goes wrong in flight
+ * is dropped too.
  */
 public final class TripCache {
 
@@ -158,11 +149,7 @@ public final class TripCache {
             return epoch < TripCache.epoch.get() || outgrown();
         }
 
-        /**
-         * Planned on the quick graph, and the full floor graph is warm now. Never flown (fps-fix-1016): for the second or
-         * so after the full graph warms, while these are planned again, a press used to fly the quick graph's trip - 15
-         * warps where the full graph's fresh plan took 11 (testkit 147). The full graph's own search is a few ms.
-         */
+        /** Planned on the quick graph, and the full floor graph is warm now. Never flown: it is planned again first (the full graph's search is a few ms). */
         public boolean outgrown() {
             return !onFull && EtherwarpPathfinder.fullWarm();
         }
@@ -181,15 +168,10 @@ public final class TripCache {
     private record RefusedHop(String from, long landing, double[] ray) {
     }
 
-    /** from|landing -> the hop: never the first hop of a plan from that spot until a block near its ray changes or the
-     *  world does (bounded). */
+    /** from|landing -> the hop: never the first hop of a plan from that spot until a block near its ray changes or the world does (bounded). */
     private static final ConcurrentHashMap<String, RefusedHop> REFUSED_HOPS = new ConcurrentHashMap<>();
 
-    /**
-     * Client thread: the warp from {@code from} to the landing {@code landing} (feet) never landed. No plan from that spot
-     * starts with it again (WarpGraph.Goal#refusedFirst, {@link #find}, ClearExecutor's planned-ahead check) until a
-     * block near its ray changes: his 11-21 log had a fresh plan send the same refused first warp again.
-     */
+    /** Client thread: the warp from {@code from} to the landing {@code landing} (feet) never landed. No plan from that spot starts with it again (WarpGraph.Goal#refusedFirst, {@link #find}, ClearExecutor's planned-ahead check) until a block near its ray changes. */
     static void refuseHop(Vec3 from, Vec3 landing) {
         if (REFUSED_HOPS.size() >= MAX_REFUSED) {
             REFUSED_HOPS.clear();
@@ -203,11 +185,7 @@ public final class TripCache {
                 b.toShortString());
     }
 
-    /**
-     * Client thread: the hop from the block {@code stand} onto {@code landing} has no ray once he settles (a held hop,
-     * ClearExecutor): it is banned in the graphs ({@link WarpGraph#banSettledMiss}) and every stored trip with it is dropped,
-     * so neither a plan nor a precomputed trip sends it again (clickgap-loop-1125).
-     */
+    /** Client thread: the hop from the block {@code stand} onto {@code landing} has no ray once he settles (a held hop): it is banned in the graphs ({@link WarpGraph#banSettledMiss}) and every stored trip with it is dropped. */
     static void dropSettledMiss(BlockPos stand, BlockPos landing) {
         WarpGraph.banSettledMiss(stand, landing);
         int n = 0;
@@ -270,10 +248,7 @@ public final class TripCache {
         return (int) Math.floor(v.x) + "," + (int) Math.floor(v.y) + "," + (int) Math.floor(v.z);
     }
 
-    /**
-     * The trip for this goal from where he stands, or null: the one starting nearest him within {@link #MATCH_XZ}; for an
-     * exact goal only one whose last hop lands ON the block. Client thread (any thread is safe).
-     */
+    /** The trip for this goal from where he stands, or null: the one starting nearest him within {@link #MATCH_XZ}; for an exact goal only one whose last hop lands ON the block. Any thread is safe. */
     public static Entry find(Vec3 at, BlockPos to, int tileIdx, boolean exact) {
         if (!enabledNow()) {
             return null;
@@ -321,7 +296,7 @@ public final class TripCache {
         return e == null || e.outgrown() ? null : e.path;
     }
 
-    // ------------------------------------------------------------------------------------------- what the map did with them
+    // ---- what the map did with them
 
     private static int hits;
     private static int misses;
@@ -380,11 +355,7 @@ public final class TripCache {
     /** Test hook (testkit): corridor drops off, so only the check at use stands between a stale trip and a warp. */
     public static volatile boolean testNoCorridorDrop;
 
-    /**
-     * A box of blocks whose etherwarp flags changed (LevelEtherGrid's change check, planner thread; a chunk column the
-     * client switched to: client thread). Every trip with a ray within a block of it is dropped; every other one is
-     * planned again soon (the change may have opened a shorter way); every "nothing found" is forgotten.
-     */
+    /** A box of blocks whose etherwarp flags changed (LevelEtherGrid's change check, or a chunk column the client switched to). Every trip with a ray within a block of it is dropped, every other one planned again soon, and every "nothing found" forgotten. */
     static void blocksChanged(int x0, int y0, int z0, int x1, int y1, int z1) {
         epoch.incrementAndGet();
         lastChangeMs = System.currentTimeMillis();
@@ -916,8 +887,8 @@ public final class TripCache {
 
     /** Missing trips first (in priority order), then stale ones - not until the block changes have gone quiet. */
     private static List<Want> nextBatch() {
-        // Everything before the cursor was neither missing nor stale when last looked at, and nothing that could change
-        // that has moved since (scanKey): the scan starts there, so a tick costs a few lookups, not one per trip wanted.
+        // Everything before the cursor was neither missing nor stale when last looked at and nothing that could change
+        // that has moved since (scanKey), so the scan starts there.
         long key = idleKey();
         if (key != scanKey) {
             scanKey = key;
@@ -984,8 +955,7 @@ public final class TripCache {
                 quick++;
             }
         }
-        // Most of them planned, not just looked at: behind a sealed gate (the sim before the run starts) every search
-        // finds nothing, which is not "ready".
+        // Most of them planned, not just looked at: behind a sealed gate every search finds nothing, which is not "ready".
         if (wanted == 0 || open > 0 || failed * 2 > wanted || ROOMS.size() < roomCountNow()) {
             return;
         }

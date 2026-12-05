@@ -11,8 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
-/** Party Time Tracker settings - see {@link com.killer560.hub.social.BestFriendsTracker}. New tab, off by
- *  default per the 2026-09-21 rule for every untested feature. */
+/** Party Time Tracker settings; see {@link com.killer560.hub.social.BestFriendsTracker}. Off by default. */
 public class BestFriendsTab extends BaseTab {
 
     public BestFriendsTab() {
@@ -52,6 +51,6 @@ public class BestFriendsTab extends BaseTab {
     }
 
     private static Component sortText(BestFriendsConfig cfg) {
-        return Component.literal("Sort: §f" + cfg.getSortMode().label); // white, not aqua (killer560, 2026-11-01)
+        return Component.literal("Sort: §f" + cfg.getSortMode().label); // white, not aqua
     }
 }

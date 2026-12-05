@@ -13,9 +13,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * The Sound Effects tab's settings (killer560, 2026-10-18): for each {@link SoundEffect}, whether it is on and which sound
- * replaces the game's. Off by default, and Default plays the game's own sound, so nothing changes until he turns one on.
- * Stored as {@code killer560smod-sound-effects.json}: {@code {"arrow_hit": {"on": true, "choice": "soft"}, ...}}.
+ * The Sound Effects tab's settings: per {@link SoundEffect}, whether it is on and which sound replaces the game's.
+ * Stored as {@code killer560smod-sound-effects.json}.
  */
 public final class SoundEffectConfig {
 
@@ -31,7 +30,6 @@ public final class SoundEffectConfig {
     /** Per effect loudness, 0..{@link #MAX_VOLUME} (1.0 = the game sound's own volume); an old file has none = 1.0. */
     private final float[] volume = new float[on.length];
     public static final float MAX_VOLUME = 2.0f;
-    /** True while at least one effect is on; kept up to date by {@link #setOn}. */
     private boolean anyOn;
 
     private SoundEffectConfig() {
@@ -109,7 +107,6 @@ public final class SoundEffectConfig {
         anyOn = any;
     }
 
-    /** {@link ClickSounds#DEFAULT_ID}, a preset id or {@code "import:<file>"}, as for the click. */
     public String getChoice(SoundEffect e) {
         return choice[e.ordinal()];
     }
@@ -118,7 +115,6 @@ public final class SoundEffectConfig {
         choice[e.ordinal()] = clean(id);
     }
 
-    /** The loudness of {@code e}'s chosen sound: 0 (silent) to {@link #MAX_VOLUME}, in steps of 0.05. */
     public float getVolume(SoundEffect e) {
         return volume[e.ordinal()];
     }

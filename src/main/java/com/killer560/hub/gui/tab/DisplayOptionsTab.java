@@ -12,8 +12,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Window/rendering settings - split out of Home (2026-09-08) per killer560's request that Home only
- *  hold the HUD editor, Join Discord, and Check for Updates. */
+/** Window/rendering settings. */
 public class DisplayOptionsTab extends BaseTab {
 
 
@@ -21,7 +20,7 @@ public class DisplayOptionsTab extends BaseTab {
         super("Display Options");
     }
 
-    /** Several independent switches and no master one: the menu card shows no switch (Option A menu, 2026-10-12). */
+    /** Several independent switches and no master one: the menu card shows no switch. */
     @Override
     public com.killer560.hub.gui.SettingsButtonWidget masterToggle(
             java.util.List<net.minecraft.client.gui.components.AbstractWidget> built) {
@@ -39,7 +38,7 @@ public class DisplayOptionsTab extends BaseTab {
                 }).bounds(contentX, y, 220, 20).build());
         y += 22;
 
-        // Confine Mouse In Menus (2026-10-24): only acts in borderless fullscreen; its default follows that switch.
+        // Confine Mouse In Menus: only acts in borderless fullscreen; its default follows that switch.
         widgets.add(SettingsButtonWidget.builder(confineMouseText(), btn -> {
                     ConfineMouseConfig cfg = ConfineMouseConfig.getInstance();
                     cfg.setEnabled(!cfg.isEnabled());
@@ -47,7 +46,7 @@ public class DisplayOptionsTab extends BaseTab {
                     btn.setMessage(confineMouseText());
                 }).bounds(contentX, y, 220, 20).build());
         y += 22;
-        // Only In Dungeons (killer560, 2026-11-01): confine only during a Catacombs run.
+        // Only In Dungeons: confine only during a Catacombs run.
         widgets.add(onOffButton("Only In Dungeons", () -> ConfineMouseConfig.getInstance().isOnlyInDungeons(),
                 v -> ConfineMouseConfig.getInstance().setOnlyInDungeons(v), () -> ConfineMouseConfig.getInstance().save(),
                 null, contentX + 12, y, 208, 20));
@@ -61,7 +60,7 @@ public class DisplayOptionsTab extends BaseTab {
                 }).bounds(contentX, y, 220, 20).build());
         y += 22;
 
-        // Hide Pause Menu Icons (killer560, 2026-11-01): default ON; takes effect the next time the pause menu opens.
+        // Hide Pause Menu Icons: default ON; takes effect the next time the pause menu opens.
         widgets.add(SettingsButtonWidget.builder(hidePauseIconsText(), btn -> {
                     MainMenuThemeConfig cfg = MainMenuThemeConfig.getInstance();
                     cfg.setHidePauseIcons(!cfg.isHidePauseIcons());
@@ -70,8 +69,7 @@ public class DisplayOptionsTab extends BaseTab {
                 }).bounds(contentX, y, 220, 20).build());
         y += 22;
 
-        // The title screen's Swap Accounts screens (and their proxy / session login pages) have their own Theme
-        // (2026-10-13; Theme Default follows the menu).
+        // The title screen's Swap Accounts screens (and their proxy / session login pages) have their own Theme (Default follows the menu).
         widgets.add(com.killer560.hub.gui.ScreenThemes.button(com.killer560.hub.accounts.gui.AccountSwitcherScreen.THEME_ID, "Swap Accounts Theme",
                 contentX, y, 220, 20));
         y += 22;

@@ -18,12 +18,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Edit Bars' settings panel (barsedit-1104; killer560, 2026-11-04: "make the edit bars button have the edit options for
- * the bars as well so you can see how the bars are changing as you change the settings"). Its rows are the menu's own
- * Health and Mana Bars rows ({@link HealthAndManaBarsTab#editorWidgets}), the same widgets and setters, so there is no
- * second copy of any setting; the bars draw from the config every frame, so a change shows at once. The wheel scrolls
- * it; only whole rows in view are the screen's children. It stops above the bars in the lower half of the screen that
- * share its columns and starts below those in the upper half, and sits Right, Left or Hidden ({@code PlayerStatsConfig.editorPanel}).
+ * Edit Bars' settings panel. Its rows are the menu's own Health and Mana Bars rows ({@link HealthAndManaBarsTab#editorWidgets}),
+ * the same widgets and setters, so there is no second copy of any setting; the bars draw from the config every frame.
+ * The wheel scrolls it; only whole rows in view are the screen's children. It stops above the bars in the lower half of
+ * the screen that share its columns and starts below those in the upper half, and sits Right, Left or Hidden
+ * ({@code PlayerStatsConfig.editorPanel}).
  */
 final class BarsSettingsPanel {
 

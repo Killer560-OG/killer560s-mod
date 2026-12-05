@@ -8,10 +8,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Inventory Search settings - see
- *  {@link com.killer560.hub.inventorysearch.InventorySearchFeature}'s class doc for the real
- *  Ctrl+F search-and-highlight this is built on. Explanatory text moved into tooltips
- *  per the mod-wide "no in-panel paragraphs" rule - hover each control. */
+/** Inventory Search settings - see {@link com.killer560.hub.inventorysearch.InventorySearchFeature}'s class doc. */
 public class InventorySearchTab extends BaseTab {
 
     public InventorySearchTab() {

@@ -10,13 +10,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * {@code /profit}: one card per profit tracker, each showing a live one-line summary, clicking a card opens that
- * tracker's own screen with this hub as its parent (so Back / Escape lands here again).
- *
- * <p>killer560, 2026-10-05: "make it so the command /profit is what shows the custom gui's for things like croesus
- * profit and whatnot. It should load a general screen where i select which tracker I want. Or i can do /profit
- * etable or whatnot to open the menu specifically." Laid out like the Croesus screen (same panel, header and
- * {@link ProfitPanels} colors) so the two read as one family; Auto Scale is the screen mixin's job, nothing here.
+ * {@code /profit}: one card per profit tracker with a live one-line summary; clicking a card opens that tracker's screen
+ * with this hub as its parent (so Back / Escape lands here again). Laid out like the Croesus screen (same panel, header and
+ * {@link ProfitPanels} colors); Auto Scale is the screen mixin's job.
  */
 public class ProfitHubScreen extends Screen implements MenuThemedScreen {
 

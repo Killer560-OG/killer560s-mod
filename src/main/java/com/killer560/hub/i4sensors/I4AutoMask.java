@@ -23,39 +23,23 @@ import java.util.regex.Pattern;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Sharp Shooter "Auto Mask" - killer560 (2026-09-14): "add an auto swap mask version" + "an order tracker that
- * lets me select whether it goes to phoenix, spirit mask, or bonzo first". Cheat build only
- * ({@link I4SensorsConfig#isAutoMask()}), and only while Auto i4 is on.
+ * Sharp Shooter "Auto Mask": swaps masks for Auto i4. Cheat build only ({@link I4SensorsConfig#isAutoMask()}), and only
+ * while Auto i4 is on.
  * <p>
- * <b>This class decides WHEN and WHAT; it no longer decides HOW.</b> Rewritten 2026-09-21: it used to carry its
- * own copy of the swap flow (its own {@code /stats} + menu click and a {@code /pets} walk), which meant two
- * independent things in this mod could send {@code /stats} without either one seeing the other's sends - they
- * could race, double-send, and get him muted. The single mechanism now lives in
- * {@link MaskSwapper}: this asks for a target and {@code MaskSwapper} owns the command, the menu, the delay
- * between every step, the one-attempt-no-retry rule and the {@link MaskSwapper#MIN_COMMAND_GAP_MS} floor that
- * both callers share. A {@code false} from {@link MaskSwapper#request} is a normal answer and is never retried.
+ * This class decides WHEN and WHAT; {@link MaskSwapper} owns HOW (the command, the menu, step delays, the
+ * one-attempt-no-retry rule and the {@link MaskSwapper#MIN_COMMAND_GAP_MS} floor shared with other callers). A
+ * {@code false} from {@link MaskSwapper#request} is a normal answer and is never retried.
  * <p>
- * <b>Order</b> - killer560 (2026-09-21): "the mask swap also will always prioritize the phoenix first then
- * going to the other mask by using the /stats as well." Phoenix is pinned to the front of the order this class
- * passes in ({@link #swapOrder}); Mask Invincibility's proc timers keep their own Spirit, Phoenix, Bonzo
- * default. {@link MaskSwapper#pickTarget} takes the order from the caller exactly so the two can differ.
+ * Order: Phoenix is pinned to the front of the order passed in ({@link #swapOrder}); Mask Invincibility's proc timers
+ * keep their own Spirit, Phoenix, Bonzo default.
  * <p>
- * <b>Timing</b> - on the proc itself (killer560, 2026-10-06: "auto mask swap for i4 just needs to swap after it
- * procs so no real timing needed"). The reference 1.2.9 still swaps on a schedule (70/140 ticks after Goldor's line, its
- * leap at 203); this one does not, so only its anchor fix carried over (the prefire window). Until then it swapped at
- * The fixed 174/244 ticks after Storm's death,
- * which SkyBlock 0.27.2's faster Goldor transition (Storm's death to Goldor's line ~3 s instead of 5.2 s) left ~2 s
- * late. Now a pop line (below) while he is on the device, after Storm's death this world and before the device
- * completes, asks for the next item in the order that has not popped. A proc that lands inside the Machine Gun
- * Shortbow's Rapid Fire window waits until it ends (killer560: "not swap until it ends"), and so does one that lands
- * while a container menu is open or while a swap is already running.
+ * Timing: on the proc itself. A pop line (below) while he is on the device, after Storm's death this world and before
+ * the device completes, asks for the next item in the order that has not popped. A proc inside the Machine Gun
+ * Shortbow's Rapid Fire window, with a container menu open, or while a swap is running waits.
  * <p>
- * <b>Pops</b> (order advance) - real chat lines from / the reference (Spirit's also on the wiki):
- * "Your [⚚ ]Bonzo's Mask saved your life!", "Second Wind Activated! Your Spirit Mask saved your life!",
- * "Your Phoenix Pet saved you from certain death!". An item counts as used while inside its cooldown: Bonzo
- * from the worn mask's own "Cooldown: Ns" lore line (the method, 180s fallback), Spirit 30s (wiki), Phoenix
- * 60s (wiki). Cleared on world change. "Already on your head" and "not in your inventory this world" are
- * {@code MaskSwapper}'s business, not tracked twice here.
+ * Pops advance the order: chat lines "Your [⚚ ]Bonzo's Mask saved your life!", "Second Wind Activated! Your Spirit Mask
+ * saved your life!", "Your Phoenix Pet saved you from certain death!". An item counts as used inside its cooldown
+ * (Bonzo from the worn mask's "Cooldown: Ns" lore line, 180s fallback; Spirit 30s; Phoenix 60s). Cleared on world change.
  */
 public final class I4AutoMask {
 
@@ -84,7 +68,7 @@ public final class I4AutoMask {
         ChatObserver.subscribe(I4AutoMask::onChat);
     }
 
-    /** A swap is in progress - Auto i4 doesn't hotbar-swap meanwhile. Now the shared swapper's state. */
+    /** A swap is in progress (the shared swapper's state); Auto i4 doesn't hotbar-swap meanwhile. */
     static boolean isBusy() {
         return MaskSwapper.isBusy();
     }
@@ -94,7 +78,7 @@ public final class I4AutoMask {
     private static void onChat(Component message) {
         String plain = ChatObserver.strip(message);
         if (!plain.contains(" saved ")) {
-            return; // every pop line below says it (fps-idle-1015)
+            return; // every pop line below says it
         }
         DeathItem popped = BONZO_POP.matcher(plain).find() ? DeathItem.BONZO
                 : SPIRIT_POP.matcher(plain).find() ? DeathItem.SPIRIT
@@ -138,9 +122,8 @@ public final class I4AutoMask {
     // Order
 
     /**
-     * The order this feature hands {@link MaskSwapper#pickTarget}: Phoenix, then whichever mask the Order
-     * setting puts first. Phoenix is re-pinned here rather than trusted from the config, so a hand-edited
-     * {@code maskOrderIndex} still cannot demote it.
+     * The order this feature hands {@link MaskSwapper#pickTarget}: Phoenix, then whichever mask the Order setting puts
+     * first. Phoenix is re-pinned here so a hand-edited {@code maskOrderIndex} cannot demote it.
      */
     static List<MaskSwapper.Target> swapOrder(List<DeathItem> configured) {
         List<MaskSwapper.Target> order = new ArrayList<>(3);
@@ -160,10 +143,7 @@ public final class I4AutoMask {
         if (usedUntilMs.getOrDefault(item, 0L) > now) {
             return true;
         }
-        // MaskSwapper can see a mask already on your head, but nothing client-side can see whether the Phoenix
-        // pet is already summoned - the old /pets walk read that off the pet's lore, and that route is gone.
-        // So the rod goes out at most once per Storm-death timeline; without this a second proc would throw it
-        // again.
+        // Nothing client-side can see whether the Phoenix pet is already summoned, so the rod goes out at most once per Storm-death timeline.
         return target == MaskSwapper.Target.PHOENIX && phoenixRequestedThisTimeline;
     }
 
@@ -212,8 +192,7 @@ public final class I4AutoMask {
         if (point == null) {
             return;
         }
-        // A swap already running is a wait, not a skip: MaskSwapper.request would refuse, and refusals are
-        // never retried, so burning the swap point on one would silently lose it.
+        // A swap already running is a wait, not a skip: MaskSwapper.request would refuse and refusals are never retried.
         String deferReason = AutoI4Feature.isAbilityHoldActive() ? "Rapid Fire still active"
                 : MaskSwapper.isBusy() ? "another swap is already running"
                 : ActionGate.containerScreenOpen(client)

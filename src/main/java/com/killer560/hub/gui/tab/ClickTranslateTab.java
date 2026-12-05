@@ -12,10 +12,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Click Translate settings: on/off, and a searchable language picker (same pattern as
- *  {@link TranslateTab}) for which language a clicked message gets translated into - defaults to
- *  English for anyone who's never changed it. See
- *  {@link com.killer560.hub.clicktranslate.ClickTranslateFeature}. */
+/** Click Translate settings: on/off and a searchable target-language picker (same pattern as
+ *  {@link TranslateTab}); defaults to English. See {@link com.killer560.hub.clicktranslate.ClickTranslateFeature}. */
 public class ClickTranslateTab extends BaseTab {
 
     private static final int MAX_SHOWN = 9;

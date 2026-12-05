@@ -7,12 +7,9 @@ import net.minecraft.world.entity.player.Player;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Party-member lookup for the Leap Menu. Hypixel doesn't expose a real client-side party API, so -
- *  same tradeoff every other dungeon QoL mod in this space makes - "the party" is approximated as
- *  every other real {@link Player} entity currently loaded in the world. Inside a Catacombs instance
- *  that's exactly your party (nobody else's player entities are ever sent to your client there); outside
- *  a dungeon it may include randoms standing nearby, which is an acceptable tradeoff for a menu whose
- *  main use case (organizing/coloring dungeon teammates) only matters inside one anyway. */
+/** Party-member lookup for the Leap Menu: with no client-side party API, "the party" is every other real {@link Player}
+ *  entity loaded in the world, which inside a Catacombs instance is exactly your party; outside one it may include
+ *  nearby randoms, acceptable for a menu that only matters in a dungeon. */
 public final class LeapMenuFeature {
 
     private LeapMenuFeature() {
@@ -61,15 +58,12 @@ public final class LeapMenuFeature {
         return out;
     }
 
-    /** The class whose Leap Order applies right now, from the most current source (leaporder-1102): your class on the
-     *  dungeon tab list; else the class Hypixel last said you selected (its class menu, a Party Finder group, a
-     *  dungeon's pre-start line, kept across restarts); else a pick on your own name; else the class last opened in the
-     *  editor. It used to go straight from the tab list to the editor's last class, so in the Hub, and in a dungeon
-     *  before the tab list named you, it read whatever class you last edited, not the one you had selected. */
+    /** The class whose Leap Order applies right now: your class on the dungeon tab list; else the class Hypixel last said
+     *  you selected; else a pick on your own name; else the class last opened in the editor. */
     public static DungeonClass playingClass() {
         Minecraft client = Minecraft.getInstance();
         String me = client.player == null ? null : client.player.getGameProfile().name();
-        // A pick on your own name comes first (killer560 11-13): it is what you told the Leap Order you play.
+        // A pick on your own name comes first: it is what you told the Leap Order you play.
         if (me != null && com.killer560.hub.dungeonclass.ClassOverrides.has(me)) {
             return PartyTracker.classOf(me);
         }

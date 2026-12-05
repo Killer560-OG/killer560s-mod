@@ -4,11 +4,9 @@ import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
 
 /**
- * Default spots for the F7/M7 boss HUDs (2026-11-02, killer560's screenshots at 1920x1080 GUI 2: the Storm line over
- * Maxor's "Active: 1/2", "Team Melody: waiting..." over the Split Timers, the P3 list over chat). Every one of them used
- * to default to x 10 in the left column, where the chat (y 410-500 there), the Split Timers (from y 240) and a dozen other
- * defaults already sit. They now default to one column on the RIGHT, under the status-effect icons and above the vanilla
- * sidebar (which is centered on the right edge, about y 200-340 at 540 GUI px high):
+ * Default spots for the F7/M7 boss HUDs: one column on the RIGHT, under the status-effect icons and above the vanilla
+ * sidebar (centered on the right edge, about y 200-340 at 540 GUI px high), clear of the left column where chat and the
+ * Split Timers already sit:
  * <pre>
  *   y 56   Tick Timers (up to 3 lines)
  *   y 98   Maxor's Crystals (P1) / P3 Status (P3) - never on screen together

@@ -9,16 +9,8 @@ import net.minecraft.client.Minecraft;
 import java.util.Map;
 
 /**
- * The {@code /croesus} command tree (killer560, 2026-09-20: "Remove the session and all time text inside the
- * mod menu, instead i should type /croesus profit session or all to see it" - and {@code /croesus} on its own
- * opens the tracker).
- * <ul>
- *   <li>{@code /croesus} - opens {@link CroesusTrackerScreen} (totals, item log, big drops).</li>
- *   <li>{@code /croesus profit session} / {@code /croesus profit all} - prints those totals in chat.</li>
- *   <li>{@code /croesus items} / {@code /croesus drops} - opens the tracker on that view.</li>
- * </ul>
- * Registered as its own root, the same way {@code /ar} and {@code /posmsg} are - it is the syntax killer560
- * typed. Spelled "croesus" throughout, never his "croeseus" typo.
+ * The {@code /croesus} command tree: {@code /croesus} opens {@link CroesusTrackerScreen}, {@code /croesus profit
+ * session|all} prints those totals in chat, {@code /croesus items|drops} opens the tracker on that view.
  */
 public final class CroesusCommands {
 
@@ -46,8 +38,7 @@ public final class CroesusCommands {
 
     private static int open(CroesusTrackerScreen.View view) {
         Minecraft client = Minecraft.getInstance();
-        // Deferred like /killer560 and /search - the chat screen closing after the command would
-        // otherwise replace this screen on the same tick.
+        // Deferred: the chat screen closing after the command would otherwise replace this screen on the same tick.
         client.execute(() -> client.setScreenAndShow(new CroesusTrackerScreen(null, view)));
         return 1;
     }

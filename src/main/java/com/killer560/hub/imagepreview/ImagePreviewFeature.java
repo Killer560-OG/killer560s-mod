@@ -44,12 +44,11 @@ import java.util.concurrent.atomic.AtomicInteger;
  * shows "1/N" and the mouse wheel steps through it; GIFs play. A middle click opens a bigger viewer
  * ({@link ImageViewerScreen}). A left click is untouched, so vanilla's open-link prompt still runs.
  *
- * <p>The link under the cursor is vanilla's own clickable style when the line carries an open-URL click event, and
- * otherwise a URL written as plain text (Hypixel sends players' links unclickable), found in the whole message so a
- * link wrapped over two chat rows still counts. Fetching and decoding run on two worker threads ({@link ImageFetcher},
- * {@link ImageDecoding}); the render thread only uploads a finished picture and draws it. Textures not drawn for
- * {@link #TEXTURE_IDLE_MS} are released; decoded pictures are kept up to {@link #MAX_KEPT_BYTES}, then dropped
- * oldest first (the disk cache has them).
+ * <p>The link under the cursor is vanilla's clickable style when present, else a URL in plain text (Hypixel sends
+ * players' links unclickable), searched in the whole message so a link wrapped over two rows counts. Fetching and
+ * decoding run on two worker threads ({@link ImageFetcher}, {@link ImageDecoding}); the render thread only uploads
+ * and draws. Textures idle for {@link #TEXTURE_IDLE_MS} are released; decoded pictures are kept up to
+ * {@link #MAX_KEPT_BYTES}, oldest dropped first (the disk cache has them).
  */
 public final class ImagePreviewFeature {
 
@@ -177,7 +176,7 @@ public final class ImagePreviewFeature {
         Minecraft client = Minecraft.getInstance();
         ChatComponent chat = McCompat.chat(client);
         int guiHeight = client.getWindow().getGuiScaledHeight();
-        // 1. A real link: vanilla's own finder, as ChatScreen.mouseClicked uses it (javap 26.1.2 and 26.2).
+        // 1. A real link: vanilla's own finder, as ChatScreen.mouseClicked uses it.
         ActiveTextCollector.ClickableStyleFinder finder = new ActiveTextCollector.ClickableStyleFinder(client.font, mx, my);
         chat.captureClickableText(finder, guiHeight, 0, ChatComponent.DisplayMode.FOREGROUND);
         Style style = finder.result();

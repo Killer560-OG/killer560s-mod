@@ -12,13 +12,10 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * The difficulty lock button next to the Difficulty cycle button (in-world Options screen). Its sprites
- * ({@code widget/locked_button*} / {@code widget/unlocked_button*}) bake the gray button frame into the icon, so it
- * cannot be themed by drawing under it; instead the themed box and a small padlock glyph are drawn.
- * <p>
- * 26.1.2 (javap): {@code LockIconButton.extractContents(GuiGraphicsExtractor,int,int,float)} (public, overrides
- * Button's) makes exactly one {@code GuiGraphicsExtractor.blitSprite(RenderPipeline,Identifier,int,int,int,int)} call
- * and never calls extractDefaultSprite.
+ * The difficulty lock button next to the Difficulty cycle button (in-world Options screen). Its sprites bake the gray
+ * button frame into the icon, so the themed box and a small padlock glyph are drawn instead.
+ * {@code LockIconButton.extractContents(...)} makes exactly one {@code blitSprite(RenderPipeline,Identifier,int,int,int,int)}
+ * call and never calls extractDefaultSprite.
  */
 @Mixin(LockIconButton.class)
 public abstract class MenuLockIconButtonMixin {

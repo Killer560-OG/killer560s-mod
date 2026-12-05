@@ -11,10 +11,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Mods Screen (killer560, 2026-11-04): the built-in mod list. Its Mods buttons (Themed Main Menu, pause menu)
- * show only while its switch is ON (default ON, modsscreen-toggle-1118). Open Mods Screen shows it from here.
- */
+/** Mods Screen: the built-in mod list. Its Mods buttons (Themed Main Menu, pause menu) show only while its switch is ON (default ON). */
 public class ModsScreenTab extends BaseTab {
 
     public ModsScreenTab() {

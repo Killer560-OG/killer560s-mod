@@ -9,10 +9,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 import java.util.List;
 
-/** Adds the Compactor Preview grid to the component list handed to {@code GuiGraphicsExtractor#tooltip(Font, List, int, int,
- *  ClientTooltipPositioner, Identifier)}, the one place every tooltip is drawn (javap 26.1.2 and 26.2; Scrollable Tooltips
- *  wraps the same method). The list is replaced by a copy, never edited, since vanilla's may be immutable.
- *  {@code require = 0}: a changed signature disables the feature instead of crashing; any failure leaves the tooltip as is. */
+/** Adds the Compactor Preview grid to the component list handed to {@code GuiGraphicsExtractor#tooltip(...)}, the one place every tooltip is drawn. The list is replaced by a copy (vanilla's may be immutable). {@code require = 0}: a changed signature disables the feature instead of crashing. */
 @Mixin(GuiGraphicsExtractor.class)
 public abstract class CompactorPreviewTooltipMixin {
 

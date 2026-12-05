@@ -14,20 +14,14 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Cringe lines for {@code /cringe} to pick from at random - anime-protagonist monologues, edgy
- *  one-liners, and internet-trend energy. Lives in a plain-text file in the config folder (one
- *  line per line, "#" for comments) so anyone can add/remove/edit lines themselves. The built-in
- *  {@link #DEFAULTS} seed that file the first time, are the fallback if it's ever emptied out or
- *  deleted, and any built-in line added in a mod update is added to the file on the next load (see
- *  {@link #load()}). */
+/** Cringe lines for {@code /cringe}, read from a plain-text config file ("#" for comments) the player can edit; {@link #DEFAULTS} seed it and are the fallback when it is empty or missing. */
 public final class CringeLines {
 
     private static final Path FILE = ModPaths.config("killer560smod-cringe").resolve("cringe-lines.txt");
 
     private static volatile List<String> current = List.of();
 
-    /** @return the current cringe lines - from the config file if present and non-empty,
-     *  otherwise the built-in defaults. */
+    /** @return the current cringe lines: the config file's if non-empty, else the defaults. */
     public static List<String> all() {
         // The static block below already loads on first use; this only guards a caller ever seeing the
         // empty placeholder (randomLine's nextInt(0) would throw).
@@ -39,31 +33,16 @@ public final class CringeLines {
         return FILE;
     }
 
-    /* Keeping the file up to date with the built-in list.
-     *
-     * The file carries a few lines of its own bookkeeping, all starting with BOOK_PREFIX ("#k560 "),
-     * which are comments as far as /cringe is concerned:
-     *   "#k560 built-in <stamp>"    the stamp of the built-in list the file was last brought up to;
-     *   "#k560 offered <h> <h> ..." the hash of every built-in line the file has ever been given.
-     *
-     * The stamp is a content hash of DEFAULTS (builtInStamp()), so it changes by itself whenever a
-     * built-in line is added, removed or reworded; there is no counter to remember to bump. When the
-     * file's stamp differs from the current one, load() adds every built-in line that is neither in the
-     * file already nor in the "offered" set, keeps every other line exactly as it was and in the same
-     * order (the player's own, edited and commented lines included), appends the new lines at the end,
-     * and rewrites the bookkeeping with the new stamp and every current built-in hash added to the set.
-     * So a built-in line the player deleted stays deleted: it was offered once and is never offered
-     * again. A file from before the bookkeeping existed has no "offered" set, so on its first update it
-     * gets every built-in line it lacks, which can bring back lines deleted before then, once.
-     *
-     * A line's hash is String.hashCode() in hex: specified by the Java language, so stable across runs
-     * and versions, and with a couple of hundred lines a collision is not a practical concern. */
+    /* The file carries "#k560" bookkeeping comment lines: "#k560 built-in <stamp>" (content hash of DEFAULTS, so it
+     * changes by itself with the list) and "#k560 offered <h> ..." (hash of every built-in line ever given to the
+     * file). When the stamp differs, load() appends each built-in line neither in the file nor offered before, keeps
+     * everything else as it was, and rewrites the bookkeeping, so a line the player deleted never comes back. A file
+     * from before the bookkeeping gets every missing built-in line once. Hashes are String.hashCode() in hex (stable). */
     private static final String BOOK_PREFIX = "#k560 ";
     private static final String STAMP_KEY = BOOK_PREFIX + "built-in ";
     private static final String OFFERED_KEY = BOOK_PREFIX + "offered ";
     private static final String BOOK_NOTE = BOOK_PREFIX
             + "These #k560 lines let the mod add new built-in lines when it updates without bringing back ones you deleted. Leave them be.";
-    /** Hashes per "offered" line, so no single line gets unreadably long. */
     private static final int HASHES_PER_LINE = 16;
 
     private static String lineHash(String line) {
@@ -75,10 +54,7 @@ public final class CringeLines {
         return Integer.toHexString(String.join("\n", DEFAULTS).hashCode());
     }
 
-    /** (Re)reads the lines file from disk, creating it from {@link #DEFAULTS} if it doesn't exist
-     *  yet, and first bringing it up to the current built-in list if the mod's list has changed since
-     *  the file was last stamped (see the comment above). Safe to call again later to pick up manual
-     *  edits without restarting the game. */
+    /** (Re)reads the lines file, creating it from {@link #DEFAULTS} and first bringing it up to the built-in list if that changed; safe to call again to pick up manual edits. */
     public static void load() {
         try {
             String stamp = builtInStamp();
@@ -138,15 +114,13 @@ public final class CringeLines {
             }
             current = lines.isEmpty() ? DEFAULTS : lines;
         } catch (IOException | RuntimeException e) {
-            // RuntimeException too: this runs from the static initializer, where an escaping throw would
-            // turn into ExceptionInInitializerError and break /cringe for the session. A file that could
-            // not be read is never rewritten, so nothing the player wrote is lost.
+            // RuntimeException too: this runs from the static initializer, where a throw would break /cringe for the
+            // session. A file that could not be read is never rewritten.
             current = DEFAULTS;
         }
     }
 
-    /** Writes the bookkeeping lines, then the body, through a temporary file so a failed write can
-     *  never leave the player's file half written. */
+    /** Writes the bookkeeping lines, then the body, through a temporary file so a failed write never leaves a half-written file. */
     private static void writeFile(List<String> body, String stamp, Set<String> offered) throws IOException {
         List<String> out = new ArrayList<>();
         out.add(BOOK_NOTE);
@@ -253,7 +227,6 @@ public final class CringeLines {
             "I don't need to raise my voice. My presence already speaks.",
             "Underestimate me one more time. I dare you.",
 
-            // Extra batch, requested even cringier - self-written, same over-the-top energy.
             "Careful. My villain arc has a body count.",
             "I didn't choose the dark side. The dark side begged.",
             "Somewhere, a prophecy just updated its main character to me.",
@@ -310,7 +283,6 @@ public final class CringeLines {
             "I don't chase power. I just let it catch up when it's ready.",
             "You're about to become the reason my legend gets a new chapter.",
 
-            // Third batch, same voice - self-written, none of them repeat a line above.
             "I don't walk into rooms. Rooms rearrange themselves around me.",
             "My shadow keeps training even while I rest.",
             "You heard thunder. I heard my power clearing its throat.",

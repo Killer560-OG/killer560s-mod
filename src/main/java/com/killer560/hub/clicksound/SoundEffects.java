@@ -11,16 +11,10 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The Sound Effects tab's replace step (killer560, 2026-10-18). {@link ClickSounds#replace} hands every game sound that is
- * not the button click here; if it is an enabled {@link SoundEffect} with a choice other than Default, the chosen sound
- * is played where the game's one was - same position, pitch and volume - instead, and the game's own sound is not played
- * at all ({@code SoundManagerClickMixin} cancels it and plays the returned one). Called from the same
- * {@code SoundManager.play} hook as the click, so it covers the same sounds on every screen and in the world.
- *
- * <p>Owner, 2026-10-20: "all those sounds still don't play. Make sure it prevents the normal sound from playing, then
- * plays the new one." The game hands {@code SoundManager.play} an instance that is not resolved yet, so its
- * {@code getVolume()} and {@code getPitch()} throw on the null sound; the pitch read did, every time, and the catch
- * below handed back the game's sound. The instance is now resolved first.
+ * The Sound Effects tab's replace step. {@link ClickSounds#replace} hands every non-click game sound here; an enabled
+ * {@link SoundEffect} with a choice other than Default is played where the game's was (same position, pitch, volume)
+ * and the game's is canceled by {@code SoundManagerClickMixin}. The game's instance must be resolved first: unresolved,
+ * its {@code getVolume()} and {@code getPitch()} throw.
  */
 public final class SoundEffects {
 
@@ -67,8 +61,7 @@ public final class SoundEffects {
             return in;
         }
         try {
-            // One event that makes two sounds in a tick plays the choice once: checked first, it needs neither the
-            // availability test (a file stat for an import) nor the resolve below.
+            // Checked first: it needs neither the availability test (a file stat for an import) nor the resolve below.
             long now = System.nanoTime();
             if (effect == lastMergeEffect && now - lastMergeNanos < SAME_EVENT_NANOS
                     && distSq(in) < SAME_EVENT_DIST_SQ) {
@@ -80,8 +73,7 @@ public final class SoundEffects {
             if (!choice.startsWith(ClickSounds.IMPORT_PREFIX) && !ClickSounds.available(choice, sounds)) {
                 return missing(effect, choice, in);
             }
-            // Resolve the game's instance first: until then it has no Sound, and getVolume / getPitch throw. It is never
-            // played, so resolving it only reads its volume and pitch.
+            // Resolve the game's instance first (no Sound until then); it is never played, so this only reads its volume and pitch.
             float volume = 1.0f;
             try {
                 com.killer560.hub.compat.McSoundInstance.resolve(in, sounds);
@@ -135,12 +127,10 @@ public final class SoundEffects {
         return dx * dx + dy * dy + dz * dz;
     }
 
-    /** Game sounds replaced by an effect (testkit evidence). */
     public static int replaced() {
         return replaced;
     }
 
-    /** Game sounds replaced by {@code key}'s effect (testkit evidence), 0 for an unknown key. */
     public static int replaced(String key) {
         for (SoundEffect e : SoundEffect.values()) {
             if (e.key.equals(key)) {
@@ -150,27 +140,22 @@ public final class SoundEffects {
         return 0;
     }
 
-    /** Second sounds of one event that were silenced because the replacement already played (testkit evidence). */
     public static int merged() {
         return merged;
     }
 
-    /** Effect sounds that played the game's own because the chosen preset or import was missing (testkit evidence). */
     public static int fallbacks() {
         return fallbacks;
     }
 
-    /** The key of the last effect replaced, "" before any (testkit evidence). */
     public static String lastEffect() {
         return lastEffect;
     }
 
-    /** The total gain (game volume x the row's volume) of the last replaced effect (testkit evidence). */
     public static float lastVolume() {
         return lastVolume;
     }
 
-    /** The id of the sound the last replaced effect played, "" before any (testkit evidence). */
     public static String lastPlayedId() {
         return lastPlayedId;
     }

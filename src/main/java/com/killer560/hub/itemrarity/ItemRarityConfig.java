@@ -56,7 +56,7 @@ public final class ItemRarityConfig {
     private Style style = Style.SQUARE;
     /** Percent, {@link #MIN_OPACITY}..{@link #MAX_OPACITY}. */
     private int opacity = 50;
-    /** Outline style only: line thickness in GUI pixels (killer560, 2026-09-21). */
+    /** Outline style only: line thickness in GUI pixels. */
     private int outlineWidth = 1;
     public static final int MIN_OUTLINE_WIDTH = 1;
     public static final int MAX_OUTLINE_WIDTH = 4;

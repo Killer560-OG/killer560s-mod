@@ -11,22 +11,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Interactive Map - the full-screen map you open with a key, split out of the old Live Map tab per killer560
- * (2026-09-17): "Interactive Map should be in its own tab". Room/door colors and checkmarks are shared with the
- * HUD map and live in {@link LiveMapTab}; only what is specific to this screen is here.
- * <p>
- * <b>Cheat build only</b> - killer560, 2026-09-20: "the interactive map is the one where I click on a room and it
- * etherwarps me to that room. and it can also start my secret route by clicking on it again and whatnot. That is a
- * cheat." Clicking a room to teleport is the whole point of the screen, so the tab is only added to its category
- * behind {@code BuildVariant.CHEAT_FEATURES_ENABLED} and gets the red title; the legit jar does not have it at all.
- * <p>
- * killer560, 2026-09-27: "You do not need teleport pathing. The entire portion of interactive map is the teleport
- * pathing. Add into interactive map as a whole the settings under the pathing section of it." - the old separate
- * "Teleport Pathing" on/off is gone; its settings (start/locked-door keys, face-door-on-arrival, keep chunks
- * loaded, timeout) now sit directly under this tab's own Automation header, gated only by Interactive Map's own
- * toggle. "Move auto blood rush into its own section" gave Blood Rush its own header below Automation, and "Remove
- * path threads it should be the minimum amount of threads required to reach the end room" dropped the old 1-16
- * slider entirely - see {@code EtherwarpPathfinder.threadsFor}.
+ * Interactive Map - the full-screen map opened with a key. Room/door colors and checkmarks are shared with the HUD map ({@link LiveMapTab});
+ * only what is specific to this screen is here. <b>Cheat build only</b>: clicking a room teleports and can start the secret route, so the tab
+ * is added behind {@code BuildVariant.CHEAT_FEATURES_ENABLED} with the red title. Worker count: {@code EtherwarpPathfinder.threadsFor}.
  */
 public class InteractiveMapTab extends BaseTab implements KeyCaptureTab {
 
@@ -63,11 +50,9 @@ public class InteractiveMapTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 24;
         if (cfg.isInteractiveMapEnabledRaw()) {
-            // killer560, 2026-09-20: "the room-labels option should sit nearer the top of the tab" - moved up to
-            // the first settings row, next to the Open Key.
+            // The room-labels option sits at the top, next to the Open Key.
             widgets.add(keyButton("Open Key", KeyTarget.OPEN, cfg.getOpenKeyCode(), contentX, y, colW));
-            // The SAME setting as the Dungeon Map tab's Room Labels (2026-10-05: "they should be the same and
-            // synced") - changing it here changes the HUD map, and the other way round.
+            // The SAME setting as the Dungeon Map tab's Room Labels: changing it here changes the HUD map, and the other way round.
             widgets.add(LiveMapTab.cycle("Room Labels", LiveMapConfig.ROOM_LABEL_NAMES, cfg::getRoomLabels,
                     cfg::setRoomLabels, cfg, colB, y, colW));
             y += 20;
@@ -88,20 +73,14 @@ public class InteractiveMapTab extends BaseTab implements KeyCaptureTab {
                     cfg, colB, y, colW));
             y += 24;
 
-            // ---------------------------------------------------------------- automation (was "Teleport Pathing")
-            // killer560: "the entire portion of interactive map is the teleport pathing" - no on/off of its own
-            // any more; these settings run whenever Interactive Map itself is on.
+            // ---------------------------------------------------------------- automation: no on/off of its own; it runs whenever Interactive Map is on.
             widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Automation", true));
             y += 16;
-            // killer560: "The button prebound as lmb and rmb should be customizable in settings, those are the
-            // ones currently under start key and locked door key" - both now take a mouse button (see
-            // supportsMouseCapture()/onMouseCaptured below), which needed KeyUtil's mouse-bind encoding first.
+            // The start and locked-door binds take a mouse button too (see supportsMouseCapture()/onMouseCaptured below).
             widgets.add(keyButton("Start Key", KeyTarget.START, cfg.getStartKeyCode(), contentX, y, colW));
             widgets.add(keyButton("Locked Door Key", KeyTarget.LOCKED_DOOR, cfg.getLockedDoorKeyCode(), colB, y, colW));
             y += 20;
-            // killer560, 2026-09-29: "Make a third button bind for go to a room and secret it. You can have an
-            // option as well as a toggle ... that is double clicking room to do secret as an option." The bind
-            // and the double-press toggle sit side by side because they are the same action reached two ways.
+            // A third bind for go to a room and secret it, and a double-press toggle beside it: the same action reached two ways.
             widgets.add(keyButton("Go + Secret Key", KeyTarget.GO_SECRET, cfg.getGoSecretKeyCode(), contentX, y, colW));
             widgets.add(LiveMapTab.toggle("Double-Press Secrets", cfg::isMapDoublePressStartNode,
                     cfg::setMapDoublePressStartNode, cfg, colB, y, colW));
@@ -111,21 +90,17 @@ public class InteractiveMapTab extends BaseTab implements KeyCaptureTab {
             widgets.add(LiveMapTab.toggle("Keep Chunks Loaded", cfg::isKeepChunksLoadedRaw, cfg::setKeepChunksLoaded,
                     cfg, colB, y, colW));
             y += 20;
-            // "Path Threads" (1-16) is gone - killer560: "Remove path threads it should be the minimum amount of
-            // threads required to reach the end room." The search now sizes its own worker count off the room
-            // path itself (EtherwarpPathfinder.threadsFor), so Path Timeout takes the full row on its own.
+            // No Path Threads setting: the search sizes its own worker count off the room path (EtherwarpPathfinder.threadsFor),
+            // so Path Timeout takes the full row.
             widgets.add(LiveMapTab.slider("Path Timeout", () -> cfg.getTimeoutMs() / 1000.0,
                     v -> cfg.setTimeoutMs((int) Math.round(v * 10) * 100), 0.2, 1.0, " s", cfg, contentX, y, colW));
-            // killer560, 2026-10-09: "add an amount of ticks to make the etherwarps as well" - 1 is a hop every tick.
+            // Ticks per etherwarp: 1 is a hop every tick.
             widgets.add(LiveMapTab.slider("Ticks Between Etherwarps", cfg::getEtherwarpTickGap,
                     v -> cfg.setEtherwarpTickGap((int) Math.round(v)), LiveMapConfig.MIN_ETHERWARP_TICK_GAP,
                     LiveMapConfig.MAX_ETHERWARP_TICK_GAP, " ticks", cfg, colB, y, colW));
             y += 20;
-            // killer560, 2026-09-29: "If I double click a room then it should auto pathfind to the start node to
-            // start secreting. If I click a different room mid path then it goes doesn't have to be a double
-            // click same with dooring." Both halves of that are toggles because each changes what an existing
-            // press already did - the mid-path press used to be swallowed, and a second press used to be two
-            // ordinary ones.
+            // Double-press a room to path to its start node and start secreting; a press on another room mid-path re-targets.
+            // Both halves are toggles because each changes what an ordinary press did.
             widgets.add(LiveMapTab.toggle("Retarget Mid-Path", cfg::isMapRetargetMidPath, cfg::setMapRetargetMidPath,
                     cfg, contentX, y, colW));
             // Shown whether or not Double-Press Secrets is on: the window is also what stops two quick presses
@@ -155,17 +130,14 @@ public class InteractiveMapTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(x, y, w, 18).build();
     }
 
-    /** Same shape as {@link LiveMapTab#keyText}, but through {@link KeyUtil#bindDisplayName} so a mouse-button
-     *  code (negative, see {@link KeyUtil#MOUSE_CODE_BASE}) shows "Left Button"/"Right Button"/... instead of
-     *  being mistaken for "Not Set" - {@code LiveMapTab.keyText} only ever handled keyboard codes. */
+    /** Like {@link LiveMapTab#keyText}, but through {@link KeyUtil#bindDisplayName} so a mouse-button code (negative, see
+     *  {@link KeyUtil#MOUSE_CODE_BASE}) shows "Left Button"/"Right Button"/... instead of "Not Set". */
     private static Component keyText(String label, int code) {
         return Component.literal(label + ": §b" + KeyUtil.bindDisplayName(code));
     }
 
     private static Component mapModeText(LiveMapConfig cfg) {
-        // killer560, 2026-09-27: "have an option where pressing the button to open the map is off of click and
-        // it stays open until i press it again or hold to keep it open" - already exactly what "Close On"
-        // (Release/Repress) did; relabeled to Hold/Toggle since that is how he actually described the two modes.
+        // Hold/Toggle: the open key is held to keep the map open, or pressed once to open it and again to close it.
         return Component.literal("Map Mode: " + (cfg.isCloseOnRepress() ? "Toggle" : "Hold"));
     }
 
@@ -186,9 +158,7 @@ public class InteractiveMapTab extends BaseTab implements KeyCaptureTab {
         applyCapture(cfg, code);
     }
 
-    /** killer560: "I should be able to set keybinds to mouse buttons as well. Right now i cannot do lmb or rmb
-     *  or the side buttons." - Open/Start/Locked Door/Blood Rush keys all go through the same capture, so this
-     *  is the one place that needed to change for all four. */
+    /** Open/Start/Locked Door/Blood Rush keys all go through the same capture, so mouse buttons are accepted in this one place. */
     @Override
     public boolean supportsMouseCapture() {
         return true;

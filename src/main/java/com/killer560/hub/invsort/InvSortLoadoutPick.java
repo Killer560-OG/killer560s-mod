@@ -16,14 +16,11 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Hypixel Loadout picker (killer560, 2026-11-04: "make the loadout selection in invsort open the loadout menu and have you
- * click an option"; 2026-11-05: "the loadout thing doesnt show the actual loadout"): a copy of a /loadouts page as
- * {@link InvSortLoadoutCache} last saw it (the same items, Hypixel's tooltips on hover, each loadout's number on its
- * slot), plus a None button. A click on a loadout sets the layout's loadout, saves it and returns to the layouts menu.
- * The page's own Next Page / Previous Page arrows turn the page (loadout1-1105: "the next page button their doesnt work");
- * its Close barrier is left out ("remove the close barrier block button"), and the loadout Hypixel shows without "Left-click
- * to equip!" is the equipped one and gets a green mark. A page not seen yet is 12 number buttons, a hint and "<" / ">".
- * Nothing is sent to the server.
+ * Hypixel Loadout picker: a copy of a /loadouts page as {@link InvSortLoadoutCache} last saw it (Hypixel's tooltips on
+ * hover, each loadout's number on its slot) plus a None button. A click sets the layout's loadout, saves it and returns
+ * to the layouts menu. The page's Next/Previous arrows turn the page, its Close barrier is left out, and the loadout
+ * without "Left-click to equip!" is the equipped one and gets a green mark. A page not seen yet is 12 number buttons, a
+ * hint and "<" / ">". Nothing is sent to the server.
  */
 public final class InvSortLoadoutPick extends Screen implements MenuThemedScreen {
 

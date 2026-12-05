@@ -24,61 +24,21 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * killer560's item 8.3: "Command shortcuts: /f7, /m7, /infernal, every cata and Kuudra tier." Client-side
- * aliases that expand to the one real Hypixel command that actually queues a dungeon/Kuudra instance -
- * {@code /joininstance <id>} - so {@code /f7} sends {@code /joininstance catacombs_floor_seven} exactly the
- * way a real "/f7" typed by a party leader would.
+ * Client-side aliases (/f7, /m7, /infernal, every cata and Kuudra tier) that expand to the real
+ * {@code /joininstance <id>} command, with the ids {@code PartyCommandsFeature} already sends
+ * ({@code catacombs_floor_<word>}, {@code master_catacombs_floor_<word>}, {@code kuudra_<tier>}). /f0 sends
+ * {@code catacombs_floor_entrance}, which is unverified; the fallback is {@code catacombs_entrance} via {@code /joindungeon}.
+ * Master Mode has no floor 0.
  * <p>
- * <b>Where the real syntax came from.</b> Not guessed - this mod already sends {@code /joininstance} for the
- * exact same instance ids from {@code partycommands.PartyCommandsFeature} (the ported {@code !f1}..{@code !f7}/
- * {@code !m1}..{@code !m7}/{@code !t1}..{@code !t5} floor-queue command, {@code instanceFor()}/{@code QUEUE_INSTANCE}):
- * {@code catacombs_floor_<word>}, {@code master_catacombs_floor_<word>}, {@code kuudra_<tier>} with
- * {@code tier} one of {@code normal, hot, burning, fiery, infernal} (Hypixel's own internal name for the
- * tier killer560 and the in-game menu call "Basic" is {@code normal} - confirmed against both
- * {@code PartyCommandsFeature.KUUDRA_TIERS}, which sends the identical {@code joininstance kuudra_<tier>} for its own
- * {@code !t1}..{@code !t5}). Other implementations independently confirm the same
- * {@code CATACOMBS_FLOOR_<WORD>} / {@code MASTER_CATACOMBS_FLOOR_<WORD>} ids (Hypixel's own command parsing is
- * case-insensitive; this mod sends them lower-case to match {@code PartyCommandsFeature}'s existing, already
- * shipped strings).
- * <p>
- * <b>The one id this mod had no prior example for: Catacombs Floor 0 (the entrance).</b>
- * {@code PartyCommandsFeature}'s own floor pattern only accepts 1-7 (the reference never had an "!f0"), so there is no
- * already-shipped, already-tested string to copy for it. The reference builds its floor id from one array,
- * {@code FLOOR_NAMES = ["ENTRANCE", "ONE", ... "SEVEN"]}, plugged into the SAME {@code CATACOMBS_FLOOR_<WORD>}
- * template used for every other floor - i.e. {@code catacombs_floor_entrance} - so that is what {@code /f0}
- * sends here, for consistency with every other floor id in this file. The reference instead special-cases the
- * entrance as {@code catacombs_entrance} (no "floor") sent through the DIFFERENT {@code /joindungeon} command
- * (not {@code /joininstance}) for every floor including the entrance - a second, older-looking convention
- * that disagrees with both the reference and this mod's own shipped {@code /joininstance} usage. Flagged in the
- * staging notes as unverified; if {@code /f0} doesn't work in-game, {@code catacombs_entrance} via
- * {@code /joindungeon} is the fallback to try.
- * <p>
- * <b>Master Mode has no floor 0</b> - Hypixel's Master Mode starts at floor 1, so there is no {@code /m0}
- * (matches {@code PartyCommandsFeature}'s own "!m1".."!m7" range).
- * <p>
- * <b>Registration and the collision risk.</b> Modeled on {@code profileviewer.ProfileViewerFeature}'s
- * {@code /pv} - a plain {@code ClientCommandRegistrationCallback} literal per alias, no gating inside a
- * shared command tree. Every alias here is a short, generic word ({@code f7}, {@code m7}, {@code basic},
- * {@code hot}, {@code burning}, {@code fiery}, {@code infernal}, {@code kuudra}) that ANOTHER mod (or a future
- * vanilla/Hypixel client command) could equally plausibly register - Brigadier does not arbitrate that, it is
- * whichever mod's {@code ClientCommandRegistrationCallback} listener runs last for that literal. That is
- * exactly why each one gets its own on/off toggle ({@link CommandShortcutsConfig}): a shortcut that is turned
- * OFF is never added to the dispatcher at all (checked once, right here, when the event fires - see
- * {@link #register()}), instead of being registered-but-a-no-op, so switching one off actually frees that
- * literal for whatever else wants it. The trade-off (noted in the staging notes as a real limitation): Fabric
- * rebuilds the client command dispatcher when it (re)connects to a server/world, not the instant a checkbox is
- * clicked, so a toggle flipped mid-session takes effect on the next join, not immediately - same as every
- * other "must rejoin" caveat already in this codebase (e.g. {@code SkyblockGate}'s sidebar-based detection).
- * <p>
- * <b>Part of Chat Keybinds since 2026-10-08</b> (killer560: "Chat keybinds and command shortcuts should be combined into
- * just chat keybinds."): one tab, one master switch ({@code CommandKeybindsConfig}), one file. This class still does
- * all of the registering and expanding; only where its settings live and are shown changed.
+ * Every alias is a generic word another mod could register too, so a switched-off alias is never added to the
+ * dispatcher (see {@link #register()}), which frees the literal; a toggle flipped mid-session takes effect on the
+ * next join. The settings live in Chat Keybinds ({@code CommandKeybindsConfig}).
  */
 public final class CommandShortcutsFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-commandshortcuts");
 
-    /** The chat prefix: Command Shortcuts are part of Chat Keybinds since 2026-10-08. */
+    /** The chat prefix. */
     public static final String FEATURE = "Chat Keybinds";
 
     /**
@@ -102,7 +62,7 @@ public final class CommandShortcutsFeature {
         M5("m5", "master_catacombs_floor_five", "M5"),
         M6("m6", "master_catacombs_floor_six", "M6"),
         M7("m7", "master_catacombs_floor_seven", "M7"),
-        /** Hypixel/the API call this tier "normal" internally; the menu and killer560 call it "Basic". */
+        /** Hypixel calls this tier "normal" internally; the menu calls it "Basic". */
         KUUDRA_BASIC("basic", "kuudra_normal", "Kuudra Basic"),
         KUUDRA_HOT("hot", "kuudra_hot", "Kuudra Hot"),
         KUUDRA_BURNING("burning", "kuudra_burning", "Kuudra Burning"),
@@ -130,17 +90,8 @@ public final class CommandShortcutsFeature {
     }
 
     /**
-     * 2026-09-27 regroup (killer560: "clump them into groups like catacombs/mastermode as one toggle for
-     * each floor. Same for kuudra.") - the settings tab used to show one toggle per {@link Shortcut} (20
-     * rows: 8 Catacombs + 7 Master Mode + 5 Kuudra), which made for a very long list. Now there is one
-     * toggle per {@code Group} instead: each Catacombs floor's toggle (F1-F7) covers BOTH that floor's
-     * normal Catacombs shortcut AND its Master Mode shortcut together, since killer560 always wants a
-     * floor's two variants on/off as one unit; F0 has no Master Mode so its group is just itself. Kuudra
-     * already had exactly one shortcut per tier, so grouping it "the same way" just means every tier gets
-     * its own {@code Group} too, on the same storage as everything else - see
-     * {@link CommandShortcutsConfig}. The individual {@code /f1}, {@code /m1}, etc. commands are
-     * untouched - only how they're enabled/displayed changed, {@link #members()} still points at the real
-     * {@link Shortcut}s a group's toggle turns on or off.
+     * One toggle per group: a Catacombs floor's toggle covers both its normal and Master Mode shortcut (F0 has no
+     * Master Mode), and each Kuudra tier is its own group. {@link #members()} lists the shortcuts it switches.
      */
     public enum Group {
         CATA_F0("F0", List.of(Shortcut.F0)),
@@ -157,11 +108,8 @@ public final class CommandShortcutsFeature {
         KUUDRA_FIERY("Fiery", List.of(Shortcut.KUUDRA_FIERY)),
         KUUDRA_INFERNAL("Infernal", List.of(Shortcut.KUUDRA_INFERNAL));
 
-        // Deliberately NOT "/f0", "/f1 + /m1", etc: SettingTooltips.key() keeps a label's leading
-        // character(s) verbatim (only §-formatting and a leading ▶/▼ are stripped), so a "/"-prefixed
-        // button label would need its tooltip key written with that same leading slash baked in - easy to
-        // typo and easy to silently break again later. Plain names avoid that trap; the actual /f1, /m1
-        // words still show up in aliasList() next to the toggle.
+        // Plain names, not "/f1 + /m1": SettingTooltips.key() keeps a label's leading character, so a "/" label would
+        // need its tooltip key written with the slash. The command words show in aliasList().
         public final String label;
         private final List<Shortcut> members;
 
@@ -180,14 +128,12 @@ public final class CommandShortcutsFeature {
             return members.stream().map(m -> "/" + m.literal).collect(Collectors.joining(", "));
         }
 
-        /** What the tab shows next to this group's toggle: every member's real {@code /joininstance}
-         *  argument, so a collision is easy to trace back to the exact instance id sent. */
+        /** What the tab shows next to the toggle: every member's {@code /joininstance} argument, to trace a collision. */
         public String expandsTo() {
             return members.stream().map(m -> m.instanceId).collect(Collectors.joining(", "));
         }
 
-        /** The one group whose toggle governs the given shortcut - every {@link Shortcut} belongs to
-         *  exactly one group. */
+        /** The one group whose toggle governs the given shortcut. */
         public static Group forShortcut(Shortcut s) {
             for (Group g : values()) {
                 if (g.members.contains(s)) {
@@ -198,8 +144,7 @@ public final class CommandShortcutsFeature {
         }
     }
 
-    /** The words {@code /kuudra <tier>} accepts, mapped to the matching {@link Shortcut} - "normal" is
-     *  accepted as an alias of "basic" since that's Hypixel's own name for the same tier. */
+    /** The words {@code /kuudra <tier>} accepts; "normal" is an alias of "basic" (Hypixel's name). */
     private static Shortcut kuudraTierFor(String word) {
         String t = word == null ? "" : word.trim().toLowerCase(Locale.ROOT);
         return switch (t) {
@@ -224,33 +169,25 @@ public final class CommandShortcutsFeature {
     private CommandShortcutsFeature() {
     }
 
-    /** Call once from {@code Killer560ModClient#onInitializeClient} - see this wave's staging notes for the
-     *  exact line, since that file is outside this package. Safe to call even if the config file doesn't
-     *  exist yet ({@link CommandShortcutsConfig#getInstance()} creates all-on defaults). */
+    /** Call once from {@code Killer560ModClient#onInitializeClient}. */
     public static void register() {
         CommandShortcutsConfig.getInstance();
         registerCustom();
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             CommandShortcutsConfig cfg = CommandShortcutsConfig.getInstance();
             if (!cfg.isEnabledRaw()) {
-                // Master switch off: register NOTHING, so every one of these words is fully free for
-                // vanilla/another mod, not just a no-op in our own hands.
+                // Master switch off: register nothing, so every word is free for vanilla or another mod.
                 return;
             }
             for (Shortcut s : Shortcut.values()) {
                 if (!cfg.isOn(s)) {
-                    // This one alias is off - skip only its literal, exactly like the master switch above,
-                    // so a real collision with another mod's command can be resolved by disabling just this
-                    // shortcut without losing the rest.
+                    // This alias is off: skip only its literal, so a collision can be resolved per shortcut.
                     continue;
                 }
                 dispatcher.register(ClientCommands.literal(s.literal).executes(ctx -> exec(s)));
             }
-            // "/kuudra <tier>" - the one multi-word form the brief also asked for. Registered while the
-            // master switch and at least one Kuudra tier are on; the per-tier toggle is still honored inside
-            // exec() so turning off e.g. "Kuudra Infernal" also blocks "/kuudra infernal". With every tier off
-            // the word is freed like the bare aliases (since the 2026-10-08 merge into Chat Keybinds, where a
-            // migrated "Command Shortcuts: OFF" becomes every group off under the one switch).
+            // "/kuudra <tier>": registered while the master switch and at least one Kuudra tier are on; each tier's
+            // toggle is still honored inside exec().
             if (!anyKuudraOn(cfg)) {
                 return;
             }
@@ -283,17 +220,12 @@ public final class CommandShortcutsFeature {
         return false;
     }
 
-    // ---- custom shortcuts (killer560, 2026-10-07: "There should be a custom section on command shortcuts.") -------
-    //
-    // How they register. Fabric fires ClientCommandRegistrationCallback once per join, into a fresh dispatcher
-    // (fabric-command-api-v2 ClientPacketListenerMixin.onGameJoin, javap 3.0.5), and executes a typed command against
-    // ClientCommandInternals.getActiveDispatcher(); a CommandSyntaxException of type "unknown command" makes it hand the
-    // line to the server instead (executeCommand / isIgnoredException). Brigadier can add a root to a live dispatcher but
-    // has no way to take one out, so every custom root is registered behind requires(isLive(name)): a removed, renamed
-    // or switched-off shortcut stops parsing at once and the line falls through to the server exactly as if it had never
-    // been registered, and a new or renamed one is added to the active dispatcher LIVE, a moment after he stops typing
-    // (SYNC_QUIET_MS, so "w", "wa", "war" are not each registered on the way to "warp"). Tab completion is re-merged
-    // the way CommandTreeRefresh does it; a removed name keeps its completion until the next join.
+    // ---- custom shortcuts ----
+    // Fabric fires ClientCommandRegistrationCallback once per join into a fresh dispatcher, and Brigadier cannot
+    // remove a root, so every custom root is registered behind requires(isLive(name)): a removed, renamed or
+    // switched-off shortcut stops parsing at once and the line falls through to the server. A new or renamed one
+    // is added to the active dispatcher live once he stops typing (SYNC_QUIET_MS); tab completion is re-merged like
+    // CommandTreeRefresh does, and a removed name keeps its completion until the next join.
 
     /** Runs after every other mod's default-phase registration, so the dispatcher already holds their roots. */
     private static final net.minecraft.resources.Identifier CUSTOM_PHASE =
@@ -382,8 +314,7 @@ public final class CommandShortcutsFeature {
                 && CommandShortcutsConfig.getInstance().isEnabledRaw();
     }
 
-    /** Whether this row's KEY should send its command (the Chat Keybinds tick checks the master switch and the Skyblock
-     *  gate itself): on, with a command. A name is not needed - a row can be a key and nothing else. */
+    /** Whether this row's KEY should send its command (the tick checks the master switch and gate itself); a name is not needed. */
     public static boolean isKeyLive(CommandShortcutsConfig.CustomShortcut c) {
         return c != null && c.isEnabled() && !commandOf(c).isEmpty();
     }
@@ -408,11 +339,9 @@ public final class CommandShortcutsFeature {
     }
 
     /**
-     * Why {@code name} cannot be a custom shortcut, or null when it can. Refused: anything that is not a legal literal,
-     * a built-in shortcut's word (on or off), another custom row's name, and any root another mod, Fabric or this mod
-     * registered in the client dispatcher, or the server sent in its command tree (vanilla's and Hypixel's). The last
-     * two can only be checked in a world; outside one the join-time registration skips a name that turns out taken.
-     * Case-insensitive, because Hypixel's commands are.
+     * Why {@code name} cannot be a custom shortcut, or null when it can: not a legal literal, a built-in word, another
+     * custom row, or a root another mod, Fabric, this mod or the server registered (the last two only checkable in a
+     * world). Case-insensitive, like Hypixel's commands.
      */
     public static String nameProblem(String name, CommandShortcutsConfig.CustomShortcut self) {
         if (name == null || name.isEmpty()) {
@@ -481,9 +410,7 @@ public final class CommandShortcutsFeature {
         try {
             CommandShortcutsConfig cfg = CommandShortcutsConfig.getInstance();
             if (!cfg.isEnabledRaw() || !cfg.isOn(s)) {
-                // Only reachable via "/kuudra <tier>" for a tier whose own toggle was turned off after this
-                // dispatcher was built (the bare alias command literal itself is never registered in that
-                // case at all - see register()).
+                // Only reachable via "/kuudra <tier>" for a tier turned off after the dispatcher was built.
                 ModChat.send(FEATURE, ModChat.bad(s.label + " is turned off"),
                         ModChat.text(" - turn it back on in the Chat Keybinds tab."));
                 return 0;

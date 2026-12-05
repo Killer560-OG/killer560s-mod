@@ -13,11 +13,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * The Inventory Theme's Customize screen (killer560, 2026-10-18: "if you have it on custom there will be a bar that says
- * customize where you click it and it opens a new menu for you to fully customize how you want it all to look"). Opened
- * from the Customize row that the Inventory Theme tab shows while its Theme is Custom. It holds everything the Custom look
- * is made of: the Base colors (Amber, Dark or Light), and the slot and accent colors, each following the Base or a
- * color you pick. Every change is saved at once and drawn at once in the next inventory you open.
+ * The Inventory Theme's Customize screen, opened from the Customize row the tab shows while its Theme is Custom. It
+ * holds everything the Custom look is made of: the Base colors (Amber, Dark or Light), and the slot and accent
+ * colors, each following the Base or a picked color. Every change is saved at once and drawn in the next inventory.
  */
 public final class InventoryCustomizeScreen extends Screen implements MenuThemedScreen {
 

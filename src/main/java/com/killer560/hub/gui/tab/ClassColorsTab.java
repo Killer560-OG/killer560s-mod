@@ -6,11 +6,8 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Class Colors settings - split out of {@code DungeonAlertsTab} 2026-09-21 into its own tab per
- *  killer560's menu-structure request ("Terracotta, Spring Boots and Class Colors each get their own
- *  section"). Still backed by {@link DungeonAlertsConfig} - same JSON keys, unchanged - so this is a
- *  GUI-only move. See {@code com.killer560.hub.dungeonalerts.ClassColors} for the real tab-list/nametag
- *  logic. */
+/** Class Colors settings, backed by {@link DungeonAlertsConfig}. See {@code com.killer560.hub.dungeonalerts.ClassColors}
+ *  for the real tab-list/nametag logic. */
 public class ClassColorsTab extends BaseTab {
 
     public ClassColorsTab() {

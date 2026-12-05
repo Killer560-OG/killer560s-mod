@@ -14,10 +14,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Misc's Sound Disabler (killer560, 2026-11-02: "add a sound disabler to hide stuff like bonzo staff sound effect"): the
- * master switch first, then the Volume Sliders option (a 0..200% slider under each preset row), one switch per
- * {@link MutedSound} (all off by default), the Custom Sounds button (a screen to mute or set the volume of any sound) and
- * Show Sound IDs, which names every sound in chat so an id can be found. Off by default. See
+ * Misc's Sound Disabler: the master switch first, then the Volume Sliders option (a 0..200% slider under each preset
+ * row), one switch per {@link MutedSound} (all off by default), the Custom Sounds button (mute or set the volume of any
+ * sound) and Show Sound IDs, which names every sound in chat so an id can be found. Off by default. See
  * {@link com.killer560.hub.sounddisabler.SoundDisabler}.
  */
 public class SoundDisablerTab extends BaseTab {

@@ -19,9 +19,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Auto Kick - Party Finder only (killer560, 2026-10-09). See {@code autokick.AutoKickFeature} for the logic: a joiner
- * whose S+ (or S, per Time Mode) personal best on the queued floor is slower than that floor's slider is warned about
- * or kicked. 2026-10-11: Time Mode (S+ / S / S+ else S) and Floor Source (Detect Queued / Last Run / Fixed).
+ * Auto Kick: Party Finder only. See {@code autokick.AutoKickFeature} for the logic: a joiner whose S+ (or S, per Time Mode)
+ * personal best on the queued floor is slower than that floor's slider is kicked. Time Mode: S+ / S / S+ else S.
+ * Floor Source: Detect Queued / Last Run / Fixed.
  */
 public class AutoKickTab extends BaseTab {
 
@@ -44,8 +44,7 @@ public class AutoKickTab extends BaseTab {
         }
         y += 26;
 
-        // killer560, 2026-10-09: Party Finder only, and the "this can remove real ...", "0 = disabled" and "ships ..."
-        // notes are gone. 2026-10-14: no Action Mode (Warn Only was removed); a joiner who misses the time is kicked.
+        // Party Finder only; no Action Mode: a joiner who misses the time is kicked.
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Action", false));
         y += 16;
         widgets.add(SettingsButtonWidget.cycling(timeModeText(cfg.getTimeMode()), (btn, dir) -> {
@@ -66,7 +65,6 @@ public class AutoKickTab extends BaseTab {
         }
         y += 26;
 
-        // ---------------------------------------------------------------- Per-floor S+ times
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Slowest Time Allowed", false));
         y += 16;
 
@@ -86,8 +84,8 @@ public class AutoKickTab extends BaseTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
 
-        // Two headed groups (killer560, 2026-11-02: "separate them by mastermode and regular"), each floor with its own
-        // switch at the row's left: OFF and Auto Kick never judges or kicks anyone for that floor.
+        // Two headed groups (Master Mode and regular), each floor with its own switch at the row's left: OFF and Auto Kick
+        // never judges or kicks anyone for that floor.
         Floor[] floors = Floor.values();
         int switchW = 50;
         int sliderX = contentX + switchW + 4;

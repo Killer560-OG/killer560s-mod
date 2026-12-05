@@ -12,12 +12,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * A listing's requirements checked against one player's stats (default (b), 2026-10-18: requirements are copied from the
- * listing and checked against the joiner). Only what the Party Finder stats cache knows for ANY player can be checked:
- * {@code cata} (Catacombs level, whole levels), {@code secrets} (total secrets) and {@code pb} (the listing floor's S+
- * personal best in whole seconds, at most the requirement - lower is harder; no S+ on that floor is unmet, as Auto Kick
- * judges it). Anything else is {@link Result#UNCHECKED} and shown as such, never as met. The relay (src/lfg.ts
- * {@code meetsReqs}) applies the same three rules to its own copy of the same stats.
+ * A listing's requirements checked against one player's stats. Only what the Party Finder stats cache knows for any player
+ * can be checked: {@code cata} (whole levels), {@code secrets} and {@code pb} (the floor's S+ PB in seconds, at most the
+ * requirement; no S+ is unmet, as Auto Kick judges it). Anything else is {@link Result#UNCHECKED}, never shown as met.
+ * The relay's {@code meetsReqs} applies the same three rules.
  */
 public final class LfgRequirements {
 
@@ -143,9 +141,7 @@ public final class LfgRequirements {
         return checks.stream().anyMatch(c -> c.result() == Result.UNKNOWN);
     }
 
-    /** A create-form box's starting value from the player's own stats (killer560, 2026-10-18): Cata Level and Secrets from
-     *  the stats, and the S+ PB on the floor picked from the same stats. Null when the stats do not give it, or the value is
-     *  above what the box holds (a PB slower than the field's maximum is left off). */
+    /** A create-form box's starting value from the player's own stats; null when the stats do not give it or it is above what the box holds. */
     public static Integer ownValue(String key, PartyFinderStatsApi.PlayerStats s, String activity, int max) {
         if (s == null) {
             return null;

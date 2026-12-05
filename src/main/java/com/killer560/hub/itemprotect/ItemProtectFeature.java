@@ -22,28 +22,22 @@ import org.slf4j.Logger;
 import java.util.List;
 
 /**
- * Item Protection - client-side guards that stop you throwing your own gear away, all OFF by default. Ported from
- * The {@code misc/inventory/{ProtectItem, ProtectStarredItems, PreventDroppingHotbar}.kt} (its shared
- * {@code PreventItem.kt} cancel funnel is folded into {@link ItemProtect})
- * {@code general/ProtectItem.kt}, the {@code ItemFeatures} (branch {@code 1.x}) and the
- * {@code ItemProtection}.
+ * Item Protection: client-side guards that stop you throwing your own gear away, all OFF by default.
  *
  * <ol>
- *   <li><b>Protect Item</b> - a per-item list (Skyblock {@code ExtraAttributes.uuid}, or the item id with the
- *       fallback on) plus a typed name list in the settings tab. A protected item is blocked from being dropped,
- *       thrown out of a GUI, or clicked inside a sell / salvage / trade / anvil / auction menu. With
- *       <b>Lock In Place</b> it can't be clicked at all - the job Slot Lock did per slot until killer560 removed it
- *       (2026-10-08). Every protected item shows a small star in its slot's top-right corner.</li>
- *   <li><b>Auto-Protect Starred</b> - anything with {@code upgrade_level}/{@code dungeon_item_level} (or a visible
- *       ✪ / master-star pip) counts as protected without being listed - and gets NO marker ("Do not have a symbol
- *       for starred items being locked even though they are").</li>
- *   <li><b>Prevent Hotbar Drops</b> - the drop key, a drop click and a click outside the window never drop a protected item (never forced through); with Block Every Drop, no hotbar item at all.</li>
+ *   <li><b>Protect Item</b> - a per-item list (Skyblock {@code ExtraAttributes.uuid}, or the item id with the fallback on)
+ *       plus a typed name list. A protected item is blocked from being dropped, thrown out of a GUI, or clicked inside a
+ *       sell / salvage / trade / anvil / auction menu; with <b>Lock In Place</b> it can't be clicked at all. Every
+ *       protected item shows a small star in its slot's top-right corner.</li>
+ *   <li><b>Auto-Protect Starred</b> - anything with {@code upgrade_level}/{@code dungeon_item_level} (or a visible star)
+ *       counts as protected without being listed, and gets NO marker.</li>
+ *   <li><b>Prevent Hotbar Drops</b> - the drop key, a drop click and a click outside the window never drop a protected
+ *       item; with Block Every Drop, no hotbar item at all.</li>
  * </ol>
  *
- * <p>Two mixins, both at client input funnels so nothing the SERVER does is ever blocked or silently dropped:
- * {@code AbstractContainerScreen#slotClicked} and {@code LocalPlayer#drop(boolean)}. Every block says so in chat and
- * plays a note (see {@link ItemProtect#announceBlock}). The star is drawn at the end of each slot's own draw
- * ({@code ItemProtectStarSlotMixin}), on top of the item and under any tooltip.
+ * <p>Two mixins at client input funnels ({@code AbstractContainerScreen#slotClicked}, {@code LocalPlayer#drop(boolean)}),
+ * so nothing the SERVER does is blocked. Every block says so in chat and plays a note ({@link ItemProtect#announceBlock}).
+ * The star is drawn at the end of each slot's own draw ({@code ItemProtectStarSlotMixin}), above the item, under tooltips.
  */
 public final class ItemProtectFeature {
 
@@ -55,8 +49,7 @@ public final class ItemProtectFeature {
     private static long lastToggleAt = 0L;
     private static int lastToggleKey = KeyUtil.NONE;
 
-    /** The star, 5x5 GUI units: one string per row, '#' = filled. killer560, 2026-10-11: "make the protect item icon
-     *  small and in the top right. it should be like a tiny little 5 point star." */
+    /** The star, 5x5 GUI units: one string per row, '#' = filled. */
     private static final String[] STAR = {
             "..#..",
             "#####",
@@ -76,10 +69,9 @@ public final class ItemProtectFeature {
     }
 
     /**
-     * Carries the removed Slot Lock's locked slots over to protected UUIDs, once, the first time the inventory has
-     * something in it that carries a Skyblock UUID (a lobby or a still-loading join reads as empty, and judging then
-     * would migrate nothing). A locked slot whose item has no UUID cannot be carried over by UUID - it is named in
-     * chat so nothing is lost silently.
+     * Carries the removed Slot Lock's locked slots over to protected UUIDs, once, the first time the inventory holds
+     * something with a Skyblock UUID (a lobby or still-loading join reads as empty). A locked slot whose item has no UUID is
+     * named in chat so nothing is lost silently.
      */
     private static void tickMigration(Minecraft client) {
         ItemProtectConfig cfg = ItemProtectConfig.getInstance();
@@ -134,9 +126,8 @@ public final class ItemProtectFeature {
         }
 
         ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> handleKey(containerScreen, com.killer560.hub.compat.McInput.key(event)));
-        // A protect bind can be a mouse button (killer560, 2026-09-20: "make all of the keybind things compatible
-        // with mouse buttons and middle mouse buttons"), and a mouse press in a container screen never reaches
-        // allowKeyPress, so it needs its own funnel.
+        // A protect bind can be a mouse button, and a mouse press in a container screen never reaches allowKeyPress, so it
+        // needs its own funnel.
         ScreenMouseEvents.allowMouseClick(screen).register((s, event) ->
                 handleKey(containerScreen, ItemProtectConfig.codeForMouseButton(com.killer560.hub.compat.McInput.button(event))));
     }
@@ -148,8 +139,8 @@ public final class ItemProtectFeature {
             return true;
         }
         if (SlotBindsFeature.ownsSharedKey(screen, key)) {
-            // Slot Binds has the same key bound: a quick press toggles protect when the key comes UP there
-            // (2026-10-18), and a press that drags to another slot is a slot bind only.
+            // Slot Binds has the same key bound: a quick press toggles protect when the key comes UP there, and a press that
+            // drags to another slot is a slot bind only.
             return true;
         }
         long now = System.currentTimeMillis();
@@ -188,8 +179,8 @@ public final class ItemProtectFeature {
                 ModChat.value(ItemProtect.displayName(stack)));
     }
 
-    /** Called from {@code ItemProtectStarSlotMixin} at the end of every slot's own draw, so the star is drawn under
-     *  the tooltip and stays on a hovered slot (killer560, 2026-10-11). Slot-local coordinates. */
+    /** Called from {@code ItemProtectStarSlotMixin} at the end of every slot's own draw, so the star is under the tooltip and
+     *  stays on a hovered slot. Slot-local coordinates. */
     public static void drawSlotStar(GuiGraphicsExtractor graphics, Slot slot) {
         ItemProtectConfig cfg = ItemProtectConfig.getInstance();
         if (!cfg.isProtectItemEnabled() || !cfg.isShowStar() || !ItemProtect.isExplicitlyProtected(slot.getItem())) {
@@ -199,10 +190,8 @@ public final class ItemProtectFeature {
     }
 
     /**
-     * killer560, 2026-10-08: "Make locked items just have a little star in the top right to show they are
-     * protected"; 2026-10-11: "tiny little 5 point star". A 5x5 star in the slot's top-right corner (opposite
-     * vanilla's stack count), with a one-unit dark drop shadow below-right so it reads on a light item. The shadow
-     * stays inside the 16x16 slot. Pure fills, no texture.
+     * A 5x5 star in the slot's top-right corner (opposite vanilla's stack count), with a one-unit dark drop shadow
+     * below-right so it reads on a light item; the shadow stays inside the 16x16 slot. Pure fills, no texture.
      */
     public static void drawStar(GuiGraphicsExtractor graphics, int x, int y, int color) {
         starRows(graphics, x + 1, y + 1, 0xFF000000);

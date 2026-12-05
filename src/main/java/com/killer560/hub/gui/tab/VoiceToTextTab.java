@@ -8,9 +8,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Voice To Text settings - see {@link com.killer560.hub.voicetotext.VoiceToTextFeature}'s class doc
- *  for the real, disclosed risk this feature carries that nothing else in this mod does (an
- *  unverified native speech-recognition library) - test it specifically before trusting it live. */
+/** Voice To Text settings, see {@link com.killer560.hub.voicetotext.VoiceToTextFeature}'s class doc for the risk this
+ *  feature carries (an unverified native speech-recognition library): test it before trusting it live. */
 public class VoiceToTextTab extends BaseTab implements KeyCaptureTab {
 
     private boolean capturingKey = false;
@@ -36,9 +35,7 @@ public class VoiceToTextTab extends BaseTab implements KeyCaptureTab {
         }
         y += 26;
 
-        // Reformatted 2026-09-27 (killer560: "reformat the menu to look a bit better") to the same two-column
-        // row layout the other tabs use, grouped by what each setting is about; the explanatory text this used
-        // to need lives in the hover tooltips now (SettingTooltipsData) instead of repeating it on the buttons.
+        // Two-column rows grouped by topic; explanations live in the hover tooltips (SettingTooltipsData).
         boolean pushToTalk = cfg.getMode() == VoiceToTextConfig.Mode.PUSH_TO_TALK;
         widgets.add(SettingsButtonWidget.cycling(modeText(cfg), (btn, dir) -> {
                     cfg.setMode(SettingsButtonWidget.step(cfg.getMode(), dir));
@@ -55,8 +52,7 @@ public class VoiceToTextTab extends BaseTab implements KeyCaptureTab {
         y += 22;
 
         widgets.add(SettingsButtonWidget.cycling(micText(cfg), (btn, dir) -> {
-                    // Cycles Default -> each device that can record -> Default (right click the other way). Re-listed
-                    // on every click, so a headset plugged in with the menu open shows up.
+                    // Cycles Default -> each device that can record -> Default; re-listed on every click, so a headset plugged in with the menu open shows up.
                     java.util.List<String> mics = com.killer560.hub.voicetotext.VoiceToTextFeature.microphones();
                     int at = SettingsButtonWidget.step(mics.indexOf(cfg.getMicrophone()) + 1, dir, mics.size() + 1);
                     cfg.setMicrophone(at == 0 ? "" : mics.get(at - 1));
@@ -65,10 +61,7 @@ public class VoiceToTextTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
 
-        // All Chat (and Co-op / Plain) joined Party and Guild here 2026-09-30, per killer560: "make push to
-        // talk have an option to go to allchat as well". Cycles ChatDestination - the same enum, in the same
-        // order, that the Spotify lyrics feature's own destination button cycles - left-click forward,
-        // right-click back, which is how every other cycling button in this menu behaves.
+        // Cycles ChatDestination (Party, Guild, All Chat, Co-op, Plain), the same enum and order as the Spotify lyrics destination button.
         widgets.add(SettingsButtonWidget.cycling(sendToText(cfg), (btn, dir) -> {
                     cfg.setChatDestination(dir > 0 ? cfg.getChatDestination().next() : cfg.getChatDestination().previous());
                     cfg.save();
@@ -77,8 +70,7 @@ public class VoiceToTextTab extends BaseTab implements KeyCaptureTab {
         y += 22;
 
         if (!pushToTalk) {
-            // Open Mic's end-of-speech pause (killer560, 2026-10-08: "It needs to detect whenever I stop talking and
-            // send the message"). 0.3 s to 3.0 s in 0.1 s steps.
+            // Open Mic's end-of-speech pause, 0.3 s to 3.0 s in 0.1 s steps.
             int min = VoiceToTextConfig.MIN_OPEN_MIC_SILENCE_MS;
             int range = VoiceToTextConfig.MAX_OPEN_MIC_SILENCE_MS - min;
             widgets.add(new com.killer560.hub.gui.ThemedSliderButton(contentX, y, contentWidth, 18, silenceText(cfg),
@@ -96,8 +88,7 @@ public class VoiceToTextTab extends BaseTab implements KeyCaptureTab {
             });
             y += 22;
         }
-        // Show Status On HUD (killer560, 2026-10-18): off hides Listening / Transcribing / download percent / the
-        // sent line above the hotbar. A failure still shows.
+        // Show Status On HUD: off hides Listening / Transcribing / download percent / the sent line above the hotbar. A failure still shows.
         widgets.add(onOffButton("Show Status On HUD", cfg::isShowStatusHud, cfg::setShowStatusHud, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 22;

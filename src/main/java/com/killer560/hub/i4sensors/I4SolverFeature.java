@@ -20,41 +20,27 @@ import java.util.Set;
 import com.killer560.hub.compat.McBlocks;
 
 /**
- * Sharp Shooter "Solver" - killer560 (2026-09-14): "any block shot is now highlighted green like a waypoint,
- * with dots in between the blocks that are the proper prediction spots that I should use if I were doing it
- * manually". Visual only, both builds.
+ * Sharp Shooter "Solver": highlights shot blocks green and marks the proper Terminator prediction spots. Visual
+ * only, both builds.
  * <p>
- * Every wall target seen going {@code EMERALD_BLOCK -> BLUE_TERRACOTTA} this attempt (a real hit - the unlit
- * state is also blue terracotta, so only the transition counts) gets a green filled + outlined box. For the
- * rows that still have unhit targets, a small dot marks the Terminator aim spots (AutoI4.kt
- * getTargetVector): x 67.5 (between columns x68/x66) and x 65.5 (between x66/x64), at the row's aim height
- * y = 131 - 2*row, on the wall's front face z 50. A dot is only drawn where it still covers an unhit
- * target, and the middle column only gets one dot when one already covers it.
+ * A target seen going {@code EMERALD_BLOCK -> BLUE_TERRACOTTA} is a hit (the unlit state is also blue terracotta,
+ * so only the transition counts). Rows with unhit targets get dots at x 67.5 and x 65.5 on the wall's front
+ * face z 50, only where one still covers an unhit target.
  * <p>
- * Tracks the wall itself (independent of Auto i4), resets when a hit target lights again (new attempt) or the
- * player leaves the i4 area. Renders only while {@link I4SensorsFeature#isNearDevice()} (hypixel.net/p3sim.net,
- * around i4) and, on Hypixel, in F7/M7 per {@link DungeonState#isF7OrM7()}.
+ * Tracks the wall independent of Auto i4; resets when a hit target lights again (new attempt) or the player
+ * leaves the i4 area. Renders only while {@link I4SensorsFeature#isNearDevice()} and, on Hypixel, in F7/M7.
  */
 public final class I4SolverFeature {
 
-    // Bigger (2026-09-14, killer560: "make them a bit bigger").
-    // Much bigger flat plates (2026-09-14, killer560: "the little squares telling me where to aim... they are almost
-    // impossible to see") - 0.6 blocks wide, drawn in the user's Aim Marker Color (default neon yellow).
+    // Flat plates 0.6 blocks wide, drawn in the user's Aim Marker Color.
     private static final double DOT_HALF = 0.3;
     private static final double DOT_DEPTH_HALF = 0.03;
     private static final int CIRCLE_SLICES = 16;
 
-    // killer560 (2026-09-14): "maybe you can hide the pane right behind it to make it pop more" - the stained
-    // glass around each aim spot (the glass columns x65/x67 between the target columns, on the wall plane and the
-    // layer in front of it) is replaced with air CLIENT-SIDE ONLY while the Solver is active at the device, and
-    // put back when it stops. Only glass is ever touched; the server re-sends real blocks on any update anyway.
-    // Blackout (2026-09-14, killer560: "make it so it only shows the 9 purple blocks and everything else in that radius
-    // is pure black so it is easier to see") - CLIENT-SIDE ONLY while the Solver is active at the device, restored
-    // when it stops. On the wall plane (z 50) every block of the device frame and a ring around it (x 62-70,
-    // y 124-132) except the 9 targets becomes black concrete; anything glass in the layer just in front (z 49) is
-    // hidden so nothing tints the markers. The 9 targets are never touched, so hit tracking is unaffected.
-    // Two blocks smaller on every side (2026-09-14, killer560: "make the outside border two radius smaller") - now
-    // exactly the targets' own footprint (x 64-68, y 126-130): only the gaps between the 9 targets go black.
+    // Client-side only while the Solver is active at the device; restored when it stops. The stained glass
+    // between the target columns (wall plane and the layer in front) is replaced with air, and the gaps between
+    // the 9 targets (x 64-68, y 126-130) go black concrete so nothing tints the markers. Targets are never
+    // touched, so hit tracking is unaffected.
     private static final int MASK_MIN_X = 64, MASK_MAX_X = 68, MASK_MIN_Y = 126, MASK_MAX_Y = 130;
     private static final int WALL_Z = 50;
     private static final int FRONT_Z = 49;
@@ -114,10 +100,8 @@ public final class I4SolverFeature {
             return;
         }
         wasActive = true;
-        // Wipe progress when the player steps off the pressure pad (2026-09-14, killer560: "if it detects I walk off of
-        // the pressure pad or the dev cancels then wipe the progress of the solver") - Hypixel cancels the device's
-        // progress then. A device canceled while still standing on it shows up as a hit target lighting again,
-        // which already clears below.
+        // Wipe progress when the player steps off the pressure pad (Hypixel cancels the device then). A device
+        // canceled while standing on it shows as a hit target lighting again, which clears below.
         boolean onPad = I4SensorsFeature.isOnDevice(client.player.position());
         if (wasOnPad && !onPad && !hits.isEmpty()) {
             hits.clear();
@@ -204,7 +188,7 @@ public final class I4SolverFeature {
             return; // the tick keeps this current; re-running the whole gate every frame only rebuilt strings
         }
         I4SensorsConfig cfg = I4SensorsConfig.getInstance();
-        // Hit targets in Hit Color (killer560 12-01: the solver alone shows only the blocks you got right).
+        // Hit targets in Hit Color.
         float[] hit = WorldRenderUtils.argbToFloats(cfg.getSolverHitColor());
         for (BlockPos pos : hits) {
             AABB box = new AABB(pos).inflate(0.03);
@@ -215,10 +199,8 @@ public final class I4SolverFeature {
             return;
         }
         List<BlockPos> dev = I4SensorsFeature.DEV_BLOCKS;
-        // Targets still to shoot: a vivid purple fill so they stand out against the blacked-out wall (2026-09-14,
-        // killer560: "make the purple blocks I need to shoot a bit more purple though and easier to see"). An overlay,
-        // not a client-side block swap - hit tracking reads the real emerald -> blue_terracotta change. Lit (emerald)
-        // targets are left as-is so the green "shoot this now" still reads clearly.
+        // Targets still to shoot: a vivid purple overlay (not a block swap: hit tracking reads the real block
+        // change). Lit (emerald) targets are left as-is so the green "shoot this now" reads clearly.
         net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
         for (BlockPos pos : dev) {
             if (hits.contains(pos) || level == null
@@ -232,13 +214,11 @@ public final class I4SolverFeature {
             boolean col0 = !hits.contains(dev.get(row * 3));
             boolean col1 = !hits.contains(dev.get(row * 3 + 1));
             boolean col2 = !hits.contains(dev.get(row * 3 + 2));
-            // A spot between two blocks is shown only while both are unhit: with either hit it can no longer catch both
-            // (killer560 12-01: "I'll just shoot the actual block").
+            // A spot between two blocks is shown only while both are unhit: with either hit it can no longer catch both.
             boolean left = spotShown(col0, col1);   // x 67.5 covers x68 + x66
             boolean right = spotShown(col1, col2);  // x 65.5 covers x66 + x64
-            // Centered on the row's blocks (2026-09-14, killer560: "in the middle of the blocks, right now they are
-            // at the very top of them") - Auto i4's own aim height (131 - 2*row) includes arrow-drop compensation;
-            // a manual player just needs to see which gap to aim at, so the marker sits at the block's center.
+            // Auto i4's aim height (131 - 2*row) includes arrow-drop compensation; a manual player only needs
+            // the gap, so the marker sits at the block's center.
             double y = 130.5 - 2.0 * row;
             if (left) {
                 dot(context, 67.5, y, rgba);
@@ -256,8 +236,8 @@ public final class I4SolverFeature {
 
     private static void dot(LevelRenderContext context, double x, double y, float[] rgba) {
         // Just in front of the wall's front face (z 50) so it isn't hidden inside the blocks.
-        // Filled circle (2026-09-14, killer560: "make the prediction markers circles"), no border. The render helper only
-        // draws boxes, so the disc is stacked thin horizontal slices whose widths follow the circle's chord.
+        // Filled circle, no border. The render helper only draws boxes, so the disc is thin horizontal slices
+        // whose widths follow the circle's chord.
         double sliceHeight = (DOT_HALF * 2) / CIRCLE_SLICES;
         for (int i = 0; i < CIRCLE_SLICES; i++) {
             double y0 = y - DOT_HALF + i * sliceHeight;

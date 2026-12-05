@@ -14,17 +14,9 @@ import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.Supplier;
 
-/** Secret Aura settings, and since 2026-10-15 the Lever Aura's too (killer560: "make lever aura the setting go into
- *  secret aura and have a toggle for in boss or not"). Two features share the tab and each keeps its own switch
- *  ({@link #masterToggles}): Secret Aura, and In Boss - the F7/M7 P3 levers, which is what Lever Aura was (its section
- *  lever options sit under it). There is no separate Lever Aura tab any more. The S2 Lights device is not here: it is its
- *  own cheat tab since 2026-10-15 ({@link LightsDeviceTab}), with its own Aura and Triggerbot.
- *  <p>
- *  Secret Aura was split out of {@code CheatUtilsTab} 2026-09-21 into the "Secrets" folder. Still backed by
- *  {@link CheatUtilsConfig} - same JSON keys, unchanged. Cheat build only:
- *  only ever added to the "Secrets" folder behind {@code BuildVariant.CHEAT_FEATURES_ENABLED} (SecretsTab
- *  pattern), so on the legit build this tab builds no settings at all and is never in the list at all -
- *  see {@link SecretsTab}. */
+/** Secret Aura settings plus the Lever Aura's. Two features share the tab, each with its own switch ({@link #masterToggles}): Secret Aura,
+ *  and In Boss (the F7/M7 P3 levers). The S2 Lights device is its own tab ({@link LightsDeviceTab}). Backed by {@link CheatUtilsConfig}.
+ *  Cheat build only: added to the Secrets folder behind {@code BuildVariant.CHEAT_FEATURES_ENABLED}, see {@link SecretsTab}. */
 public class SecretAuraTab extends BaseTab {
 
     private static final int BTN_W = 220;
@@ -84,13 +76,11 @@ public class SecretAuraTab extends BaseTab {
             toggle(w, contentX, y, "Only In Boss", cfg::isAuraNoRotateBossOnly, cfg::setAuraNoRotateBossOnly, null);
         }
 
-        // Secret Triggerbot: its own card until killer560, 2026-11-09 ("merge secret aura and secret triggerbot into one red
-        // secrets thing"). Same config; its toggle key keeps the old card id (ModuleKeybinds.SECRET_TRIGGERBOT_ID).
+        // Secret Triggerbot: same config; its toggle key keeps the old card id (ModuleKeybinds.SECRET_TRIGGERBOT_ID).
         triggerbot(w, contentX, y, contentWidth, half, requestRebuild);
 
-        // Levers. In Rooms is Secret Aura's own (so it shows only while Secret Aura is on). In Boss is the old Lever Aura
-        // switch and, as that did, works with Secret Aura off: with Secret Aura on it also lets the aura click the other F7
-        // P3 levers (the old "F7 Boss Levers" row).
+        // Levers. In Rooms is Secret Aura's own (shown only while it is on). In Boss works with Secret Aura off; with it on the aura also
+        // clicks the other F7 P3 levers.
         header(w, contentX, y, contentWidth, "Levers");
         if (cfg.isSecretAuraEnabled()) {
             toggle(w, contentX, y, "In Rooms", cfg::isAuraLevers, cfg::setAuraLevers, null);

@@ -17,22 +17,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Records which build last wrote this install's config, and runs one-off fixes when that changes.
- *
- * <p>Written because of a real failure on 2026-09-28. The align tolerance had been saved for days by a build
- * whose reader ignored it, so every stored value was a number that had never driven anything. Fixing the reader
- * would have silently activated those stale numbers and put real installs looser than the align nodes are
- * designed to hold. The only fix available was to rename the key by hand and abandon the old one - the second
- * time that exact trick had been used on that exact setting.
- *
- * <p>Renaming a key works, but it leaves no record, it cannot be undone, and it does not scale past one person's
- * machine. With the mod going public, a setting whose MEANING changes needs somewhere to say so once, keyed to
- * the version that changed it, and the config files themselves are the wrong place because each feature owns its
- * own. So: one small file holding the last version that ran, and a list of migrations that run in order when it
- * moves.
- *
- * <p>A migration must be safe to run on a config that has never seen it, and safe to skip on a fresh install -
- * a new install writes the current version and runs nothing, because defaults are already correct by definition.
+ * Records which build last wrote this install's config and runs one-off fixes when that changes, so a setting whose
+ * meaning changes can say so once, keyed to the version that changed it. A migration must be safe to run on a config
+ * that has never seen it; a fresh install writes the current version and runs nothing.
  */
 public final class ConfigMigrations {
 
@@ -48,10 +35,8 @@ public final class ConfigMigrations {
     private static final List<Migration> MIGRATIONS = new ArrayList<>();
 
     static {
-        // The align tolerance is already handled by its own key rename (alignToleranceExact -> alignToleranceV3),
-        // which shipped before this existed. It is recorded here as the worked example of what belongs in this
-        // list, deliberately doing nothing, so the next person can see the shape of a real migration rather than
-        // an invented one.
+        // The align tolerance key rename (alignToleranceExact -> alignToleranceV3) predates this list; it is recorded
+        // here as a do-nothing example of the shape of a migration.
         MIGRATIONS.add(new Migration("1.1.0",
                 "align tolerance stored under a key whose reader ignored it; handled by renaming the key",
                 () -> { }));
@@ -65,19 +50,13 @@ public final class ConfigMigrations {
         MIGRATIONS.add(m);
     }
 
-    /**
-     * Runs anything this install has not run yet, then records the current version.
-     *
-     * <p>Never throws into startup: a broken migration must not stop the mod loading, because a user who cannot
-     * launch cannot be told what went wrong or send a report about it.
-     */
+    /** Runs anything this install has not run yet, then records the current version. Never throws into startup: a broken migration must not stop the mod loading. */
     public static void run() {
         String current = currentVersion();
         String previous = readStamp();
         try {
             if (previous == null) {
-                // Fresh install: defaults are correct, so nothing to fix. Just stamp it, or every migration ever
-                // written would run against a config that never had the problem.
+                // Fresh install: defaults are correct, so just stamp it, or every migration would run against a config that never had the problem.
                 LOGGER.info("First run on {} - no config migrations needed", current);
             } else if (!previous.equals(current)) {
                 LOGGER.info("Config was last written by {}, now on {} - checking migrations", previous, current);
@@ -98,11 +77,7 @@ public final class ConfigMigrations {
         }
     }
 
-    /**
-     * A profile written by mod version {@code profileVersion} (null when it is from before profiles carried a version)
-     * was just copied over the live files: run every migration that version had not seen, exactly as {@link #run()}
-     * does for an install moving onto this version. Never throws.
-     */
+    /** A profile written by mod version {@code profileVersion} (null if it predates profile versions) was just copied over the live files: runs every migration that version had not seen, like {@link #run()}. Never throws. */
     public static void runForProfile(String profileVersion) {
         String current = currentVersion();
         if (current.equals(profileVersion)) {

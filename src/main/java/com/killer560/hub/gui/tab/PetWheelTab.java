@@ -17,9 +17,8 @@ import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Pet Wheel settings (killer560's item 8.2) - OFF by default, New tab until confirmed live. Not cheat-gated
- * (killer560, 2026-09-21: "it's just a reskin of the /pets menu, not real automation"), so this tab is not
- * marked {@link #isCheatOnly()} and has no red header.
+ * Pet Wheel settings: a reskin of the /pets menu, not real automation, so not cheat-gated ({@link #isCheatOnly()} false, no red header).
+ * OFF by default.
  */
 public class PetWheelTab extends BaseTab implements KeyCaptureTab {
 
@@ -91,7 +90,7 @@ public class PetWheelTab extends BaseTab implements KeyCaptureTab {
         int col2W = (contentWidth - gap) / 2;
         int col2bX = contentX + col2W + gap;
 
-        // Theme sits directly under the Pet Wheel switch (moved up from the bottom of the tab, killer560, 2026-10-18).
+        // Theme sits directly under the Pet Wheel switch.
         widgets.add(com.killer560.hub.gui.ScreenThemes.button(com.killer560.hub.petwheel.PetWheelScreen.THEME_ID, contentX, y, contentWidth, 18));
         y += 24;
 
@@ -123,8 +122,7 @@ public class PetWheelTab extends BaseTab implements KeyCaptureTab {
             }
         });
 
-        // killer560, 2026-09-27: "make a way to have the pictures alot bigger as well" - a second, independent
-        // multiplier that only grows the pet picture itself (see PetWheelConfig#MAX_ICON_SCALE_PCT's doc).
+        // A second, independent multiplier that grows only the pet picture (see PetWheelConfig#MAX_ICON_SCALE_PCT).
         int minIcon = PetWheelConfig.MIN_ICON_SCALE_PCT;
         int maxIcon = PetWheelConfig.MAX_ICON_SCALE_PCT;
         double iconNorm = (cfg.getIconScalePercent() - minIcon) / (double) (maxIcon - minIcon);
@@ -153,8 +151,7 @@ public class PetWheelTab extends BaseTab implements KeyCaptureTab {
                 cfg::save, null, contentX, y, contentWidth, 18));
         y += 24;
 
-        // Pages (killer560, 2026-10-18): the wheel's presets. The page shown here is the one Edit Pets edits and the
-        // wheel opens on; on the wheel itself, scroll or Left/Right changes it.
+        // Pages: the wheel's presets. The page shown here is the one Edit Pets edits and the wheel opens on; on the wheel, scroll or Left/Right changes it.
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Pages", false));
         y += 16;
         // One row as a group: Previous, "Page N of M", Next, then the page's name (the name is saved as it is typed).
@@ -202,7 +199,7 @@ public class PetWheelTab extends BaseTab implements KeyCaptureTab {
                     requestRebuild.run();
                 }).bounds(col2bX, y, col2W, 18).build());
         y += 22;
-        // killer560, 2026-10-18: custom page keys. Left/Right and scroll always work on the wheel as well.
+        // Custom page keys; Left/Right and scroll always work on the wheel too.
         widgets.add(SettingsButtonWidget.builder(pageKeyText("Previous Page", cfg.getPrevPageKeyCode(),
                         capturing == Capturing.PREV_PAGE), btn -> {
                     capturing = Capturing.PREV_PAGE;

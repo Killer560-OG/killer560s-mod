@@ -14,14 +14,8 @@ import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
 /** Croesus (legit): the Chest Profit overlay, Price Mode and the Croesus Profit Logger - see
- *  {@link com.killer560.hub.croesus.ChestProfitFeature}, {@link CroesusProfitLog}. Auto Croesus has its own cheat-only
- *  tab since 2026-10-12 ({@link AutoCroesusTab}; killer560: "separate auto croesus and regular croesus just like etable
- *  and auto etable"), on the same {@link CroesusConfig} fields, so nothing saved moved.
- *  <p>
- *  The session / all-time totals used to be painted into this panel; killer560 (2026-09-20) asked for them to
- *  move out: "Remove the session and all time text inside the mod menu, instead i should type /croesus profit
- *  session or all to see it". They now live in {@code /croesus} ({@link CroesusTrackerScreen}) together with
- *  the item log and the big-drop list, and the button below just opens it. */
+ *  {@link com.killer560.hub.croesus.ChestProfitFeature}, {@link CroesusProfitLog}. Auto Croesus has its own cheat-only tab
+ *  ({@link AutoCroesusTab}) on the same {@link CroesusConfig}. Totals live in {@code /croesus} ({@link CroesusTrackerScreen}). */
 public class CroesusTab extends BaseTab {
 
     private static final int GAP = 8;
@@ -30,7 +24,7 @@ public class CroesusTab extends BaseTab {
         super("Croesus");
     }
 
-    /** The card is ON while any of its features is, OFF only when all are (killer560, 2026-10-14): Chest Profit, the Profit Logger and Hide Opened Runs are separate features. */
+    /** ON while any of Chest Profit, the Profit Logger and Hide Opened Runs is on, OFF only when all are (separate features). */
     @Override
     public List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
         return switchRows(built, "Chest Profit", "Croesus Profit Logger", "Hide Opened Runs", "Reroll Protection",
@@ -88,14 +82,12 @@ public class CroesusTab extends BaseTab {
             y += 6;
         }
 
-        // killer560, 2026-10-12: "make an option to hide opened chests". Its own row, outside Chest Profit: it hides
-        // claimed runs whether or not the values are shown.
+        // Hide Opened Runs: its own row, outside Chest Profit; it hides claimed runs whether or not the values are shown.
         widgets.add(onOffButton("Hide Opened Runs", cfg::isHideOpenedRuns, cfg::setHideOpenedRuns, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 24;
 
-        // ---- Reroll Protection, Kismet Count, Croesus Chests HUD (2026-10-25): each only drops his own click or shows a
-        // number, so legit ----
+        // ---- Reroll Protection, Kismet Count, Croesus Chests HUD: each only drops his own click or shows a number, so legit ----
         widgets.add(onOffButton("Reroll Protection", cfg::isRerollProtectionRaw, cfg::setRerollProtection, cfg::save, requestRebuild, contentX, y, contentWidth, 18));
         y += 20;
         if (cfg.isRerollProtectionRaw()) {
@@ -141,13 +133,11 @@ public class CroesusTab extends BaseTab {
         }
         y += 4;
 
-        // Price Mode (killer560, 2026-10-11): how every Croesus value is priced - the chest overlay, the logger and
-        // Auto Croesus's decisions. Left click steps forward, right click back.
+        // Price Mode: how every Croesus value is priced (overlay, logger, Auto Croesus). Left click steps forward, right click back.
         widgets.add(SettingsButtonWidget.cycleEnum(() -> priceModeText(cfg), cfg::getPriceMode, cfg::setPriceMode, cfg::save).bounds(contentX, y, contentWidth, 18).build());
         y += 24;
 
-        // ---- Theme: ONE for all of Croesus (killer560, 2026-10-18) - the chest profit panel, the Start button and the
-        // /croesus tracker screen all follow it (ScreenThemes.section) ----
+        // ---- Theme: ONE for all of Croesus - the chest profit panel, the Start button and the /croesus tracker (ScreenThemes.section) ----
         widgets.add(com.killer560.hub.gui.ScreenThemes.button("croesus", contentX, y, contentWidth, 18));
         y += 24;
 
@@ -162,7 +152,7 @@ public class CroesusTab extends BaseTab {
                         client.setScreenAndShow(new CroesusTrackerScreen(McCompat.screen(client), CroesusTrackerScreen.View.OVERVIEW));
                     }).bounds(contentX + half + GAP, y, half, 18).build());
             y += 20;
-            // Shared by every profit tracker (killer560, 2026-10-15): whose profit, and whether mod profiles share it.
+            // Shared by every profit tracker: whose profit, and whether mod profiles share it.
             y = com.killer560.hub.gui.profit.ProfitScopeBar.settingsRows(widgets, contentX, y, contentWidth);
         }
 

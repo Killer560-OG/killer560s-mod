@@ -6,54 +6,40 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * One saved layout: a snapshot of "which item belongs in which inventory slot" (killer560: "I should be able to
- * save item locations in my inventory and have them sorted there"). Slot numbering is
- * {@link net.minecraft.world.entity.player.Inventory}'s own item index, 0-35 (0-8 hotbar, 9-35 main storage) - the
- * same numbering {@code autoroutes/ItemIdentity} already reads hotbar slots with, not a container-screen index
- * (those shift depending on which menu is open; see {@link InventorySorterExecutor#toContainerSlot}).
+ * One saved layout: which item belongs in which inventory slot. Slot numbering is {@link net.minecraft.world.entity.player.Inventory}'s
+ * own item index, 0-35 (0-8 hotbar, 9-35 main), not a container-screen index (see {@link InventorySorterExecutor#toContainerSlot}).
  * <p>
- * Only slots that actually held an item when the layout was saved are recorded - an empty slot at save time isn't
- * "the item that belongs here is nothing", it's just not part of the layout, so applying it never tries to empty
- * a slot the layout doesn't mention. Order is insertion order (the order slots were scanned when saved, 0..35),
- * which is also the order the executor tries to satisfy them in - not that it matters for correctness, but it
- * makes a hand-edited file's earlier entries settle first.
- * <p>
- * Since 2026-11-03 a slot may also carry an EXACT key ({@link InvSortMatch}): that copy of the item and no other. And a
- * layout may name FREE slots (killer560, 2026-11-02: leave chosen items out of a layout): whatever is in one when the
- * layout is applied stays there - never claimed for another slot, never moved, never put away.
+ * Only slots that held an item when saved are recorded, in scan order (0..35); an empty slot is simply not part of the
+ * layout, so applying it never empties a slot. A slot may also carry an EXACT key ({@link InvSortMatch}), and a layout may
+ * name FREE slots: whatever is in one stays there, never claimed, moved or put away.
  */
 public final class InventoryLayout {
 
-    /** Inventory index 8, the bottom-right hotbar slot (killer560, 2026-11-03): the Skyblock Menu, dungeon map or arrows, which
-     *  can never be removed, so the sorter treats it as always Free: never a source, a target, fetched into or put away. */
+    /** Inventory index 8: the Skyblock Menu, dungeon map or arrows can never be removed, so the sorter treats it as always
+     *  Free: never a source, a target, fetched into or put away. */
     public static final int LOCKED_SLOT = 8;
 
     private final String name;
     private final Map<Integer, String> slotIdentities;
-    /** Slot -&gt; vanilla item id ({@code minecraft:diamond_sword}) of the item saved there, so the editor can draw
-     *  the layout when that item is not in the inventory right now. Optional; a hand-written file can leave it out. */
+    /** Slot -&gt; vanilla item id of the item saved there, so the editor can draw it when it is not in the inventory. Optional. */
     private final Map<Integer, String> slotIcons;
-    /** Slot -&gt; exact key ({@link InvSortMatch#exact}) of the very item saved there. Optional: a slot without one (any
-     *  layout saved before 2026-11-03) matches any copy of its id. */
+    /** Slot -&gt; exact key ({@link InvSortMatch#exact}) of the very item saved there. Optional: a slot without one matches any copy of its id. */
     private final Map<Integer, String> slotExact;
     /** Slot -> how many the slot held when the layout was saved (absent: an older layout, amount unknown). */
     private final Map<Integer, Integer> slotCounts;
-    /** Slot -&gt; the item's look as a {@code StorageSearchNbtCodec} blob (item, skull skin, model, dye, glint), so an item
-     *  not held right now draws the same icon as when held. Optional: layouts saved before 2026-11-17 have none. */
+    /** Slot -&gt; the item's look as a {@code StorageSearchNbtCodec} blob, so an item not held draws the same icon. Optional. */
     private final Map<Integer, String> slotLooks = new LinkedHashMap<>();
     /** Slots the layout leaves alone (see the class doc). */
     private final Set<Integer> freeSlots;
-    /** Storage mode (killer560, 2026-11-01): before sorting, take the layout's missing items out of storage (Ender
-     *  Chest pages and backpacks the Storage Overlay has seen). */
+    /** Storage mode: before sorting, take the layout's missing items out of storage. */
     private final boolean fetchFromStorage;
     /** Storage mode's dump page ({@code enderchest_3}, {@code backpack_5}): items in the inventory that the layout does
      *  not use are shift-clicked into it first. Null for none. */
     private final String dumpPage;
-    /** The Hypixel loadout (1..{@link #MAX_LOADOUT}; 13-24 are on /loadouts' page 2 and so on) applying the layout selects first,
-     *  or 0 for none (killer560, 2026-11-04: "allow invsort to select a loadout"). */
+    /** The Hypixel loadout (1..{@link #MAX_LOADOUT}) applying the layout selects first, or 0 for none. */
     private final int loadout;
 
-    /** Any /loadouts page (loadout1-1105), as far as Loadout Keybinds can page. */
+    /** Any /loadouts page, as far as Loadout Keybinds can page. */
     public static final int MAX_LOADOUT = com.killer560.hub.loadoutkeybinds.LoadoutKeybindsFeature.MAX_LOADOUT;
 
     public InventoryLayout(String name, Map<Integer, String> slotIdentities) {
@@ -222,7 +208,7 @@ public final class InventoryLayout {
         return slotIdentities.get(slot);
     }
 
-    /** How many slots name an item by its id alone (a layout saved before 2026-11-03): any copy of that id fills them. */
+    /** How many slots name an item by its id alone: any copy of that id fills them. */
     public int looseSlots() {
         return slotIdentities.size() - slotExact.size();
     }

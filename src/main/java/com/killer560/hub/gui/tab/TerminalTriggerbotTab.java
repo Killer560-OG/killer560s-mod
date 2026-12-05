@@ -7,8 +7,8 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Terminal Triggerbot settings - cheat build only, so the whole tab only exists on the cheat jar and its
- *  headers are drawn red. See {@code TerminalTriggerbotFeature}. */
+/** Terminal Triggerbot settings: cheat build only, so the tab exists only on the cheat jar and its headers are red.
+ *  See {@code TerminalTriggerbotFeature}. */
 public class TerminalTriggerbotTab extends BaseTab {
 
     private static final int ROW = 18;

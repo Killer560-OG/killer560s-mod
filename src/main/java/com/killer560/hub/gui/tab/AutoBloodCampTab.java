@@ -11,11 +11,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Auto Blood Camp - Blood Camp's cheat-build automation (Trigger Bot, Aura, and the Trigger Bot's timing), split
- *  out of {@link BloodCampTab}'s old "Cheat Build - Automation" section on 2026-10-07 (killer560: "make auto blood
- *  camp its own cheat tab"). Same {@link BloodCampConfig} fields and JSON keys as before, nothing renamed. Both
- *  automations act on Blood Camp's own predictions, so they still need Blood Camp itself ON (in its own tab); the
- *  note below says so when it is OFF. Only added to its category behind {@code CHEAT_FEATURES_ENABLED}. */
+/** Auto Blood Camp: Blood Camp's cheat-build automation (Trigger Bot, Aura, and the Trigger Bot's timing). Both act on
+ *  Blood Camp's own predictions, so they need Blood Camp itself ON; the note below says so when it is OFF. */
 public class AutoBloodCampTab extends BaseTab {
 
     public AutoBloodCampTab() {
@@ -28,15 +25,14 @@ public class AutoBloodCampTab extends BaseTab {
         return true;
     }
 
-    /** The card is ON while any of its features is, OFF only when all are (killer560, 2026-10-14): Trigger Bot and Aura are separate automations. */
+    /** The card is ON while any of its features is, OFF only when all are: Trigger Bot and Aura are separate automations. */
     @Override
     public List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
         return switchRows(built, "Trigger Bot", "Aura");
     }
 
-    /** True while the menu search builds the page to read its labels: every row is built, so the search finds Trigger
-     *  Offset (and the rest of the Attack Speed group) whatever Never Miss and the switches say (HealthAndManaBarsTab's
-     *  pattern). */
+    /** True while the menu search builds the page: every row is built, so the search finds Trigger Offset (and the rest of
+     *  the Attack Speed group) whatever Never Miss and the switches say. */
     private boolean scanningForSearch;
 
     @Override
@@ -89,7 +85,7 @@ public class AutoBloodCampTab extends BaseTab {
                 }).bounds(col2bX, y, col2W, 18).build());
         y += 22;
 
-        // killer560, 2026-11-01: "Have an option to only toggle as mage." Both automations, so above the Aura's own row.
+        // Only-as-mage toggle for both automations, so above the Aura's own row.
         widgets.add(onOffButton("Mage Only", cfg::isMageOnly, cfg::setMageOnly, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 20;
@@ -149,9 +145,7 @@ public class AutoBloodCampTab extends BaseTab {
             y += 20;
         }
 
-        // killer560, 2026-10-18: "For this menu make a small separator for the attack speed related stuff." Everything
-        // about WHEN a click goes - Auto Detect Lag, Trigger Offset, Never Miss - under one small header. Cheat-only
-        // tab, so the red SectionHeaders style.
+        // Everything about WHEN a click goes (Auto Detect Lag, Trigger Offset, Never Miss) under one small red header.
         if (cfg.getTriggerBotRaw() || cfg.getAuraRaw() || scanningForSearch) {
             widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18,
                     Component.literal("Miss Percent: " + cfg.getMissPercent() + "%"), cfg.getMissPercent() / 100.0) {
@@ -175,22 +169,19 @@ public class AutoBloodCampTab extends BaseTab {
             y += 14;
         }
 
-        // killer560, 2026-10-19: Auto Detect Lag and Trigger Offset show (and act) for the Aura as well - the Aura's first
-        // click on a mob on its way already goes at triggerTargetTicks, and every Blood Camp click waits for the kill
-        // timer moved by the offset (BloodCampFeature#tick).
+        // Auto Detect Lag and Trigger Offset act for the Aura too: its first click on a mob already goes at
+        // triggerTargetTicks, and every click waits for the kill timer moved by the offset (BloodCampFeature#tick).
         if (timing) {
             widgets.add(onOffButton("Auto Detect Lag", cfg::isAutoDetectLag, cfg::setAutoDetectLag, cfg::save,
                     null, contentX, y, contentWidth, 18));
             y += 20;
         }
 
-        // killer560, 2026-11-03: with Never Miss on, Trigger Offset "shouldn't control it" - it does not apply
-        // (BloodCampFeature#effectiveTriggerOffsetTicks), so the row is hidden; the saved value is kept for when Never Miss
-        // goes off again. The search scan still builds it.
+        // With Never Miss on, Trigger Offset does not apply (BloodCampFeature#effectiveTriggerOffsetTicks): the row is
+        // hidden and the value kept. The search scan still builds it.
         if (timing && (!cfg.isNeverMiss() || scanningForSearch)) {
 
-            // killer560, 2026-10-15: "Have the slider go from -10 to 10"; 2026-11-01: "if i slide it left it is early and
-            // right it is late". Ticks from the kill timer, negative (left) early, positive (right) late, default +1.
+            // Ticks from the kill timer: negative (left) early, positive (right) late, default +1.
             int span = BloodCampConfig.MAX_TRIGGER_OFFSET_TICKS - BloodCampConfig.MIN_TRIGGER_OFFSET_TICKS;
             double offsetNorm = (cfg.getTriggerOffsetTicks() - BloodCampConfig.MIN_TRIGGER_OFFSET_TICKS) / (double) span;
             widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18,
@@ -211,8 +202,7 @@ public class AutoBloodCampTab extends BaseTab {
         }
 
         if (timing) {
-            // killer560, 2026-10-15: "add a never miss setting where it attacks the tick it detects the mob is actually
-            // there not just when it thinks it will spawn". Rebuilds: it hides or shows Trigger Offset.
+            // Never Miss attacks the tick the mob is detected, not when it is expected to spawn; rebuilds to hide or show Trigger Offset.
             widgets.add(onOffButton("Never Miss", cfg::isNeverMiss, cfg::setNeverMiss, cfg::save,
                     requestRebuild, contentX, y, contentWidth, 18));
             y += 20;
@@ -224,7 +214,7 @@ public class AutoBloodCampTab extends BaseTab {
     /** The small section header over the attack timing settings. */
     static final String ATTACK_SPEED_HEADER = "Attack Speed";
 
-    /** "Trigger Offset: +1t (late)" - which way the click moves from the kill timer (positive late since 2026-11-01). */
+    /** "Trigger Offset: +1t (late)" - which way the click moves from the kill timer. */
     static String offsetLabel(int ticks) {
         String dir = ticks > 0 ? " (late)" : ticks < 0 ? " (early)" : "";
         return "Trigger Offset: " + (ticks > 0 ? "+" : "") + ticks + " ticks" + dir;

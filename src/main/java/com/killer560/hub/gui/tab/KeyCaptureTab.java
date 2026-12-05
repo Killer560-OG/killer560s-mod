@@ -2,14 +2,9 @@ package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.util.KeyUtil;
 
-/** Implemented by any tab that has a "click to set, then press any key" keybind field - lets
- *  {@link com.killer560.hub.gui.ModScreen#keyPressed} route the next key press to whichever tab is
- *  currently listening, without needing an {@code instanceof} check per tab.
- *
- *  <p>While a row listens, ModScreen does the same for every row (killer560, 2026-11-02: "most of the set keybinds
- *  things wont let me set mouse buttons to it ... fix that for all areas"): any mouse button binds that button
- *  ({@link #onMouseCaptured}), Escape clears it like Backspace (2026-11-29, {@link KeyUtil#captured}), Backspace or Delete
- *  clears it ({@code onKeyCaptured(KeyUtil.NONE)}), and any other key binds that key. */
+/** Implemented by any tab with a "click to set, then press any key" keybind field, so {@link com.killer560.hub.gui.ModScreen#keyPressed}
+ *  can route the next key press to the tab that is listening. Any mouse button binds that button ({@link #onMouseCaptured}), Escape
+ *  clears it like Backspace or Delete ({@link KeyUtil#captured}, {@code onKeyCaptured(KeyUtil.NONE)}), any other key binds that key. */
 public interface KeyCaptureTab {
 
     boolean isListeningForKey();
@@ -24,8 +19,8 @@ public interface KeyCaptureTab {
      *  "capturing" state here (abstract on purpose, so a new key row cannot forget it). */
     void cancelKeyCapture();
 
-    /** Whether this tab can take a MOUSE button as a bind, not just a key - every bind can (2026-11-02); a tab
-     *  overrides this only for a row whose consumer truly cannot read a mouse button. */
+    /** Whether this tab can take a MOUSE button as a bind, not just a key; a tab overrides this only for a row whose consumer cannot
+     *  read a mouse button. */
     default boolean supportsMouseCapture() {
         return true;
     }

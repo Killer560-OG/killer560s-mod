@@ -29,45 +29,13 @@ import java.util.function.Supplier;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Auto Routes settings - see {@link AutoRoutesFeature}. Cheat build only (its category's cheat block), red
- * headers, collapses to the master toggle while OFF (LeverAuraTab / PosmsgTab pattern: an unused feature costs one
- * line).
- * <p>
- * Layout follows killer560's own order (2026-09-16): "Two options at the top. First a toggle for Auto Routes as a
- * whole, second legit or obvious", then the start-node-only option "in the main settings", then recording, the
- * node list for the room you're standing in with delete buttons, colors ("per node type ... or one uniform
- * color"), render style/thickness/height, and one keybind row per command. The "Open Routes Folder" /
- * "Reload Routes" pair is his later "implement a button to open the routes folder so that way it's very easy for
- * you to share your routes config" - the folder holds the one JSON file all routes live in.
- * <p>
- * Every button that changes a route or the recorder goes through {@link AutoRoutesCommands.Action#run()} - the
- * same path as the chat command - so the GUI can't do anything a command can't, and vice versa.
- * <p>
- * Re-laid out 2026-10-04 (killer560): Render Style is the first section under the Auto Routes header; Recording
- * keeps its Start / Stop keys under its buttons; both dropdowns are {@link CollapsibleSection}s, closed by default and
- * remembered, the same as AP3's. "Allow Command Nodes" is gone: command nodes always run.
- * <p>
- * And again the same day ("move the colors above the keybind section. Move the open routes folder near the top.
- * Remove the nodes: ___ section entirely ... Clean up that menu as a whole"), in AP3's house style - full-width master
- * switch, then even two-column rows, every row 20 high on a 24 step, the right column taking whatever the left
- * leaves so both edges line up:
- * <pre>
- *   Auto Routes: ON
- *   Mode | Start From Start Node Only
- *   Open Routes Folder | Reload Routes
- *   Render Style:  Style | Show Node Numbers,  Thickness | Height,  Breaker Block Display | Breaker Block Style
- *   Recording:     Start | Stop,  Start Key | Stop Key
- *   Colors (dropdown)
- *   Keybinds (dropdown)
- * </pre>
- * The per-room node list is gone from the menu; {@code /ar list}, {@code /ar delete}, {@code /ar undo} and
- * {@code /ar clear} (and their keybinds) still do all of it.
+ * Auto Routes settings, cheat build only; collapses to the master toggle while OFF. Every button that changes a route
+ * or the recorder runs {@link AutoRoutesCommands.Action#run()}, the same path as the chat command.
  */
 public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
 
     private static final int GAP = 6;
 
-    /** The slider ranges, which killer560 asked to match ("Thickness and height sliders like the"). */
     private static final double MIN_THICKNESS = 1.0;
     private static final double MAX_THICKNESS = 8.0;
     private static final double MIN_HEIGHT = 0.1;
@@ -75,11 +43,9 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
 
     /** Which keybind row is waiting for a key, or null. */
     private Action capturing;
-    /** Set only while {@link #matchesSearch} builds: the collapsible sections are laid out open so search can see
-     *  the settings in them without forcing them open on screen (AP3's rule). */
+    /** True while search builds: collapsible sections are laid out open. */
     private boolean scanningForSearch;
-    /** Bound under the Recording buttons, so the Keybinds dropdown leaves them out; and the breaker edit row, whose
-     *  button left the old Nodes section (the /ar edit db command still works). */
+    /** Rows bound elsewhere (under the Recording buttons, the breaker edit row), so the Keybinds dropdown skips them. */
     private static final java.util.Set<Action> NOT_IN_KEYBIND_LIST =
             java.util.EnumSet.of(Action.START_RECORD, Action.STOP_RECORD, Action.EDIT_BREAKER);
 
@@ -87,7 +53,7 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
         super("Auto Routes");
     }
 
-    /** Only added to its category behind {@code BuildVariant.CHEAT_FEATURES_ENABLED} - red title. */
+    /** Cheat build only. */
     @Override
     public boolean isCheatOnly() {
         return true;
@@ -129,18 +95,14 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
 
         int right = Math.max(1, contentWidth - half - GAP);
 
-        // Tab description moved into the "Auto Routes" tooltip (mod-wide in-panel-paragraph cleanup, 2026-09-21).
         header(w, contentX, y, contentWidth, "Auto Routes");
-        // Full width, as AP3's master switch is.
         toggle(w, contentX, y, contentWidth, "Auto Routes", cfg::isEnabledRaw, cfg::setEnabled, requestRebuild);
         if (!cfg.isEnabledRaw()) {
             return w;
         }
 
-        // "second legit or obvious - in legit mode it rotates for every etherwarp" (killer560). Legit also forces
-        // start-node-only on, so flipping it rebuilds to show that row locked. Legit/Obvious is explained by the
-        // "Mode" tooltip. killer560, 2026-10-11: obvious only until legit is finished, so the row exists only in a
-        // -PtestingBuild jar; elsewhere Start From Start Node Only takes the full width.
+        // Legit also forces start-node-only on, so flipping it rebuilds. The row exists only in a -PtestingBuild jar;
+        // elsewhere Start From Start Node Only takes the full width.
         boolean modeRow = AutoRoutesConfig.legitModeSelectable();
         if (modeRow) {
             w.add(SettingsButtonWidget.cycling(modeText(cfg), (btn, dir) -> {
@@ -156,21 +118,18 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
                     cfg.save();
                     requestRebuild.run();
                 }).bounds(modeRow ? contentX + half + GAP : contentX, y[0], modeRow ? right : contentWidth, 20).build();
-        // Interlock #6 in the spec: forced on in legit mode. Grayed rather than hidden so the user can see WHY
-        // the route won't pick up halfway through (the "(forced in Legit)" suffix no longer fits a half-width cell;
-        // the grayed ON says the same).
+        // Forced on in legit mode: grayed, not hidden, so the user sees why.
         startOnly.active = !cfg.isLegitMode();
         w.add(startOnly);
         y[0] += 24;
-        // killer560, 2026-10-05: after he clicks a trapped chest, kill the mimic - Off / Hyperion / Spirit Sceptre.
+        // After a trapped chest click: kill the mimic with Off / Hyperion / Spirit Sceptre.
         w.add(SettingsButtonWidget.cycleEnum(() -> killMimicText(cfg), cfg::getKillMimic, cfg::setKillMimic, cfg::save).bounds(contentX + half + GAP, y[0], right, 20).build());
         y[0] += 24;
-        // Zero Ping Chain, Blink The Chain and Charged Chain left this tab (zpewunify-1111, killer560 2026-11-11: "have it
-        // all come from zpew"): the Etherwarp tab's Works For / Multi Warps For Auto Routes drive the chain now.
-        // killer560, 2026-10-26: paths are planned with Transmission Tuners; off by default, on for a player without them.
+        // Zero Ping Chain, Blink The Chain and Charged Chain come from the Etherwarp tab's Works For / Multi Warps For Auto Routes.
+        // Paths are planned with Transmission Tuners; off by default, on for a player without them.
         toggleCell(w, contentX, y[0], half, "Replan For My Range", cfg::isReplanForRange,
                 cfg::setReplanForRange, null);
-        // killer560, 2026-10-16: "kill mimic also needs a timeout slider" - how long the Spirit Sceptre keeps at it.
+        // How long the Spirit Sceptre keeps at the mimic.
         slider(w, contentX + half + GAP, y[0], right,
                 () -> String.format(Locale.US, "Mimic Timeout: %.1f s", cfg.getMimicTimeoutTicks() / 20.0),
                 (cfg.getMimicTimeoutTicks() - AutoRoutesConfig.MIN_MIMIC_TIMEOUT_TICKS)
@@ -178,9 +137,9 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
                 v -> cfg.setMimicTimeoutTicks((int) Math.round(AutoRoutesConfig.MIN_MIMIC_TIMEOUT_TICKS
                         + v * (AutoRoutesConfig.MAX_MIMIC_TIMEOUT_TICKS - AutoRoutesConfig.MIN_MIMIC_TIMEOUT_TICKS))));
         y[0] += 24;
-        // killer560, 2026-10-05: what a crypt node attacks with.
+        // What a crypt node attacks with.
         w.add(SettingsButtonWidget.cycleEnum(() -> cryptWeaponText(cfg), cfg::getCryptWeapon, cfg::setCryptWeapon, cfg::save).bounds(contentX, y[0], half, 20).build());
-        // killer560, 2026-10-05: how long a crypt node attacks before moving on, in case the undead walk out of reach.
+        // How long a crypt node attacks before moving on.
         slider(w, contentX + half + GAP, y[0], right,
                 () -> String.format(Locale.US, "Crypt Attack Time: %.1f s", cfg.getCryptAttackTicks() / 20.0),
                 (cfg.getCryptAttackTicks() - AutoRoutesConfig.MIN_CRYPT_ATTACK_TICKS)
@@ -188,7 +147,7 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
                 v -> cfg.setCryptAttackTicks((int) Math.round(AutoRoutesConfig.MIN_CRYPT_ATTACK_TICKS
                         + v * (AutoRoutesConfig.MAX_CRYPT_ATTACK_TICKS - AutoRoutesConfig.MIN_CRYPT_ATTACK_TICKS))));
         y[0] += 24;
-        // killer560, 2026-10-13: a bat node, "just like crypts" - its own weapon and attack time.
+        // A bat node's weapon and attack time.
         w.add(SettingsButtonWidget.cycleEnum(() -> batWeaponText(cfg), cfg::getBatWeapon, cfg::setBatWeapon, cfg::save).bounds(contentX, y[0], half, 20).build());
         slider(w, contentX + half + GAP, y[0], right,
                 () -> String.format(Locale.US, "Bat Attack Time: %.1f s", cfg.getBatAttackTicks() / 20.0),
@@ -197,13 +156,13 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
                 v -> cfg.setBatAttackTicks((int) Math.round(AutoRoutesConfig.MIN_CRYPT_ATTACK_TICKS
                         + v * (AutoRoutesConfig.MAX_CRYPT_ATTACK_TICKS - AutoRoutesConfig.MIN_CRYPT_ATTACK_TICKS))));
         y[0] += 24;
-        // killer560, 2026-11-15: in a Master Mode floor a crypt / Mimic / Prince kill step makes one use and moves on; Skip Kills skips it.
+        // In a Master Mode floor a crypt / Mimic / Prince kill step makes one use and moves on; Skip Kills skips it.
         toggleCell(w, contentX, y[0], half, "Master Mode: One Try", cfg::isMasterOneTry, cfg::setMasterOneTry, requestRebuild);
         if (cfg.isMasterOneTry() || scanningForSearch) {
             toggleCell(w, contentX + half + GAP, y[0], right, "Master Mode: Skip Kills", cfg::isMasterSkipKills, cfg::setMasterSkipKills, null);
         }
         y[0] += 24;
-        // killer560, 2026-10-06: a pace for chained etherwarps, 1-20 a second - a spacing, not a per-second budget.
+        // Pace for chained etherwarps, 1-20 a second: a spacing, not a budget.
         int warpSpan = AutoRoutesConfig.MAX_WARPS_PER_SECOND - AutoRoutesConfig.MIN_WARPS_PER_SECOND;
         slider(w, contentX, y[0], contentWidth,
                 () -> "Etherwarps Per Second: " + cfg.getEtherwarpsPerSecond(),
@@ -213,8 +172,7 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
         w.add(SettingsButtonWidget.cycleEnum(() -> Component.literal("Breaker Style: §e" + cfg.getBreakStyle().label),
                 cfg::getBreakStyle, cfg::setBreakStyle, cfg::save).bounds(contentX, y[0], contentWidth, 20).build());
         y[0] += 24;
-        // killer560, 2026-10-15: a HUD of how far the room's route got, and of the rooms Auto Clear, Auto Secret and Autopilot
-        // plan to do next.
+        // HUD of the room's route progress and the rooms Auto Clear, Auto Secret and Autopilot plan next.
         toggleCell(w, contentX, y[0], half, "Progress HUD", cfg::isProgressHud, cfg::setProgressHud, requestRebuild);
         if (cfg.isProgressHud()) {
             int roomSpan = AutoRoutesConfig.MAX_PROGRESS_ROOMS - AutoRoutesConfig.MIN_PROGRESS_ROOMS;
@@ -225,7 +183,6 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
         }
         y[0] += 24;
 
-        // killer560, 2026-10-04: "Move the open routes folder near the top" - where AP3 keeps Open AP3 Folder.
         // Filename and share/reload instructions are in the two buttons' tooltips.
         w.add(SettingsButtonWidget.builder(Component.literal("Open Routes Folder"), btn -> openRoutesFolder())
                 .bounds(contentX, y[0], half, 20).build());
@@ -237,10 +194,10 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
 
         buildRenderSection(w, cfg, contentX, y, contentWidth, half);
         buildRecordingSection(w, cfg, contentX, y, contentWidth, half, requestRebuild);
-        // killer560, 2026-10-04: "move the colours above the keybind section" - the two dropdowns close the tab.
+        // The two dropdowns close the tab.
         buildColourSection(w, cfg, contentX, y, contentWidth, half, requestRebuild);
         buildKeybindSection(w, cfg, contentX, y, contentWidth, requestRebuild);
-        // The node editor's Theme (/ar edit; screen sweep 2026-10-13).
+        // The node editor's Theme (/ar edit).
         com.killer560.hub.gui.ScreenThemes.append(w, com.killer560.hub.autoroutes.AutoRoutesEditScreen.THEME_ID,
                 contentX, contentWidth, contentY);
         return w;
@@ -265,15 +222,12 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
         stop.active = recording;
         w.add(stop);
         y[0] += 24;
-        // killer560, 2026-10-04: "Add keybinds to the stop and start recording buttons" - right under them.
+        // Start / Stop keys sit right under the buttons.
         keybindRow(w, cfg, Action.START_RECORD, x, y[0], half);
         keybindRow(w, cfg, Action.STOP_RECORD, x + half + GAP, y[0], right);
         y[0] += 24;
 
-        // No "Stop Route" button here on purpose: RouteExecutor stops on ANY screen opening, this one
-        // included, so a route can never still be running by the time this tab draws. The button was
-        // unreachable and its tooltip described something nobody could ever see (2026-09-16 review).
-        // Usage note already covered by the "Recording" tooltip.
+        // No Stop Route button: RouteExecutor stops on any screen opening, so a route never runs while this tab draws.
     }
 
     private void buildColourSection(List<AbstractWidget> w, AutoRoutesConfig cfg, int x, int[] y, int width, int half,
@@ -287,7 +241,6 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
         if (!open) {
             return;
         }
-        // "Colour options per node type (superboom nodes red, bat nodes bat-coloured, etc.) or one uniform colour."
         int right = Math.max(1, width - half - GAP);
         // The switch and the always-there Active Node Color share the first row.
         toggleCell(w, x, y[0], half, "Uniform Color", cfg::isUniformColor, cfg::setUniformColor, rebuild);
@@ -328,8 +281,7 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
                 (cfg.getHeight() - MIN_HEIGHT) / (MAX_HEIGHT - MIN_HEIGHT),
                 v -> cfg.setHeight((float) (Math.round((MIN_HEIGHT + v * (MAX_HEIGHT - MIN_HEIGHT)) * 10.0) / 10.0)));
         y[0] += 24;
-        // killer560, 2026-10-06: "have an option under auto routes for it to be waypoints or highlights" - how a
-        // breaker node's picked blocks are drawn in edit mode, Breaker Aura's Display and Box Style for these blocks.
+        // How a breaker node's picked blocks are drawn in edit mode (Breaker Aura's Display and Box Style).
         w.add(SettingsButtonWidget.cycleEnum(() -> breakerDisplayText(cfg), cfg::getBreakerDisplay, cfg::setBreakerDisplay, cfg::save).bounds(x, y[0], half, 20).build());
         w.add(SettingsButtonWidget.cycleEnum(() -> breakerStyleText(cfg), cfg::getBreakerStyle, cfg::setBreakerStyle, cfg::save).bounds(x + half + GAP, y[0], right, 20).build());
         y[0] += 24;
@@ -363,8 +315,7 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(x, y, Math.max(1, width), 20).build());
     }
 
-    /** Search has to see the settings inside a collapsed section without opening it on screen, so the scan builds
-     *  with both laid out open (Ap3Tab's approach). Only ever run from the search field's responder. */
+    /** Scans with both sections laid out open so search sees their settings (Ap3Tab's approach). Only from the search responder. */
     @Override
     public List<AbstractWidget> searchScanWidgets() {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
@@ -466,10 +417,7 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
         return sb.toString();
     }
 
-    /** The picker's "reset" color per node type - killer560's examples: "superboom nodes red, bat nodes
-     *  bat-colored" (a Spirit Sceptre use node, so a dark bat-purple). Mirror any change in the core config. */
-    /** Delegates rather than keeping a second table - the duplicate had drifted from the shipped defaults
-     *  for seven node types, so "reset" set a color that was never the default (2026-09-16 review). */
+    /** Delegates to the core config's defaults. */
     private static int defaultColor(RouteNode.Type type) {
         return AutoRoutesConfig.defaultNodeColor(type);
     }
@@ -492,7 +440,6 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
         }
     }
 
-    // ---- widget helpers (LeverAuraTab pattern) ----
 
     private static void header(List<AbstractWidget> w, int x, int[] y, int width, String text) {
         y[0] += 6;
@@ -500,8 +447,7 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
         y[0] += 16;
     }
 
-    /** A full row ON/OFF toggle; a non-null {@code rebuild} rebuilds the tab (master toggles and anything that
-     *  collapses). */
+    /** A full-row ON/OFF toggle; a non-null {@code rebuild} rebuilds the tab. */
     private static void toggle(List<AbstractWidget> w, int x, int[] y, int width, String name, Supplier<Boolean> getter,
                                Consumer<Boolean> setter, Runnable rebuild) {
         toggleCell(w, x, y[0], width, name, getter, setter, rebuild);

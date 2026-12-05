@@ -17,9 +17,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Misc's Collection Tracker card ({@link CollectionTracker}): the switch, Show Rate, then the picker - a search box and one
- * switch per collection, grouped by Hypixel's categories (Farming, Mining, Combat, Foraging, Fishing, Rift). Typing in the
- * search hides the rows that do not match and closes the gaps, without a rebuild, so the box keeps the cursor.
+ * Misc's Collection Tracker card ({@link CollectionTracker}): the switch, Show Rate, then a search box and one switch per
+ * collection, grouped by Hypixel's categories. Typing in the search hides non-matching rows without a rebuild, so the box keeps the cursor.
  */
 public class CollectionTrackerTab extends BaseTab {
 

@@ -22,52 +22,27 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
- * Real Skyblock item browser panel, referencing the classic Not Enough Updates 1.8.9 mod's own
- * real item panel per killer560's own description ("I essentially want neu's search feature... best
- * reference for you"). Draws a persistent, searchable grid of every real Skyblock item on the side of
- * any real {@link AbstractContainerScreen}, sharing the exact same search query as
- * {@link InventorySearchFeature} - typing filters this panel's real item grid live, and the same real
- * Ctrl+F toggle both features already share starts/stops typing.
+ * Item browser panel (after NEU's): a persistent, searchable grid of every Skyblock item on the side of any
+ * {@link AbstractContainerScreen}, filtered by the same query as {@link InventorySearchFeature} (and its Ctrl+F toggle).
+ * Item data and icons come from {@link SkyblockItemRepository} (Hypixel's public {@code /v2/resources/skyblock/items}) and
+ * {@link SkyblockItemStackFactory}.
  * <p>
- * Item data and icons are real, not placeholders - see {@link SkyblockItemRepository} (Hypixel's own
- * public, keyless {@code /v2/resources/skyblock/items} resource) and {@link SkyblockItemStackFactory}.
+ * The grid always fills the available screen height ({@link #layout}); the whole panel is drawn through one pose transform
+ * (the scale slider), so fills and icons are in LOCAL (pre-scale) pixels. Hovering shows the item's tooltip
+ * ({@link #buildTooltipLines}, lore from {@link NeuItemData}); a left click opens {@link ItemCraftView}. The panel has no
+ * search box of its own: it filters by Inventory Search's bar. It is drawn inside the container's own render pass
+ * ({@code ItemBrowserRenderMixin}, {@code ItemBrowserRecipeBookRenderMixin}) so its tooltip lands before the deferred
+ * tooltip pass. Every minion's tiers collapse into one cell that opens a tier picker ({@link ItemCraftView#openTiers}).
  * <p>
- * killer560 (2026-09-21): "make it take up the full screen height wise, allow me to adjust the item
- * width up to 20, and the overall scale of it. Make it so if i hover an item it tells me its lore and if
- * i left click on it then itll open up the menu showing how to craft/obtain it. Make the adjusters
- * slider bars. Make it so I can adjust if it is horizontal or vertical and how it is centered as well."
- * <ul>
- *   <li>Full height - {@link #layout} always sizes the grid to fill the available screen height (a
- *   fixed top/bottom margin either side), instead of a separate fixed row count.</li>
- *   <li>Item width up to 20 - {@link ItemBrowserConfig#MAX_COLUMNS}.</li>
- *   <li>Overall scale - the whole panel is drawn through one pose transform (same approach as
- *   {@code StorageOverlayFeature}'s own scale slider), so every fill/outline/item icon below is in
- *   LOCAL (pre-scale) pixel coordinates.</li>
- *   <li>Hover lore / left-click craft-obtain - {@link #buildTooltipLines} and {@link ItemCraftView}.</li>
- *   <li>Slider adjusters / horizontal-vertical / centering - {@link ItemBrowserConfig}; see its own
- *   field docs for exactly what "horizontal/vertical" and "centered" were read as.</li>
- * </ul>
- * <p>
- * 2026-10-11 (killer560): the panel has no search box of its own any more - "Do not move my search bar above the
- * menu the search bar should stay in the bottom middle of my screen like normal" - it filters by Inventory Search's
- * bar at the bottom middle. Hovering an item shows its real tooltip (the reference repo lore, {@link NeuItemData}); the panel is
- * drawn inside the container's own render pass ({@code ItemBrowserRenderMixin}, {@code ItemBrowserRecipeBookRenderMixin})
- * so its tooltip is set before the frame's deferred tooltip pass, the way the Storage Overlay does it. Every minion's
- * tiers collapse into one cell that opens a tier picker ({@link ItemCraftView#openTiers}). Sorting defaults to value
- * high to low; the old "Default" (catalog order) sort is gone.
- * <p>
- * Watches its own per-frame cost per the brief: {@link #filteredItemsCached} only re-filters the ~5,655
- * item catalog when the query (or the catalog reference itself, after a background refresh) actually
- * changes, instead of every single frame regardless of whether anything moved.
+ * {@link #filteredItemsCached} re-filters the ~5,655 item catalog only when the query, the catalog reference or the sort
+ * mode changes.
  */
 public final class ItemBrowserFeature {
 
     private static final int CELL_SIZE = 18;
-    /** Space above the grid. The panel's own search header was removed 2026-10-11 (see the class doc). */
+    /** Space above the grid. */
     private static final int HEADER_HEIGHT = 4;
-    /** killer560 (2026-09-27): "make a button at the bottom of it in my inventory to sort by things like
-     *  value, a-z, ect." - the sort button's own row, reserved below the item grid the same way
-     *  HEADER_HEIGHT is reserved above it. */
+    /** The sort button's row, reserved below the item grid like HEADER_HEIGHT above it. */
     private static final int FOOTER_HEIGHT = 20;
     private static final int PADDING = 4;
     /** Real screen-space margins the panel's full-height box is measured between. */
@@ -135,9 +110,8 @@ public final class ItemBrowserFeature {
             }
             ItemBrowserConfig cfg = ItemBrowserConfig.getInstance();
             int button = com.killer560.hub.compat.McInput.button(event);
-            // The sort button (right at the panel's bottom) responds to both buttons - left cycles the
-            // mode forward, right goes back one, same repo-wide rule every other cycling button follows
-            // (see SettingsButtonWidget). Everything else in the panel stays left-click only, unchanged.
+            // The sort button (right at the panel's bottom) responds to both buttons: left cycles the mode forward, right
+            // goes back one. Everything else in the panel stays left-click only.
             if (!cfg.isEnabled() || !showsOn(containerScreen, cfg) || (button != 0 && button != 1)) {
                 return true;
             }
@@ -163,8 +137,7 @@ public final class ItemBrowserFeature {
                     ItemCraftView.open(clicked);
                 }
             }
-            // Either way the click landed inside the panel - never let it fall through onto a real slot
-            // underneath.
+            // Either way the click landed inside the panel - never let it fall through onto a real slot underneath.
             return false;
         });
 
@@ -183,8 +156,8 @@ public final class ItemBrowserFeature {
         render(screen, graphics, mouseX, mouseY);
     }
 
-    /** killer560 (2026-10-18): with "Only In Inventory" on (the default), the panel is drawn and clickable only on the
-     *  player's own inventory screen; every other container (chests, NPC and Bazaar menus...) gets none of it. */
+    /** With "Only In Inventory" on (the default), the panel is drawn and clickable only on the player's own inventory
+     *  screen. */
     private static boolean showsOn(AbstractContainerScreen<?> screen, ItemBrowserConfig cfg) {
         return !cfg.isInventoryOnly() || screen instanceof InventoryScreen;
     }
@@ -194,11 +167,8 @@ public final class ItemBrowserFeature {
         return ItemCraftView.isOpen() && ItemBrowserConfig.getInstance().isEnabled();
     }
 
-    /** Re-filters (and re-sorts) the real item catalog only when the query text, the catalog reference
-     *  itself (a background {@link SkyblockItemRepository#refreshAsync} replaces that reference), or the
-     *  sort mode actually changed - per the brief's "watch per-frame cost" note, this used to re-run a
-     *  full stream filter over the ~5,655-item catalog on every single frame regardless of whether
-     *  anything had moved at all. */
+    /** Re-filters (and re-sorts) the catalog only when the query text, the catalog reference (replaced by a background
+     *  {@link SkyblockItemRepository#refreshAsync}) or the sort mode changed. */
     private static List<SkyblockItemEntry> filteredItemsCached() {
         String query = InventorySearchFeature.getQuery();
         List<SkyblockItemEntry> all = SkyblockItemRepository.getItems();
@@ -267,8 +237,7 @@ public final class ItemBrowserFeature {
     /** @return every tier of {@code entry}'s minion, lowest first, or just {@code entry} when it is not a minion. */
     public static List<SkyblockItemEntry> minionTiers(SkyblockItemEntry entry) {
         // Asked per grid cell per frame (the tier-stack corner mark): kept per entry until the catalog list is replaced,
-        // instead of a regex match and a group substring per cell per frame (fps pass 2026-10-19). The answer depends
-        // only on the entry's id and the catalog's minion groups, which are rebuilt only for a new catalog list.
+        // instead of a regex match and a group substring per cell per frame.
         List<SkyblockItemEntry> catalog = SkyblockItemRepository.getItems();
         if (catalog != tiersSource) {
             TIERS.clear();
@@ -307,8 +276,7 @@ public final class ItemBrowserFeature {
         return MINION_TIER_SUFFIX.matcher(entry.name()).replaceFirst("");
     }
 
-    // Compiled once: both are called per tier cell per frame while the minion tier list is open (fps pass 2026-10-19;
-    // String.replaceFirst and an inline Pattern.compile each compiled the pattern again on every call).
+    // Compiled once: both are called per tier cell per frame while the minion tier list is open.
     private static final java.util.regex.Pattern MINION_TIER_SUFFIX = java.util.regex.Pattern.compile("\\s+[IVXLC]{1,8}$");
     private static final java.util.regex.Pattern MINION_TIER_LABEL = java.util.regex.Pattern.compile("\\s([IVXLC]{1,8})$");
 
@@ -318,13 +286,10 @@ public final class ItemBrowserFeature {
         return m.find() ? m.group(1) : String.valueOf(minionTier(entry));
     }
 
-    /** killer560 (2026-09-27): "make a button... to sort by things like value, a-z, ect." Value comes
-     *  from {@link SkyblockItemValue} (same source the tooltip setting below uses) - an item with no
-     *  known price always sorts to the end of a value sort, in either direction, rather than landing at
-     *  an arbitrary spot among the priced ones. */
+    /** Sorts by {@link SkyblockItemValue} (the tooltip setting's source); an unpriced item sorts to the end of a value
+     *  sort in either direction. */
     private static void sort(List<SkyblockItemEntry> filtered, ItemBrowserConfig.SortMode sortMode) {
-        // The sort key is read once per entry, not inside the comparator (that lowercased a name, or built a price
-        // key and looked it up, about 2 x n log n times on every keystroke of the search).
+        // The sort key is read once per entry, not inside the comparator.
         boolean byValue = sortMode == ItemBrowserConfig.SortMode.VALUE_HIGH_LOW || sortMode == ItemBrowserConfig.SortMode.VALUE_LOW_HIGH;
         List<Keyed> keyed = filtered.stream()
                 .map(e -> new Keyed(e, byValue ? null : e.name().toLowerCase(Locale.ROOT), byValue ? SkyblockItemValue.getValue(e.id()) : null))
@@ -360,8 +325,7 @@ public final class ItemBrowserFeature {
             case CENTER -> (screen.width - screenW) / 2;
             case RIGHT -> screen.width - screenW - SIDE_MARGIN;
         };
-        // The panel ends above the Inventory Search bar's fixed bottom-middle spot when it reaches over it (centered, or
-        // wide enough) - killer560, 2026-11-02: "adjust other menus around it".
+        // The panel ends above the Inventory Search bar's fixed bottom-middle spot when it reaches over it.
         int bottom = screen.height - BOTTOM_MARGIN;
         int[] bar = InventorySearchFeature.reservedRect(screen);
         if (bar != null && screenX < bar[2] && bar[0] < screenX + screenW) {
@@ -382,8 +346,7 @@ public final class ItemBrowserFeature {
         return cfg.isHorizontal() ? row * layout.columns() + col : col * layout.rows() + row;
     }
 
-    /** The sort footer's text, short enough to stay inside the panel: "Sort: Value: High-Low" ran past a 5-column panel's
-     *  edge (killer560's 2026-11-02 screenshot), so a narrow panel drops "Sort: " and then cuts the label. */
+    /** The sort footer's text, short enough to stay inside the panel: a narrow panel drops "Sort: " and then cuts the label. */
     static String footerText(ItemBrowserConfig cfg, int room) {
         var font = Minecraft.getInstance().font;
         String full = "Sort: " + cfg.getSortMode().label();
@@ -504,9 +467,7 @@ public final class ItemBrowserFeature {
                 graphics.text(Minecraft.getInstance().font, "§7No matches", gridX, gridY + 4, 0xFFAAAAAA, false);
             }
 
-            // killer560 (2026-09-27): "make a button at the bottom of it... to sort by things like value,
-            // a-z, ect." Same dark/amber theme as every other control - left-click cycles the mode
-            // forward, right-click back (see the click handler above).
+            // The sort button: left-click cycles the mode forward, right-click back (see the click handler above).
             int footerY = footerLocalY(layout);
             boolean footerHovered = localMouseY >= footerY && localMouseY < footerY + FOOTER_HEIGHT
                     && localMouseX >= 0 && localMouseX < localWidth;
@@ -517,10 +478,8 @@ public final class ItemBrowserFeature {
             graphics.pose().popMatrix();
         }
 
-        // killer560 (2026-09-21): "if i hover an item it tells me its lore" - real tooltip lines are
-        // drawn in real screen space (setTooltipForNextFrame ignores the pose transform above, same as
-        // every other overlay panel in this mod that does this), so this runs after popMatrix using the
-        // real, untransformed mouseX/mouseY.
+        // Tooltip lines are drawn in real screen space (setTooltipForNextFrame ignores the pose transform), so this runs
+        // after popMatrix with the untransformed mouseX/mouseY.
         if (hoveredEntry != null && !ItemCraftView.isOpen()) {
             graphics.setTooltipForNextFrame(Minecraft.getInstance().font, buildTooltipLines(hoveredEntry),
                     Optional.empty(), mouseX, mouseY);
@@ -531,13 +490,11 @@ public final class ItemBrowserFeature {
         }
     }
 
-    /** The item's tooltip: its real lore from the reference item repo once that has arrived (killer560, 2026-10-11:
-     *  "make it so hovering something there shows its tooltip"), else what Hypixel's catalog has (name, tier,
-     *  category, description, NPC sell price). Ends with the value and a hint line. Public for the craft view. */
+    /** The item's tooltip: its lore from the reference item repo once that has arrived, else what Hypixel's catalog has
+     *  (name, tier, category, description, NPC sell price). Ends with the value and a hint line. Public for the craft view. */
     public static List<Component> buildTooltipLines(SkyblockItemEntry entry) {
-        // Asked every frame the mouse rests on a cell. The answer only changes with the entry, whether its the reference lore has
-        // arrived, its price, or whether the tier picker is open, so the last one built is kept (a wrapped description
-        // and the Component list were rebuilt per frame). Callers only read the list.
+        // Asked every frame the mouse rests on a cell; the answer only changes with the entry, the reference lore, its price
+        // or the tier picker, so the last one built is kept.
         List<SkyblockItemEntry> tiers = minionTiers(entry);
         boolean stack = tiers.size() > 1 && ItemCraftView.openTierList() == null;
         NeuItemData.Info neu = NeuItemData.get(entry.id());

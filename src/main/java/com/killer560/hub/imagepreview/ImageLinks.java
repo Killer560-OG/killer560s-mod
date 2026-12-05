@@ -148,9 +148,8 @@ public final class ImageLinks {
     }
 
     /**
-     * What to fetch for {@code url}, or null when it is not a picture link we would show (wrong scheme, a Discord link to
-     * a file that is not a picture, a page while Any Host is off...). The host rule is applied here too, so a null means
-     * "show nothing at all".
+     * What to fetch for {@code url}, or null when it is not a picture link we would show (wrong scheme, a non-picture
+     * Discord file, a page while Any Host is off...). The host rule applies here too: null means show nothing.
      */
     public static Target classify(String url, boolean anyHost) {
         URI u;

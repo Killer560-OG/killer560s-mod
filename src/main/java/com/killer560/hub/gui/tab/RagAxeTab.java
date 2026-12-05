@@ -17,10 +17,8 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Rag Axe settings - Ragnarock cast detection, the channel/buff/cooldown timers and the built-in "rag now"
- *  prompts (see {@link com.killer560.hub.ragaxe.RagAxeFeature} and {@link RagAxePrompt} for every timing and
- *  its source). Master and all prompts ship OFF; every change saves immediately. Informational only, so no
- *  cheat-only (red) headers here. */
+/** Rag Axe settings: Ragnarock cast detection, the channel/buff/cooldown timers and the "rag now" prompts (see
+ *  {@link com.killer560.hub.ragaxe.RagAxeFeature} and {@link RagAxePrompt}). Master and prompts ship OFF. Informational only. */
 public class RagAxeTab extends BaseTab {
 
     public RagAxeTab() {

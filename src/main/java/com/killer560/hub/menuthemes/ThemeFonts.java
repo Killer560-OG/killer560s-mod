@@ -8,11 +8,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Theme Font (killer560, 2026-10-21: "Add an option for custom fonts based on the theme"): each menu theme can bring a
- * font from the Font setting's own list (Minecraft's, the four bundled OFL fonts, or one in the fonts folder), or Keep
- * Current, the default, which leaves the Font setting as it is. The theme is the mod menu's ({@link MenuConfig#getTheme()});
- * where the font is drawn (Font Applies To) and its size stay the Font setting's. {@code CustomFonts.refresh} asks
- * {@link #effective} which font to build, so switching theme rebuilds the font on the next tick.
+ * Theme Font: each menu theme can bring a font from the Font setting's own list, or Keep Current (the default), which
+ * leaves the Font setting as it is. The theme is the mod menu's ({@link MenuConfig#getTheme()}); where the font is drawn
+ * and its size stay the Font setting's. {@code CustomFonts.refresh} asks {@link #effective} which font to build, so a
+ * theme switch rebuilds it on the next tick.
  */
 public final class ThemeFonts {
 

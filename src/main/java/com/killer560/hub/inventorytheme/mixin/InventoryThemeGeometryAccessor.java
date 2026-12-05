@@ -5,24 +5,14 @@ import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-/** Real vanilla {@code AbstractContainerScreen#leftPos}/{@code #topPos}/{@code #imageWidth}/
- *  {@code #imageHeight}/{@code #titleLabelX}/{@code #titleLabelY}/{@code #inventoryLabelX}/
- *  {@code #inventoryLabelY}/{@code #playerInventoryTitle} are all {@code protected} with no public
- *  getters - a read-only accessor mixin (exposes the existing fields, injects no new behavior) so
- *  {@link com.killer560.hub.inventorytheme.InventoryThemeFeature} can place the themed panel/slot
- *  backdrops/highlight/labels at the exact same screen positions vanilla's own layout already computed.
- *  Same lowest-risk accessor shape already used by
- *  {@code com.killer560.hub.slotbinds.mixin.AbstractContainerScreenAccessor} and
- *  {@code com.killer560.hub.inventorysearch.mixin.ContainerScreenPositionAccessor} - a separate local
- *  copy rather than importing theirs, matching this repo's existing per-feature accessor convention.
+/** Read-only accessor for the protected {@code AbstractContainerScreen} geometry fields ({@code leftPos},
+ *  {@code topPos}, image size, label positions, {@code playerInventoryTitle}), so
+ *  {@link com.killer560.hub.inventorytheme.InventoryThemeFeature} can place the themed panel, backdrops, highlight
+ *  and labels where vanilla's layout put them. A separate copy per feature is the repo's accessor convention.
  *  <p>
- *  Deliberately mixed into {@code AbstractContainerScreen} only, even though
- *  {@code InventoryThemeInventoryBackgroundMixin}/{@code InventoryThemeInventoryLabelsMixin} target the
- *  concrete {@code InventoryScreen} subclass: an interface mixin applied to an ancestor class is
- *  inherited by every subclass instance at the normal JVM level, so casting a real
- *  {@code InventoryScreen} to this interface works exactly the same as casting a {@code ContainerScreen}
- *  - and avoids ever needing {@code @Shadow} to reach a superclass-declared field from a mixin whose
- *  {@code @Mixin} target is the subclass, which is the less-certain of the two approaches. */
+ *  Mixed into {@code AbstractContainerScreen} only, though the InventoryScreen mixins target the subclass: an
+ *  interface mixin on an ancestor is inherited by every subclass instance, so casting an {@code InventoryScreen}
+ *  works the same, and no {@code @Shadow} of a superclass field is needed. */
 @Mixin(AbstractContainerScreen.class)
 public interface InventoryThemeGeometryAccessor {
 

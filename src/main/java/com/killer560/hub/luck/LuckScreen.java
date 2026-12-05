@@ -19,11 +19,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * {@code /luck} (and {@code /profit luck}): How Lucky Are You. Headline cards (overall luck, drops got against expected,
- * how many drops are above and below their odds), the drop list on the left, and on the right the selected drop's odds
- * with a calculator (attempts and Magic Find steppers: left click adds, right click takes away) - or, with nothing
- * selected, the latest drops. Switches: This Profile / All Profiles / Other Mod Users, a group filter, the sort, and
- * which chest odds to use.
+ * {@code /luck} (and {@code /profit luck}): How Lucky Are You. Headline cards, the drop list on the left, and on the
+ * right the selected drop's odds with a calculator (or the latest drops when none is selected), plus switches for
+ * profile, group filter, sort and chest odds.
  */
 public class LuckScreen extends Screen implements MenuThemedScreen {
 

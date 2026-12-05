@@ -36,14 +36,10 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Pattern;
 
 /**
- * Dump Into Chest (killer560, 2026-11-04: "for inventory sort make an option to dump all items into a chest as well").
- * With a chest, Ender Chest page, backpack or barrel open, a button on the screen (or the Dump Key) shift-clicks every
- * item of the player's inventory into the container: one shift-click per paced tick through {@link ActionGate}, at the
- * sorter's own Ticks Between Moves. Never slot 8 (Hypixel's locked slot, {@link InventoryLayout#LOCKED_SLOT}), never the
- * hotbar unless Dump Hotbar is on, never the SkyBlock Menu. Only menus whose title says they are a storage container
- * qualify: a shift-click in a shop or any other Hypixel menu would buy or sell. Each slot is clicked once (a shift-click
- * moves as much as fits), items that fit nowhere are skipped, and the run ends when everything was tried, the container
- * is full, or the screen closes. Cheat build only, like the rest of the sorter.
+ * Dump Into Chest: with a chest, Ender Chest page, backpack or barrel open, shift-clicks every inventory item into it, one
+ * per paced tick through {@link ActionGate}. Never slot 8 ({@link InventoryLayout#LOCKED_SLOT}), never the hotbar unless
+ * Dump Hotbar is on, never the SkyBlock Menu; only storage-titled menus qualify (a shift-click in a shop would buy or sell).
+ * Each slot is clicked once; the run ends when all were tried, the container is full, or the screen closes. Cheat build only.
  */
 public final class InvSortDump {
 

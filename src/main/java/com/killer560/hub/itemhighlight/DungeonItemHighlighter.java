@@ -12,11 +12,10 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Salvage Helper and the sell highlight (featF-1108; the SalvageHelper): in the "Salvage Items" menu and the
- * "Trades" menu, marks every slot (menu and your inventory) holding dungeon gear that is cheap, so what is safe to
- * salvage or sell stands out. Gear = a lore line with "DUNGEON" not followed by " ITEM" (so "LEGENDARY DUNGEON SWORD"
- * matches, "DUNGEON ITEM" does not); cheap = its lowest BIN is known and under the Limit. Cost: one screen-title check
- * per opened screen and one verdict per stack, kept by identity until the screen changes or prices refresh.
+ * Salvage Helper and the sell highlight: in the "Salvage Items" and "Trades" menus, marks every slot (menu and inventory)
+ * holding cheap dungeon gear (a lore line with "DUNGEON" not followed by " ITEM"; cheap = lowest BIN known and under the
+ * Limit). One screen-title check per opened screen and one verdict per stack, kept by identity until the screen changes
+ * or prices refresh.
  */
 public final class DungeonItemHighlighter {
 
@@ -56,10 +55,8 @@ public final class DungeonItemHighlighter {
         }
     }
 
-    /** The ONE check the other slot-background renderers consult (killer560, 2026-11-09: "for the salvage items remove all
-     *  other backgrounds ... only show the items that should be salvaged"): true in the Salvage Items menu, with the
-     *  highlight on, for an item that is not to be salvaged, so the rarity backgrounds skip it there and only the salvage
-     *  marks show. */
+    /** The ONE check the other slot-background renderers consult: true in the Salvage Items menu, with the highlight on, for
+     *  an item that is not to be salvaged, so the rarity backgrounds skip it and only the salvage marks show. */
     public static boolean hidesBackground(AbstractContainerScreen<?> screen, ItemStack stack) {
         DungeonItemHighlightConfig cfg = DungeonItemHighlightConfig.getInstance();
         if (!cfg.isEnabled() || !cfg.isSalvage()) {

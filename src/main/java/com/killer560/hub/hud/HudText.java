@@ -6,13 +6,8 @@ import net.minecraft.client.gui.Font;
 import java.util.List;
 
 /**
- * Measuring a HUD element's box from the text it draws.
- *
- * <p>2026-10-07 (killer560: "those split timers the box is way too large for how big they actually are for the
- * editor portion"). Most text elements returned a fixed width/height picked once - 110, 140, 150 - and an audit of
- * every element's box against its drawn bounds (testkit 390-ui-hud-boxes) found 20 of them off by more than three
- * units, from Split Timers' 70 spare units to Autopilot's 76 units of text past its box. The rule now is that an
- * element measures the SAME lines it draws, through here.
+ * Measuring a HUD element's box from the text it draws. An element measures the SAME lines it draws, through here;
+ * fixed guessed widths and heights left boxes off by more than three units for 20 elements.
  */
 public final class HudText {
 
@@ -22,8 +17,8 @@ public final class HudText {
     private HudText() {
     }
 
-    /** Width of the widest non-null line: its advance, which ends one pixel past the last glyph - where a drop
-     *  shadow lands, so a shadow adds nothing. */
+    /** Width of the widest non-null line: its advance, which ends one pixel past the last glyph (where a drop shadow
+     *  lands, so a shadow adds nothing). */
     public static int width(String... lines) {
         Font font = Minecraft.getInstance().font;
         int w = 1;

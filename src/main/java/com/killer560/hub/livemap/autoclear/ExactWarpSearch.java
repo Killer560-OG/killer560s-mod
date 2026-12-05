@@ -14,32 +14,23 @@ import java.util.function.Supplier;
 
 /**
  * The FEWEST etherwarps from where he stands to a block (or into a region), proved: breadth first by warp count over
- * EVERY landing block, from both ends.
- *
- * <p>killer560 (2026-10-09): "I will line up where it is only 1 etherwarp and it will take 2 for some reason. Another
- * was a 6 warp I figured out in 3. [...] Make sure that it is 100% perfect as to the most optimal route." The floor
- * graph ({@link WarpGraph}) answers a click in a millisecond because it keeps one landing per 2x2 columns, tries 18
- * aim points a block, refuses a line blocked early without trying the rest, and starts a click from the edges of the
- * node he stands near; each of those can drop the one warp that makes a route shorter. Here none of them is made:
+ * EVERY landing block, from both ends. The floor graph ({@link WarpGraph}) answers in a millisecond but keeps one
+ * landing per 2x2 columns and prunes aims, each of which can drop the one warp that shortens a route; here none is made:
  * <ul>
- *   <li><b>Nodes</b> are every landing block (etherwarpable, not on the landing blacklist - bottom slabs and every
- *       other block he would land half a block or more down from - and allowed by the caller's rule), plus his exact
- *       position and the goal block itself.</li>
+ *   <li><b>Nodes</b> are every landing block (etherwarpable, not blacklisted, allowed by the caller's rule), plus his
+ *       exact position and the goal block itself.</li>
  *   <li><b>An edge</b> is {@link EtherSearch#aimExact}: any firm aim at the block, faces searched to a sixteenth of a
  *       block, the real float hop cast the full range.</li>
- *   <li><b>The search</b> is breadth first from both ends: forward layers F0 (him), F1, ... (landings exactly a warps
- *       from him) and backward layers B0 (the goal), B1, ... (landings exactly b warps from it). A route of a + b + 1
- *       warps exists exactly when some node of F_a reaches some node of B_b in one warp; the rounds try a + b + 1 = 1,
- *       2, 3, ... and between rounds the smaller side grows by one whole layer. The first round that finds a pair is
- *       the fewest warps there are: the node a shortest route has after a warps is in F_a and the one after it in B_b,
- *       or a shorter route would exist (so no pruning here can drop an optimal route). Among the pairs of that round
- *       the one with the shortest total distance is taken (for a region, the landing nearest its preferred point
- *       first).</li>
+ *   <li><b>The search</b> grows forward layers F0 (him), F1, ... and backward layers B0 (the goal), B1, ... A route of
+ *       a + b + 1 warps exists exactly when some node of F_a reaches some node of B_b in one warp; the rounds try
+ *       a + b + 1 = 1, 2, 3, ... and the smaller side grows by one whole layer between rounds, so the first round that
+ *       finds a pair is the fewest warps. Among that round's pairs the shortest total distance is taken (for a
+ *       region, the landing nearest its preferred point first).</li>
  * </ul>
  *
- * <p>Bounded by a deadline: past it the search stops and says so ({@link #timedOut}); {@link #fewerThan} then says how
- * many warps were proved impossible so far. No Minecraft imports (tools/bench compiles it). One instance per search;
- * the caller's thread owns it, and the rays of a layer run on the workers it is given.
+ * <p>Bounded by a deadline: past it the search stops ({@link #timedOut}) and {@link #fewerThan} says how many warps were
+ * proved impossible. No Minecraft imports (tools/bench compiles it). One instance per search; the caller's thread owns
+ * it, and the rays of a layer run on the workers it is given.
  */
 public final class ExactWarpSearch {
 
@@ -287,8 +278,7 @@ public final class ExactWarpSearch {
         }
     }
 
-    /** What the search is for: one block (which may be a blacklisted block - the goal is never refused for that), or
-     *  any landing a region accepts inside its box. */
+    /** What the search is for: one block (which may be blacklisted; the goal is never refused for that), or any landing a region accepts inside its box. */
     public static final class Goal {
         public int x;
         public int y;
@@ -304,11 +294,7 @@ public final class ExactWarpSearch {
         public double preferZ = Double.NaN;
     }
 
-    /**
-     * The fewest-warp route from {@code start} to the goal with at most {@code maxWarps} warps, or null: then
-     * {@link #timedOut} says whether the deadline stopped it, and {@link #fewerThan} how many warps are proved
-     * impossible (with no time-out, every route has more than {@code maxWarps} warps, or there is none).
-     */
+    /** The fewest-warp route from {@code start} to the goal with at most {@code maxWarps} warps, or null: then {@link #timedOut} says whether the deadline stopped it and {@link #fewerThan} how many warps are proved impossible. */
     public List<EtherSearch.Hop> plan(EtherSearch.Hop start, Goal goal, int maxWarps, long deadlineNanos) {
         long t0 = System.nanoTime();
         try {
@@ -477,8 +463,7 @@ public final class ExactWarpSearch {
                 }
             }
         });
-        // A pair found before the deadline is still a route of the fewest warps (every shorter round failed); only
-        // the choice among this round's pairs may be cut short.
+        // A pair found before the deadline is still a fewest-warp route; only the choice among this round's pairs may be cut short.
         if (bestF >= 0) {
             tieBreakCut = timedOut;
             timedOut = false;

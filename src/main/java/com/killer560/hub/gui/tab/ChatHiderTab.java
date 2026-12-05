@@ -12,10 +12,8 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-/** Chat Hider (killer560, 2026-10-08: "Combine hide chat and tidy chat into one setting called Chat Hider"): what were
- *  the Hide Chat Messages and Chat Tidy tabs, under one master switch. Hide Damage Messages hides ability-damage AND
- *  incoming-hit lines; its two family switches were removed the same day. Every row is always shown, so nothing hides
- *  behind the master switch. See {@link ChatTidyConfig}. */
+/** Chat Hider: Hide Chat Messages and Chat Tidy under one master switch. Hide Damage Messages hides ability-damage AND
+ *  incoming-hit lines. Every row is always shown, so nothing hides behind the master switch. See {@link ChatTidyConfig}. */
 public class ChatHiderTab extends BaseTab {
 
     public ChatHiderTab() {
@@ -58,7 +56,7 @@ public class ChatHiderTab extends BaseTab {
         toggle(widgets, contentX, contentWidth, y, cfg, requestRebuild,
                 "Hide Already Looted Chests", cfg::getHideAlreadyLootedRaw, cfg::setHideAlreadyLooted);
 
-        // Dungeon pack (2026-10-25): each only acts inside a dungeon.
+        // Dungeon pack: each only acts inside a dungeon.
         header(widgets, contentX, contentWidth, y, "Dungeons");
         toggle(widgets, contentX, contentWidth, y, cfg, requestRebuild,
                 "Hide Boss Dialogue", cfg::getHideBossDialogueRaw, cfg::setHideBossDialogue);
@@ -77,7 +75,7 @@ public class ChatHiderTab extends BaseTab {
         toggle(widgets, contentX, contentWidth, y, cfg, requestRebuild,
                 "Mute Melody Messages", cfg::getMuteMelodyRaw, cfg::setMuteMelody);
 
-        // Custom list (gaps-sounds-hud-1124): any chat line containing one of your own words or phrases is hidden.
+        // Custom list: any chat line containing one of your own words or phrases is hidden.
         header(widgets, contentX, contentWidth, y, "Custom");
         CommitEditBox box = new CommitEditBox(Minecraft.getInstance().font, contentX, y[0], contentWidth, 18,
                 Component.literal("Custom Hide List"));

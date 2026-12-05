@@ -15,9 +15,8 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /**
- * The rows every Mining tab is built from (staging-mining): the same switch, toggle, cycling, color and header shapes
- * {@link LagDisplayTab} and the other feature tabs build by hand, in one place so the Mining tabs cannot drift apart.
- * Every change saves at once through the {@code save} the caller passes.
+ * The rows every Mining tab is built from (switch, toggle, cycling, color and header shapes), in one place so the tabs cannot drift apart.
+ * Every change saves at once through the caller's {@code save}.
  */
 final class MiningRows {
 

@@ -9,12 +9,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Hide Players - stops other players rendering, optionally only past a distance, only in a dungeon, or
- *  only in a boss room. Its own section of the Hud Elements folder since 2026-09-30 ("Make the hide
- *  players its own section"); it was the last header inside Object Hider before that.
- *  <p>
- *  Presentation only - the toggles and the distance slider still read and write the SAME
- *  {@link ObjectHiderConfig} fields under the same JSON keys, so an existing config keeps whatever was set. */
+/** Hide Players - stops other players rendering, optionally only past a distance, only in a dungeon, or only in a boss room.
+ *  The toggles and the distance slider read and write the {@link ObjectHiderConfig} fields. */
 public class HidePlayersTab extends BaseTab {
 
     private static final int MIN_DISTANCE = 0;
@@ -33,7 +29,7 @@ public class HidePlayersTab extends BaseTab {
         ObjectHiderTab.toggle(widgets, contentX, contentWidth, y, cfg, requestRebuild,
                 "Hide Players", cfg::getHidePlayersRaw, cfg::setHidePlayers);
         if (cfg.getHidePlayersRaw() && !cfg.isObjectHiderEnabled()) {
-            // Hiding runs through Object Hider's master switch, so with it OFF this tab's settings did nothing.
+            // Hiding runs through Object Hider's master switch, so with it OFF this tab's settings would do nothing.
             widgets.add(SettingsButtonWidget.builder(Component.literal("Object Hider is OFF: click to turn it on"), btn -> {
                         cfg.setObjectHiderEnabled(true);
                         cfg.save();

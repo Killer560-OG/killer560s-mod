@@ -9,19 +9,11 @@ import net.minecraft.world.entity.player.Player;
 import java.util.Arrays;
 
 /**
- * Paints the Crystal Hollows map for both the full screen ({@link CrystalHollowsMapScreen}) and the HUD element
- * ({@link ChMapHud}), so the two can never drift apart.
- *
- * <p>Everything but the player is static between changes, so it is laid out once into a flat list of rectangles and
- * labels and replayed each frame with no allocation. A new layout is made only when the view moves (pan, zoom, the HUD
- * box), the finds change ({@link ChDiscovery#version}), a setting or waypoint changes
- * ({@link CrystalHollowsMapConfig#version}) or the travel target does.
- *
- * <p>Zones (Show Zones): the four named zones are the four quadrants of the cave split at x/z 513, Jungle north-west,
- * Mithril Deposits north-east, Goblin Holdout south-west, Precursor Remnants south-east, around the Nucleus box
- * x 463..560, z 460..563 (the Crystal Hollows Area Walls draw the same split in the world); Magma Fields is
- * everything below y 65, so a top-down map cannot show it. The cave itself is x/z 202..823 (the Crystals HUD
- * maps exactly that square, which is what the HUD shows too).
+ * Paints the Crystal Hollows map for both the full screen ({@link CrystalHollowsMapScreen}) and the HUD ({@link ChMapHud}).
+ * The static parts are laid out once into flat rectangle/label lists replayed each frame without allocation, rebuilt only
+ * when the view, finds ({@link ChDiscovery#version}), settings ({@link CrystalHollowsMapConfig#version}) or travel target change.
+ * <p>Zones (Show Zones): four quadrants split at x/z 513 around the Nucleus box x 463..560, z 460..563 (as the Area Walls
+ * draw them); Magma Fields is below y 65 and cannot show top-down. The cave is x/z 202..823.
  */
 public final class ChMapRenderer {
 
@@ -67,8 +59,7 @@ public final class ChMapRenderer {
     /** Text size of the names in the current layout: the HUD's own slider, 1 on the full screen. */
     private float nameSize = 1f;
 
-    /** @param labels draw names beside the markers (the full screen); the HUD is too small for them is,
-     *  but for the structures' names with Names On HUD. */
+    /** @param labels draw names beside the markers (the full screen); the HUD shows structure names only with Names On HUD. */
     public ChMapRenderer(boolean labels) {
         this.labels = labels;
     }
@@ -180,7 +171,7 @@ public final class ChMapRenderer {
             rect(sx(463), sy(460), sx(560), sy(563), 0x30FFFFFF);
         }
         border(c0, r0, c1 - 1, r1 - 1, ThemeAccent.light(EDGE), true);
-        // Structure names also on the HUD, with Names On HUD (killer560, 2026-11-04: "allow me to see the name of the area").
+        // Structure names also on the HUD, with Names On HUD.
         boolean names = labels || cfg.isHudNames();
         if (cfg.isShowBorders() || cfg.isShowStructureWaypoints()) {
             for (ChFind f : ChDiscovery.all()) {

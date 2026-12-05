@@ -31,7 +31,6 @@ public class ChunkCacheTab extends BaseTab {
                 requestRebuild, contentX, y, contentWidth, 20));
         y += 24;
 
-        // In-panel description moved into the "Chunk Cache" tooltip (mod-wide in-panel-paragraph cleanup, 2026-09-21).
         if (!cfg.isEnabledRaw() && !isSearchScan()) {
             return widgets;
         }
@@ -71,7 +70,6 @@ public class ChunkCacheTab extends BaseTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
 
-        // Snapshot/staleness explanation moved into the "Chunk Cache" tooltip (mod-wide in-panel-paragraph cleanup, 2026-09-21).
         return widgets;
     }
 

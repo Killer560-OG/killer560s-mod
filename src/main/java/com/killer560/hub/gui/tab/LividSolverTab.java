@@ -16,8 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Livid Solver settings - see {@link com.killer560.hub.boss.LividSolverFeature}'s class doc for the
- *  real wool/entity identification this is built on. */
+/** Livid Solver settings, see {@link com.killer560.hub.boss.LividSolverFeature}. */
 public class LividSolverTab extends BaseTab {
 
     private static final com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver SOLVER =
@@ -71,7 +70,7 @@ public class LividSolverTab extends BaseTab {
         SolverEspRows.append(widgets, SOLVER, contentX, contentWidth, y, true, false);
         y = below(widgets, y);
 
-        // killer560, 2026-10-18: the color of the highlight and the tracer - the Livid's own, or the two set here.
+        // The color of the highlight and the tracer: the Livid's own, or the two set here.
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Livid Color", false));
         y += 16;
         widgets.add(SettingsButtonWidget.cycling(colourModeText(cfg), (btn, dir) -> {
@@ -118,7 +117,7 @@ public class LividSolverTab extends BaseTab {
         });
         y += 26;
 
-        // Cheat only (killer560, 2026-10-18): a legit build never draws Livid's highlight through blocks. Red header, bottom of the tab.
+        // Cheat only: a legit build never draws the highlight through blocks. Red header, bottom of the tab.
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Through Walls", true));
             y += 16;

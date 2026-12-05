@@ -12,11 +12,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Auto Terminals settings - real auto-clicking, cheat build only. Split out to its own tab
- *  (2026-09-09) per killer560's explicit "make auto terms into its own section in dungeons" follow-up
- *  request - previously lived as a lower section of {@link TerminalSolverTab}. Only ever added to
- *  {@link DungeonTab}'s tab list at all on the cheat build (see that class) - the legit build has no
- *  Auto Terminals functionality whatsoever, not even a visible-but-disabled tab. */
+/** Auto Terminals settings: real auto-clicking, cheat build only (DungeonTab adds it only on the cheat build). */
 public class AutoTerminalTab extends BaseTab {
 
     public AutoTerminalTab() {
@@ -29,7 +25,7 @@ public class AutoTerminalTab extends BaseTab {
         return true;
     }
 
-    /** The card is ON while any of its features is, OFF only when all are (killer560, 2026-10-14): Auto Terminals and Hover Terminals are separate features. */
+    /** The card is ON while any of its features is, OFF only when all are: Auto Terminals and Hover Terminals are separate features. */
     @Override
     public List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
         return switchRows(built, "Auto Terminals", "Hover Terminals", "Queue Terms");
@@ -40,17 +36,14 @@ public class AutoTerminalTab extends BaseTab {
         List<AbstractWidget> widgets = new ArrayList<>();
         int y = contentY;
 
-        // Ban-risk warning already covered by the "Auto Terminals" tooltip on the toggle right below.
         widgets.add(onOffButton("Auto Terminals", () -> cfg().isAutoTerminalsEnabled(), v -> cfg().setAutoTerminalsEnabled(v), () -> cfg().save(),
                 requestRebuild, contentX, y, 220, 20));
         y += 26;
 
-        // Auto Terminals' own section collapses when its master toggle is off, but everything below it
-        // (Hover Terminals) must stay reachable - hover is most useful precisely when auto-clicking is
-        // OFF, so it can no longer live behind an early return on this toggle.
+        // Hover Terminals below must stay reachable with Auto Terminals off, so no early return on this toggle.
         if (TerminalSolverConfig.getInstance().isAutoTerminalsEnabled()) {
-            // Stream Safe (killer560, 2026-10-27): ON = clicks through a drawn human cursor, timed by it; OFF = the Min/Max
-            // delays, no cursor drawn, and the real one can be hidden.
+            // Stream Safe: ON clicks through a drawn human cursor, timed by it; OFF uses the Min/Max delays with no cursor
+            // drawn, and the real one can be hidden.
             boolean streamSafe = TerminalSolverConfig.getInstance().isAutoStreamSafe();
             widgets.add(SettingsButtonWidget.builder(onOff("Stream Safe", streamSafe), btn -> {
                         TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
@@ -89,7 +82,7 @@ public class AutoTerminalTab extends BaseTab {
                         () -> Component.literal("Overshoot Chance: " + TerminalSolverConfig.getInstance().getCursorOvershootChance() + "%")));
                 y += 24;
             } else {
-                // Screen-share privacy (killer560, 2026-10-19): hide the real pointer while clicks land.
+                // Screen-share privacy: hide the real pointer while clicks land.
                 widgets.add(SettingsButtonWidget.builder(onOff("Hide Mouse Cursor", TerminalSolverConfig.getInstance().isHideMouseCursor()), btn -> {
                             TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
                             cfg.setHideMouseCursor(!cfg.isHideMouseCursor());
@@ -98,7 +91,7 @@ public class AutoTerminalTab extends BaseTab {
                         }).bounds(contentX, y, contentWidth, 18).build());
                 y += 22;
             }
-            // Mode (termburstonly-1116): Normal paces single clicks (with an optional Burst Finish); Burst sends every click in
+            // Mode: Normal paces single clicks (with an optional Burst Finish); Burst sends every click in
             // bursts. Melody is the same in both. The other mode's rows are hidden, their values kept.
             boolean burstMode = cfg().isBurstModeRaw();
             boolean scan = isSearchScan();
@@ -240,20 +233,15 @@ public class AutoTerminalTab extends BaseTab {
                         }
                     });
                     y += 26;
-                    // Already covered by the "Melody Lookahead" tooltip.
                 }
             }
         }
         y += 8;
 
-        // ---- Hover Terminals (2026-09-16) ----------------------------------------------------------
-        // Lives in this tab rather than getting one of its own: it is the same cheat-build, same-package,
-        // click-sending automation Auto Terminals is, it reuses that feature's own click path and pending-
-        // click bookkeeping, and the two directly interact (auto takes precedence - see
-        // HoverTerminalFeature). Keeping them on one screen is what makes that relationship visible.
+        // Hover Terminals lives here: it is the same cheat-build click automation, reuses Auto Terminals' click path and
+        // pending-click bookkeeping, and the two interact (auto takes precedence, see HoverTerminalFeature).
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Hover Terminals", true));
         y += 16;
-        // Description already covered by the "Hover Terminals" tooltip.
 
         widgets.add(onOffButton("Hover Terminals", () -> cfg().isHoverTerminalsEnabledRaw(), v -> cfg().setHoverTerminalsEnabled(v), () -> cfg().save(),
                 requestRebuild, contentX, y, 220, 20));
@@ -331,7 +319,6 @@ public class AutoTerminalTab extends BaseTab {
                 null, contentX, y, 220, 20));
         y += 24;
 
-        // Already covered by the "Hover Melody" tooltip.
         return y;
     }
 

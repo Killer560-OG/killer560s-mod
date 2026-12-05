@@ -2,13 +2,8 @@ package com.killer560.hub.gui.tab;
 
 import java.util.List;
 
-/** Folder tab grouping every puzzle/boss solver's world highlight in one place, inside Dungeon - killer560,
- *  2026-09-20, after testing the "move everything into New" round from earlier the same day: "put every
- *  puzzle solver back under one tab called Puzzle Solvers inside the dungeon tab... separate from Auto
- *  Puzzles". Solver Highlights (the one shared "Through Walls" toggle - see
- *  {@link com.killer560.hub.puzzlesolvers.SolverEspConfig}) was a tab here until 2026-10-18, when each solver took its own
- *  highlight rows. Auto Puzzles (the cheat-only half that actually plays the puzzle for you) is deliberately
- *  NOT in this list - it stays its own entry directly under {@link DungeonTab}, same as before. */
+/** Folder tab grouping every puzzle/boss solver's world highlight inside Dungeon. Auto Puzzles (the cheat-only half that plays the
+ *  puzzle) is deliberately NOT in this list; it stays its own entry directly under {@link DungeonTab}. */
 public class PuzzleSolversTab extends FolderTab {
 
     public PuzzleSolversTab() {

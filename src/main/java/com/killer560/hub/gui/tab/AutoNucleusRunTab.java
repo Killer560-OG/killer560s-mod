@@ -1,4 +1,3 @@
-// Restored 2026-10-25 at killer560's request; this one stub overrides his 2026-10-07 "mining stays off the menu until after 2.0".
 package com.killer560.hub.gui.tab;
 
 import net.minecraft.client.Minecraft;
@@ -10,13 +9,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Auto Nucleus Run (killer560, verbatim: "auto nuc run") - a planned mine-to-Nucleus-and-back automation. CHEAT BUILD
- * ONLY: added to the Mining category's cheat block behind {@code BuildVariant.CHEAT_FEATURES_ENABLED}.
- * <p>
- * <b>A stub: nothing is built.</b> The tab holds only its label and what real automation would still need. It has no
- * switch and no saved setting on purpose: d990a2ee removed the old one as dead config (a persisted key nothing read),
- * and a setting comes back alongside the code that reads it. Mining itself is shelved until after 2.0
- * ({@code shelved/mining/README.md}), which is where the Planned page this tab points at lives.
+ * Auto Nucleus Run: a planned mine-to-Nucleus-and-back automation, cheat build only. A stub: nothing is built. The tab holds
+ * only its label and what real automation would still need; it has no switch and no saved setting on purpose (a setting
+ * comes back alongside the code that reads it). Mining is shelved until after 2.0 ({@code shelved/mining/README.md}).
  */
 public class AutoNucleusRunTab extends BaseTab {
 
@@ -30,8 +25,7 @@ public class AutoNucleusRunTab extends BaseTab {
         return true;
     }
 
-    /** No switch, so the card's line cannot come from a master toggle's tooltip. Short, like every card line: testkit
-     *  1060 fails a card whose text only fits because the menu cut it. */
+    /** No switch, so the card's line cannot come from a master toggle's tooltip; short, so the menu need not cut it. */
     @Override
     public String cardDescription() {
         return "Planned stub; does nothing yet.";

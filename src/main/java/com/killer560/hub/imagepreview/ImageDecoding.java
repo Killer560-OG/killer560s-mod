@@ -19,8 +19,8 @@ import java.util.List;
  * {@link GifDecoder} for animation, and TwelveMonkeys' pure-Java WebP reader (BSD, bundled). Nothing else is ever
  * run: the format is decided from the file's first bytes, never from the address or the server's word.
  *
- * <p>The size is read from the header BEFORE anything is decoded, so a small file that claims a huge picture (a
- * "decompression bomb") is refused without allocating it. What is kept is scaled down to texture size.
+ * <p>The size is read from the header first, so a decompression bomb is refused without allocating it. What is
+ * kept is scaled down to texture size.
  */
 public final class ImageDecoding {
 

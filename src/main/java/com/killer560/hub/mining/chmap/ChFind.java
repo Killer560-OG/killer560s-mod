@@ -1,16 +1,9 @@
 package com.killer560.hub.mining.chmap;
 
 /**
- * One structure found in the current lobby, and the box it has been seen to occupy so far.
- *
- * <p>The box GROWS. A structure is learned by standing in it, so the first observation is a point and every
- * later one widens what is known - walk round the Mines of Divan and its border creeps out to the edges you
- * actually reached. That is honest about what has been seen, which a fixed shape would not be: the map draws
- * the part of the structure the player has established is there, not a guess at the rest of it.
- *
- * <p>{@code source} is what makes the two maps distinguishable at a glance. A find from the cheat scanner is
- * marked as such, so a shared find can never silently pass off a scan as something someone walked into - see
- * {@link ChDiscovery} for why that matters when these are sent to other people.
+ * One structure found in the current lobby, and the box it has been seen to occupy so far. The box GROWS: the first
+ * observation is a point and each later one widens it. {@code source} marks a cheat-scanner find so a shared find never
+ * passes a scan off as something walked into (see {@link ChDiscovery}).
  */
 public final class ChFind {
 
@@ -74,12 +67,7 @@ public final class ChFind {
         return (minZ + maxZ) / 2;
     }
 
-    /**
-     * Whether this is more than a single point yet.
-     *
-     * <p>A border drawn round one position is a dot, not a border, so the map draws a waypoint for those and
-     * only outlines a find once it has some width to outline.
-     */
+    /** Whether this is more than a single point: a one-point find gets a waypoint, not an outline. */
     public boolean hasExtent() {
         return maxX - minX >= 1 || maxZ - minZ >= 1;
     }

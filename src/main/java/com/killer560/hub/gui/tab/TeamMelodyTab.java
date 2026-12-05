@@ -13,10 +13,8 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Team Melody settings - see {@link MelodyTrackerFeature}'s class doc for the read-only F7/M7 Melody
- *  terminal tracker and HUD this configures. The HUD's on-screen position is dragged/resized like every
- *  other one in the HUD editor; the "Scale" slider here is the same stored value
- *  ({@link HudConfig#getScale}), just a second way to reach it without opening the editor. */
+/** Team Melody settings, see {@link MelodyTrackerFeature}'s class doc for the read-only F7/M7 Melody terminal tracker and
+ *  HUD this configures. The "Scale" slider is the same stored value ({@link HudConfig#getScale}) as the HUD editor's resize. */
 public class TeamMelodyTab extends BaseTab {
 
     private static final float MIN_SCALE = 0.5f;
@@ -26,8 +24,7 @@ public class TeamMelodyTab extends BaseTab {
         super("Team Melody");
     }
 
-    /** Share My Progress publishes with the HUD off. Several independent features side by side, so the card is ON while any is on
-     *  (CLAUDE.md masterToggles rule; menufix-1102 sweep). */
+    /** Share My Progress publishes with the HUD off. Several independent features side by side, so the card is ON while any is on. */
     @Override
     public java.util.List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(
             java.util.List<net.minecraft.client.gui.components.AbstractWidget> built) {
@@ -44,8 +41,7 @@ public class TeamMelodyTab extends BaseTab {
                 requestRebuild, contentX, y, contentWidth, 20));
         y += 26;
 
-        // Share My Progress is independent of the HUD (the tracker reads and publishes with the HUD off), so it
-        // stays reachable while the HUD is off; only the HUD's own Scale slider needs the HUD on.
+        // Share My Progress is independent of the HUD (it publishes with the HUD off), so it stays reachable; only the Scale slider needs the HUD on.
         widgets.add(onOffButton("Share My Progress", cfg::isShareProgress, cfg::setShareProgress, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 24;
@@ -67,9 +63,8 @@ public class TeamMelodyTab extends BaseTab {
                 v -> HudConfig.getInstance().setScale(id, v));
     }
 
-    /** Same pattern every other tab's own scale/offset sliders use (see {@code HeldItemTab#slider}), reading
-     *  and writing {@link HudConfig} directly instead of a second, competing scale field - the HUD editor's
-     *  own scroll-to-resize and this slider are two ways to change the exact same stored value. */
+    /** Same pattern as the other tabs' scale sliders (see {@code HeldItemTab#slider}), reading and writing
+     *  {@link HudConfig} directly: the HUD editor's resize and this slider change the same stored value. */
     private static ThemedSliderButton slider(int x, int y, int width, String name, String unit,
                                               float min, float max, float step, int decimals,
                                               Supplier<Float> getter, Consumer<Float> setter) {

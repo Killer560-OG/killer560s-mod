@@ -11,9 +11,9 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 /**
- * The Themes tab's Main Menu section (killer560, 2026-10-15: "have toggle options for it to match, customize it, or have
- * a different main menu than mod menu"). Style picks Match Menu Theme / Separate Theme / Custom; the theme row shows for
- * Separate and Custom, the look rows for Custom only. Its first row is the Themed Main Menu switch (also on Home); the rest show only while it is ON.
+ * The Themes tab's Main Menu section. Style picks Match Menu Theme / Separate Theme / Custom; the theme row shows for
+ * Separate and Custom, the look rows for Custom only. Its first row is the Themed Main Menu switch (also on Home); the
+ * rest show only while it is ON.
  */
 public final class MainMenuSettings {
 
@@ -28,7 +28,7 @@ public final class MainMenuSettings {
                     c.setThemed(!c.isEnabled());
                     c.save();
                     btn.setMessage(switchText());
-                    // Off is Minecraft's own title screen, and then no theme picture or music is ever downloaded (themedl-1104).
+                    // Off is Minecraft's own title screen, and then no theme picture or music is ever downloaded.
                     ThemeAssets.requestLook(MainMenuLook.current());
                     after.run();
                 }).bounds(x, y, w, 20).build();
@@ -57,7 +57,7 @@ public final class MainMenuSettings {
                     requestRebuild.run(); // the theme and look rows come and go with the style
                 }).bounds(x, y, w, 20).build());
         y += 24;
-        // Fancy (each theme's painted scene) or Simple (its floating particles) - killer560, 2026-10-16. Default Fancy.
+        // Fancy (each theme's painted scene) or Simple (its floating particles). Default Fancy.
         widgets.add(SettingsButtonWidget.cycling(sceneModeText(), (btn, dir) -> {
                     MainMenuThemeConfig c = MainMenuThemeConfig.getInstance();
                     c.setSceneMode(SettingsButtonWidget.step(c.getSceneMode(), dir));
@@ -66,8 +66,7 @@ public final class MainMenuSettings {
                     requestRebuild.run(); // Custom's "Theme Default (...)" names the mode's scene
                 }).bounds(x, y, w, 20).build());
         y += 24;
-        // Every vanilla menu (singleplayer, multiplayer, options, the pause menu...) drawn in the main menu's theme
-        // (killer560, 2026-10-15). The old "other menus" switch, now with a row of its own; default ON.
+        // Every vanilla menu drawn in the main menu's theme; default ON.
         widgets.add(SettingsButtonWidget.builder(vanillaText(), btn -> {
                     MainMenuThemeConfig c = MainMenuThemeConfig.getInstance();
                     c.setOtherMenus(!c.isOtherMenus());
@@ -75,8 +74,8 @@ public final class MainMenuSettings {
                     btn.setMessage(vanillaText());
                 }).bounds(x, y, w, 20).build());
         y += 24;
-        // Downloaded theme pictures and music are never deleted on their own (killer560, 2026-11-04); this asks first and
-        // keeps what the main menu uses now. A deleted theme downloads again when it is picked.
+        // Downloaded theme pictures and music are never deleted on their own; this asks first and keeps what the main
+        // menu uses now. A deleted theme downloads again when it is picked.
         widgets.add(SettingsButtonWidget.builder(Component.literal("Delete Unused Downloaded Themes"), btn -> {
                     Minecraft mc = Minecraft.getInstance();
                     net.minecraft.client.gui.screens.Screen parent = com.killer560.hub.compat.McCompat.screen(mc);

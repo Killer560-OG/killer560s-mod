@@ -14,12 +14,9 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Automatic Ability Cooldowns settings - see
- *  {@link com.killer560.hub.abilitycooldown.AbilityCooldownFeature} and
- *  {@link ItemAbility} for every cooldown value and where it was ported from. Master ships OFF; every
- *  change saves immediately. Informational only, so no cheat-only (red) headers here.
- *  <p>Explanatory text lives in tooltips (hover), not on the panel - see {@code SettingTooltipsData}'s
- *  {@code "ability cooldowns"} keys. Only dynamic/status lines are drawn directly. */
+/** Automatic Ability Cooldowns settings; see {@link com.killer560.hub.abilitycooldown.AbilityCooldownFeature} and
+ *  {@link ItemAbility} for every cooldown value. Master ships OFF; every change saves immediately. Informational only, so
+ *  no cheat-only headers. Explanatory text lives in tooltips ({@code SettingTooltipsData}); only status lines are drawn. */
 public class AbilityCooldownTab extends BaseTab {
 
     public AbilityCooldownTab() {
@@ -94,9 +91,8 @@ public class AbilityCooldownTab extends BaseTab {
         y[0] += 24;
 
         header(w, contentX, y, contentWidth, "Mage Cooldown Reduction");
-        // killer560, 2026-09-21: "am I a Mage" is now auto-detected (AbilityCooldownState#multiplier,
-        // PartyTracker.selfClass()) - the old "Unique Class" / "Mage Class Level" toggles are gone. Only the
-        // SIZE of the cut stays a setting, same shape as RagAxeTab's "Mage Cut" button.
+        // "Am I a Mage" is auto-detected (AbilityCooldownState#multiplier, PartyTracker.selfClass()); only the SIZE of the
+        // cut stays a setting, same shape as RagAxeTab's "Mage Cut" button.
         toggle(w, contentX, y[0], half, "Mage Reduction", cfg::isMageReduction, cfg::setMageReduction, cfg);
         if (cfg.isMageReduction()) {
             w.add(SettingsButtonWidget.cycling(mageCutLabel(cfg), (btn, dir) -> {

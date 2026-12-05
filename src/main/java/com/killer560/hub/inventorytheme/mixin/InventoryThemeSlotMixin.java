@@ -9,16 +9,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Draws a themed slot backdrop right before vanilla's own item render inside
- *  {@code AbstractContainerScreen#extractSlot} - same exact injection point (verified via javap against
- *  minecraft-merged-043a8b3edf-26.1.2.jar, already used by the shipped {@code ItemRaritySlotMixin}:
- *  {@code extractSlot(GuiGraphicsExtractor, Slot, int, int)} contains exactly one
- *  {@code invokevirtual net/minecraft/world/inventory/Slot.isFake:()Z}) and for the same reason its own
- *  doc gives: injecting here rather than at {@code HEAD} means any OTHER feature's {@code HEAD} cancel on
- *  this same method (Storage Overlay / Spirit Leap / Terminal Solver hiding a slot, or vanilla's own
- *  early-return while a stack is mid-split) skips this too - no orphan backdrop square left behind where
- *  no item ever draws. {@code require = 0} so a future MC update that removes/changes that call just
- *  disables this square instead of crashing. */
+/** Draws a themed slot backdrop right before vanilla's item render in {@code AbstractContainerScreen#extractSlot}, at the
+ *  {@code Slot.isFake} call, so another feature's HEAD cancel also skips it and no orphan square is left. {@code require = 0}. */
 @Mixin(AbstractContainerScreen.class)
 public abstract class InventoryThemeSlotMixin {
 
@@ -35,12 +27,8 @@ public abstract class InventoryThemeSlotMixin {
         InventoryThemeFeature.drawSlotBackdrop(graphics, self, slot);
     }
 
-    /** An EMPTY slot with a placeholder icon (the armor slots' helmet/chestplate/leggings/boots outlines, the offhand's
-     *  shield) never reaches {@code isFake}: {@code extractSlot} draws the icon with {@code blitSprite} and returns
-     *  (javap, 26.1.2 and 26.2 alike), so those slots had no square or lines at all - found 2026-10-07 by testkit 475,
-     *  with nothing worn. The backdrop goes in right before the {@code getNoItemIcon} call instead, only when there IS
-     *  an icon (with none, the method carries on to {@code isFake} and the injection above draws it). The call only
-     *  happens for an empty, active slot. */
+    /** An EMPTY slot with a placeholder icon (armor outlines, offhand shield) never reaches {@code isFake}, so the
+     *  backdrop goes in right before {@code getNoItemIcon}, only when there is an icon. */
     @Inject(
             method = "extractSlot(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/world/inventory/Slot;II)V",
             at = @At(value = "INVOKE",
@@ -57,12 +45,8 @@ public abstract class InventoryThemeSlotMixin {
         InventoryThemeFeature.drawSlotBackdrop(graphics, self, slot);
     }
 
-    /** killer560: "remove the offhand slot ... for now." A HEAD-cancel of the WHOLE method, same narrow
-     *  single-slot scope {@code TerminalSolverSlotMixin}/{@code StorageOverlaySlotMixin} use for their
-     *  own per-slot hides - canceling here also skips {@link #killer560smod$drawSlotBackdrop} above
-     *  (it's later in the same method), so no orphan backdrop square is left behind either. The slot
-     *  itself is untouched - still fully functional, just not drawn - matching this feature's
-     *  visual-re-skin-only, never-touch-mechanics rule. */
+    /** Hides the offhand slot: HEAD-cancel of the whole method, which also skips the backdrop above. The slot stays
+     *  functional, just not drawn. */
     @Inject(method = "extractSlot", at = @At("HEAD"), cancellable = true, require = 0)
     private void killer560smod$hideOffhandSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
         AbstractContainerScreen<?> self = (AbstractContainerScreen<?>) (Object) this;

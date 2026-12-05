@@ -19,27 +19,18 @@ import java.util.Objects;
 /**
  * Several solid fills submitted as ONE GUI render-state element.
  *
- * <p>Every {@code GuiGraphicsExtractor.fill} is its own element, and {@code GuiRenderState} places each new element by
- * walking the strata from the top and testing it against every element already there
- * ({@code navigateToAboveHighestElementWithIntersectingBounds} / {@code hasIntersection}, javap 26.1.2 and 26.2). A slot
- * backdrop drawn as a fill plus a four-fill outline before each item of a 90-slot menu is 450 elements, each tested
- * against all the items before it: the Inventory Theme spent 8% of the render thread in {@code hasIntersection} with a
- * chest open (403-perf-hub, 2026-10-07).
+ * <p>Every {@code GuiGraphicsExtractor.fill} is its own element, and {@code GuiRenderState} places each by testing it
+ * against every element already there, so a 90-slot menu's backdrops and outlines (450 elements) cost 8% of the render
+ * thread in {@code hasIntersection}.
  *
- * <p>The parts are exactly what {@code fill(int,int,int,int,int)} would build as {@link ColoredRectangleRenderState}s
- * (same pipeline, texture setup, pose, corner swap and scissor; {@code fill}, {@code outline} and {@code innerFill} are
- * byte-identical in 26.1.2 and 26.2), and the element emits their vertices in the order they were added, with the same
- * four {@code addVertexWith2DPose}/{@code setColor} calls {@code ColoredRectangleRenderState.buildVertices} makes, so the
- * pixels are the same. The element's bounds are the union of the parts' (each computed as
- * {@code ColoredRectangleRenderState.getBounds} does: {@code transformMaxBounds} of the corners, then the scissor's
- * {@code intersection}): anything drawn after it that touches that box lands above it, which keeps every overlap in its
- * original order. Parts that the scissor removes entirely are dropped, as vanilla drops an element with no bounds.
+ * <p>The parts are what {@code fill} would build as {@link ColoredRectangleRenderState}s (same pipeline, pose, corner
+ * swap and scissor), and the element emits their vertices in the order added, so the pixels are the same. Its bounds are
+ * the union of the parts' bounds, which keeps every overlap in its original order; parts the scissor removes entirely
+ * are dropped, as vanilla does.
  *
- * <p>Allocation (fps-gui-1015, 2026-10-15): a part is six ints and a pose reference in this batcher's arrays, not a
- * render state, a pose copy and three or four bounds objects (ScreenRectangle, ScreenPosition, four Vector2f) - those
- * were about a third of the 340-700 KB the mod menu allocated per frame (95-perf-screens JFR). The pose copy is shared
- * while the pose does not change (it is never written after it is made). A lone part, or parts under different
- * scissors, still go out as the very {@code ColoredRectangleRenderState}s vanilla builds.
+ * <p>A part is six ints and a pose reference in this batcher's arrays, not a render state with bounds objects (those
+ * were a third of the mod menu's per-frame allocation). The pose copy is shared while the pose does not change. A lone
+ * part, or parts under different scissors, still go out as the {@code ColoredRectangleRenderState}s vanilla builds.
  */
 public final class GuiRects {
 
@@ -50,13 +41,11 @@ public final class GuiRects {
     private Matrix3x2fc[] poses;
     private ScreenRectangle[] scissors;
     private int count;
-    /** A {@link #begin} batcher: its arrays come from {@link #POOL} and go back at {@link #submit} (the Batch keeps a
-     *  copy), so a few-hundred-quad scene does not regrow them from 8 every frame. */
+    /** A {@link #begin} batcher: its arrays come from {@link #POOL} and go back at {@link #submit}. */
     private final boolean pooled;
     private Object[] holder;
 
-    /** Spare part arrays for {@link #begin} batchers (render thread only). Several batches can be open at once (a card
-     *  and its veil), so it is a stack, not one shared set. */
+    /** Spare part arrays for {@link #begin} batchers (render thread only); a stack because several batches can be open at once. */
     private static final java.util.ArrayDeque<Object[]> POOL = new java.util.ArrayDeque<>();
 
     /** The last pose copy handed out, reused while the live pose has the same six values (render thread only). */
@@ -107,8 +96,7 @@ public final class GuiRects {
         scissors = null;
     }
 
-    /** A batcher kept by a caller that draws every frame (Health and Mana Bars): {@link #start} it each time instead
-     *  of {@link #begin}, so the batcher itself is not allocated per frame. Render thread only. */
+    /** A batcher kept by a caller that draws every frame: {@link #start} it each time instead of {@link #begin}. Render thread only. */
     public static GuiRects reusable() {
         return new GuiRects(null, false);
     }
@@ -127,8 +115,7 @@ public final class GuiRects {
         return new GuiRects(graphics, true);
     }
 
-    /** The graphics this batch draws on (a caller may push a pose around some fills: each fill keeps the pose it was
-     *  added under). */
+    /** The graphics this batch draws on (each fill keeps the pose it was added under). */
     public GuiGraphicsExtractor graphics() {
         return graphics;
     }
@@ -152,9 +139,8 @@ public final class GuiRects {
         return this;
     }
 
-    /** As {@code GuiGraphicsExtractor.fillGradient(x0, y0, x1, y1, top, bottom)}: a vertical gradient, {@code top} at the
-     *  upper edge ({@code col1} is the y0 vertex color and {@code fillGradient} does not swap corners, javap 26.1.2 and
-     *  26.2). Here the corners are put in order first, so {@code top} is always the upper color. */
+    /** As {@code GuiGraphicsExtractor.fillGradient(x0, y0, x1, y1, top, bottom)}: a vertical gradient; the corners are
+     *  ordered first, so {@code top} is always the upper color. */
     public GuiRects gradient(int x0, int y0, int x1, int y1, int top, int bottom) {
         if (x0 > x1) {
             int t = x0;
@@ -231,9 +217,8 @@ public final class GuiRects {
         return this;
     }
 
-    /** Bounds of part {@code i} into {@code out} (left, top, right, bottom); false when it has none (scissored away).
-     *  Exactly {@code ColoredRectangleRenderState.getBounds}: {@code new ScreenRectangle(x0, y0, x1 - x0, y1 - y0)
-     *  .transformMaxBounds(pose)}, intersected with the scissor (javap 26.1.2; 26.2 the same). */
+    /** Bounds of part {@code i} into {@code out} (left, top, right, bottom); false when scissored away. Same as
+     *  {@code ColoredRectangleRenderState.getBounds}. */
     private boolean bounds(int i, int[] out) {
         int o = i * F;
         int left = data[o];
@@ -292,7 +277,7 @@ public final class GuiRects {
         }
     }
 
-    /** Set once a pooled batch's arrays went back: its parts were submitted, and the count is kept only for reading. */
+    /** Set once a pooled batch's arrays went back: its parts were submitted. */
     private boolean released;
 
     private void submitParts() {
@@ -347,8 +332,7 @@ public final class GuiRects {
     }
 
     /** The fills a batch {@link #submit} handed over as one element, as vanilla render states, or null for any other
-     *  element (the Dungeon Map's draw cache compares a replayed batch with a fresh one in verify mode; Batch's equals
-     *  is identity). Test/verify only: builds new states on every call. */
+     *  element. Test/verify only: builds new states on every call. */
     public static GuiElementRenderState[] partsOf(Object element) {
         return element instanceof Batch b ? b.parts() : null;
     }

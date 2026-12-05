@@ -18,17 +18,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Commission Block Colors (legit, OFF by default): while a collector commission is open (tab "Commissions:" widget, not
- * DONE), the blocks that count for it stay as they are or take a highlight color (solid ore as wool, gemstones as stained
- * glass of the dye nearest the Highlight Color), and every other ore or gemstone of the table is dimmed (solid ore drawn as
- * stone, gemstone glass and panes as gray glass). Render only, through the chunk mesher hook Mithril As Stone owns
- * ({@code MithrilStone.replace} calls {@link #replace} for a block it leaves alone); the world is never changed.
- *
- * <p>Cost: the open-commission mask is worked out only when {@link MiningState#version()} or a setting changes (one
- * section re-mesh then); a mesher decision is one HashMap lookup and an int test, nothing allocated; the replacement states
- * are built once per change. Works in the Dwarven Mines, Glacite Tunnels, Crystal Hollows and a Mineshaft. Names are matched
- * tolerantly: "<Ore> Collector" / "<Gem> Gemstone Collector" for the collectors, "Mithril" / "Titanium" inside a name for the
- * Dwarven miners (every area's mithril counts, not just the commission's own).
+ * Commission Block Colors (legit, OFF by default): blocks counting for an open collector commission stay or take a
+ * highlight, other ores and gemstones are dimmed. Render only, through the mesher hook Mithril As Stone owns.
+ * The mask is recomputed only when {@link MiningState#version()} or a setting changes.
  */
 public final class CommissionColors {
 
@@ -48,7 +40,6 @@ public final class CommissionColors {
     /** Indexes into {@link #states}: dimmed at 0..2, highlighted at 3..5. */
     private static final int HL = 3;
 
-    /** What one block means: its ore's mask bit, whether it may be dimmed, and how it is replaced. */
     private record Hit(int bit, boolean dim, int kind) {
     }
 
@@ -184,24 +175,18 @@ public final class CommissionColors {
                 Blocks.STAINED_GLASS_PANE.pick(best).defaultBlockState()};
     }
 
-    /** Whether the swap is on and any ore is wanted (testkit). */
     public static boolean isActive() { return active; }
 
-    /** Bit mask of the ores the open commissions want, by {@code Ore} ordinal (testkit). */
     public static int wantedMask() { return mask; }
 
-    /** Section re-meshes this feature asked for since start (testkit). */
     public static int remeshCount() { return remeshes; }
 
-    /** Mesher draws swapped since start (testkit: the hook acted). */
     public static long swappedCount() { return swapped.get(); }
 
-    /** Testkit: record the block each swapped position was drawn as (on clears the record). */
     public static void recordForTest(boolean on) {
         SWAPPED_AT.clear();
         recordForTest = on;
     }
 
-    /** Testkit: the block the mesher drew at x, y, z in place of its own since recording started, or null. */
     public static Block drawnAt(int x, int y, int z) { return SWAPPED_AT.get(BlockPos.asLong(x, y, z)); }
 }

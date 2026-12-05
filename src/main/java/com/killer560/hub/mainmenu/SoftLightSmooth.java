@@ -7,18 +7,10 @@ import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fStack;
 
 /**
- * Light's Soft Light scene drawn smooth (killer560, 2026-10-16: "can you smooth out the light one"): the same rays, drifting
- * lights and title glow as {@link MainMenuScenes}' soft light, at the same places, colors and speeds, but at the screen's
- * real resolution instead of GUI-scale blocks:
- * <ul>
- *   <li>each slanted ray is one sheared gradient fading down the screen, built of nested layers so its sides fall off
- *       softly, instead of a staircase of 6-unit rows;</li>
- *   <li>each drifting light is an antialiased disc (edge pixels carry their partial coverage) placed at its sub-pixel
- *       position, with its soft highlight, instead of rounded spans that jump a whole GUI unit;</li>
- *   <li>the glow behind the title is a soft Gaussian ({@link Px#softGlow}) instead of nine stepped ellipses.</li>
- * </ul>
- * Light's scene in every instance and in both Main Menu Scene modes (approved 2026-10-16). Allocates nothing per frame beyond the batch's
- * own parts (the shear is one constant matrix).
+ * Light's Soft Light scene drawn smooth: the same rays, drifting lights and title glow as {@link MainMenuScenes}' soft
+ * light, at the same places, colors and speeds, but at the screen's real resolution instead of GUI-scale blocks:
+ * sheared gradient rays with soft sides, antialiased discs at sub-pixel positions, and a Gaussian title glow
+ * ({@link Px#softGlow}). Allocates nothing per frame beyond the batch's own parts (the shear is one constant matrix).
  */
 final class SoftLightSmooth {
 
@@ -45,8 +37,8 @@ final class SoftLightSmooth {
             double x0 = sw * (0.05 + k * 0.17);
             double width = (16 + k * 6) * (double) s;
             double mid = x0 + width / 2;
-            // three nested layers (a core and two wider, fainter ones) so the sides fall off softly; few enough that each
-            // still moves the 8-bit color (six faint ones each rounded away on the light backdrop and the ray vanished)
+            // Three nested layers (a core and two wider, fainter ones) so the sides fall off softly; few enough that each
+            // still moves the 8-bit color (six faint ones each rounded away on the light backdrop).
             for (int l = 0; l < 3; l++) {
                 double half = width * (l == 0 ? 0.40 : l == 1 ? 0.50 : 0.60);
                 int la = (int) Math.round(a * (l == 0 ? 0.62 : l == 1 ? 0.26 : 0.14));
@@ -84,12 +76,11 @@ final class SoftLightSmooth {
     private static final int[] COLS = new int[3];
 
     /**
-     * The same scene through {@link SceneShaders} (killer560, 2026-10-16: "make that one super high quality and 120fps"):
-     * the backdrop (base gradient, rays, title glow, vignette) as one full-screen quad composited in float and dithered with
-     * blue noise, then the drifting lights as exactly antialiased discs at their sub-pixel places. The same places, colors,
-     * speeds and strengths as {@link #draw} and {@link #vignette}; the rays' three nested layers become one smooth side
-     * profile with the same total. Nothing here depends on the frame: every position is a function of {@code t}.
-     * Returns false (having drawn nothing) when the shaders are unavailable; the caller then draws the GuiRects version.
+     * The same scene through {@link SceneShaders}: the backdrop (base gradient, rays, title glow, vignette) as one
+     * full-screen quad composited in float and dithered with blue noise, then the drifting lights as exactly antialiased
+     * discs. Same places, colors, speeds and strengths as {@link #draw} and {@link #vignette}; the rays' three nested
+     * layers become one smooth side profile with the same total. Returns false (having drawn nothing) when the shaders
+     * are unavailable; the caller then draws the GuiRects version.
      */
     static boolean drawShaded(GuiGraphicsExtractor g, int w, int h, double t, int accent, int panel, boolean light, int n,
                               int baseTop, int baseBottom) {

@@ -15,27 +15,20 @@ import net.minecraft.util.FormattedCharSequence;
 import java.util.List;
 
 /**
- * The always-on overlays that used to be seven {@code @Inject(method = "extractRenderState", at = @At("TAIL"))}
- * mixins on {@code Gui}, now Fabric HUD layers added after every vanilla one.
- * <p>
- * Moved 2026-10-04: on 26.2 {@code Gui.extractRenderState} is {@code (DeltaTracker, boolean, boolean)} with no
- * graphics argument, so every one of those mixins failed to apply and the 26.2 jar crashed at startup (found by
- * the testkit's first 26.2 run). Fabric's layer API is the same on both versions - {@code Ap3Feature} already used
- * it from shared code. Registered in the order the mixin configs were listed in fabric.mod.json, so what drew on
- * top still does.
+ * The always-on overlays, formerly seven {@code Gui.extractRenderState} TAIL mixins, now Fabric HUD layers added after
+ * every vanilla one (on 26.2 that method has no graphics argument, so the mixins failed to apply). Registered in the
+ * order the mixin configs listed them, so what drew on top still does.
  */
 public final class GuiOverlays {
 
-    /** killer560's theme orange, forced onto every {@link ModOverlayMessage} popup (2026-09-14: "any mod generated
-     *  text should follow the same color pattern"). */
+    /** The theme orange, forced onto every {@link ModOverlayMessage} popup. */
     private static final int THEME_ORANGE = 0xFFCC6600;
 
     private GuiOverlays() {
     }
 
     /** True while an inventory, chest, storage page or any other container menu (or the Storage Search screen) is
-     *  open. GIFs and DVD boxes are not drawn then (killer560, 2026-10-11: "make it so gifs and dvds and whatnot dont
-     *  show in the storage or any inventory"). */
+     *  open. GIFs and DVD boxes are not drawn then. */
     public static boolean containerOpen() {
         net.minecraft.client.gui.screens.Screen screen = com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance());
         return screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>
@@ -46,12 +39,10 @@ public final class GuiOverlays {
         add("overlay_message", GuiOverlays::drawOverlayMessage);
         add("gif_player", GifPlayerFeature::renderOverlay);
         add("dvd", DvdFeature::renderOverlay);
-        // "experiments_status" (ExperimentsFeature.renderOverlay, empty since its overlay moved into the container screen)
-        // and "etherwarp_waypoints" (EtherwarpHudElement.isVisible(), always false since its HUD list was removed) were
-        // layers here that drew nothing, every frame; removed 2026-10-15. The element itself stays registered.
+        // "experiments_status" and "etherwarp_waypoints" drew nothing and have no layer here; the elements stay registered.
         add("dungeon_info", graphics -> {
             HudElement element = HudElementRegistry.byId("dungeon_info");
-            // Off: draws nothing, so skip drawAt's position and pose work too (95-perf, 2026-10-15).
+            // Off: draws nothing, so skip drawAt's position and pose work too.
             if (!HudVisibility.menuOpen() && element != null && element.isEnabledInSettings()) {
                 HudElementRegistry.drawAt(graphics, element);
             }
@@ -70,16 +61,15 @@ public final class GuiOverlays {
                 });
     }
 
-    /** {@link ModOverlayMessage}, centered on screen and word-wrapped to two thirds of its width (2026-09-07), in
-     *  the theme color with any caller's own formatting codes stripped. */
+    /** {@link ModOverlayMessage}, centered and word-wrapped to two thirds of its width, in the theme color with the
+     *  caller's formatting codes stripped. */
     private static void drawOverlayMessage(GuiGraphicsExtractor graphics) {
         String message = ModOverlayMessage.current();
         if (message == null) {
             return;
         }
         Font font = Minecraft.getInstance().font;
-        // Auto Scale: the popup is laid out on a canvas 1/f the size of the GUI area and drawn scaled by f, so it
-        // is the same fraction of the window on every monitor and still centered and wrapped to two thirds.
+        // Auto Scale: laid out on a canvas 1/f the GUI area and drawn scaled by f, so it stays the same fraction of the window.
         float f = AutoScale.menuFactor();
         int canvasW = AutoScale.layoutSize(graphics.guiWidth(), f);
         int canvasH = AutoScale.layoutSize(graphics.guiHeight(), f);
@@ -100,10 +90,8 @@ public final class GuiOverlays {
     }
 
     /**
-     * The message stripped of its formatting and split to {@code wrapWidth}, worked out again only when the message, the
-     * width, the font or its glyphs ({@code MapDrawCache.fontGeneration}, bumped on every font reload) change. It was
-     * redone every frame a message was up: a formatting strip, a Component and a full line-break pass. The lines are
-     * the same ones the split returns for those inputs. Render thread only.
+     * The message stripped of its formatting and split to {@code wrapWidth}, recomputed only when the message, width,
+     * font or its glyphs ({@code MapDrawCache.fontGeneration}) change. Render thread only.
      */
     private static List<FormattedCharSequence> wrappedLines(Font font, String message, int wrapWidth) {
         int gen = com.killer560.hub.livemap.MapDrawCache.fontGeneration();

@@ -24,20 +24,11 @@ import java.util.concurrent.Executors;
  * Croesus Profit Logger storage: every confirmed claim appended to
  * {@code config/killer560/dungeons/runs/killer560smod-croesus-log.json} ({@code entries}).
  *
- * <p>Since 2026-10-11 every figure is DERIVED from the entries: each claim carries the Minecraft account, Skyblock
- * profile and mod profile it was made on ({@link ProfitScope.Key}), and the tracker screen's switches
- * ({@link #view()}) pick which of them the totals, graph and loot log add up. A reset records
- * {@code {filter, atMs}} in {@code resets} and hides every claim that filter selects from before that moment - the
- * entry history itself is never deleted (it is the "full log"; delete the file to wipe it). "Session" is every
- * claim since this game was started.
- *
- * <p>A pre-2026-10-11 file kept running {@code totals} beside its entries, and its old "Reset totals" cleared
- * those while keeping the entries. On first load that is turned into a reset at the claim the totals start after,
- * so the numbers it showed before are the numbers it shows now. Its claims have no names and read as "?".
- *
- * <p>Since 2026-10-15 every claim also carries the account's UUID, and the numbers follow {@link ProfitScope#resolve}
- * (This Account by default). A claim without a UUID is given one the first time the current account is known
- * ({@link #migrateAccounts}), and the file is written back with it.
+ * <p>Every figure is DERIVED from the entries: each claim carries the account UUID, Skyblock profile and mod profile
+ * ({@link ProfitScope.Key}), and the tracker screen's switches ({@link #view()}, {@link ProfitScope#resolve}) pick which
+ * the totals, graph and loot log add up. A reset records {@code {filter, atMs}} in {@code resets} and hides the claims
+ * it selects from before that moment; entries are never deleted. A claim without a UUID gets one once the current
+ * account is known ({@link #migrateAccounts}); an old file's {@code totals} become a reset on first load.
  */
 public final class CroesusProfitLog {
 
@@ -115,7 +106,7 @@ public final class CroesusProfitLog {
         parsed = null;
         accountsMigrated = false;
         try {
-            // The shared store (shared-stats-1101): every instance's claims, this one's old file folded in on first use.
+            // The shared store: every instance's claims; this one's old file is folded in on first use.
             JsonObject root = SharedRecords.load(file());
             if (root.has("entries")) {
                 entries = root.getAsJsonArray("entries");
@@ -143,8 +134,7 @@ public final class CroesusProfitLog {
         return SharedRecords.file(RecordCatalog.CROESUS_LOG);
     }
 
-    /** The old file's totals counted only the last {@code totals.All.chests} claims (an old reset cleared them and
-     *  kept the entries); hide the ones before as a reset at the last hidden claim's time. */
+    /** The old file's totals counted only the last {@code totals.All.chests} claims; hide the ones before as a reset at the last hidden claim's time. */
     private static void migrateLegacyTotals(JsonObject root) {
         int counted = 0;
         if (root.has("totals") && root.getAsJsonObject("totals").has(ALL)) {
@@ -195,10 +185,8 @@ public final class CroesusProfitLog {
             items.add(it);
         }
         entry.add("items", items);
-        // killer560, 2026-09-20: "you can log things like the run number as well for bigger drops like master
-        // stars, handle, mask". The run number is just this claim's 1-based position in the log; it is written
-        // out so a hand-trimmed file keeps the numbers it already showed, and derived from the index when a
-        // pre-2026-09-21 entry has none.
+        // The run number is this claim's 1-based position in the log; it is written out so a hand-trimmed file keeps
+        // the numbers it showed, and derived from the index when an old entry has none.
         entry.addProperty("run", entries.size() + 1);
         entry.addProperty("cost", chest.cost());
         entry.addProperty("value", chest.value());
@@ -209,8 +197,7 @@ public final class CroesusProfitLog {
         saveAsync();
     }
 
-    /** Hides every claim {@code filter} selects from the totals, graph and loot log; other accounts and profiles
-     *  are untouched and the entries stay in the file. */
+    /** Hides every claim {@code filter} selects from the totals, graph and loot log; other accounts and profiles are untouched and the entries stay. */
     public static synchronized void reset(ProfitScope.Filter filter) {
         if (!loaded) {
             load();
@@ -289,10 +276,7 @@ public final class CroesusProfitLog {
         return entries.size();
     }
 
-    // killer560, 2026-09-20: "make sure it separates things by floors and keeps a running log of all items.
-    // I should be able to open a menu that shows how many of each item from how many floors". Everything
-    // below is DERIVED from the entries already in killer560smod-croesus-log.json - no second store, no new
-    // file format, so an existing log gets the item menu retroactively.
+    // Everything below is DERIVED from the entries already in the log: no second store.
 
     /** One reward line of one claim. */
     public record LoggedItem(String name, String id, int amount, long total) {
@@ -315,8 +299,7 @@ public final class CroesusProfitLog {
         }
     }
 
-    /** Ids that always get their run number recorded, however the Bazaar happens to be priced that day.
-     *  killer560 named "master stars, handle, mask, or anything you deem to be rare". */
+    /** Ids that always get their run number recorded, however the Bazaar is priced that day. */
     private static final java.util.Set<String> NOTABLE_IDS = java.util.Set.of(
             "FIRST_MASTER_STAR", "SECOND_MASTER_STAR", "THIRD_MASTER_STAR", "FOURTH_MASTER_STAR", "FIFTH_MASTER_STAR",
             "NECRON_HANDLE", "DARK_CLAYMORE", "SHADOW_FURY", "GIANTS_SWORD", "PRECURSOR_EYE", "WITHER_BLOOD",
@@ -347,8 +330,7 @@ public final class CroesusProfitLog {
         return out;
     }
 
-    /** Every claim in the log, oldest first, resets ignored: How Lucky Are You counts every chest he ever opened
-     *  ({@code luck/LuckStore}), whatever the profit screen was last reset to. */
+    /** Every claim in the log, oldest first, resets ignored: How Lucky Are You counts every chest he ever opened ({@code luck/LuckStore}). */
     public static synchronized List<Claim> allClaims() {
         if (!loaded) {
             load();
@@ -408,8 +390,7 @@ public final class CroesusProfitLog {
         return parsed;
     }
 
-    /** Gives every claim without an account UUID (or mod profile) one, as {@link ProfitScope#migrated} decides, once
-     *  the current account is known; writes the file back when anything changed. */
+    /** Gives every claim without an account UUID (or mod profile) one, as {@link ProfitScope#migrated} decides, once the current account is known; writes the file back when anything changed. */
     private static void migrateAccounts() {
         if (accountsMigrated || !ProfitScope.canMigrate()) {
             return;
@@ -550,15 +531,14 @@ public final class CroesusProfitLog {
             resets.add(o);
         }
         root.add("resets", resets);
-        // Every visible claim's totals per floor, as the old format kept them - only so an older jar reading this
-        // file still shows sensible numbers. Nothing here reads it back.
+        // Every visible claim's totals per floor, as the old format kept them, so an older jar still shows sensible numbers. Nothing reads it back.
         JsonObject totals = new JsonObject();
         for (Map.Entry<String, Totals> e : totals(claims(new ProfitScope.Filter()), 0L).entrySet()) {
             totals.add(e.getKey(), e.getValue().toJson());
         }
         root.add("totals", totals);
         root.add("entries", entries.deepCopy());
-        // Merged onto the shared file, so another instance's claims written since are kept (shared-stats-1101).
+        // Merged onto the shared file, so another instance's claims written since are kept.
         SharedFile target = file();
         WRITER.submit(() -> SharedRecords.save(target, root));
     }

@@ -10,17 +10,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Swaps the rotating panorama for the themed background. TitleScreen doesn't override {@code extractPanorama}
- *  (javap, 26.1.2) - it calls Screen's from {@code extractRenderState} - so the hook sits on Screen.
- *  <ul>
- *  <li>TitleScreen: unchanged behavior - full {@link MainMenuTheme#drawBackground} whenever the theme is
- *  active.</li>
- *  <li>Every other screen: only while {@link MainMenuTheme#activeOnMenuBackground()} (Themed Other Menus on,
- *  not a container screen, no world loaded) - the toned-down {@link MenuChrome#drawMenuBackground}.
- *  Callers in 26.1.2: Screen.extractBackground (only when level == null), GenericMessageScreen and
- *  LevelLoadingScreen.extractBackground (which call it unconditionally - the level check here keeps
- *  in-world uses vanilla).</li>
- *  </ul> */
+/** Swaps the rotating panorama for the themed background; the hook sits on Screen because TitleScreen calls Screen's
+ *  {@code extractPanorama}. TitleScreen: full {@link MainMenuTheme#drawBackground} when the theme is active. Other
+ *  screens: only while {@link MainMenuTheme#activeOnMenuBackground()}, the toned-down {@link MenuChrome#drawMenuBackground};
+ *  the level check keeps in-world uses vanilla. */
 @Mixin(Screen.class)
 public abstract class MainMenuPanoramaMixin {
 
@@ -31,7 +24,7 @@ public abstract class MainMenuPanoramaMixin {
             if (!MainMenuTheme.active()) return;
             try {
                 MainMenuTheme.drawBackground(graphics, screen.width, screen.height);
-                // The panel behind the buttons and the footer band, under the logo and every widget (2026-10-15).
+                // The panel behind the buttons and the footer band, under the logo and every widget.
                 com.killer560.hub.mainmenu.MainMenuChrome.drawUnderlay(graphics, screen);
                 ci.cancel();
             } catch (Throwable t) {
@@ -39,10 +32,8 @@ public abstract class MainMenuPanoramaMixin {
             }
             return;
         }
-        // activeOnMenus() rather than activeOnMenuBackground(): the panorama is only ever drawn where no world
-        // view is shown (Screen.extractBackground gates on level == null itself), so the loading/message screens
-        // that call it after the level exists (joining a server, loading a world) stay themed instead of
-        // flipping back to the vanilla panorama mid-load.
+        // activeOnMenus(), not activeOnMenuBackground(): the panorama is drawn only where no world view shows, so loading
+        // and message screens that call it after the level exists stay themed instead of flipping to vanilla mid-load.
         if (!MainMenuTheme.activeOnMenus()) return;
         try {
             Screen screen = (Screen) self;

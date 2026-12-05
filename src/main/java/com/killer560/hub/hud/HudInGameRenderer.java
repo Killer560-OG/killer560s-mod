@@ -11,52 +11,33 @@ import java.util.Set;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Real bug found and fixed (2026-09-15, spotted while wiring the Dungeon Alerts HUDs): only a handful of this mod's
- * {@link HudElement}s ever had an in-game draw path - each feature that shipped its own Gui mixin (Ability Timers,
- * Dungeon Info, Etherwarp, Posmsg, GIFs, RNG Meter) draws its own element. These were registered for the HUD editor
- * (so they could be moved/scaled there) but NOTHING drew them while playing, so they never showed up at all. Draws
- * exactly those elements through Fabric's own HUD API, at their HUD-editor position and scale. Each element's own
- * render() already gates on its feature being enabled / no screen open, so drawing them here every frame is safe.
+ * Draws, through Fabric's HUD API at their HUD-editor position and scale, the {@link HudElement}s that have no in-game
+ * draw path of their own. Each element's own render() gates on its feature being on, so drawing every frame is safe.
  */
 public final class HudInGameRenderer {
 
-    // Set, not List: this is probed once per registered element per frame (2026-09-20, FPS pass).
+    // A Set because it is probed once per registered element per frame.
     private static final Set<String> UNDRAWN_ELEMENT_IDS = Set.of(
             "tick_timers", "mineshaft_hud", "split_timers", "quiver_display", "livid_invuln_timer",
             "mask_invincibility", "simonsays_party_progress", "live_map", "real_time", "score_calculator",
             "wither_dragon_timers", "king_relic_timer",
             "ability_cooldowns", "lag_display",
             "blessings", "room_drill_timer", "melody_lost", "chat_channel", "puzzle_hud", "maxor_crystals", "milestone",
-            // Advanced Position (2026-09-21) - missing from this list at first, so it never drew in game.
             "advanced_position",
-            // Spotify HUD (2026-10-20).
             "spotify_hud",
-            // Blink's "Blink 12/22 ticks" line (2026-10-25) - missing at first, so it never drew in game (the demo video).
             "blink",
-            // Item Alerts (bottlealert-1118).
             "bottle_full_alert", "runebook_rarity_alert",
-            // Boss Health (2026-10-25).
             "boss_health",
-            // P3 Status (2026-10-25).
             "p3_status",
-            // Croesus Chests (2026-10-25): unclaimed chests from the tab and Kismet Feathers, outside the menu.
             "croesus_chests", "carry_tracker",
-            // Quiz Timer (2026-11-01) - missing at first, so it never drew (1101-pz-quiz caught it).
             "quiz_timer",
-            // The pre-2.0 mining HUDs (2026-11-01): missing at first, so testkit 1101-mining-commissions/-ability failed.
             "mining_commissions", "mining_ability_ready", "mining_ability_timer", "mining_fiesta_flask",
             "mining_powder_ghast",
-            // Treasure Chest Timer and Powder Tracker (powdermining, 2026-11-03).
             "mining_treasure_chest", "mining_powder_tracker",
-            // Armor HUD and the Wrong Armor Alert (2026-11-03).
             "armor_hud", "mining_wrong_armor", "mining_jungle_pick",
-            // The Crystal Hollows Map HUD (chhud-1104).
             "mining_ch_map",
-            // Collection Tracker (colltrack-1104).
             "collection_tracker",
-            // Current Room Name (featE-1108).
             "room_name",
-            // Item Pickup Log (qol-port-1126).
             "qol_pickup_log");
 
     private HudInGameRenderer() {
@@ -66,15 +47,9 @@ public final class HudInGameRenderer {
     public static void register() {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("killer560smod", "hud_elements_in_game"),
                 (graphics, deltaTracker) -> draw(graphics));
-        // Health and Mana Bars get their own layer, early in the Gui pass (2026-10-07, killer560: "The custom
-        // health bars should show even in my inventory"). It draws behind an open screen as vanilla's hearts and
-        // hotbar do: the screen's dimmed background, panel and slots all go over it. It is NOT the addLast layer above:
-        // with an in-game screen open vanilla defers its SUBTITLES layer into Screen.extractBackground, AFTER the dim
-        // gradient (Gui.extractSubtitleOverlay / extractDeferredSubtitles, javap 26.1.2), and Fabric's addLast layers
-        // come after SUBTITLES - drawn from there, a bar showed undimmed through the dim (testkit 441's first run).
-        // Attached to MISC_OVERLAYS (the camera overlays, extracted every frame the HUD shows), not to the XP level:
-        // an element attached to a vanilla one only runs where that one does, and the XP group is skipped in creative
-        // and for any game mode without experience - the bars vanished there (testkit 443/444, hud-fixes-3).
+        // Health and Mana Bars get their own layer in the Gui pass so they draw behind an open screen like vanilla's
+        // hearts, under its dim. Fabric's addLast layers come after SUBTITLES, which an open screen defers past the dim.
+        // Attached to MISC_OVERLAYS, not the XP level, which is skipped in creative and for modes without experience.
         HudElementRegistry.attachElementAfter(VanillaHudElements.MISC_OVERLAYS,
                 Identifier.fromNamespaceAndPath("killer560smod", "stat_readouts"), (graphics, deltaTracker) -> drawStats(graphics));
     }
@@ -89,9 +64,7 @@ public final class HudInGameRenderer {
         Minecraft client = Minecraft.getInstance();
         // Before the gate: a frame that draws no readout must not leave last frame's boxes for the held-item name.
         com.killer560.hub.playerstats.StatElements.beginFrame();
-        // Every readout's render returns at once while Health and Mana Bars is off, but drawAt still asked each one
-        // for its Predefined position first, and that built the whole StatLayout every frame: 29 us and 2 KB a frame
-        // with the feature off (95-perf-features, 2026-10-15).
+        // Every readout returns at once while Health and Mana Bars is off, but drawAt still built the whole StatLayout per frame.
         if (!hudAllowed(client) || !com.killer560.hub.playerstats.PlayerStatsConfig.getInstance().isEnabled()) {
             return;
         }
@@ -110,25 +83,20 @@ public final class HudInGameRenderer {
 
     private static void draw(GuiGraphicsExtractor graphics) {
         Minecraft client = Minecraft.getInstance();
-        // Skyblock Only: none of these elements draw outside Skyblock / p3sim (the HUD editor previews them itself).
-        // Menu check (2026-09-16): one gate here instead of "screen != null" inside every element, so chat never
-        // hides these (killer560: "dont make it hide the gui if i open chat") and the HUD editor - which draws
-        // each listed element itself - doesn't get a second copy from this layer underneath its boxes.
+        // Skyblock Only: none of these draw outside Skyblock / p3sim. One menu gate here instead of "screen != null" in
+        // every element, so chat never hides them and the HUD editor (which draws each element itself) gets no second copy.
         if (!hudAllowed(client) || HudVisibility.menuOpen()) {
             return;
         }
-        // Past every gate that can stop this mod's HUD drawing, so this is the "the HUD is live" heartbeat the
-        // editor's ten-second window is measured against - see HudSeen#markHudFrame for why it cannot be wall
-        // time. One call per frame, not per element.
+        // Past every gate that can stop this mod's HUD: the "HUD is live" heartbeat the editor's grace window uses
+        // (see HudSeen#markHudFrame). Once per frame.
         HudSeen.markHudFrame();
         List<HudElement> elements = drawList();
         HudTextCache.begin(); // these elements' String lines keep their visual order between frames
         try {
             for (int i = 0; i < elements.size(); i++) {
                 HudElement element = elements.get(i);
-                // A switched-off element draws nothing (each of these sixteen renders behind the same setting its
-                // isEnabledInSettings() reads - checked 2026-10-15), but drawAt resolved its position, scale and pose
-                // first: 2-3 us per element per frame with everything off (95-perf-features).
+                // A switched-off element draws nothing, but drawAt would resolve its position, scale and pose first.
                 if (!element.isEnabledInSettings()) {
                     continue;
                 }
@@ -139,9 +107,8 @@ public final class HudInGameRenderer {
         }
     }
 
-    /** The server-tick countdown elements that stay on top of the Spirit Leap menu (killer560, 2026-11-06: "in a leap menu
-     *  i should still be able to see everything tick timer related"): Tick Timers (Goldor, Storm, Necron), Mask
-     *  Invincibility, Livid invulnerability, King Relics and Maxor crystals, and Split Timers' readout, plus the Performance HUD (TPS, ping, FPS; leaphud-1108). */
+    /** Server-tick countdown elements that stay on top of the Spirit Leap menu: Tick Timers, Mask Invincibility, Livid
+     *  invulnerability, King Relics, Maxor crystals, Split Timers' readout and the Performance HUD. */
     private static final Set<String> OVER_LEAP_IDS = Set.of("tick_timers", "mask_invincibility", "livid_invuln_timer",
             "king_relic_timer", "maxor_crystals", "split_timers", "lag_display");
     private static List<HudElement> overLeapList = List.of();
@@ -197,9 +164,7 @@ public final class HudInGameRenderer {
     private static List<HudElement> drawList = List.of();
     private static int drawListVersion = -1;
 
-    /** The registered elements this layer draws, in registry order. An element's id never changes, so the filter's
-     *  answer only changes when the registry does; it used to be re-run over every element (~100, two string tests
-     *  each) every frame, which was most of this layer's cost with every feature off (95-fps-bench, 2026-10-05). */
+    /** The registered elements this layer draws, in registry order; recomputed only when the registry changes (ids never change). */
     private static List<HudElement> drawList() {
         int version = com.killer560.hub.hud.HudElementRegistry.version();
         if (version != drawListVersion) {
@@ -209,7 +174,7 @@ public final class HudInGameRenderer {
                 if (UNDRAWN_ELEMENT_IDS.contains(element.id())) {
                     out.add(element);
                 } else if (com.killer560.hub.playerstats.StatElements.isStatElementId(element.id())) {
-                    // Stat Bars' bars and readouts (2026-10-04), by prefix: drawn by their own layer (drawStats).
+                    // Stat Bars' bars and readouts, by prefix: drawn by their own layer (drawStats).
                     stats.add(element);
                 }
             }

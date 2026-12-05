@@ -13,10 +13,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Auto Croesus (cheat build only), its own tab since 2026-10-12 - killer560: "separate auto croesus and regular croesus
- *  just like etable and auto etable". The settings were the red Auto Croesus section at the bottom of the Croesus tab and
- *  are the same {@link CroesusConfig} fields, so nothing saved moved. The Start Croesus button is drawn over the Croesus
- *  menu itself ({@link AutoCroesusFeature}) and is placed in Edit HUD. Only added to {@link DungeonTab}'s cheat block. */
+/** Auto Croesus (cheat build only), with the same {@link CroesusConfig} fields as the Croesus tab. The Start Croesus button
+ *  is drawn over the Croesus menu itself ({@link AutoCroesusFeature}) and placed in Edit HUD. Only added to {@link DungeonTab}'s cheat block. */
 public class AutoCroesusTab extends BaseTab {
 
     private static final int GAP = 8;
@@ -65,8 +63,7 @@ public class AutoCroesusTab extends BaseTab {
                 }
             });
             y += 24;
-            // Price Mode (killer560, 2026-10-13): the same CroesusConfig field as the Croesus tab's button, so changing
-            // either changes both.
+            // Price Mode: the same CroesusConfig field as the Croesus tab's button.
             widgets.add(SettingsButtonWidget.cycleEnum(() -> priceModeText(cfg), cfg::getPriceMode, cfg::setPriceMode, cfg::save).bounds(contentX, y, contentWidth, 18).build());
             y += 22;
             int range = CroesusConfig.MAX_DELAY_BOUND_MS - CroesusConfig.MIN_DELAY_BOUND_MS;
@@ -100,14 +97,12 @@ public class AutoCroesusTab extends BaseTab {
             });
             y += 24;
 
-            // Chest keys, then kismets, each toggle on its own row with its settings directly under it (killer560,
-            // 2026-10-13: the chest key settings sit right below Use Chest Keys, Kismets not in between).
+            // Chest keys, then kismets, each toggle on its own row with its settings directly under it.
             widgets.add(onOffButton("Use Chest Keys", cfg::isAutoUseChestKeys, cfg::setAutoUseChestKeys, cfg::save,
                     requestRebuild, contentX, y, contentWidth, 18));
             y += 22;
             if (cfg.isAutoUseChestKeys()) {
-                // killer560 (2026-09-27): "have an option for it to use based off of key insta buy
-                // price, buy offer price, or by set profit." Left-click cycles forward, right-click back.
+                // Key price basis: insta buy, buy offer or set profit. Left-click cycles forward, right-click back.
                 widgets.add(SettingsButtonWidget.cycling(chestKeyModeText(cfg), (btn, dir) -> {
                             cfg.setChestKeyMode(SettingsButtonWidget.step(cfg.getChestKeyMode(), dir));
                             cfg.save();
@@ -115,9 +110,8 @@ public class AutoCroesusTab extends BaseTab {
                             requestRebuild.run();
                         }).bounds(contentX + INDENT, y, contentWidth - INDENT, 18).build());
                 y += 22;
-                // Still shown (and still saved) in the two key-price modes - it's the fallback threshold
-                // used until the key's live Bazaar price has actually loaded (see
-                // AutoCroesusFeature#keyModeThreshold), not just the Set Profit mode's own value.
+                // Still shown and saved in the two key-price modes: it is the fallback threshold until the key's live
+                // Bazaar price loads (AutoCroesusFeature#keyModeThreshold).
                 widgets.add(new ThemedSliderButton(contentX + INDENT, y, contentWidth - INDENT, 20, keyProfitText(cfg),
                         cfg.getAutoKeyMinProfitK() / (double) CroesusConfig.MAX_KEY_MIN_PROFIT_K) {
                     @Override
@@ -127,7 +121,7 @@ public class AutoCroesusTab extends BaseTab {
 
                     @Override
                     protected void applyValue() {
-                        // 0 to 2,000,000 in 20k steps (killer560, 2026-10-13)
+                        // 0 to 2,000,000 in 20k steps
                         CroesusConfig c = CroesusConfig.getInstance();
                         c.setAutoKeyMinProfitK((int) Math.round(this.value * CroesusConfig.MAX_KEY_MIN_PROFIT_K));
                         saveOnRelease(() -> c.save());
@@ -158,7 +152,7 @@ public class AutoCroesusTab extends BaseTab {
                 widgets.add(onOffButton("Reroll By Expected Value", cfg::isAutoRerollByValue, cfg::setAutoRerollByValue, cfg::save,
                         null, contentX + INDENT, y, contentWidth - INDENT, 18));
                 y += 22;
-                // Reroll Floors: which floors a Kismet may be spent on (killer560, 2026-11-01), 7 a row
+                // Reroll Floors: which floors a Kismet may be spent on, 7 a row
                 widgets.add(label(contentX + INDENT, y, contentWidth - INDENT, "§7Reroll on floors:"));
                 y += 12;
                 int cols = 7;

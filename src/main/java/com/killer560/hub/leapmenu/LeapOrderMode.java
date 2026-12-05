@@ -9,19 +9,15 @@ import java.util.Locale;
 import java.util.function.Function;
 
 /**
- * The Leap Order's default order (killer560, 2026-10-09: "once I set everyone's class then it should automatically move
- * them where they would normally be ... for leaping there should be a few filter options: A-Z by class name, Z-A by class
- * name, the reference leaporder and whatnot"). Every teammate the player has not moved by hand goes where this puts them.
+ * The Leap Order's default order: every teammate the player has not moved by hand goes where this puts them.
  * <ul>
- *   <li>{@link #ODIN}: the Odin order (a setting label) with the quadrants and priorities of
- *       the dungeon class table: Archer top-left, Berserk top-right, Healer
- *       bottom-left, Mage and Tank both bottom-right. Teammates are taken by priority (Berserk 0, Tank 1, the rest 2;
- *       ties keep their order), each into its class's spot if it is still free, and whoever lost their spot fills the
- *       free ones left to right, top to bottom. So with a Mage AND a Tank in the party the Tank gets bottom-right.</li>
- *   <li>{@link #CLASS_AZ}: class name A-Z, then player name - the "A-Z Class" ({@code compareBy({ it.clazz.ordinal }, { it.name })}, its enum is alphabetical) and the leap overlay
- *       ({@code PlayerReference.COMPARATOR}: class display name, then name).</li>
+ *   <li>{@link #ODIN}: the Odin order with the dungeon class table's quadrants and priorities: Archer top-left, Berserk
+ *       top-right, Healer bottom-left, Mage and Tank bottom-right. Teammates are taken by priority (Berserk 0, Tank 1,
+ *       the rest 2; ties keep their order) into their class's spot if free; whoever lost theirs fills the free ones left
+ *       to right, top to bottom, so with a Mage AND a Tank the Tank gets bottom-right.</li>
+ *   <li>{@link #CLASS_AZ}: class display name A-Z, then player name.</li>
  *   <li>{@link #CLASS_ZA}: class name Z-A, then player name A-Z.</li>
- *   <li>{@link #HYPIXEL}: no sorting - the order Hypixel's own Spirit Leap menu shows them in (the "No Sorting").</li>
+ *   <li>{@link #HYPIXEL}: no sorting, the order Hypixel's own Spirit Leap menu shows.</li>
  * </ul>
  * A teammate whose class is not known yet always comes after every teammate whose class is, in the order given.
  */

@@ -12,11 +12,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Spring Boots Overlay settings - split out of {@code DungeonAlertsTab} 2026-09-21 into its own tab per
- *  killer560's menu-structure request ("Terracotta, Spring Boots and Class Colors each get their own
- *  section"). Still backed by {@link DungeonAlertsConfig} - same JSON keys, unchanged - so this is a
- *  GUI-only move. See {@code com.killer560.hub.dungeonalerts.SpringBootsOverlay} for the real HUD/height
- *  logic. */
+/** Spring Boots Overlay settings, backed by {@link DungeonAlertsConfig} (a GUI-only split from {@code DungeonAlertsTab}).
+ *  See {@code com.killer560.hub.dungeonalerts.SpringBootsOverlay} for the HUD/height logic. */
 public class SpringBootsTab extends BaseTab {
 
     public SpringBootsTab() {
@@ -36,7 +33,7 @@ public class SpringBootsTab extends BaseTab {
             w.add(onOffButton("Height Box", () -> cfg.springBootsBox, v -> cfg.springBootsBox = v, cfg::save, requestRebuild, contentX, y, contentWidth, 18));
             y += 22;
             if (cfg.springBootsBox || isSearchScan()) {
-                // Color and style of the height box (killer560, 2026-10-11).
+                // Color and style of the height box.
                 Minecraft mc = Minecraft.getInstance();
                 w.add(SettingsButtonWidget.builder(ColorSwatch.label("Height Box Color", cfg.springBootsColor), btn ->
                         McCompat.setScreen(mc, new ColorPickerScreen(McCompat.screen(mc), "Height Box Color",

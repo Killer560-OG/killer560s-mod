@@ -22,11 +22,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The Custom Party Finder menu ({@code /pf}). It opens on a start screen where he picks the activity to look at
- * (Dungeons, Diana, Fishing, Misc - killer560, 2026-10-18); inside an activity only its listings show, with a search box,
- * filters and a sort (kept in {@link LfgConfig}), a Join button each, a Back button to the start screen and a Create page
- * whose activity, party size, requirements and note start from what he last used there. The player's own listing's join
- * requests show on both screens: Accept only on a request that meets his requirements, a rejected one says why.
+ * The Custom Party Finder menu ({@code /pf}): a start screen to pick the activity, then its listings with search, filters
+ * and sort (kept in {@link LfgConfig}), Join, Back and a Create page starting from what he last used there. Join requests
+ * on his own listing show on both screens; Accept only on one that meets his requirements, a rejected one says why.
  */
 public class LfgScreen extends Screen implements MenuThemedScreen {
 
@@ -194,7 +192,7 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
         int n = floors ? 4 : 3;
         int x = listX + searchW + 4;
         int w = (listX + listW - x - (n - 1) * 4) / n;
-        // Drop-downs he picks from, not buttons that step (killer560, 2026-10-22); the same LfgConfig fields as before.
+        // Drop-downs he picks from, not buttons that step.
         if (floors) {
             List<DropdownWidget.Option<String>> options = new ArrayList<>();
             options.add(new DropdownWidget.Option<>("", "Any floor", "Floor: any"));

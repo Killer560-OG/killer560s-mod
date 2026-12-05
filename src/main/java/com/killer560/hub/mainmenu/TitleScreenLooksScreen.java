@@ -13,10 +13,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * What the Title Screen GUI instance's "Main Menu Looks" button opens (killer560, 2026-10-16: "add a button to replace the
- * multiplayer button that opens a menu to swap gui's"): every look in {@link TitleScreenLooks#looks()}, one row per theme,
- * the one on screen lit. A click shows that look at once and stays here, so the background behind the panel (on the
- * right, left uncovered) changes with each pick; Done or Escape goes back to the title screen in that look.
+ * What the Title Screen GUI instance's "Main Menu Looks" button opens: every look in {@link TitleScreenLooks#looks()},
+ * one row per theme, the one on screen lit. A click shows that look at once and stays here, so the background behind the
+ * panel (on the right, left uncovered) changes with each pick; Done or Escape goes back to the title screen.
  */
 public final class TitleScreenLooksScreen extends Screen implements com.killer560.hub.gui.MenuThemedScreen {
 

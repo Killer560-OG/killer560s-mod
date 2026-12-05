@@ -20,13 +20,9 @@ import com.killer560.hub.util.ModLog;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Leap Counter - entry point. Ticks {@link LeapTracker}, feeds it chat (through {@link ChatObserver}, so Hypixel's
- * "You have teleported to Name!" line still arrives when another mod canceled and re-added it), shows the title +
- * sound when the expected number of teammates have leapt to you, and owns the movable/scalable HUD element.
- * Default OFF ({@link LeapCounterConfig}); informational only, so it ships on both jars.
- * <p>
- * Alert defaults follow the LeapCounter ("&aEveryone Leaped!" title, experience-orb pickup sound); the HUD
- * line is its "{count}/{max} Players Leaped" shape with the color-by-progress.
+ * Leap Counter entry point: ticks {@link LeapTracker}, feeds it chat (through {@link ChatObserver}, so Hypixel's "You
+ * have teleported to Name!" line still arrives when another mod canceled and re-added it), shows the title and sound
+ * when the expected number of teammates have leapt to you, and owns the HUD element. Default OFF; informational.
  */
 public final class LeapCounterFeature {
 
@@ -110,11 +106,7 @@ public final class LeapCounterFeature {
     }
 
     private static String format(int count, int target, LeapTracker.Section section) {
-        // Clamped to the target, so the HUD can never read "4/3".
-        //
-        // count is the number of teammates seen to leap and target is min(alive teammates, configured) -
-        // which defaults to 3 for S3 while a full party is 4. With everyone on the S3 holder, which is
-        // normal, the row read 4/3 and the "Everyone Leaped!" alert fired a leap early.
+        // Clamped to the target (min(alive teammates, configured)), so the HUD never reads "4/3".
         int shown = Math.min(count, target);
         String color = shown >= target ? "§a" : (target - shown == 1 ? "§e" : "§c");
         return color + shown + "§7/§b" + target + " §fLeaped §8(" + section.label() + ")";

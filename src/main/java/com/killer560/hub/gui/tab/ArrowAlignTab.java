@@ -24,8 +24,7 @@ public class ArrowAlignTab extends BaseTab {
         super("Arrow Align");
     }
 
-    /** Solver, Prevent Misclicks, Solve Time, Trigger Bot and Aura each check only their own flag. Several independent features side by side, so the card is ON while any is on
-     *  (CLAUDE.md masterToggles rule; menufix-1102 sweep). */
+    /** Solver, Prevent Misclicks, Solve Time, Trigger Bot and Aura each check only their own flag. Independent features side by side, so the card is ON while any is on. */
     @Override
     public java.util.List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(
             java.util.List<net.minecraft.client.gui.components.AbstractWidget> built) {

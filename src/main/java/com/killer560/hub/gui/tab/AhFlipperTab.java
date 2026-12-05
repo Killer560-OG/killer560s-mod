@@ -12,8 +12,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * AH Flipper settings (2026-11-01). Legit: Background mode puts each flip in chat with a clickable [Open]. The cheat build adds
- * Main mode (the buying macro) and its Max Buys Per Session under a red Cheat header at the bottom.
+ * AH Flipper settings. Legit: Background mode puts each flip in chat with a clickable [Open]. The cheat build adds Main mode
+ * (the buying macro) and its Max Buys Per Session under a red Cheat header at the bottom.
  */
 public class AhFlipperTab extends BaseTab {
 

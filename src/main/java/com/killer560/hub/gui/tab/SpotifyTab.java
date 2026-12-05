@@ -19,13 +19,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Spotify Lyrics settings.
- *
- * <p>Deliberately small. It used to carry a source selector, a Last.fm API key field, a username field and a
- * timing-offset slider; killer560 (2026-09-30): "make it so there is no longer an option to select how it
- * reads it should only ever be able to read spotify" and "is it possible to make it so you no longer need the
- * delay". All four are gone, because the Spotify app is the only source and it reports a track change
- * instantly, so there is nothing to choose between and nothing to compensate for.
+ * Spotify Lyrics settings, deliberately small: the Spotify app is the only source and reports a track change
+ * instantly, so there is no source selector, API key, username or timing offset.
  */
 public class SpotifyTab extends BaseTab implements KeyCaptureTab {
 
@@ -76,9 +71,7 @@ public class SpotifyTab extends BaseTab implements KeyCaptureTab {
         int y = contentY;
         int half = (contentWidth - 8) / 2;
 
-        // The tab's two features, each with its own switch, both at the top (killer560, 2026-10-20: "it needs a
-        // setting for the hud and an option for sending lyrics as well"). Send Lyrics To Chat was the "Mod Enabled"
-        // row, which only ever controlled chat; the HUD switch moved up from under its header.
+        // The tab's two features, each with its own switch, at the top: Send Lyrics To Chat and the HUD.
         widgets.add(SettingsButtonWidget.builder(sendText(), btn -> {
                     SpotifyLyricsFeature.setSendLyricsToChat(!SpotifyLyricsFeature.isSendLyricsToChat());
                     SpotifyLyricsFeature.saveConfig();
@@ -87,9 +80,9 @@ public class SpotifyTab extends BaseTab implements KeyCaptureTab {
         y += 24;
         widgets.add(onOffButton("Spotify HUD", () -> hud().isHudEnabled(), v -> hud().setHudEnabled(v), () -> hud().save(), null, contentX, y, contentWidth, 20));
         y += 24;
-        // Which player to follow and what the display stars out (2026-11-01), for the HUD, F5 and shared lines alike.
+        // Which player to follow and what the display stars out, for the HUD, F5 and shared lines alike.
         widgets.add(SettingsButtonWidget.cycling(sourceText(), (btn, dir) -> {
-                    // Spotify App Only is no longer offered (killer560, 2026-11-02): Music Players <-> Anything Playing.
+                    // Music Players <-> Anything Playing.
                     SpotifyHudConfig.MusicSource[] all = SpotifyHudConfig.MusicSource.offered();
                     int at = Math.max(0, java.util.Arrays.asList(all).indexOf(hud().getMusicSource()));
                     hud().setMusicSource(all[SettingsButtonWidget.step(at, dir, all.length)]);
@@ -103,8 +96,7 @@ public class SpotifyTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX + half + 8, y, contentWidth - half - 8, 20).build());
         y += 26;
 
-        // No status line at all: the "Reading Spotify" line went on 2026-09-30 and the "Spotify is not running"
-        // one on 2026-10-18 (killer560).
+        // No status line at all.
 
         y = controls(widgets, contentX, y, contentWidth, half, requestRebuild);
 
@@ -144,17 +136,16 @@ public class SpotifyTab extends BaseTab implements KeyCaptureTab {
         widgets.add(onOffButton("Always Show Controls", () -> hud().isAlwaysShowControls(), v -> hud().setAlwaysShowControls(v), () -> hud().save(), null, contentX + half + 8, y, half, 20));
         y += 26;
 
-        // Lyrics In F5 (2026-11-01): every F5 row, the same rows (same values) as Player Cosmetics' Spotify In F5.
+        // Lyrics In F5: every F5 row, the same rows (same values) as Player Cosmetics' Spotify In F5.
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Lyrics In F5", false));
         y += 14;
         y = SpotifyF5Rows.build(widgets, contentX, y, contentWidth, true, requestRebuild) + 2;
 
-        // Song Tag (2026-10-24): the song as a line above your name for other mod users.
+        // Song Tag: the song as a line above your name for other mod users.
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Song Tag", false));
         y += 14;
-        // Supporters only (killer560, 2026-10-26): grayed out for everyone else, and its hover says so. Turning it OFF
-        // stays possible, so an old config with it on can still be switched off. SongShare checks it again where the
-        // song is sent, so a file edited by hand sends nothing either.
+        // Supporters only: grayed out for everyone else, and its hover says so. Turning it OFF stays possible; SongShare
+        // checks again where the song is sent, so a hand-edited file sends nothing either.
         SettingsButtonWidget share = onOffButton("Share My Song", () -> tag().isShareSong(), v -> tag().setShareSong(v), () -> tag().save(), null, contentX, y, contentWidth, 20)
                 .activeWhen(() -> SongShare.selfIsSupporter() || tag().isShareSong());
         widgets.add(share);
@@ -168,7 +159,7 @@ public class SpotifyTab extends BaseTab implements KeyCaptureTab {
                     + ". You still see your own line above your name in F5.";
         });
         y += 24;
-        // What each sharer sends (killer560, 2026-11-01): the song name, the lyric line, or both, and the lit word.
+        // What each sharer sends: the song name, the lyric line, or both, and the lit word.
         widgets.add(SettingsButtonWidget.cycling(shareWhatText(), (btn, dir) -> {
                     SongShareConfig.ShareWhat[] all = SongShareConfig.ShareWhat.values();
                     tag().setShareWhat(all[SettingsButtonWidget.step(tag().getShareWhat().ordinal(), dir, all.length)]);
@@ -179,7 +170,7 @@ public class SpotifyTab extends BaseTab implements KeyCaptureTab {
         y += 24;
         SettingsButtonWidget others = onOffButton("Show Others' Songs", () -> tag().isShowOthers(), v -> tag().setShowOthers(v), () -> tag().save(), null, contentX, y, contentWidth, 20);
         widgets.add(others);
-        // Says whose songs can reach you (spotshare-1105: a friend had it on and saw nothing; the relay room decides).
+        // Says whose songs can reach you (the relay room decides).
         SettingTooltips.live(others, () -> !tag().isShowOthers() ? null
                 : SettingTooltips.describe(null, "Show Others' Songs") + " Right now: " + SongShare.receiveScope());
         y += 24;
@@ -188,9 +179,8 @@ public class SpotifyTab extends BaseTab implements KeyCaptureTab {
     }
 
     /**
-     * Spotify Controls (2026-10-26): the volume slider, the steps and a key for each control. The transport buttons that
-     * stood here (Previous, Play/Pause, Next, Rewind, Skip Ahead) were removed on 2026-11-01 (killer560: "remove the
-     * controls buttons in the mod settings"); they live on the Spotify HUD's control row and on the keys.
+     * Spotify Controls: the volume slider, the steps and a key for each control. The transport buttons live on the
+     * Spotify HUD's control row and on the keys.
      */
     private int controls(List<AbstractWidget> widgets, int contentX, int y, int contentWidth, int half,
                          Runnable requestRebuild) {

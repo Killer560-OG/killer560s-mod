@@ -23,21 +23,10 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import org.slf4j.Logger;
 
 /**
- * The four big main menu pictures ship as LOSSLESS WebP (jarsize-1104, 2026-11-04: 13.5 MB of PNG became 10.3 MB; every
- * pixel checked identical against the PNG with this same reader, killer560s-mod-logs/jarsize1104/webpcheck). Minecraft's
- * texture loader reads PNG only, so a {@code .webp} picture is registered here as a {@link ReloadableTexture} that
- * decodes it with the bundled TwelveMonkeys WebP reader (Image Preview's) and keeps the vanilla rest: the
- * {@code .webp.mcmeta} blur/clamp, the upload, and the reload on F3+T / a resource pack change.
- *
- * <p>Every draw of such a picture asks {@link #ensure} first (vanilla would make a {@code SimpleTexture} for an unknown
- * id and fail on the WebP). A 2560x2880 picture takes about a second to decode (far longer on a loaded PC: 35 s was seen with
- * nine test clients running), so the decode never runs on the render thread: {@link #preload} starts the current theme's
- * picture at client init, {@link #ensure} starts any other on its first draw, and the picture is drawn once it is ready.
- *
- * <p>Since themedl-1104 the jar holds only a small preview of each picture under the same id (Amber's at medium quality);
- * the full one is a {@link ThemeAssets} download. The preview is drawn (upscaled: every scene draws in the picture's own
- * units and samples by UV) until the download is ready, then the full picture is decoded in the background and replaces it
- * under the same id; with no download (offline, no custom title screen) the preview stays.
+ * The four big main menu pictures ship as lossless WebP, which Minecraft's PNG-only loader cannot read: they are
+ * registered as a {@link ReloadableTexture} decoded by the bundled TwelveMonkeys reader, off the render thread
+ * ({@link #preload}, {@link #ensure}), and drawn once ready. The jar holds only a small preview under the same id; the
+ * full picture is a {@link ThemeAssets} download that replaces it, and with no download the preview stays.
  */
 public final class WebpPictures {
     private static final Logger LOGGER = ModLog.get("killer560smod-mainmenu");
@@ -59,12 +48,7 @@ public final class WebpPictures {
         return Identifier.fromNamespaceAndPath("killer560smod", "textures/gui/" + name + ".webp");
     }
 
-    /**
-     * Whether the WebP picture {@code id} is ready to draw; any other id is always ready (left to vanilla). Never blocks:
-     * the first call starts the decode on a background thread and answers false until it is done, then registers the
-     * decoded picture (an upload only) and answers true from then on. A caller draws nothing of the picture while it is
-     * false (the title screen's own background shows). Render thread only.
-     */
+    /** Whether the WebP picture {@code id} is ready to draw (any other id always is). Never blocks: the first call decodes on a background thread and answers false until done. Render thread only. */
     static boolean ensure(Identifier id) {
         if (id == null || !id.getPath().endsWith(".webp")) {
             return true;

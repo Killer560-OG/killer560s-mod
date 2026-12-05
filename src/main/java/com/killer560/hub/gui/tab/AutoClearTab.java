@@ -17,11 +17,10 @@ import java.util.function.DoubleConsumer;
 import java.util.function.Supplier;
 
 /**
- * "Dungeons Autopilot" - CHEAT BUILD ONLY (apmenu-1121, killer560 2026-11-21: "one button with a couple of different
- * modes ... it should all just be under one keybind"): the one card over Auto Clear, Auto Secret, the Dungeon Autopilot
- * planner and the old Auto Blood Rush. The first row is {@link DungeonsAutopilot}'s switch (never saved, so a restart
- * never starts a run); its Toggle Keybind is the drawer's ModuleKeybinds row (id "AutoClearTab", kept so old binds and
- * profiles carry over). Every other row is a saved setting of AutoSecretConfig or AutoClearConfig.
+ * "Dungeons Autopilot", cheat build only: the one card over Auto Clear, Auto Secret, the Dungeon Autopilot planner and the
+ * old Auto Blood Rush. The first row is {@link DungeonsAutopilot}'s switch (never saved, so a restart never starts a run);
+ * its Toggle Keybind is the drawer's ModuleKeybinds row (id "AutoClearTab", kept so old binds and profiles carry over).
+ * Every other row is a saved setting of AutoSecretConfig or AutoClearConfig.
  */
 public class AutoClearTab extends BaseTab {
 
@@ -67,7 +66,7 @@ public class AutoClearTab extends BaseTab {
         y[0] += ROW;
 
         header(w, contentX, y, contentWidth, "Order");
-        // autopilot-menu-1126 (killer560 2026-11-26): this order; Clear First is gone, and Blood First (acmodes-1202) is Blood Rush itself.
+        // Blood First is Blood Rush itself.
         toggle(w, contentX, y[0], half, "Clear Room Before Secreting", cfg::isClearBeforeSecret, cfg::setClearBeforeSecret, save);
         toggle(w, colB, y[0], right, "Allow Insta Clearing", cfg::isInstaClear, cfg::setInstaClear, save);
         y[0] += ROW;
@@ -130,7 +129,7 @@ public class AutoClearTab extends BaseTab {
         y[0] += ROW;
 
         header(w, contentX, y, contentWidth, "Party");
-        // party-inner-loop-1129: share this pilot's state with mod teammates who have it on, and plan around theirs.
+        // Share this pilot's state with mod teammates who have it on, and plan around theirs.
         toggle(w, contentX, y[0], contentWidth, "Party Inner Loop", cfg::isPartyInnerLoop, cfg::setPartyInnerLoop, save);
         y[0] += ROW;
 

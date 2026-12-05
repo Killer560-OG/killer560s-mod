@@ -10,12 +10,9 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Auto Simon Says - the cheat half of Simon Says (Trigger Bot, Auto Start, Auto Solve with Auto Restart),
- *  moved out of {@link SimonSaysTab} into its own section on 2026-10-04, per killer560: "Move all the cheat
- *  stuff from Simon Says into its own red Simon Says portion." Only added to {@link DungeonTab} on the cheat
- *  build, so {@link FolderTab} draws its header red ({@link #isCheatOnly()}); the legit build has no such
- *  section, and every getter it drives is already false there. Same fields, same JSON keys as before the
- *  move. Its features run on their own switch, whatever Simon Says itself is set to (2026-11-09). */
+/** Auto Simon Says: the cheat half of Simon Says (Trigger Bot, Auto Start, Auto Solve with Auto Restart). Only added to
+ *  {@link DungeonTab} on the cheat build, so {@link FolderTab} draws its header red ({@link #isCheatOnly()}). Its features
+ *  run on their own switch, whatever Simon Says itself is set to. */
 public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
 
     private boolean capturingRestartKey = false;
@@ -42,8 +39,7 @@ public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
         int col2aX = contentX;
         int col2bX = contentX + col2W + gap;
 
-        // Auto Simon Says as a whole (killer560, 2026-10-13: a toggle for the portion as a whole) - first, so the card's
-        // switch is this one, and shown even while Simon Says itself is off.
+        // Auto Simon Says as a whole: first, so the card's switch is this one, and shown even while Simon Says is off.
         widgets.add(onOffButton("Auto Simon Says", cfg::isAutoSimonSaysEnabled, cfg::setAutoSimonSaysEnabled, cfg::save,
                 requestRebuild, contentX, y, contentWidth, 18));
         y += 24;
@@ -51,11 +47,7 @@ public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
             return widgets;
         }
 
-        // Re-laid-out into one category per feature (2026-09-21, killer560's own request): "There should be
-        // one red title for triggerbot with only triggerbot in it. Then the next should be for autoss. Also
-        // put the auto start in its own category right below the triggerbot." Order below is Trigger Bot ->
-        // Auto Start -> Auto Solve; each is cheat-only so each gets its own red divider (SectionHeaders,
-        // cheatOnly=true), same convention MaskInvincibilityTab/ObjectHiderTab use for cheat-only content.
+        // One category per feature (Trigger Bot, Auto Start, Auto Solve), each cheat-only with its own red divider (SectionHeaders).
 
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Trigger Bot", true));
         y += 16;
@@ -82,7 +74,6 @@ public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
             y += 22;
         }
 
-        // --- Auto Start (its own category, directly below Trigger Bot per killer560's request above) ---
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Auto Start", true));
         y += 16;
 
@@ -106,7 +97,7 @@ public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
                 }
             });
 
-            // Range is 1-20, not 0-20 (killer560's own call - 0 ticks isn't a real delay option).
+            // Range is 1-20: 0 ticks isn't a real delay.
             double delayNorm = (cfg.getAutoStartClickDelayTicks() - 1) / 19.0;
             widgets.add(new ThemedSliderButton(col2bX, y, col2W, 18,
                     Component.literal("Delay: " + cfg.getAutoStartClickDelayTicks() + " ticks (" + cfg.getAutoStartClickDelayTicks() * 50 + " ms)"), delayNorm) {
@@ -121,22 +112,12 @@ public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
                     saveOnRelease(() -> cfg.save());
                 }
             });
-            // No separate Auto Start "Click Mode" button anymore (2026-09-14, killer560's own call) - it follows
-            // Auto Solve's Mode: Rotate = look only, No Rotate = aura. See SimonSaysFeature#tickAutoStart.
-            //
-            // UNRESOLVED CONFLICT (2026-09-21, killer560): "If i have autoss off but AutoStart on then it
-            // should not be the aura mode." Today, with Auto Solve off, SimonSaysFeature#rotateActive is
-            // always false regardless of this Mode setting, so Auto Start always clicks aura-style and the
-            // camera is never touched - see rotateActive's own doc comment there, which is itself killer560's
-            // own explicit fix request from 2026-09-14: "when auto solve is off it shouldnt mess with my
-            // crosshair at all. Right now it pulls it toward the middle of the obsidian." Read literally these
-            // two requests conflict (Auto Start rotating the camera with Auto Solve off is exactly what the
-            // 09-14 request had fixed). Not resolving this here - layout only, per the implementation brief;
-            // see the staging notes (impl-simonsaystab.md) for both quotes and the two possible readings.
+            // No Auto Start "Click Mode" button: it follows Auto Solve's Mode (Rotate = look only, No Rotate = aura), see
+            // SimonSaysFeature#tickAutoStart. Open conflict: with Auto Solve off, SimonSaysFeature#rotateActive is always
+            // false, so Auto Start always clicks aura-style and never touches the camera.
             y += 22;
         }
 
-        // --- Auto Solve ("autoss") ---
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Auto Solve", true));
         y += 16;
 
@@ -152,9 +133,7 @@ public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
                         requestRebuild.run(); // Stim and Momentum show only in Rotate mode
                     }).bounds(col2aX, y, col2W, 18).build());
 
-            // Alternative pacing mode (2026-09-14, killer560's own request after seeing real log data
-            // show the Target/Variance model below landing at a consistent ~850ms/click that still felt
-            // too slow) - a flat, directly controllable delay instead of an overall-duration target.
+            // Alternative pacing: a flat, directly controllable delay instead of an overall-duration target.
             widgets.add(SettingsButtonWidget.cycling(pacingModeText(cfg), (btn, dir) -> {
                         cfg.setAutoSolveFixedDelayMode(!cfg.isAutoSolveFixedDelayMode());
                         cfg.save();
@@ -179,13 +158,8 @@ public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
                 });
                 y += 22;
             } else {
-                // Real bug found and fixed (2026-09-14): killer560 reported Auto Solve was "extremely
-                // slow" and correctly guessed why - this used to re-arm a fresh Target ± Variance window
-                // every time a new ROUND started, applying the full target duration to that round's
-                // handful of clicks alone (round 1 has just ONE click, so it waited the full ~12s target
-                // just to press it once). Now arms exactly once per full device attempt and paces across
-                // the real total across all rounds (15 clicks old, 10 on the 4-round device), so the target is genuinely the time
-                // for the WHOLE solve.
+                // Arms once per full device attempt and paces across the total of all rounds, so the target is the
+                // time for the whole solve, not per round.
                 int minTarget = SimonSaysConfig.MIN_CLICK_TIMER_TARGET_MS;
                 int maxTarget = SimonSaysConfig.MAX_CLICK_TIMER_TARGET_MS;
                 double targetNorm = (cfg.getClickTimerTargetMs() - (double) minTarget) / (maxTarget - minTarget);
@@ -220,7 +194,7 @@ public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
                 y += 22;
             }
 
-            // Stim and Momentum (killer560's to-do, 2026-10-18) - they only move Rotate mode's aim, so only shown there.
+            // Stim and Momentum only move Rotate mode's aim, so only shown there.
             if (cfg.isAutoSolveRotate()) {
                 widgets.add(onOffButton("Stim", cfg::isAutoSolveStim, cfg::setAutoSolveStim, cfg::save,
                         null, contentX, y, contentWidth, 18));
@@ -243,13 +217,8 @@ public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
                 y += 22;
             }
 
-            // Auto Restart SS + Restart Key (2026-09-14, killer560's own request) - independent of Auto Start
-            // being on; they use Auto Start's Clicks/Delay and the same aura vs look-only rule. Nested under
-            // Auto Solve and gated on it (2026-09-21, killer560's own request: "put auto restart ss as a
-            // feature that only appears under auto solve. Same with the restart key that should only show if
-            // auto restart is on.") - this changes only where/when the ROW draws; the underlying autoRestart
-            // trigger (SS-failure detection + the manual Restart Key press) still fires independently of Auto
-            // Start's own on/off state, same as before this change.
+            // Auto Restart SS + Restart Key: nested under Auto Solve (the key only with Auto Restart on); the restart
+            // trigger (SS-failure detection + the manual key) still fires independently of Auto Start's state.
             widgets.add(onOffButton("Auto Restart SS", cfg::getAutoRestartRaw, cfg::setAutoRestartEnabled, cfg::save,
                     requestRebuild, col2aX, y, col2W, 18));
 

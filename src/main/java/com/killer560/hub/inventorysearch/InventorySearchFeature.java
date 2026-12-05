@@ -21,36 +21,25 @@ import net.minecraft.world.item.component.ItemLore;
 import java.util.Locale;
 
 /**
- * Real inventory item search + highlight - "if I
- * type something and do ctrl f it'll highlight items in my inventory that meet the description"
- * (killer560's own description). Works over any real {@link AbstractContainerScreen} (player inventory,
- * chests, storage, Auction House, Bazaar, anything with real slots) - Ctrl+F toggles typing a search
- * query, and every real slot whose item name (or lore, if enabled) contains the query gets a colored
- * outline drawn over it. Purely a client-side visual aid - never touches, moves, or clicks any item.
+ * Real inventory item search + highlight over any {@link AbstractContainerScreen} (inventory, chests, storage,
+ * Auction House, Bazaar...): Ctrl+F toggles typing a query, and every slot whose item name (or lore, if enabled)
+ * contains it is highlighted. A client-side visual aid only; it never touches, moves or clicks an item.
  * <p>
- * The bar is also a calculator (killer560, 2026-10-11: "It should also be able to do math in that bar.
- * reference neu for how to do it"): a query that parses as a sum shows " = result" after it, in the
- * language - see {@link SearchCalculator}. A sum highlights nothing.
+ * The bar is also a calculator: a query that parses as a sum shows " = result" after it (see
+ * {@link SearchCalculator}). A sum highlights nothing.
  * <p>
- * A match is a full fill of the slot in the highlight color, drawn behind the item (killer560, 2026-10-11:
- * "have the item be a full red highlight so its easier to see") from {@code InventorySearchSlotMixin}, inside the
- * slot's own draw, so it sits under the tooltip.
+ * A match is a full fill of the slot in the highlight color, drawn behind the item by
+ * {@code InventorySearchSlotMixin} inside the slot's own draw, so it sits under the tooltip.
  * <p>
- * The bar always sits at the bottom middle of the screen, also when the Item Browser is on (killer560,
- * 2026-10-11: "Do not move my search bar above the menu the search bar should stay in the bottom middle of my
- * screen like normal") - the Item Browser filters by this same bar and has no box of its own. Since 2026-11-02 it has one
- * fixed spot and width on every screen, and every menu lays out around it (see {@link #barRect}, {@link #reservedRect}).
- * <p>
- * killer560 (2026-09-21): "make it so I can click into that bar as well and adjust the scale of it.
- * Also make ctrl backspace work as normal ctrl backspace does. Also you need to adjust how it works in
- * the custom storage to actually adjust to the new slots things are in for that gui." - see
- * {@link #onScreenInit} for the click-to-focus and Ctrl+Backspace handling, and
- * {@link #renderOverlayHighlight} for the Storage Overlay slot-remapping fix.
+ * The bar always sits at the bottom middle, also when the Item Browser is on (it filters by this same bar and has
+ * no box of its own), at one fixed spot and width on every screen; every menu lays out around it (see
+ * {@link #barRect}, {@link #reservedRect}). A click into the bar focuses it ({@link #onScreenInit}), Ctrl+Backspace
+ * works as in any text box, and {@link #renderOverlayHighlight} handles the Storage Overlay's remapped slots.
  */
 public final class InventorySearchFeature {
 
-    /** How long a Storage Overlay grid highlight (see {@link #renderOverlayHighlight}) stays armed once
-     *  fired - matches the pulse duration Storage Item Search already uses for the same real API. */
+    /** How long a Storage Overlay grid highlight (see {@link #renderOverlayHighlight}) stays armed; matches
+     *  Storage Item Search's pulse. */
     private static final long OVERLAY_HIGHLIGHT_DURATION_MS = 4000L;
 
     private static final StringBuilder QUERY = new StringBuilder();
@@ -65,25 +54,19 @@ public final class InventorySearchFeature {
         return listening && (net.minecraft.util.Util.getMillis() - listenSince) / 300L % 2L == 0L;
     }
 
-    /** Real screen bounds of the standalone floating search box from the most recent render (null
-     *  whenever it isn't drawn - i.e. the Item Browser panel is showing its own header box instead) -
-     *  used by the click-to-focus handler below. */
+    /** Screen bounds of the floating search box from the last render (null when not drawn), for click-to-focus. */
     private static int[] lastBoxBounds = null;
 
-    /** Tracks the query/key this feature last pushed into the Storage Overlay grid's own single-slot
-     *  highlight, so it's only re-armed when the match actually changes instead of fighting his own
-     *  manual scrolling on the grid every single frame - see {@link #renderOverlayHighlight}. */
+    /** The query/key last pushed into the Storage Overlay grid's single-slot highlight, so it re-arms only when the
+     *  match changes (see {@link #renderOverlayHighlight}). */
     private static String lastOverlayQuery = null;
     private static String lastOverlayKey = null;
 
     private InventorySearchFeature() {
     }
 
-    /** @return the real live search query, shared with {@link com.killer560.hub.itembrowser.ItemBrowserFeature}
-     *  so typing once drives both the real-inventory highlight here and the panel's own item
-     *  filter - killer560's own "have searching in that bar effectively search through the not enough
-     *  items... then if I type something and do ctrl f it'll highlight items in my inventory" describes
-     *  one shared query feeding both, not two separate search boxes. */
+    /** @return the live search query, shared with {@link com.killer560.hub.itembrowser.ItemBrowserFeature} so one
+     *  query drives both the inventory highlight and the panel's item filter. */
     public static String getQuery() {
         return queryNow();
     }
@@ -92,23 +75,20 @@ public final class InventorySearchFeature {
         return listening;
     }
 
-    /** Starts (or stops) typing without needing the Ctrl+F chord - killer560 (2026-09-21): "make it so I
-     *  can click into that bar as well", so a plain left click on either search box focuses it exactly
-     *  like clicking into any real text field, same shared state Ctrl+F already toggles. */
+    /** Starts (or stops) typing without the Ctrl+F chord: a left click on either search box focuses it, same shared
+     *  state Ctrl+F toggles. */
     public static void setListening(boolean value) {
         if (value && !listening) {
             listenSince = net.minecraft.util.Util.getMillis();
         }
         listening = value;
         // 26.3 (SDL3) delivers typed characters only while text input is started, which vanilla does for a focused
-        // EditBox only; without this a click lit the bar and nothing typed reached it (killer560, 2026-11-05).
+        // EditBox only; without this a click lit the bar and nothing typed reached it.
         com.killer560.hub.compat.McInput.textInput(QUERY, value);
     }
 
-    /** Ctrl+F/typing is shared between this feature's own real-inventory highlight and
-     *  {@link com.killer560.hub.itembrowser.ItemBrowserFeature}'s panel filter - it should
-     *  work whenever EITHER one is turned on, not only when this specific feature's own toggle is,
-     *  since killer560 described one shared search box driving both. */
+    /** Ctrl+F/typing is shared with {@link com.killer560.hub.itembrowser.ItemBrowserFeature}'s panel filter, so it
+     *  works whenever EITHER feature is on. */
     private static boolean anyConsumerEnabled() {
         return InventorySearchConfig.getInstance().isEnabled() || ItemBrowserConfig.getInstance().isEnabled();
     }
@@ -201,10 +181,8 @@ public final class InventorySearchFeature {
             return false;
         });
 
-        // killer560 (2026-09-21): "make it so I can click into that bar as well" - a plain left click
-        // inside whichever search box is actually on screen starts typing, same as clicking any real
-        // vanilla text field. Only ever claims the click when it's actually inside the box, so normal
-        // inventory clicks elsewhere are untouched.
+        // A left click inside whichever search box is on screen starts typing; the click is claimed only inside
+        // the box, so other inventory clicks are untouched.
         ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
             if (!anyConsumerEnabled() || com.killer560.hub.compat.McInput.button(event) != 0 || lastBoxBounds == null) {
                 return true;
@@ -221,9 +199,8 @@ public final class InventorySearchFeature {
                 render(containerScreen, graphics));
     }
 
-    /** Enter in the bar (killer560, 2026-10-18: "if they have an equation and press enter it should remove their equation
-     *  and only have the answer left there"): typing stops, and a sum in the bar is replaced by its answer as plain
-     *  digits; anything that is not a sum is left as it is. Public for the testkit. */
+    /** Enter in the bar: typing stops, and a sum in the bar is replaced by its answer as plain digits; anything
+     *  else is left as it is. Public for the testkit. */
     public static void commitQuery() {
         setListening(false);
         String answer = SearchCalculator.answerFor(QUERY.toString());
@@ -233,9 +210,7 @@ public final class InventorySearchFeature {
         }
     }
 
-    /** Standard Ctrl+Backspace: deletes back through any trailing spaces, then through the word behind
-     *  them - killer560 (2026-09-21): "make ctrl backspace work as normal ctrl backspace does" (the
-     *  plain Backspace handler above only ever deleted one character). */
+    /** Standard Ctrl+Backspace: deletes back through any trailing spaces, then the word behind them. */
     private static void deletePreviousWord() {
         int end = QUERY.length();
         int i = end;
@@ -258,10 +233,9 @@ public final class InventorySearchFeature {
     private static boolean lastMatchLore = true;
     private static final java.util.Map<ItemStack, Boolean> MATCH_CACHE = new java.util.IdentityHashMap<>();
 
-    // QUERY as a String and its calculator answer, rebuilt only when the text changes. highlightQuery() runs once per
-    // drawn slot per frame (InventorySearchSlotMixin) and barText() once per frame, and each used to copy the builder
-    // and tokenize the query again: ~90 tokenizations a frame in a double chest with a query typed (fps pass
-    // 2026-10-19). SearchCalculator.resultFor is a pure function of the string, so keying on the text is exact.
+    // QUERY as a String and its calculator answer, rebuilt only when the text changes: highlightQuery() runs once
+    // per drawn slot per frame and barText() once per frame. SearchCalculator.resultFor is pure, so keying on the
+    // text is exact.
     private static String queryText = "";
     private static String calcFor = null;
     private static String calcResult = null;
@@ -315,8 +289,7 @@ public final class InventorySearchFeature {
             return false;
         }
         InventorySearchConfig cfg = InventorySearchConfig.getInstance();
-        // The cached answers also depend on the two match options, so flipping either drops them (they used to
-        // stay stale until the query text next changed).
+        // The cached answers also depend on the two match options, so flipping either drops them.
         if (!query.equals(lastMatchQuery) || cfg.isIgnoreCase() != lastMatchIgnoreCase
                 || cfg.isSearchLore() != lastMatchLore) {
             lastMatchQuery = query;
@@ -350,8 +323,7 @@ public final class InventorySearchFeature {
     private static String barFor = null;
     private static String barText = null;
 
-    /** The bar's width and height in its own units, before the Box Scale setting. One fixed width (killer560, 2026-11-02:
-     *  the bar no longer grows or moves as text is typed; a long query shows its end). */
+    /** The bar's width and height in its own units, before the Box Scale setting. One fixed width: a long query shows its end. */
     public static final int BAR_W = 160;
     public static final int BAR_H = 16;
     /** Room kept between the bar and anything laid out around it. */
@@ -362,10 +334,9 @@ public final class InventorySearchFeature {
     private static final int MIN_NORMAL_Y = 213 - 18 + 2 + GAP;
 
     /**
-     * The bar's {x, y, w, h} on a screen of this GUI size: the SAME spot on every screen (killer560, 2026-11-02: "no i want
-     * it always at the bottom. adjust other menus around it instead"). Bottom middle, just above the hotbar / XP / hearts.
-     * Only a window too short for a double chest above it (under about 280 GUI units: 854x480 GUI 2, 1280x720 GUI 3,
-     * 1600x900 GUI 4) puts it at the very bottom instead, over the hotbar; only a window narrower than the bar narrows it.
+     * The bar's {x, y, w, h} on a screen of this GUI size: the SAME spot on every screen, bottom middle just above the
+     * hotbar / XP / hearts. Only a window too short for a double chest above it (under about 280 GUI units) puts it at
+     * the very bottom over the hotbar; only a window narrower than the bar narrows it.
      */
     public static int[] barRect(int screenW, int screenH) {
         float scale = InventorySearchConfig.getInstance().getBoxScale();
@@ -449,9 +420,9 @@ public final class InventorySearchFeature {
     }
 
     /** Whether {@code screen}'s background is drawn at {@code topPos} - so moving {@code topPos} moves the whole menu.
-     *  These read {@code topPos} in {@code extractBackground} (javap 26.2 and 26.3); a chest re-centers from
-     *  {@code height} and is answered by {@code InventorySearchChestBackgroundMixin}. Other menus (hopper, dispenser,
-     *  brewing stand, beacon...) re-center too and are short enough not to need it, so they are never moved. */
+     *  These read {@code topPos} in {@code extractBackground}; a chest re-centers from {@code height} and is
+     *  answered by {@code InventorySearchChestBackgroundMixin}. Other menus (hopper, dispenser...) are short enough
+     *  not to need it, so they are never moved. */
     private static boolean backgroundFollowsTop(AbstractContainerScreen<?> screen) {
         return screen instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen
                 || screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
@@ -540,11 +511,9 @@ public final class InventorySearchFeature {
         }
 
         String title = screen.getTitle().getString();
-        // killer560 (2026-09-21): "you need to adjust how it works in the custom storage to actually
-        // adjust to the new slots things are in for that gui" - with the Storage Overlay on, every real
-        // slot of a tracked Ender Chest page/Backpack is hidden and redrawn in that overlay's own grid
-        // (see StorageOverlayFeature), so the per-slot fill never draws there. Reusing
-        // StorageOverlayFeature.highlightItem - the same hook Storage Item Search uses - instead.
+        // With the Storage Overlay on, every real slot of a tracked Ender Chest page/Backpack is hidden and redrawn
+        // in the overlay's own grid, so the per-slot fill never draws there; use StorageOverlayFeature.highlightItem
+        // (the hook Storage Item Search uses) instead.
         boolean overlayHiding = StorageOverlayConfig.getInstance().isEnabled() && StorageOverlayFeature.shouldHideVanilla(title);
         String overlayKey = overlayHiding ? StorageOverlayFeature.storageKeyForTitle(title) : null;
         if (overlayHiding && overlayKey != null) {
@@ -555,18 +524,12 @@ public final class InventorySearchFeature {
         }
     }
 
-    /** Points the Storage Overlay grid at the first real match inside the currently open tracked page's
-     *  own contents (real container slots 9..N, matching {@code StorageOverlayFeature.captureIfChanged}'s
-     *  own real capture range 1:1) whenever the query actually changes - not every frame, since
-     *  {@code highlightItem} also re-arms a one-shot scroll-to-it each time, which would otherwise fight
-     *  his own manual scrolling on the grid while he keeps typing.
+    /** Points the Storage Overlay grid at the first match inside the open tracked page (container slots 9..N,
+     *  matching {@code StorageOverlayFeature.captureIfChanged}'s range) only when the query changes: each
+     *  {@code highlightItem} re-arms a scroll-to-it that would fight manual scrolling.
      * <p>
-     * Known real limit: {@code StorageOverlayFeature.highlightItem} only tracks one slot at a time (the
-     * same single-highlight API Storage Item Search itself uses), so with several matches in the same
-     * page only the first is pointed at - see the staging notes for why a second, independent
-     * multi-highlight mapping wasn't built to work around that. Matches inside the relocated Inventory
-     * panel at the bottom of the overlay aren't covered either - that panel has no equivalent public
-     * highlight hook to reuse (its own bounds are private to StorageOverlayFeature). */
+     * Limits: {@code highlightItem} tracks one slot, so with several matches only the first is pointed at, and the
+     * overlay's relocated Inventory panel has no public highlight hook, so its matches are not covered. */
     private static void renderOverlayHighlight(AbstractContainerScreen<?> screen, String overlayKey, String query,
                                                 InventorySearchConfig cfg) {
         if (query.equals(lastOverlayQuery) && overlayKey.equals(lastOverlayKey)) {

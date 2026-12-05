@@ -8,12 +8,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One "Secret" tab holding Secret Sound, Secret Clicked and the Secrets HUD (killer560, 2026-11-01: "Merge secret
- * clicked and secret sound and secret hud under one secret tab"). Each part is still its own feature with its own
- * switch, built by its old tab class ({@link SecretSoundTab}, {@link SecretClickedTab}, {@link DungeonInfoTab}) under a
- * section header; its rows' scoped tooltips are "secret/..." (the old "secret sound/", "secret clicked/" and "secrets hud/"
- * keys moved with them, testkit 513 fails a key naming a tab that is gone).
- * There is no switch over the whole: the card is ON while any part is ({@link #masterToggles}).
+ * One "Secret" tab holding Secret Sound, Secret Clicked and the Secrets HUD, each its own feature with its own switch, built by its
+ * old tab class ({@link SecretSoundTab}, {@link SecretClickedTab}, {@link DungeonInfoTab}) under a section header. Its rows' scoped
+ * tooltips are "secret/...". The card is ON while any part is ({@link #masterToggles}).
  */
 public class SecretTab extends BaseTab {
 

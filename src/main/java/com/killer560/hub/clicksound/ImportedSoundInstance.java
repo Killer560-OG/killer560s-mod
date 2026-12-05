@@ -9,18 +9,14 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.valueproviders.ConstantFloat;
 
 /**
- * A sound read from the import folder: a click (UI, no position) or a sound effect (positional, where the game played it).
- * It names a {@link Sound} the resource packs do not have; the sound engine's buffer lookup for that name is answered from
- * disk by {@code SoundBufferLibraryClickMixin} ({@link ClickSoundBuffers}).
+ * A sound read from the import folder: a click (UI, no position) or a sound effect (positional). Its name is answered
+ * from disk by {@code SoundBufferLibraryClickMixin} ({@link ClickSoundBuffers}).
  */
 final class ImportedSoundInstance extends com.killer560.hub.compat.McSoundInstance {
 
     private final Identifier fileId;
 
-    /**
-     * @param positional false for a click (master volume, no position, like {@code SimpleSoundInstance.forUI}); true for a
-     *                   sound effect, which is heard from {@code x, y, z} and fades with distance like the sound it replaces.
-     */
+    /** @param positional false for a click (no position); true for a sound effect heard from {@code x, y, z}. */
     ImportedSoundInstance(String key, SoundSource source, float volume, float pitch, double x, double y, double z,
                           boolean positional) {
         super(Identifier.fromNamespaceAndPath(ClickSounds.NAMESPACE, key), source, SoundInstance.createUnseededRandom());

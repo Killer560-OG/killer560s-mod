@@ -17,7 +17,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Misc's Session Recorder card (2026-10-19): the switch, where the files go, and whether this instance blocks it. */
+/** Misc's Session Recorder card: the switch, where the files go, and whether this instance blocks it. */
 public class SessionRecorderTab extends BaseTab {
 
     public SessionRecorderTab() {

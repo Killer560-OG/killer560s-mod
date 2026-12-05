@@ -20,19 +20,15 @@ import net.minecraft.world.inventory.ContainerInput;
 import org.slf4j.Logger;
 
 /**
- * A slot key set to "Open, Swap, Close" (killer560, 2026-10-13: "a toggle per keybind to have that keybind open the
- * menu and swap then close it or just only swap if you are in the menu"): pressed with no screen open, it sends
- * {@code /loadouts}, waits for Hypixel's "(N/M) Loadout" menu, clicks that slot's loadout, and closes the menu.
+ * A slot key set to "Open, Swap, Close": pressed with no screen open, it sends {@code /loadouts}, waits for the
+ * "(N/M) Loadout" menu, clicks that slot's loadout, and closes the menu.
  * <p>
- * The {@code /loadouts} is his own key press, so it goes out at once and only tells {@link ActionGate} it happened
- * ({@link ActionGate#noteCommand}, as Pet Wheel's {@code /pets} does). The click and the close are automation: each asks
- * {@link ActionGate#tryAct} with the loadout screen as the screen it drives, so they are one per tick, never in the
- * same tick as each other, and never while any other screen is up. A container whose title is not the loadout menu is
- * never clicked or closed. If the menu has not opened within {@link #OPEN_TIMEOUT_MS} he is told so in chat.
+ * The {@code /loadouts} is his own key press, so it only tells {@link ActionGate} it happened ({@link ActionGate#noteCommand}).
+ * The click and the close are automation, each through {@link ActionGate#tryAct}, so one per tick and never on another
+ * screen. If the menu has not opened within {@link #OPEN_TIMEOUT_MS} he is told in chat.
  * <p>
- * Keys are polled at the START of the client tick with no screen open, so a key typed into chat (or any other screen)
- * never fires; a key still held when a screen closes does not fire either. Inside the loadout menu every slot key,
- * whatever its mode, is handled by {@link LoadoutKeybindsFeature}'s screen hook and just clicks.
+ * Keys are polled at the START of the client tick with no screen open, so a key typed into another screen never fires.
+ * Inside the loadout menu every slot key is handled by {@link LoadoutKeybindsFeature}'s screen hook and just clicks.
  */
 public final class LoadoutSwapper {
 
@@ -56,8 +52,7 @@ public final class LoadoutSwapper {
     private static Screen turnedFrom;
     private static boolean[] wasDown = new boolean[12];
     private static boolean openWasDown;
-    /** Test hook (docs/TESTING-HOOKS.md): stands in for the Open Loadouts key being held, since a harness key press
-     *  never reaches the GLFW poll. Null in play. */
+    /** Test hook (docs/TESTING-HOOKS.md): stands in for the Open Loadouts key being held. Null in play. */
     public static volatile Boolean openKeyHeldForTest;
 
     private LoadoutSwapper() {
@@ -69,9 +64,8 @@ public final class LoadoutSwapper {
 
     private static boolean lastSwapped;
 
-    /** Selects Hypixel loadout {@code number} (1-{@link LoadoutKeybindsFeature#MAX_LOADOUT}; past 12 it pages there first) the way a slot key set to Open, Swap, Close does; the Inventory
-     *  Sorter calls it before a layout with a loadout sorts (killer560, 2026-11-04). False, with nothing sent, while a
-     *  swap runs, a menu is open or {@code number} is out of range. Poll {@link #isBusy} and {@link #lastSwapped}. */
+    /** Selects Hypixel loadout {@code number} (1-{@link LoadoutKeybindsFeature#MAX_LOADOUT}; past 12 it pages there first) like an Open, Swap, Close key; the Inventory
+     *  Sorter calls it. False, with nothing sent, while a swap runs, a menu is open or {@code number} is out of range. */
     public static boolean requestLoadout(Minecraft client, int number) {
         lastSwapped = false;
         return request(client, number - 1);
@@ -132,9 +126,8 @@ public final class LoadoutSwapper {
             int key = cfg.getSlotKey(i);
             boolean osc = live && cfg.getSlotMode(i) == LoadoutKeybindsConfig.Mode.OPEN_SWAP_CLOSE && key != KeyUtil.NONE;
             boolean down = osc && KeyUtil.isBindDown(client.getWindow(), key);
-            // The key is the loadout's: eat vanilla's queued clicks for it (a hotbar slot on the default 1-0), here at
-            // START_CLIENT_TICK, before handleKeybinds reads them later this tick. A click found here is a press too,
-            // which also catches a tap shorter than a tick that the poll above missed.
+            // The key is the loadout's: eat vanilla's queued clicks for it (a hotbar slot) at START_CLIENT_TICK, before
+            // handleKeybinds reads them; a click found here is a press too.
             boolean clicked = osc && noScreen && consumeVanillaClicks(client, key);
             // Under a screen the state is tracked but never acted on, so a key held as the screen closes is not a press.
             if (((down && !wasDown[i]) || clicked) && noScreen && stage == Stage.IDLE) {
@@ -142,7 +135,7 @@ public final class LoadoutSwapper {
             }
             wasDown[i] = down;
         }
-        // The Open Loadouts key (2026-10-18): just /loadouts, like the button beside it, from any no-screen moment.
+        // The Open Loadouts key: just /loadouts, from any no-screen moment.
         int openKey = cfg.getOpenKey();
         boolean openLive = live && openKey != KeyUtil.NONE;
         Boolean forced = openKeyHeldForTest;
@@ -168,11 +161,7 @@ public final class LoadoutSwapper {
         return true;
     }
 
-    /**
-     * Drains the queued clicks of every vanilla key mapping bound to {@code code} (killer560's call, 2026-10-13: an
-     * "Open, Swap, Close" key must not also switch the hotbar slot). Only clicks are taken: a held mapping's down state
-     * is left alone. True if any click was queued.
-     */
+    /** Drains the queued clicks of every vanilla key mapping bound to {@code code}, so an Open, Swap, Close key does not also switch the hotbar slot. True if any was queued. */
     private static boolean consumeVanillaClicks(Minecraft client, int code) {
         boolean mouse = KeyUtil.isMouseCode(code);
         // code is a STORED (GLFW) code; the mapping's bound key is native, so compare in native numbering.
@@ -278,8 +267,7 @@ public final class LoadoutSwapper {
         }
         int slot = at == want ? LoadoutKeybindsFeature.LOADOUT_SLOTS[slotIndex % LoadoutKeybindsFeature.LOADOUT_SLOTS.length]
                 : at < want ? LoadoutKeybindsFeature.NEXT_PAGE_SLOT : LoadoutKeybindsFeature.PREVIOUS_PAGE_SLOT;
-        // The page as it is now: after this click the clicked loadout sits on the cursor until the menu closes, which the
-        // cache does not take (loadout1-1105), so a page seen only during a swap would never be remembered.
+        // The page as it is now: after this click the clicked loadout sits on the cursor, which the cache does not take.
         com.killer560.hub.invsort.InvSortLoadoutCache.tick(client);
         client.gameMode.handleContainerInput(screen.getMenu().containerId, slot, 0, ContainerInput.PICKUP, player);
         if (at != want) {

@@ -7,10 +7,9 @@ import com.killer560.hub.util.ModPaths;
 
 import java.nio.file.Path;
 
-/** Persisted "Compactor Preview" settings - see {@link CompactorPreviewFeature}. Ships disabled. Visual only. */
+/** "Compactor Preview" settings (see {@link CompactorPreviewFeature}); disabled by default, visual only. */
 public final class CompactorPreviewConfig {
 
-    /** When the contents grid is added to the item's tooltip. */
     public enum Mode {
         ON_HOVER("On Hover"),
         WHILE_HOLDING_KEY("While Holding Key");
@@ -22,7 +21,6 @@ public final class CompactorPreviewConfig {
         }
     }
 
-    /** Left Alt. */
     public static final int DEFAULT_KEY = 342;
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-compactorpreview.json");

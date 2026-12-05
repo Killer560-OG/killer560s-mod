@@ -7,19 +7,16 @@ import com.killer560.hub.util.ModPaths;
 
 import java.nio.file.Path;
 
-/** Commission Block Colors settings ({@code killer560smod-mining-commcolors.json}). Legit, ships OFF. */
 public final class CommissionColorsConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-mining-commcolors.json");
 
-    /** Bumped by every change, so the tick sees a setting change without comparing fields. */
     private static volatile int generation = 0;
     private static CommissionColorsConfig instance;
 
     private boolean enabled = false;
     private boolean highlight = true;
     private boolean dimOthers = true;
-    /** 0 = the menu theme's accent. */
     private int color = 0;
 
     private CommissionColorsConfig() {
@@ -68,7 +65,6 @@ public final class CommissionColorsConfig {
 
     public void setDimOthers(boolean v) { dimOthers = v; generation++; }
 
-    /** The picked color, else the menu theme's accent. */
     public int getColor() { return color != 0 ? color : defaultColor(); }
 
     public void setColor(int argb) { color = argb; generation++; }

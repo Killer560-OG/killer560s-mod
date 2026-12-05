@@ -21,14 +21,9 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
-/** The Ribbon Trail cosmetic (killer560, 2026-10-14: "make a trail setting under cosmetics now instead of its own toggle
- *  for the ribbon ... The trail though for ribbon can be shared"): a vertical band streaming behind you like a Roblox
- *  trail, drawn by {@link com.killer560.hub.trail.RibbonTrail}. Independent of the squares {@link TrailTab}; both can be
- *  on. Its Sharing section holds the same Share Ribbon Trail / Show Others' Trails switches as Player Cosmetics (where the other
- *  supporter switches are), so a supporter finds them from either tab. Purely visual, legit in both builds.
- *  <p>Since 2026-10-18 (killer560: "the ribbon trail is the only one that can be shared of the trails and it only shows
- *  up in player cosmetics to be adjusted") it is no longer a card of its own: {@link CosmeticsTab} builds it as its
- *  Ribbon Trail section, {@code embedded}, without a heading or the Sharing switches (Player Cosmetics has them on top). */
+/** The Ribbon Trail cosmetic: a vertical band streaming behind you, drawn by {@link com.killer560.hub.trail.RibbonTrail}; independent
+ *  of the squares {@link TrailTab}. Its Sharing section holds the same switches as Player Cosmetics. {@link CosmeticsTab} builds it as a
+ *  section ({@code embedded}, no heading or Sharing switches). Purely visual, legit in both builds. */
 public class RibbonTrailTab extends BaseTab {
 
     private final boolean embedded;
@@ -43,8 +38,7 @@ public class RibbonTrailTab extends BaseTab {
         this.embedded = embedded;
     }
 
-    /** Others' trails draw whether or not your own trail is on (RemoteTrails). Several independent features side by side, so the card is ON while any is on
-     *  (CLAUDE.md masterToggles rule; menufix-1102 sweep). */
+    /** Others' trails draw whether or not your own trail is on (RemoteTrails). Independent features, so the card is ON while any is on. */
     @Override
     public java.util.List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(
             java.util.List<net.minecraft.client.gui.components.AbstractWidget> built) {

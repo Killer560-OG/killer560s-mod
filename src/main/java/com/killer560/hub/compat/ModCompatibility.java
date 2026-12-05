@@ -5,11 +5,7 @@ import net.fabricmc.loader.api.ModContainer;
 
 import java.util.Locale;
 
-/** fabric.mod.json already declares "breaks": {"firmament": "*"}, which makes Fabric Loader
- *  refuse to boot with any version of Firmament installed (shown as its own incompatible-mods
- *  screen, before any mod code runs). This is a defense-in-depth backstop for the case where a
- *  future Firmament release ships under a different mod id than "firmament" - it matches on id
- *  or display name containing "firmament" rather than one exact id, and hard-crashes if found. */
+/** Backstop for fabric.mod.json's "breaks" on Firmament: matches by id or display name containing "firmament" (in case a release changes its id) and hard-crashes if found. */
 public final class ModCompatibility {
 
     private static final String OWN_MOD_ID = "killer560smod";

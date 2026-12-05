@@ -4,13 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Mining category's tabs before 2.0 (killer560's to-do Doc, 2026-11-01: only these mining features before 2.0; the
- * rest of mining stays on the post-2.0 staging branches). {@link MenuCategories} puts them under "Mining".
- *
- * <p>Grouped under three titled runs of cards, like Secrets and Puzzle Solvers (killer560, 2026-11-03: "make a separation
- * in mining for mithril, glacite powder, and gemstone and stuff like that so it is easier to see them"): Commissions and
- * Mithril, Powder Mining and General. A group's cheat-only cards follow its legit ones under a red "Cheat" header (the
- * Structure Scanner is a cheat block inside the Crystal Hollows Map tab since 2026-11-05); a cheat card of no group (Swap To Drill On Pigeon) sits in the category's one cheat block.
+ * The Mining category's tabs, in three titled runs of cards: Commissions and Mithril, Powder Mining and General. A group's cheat-only
+ * cards follow its legit ones under a red "Cheat" header; a cheat card of no group (Swap To Drill On Pigeon) sits in the category's
+ * one cheat block. {@link MenuCategories} puts them under "Mining".
  */
 public class MiningQolTab extends FolderTab {
 
@@ -24,9 +20,9 @@ public class MiningQolTab extends FolderTab {
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             t.add(new MiningPigeonDrillTab());
             t.add(new PowderChestTriggerbotTab());
-            // From staging-mining-3 (2026-11-04): draws through walls. (The Structure Scanner is in the Crystal Hollows group.)
+            // Draws through walls. (The Structure Scanner is in the Crystal Hollows group.)
             t.add(new GhostEspTab());
-            // A stub with no switch (the macro itself is on staging-mining-3): moved here from Helpers, killer560 2026-11-04.
+            // A stub with no switch (the macro itself is on staging-mining-3).
             t.add(new AutoNucleusRunTab());
         }
         return t;
@@ -48,7 +44,7 @@ public class MiningQolTab extends FolderTab {
         }
     }
 
-    /** Fetchur, Puzzler, the Glacite Tunnels' Cold and the Fossil Excavator (from staging-mining-3, 2026-11-04). */
+    /** Fetchur, Puzzler, the Glacite Tunnels' Cold and the Fossil Excavator. */
     static final class DwarvenGlaciteGroup extends FolderTab {
         DwarvenGlaciteGroup() {
             super("Dwarven Mines and Glacite", List.of(new FetchurSolverTab(), new PuzzlerSolverTab(), new MineshaftTab(),
@@ -56,7 +52,7 @@ public class MiningQolTab extends FolderTab {
         }
     }
 
-    /** The Crystal Hollows: its map, crystals, solvers, worms, lobby and Nucleus runs (staging-mining-3, 2026-11-04). */
+    /** The Crystal Hollows: its map, crystals, solvers, worms, lobby and Nucleus runs. */
     static final class CrystalHollowsGroup extends FolderTab {
         CrystalHollowsGroup() {
             super("Crystal Hollows", tabs());

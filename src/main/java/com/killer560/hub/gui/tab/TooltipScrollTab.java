@@ -11,12 +11,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Scrollable Tooltips settings - see {@link com.killer560.hub.tooltipscroll.TooltipScrollFeature}.
- *  Everything ships OFF.
- *  <p>
- *  2026-09-27 rework, killer560: "remove hold a key to scroll." The modifier-key capture row is gone along
- *  with the setting itself - this tab no longer needs {@code KeyCaptureTab} at all, since Capture Key was
- *  the only keybind it ever had. */
+/** Scrollable Tooltips settings, see {@link com.killer560.hub.tooltipscroll.TooltipScrollFeature}. Everything ships OFF.
+ *  There is no modifier-key capture, so this tab does not need {@code KeyCaptureTab}. */
 public class TooltipScrollTab extends BaseTab {
 
     public TooltipScrollTab() {
@@ -36,11 +32,9 @@ public class TooltipScrollTab extends BaseTab {
         }
         y += 26;
 
-        // The mixin configs are required:false so a signature change can never stop the game booting - but
-        // that also means they could quietly do nothing, which is exactly how killer560 found this feature
-        // completely dead in-game (2026-09-20: "scrollable tooltips does not work") even with no other mods
-        // installed. Two separate flags, not one merged one - the render hook fires on ANY tooltip anywhere
-        // and is easy to trigger, so a single flag could say "alive" while the scroll half is still dead.
+        // The mixin configs are required:false so a signature change cannot stop the game booting, which also means they
+        // could silently do nothing. Two flags, not one: the render hook fires on ANY tooltip, so one flag could say
+        // "alive" while the scroll half is dead.
         boolean renderSeen = TooltipScrollFeature.renderHookSeen();
         boolean scrollSeen = TooltipScrollFeature.scrollHookSeen();
         if (!renderSeen || !scrollSeen) {

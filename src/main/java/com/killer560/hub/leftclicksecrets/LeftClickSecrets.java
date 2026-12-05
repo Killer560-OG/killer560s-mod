@@ -12,16 +12,13 @@ import net.minecraft.world.phys.HitResult;
 import org.slf4j.Logger;
 
 /**
- * Left Click Opens Secrets (cheat build only, off by default; killer560 2026-11-05: "make an option for left click to also
- * open secrets ... left click a chest and it wouldn't mine it but would instead right click it", "It should work with left
- * click on any item"). In a dungeon, the player's own left click on a secret block ({@link BreakerGuard#isSecretBlock}:
- * chest, trapped chest, a lever that is not a dummy, Wither Essence, Redstone Key) is one vanilla right click on that
- * block instead, whatever is in his hand: vanilla's attack never runs (no dig START, no swing from it), and
- * {@code MultiPlayerGameMode.useItemOn} sends the block use the way a right click does ({@code startPrediction}, his own
- * look, no turn, no hotbar change). One use per press: the held button ({@code continueAttack}) neither digs nor clicks
- * again while the crosshair stays on the secret. Only the attack key's own path is hooked
- * ({@code leftclickew/mixin/LeftClickEtherwarpMinecraftMixin}, which asks this first), so Breaker Aura and every other
- * automation keep refusing secrets as before.
+ * Left Click Opens Secrets (cheat build only, off by default). In a dungeon, the player's own left click on a secret block
+ * ({@link BreakerGuard#isSecretBlock}) is one vanilla right click on that block instead, whatever is in his hand: vanilla's
+ * attack never runs, and {@code MultiPlayerGameMode.useItemOn} sends the block use the way a right click does
+ * ({@code startPrediction}, his own look, no turn, no hotbar change). One use per press: the held button
+ * ({@code continueAttack}) neither digs nor clicks again while the crosshair stays on the secret. Only the attack key's
+ * own path is hooked ({@code leftclickew/mixin/LeftClickEtherwarpMinecraftMixin}), so Breaker Aura and every other
+ * automation keep refusing secrets.
  */
 public final class LeftClickSecrets {
 

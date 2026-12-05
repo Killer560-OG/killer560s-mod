@@ -11,26 +11,11 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Themes every button on the title screen and - while "Themed Menus" is on - every other non-container menu
- * (multiplayer, options and all sub-option screens, world select / create world, pause menu, ModMenu and
- * other mods' config screens), without replacing any widget (so click handlers, tooltips, narration,
- * positions and other mods' references to those Button objects are all untouched).
- * <p>
- * 26.1.2 (javap): every vanilla button draws its gray 9-slice through the one final
- * {@code AbstractButton.extractDefaultSprite} - Button$Plain (almost every menu button, incl. ModMenu's and
- * most mod-added ones), CycleButton (option toggles, when it has no custom SpriteSupplier) and
- * SpriteIconButton$CenteredIcon / $TextAndIcon (language / accessibility icons) all call it, then draw their
- * label/icon on top. Canceling it and drawing the dark box keeps icons visible. Labels drawn through
- * {@code extractDefaultLabel} (Button$Plain, CycleButton) are additionally recolored (near-white, light
- * orange on hover, dim when inactive); explicit colors inside a label (red warnings, vanilla's gray
- * inactive message from WithInactiveMessage.defaultInactiveMessage) still win - see
- * {@link MainMenuTheme#recolorLabel}.
- * <p>
- * Widgets that bypass extractDefaultSprite are covered elsewhere: Checkbox (MenuCheckboxMixin),
- * LockIconButton (MenuLockIconButtonMixin), SpriteIconButton$TextAndIcon's label (MenuTextAndIconButtonMixin).
- * ImageButton subclasses (recipe book, social interactions, stat sort) are custom art and stay vanilla.
- * The mod's own GUI widgets (SettingsButtonWidget etc.) extend AbstractWidget, not AbstractButton, so they
- * are never touched here. Scope: {@link MainMenuTheme#activeOnMenus()}.
+ * Themes every button on the title screen and, while "Themed Menus" is on, every other non-container menu, without
+ * replacing any widget. Every vanilla button draws its 9-slice through the one final {@code AbstractButton.extractDefaultSprite};
+ * canceling it and drawing the dark box keeps icons visible, and labels from {@code extractDefaultLabel} are recolored
+ * (explicit colors win, see {@link MainMenuTheme#recolorLabel}). Widgets that bypass it are covered by MenuCheckboxMixin,
+ * MenuLockIconButtonMixin and MenuTextAndIconButtonMixin; ImageButton subclasses stay vanilla. Scope: {@link MainMenuTheme#activeOnMenus()}.
  */
 @Mixin(AbstractButton.class)
 public abstract class MainMenuButtonMixin {

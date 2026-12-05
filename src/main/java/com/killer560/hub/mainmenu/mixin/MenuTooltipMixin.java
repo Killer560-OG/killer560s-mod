@@ -11,17 +11,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Widget tooltips on themed menus (option descriptions, button hints, other mods' config tooltips): the purple-framed
- * {@code tooltip/background} + {@code tooltip/frame} sprites become a warm near-black box with a 1px orange border.
- * <p>
- * 26.1.2 (javap): every tooltip background goes through the static
- * {@code TooltipRenderUtil.extractTooltipBackground(GuiGraphicsExtractor,int x,int y,int w,int h,Identifier style)}
- * (only caller in the client: GuiGraphicsExtractor's tooltip extraction), which blits both sprites at
- * (x-12, y-12, w+24, h+24).
- * <p>
- * Not themed: tooltips with a custom {@code style} (item tooltip_style component), anything while no screen is open
- * (HUD - activeOnMenus() is false), container screens (excluded by activeOnMenus()), and the chat screen (chat hover
- * events show server item/entity tooltips) - see {@link MenuWidgets#tooltipsActive()}.
+ * Widget tooltips on themed menus: the purple-framed {@code tooltip/background} + {@code tooltip/frame} sprites become a
+ * warm near-black box with a 1px orange border, hooked at {@code TooltipRenderUtil.extractTooltipBackground}. Not themed:
+ * custom {@code style} tooltips, anything with no screen open or on a container screen, and the chat screen
+ * ({@link MenuWidgets#tooltipsActive()}).
  */
 @Mixin(TooltipRenderUtil.class)
 public abstract class MenuTooltipMixin {

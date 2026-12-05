@@ -8,22 +8,17 @@ import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2fStack;
 
 /**
- * A main menu background made from a picture someone painted, animated in code (killer560, 2026-10-16: "I will create them
- * and just let you animate them"). One {@link PictureScene} is a texture plus what moves on it:
+ * A main menu background made from a painted picture, animated in code: a texture plus what moves on it.
  * <ul>
- *   <li>{@link Patch}: a small texture blitted over the base - baked-in UI cleaned off, or a variant (the Milky Way without
- *       its character);</li>
- *   <li>{@link Ripple}: a region of the picture redrawn as small tiles whose source is offset by a traveling sine that is
- *       zero where the region is attached (shoulders, a crown, a waterline) - cloth, hair, water;</li>
- *   <li>{@link Overlay}s drawn over it in the picture's own space: a pulsing glow, falling streaks, a splash, shimmer
- *       drifting across water, drifting fog, rising motes, twinkling stars, a shooting star;</li>
+ *   <li>{@link Patch}: a small texture blitted over the base (baked-in UI cleaned off, or a variant);</li>
+ *   <li>{@link Ripple}: a region redrawn as small tiles whose source is offset by a traveling sine that is zero where
+ *       the region is attached (cloth, hair, water);</li>
+ *   <li>{@link Overlay}s drawn in the picture's own space: glows, streaks, splashes, shimmer, fog, motes, stars;</li>
  *   <li>an optional slow side-to-side sway of the whole view.</li>
  * </ul>
- * Everything is a function of the clock; nothing is allocated per frame beyond the batch's own parts (the specs are built
- * once into arrays). {@link TargetScene} (Green's designer picture) and {@link MilkyWayTexScene} (Dark's Milky Way) are
- * the two pictures so far. To add one: put the PNG under {@code assets/killer560smod/textures/gui/}, describe it with
- * {@link #of}, and draw it from {@link MainMenuScenes} with {@link #drawImage} before the frame's batch and
- * {@link #drawOverlays} into it.
+ * Everything is a function of the clock; nothing is allocated per frame beyond the batch's own parts. To add a picture:
+ * put the PNG under {@code assets/killer560smod/textures/gui/}, describe it with {@link #of}, and draw it from
+ * {@link MainMenuScenes} with {@link #drawImage} before the frame's batch and {@link #drawOverlays} into it.
  */
 final class PictureScene {
 
@@ -271,12 +266,10 @@ final class PictureScene {
     }
 
     /**
-     * The stepped glow ({@link MainMenuScenes#glow}: {@code layers} nested ellipses of {@code alpha / layers} each) drawn by
-     * {@link SceneShaders}' {@code scene_cone_glow} as the same falloff without its steps (killer560, 2026-10-16: Viridian
-     * "super high res"): the stair of ellipses averaged into one line from the center to a half step past the outer
-     * ellipse, at a sub-pixel center, its alpha unrounded in time and dithered with blue noise in space, so the slime's
-     * pulse and the drifting fog show no rings and no one-pixel hops. The batch so far is submitted first so the glow
-     * stays in its place in the drawing order. False (nothing drawn) without the shaders.
+     * The stepped glow ({@link MainMenuScenes#glow}) drawn by {@link SceneShaders}' {@code scene_cone_glow} as the same
+     * falloff without its steps: the ellipses averaged into one line from the center to a half step past the outer one,
+     * at a sub-pixel center, alpha unrounded and dithered with blue noise, so no rings and no one-pixel hops. The batch
+     * so far is submitted first so the glow keeps its place in the drawing order. False (nothing drawn) without the shaders.
      */
     static boolean coneGlow(GuiRects r, double cx, double cy, double rx, double ry, int rgb, double alpha, int layers) {
         if (!SceneShaders.available() || !SceneShaders.ensure()) return false;
@@ -311,7 +304,7 @@ final class PictureScene {
                 int sx = (int) (x + u * width);
                 int sw = hash(i, salt + 4) > 0.6 ? 3 : 2;
                 int c = i % 6 == 0 ? MenuStyle.alpha(darkRgb, 0x50) : MenuStyle.alpha(rgb, 0x40 + (int) (hash(i, salt + 5) * 0x70));
-                // at its sub-pixel place (2026-10-16, 120 fps): the gradient slides with the water instead of hopping rows
+                // At its sub-pixel place, so the gradient slides with the water instead of hopping rows.
                 Matrix3x2fStack pose = r.graphics().pose();
                 pose.pushMatrix();
                 pose.translate(0f, (float) y0);
@@ -356,8 +349,7 @@ final class PictureScene {
                 double lx = x + ((hash(i, salt + 2) * span + t * (speed + hash(i, salt + 3) * speedRange)) % span);
                 double a = 0x18 + 0x30 * (0.5 + 0.5 * Math.sin(t * 1.4 + i * 2.3));
                 int lh = d > 0.5 ? 2 : 1;
-                // antialiased ends (2026-10-16, 120 fps): a line drifting 8-22 px/s hopped a whole pixel every few frames;
-                // its end pixels now carry their partial coverage, so it glides
+                // antialiased ends: the end pixels carry their partial coverage so a slow line glides
                 double x1 = lx + l;
                 int in0 = (int) Math.ceil(lx);
                 int in1 = (int) Math.floor(x1);
@@ -423,14 +415,10 @@ final class PictureScene {
     }
 
     /**
-     * Stars twinkling smoothly (killer560, 2026-10-16: "make the whole thing a bit smoother ... the pulsating lights", "make
-     * the stars pulsate a bit more", then "make it so all of the stars are able to fade, not just some of them"): the bright
-     * ones at {@code stars} (x, y pairs) breathe clearly - a soft round glow growing and dimming with a soft cross whose arms
-     * taper away; every other star of the picture, at {@code points} (x, y, brightness triples, lifted out of the texture),
-     * fades between a fifth of its brightness and all of it on its own slow clock, as a soft point (a center pixel and a
-     * fainter plus around it); and {@code faint} small soft dots at sub-pixel places above {@code skyBottom} come and go,
-     * none inside {@code calm} (x0, y0, x1, y1: the title). Every brightness follows an eased curve, so nothing pops. The
-     * lists never hold a point on the character or the land (make_textures.py leaves them out).
+     * Stars twinkling smoothly: the bright ones at {@code stars} (x, y pairs) breathe with a soft glow and cross; every
+     * other star at {@code points} (x, y, brightness triples) fades between a fifth of its brightness and all of it; and
+     * {@code faint} small dots above {@code skyBottom} come and go, none inside {@code calm} (x0, y0, x1, y1: the
+     * title). Every brightness follows an eased curve, so nothing pops.
      */
     record Twinkles(int[] stars, int[] points, int faint, int skyBottom, int[] calm, int rgb, int salt, int tw, double scale)
             implements Overlay {
@@ -445,9 +433,8 @@ final class PictureScene {
                 softDot(r, x, y, (1.0 + 1.3 * tw) * scale, 1, rgb, a, 0.3 + 0.7 * tw);
                 cross(r, x, y, (5 + 12 * tw) * scale, rgb, (int) Math.round(a * 0.5));
             }
-            // The points in whole screen pixels: a picture pixel is rarely one screen pixel (2560 wide on a 1920 screen),
-            // and a quad smaller than a pixel can miss every pixel center and wink out. So the pose is put into screen
-            // pixels for them and each star is snapped to the nearest one (they do not move).
+            // The points in whole screen pixels: a quad smaller than a pixel can miss every pixel center and wink out, so
+            // each star is snapped to the nearest screen pixel (they do not move).
             Matrix3x2fStack pose = r.graphics().pose();
             float f = pose.m00() * Math.max(1, net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale());
             pose.pushMatrix();
@@ -577,12 +564,10 @@ final class PictureScene {
     }
 
     /**
-     * Glowing droplets dripping from a ceiling (Green's cave, killer560 2026-10-16). Each of {@code count} sources has a place
-     * - the first {@code mid} faint and far in the middle band, then alternately the left and right bands (a right-band one
-     * inside skip0..skip1 moved {@code skipBy} on) - a depth (0 far: small and faint; 1 near: bigger, brighter, with a glow)
-     * and a period; within the period a drop forms (swelling and stretching), falls under {@code gravity} with a streak as
-     * long as its speed, then rings out on the water at {@code lakeY} or splats on the ledge ({@code ledgeY}, x below
-     * {@code ledgeEnd}).
+     * Glowing droplets dripping from a ceiling. Each of {@code count} sources has a place (the first {@code mid} faint and
+     * far in the middle band, then alternately the left and right bands, a right-band one inside skip0..skip1 moved
+     * {@code skipBy} on), a depth and a period; within it a drop forms, falls under {@code gravity} with a streak, then
+     * rings out on the water at {@code lakeY} or splats on the ledge ({@code ledgeY}, x below {@code ledgeEnd}).
      */
     record Drips(int count, int mid, double midX, double midW, double leftX, double leftW, double rightX, double rightW,
                  double skip0, double skip1, double skipBy, double ceilY, double ceilRange, double gravity, double ledgeEnd,
@@ -609,13 +594,12 @@ final class PictureScene {
                 }
                 double ceil = ceilY + MainMenuScenes.hash(i, salt + 2) * ceilRange;
                 double form = 1.4 + MainMenuScenes.hash(i, salt + 3) * 2.2;
-                // 1130 = 2300 x 0.49: drops land at 70% of the old speed and take ~1.43x as long ("falling a bit too fast").
                 double g = gravity * (0.7 + 0.3 * depth);
                 boolean ledge = x < ledgeEnd;
                 double land = ledge ? ledgeY : lakeY;
                 double fall = Math.sqrt(2.0 * (land - ceil) / g);
                 double splash = 0.55;
-                double period = form + fall + splash + MainMenuScenes.hash(i, salt + 4) * 2.0 + 0.8; // longer gaps between drips (was 0..1.5 s)
+                double period = form + fall + splash + MainMenuScenes.hash(i, salt + 4) * 2.0 + 0.8;
                 double tt = (t + MainMenuScenes.hash(i, salt + 5) * period) % period;
                 double radius = 1.1 + depth * 2.6;
                 int alpha = (int) (0x80 + 0x7F * depth);
@@ -666,7 +650,6 @@ final class PictureScene {
         }
     }
 
-    // ---- smooth little shapes (sub-pixel placed, antialiased) ----------------------------------------------------------
 
     /**
      * An antialiased disc of {@code radius} (stretched vertically by {@code stretch}) centered on a sub-pixel position: the

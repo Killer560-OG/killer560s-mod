@@ -14,13 +14,12 @@ import net.minecraft.resources.Identifier;
  * render with the player-skin lighting - but posed here: a wave, pointing at what the tour is talking about, a cheer,
  * and walking between spots, always facing the way he walks and, standing, toward what he talks about.
  *
- * <p>Standing he is still (killer560, 2026-11-01: no idle bob; nothing moves while he stands, so the bubble's tail stays
- * on his mouth). {@code Model.Simple.setupAnim} does nothing (javap 26.3 and 26.2), so the part rotations set before
- * {@code skin(...)} are the ones the model is drawn with later in the frame; there is one guide, drawn once a frame.
+ * <p>Standing he is still, so the bubble's tail stays on his mouth. {@code Model.Simple.setupAnim} does nothing, so
+ * the part rotations set before {@code skin(...)} are the ones drawn later in the frame; there is one guide, drawn
+ * once a frame.
  *
- * <p>{@link #facing}: degrees, positive = his face turned toward the right of the screen. {@code skin()}'s rotationY
- * turns him that way for a positive value (the first version passed the negative and he walked backwards; testkit
- * 1101-ui-intro-facing reads which side of his head the eyes are on).
+ * <p>{@link #facing}: degrees, positive = his face turned toward the right of the screen, which is the sign
+ * {@code skin()}'s rotationY takes (the negative walks him backwards).
  */
 final class Guide {
 
@@ -240,8 +239,8 @@ final class Guide {
         head.yRot = 0f;
         head.xRot = 0f;
 
-        // A picture-in-picture state ignores the pose (GuiGraphicsExtractor.skin passes bare coordinates, javap 26.3 and
-        // 26.2), so the box is put through the pose here: the tour is drawn under Auto Scale's pose scale.
+        // A picture-in-picture state ignores the pose (skin passes bare coordinates), so the box is put through
+        // the pose here: the tour is drawn under Auto Scale's pose scale.
         org.joml.Vector2f a = g.pose().transformPosition(cx, boxTop, new org.joml.Vector2f());
         org.joml.Vector2f c = g.pose().transformPosition(cx + BOX_W, boxTop + BOX_H, new org.joml.Vector2f());
         int x0 = Math.round(a.x);

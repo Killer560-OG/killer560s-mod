@@ -16,11 +16,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** GIF Player settings: separate master toggles for GIFs and audio (so either half can be muted
- *  independently of the other and of the per-file toggles), speed/volume sliders that can also be
- *  typed in directly, a shortcut to open the drop folder, and a per-file toggle row for every gif and
- *  audio file found in it - several can be enabled at once, each independently. Position/size of each
- *  gif overlay are adjusted through the same HUD editor the other HUD elements use, not here. */
+/** GIF Player settings: separate master toggles for GIFs and audio, speed/volume sliders (also typeable), a shortcut to the drop
+ *  folder and a toggle per gif/audio file. Position and size are set in the HUD editor, not here. */
 public class GifPlayerTab extends BaseTab {
 
     private static final float MIN_SPEED = 0.25f;
@@ -31,8 +28,7 @@ public class GifPlayerTab extends BaseTab {
         super("GIF Player");
     }
 
-    /** GIF audio plays on its own flag (GifAudioFeature). Several independent features side by side, so the card is ON while any is on
-     *  (CLAUDE.md masterToggles rule; menufix-1102 sweep). */
+    /** GIF audio plays on its own flag (GifAudioFeature), so the card is ON while any of the independent features is on. */
     @Override
     public java.util.List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(
             java.util.List<net.minecraft.client.gui.components.AbstractWidget> built) {

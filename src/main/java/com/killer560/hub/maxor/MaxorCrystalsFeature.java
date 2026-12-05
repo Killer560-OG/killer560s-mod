@@ -29,56 +29,24 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.compat.McEntities;
 
 /**
- * Maxor's Crystals (F7/M7 Phase 1) - a port of the
- * {@code src/main/kotlin/com/github/noamm9/features/impl/floor7/MaxorsCrystals.kt} (local copy at
- * a local the reference checkout). Everything is default OFF ({@link MaxorConfig}).
- *
- * <h2>Ported exactly, with its source line</h2>
- * <ul>
- * <li><b>Respawn timer</b> - {@code spawnRegex = "^\\[BOSS] Maxor: THAT BEAM! IT HURTS! IT HURTS!!$|^\\[BOSS]
- * Maxor: YOU TRICKED ME!$"} sets {@code tickTimer = 34} and it counts down one per SERVER tick
- * (MaxorsCrystals.kt lines 24, 44-46, 92-98). Shown as seconds with 2 decimals ({@code tickTimer / 20.0}).</li>
- * <li><b>Place timer</b> - {@code pickupRegex = "^(\\w+) picked up an Energy Crystal!"}, only for your own
- * name (lines 23, 38-41); the stopwatch stops when an END_CRYSTAL entity appears at {@code y == 224} within
- * 5 blocks (2D) of you (lines 50-62), and the time is printed to chat, with a personal best (lines 64-70).</li>
- * <li><b>Place alert</b> - in F7 phase 1, if hotbar slot 8 holds an item named "Energy Crystal" (lines 79-83),
- * the warning line is drawn (the text: "⚠ Crystal ⚠").</li>
- * <li><b>Crystals active counter</b> - {@code "^(\\d)/(\\d) Energy Crystals are now active!$"}, the reference
- * {@code features/impl/floor7/F7Titles.kt} line 34.</li>
- * </ul>
- *
- * <h2>Deliberately NOT ported / not invented</h2>
- * No crystal pad COORDINATES exist in any consulted source (the file has none, and this repo's
- * {@code f7spots} only ships P2 pad boxes), so no crystal spots are shipped: the optional highlight boxes
- * the END_CRYSTAL entities that are really in the world, and nothing is drawn from a hardcoded position.
- * The place-time personal best is stored in this feature's own config ({@code bestPlaceMs}) because the repo
- * has no {@code PersonalBest} store.
- *
- * <h2>One-tick caveat</h2>
- * The reference stops the stopwatch inside the {@code ClientboundAddEntityPacket} handler; this port sees the
- * crystal on the next client tick instead (no new packet hook), so a placement time can read up to ~50 ms high.
- * If exact parity matters, forward the existing {@code WitherDragonsPackets.onAddEntity} entity to
- * {@link #onCrystalEntity(Entity)} - it is written to be callable from there unchanged.
+ * Maxor's Crystals (F7/M7 phase 1): respawn timer, place timer with a personal best, unplaced-crystal alert and
+ * the active-crystals counter. All default OFF ({@link MaxorConfig}). No pad coordinates ship: the highlight
+ * boxes only End Crystals really in the world. A placement time can read ~50 ms high (seen on the next client tick).
  */
 public final class MaxorCrystalsFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-maxor");
 
-    /**  line 23. */
     private static final Pattern PICKUP = Pattern.compile("^(\\w+) picked up an Energy Crystal!");
-    /**  line 24. */
     private static final Pattern SPAWN = Pattern.compile(
             "^\\[BOSS] Maxor: THAT BEAM! IT HURTS! IT HURTS!!$|^\\[BOSS] Maxor: YOU TRICKED ME!$");
-    /**  line 34. */
     private static final Pattern ACTIVE = Pattern.compile("^(\\d)/(\\d) Energy Crystals are now active!$");
 
-    /** From the respawn line to the next set on its towers: 40 server ticks (both crystal sets of the 11-20 run, +6 and +7 over
-     *  MaxorsCrystals.kt line 46's 34, measured by the Tick Timer Audit against the tower crystal's add packet). */
+    /** From the respawn line to the next set on its towers: 40 server ticks (measured against the tower crystal's add packet). */
     private static final int RESPAWN_TICKS = 40;
-    /** MaxorsCrystals.kt lines 55-57: the crystal's spawn Y and the 2D range from the player. */
+    /** The crystal's spawn Y and the 2D range from the player. */
     private static final int PLACE_Y = 224;
     private static final double PLACE_RANGE = 5.0;
-    /** MaxorsCrystals.kt line 81. */
     private static final int CRYSTAL_HOTBAR_SLOT = 8;
     /** How long the pickup-to-place stopwatch may stay armed before the entity scan gives up (see {@link #tick}). */
     private static final long STOPWATCH_TIMEOUT_MS = 60_000L;
@@ -96,10 +64,8 @@ public final class MaxorCrystalsFeature {
     /** Crystal phases finished this world: each phase ends on its own "2/2 Energy Crystals are now active!" line. */
     private static int phasesDone = 0;
     /**
-     * Server ticks left before the "Active" counter gives up waiting for the next set and drops to 0 on its own; -1 when
-     * no laser line is pending. Armed by the stun line whatever the Respawn Timer switch says. The real signal is the
-     * next set's first crystal appearing on a tower ({@link #watchNextSet}); this is only the backstop for a client that
-     * never sees that entity, so it runs {@link #NEXT_SET_SLACK_TICKS} past the 40-tick respawn and cannot beat it.
+     * Server ticks left before the "Active" counter drops to 0 on its own; -1 when no laser line is pending. Backstop for a
+     * client that never sees the next set's tower crystal ({@link #watchNextSet}); runs {@link #NEXT_SET_SLACK_TICKS} past the respawn.
      */
     private static int nextSetTicks = -1;
     private static final int NEXT_SET_SLACK_TICKS = 10;
@@ -141,7 +107,7 @@ public final class MaxorCrystalsFeature {
         nextSetTicks = -1;
     }
 
-    /** MaxorsCrystals.kt's {@code TickEvent.Server} countdown, on this mod's shared server-tick clock. */
+    /** Countdown on this mod's shared server-tick clock. */
     private static void onServerTick() {
         if (tickTimer > 0) {
             if (--tickTimer == 0) {
@@ -157,11 +123,7 @@ public final class MaxorCrystalsFeature {
         }
     }
 
-    /**
-     * The laser has fired (the stun line came) and the next set is on its towers: the pads are empty, so the counter
-     * reads 0 of the total, not the old set's full count (killer560, 2026-11-02: it "should go away as 0/2 the second that
-     * the next set can be picked up"; it used to hold 2/2 until the next set's first placement line).
-     */
+    /** The laser fired and the next set is on its towers: the pads are empty, so the counter reads 0 of the total. */
     private static void nextSetReady(String why) {
         if (nextSetTicks >= 0 && why.startsWith("crystal")) {
             com.killer560.hub.util.TickAudit.truth("Maxor crystals", why);
@@ -173,10 +135,7 @@ public final class MaxorCrystalsFeature {
         }
     }
 
-    /**
-     * While a laser line is pending, the first End Crystal seen OFF the pylon height (on a tower, where the next set
-     * spawns) is the next set. The placed crystals sit at {@link #PLACE_Y}; the tower ones are well above it.
-     */
+    /** While a laser line is pending, the first End Crystal seen off the pylon height (on a tower) is the next set. */
     private static void watchNextSet(Minecraft client) {
         if (nextSetTicks < 0) return;
         for (Entity entity : client.level.entitiesForRendering()) {
@@ -210,7 +169,7 @@ public final class MaxorCrystalsFeature {
 
     private static void onChat(Component message) {
         String plain = ChatObserver.strip(message);
-        // PICKUP and ACTIVE need "Energy Crystal", SPAWN "Maxor" (fps-idle-1015).
+        // PICKUP and ACTIVE need "Energy Crystal", SPAWN "Maxor".
         if (!plain.contains("Energy Crystal") && !plain.contains("Maxor")) return;
         MaxorConfig cfg = MaxorConfig.getInstance();
 
@@ -218,10 +177,7 @@ public final class MaxorCrystalsFeature {
             Matcher pickup = PICKUP.matcher(plain);
             if (pickup.find() && pickup.group(1).equalsIgnoreCase(selfName())) {
                 pickupTimeMs = System.currentTimeMillis();
-                // Every crystal already in the world is "not new", so the per-tick scan below can start
-                // from here instead of running all game long just to keep SEEN_CRYSTALS warm
-                // (2026-09-20 FPS pass). Without this snapshot, arming the stopwatch would make the four
-                // crystals already on their pads look like fresh spawns on the very next tick.
+                // Seed SEEN_CRYSTALS so crystals already on their pads do not read as fresh spawns.
                 snapshotVisibleCrystals();
             }
         }
@@ -248,19 +204,8 @@ public final class MaxorCrystalsFeature {
     }
 
     /**
-     * 2026-09-20 FPS pass: this used to walk {@code entitiesForRendering()} on <em>every</em> client tick,
-     * on every server, in every dimension, forever - with no config gate at all (the only check,
-     * {@code isPlaceTimerEnabled()}, lived inside {@link #onCrystalEntity} after the scan had already run).
-     * <p>
-     * The scan exists for exactly one purpose: to notice the crystal you have just placed, so the
-     * pickup-to-place stopwatch can stop. So it now runs only while that stopwatch is actually running -
-     * Place Timer on, your own pickup line seen, and on F7/M7 - which is a few seconds up to five times a
-     * run instead of 20 scans a second all day. {@code SEEN_CRYSTALS} is seeded by
-     * {@link #snapshotVisibleCrystals()} at pickup, so nothing already placed reads as new.
-     * <p>
-     * {@link #STOPWATCH_TIMEOUT_MS} is a backstop: without it a pickup whose placement is never seen (you
-     * died, someone else placed it, the phase gate went false) would leave the scan running for the rest of
-     * the run. The old code had no timeout at all and simply scanned forever, so this can only scan less.
+     * Scans for the crystal you just placed, only while the pickup-to-place stopwatch runs (Place Timer on, own pickup
+     * seen, F7/M7). {@link #STOPWATCH_TIMEOUT_MS} ends a scan whose placement is never seen.
      */
     private static void tick(Minecraft client) {
         if (client.level != lastLevel) {
@@ -297,14 +242,7 @@ public final class MaxorCrystalsFeature {
         }
     }
 
-    /**
-     * The crystal boxes {@link MaxorCrystalsRenderer} draws, refreshed once per client tick.
-     * <p>
-     * 2026-09-20 FPS pass: the renderer used to walk {@code entitiesForRendering()} itself on every
-     * <em>frame</em> while Highlight Crystals was on. The crystals are static entities sitting on their pads,
-     * so a one-tick-old list is visually identical and costs a third of the walks at 60 fps (and no
-     * per-frame {@code getBoundingBox()} allocations at all).
-     */
+    /** The crystal boxes {@link MaxorCrystalsRenderer} draws, refreshed once per client tick, not walked per frame. */
     private static final java.util.List<net.minecraft.world.phys.AABB> HIGHLIGHT_BOXES = new java.util.ArrayList<>();
 
     static java.util.List<net.minecraft.world.phys.AABB> highlightBoxes() { return HIGHLIGHT_BOXES; }
@@ -324,8 +262,7 @@ public final class MaxorCrystalsFeature {
         }
     }
 
-    /** Whether the unplaced-crystal warning is up; recomputed once per client tick, because the HUD asks for its rows three
-     *  times a frame (width, height, draw) and each ask used to read the inventory and build the log line. */
+    /** Whether the unplaced-crystal warning is up; recomputed once per client tick since the HUD asks three times a frame. */
     private static boolean alertShown = false;
 
     private static void refreshAlert(Minecraft client) {
@@ -351,7 +288,7 @@ public final class MaxorCrystalsFeature {
         }
     }
 
-    /** MaxorsCrystals.kt lines 50-70: y == 224 and within 5 blocks (2D) of you stops the placement stopwatch. */
+    /** y == 224 and within 5 blocks (2D) of you stops the placement stopwatch. */
     public static void onCrystalEntity(Entity entity) {
         MaxorConfig cfg = MaxorConfig.getInstance();
         Minecraft client = Minecraft.getInstance();
@@ -379,8 +316,7 @@ public final class MaxorCrystalsFeature {
         }
     }
 
-    /** MaxorsCrystals.kt line 82: F7 phase 1 only. Chat-driven phase first, position fallback - the mod's own
-     *  {@link Floor7Tracker}, so this also works on p3sim.net wherever that already does. */
+    /** F7 phase 1 only: chat-driven phase first, position fallback, via {@link Floor7Tracker}. */
     static boolean inP1() {
         if (!Floor7Tracker.inF7Boss()) return false;
         Floor7Tracker.Phase phase = Floor7Tracker.getPhase() == Floor7Tracker.Phase.UNKNOWN
@@ -388,7 +324,7 @@ public final class MaxorCrystalsFeature {
         return phase == Floor7Tracker.Phase.P1;
     }
 
-    /** MaxorsCrystals.kt line 81: hotbar slot 8 holding an "Energy Crystal". */
+    /** Hotbar slot 8 holding an "Energy Crystal". */
     private static boolean holdingUnplacedCrystal() {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return false;
@@ -412,7 +348,7 @@ public final class MaxorCrystalsFeature {
 
         @Override
         public int defaultY() {
-            // The F7 boss column on the right (hud/F7HudSlots, 2026-11-02); was x 10, y 460 over the chat.
+            // The F7 boss column on the right (hud/F7HudSlots).
             return com.killer560.hub.hud.F7HudSlots.y(com.killer560.hub.hud.F7HudSlots.MAXOR_CRYSTALS);
         }
 
@@ -433,8 +369,7 @@ public final class MaxorCrystalsFeature {
             }
         }
 
-        /** The rows drawn right now - the editor's sample or the live ones; render() and the box both read it
-         *  (the box was a fixed 110x29). */
+        /** The rows drawn right now (the editor's sample or the live ones); render() and the box both read it. */
         private static String crystalLine;
         private static int crystalTicks;
 
@@ -446,7 +381,7 @@ public final class MaxorCrystalsFeature {
             }
             java.util.List<String> out = new java.util.ArrayList<>(3);
             if (cfg.isSpawnTimerEnabled() && tickTimer >= 0) {
-                // Moves once a server tick; it was a String.format every frame and again for the box (2026-10-15).
+                // Moves once a server tick, so it is cached rather than formatted per frame.
                 int ticks = tickTimer;
                 if (!client.isSameThread()) {
                     out.add("§bCrystals: §f" + String.format(Locale.US, "%.2f", ticks / 20.0));
@@ -461,7 +396,7 @@ public final class MaxorCrystalsFeature {
             if (alertShown && cfg.isPlaceAlertEnabled()) {
                 out.add("§e⚠ §bCrystal §e⚠");
             }
-            // P1 only (killer560, 2026-11-03: "after i finished maxor it showed 0/2 the whole rest of the run").
+            // P1 only.
             if (cfg.isActiveCounterEnabled() && totalCrystals > 0 && inP1()) {
                 out.add("§6Active: §e" + activeCrystals + "§7/§e" + totalCrystals);
             }

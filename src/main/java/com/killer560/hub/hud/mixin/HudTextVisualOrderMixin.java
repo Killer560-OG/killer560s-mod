@@ -10,9 +10,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Inside the mod's own HUD layers only ({@link HudTextCache#active()}), draws a String with its cached visual order
- * instead of recomputing it. The method body is, in 26.1.2 and 26.2 alike (javap):
- * {@code if (s == null) return; text(font, Language.getInstance().getVisualOrder(FormattedText.of(s)), x, y, color,
- * shadow);} - this does the same with the sequence {@link HudTextCache} keeps for the same text and language.
+ * instead of recomputing it. Vanilla's body is {@code if (s == null) return; text(font,
+ * Language.getInstance().getVisualOrder(FormattedText.of(s)), x, y, color, shadow);}; this does the same with the
+ * sequence {@link HudTextCache} keeps for the same text and language.
  */
 @Mixin(GuiGraphicsExtractor.class)
 public abstract class HudTextVisualOrderMixin {

@@ -3,24 +3,10 @@ package com.killer560.hub.mining.chmap;
 import java.util.Locale;
 
 /**
- * The named structures of the Crystal Hollows, as the map knows them.
- *
- * <p>killer560 (2026-09-30): "if I find a area like the [Mines of Divan] then it should show the border for
- * [it] on the map. I should have an option to show the waypoint for [it] as well."
- *
- * <p><b>Nothing here carries a position.</b> That is deliberate and it is the whole reason this feature is
- * built around discovery rather than a lookup table: Hypixel places these structures differently in every
- * lobby - the wiki's own wording is that placement "will always be different across different servers" - so
- * a hardcoded polygon would be a drawing of somewhere the player is not. An earlier pass on the map screen
- * declined to draw zone outlines for exactly this reason and said so in its class doc.
- *
- * <p>So a structure's extent is LEARNED, per lobby, and thrown away when the lobby changes. Where it comes
- * from is the only difference between the two maps he asked for: the legit one only ever learns from him
- * standing inside the place, and the cheat one scans for it.
- *
- * <p>The Crystal Nucleus is the exception - it is at a fixed coordinate in every lobby, which
- * {@code CrystalHollowsMapScreen} already relies on - so it is listed for naming and colour but never needs
- * discovering.
+ * The named structures of the Crystal Hollows. Nothing here carries a position: Hypixel places them differently in
+ * every lobby, so a structure's extent is LEARNED per lobby (legit: by standing inside it; cheat: by scanning) and
+ * thrown away on a lobby change. The Crystal Nucleus is the exception (fixed coordinate in every lobby): listed for
+ * naming and colour, never discovered.
  */
 public enum ChStructure {
 
@@ -49,12 +35,8 @@ public enum ChStructure {
     }
 
     /**
-     * The structure a sidebar/area string names, or null.
-     *
-     * <p>Matched loosely on purpose - the sidebar wording is Hypixel's and has changed before - but only
-     * against the distinctive part of each name, so "Jungle" alone never matches the Jungle Temple. That
-     * matters because the Crystal Hollows has a JUNGLE BIOME as well as a Jungle Temple, and confusing a
-     * biome for a structure would draw a border round a quarter of the map.
+     * The structure a sidebar/area string names, or null. Matched loosely (the wording is Hypixel's) but only on each
+     * name's distinctive part, so the Jungle biome never matches the Jungle Temple.
      */
     public static ChStructure fromAreaName(String area) {
         if (area == null || area.isBlank()) {
@@ -117,8 +99,7 @@ public enum ChStructure {
         };
     }
 
-    /** ARGB of this structure's waypoint at (x, y, z): its zone's Crystal Hollows Walls color, so changing that color
-     *  changes the waypoint (killer560, 2026-11-05: "the waypoint colors should match their areas color"). */
+    /** ARGB of this structure's waypoint at (x, y, z): its zone's Crystal Hollows Walls color. */
     public int zoneColor(double x, double y, double z) {
         return 0xFF000000 | com.killer560.hub.miningqol.MiningQolConfig.getInstance().getChWallColor(zone(x, y, z));
     }

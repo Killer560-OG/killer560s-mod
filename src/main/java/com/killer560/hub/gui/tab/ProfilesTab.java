@@ -18,17 +18,10 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Custom settings profiles - killer560's "name them whatever I want, clicking between them changes
- *  which settings [are active], easy to share" request. See {@link ProfileManager}'s class doc for why
- *  switching needs a restart to fully apply, and for exactly which real files are deliberately excluded
- *  from every profile (session-login token, per-account proxies, RNG/storage caches). Import opens a drop folder
- *  whose zips are imported automatically; while a profile is active, setting changes are saved into it
- *  ({@link ProfileManager#syncActiveProfile}).
- *  <p>The page (killer560, 2026-10-13: "I dont like how this profile screen is set up"): an Active Profile card with
- *  Import as its action, a New Profile card holding the name box and both create buttons, then a card per saved profile
- *  (an Active badge on the loaded one, when it last changed, Load / Export / Delete with Delete asking for a second
- *  click). The cards are {@link PaintedPanel}s under the same real buttons as before, so every action runs the same
- *  {@link ProfileManager} call it always did. */
+/** Custom settings profiles, see {@link ProfileManager} for why switching needs a restart and which files every profile excludes.
+ *  Import opens a drop folder whose zips are imported automatically; while a profile is active, setting changes are saved into it
+ *  ({@link ProfileManager#syncActiveProfile}). The page: an Active Profile card, a New Profile card, then a card per saved profile,
+ *  {@link PaintedPanel}s under the real buttons (Delete asks for a second click). */
 public class ProfilesTab extends BaseTab {
 
     private static String newProfileName = "";
@@ -71,9 +64,7 @@ public class ProfilesTab extends BaseTab {
             armedDelete = null;
         }
 
-        // killer560 (2026-10-04): "add a button to import a new file that opens the file location then you can remove
-        // the text about receiving one." The background poll in ProfileManager imports any .zip dropped there within
-        // two seconds and refreshes this list.
+        // Import opens the drop folder; the background poll in ProfileManager imports any .zip dropped there within two seconds.
         String importLabel = "Import Profile (Open Folder)";
         int importW = font.width(importLabel) + 16;
         widgets.add(new PaintedPanel(x, y, w, HEADER_H,
@@ -127,8 +118,7 @@ public class ProfilesTab extends BaseTab {
                 }).bounds(bx, by, saveW, 20).primary().build();
         widgets.add(nameFieldSet);
         nameField.pressOnEnter(nameFieldSet);
-        // killer560 (2026-10-08): "make an option to make a profile with 0 settings on". Named from the box when
-        // something is typed there, "Blank" otherwise; made beside the others, not switched to.
+        // Named from the box when something is typed there, "Blank" otherwise; made beside the others, not switched to.
         widgets.add(SettingsButtonWidget.builder(Component.literal(blankLabel), btn -> {
                     armedDelete = null;
                     ProfileManager.Result result = ProfileManager.createBlankProfile(newProfileName);
@@ -166,8 +156,7 @@ public class ProfilesTab extends BaseTab {
             int rowY = cy + CARD_H - BTN_H - 8;
             int b0 = cx + 8;
             if (profile.equals(renaming)) {
-                // Rename in place (killer560, 2026-10-15: "make a way to edit the name of them"): the name becomes a box,
-                // Enter or Save renames, Cancel (or Escape elsewhere) leaves it as it was.
+                // Rename in place: the name becomes a box, Enter or Save renames, Cancel (or Escape elsewhere) leaves it.
                 CommitEditBox box = new CommitEditBox(font, cx + 8 + 4, cy + 6, cw - 16 - 8, 12, Component.literal("New name"));
                 box.setBordered(false);
                 box.setMaxLength(32);
@@ -197,8 +186,7 @@ public class ProfilesTab extends BaseTab {
             if (!isActive) {
                 widgets.add(SettingsButtonWidget.builder(Component.literal("Load"), btn -> {
                             armedDelete = null;
-                            // The success line ("Applied N setting file(s) ...") is only logged now (killer560, 2026-10-15:
-                            // "Dont show this text on screen whenver I profile swap"); a failure still shows.
+                            // The success line is only logged; a failure still shows.
                             ProfileManager.Result result = ProfileManager.applyProfile(profile);
                             if (!result.success()) {
                                 ModOverlayMessage.show(result.message(), 5000);
@@ -208,7 +196,6 @@ public class ProfilesTab extends BaseTab {
             }
             widgets.add(SettingsButtonWidget.builder(Component.literal("Export"), btn -> {
                         armedDelete = null;
-                        // Zipped into the share folder, which then opens (2026-10-08).
                         ProfileManager.Result result = ProfileManager.shareProfile(profile);
                         ModOverlayMessage.show(result.message(), 6000);
                     }).bounds(b0 + bw + 5, rowY, bw, BTN_H).build());
@@ -284,7 +271,6 @@ public class ProfilesTab extends BaseTab {
         MenuStyle.sectionBand(r, x, y, w, h, false);
         r.submit();
         MenuStyle.text(g, "SAVED PROFILES", x + 6, y + 4, MenuStyle.OR2);
-        // The "3 profiles" count that sat on the right of this band was removed (killer560, 2026-10-18).
     }
 
     private static void paintEmpty(GuiGraphicsExtractor g, int x, int y, int w, int h) {

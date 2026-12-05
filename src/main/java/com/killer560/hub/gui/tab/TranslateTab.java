@@ -13,9 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Chat Translate settings: on/off, and a searchable language picker (acts as the "dropdown" - see
- * {@link TranslateLanguages}) reused both here and by the bare {@code /language} command, which
- * sets {@link #openPickerOnNextBuild} before opening the mod menu so it lands straight on it.
+ * Chat Translate settings: on/off, and a searchable language picker (see {@link TranslateLanguages}) reused by the bare
+ * {@code /language} command, which sets {@link #openPickerOnNextBuild} before opening the mod menu.
  */
 public class TranslateTab extends BaseTab {
 

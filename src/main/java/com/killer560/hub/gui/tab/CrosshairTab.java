@@ -33,11 +33,8 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /**
- * Custom Crosshair editor - a section of the General category (its own top-level tab from 2026-10-06 until killer560,
- * 2026-10-07: "Crosshair should not be its own tab, put it in General"). Settings on the left, a live preview on the
- * right that stays in view while the settings scroll (narrow menus put it on top instead). The preview draws through
- * {@link CrosshairRenderer} at the real in-game pixel size, over a background you can click through, and can show the
- * dynamic states (spread, recoil, target colors). Presets: built-ins, named presets saved in
+ * Custom Crosshair editor, a section of General: settings on the left, a live preview on the right (on top in a narrow menu) drawn
+ * through {@link CrosshairRenderer} at the real pixel size, with the dynamic states. Presets: built-ins, named ones saved in
  * {@code config/killer560/interface/crosshair/killer560smod-crosshair-presets/}, and a share code via the clipboard.
  */
 public class CrosshairTab extends BaseTab {
@@ -365,11 +362,9 @@ public class CrosshairTab extends BaseTab {
     }
 
     /**
-     * The live preview: a sample background with the crosshair drawn at its real in-game size. Click the box for the
-     * next background (right click: previous); click the strip under it to preview a dynamic state. In the side layout
-     * the widget's rectangle is the whole right-hand column, and the box is drawn at the content pane's top while the
-     * column is scrolled past it (clamped inside the column), so it stays in view however far the settings scroll -
-     * also now that the editor is a section of General and its column starts lower down.
+     * The live preview: a sample background with the crosshair at its real in-game size. Click the box for the next background
+     * (right click: previous), the strip under it to preview a dynamic state. In the side layout the box is drawn at the content
+     * pane's top while the column is scrolled past it, so it stays in view.
      */
     static final class Preview extends AbstractWidget {
 

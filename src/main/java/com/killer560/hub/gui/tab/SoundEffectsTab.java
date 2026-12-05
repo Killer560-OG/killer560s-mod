@@ -17,10 +17,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Misc's Sound Effects (killer560, 2026-10-18; in Home until 2026-10-20, when he asked for game sounds to be out of the
- * mod settings - none of its five sounds belongs to one feature, so the tab moved whole): one row per game sound the mod can replace (hits, arrows, pickups, doors, explosions, ...). Each row is the
- * sound's name with its switch and the sound it plays instead on ONE line (Default, a preset, or an imported file, the
- * same list as the click); {@link #keepsRows} stops the narrow drawer stacking them. Off by default. See {@link SoundEffect}.
+ * Misc's Sound Effects: one row per game sound the mod can replace (hits, arrows, pickups, doors, explosions, ...), each
+ * sound's name with its switch and the sound it plays instead (Default, a preset, or an imported file, the same list as
+ * the click) on ONE line; {@link #keepsRows} stops the narrow drawer stacking them. Off by default. See {@link SoundEffect}.
  */
 public class SoundEffectsTab extends BaseTab {
 

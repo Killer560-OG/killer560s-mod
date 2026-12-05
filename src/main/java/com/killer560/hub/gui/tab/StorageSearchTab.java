@@ -25,10 +25,9 @@ public class StorageSearchTab extends BaseTab implements KeyCaptureTab {
     /** Which bind row is currently waiting for a key: a real index, {@link #CAPTURING_NEW}, or
      *  {@link #NOT_CAPTURING}. */
     private int capturingIndex = NOT_CAPTURING;
-    /** Modifiers pressed so far in the current capture - {@code ModScreen} hands over one key code at a time with
-     *  no modifier state, so a combination is built up by staying in capture mode while only modifier keys have
-     *  been pressed and committing on the first real key (killer560, 2026-09-21: "multiple keybinds in the sense
-     *  of ctrl + f"). */
+    /** Modifiers pressed so far in the current capture. {@code ModScreen} hands over one key code at a time, so a
+     *  combination (ctrl + f) is built by staying in capture mode while only modifier keys are pressed and committing
+     *  on the first real key. */
     private int capturingMods = 0;
 
     public StorageSearchTab() {
@@ -64,7 +63,7 @@ public class StorageSearchTab extends BaseTab implements KeyCaptureTab {
                         capturingMods = 0;
                         requestRebuild.run();
                     }).bounds(contentX + 24, y, contentWidth - 24, 18).build());
-            // The red X sits on the left of the bind, so it is clear of the bind's own label (killer560, 2026-10-18).
+            // The red X sits on the left of the bind, clear of the bind's own label.
             widgets.add(SettingsButtonWidget.builder(Component.literal("§cX"), btn -> {
                         cfg.removeBind(index);
                         cfg.save();
@@ -190,7 +189,7 @@ public class StorageSearchTab extends BaseTab implements KeyCaptureTab {
             }
         });
 
-        // Chest ESP color (gaps-colors-1124): unset it follows the menu theme's accent, which is the old orange on Amber.
+        // Chest ESP color: unset it follows the menu theme's accent.
         y += 24;
         int espArgb = cfg.getChestEspColor() != 0 ? cfg.getChestEspColor()
                 : com.killer560.hub.gui.ThemeAccent.accent(StorageSearchConfig.DEFAULT_ESP_ARGB);

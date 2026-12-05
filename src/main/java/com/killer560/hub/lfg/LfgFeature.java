@@ -29,44 +29,29 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Custom Party Finder (killer560's to-do item 1, 2026-10-18): "a custom party finder for things besides just dungeons but
- * still includes dungeons ... tabs for kuudra dungeons diana fishing. If someone clicks on it then it should have them
- * auto join the party. Have my client send them a request to join and theirs accept it."
+ * Custom Party Finder: listings for dungeons, Diana, fishing and more, with join requests answered between mod users.
  * <p>
- * <b>The flow.</b> A leader lists his party (the menu's Create, or automatically when he queues in Hypixel's dungeon Party
- * Finder - "dual list"). Every mod user sees it through the relay. A player clicks Join: his client sends a join request
- * to the relay (only that; nothing to Hypixel; the relay itself refuses a joiner under the listing's Cata Level, Secrets
- * or S+ PB, or one whose stats it does not have). The leader's client checks the request against the listing's
- * requirements again: under any of them, or with stats nobody could read, it is rejected (no Accept, the relay told
- * "declined"). One that meets them all is invited - by his click on Accept, or, with Auto Accept Requests on (the
- * default since 2026-10-18, when killer560 reported "the auto accept didnt work": he had waited 47 s on a request that
- * only a click could answer), by his client straight away. Either way {@code /party invite <joiner>} goes through
- * {@link LfgCommandGate} and the relay is told. The joiner's client sees the acceptance and, when Hypixel's own
- * invite line from that leader arrives, sends {@code /party accept <leader>} once.
+ * <b>Flow.</b> A leader lists his party (Create, or automatically when he queues in Hypixel's dungeon Party Finder). A
+ * joiner's Join sends a request to the relay only (nothing to Hypixel). The leader's client re-checks it against the
+ * listing's requirements: under any of them, or with stats nobody could read, it is rejected ("declined"). One that meets
+ * them all is invited by his click on Accept, or by his client with Auto Accept Requests on. The invite goes through
+ * {@link LfgCommandGate}; the joiner's client then sends {@code /party accept <leader>} once, when Hypixel's own invite
+ * line from that leader arrives. Hypixel has no known command for a join request, so invite + accept is the only path.
  * <p>
- * <b>Hypixel's own "join request".</b> He asked for the joiner to send a join request instead of being invited, if Hypixel
- * has such a thing. This mod knows no Hypixel command for it, so it is not guessed at: invite + accept is the only path.
+ * <b>Safety.</b> An invite needs a relay-delivered request for the leader's own live listing that meets every checked
+ * requirement (and his click unless Auto Accept is on). An accept needs a request this player made by clicking, the relay
+ * saying its leader accepted it, and Hypixel's anchored invite line naming that same leader, and is spent after one use.
+ * Never a movement packet, never a camera change.
  * <p>
- * <b>Safety.</b> Every command goes through {@link LfgCommandGate} (names {@code [A-Za-z0-9_]{1,16}}, hard limits). An
- * invite needs a request the relay delivered for the leader's own live listing (the joiner's name stamped by the relay
- * from his verified token) that meets every checked requirement, and his click unless Auto Accept Requests is on; an
- * accept needs (1) a join request this player made
- * by clicking, (2) the relay saying that request's leader accepted it, and (3) Hypixel's anchored invite line naming that
- * same leader - and it is spent after one use. Requests from other mod users can at most fill the leader's inbox (eight)
- * and, with Auto Accept Requests on, draw invites no faster than the gate's limits. Never a movement packet, never a
- * camera change.
- * <p>
- * <b>When a listing goes</b> (default (c)): when the party fills (the relay drops a listing whose size reaches its max),
- * when Hypixel says the party ended (left, disbanded, kicked), on entering a dungeon, on leaving the server, or when he
- * unlists. Hypixel's "queue cancelled" line is not known yet: {@link #HYPIXEL_DELISTED} is an empty stub.
+ * <b>A listing goes</b> when the party fills, when Hypixel says it ended (left, disbanded, kicked), on entering a dungeon,
+ * on leaving the server, or when he unlists. {@link #HYPIXEL_DELISTED} (the queue-cancelled line) is an empty stub.
  */
 public final class LfgFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-lfg");
     static final String CHAT = "Party Finder";
 
-    /** Hypixel's party invite, one line of its framed message. The rank tag has no space and the name group no space or
-     *  colon, so no player chat line ("[VIP] Bob: ...", "Party > ...") can match it. */
+    /** Hypixel's party invite line. The rank tag has no space and the name group no space or colon, so no player chat line can match. */
     public static final Pattern INVITE = Pattern.compile("^(?:\\[[A-Z+]{1,12}\\] )?([A-Za-z0-9_]{1,16}) has invited you to join their party!$");
     private static final String RANKED = "(?:\\[[A-Z+]{1,12}\\] )?[A-Za-z0-9_]{1,16}";
     /** Hypixel's "X has disbanded the party!" (group 1: the name, rank tag dropped). */
@@ -78,10 +63,7 @@ public final class LfgFeature {
             Pattern.compile("^The party was disbanded because the party leader disconnected\\.$"),
             Pattern.compile("^You left the party\\.$"),
             DISBANDED);
-    /**
-     * STUB - Hypixel's line for a Party Finder queue that was canceled or delisted is not known (needs killer560's
-     * screenshot). Empty, so nothing is matched; when known, add it here anchored on both ends.
-     */
+    /** STUB: Hypixel's line for a canceled or delisted Party Finder queue is unknown. Empty, so nothing matches. */
     static final List<Pattern> HYPIXEL_DELISTED = List.of();
 
     static final long HEARTBEAT_MS = 30_000L;
@@ -107,8 +89,7 @@ public final class LfgFeature {
     private static final List<LfgListing.Request> INBOX = new ArrayList<>();
     /** Requests the leader answered here; hidden until the relay drops them, and never invited twice. */
     private static final Set<String> ANSWERED = new HashSet<>();
-    /** Requests turned away here for being under the listing's requirements (or with stats nobody could read): shown as
-     *  rejected, with no Accept, for {@link #REJECTED_SHOWN_MS}; the relay was told "declined". */
+    /** Requests turned away here for being under the listing's requirements (or unreadable stats): shown rejected for {@link #REJECTED_SHOWN_MS}; the relay was told "declined". */
     private static final Map<String, Rejected> REJECTED = new LinkedHashMap<>();
     static final long REJECTED_SHOWN_MS = 60_000L;
     /** Auto Accept Requests: after the command gate turns an invite away (its spacing), wait this long before trying again. */
@@ -169,8 +150,7 @@ public final class LfgFeature {
         return INBOX.stream().filter(r -> !ANSWERED.contains(r.id())).collect(java.util.stream.Collectors.toCollection(ArrayList::new));
     }
 
-    /** The leader's inbox as the menu shows it: every waiting request with what may be done with it, then the ones turned
-     *  away in the last minute. Only an {@link Verdict#OK} row gets an Accept button. */
+    /** The leader's inbox as the menu shows it: waiting requests, then the ones turned away in the last minute. Only {@link Verdict#OK} gets an Accept button. */
     public static List<InboxRow> inboxRows() {
         List<InboxRow> out = INBOX.stream().filter(r -> !ANSWERED.contains(r.id())).map(LfgFeature::verdict)
                 .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
@@ -183,8 +163,7 @@ public final class LfgFeature {
         return out;
     }
 
-    /** The joiner's stats against the leader's own listing: any unmet requirement, or stats that could not be read at
-     *  all, is REJECTED; stats still being looked up are CHECKING; otherwise OK. */
+    /** The joiner's stats against the leader's own listing: any unmet requirement or unreadable stats is REJECTED; stats still loading are CHECKING; else OK. */
     static InboxRow verdict(LfgListing.Request r) {
         LfgListing mine = myListing;
         if (mine == null) {
@@ -292,7 +271,7 @@ public final class LfgFeature {
         lastMeAt = 0;
     }
 
-    /** A party at its size limit comes off the finder rather than staying listed (killer560, 2026-10-18). */
+    /** A party at its size limit comes off the finder rather than staying listed. */
     private static void takeDownFull() {
         unlist("full");
         ModChat.send(CHAT, ModChat.text("Listing taken down: your party is full."));
@@ -621,9 +600,7 @@ public final class LfgFeature {
         }
     }
 
-    /** Called by {@code autokick.QueuedFloorDetector} when Hypixel says the party was queued in the dungeon finder;
-     *  {@code activity} is "F7", "M4" or "Entrance". Lists the same party here (default requirements from the Create
-     *  form's saved Dungeons values, merged with what the Group Builder showed - see {@link #groupBuilderRequirements}). */
+    /** Called by {@code autokick.QueuedFloorDetector} when the party was queued in the dungeon finder ({@code activity}: "F7", "M4", "Entrance"); lists it with the saved Create-form requirements. */
     public static void onHypixelDungeonQueued(String activity) {
         LfgConfig cfg = LfgConfig.getInstance();
         if (!cfg.isEnabled() || !cfg.isDualList() || !LfgCategory.DUNGEONS.activities.contains(activity)) {
@@ -636,11 +613,7 @@ public final class LfgFeature {
         ModChat.send(CHAT, ModChat.text("Also listed in the Custom Party Finder: "), ModChat.value("Dungeons " + activity));
     }
 
-    /**
-     * STUB - the Group Builder's requirement items (Catacombs level / class level required) are not known: the menu's item
-     * names and lore lines for them need killer560's screenshot. Until then nothing is read and the saved Create-form values
-     * are used.
-     */
+    /** STUB: the Group Builder's requirement items are unknown, so nothing is read and the saved Create-form values are used. */
     static Map<String, Integer> groupBuilderRequirements() {
         return Map.of();
     }
@@ -701,10 +674,9 @@ public final class LfgFeature {
     }
 
     /**
-     * The leader's side of the requirements, every tick: a request under the listing's requirements (or whose stats could
-     * not be read) is turned away - the relay is told "declined" and the menu shows it rejected, with no Accept; with Auto
-     * Accept Requests on, one that meets them all is invited through {@link #accept}, so through the same command gate as
-     * a click (its spacing and per-minute limits hold; a turned-away invite is tried again after {@link #AUTO_RETRY_MS}).
+     * The leader's side of the requirements, every tick: a request under them (or with unreadable stats) is turned away and
+     * the relay told "declined"; with Auto Accept on, one that meets them all goes through {@link #accept}, so through the
+     * same command gate (a turned-away invite is retried after {@link #AUTO_RETRY_MS}).
      */
     static void judgeInbox(long now) {
         if (myListing == null) {
@@ -750,7 +722,7 @@ public final class LfgFeature {
         Minecraft.getInstance().execute(r);
     }
 
-    /** Feeds a {@code /lfg/me} body as if the relay had answered (testkit 1018-pf-*). */
+    /** Feeds a {@code /lfg/me} body as if the relay had answered. */
     public static void onMeForTest(String json) {
         onMe(com.google.gson.JsonParser.parseString(json).getAsJsonObject());
     }

@@ -16,12 +16,8 @@ import java.util.List;
 import java.util.Locale;
 import com.killer560.hub.compat.McCompat;
 
-/** Fairy Souls settings - see {@link com.killer560.hub.pathfinding.PathfindingFeature}. The cheat-only walking and
- *  clicking lives in {@link AutoFairySoulsTab}; this tab only ever shows or tracks, never moves the player.
- *  <p>
- *  Layout (killer560, 2026-10-17): the feature switch, then Show Waypoints, Show Path with its Nearest / Whole Island
- *  mode, Dim Path and Path Color, the sliders, then HUD. The "Found 1/80" line and the Stop
- *  Navigation button are gone: turning the switch off stops the guide. */
+/** Fairy Souls settings, see {@link com.killer560.hub.pathfinding.PathfindingFeature}. The cheat-only walking and clicking lives in
+ *  {@link AutoFairySoulsTab}; this tab only shows or tracks, never moves the player. Turning the switch off stops the guide. */
 public class PathfindingTab extends BaseTab {
 
     private boolean confirmResetIsland = false;
@@ -126,7 +122,7 @@ public class PathfindingTab extends BaseTab {
         widgets.add(onOffButton("HUD", cfg::isSoulHud, cfg::setSoulHud, cfg::save, null, contentX, y, col2W, 18));
         y += 26;
 
-        // ---------------------------------------------------------------- the rest: label, chat, the found-soul log
+        // the rest: label, chat, the found-soul log
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "More", false));
         y += 16;
         widgets.add(onOffButton("Target Label", cfg::isShowTargetLabel, cfg::setShowTargetLabel, cfg::save,

@@ -12,40 +12,33 @@ import java.util.regex.Pattern;
 /**
  * Everything this client can work out on its own, with no other mod anywhere in the party.
  * <p>
- * killer560 (2026-09-20): a user of this mod must not have to install someone else's mod, and must not need
- * their party mates to either. So before anything is treated as "only another mod knows this", it gets checked
- * against what Hypixel already sends every client: public chat lines, the action bar, the tab list, the dungeon
- * map item, and the entities/blocks in the world. Most of it turns out to be derivable.
+ * Nothing needs another mod, on our side or the party's: everything is checked against what Hypixel already sends
+ * every client (chat lines, action bar, tab list, map item, entities and blocks).
  * <p>
- * What this class reads (all of it public, server-sent, and identical for every player in the run):
+ * What this class reads (public, server-sent, identical for every player in the run):
  * <ul>
  * <li><b>Action bar</b> {@code (2/4) Secrets} - the secrets found in the room YOU are standing in, right now.
- * Paired with {@link LiveMapFeature#currentRoomEntry()} it gives a real per-room count without anyone
- * announcing anything. This is the same signal NoammAddons' own {@code ActionBarParser} uses.</li>
+ * Paired with {@link LiveMapFeature#currentRoomEntry()} it gives a per-room count without anyone announcing it.</li>
  * <li><b>Terminal / device / lever completion</b> - {@code Name activated a terminal! (3/8)} is a normal
  * server chat line everyone in the party receives, so the party-wide count needs no relay at all.</li>
  * <li><b>Blood door opened</b> and the <b>Watcher's "You may pass"</b> line - same, server chat.</li>
  * <li><b>Prince / Bat bonus lines</b> - {@code A Prince falls. +1 Bonus Score}, server chat (the Score Calculator's patterns).</li>
  * </ul>
- * Facts derived elsewhere in the mod are pushed in by their owning feature rather than re-derived here -
- * {@code ScoreCalculatorFeature} already spots the mimic (a dying baby zombie) and reads the tab list's
- * Secrets/Crypts/Deaths, so it reports those. {@code WitherDragonsFeature} already derives M7 dragon spawns
- * from Hypixel's own flame-particle burst, which is why no dragon call is parsed out of anyone's chat.
+ * Facts derived elsewhere are pushed in by their owning feature: {@code ScoreCalculatorFeature} reports the mimic
+ * and the tab list's Secrets/Crypts/Deaths, {@code WitherDragonsFeature} the M7 dragon spawns.
  */
 public final class SelfDerivation {
 
     // Server lines. Anchored and exact - a line that merely contains these words must not count.
     private static final Pattern DEVICE_COMPLETE = Pattern.compile(
             "^(\\w{1,16}) (activated|completed) a (lever|device|terminal)! \\((\\d{1,3})/(\\d{1,3})\\)(?:\\s.*)?$");
-    // The Prince / Bat bonus lines are matched with the Score Calculator's own PRINCE_KILLED / BAT_KILLED, so each
-    // line has exactly one pattern to correct (2026-10-07; this class had its own copies until then).
+    // The Prince / Bat bonus lines use the Score Calculator's own PRINCE_KILLED / BAT_KILLED patterns.
     private static final Pattern WATCHER_DONE =
             Pattern.compile("^\\[BOSS] The Watcher: You have proven yourself\\. You may pass\\.$");
     private static final String BLOOD_DOOR_OPENED = "The BLOOD DOOR has been opened!";
 
     // Hypixel's dungeon action bar carries "§7(§b2§7/§b4§7) Secrets"; formatting-stripped that is "(2/4) Secrets".
-    // Older/other renderings drop the brackets, so both shapes are accepted - nothing else on the action bar
-    // looks like "n/n Secrets", and the whole thing is gated on actually being in a dungeon.
+    // Other renderings drop the brackets, so both shapes are accepted; gated on being in a dungeon.
     private static final Pattern ACTION_BAR_SECRETS = Pattern.compile("\\(?(\\d{1,2})/(\\d{1,2})\\)? Secrets");
 
     private static String lastRoomReported = "";

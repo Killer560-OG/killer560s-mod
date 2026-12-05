@@ -3,26 +3,18 @@ package com.killer560.hub.luck;
 import java.util.Locale;
 
 /**
- * The numbers behind How Lucky Are You. Pure functions, no Minecraft, so the testkit can check them directly.
+ * The numbers behind How Lucky Are You. Pure functions, no Minecraft.
  *
- * <p>Expected drops = the sum of each attempt's chance (an attempt at 200% Magic Find adds more than one at 0%). Luck is
- * where the drops he got sit in the spread he could have got: the count of a drop over many attempts follows a Poisson
- * distribution with mean = expected (each attempt is a small independent chance), and the "luck percentile" is the
- * mid-P value {@code P(X < got) + P(X = got) / 2}: 50% is exactly average, 90% means luckier than 90 out of 100 players
- * who did the same, 10% unluckier.
+ * <p>Expected drops = the sum of each attempt's chance. The count of a drop follows a Poisson distribution with mean =
+ * expected, and the luck percentile is the mid-P value {@code P(X < got) + P(X = got) / 2}: 50% is average, 90% means
+ * luckier than 90 of 100 players.
  */
 public final class LuckMath {
 
     private LuckMath() {
     }
 
-    /**
-     * {@code chance} of drop {@code d} at {@code magicFind}%. Patch 0.27.3: "Magic Find now affects all drops instead of
-     * only drops with a below 5% drop-rate" and "behaves like a Fortune stat" (150 Magic Find on a 100% drop = 2.5x the
-     * items), so a mob or slayer drop's chance is scaled by (1 + MF/100) whatever its size; other activities keep the
-     * table's flag (the notes say nothing about chests). Capped at 1: a drop counts once per kill here, the extra copies
-     * the patch gives past 100% are not counted.
-     */
+    /** {@code chance} of drop {@code d} at {@code magicFind}%. Mob and slayer drops scale by (1 + MF/100) whatever their size; other activities keep the table's flag. Capped at 1 (one drop per kill). */
     public static double withMagicFind(DropTable.Drop d, double chance, double magicFind) {
         if (magicFind <= 0 || Double.isNaN(chance) || !magicFindApplies(d)) {
             return chance;
@@ -55,12 +47,7 @@ public final class LuckMath {
         return b.slayerLevel() < 0 || d.req() <= b.slayerLevel();
     }
 
-    /**
-     * A drop's chance for one attempt with {@code b}: no Looting (patch 0.27.3: Looting is Magic Find now, and raises only collection items by 15%), then
-     * Magic Find (every mob and slayer drop, patch 0.27.3), then the RNG
-     * Meter (Pity and RNG Meters: the selected drop's rate goes 1x to 3x as the meter fills, 100% once full; a slayer
-     * Separate-pool drop is not raised until the meter is full). Capped at 1.
-     */
+    /** A drop's chance for one attempt with {@code b}: Magic Find, then the RNG Meter (the selected drop's rate goes 1x to 3x as it fills, 100% when full; a slayer Separate-pool drop only when full). Capped at 1. */
     public static double adjusted(DropTable.Drop d, Bonus b) {
         double c = d.chance();
         if (Double.isNaN(c)) {
@@ -93,11 +80,7 @@ public final class LuckMath {
         return s;
     }
 
-    /**
-     * The luck percentile (0..1) of getting {@code got} when {@code expected} were due. 0.5 when nothing was expected
-     * (no attempts: no luck either way). Large means are summed exactly up to {@code got}; above 5,000 drops a normal
-     * approximation with continuity correction is used instead (the sum would be slow and the two agree there).
-     */
+    /** The luck percentile (0..1) of getting {@code got} when {@code expected} were due; 0.5 when nothing was expected. Above 5,000 drops a normal approximation is used. */
     public static double percentile(long got, double expected) {
         if (expected <= 0) {
             return 0.5;

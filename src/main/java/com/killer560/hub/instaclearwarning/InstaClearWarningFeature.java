@@ -38,25 +38,21 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Insta Clear Warning (to-do Doc 2026-11-01): a room on the way to blood rush - the room in front of a shut wither door
- * (the fairy room's door is a wither door), or of the blood door - that the map shows cleared while nobody got its key
- * and no key lies on the ground. Hypixel drops a room's key at its last starred death, so a room that clears without
- * one (an insta clear) has lost its key and the run cannot reach blood.
+ * Insta Clear Warning: a room on the way to blood rush (in front of a shut wither door or the blood door) that the
+ * map shows cleared while nobody got its key and no key lies on the ground. Hypixel drops a room's key at its last
+ * starred death, so a room that clears without one (an insta clear) has lost its key and the run cannot reach blood.
  *
- * <p><b>Which rooms.</b> {@link KeyRooms#guards}: for every LOCKED wither door and the locked blood door on the map, the
- * room on its Entrance side, while it is not cleared and the team's keys in hand do not already cover every shut door.
- * Each is watched from the moment it is one.
+ * <p><b>Which rooms.</b> {@link KeyRooms#guards}: the room on the Entrance side of every LOCKED wither door and the
+ * locked blood door, while it is not cleared and the team's keys in hand do not already cover every shut door.
  *
- * <p><b>When it warns.</b> A watched room that turns cleared on the map with its door still locked gets {@link #GRACE_MS}
- * for a key to show: any key of its kind seen on the ground, the team's key count rising (the sidebar's Keys line, or the
- * "has obtained" chat lines - {@link DungeonKeys}), or the door opening ends the watch quietly. Otherwise it warns, but
- * only while he is within {@link #NEAR_BLOCKS} of the room: farther away the client may simply not have the key's
- * armor stand, so it waits (up to {@link #GIVE_UP_MS}) for him to come close rather than guess.
+ * <p><b>When it warns.</b> A watched room that turns cleared with its door still locked gets {@link #GRACE_MS} for a
+ * key to show: a key of its kind on the ground, the team's key count rising ({@link DungeonKeys}), or the door
+ * opening ends the watch quietly. Otherwise it warns, but only within {@link #NEAR_BLOCKS} of the room (farther
+ * away the client may lack the key's armor stand); it waits up to {@link #GIVE_UP_MS} for him to come close.
  *
- * <p><b>What it does</b> (each its own setting): HUD Popup (a movable HUD line and a sound for {@link #POPUP_MS}), Party
- * Message (your line in party chat), Requeue Same Floor ({@code /joininstance} of the floor you are on, once the
- * dungeon creation cooldown is over and Auto Requeue's Requeue Delay has passed). Once per room and one requeue per run.
- * Reads the map, the sidebar, chat and the entities the client has; sends only the party line and the requeue.
+ * <p><b>What it does</b> (each its own setting): HUD Popup (HUD line and sound for {@link #POPUP_MS}), Party
+ * Message, Requeue Same Floor ({@code /joininstance} once the creation cooldown and Auto Requeue's delay pass).
+ * Once per room and one requeue per run. Sends only the party line and the requeue.
  */
 public final class InstaClearWarningFeature {
 

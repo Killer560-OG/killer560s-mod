@@ -15,9 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
-/** Item Protection settings - see {@link com.killer560.hub.itemprotect.ItemProtectFeature}'s class doc for
- *  exactly what each guard blocks and where it hooks in. Everything ships OFF. Slot Lock was removed 2026-10-08
- *  (Protect Item's Lock In Place does its job per item). */
+/** Item Protection settings - see {@link com.killer560.hub.itemprotect.ItemProtectFeature}'s class doc. Everything ships OFF. */
 public class ItemProtectTab extends BaseTab implements KeyCaptureTab {
 
     private enum Capturing {
@@ -45,16 +43,10 @@ public class ItemProtectTab extends BaseTab implements KeyCaptureTab {
         applyCapture(keyCode == com.killer560.hub.util.Keys.ESCAPE ? KeyUtil.NONE : keyCode);
     }
 
-    /** Lets {@code ModScreen} route the next mouse press here instead of to the widget under the cursor.
-     *  Not yet an interface method - the {@code KeyCaptureTab}/{@code ModScreen} patch is in this wave's
-     *  staging notes; it becomes an override the moment that lands. */
     public boolean supportsMouseCapture() {
         return true;
     }
 
-    /** Mouse half of the capture (killer560: "make all of the keybind things compatible with mouse buttons
-     *  and middle mouse buttons"). Not yet an interface method - {@code ModScreen}'s routing patch is in this
-     *  wave's staging notes; until it lands this simply never gets called. */
     public void onMouseCaptured(int button) {
         applyCapture(ItemProtectConfig.codeForMouseButton(button));
     }
@@ -105,8 +97,7 @@ public class ItemProtectTab extends BaseTab implements KeyCaptureTab {
 
             widgets.add(onOffButton("Item ID Fallback", cfg::isUseItemIdFallback, cfg::setUseItemIdFallback, cfg::save,
                     null, contentX, y, half, 18));
-            // Show Star (killer560, 2026-11-03): OFF hides the star everywhere; protection is unchanged. Star Color
-            // only matters while the star shows, so it sits under it then.
+            // Show Star: OFF hides the star everywhere; protection is unchanged. Star Color only matters while the star shows, so it sits under it then.
             widgets.add(onOffButton("Show Star", cfg::isShowStar, cfg::setShowStar, cfg::save,
                     requestRebuild, col2, y, half, 18));
             y += 22;
@@ -133,7 +124,6 @@ public class ItemProtectTab extends BaseTab implements KeyCaptureTab {
                 y += 18;
             }
 
-            // The "Items saved by ID: N" line was removed (killer560, 2026-11-01).
             y += 4;
         }
 

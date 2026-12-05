@@ -11,11 +11,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Held Item Outline, 26.3: records a first-person held item at {@code ItemStackRenderState.submit(PoseStack,
- * SubmitNodeCollector, int, int, int)} HEAD (same descriptor in 26.2 and 26.3, javap) while
- * {@code HeldOutlineItemCaptureMixin} has marked a {@code submitArmWithItem} as running, with a redraw that submits
- * this same render state again (vanilla reuses it, but it is not re-extracted before the outline draws later in the
- * same frame). On 26.2 the mark is never set, so this is one static int read and does nothing; 26.2 records at
- * {@code ItemInHandRenderer.renderItem} instead. Read-only: the vanilla draw is untouched.
+ * SubmitNodeCollector, int, int, int)} HEAD while {@code HeldOutlineItemCaptureMixin} has marked a
+ * {@code submitArmWithItem} as running, with a redraw that submits this same render state again (it is not re-extracted
+ * before the outline draws later in the frame). On 26.2 the mark is never set, so this is one static int read and does
+ * nothing; 26.2 records at {@code ItemInHandRenderer.renderItem}. Read-only: the vanilla draw is untouched.
  */
 @Mixin(ItemStackRenderState.class)
 public abstract class HeldOutlineItemStateMixin {

@@ -11,11 +11,10 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /** Same idea as {@link InventoryThemeContainerBackgroundMixin}, but for the player's own survival
- *  inventory screen ('e'). {@code InventoryScreen.extractBackground} does three things (javap, 26.1.2 and
- *  26.2, identical): the super call, ONE {@code blit} of the inventory texture, then
- *  {@code extractEntityInInventoryFollowsMouse} for the player model. Only the texture is replaced, by
- *  redirecting that blit; the old HEAD-cancel of the whole method also threw away the player model, which
- *  left an empty hole in the themed panel. {@code require = 0} like every other injection here. */
+ *  inventory screen ('e'). {@code InventoryScreen.extractBackground} does the super call, ONE {@code blit} of the
+ *  inventory texture, then {@code extractEntityInInventoryFollowsMouse} for the player model. Only the texture is
+ *  replaced, by redirecting that blit (canceling the whole method would drop the player model).
+ *  {@code require = 0} like every other injection here. */
 @Mixin(InventoryScreen.class)
 public abstract class InventoryThemeInventoryBackgroundMixin {
 

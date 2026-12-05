@@ -4,10 +4,9 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 
 /**
- * Hide Effect Icons (HUD): wraps Fabric's {@code VanillaHudElements.MOB_EFFECTS} layer (vanilla's top-right effect icons;
- * the field exists in fabric-rendering-v1 25.3.3 for 26.2 and 27.2.0 for 26.3, javap 2026-11-02). The decision is made
- * inside the wrapper every frame, the same shape as {@code PlayerStatsFeature}'s Held Item Name hide, so a toggle acts at
- * once. No mixin. The inventory's effects panel is {@code inventorytheme.mixin.InventoryThemeHideEffectsMixin}.
+ * Hide Effect Icons (HUD): wraps Fabric's {@code VanillaHudElements.MOB_EFFECTS} layer (vanilla's top-right effect icons).
+ * The decision is made inside the wrapper every frame (like {@code PlayerStatsFeature}'s Held Item Name hide), so a
+ * toggle acts at once. No mixin. The inventory's effects panel is {@code inventorytheme.mixin.InventoryThemeHideEffectsMixin}.
  */
 public final class HideEffectsFeature {
 
@@ -31,8 +30,7 @@ public final class HideEffectsFeature {
         });
     }
 
-    /** Frames the effect-icons layer ran hidden / handed to vanilla, and inventory effect panels canceled / drawn: testkit
-     *  evidence of which path ran. */
+    /** Frames the effect-icons layer ran hidden / handed to vanilla, and inventory effect panels canceled / drawn (testkit evidence). */
     public static volatile long hudHiddenFrames;
     public static volatile long hudShownFrames;
     public static volatile long panelHiddenFrames;

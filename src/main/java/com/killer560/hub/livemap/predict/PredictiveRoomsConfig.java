@@ -7,11 +7,8 @@ import com.killer560.hub.util.ModPaths;
 import java.nio.file.Path;
 
 /**
- * Predictive Rooms settings, both builds (killer560, 2026-10-15: "FOr the predictive room stuff that should be on legit
- * and cheat"). Two switches: Predictive Rooms (name a room from what he has seen of it, {@link RoomPredictor}) and
- * Special Room Guess (an unopened room the map shows is one tile across is split-colored with the special rooms it can
- * still be, {@code livemap.SpecialRoomGuess}). Both ship ON: they only ever show what he saw or what the map already
- * shows.
+ * Predictive Rooms (name a room from what was seen of it, {@link RoomPredictor}) and Special Room Guess (an unopened
+ * one-tile room is split-colored with the special rooms it can still be). Both ship ON, in both builds.
  */
 public final class PredictiveRoomsConfig {
 

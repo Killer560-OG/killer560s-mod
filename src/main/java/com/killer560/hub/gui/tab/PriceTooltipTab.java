@@ -62,7 +62,6 @@ public class PriceTooltipTab extends BaseTab {
 
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Display", false));
         y += 16;
-        // Stack Price is gone (owner 2026-11-03: a stack shows the whole price and the unit price on every line).
         widgets.add(SettingsButtonWidget.cycleEnum(() -> breakdownText(cfg), cfg::getBreakdown, cfg::setBreakdown, cfg::save).bounds(contentX, y, half, 18).build());
         widgets.add(SettingsButtonWidget.cycleEnum(() -> valueModeText(cfg), cfg::getValueMode, cfg::setValueMode, cfg::save).bounds(col2, y, half, 18).build());
         y += 22;

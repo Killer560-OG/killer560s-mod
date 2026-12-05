@@ -7,8 +7,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Terrain buffers uploaded to the GPU on the render thread: {@code uploadGlobalGeomBuffersToGPU()} on 26.1.2,
- *  {@code uploadTerrainBuffersToGpu()} on 26.2 (javap), for {@link FrameStats} (stutter-1026). */
+/** Terrain buffers uploaded to the GPU on the render thread (the method name differs on 26.1.2 and 26.2), for
+ *  {@link FrameStats}. */
 @Mixin(SectionRenderDispatcher.class)
 public abstract class FrameStatsUploadMixin {
 

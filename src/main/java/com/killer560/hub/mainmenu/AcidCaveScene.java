@@ -4,27 +4,11 @@ import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.hud.GuiRects;
 
 /**
- * The Green theme's main menu background, the acid cave (the theme's designer, 2026-10-15: "an acid looking cave with an
- * acid lake and waterfall looking thing in the back. I would like a silhouette of my character fighting a big green slime
- * (Minecraft style). The entire thing should have a green tint / green fog. Also animate it."). Back to front:
- * <ul>
- *   <li>the cave's back wall in blocky stone, fogged rock pillars, and an acid waterfall pouring out of a hole in the
- *       ceiling on the right (falling streaks, a foaming splash, droplets and rising mist);</li>
- *   <li>a glowing acid lake along the bottom with drifting ripples, the waterfall's broken reflection, bubbles that rise
- *       and pop, and rings spreading on the surface;</li>
- *   <li>green fog drifting over the lake and up the sides, and motes of it rising;</li>
- *   <li>the cave's frame: blocky side walls and stalactites (short over the title, long at the sides), some dripping;</li>
- *   <li>on a rock ledge bottom left, the designer's character as a dark backlit silhouette in a lunge, swinging a sword in
- *       a loop, facing a big Minecraft slime that hops and squishes and flashes when the blade lands.</li>
- * </ul>
- * The silhouette is a slim (3-pixel-arm) Minecraft player whose outline comes from the designer's public skin
- * (AGreenCatgirl): its hat layer covers the whole head, a pixel wider than the head on every side, with long hair down the
- * back (the overlay's back face is filled to its bottom rows), and a cat girl's two ears on top. The skin itself is not
- * shipped; only that outline, in the proportions below.
+ * The Green theme's main menu background: an acid cave with a lake, a waterfall and fog, and a dark silhouette of a
+ * slim cat-girl player swinging a sword at a big slime. The skin itself is not shipped, only its outline.
  * <p>
- * Nothing moves in the title band or the button column (the middle third), so the menu stays calm and dark there. Every
- * static shape is laid out once per screen size into fixed arrays; a frame allocates nothing beyond the batch's own
- * rectangle parts. Like every scene it draws into the {@link GuiRects} batch {@link MainMenuScenes#draw} opened.
+ * The title band and button column stay still. Static shapes are laid out once per screen size into fixed arrays; a
+ * frame allocates nothing beyond the {@link GuiRects} batch's own parts.
  */
 final class AcidCaveScene {
 
@@ -38,7 +22,7 @@ final class AcidCaveScene {
     /** The silhouette: near black with a green cast. */
     private static final int SHADOW = 0xFF040905;
 
-    // ---- cached geometry (rebuilt only when the size changes) -----------------------------------------------------
+    // Cached geometry, rebuilt only when the size changes.
     private static int builtW = -1;
     private static int builtH = -1;
 
@@ -85,7 +69,6 @@ final class AcidCaveScene {
         ledgeY = Math.round(h * 0.865f);
         int bs = Math.max(2, Math.round(6 * s)); // one "block" of the blocky rock
 
-        // Side walls: blocky, wide at the top, thin at the foot (the ledge and the lake), one width per band.
         bandH = Math.max(2, Math.round(6 * s));
         bands = Math.min(MAX_BANDS, h / bandH + 1);
         for (int i = 0; i < bands; i++) {
@@ -97,7 +80,6 @@ final class AcidCaveScene {
             rightWall[i] = Math.max(bs, (int) Math.round(r / bs) * bs);
         }
 
-        // Stalactites: long at the sides, short over the title.
         stals = Math.min(MAX_STALS, Math.max(16, w / 26));
         for (int i = 0; i < stals; i++) {
             float x = (float) ((i + 0.1 + h(i, 3) * 0.8) * w / stals);
@@ -109,7 +91,6 @@ final class AcidCaveScene {
             stalDrip[i] = side && h(i, 6) > 0.45 ? (float) (2.5 + h(i, 7) * 3.5) : 0f;
         }
 
-        // The back wall's stone blocks, a few shades either side of the wall.
         blocks = 0;
         for (int i = 0; i < MAX_BLOCKS; i++) {
             int size = Math.round((float) ((8 + h(i, 8) * 18) * s));
@@ -120,7 +101,6 @@ final class AcidCaveScene {
             blocks++;
         }
 
-        // Fogged rock pillars, two each side of the menu (the waterfall falls between the right pair).
         float[] at = {0.06f, 0.22f, 0.725f, 0.885f};
         for (int i = 0; i < PILLARS; i++) {
             pillarX[i] = (float) (w * (at[i] + (h(i, 12) - 0.5) * 0.02));
@@ -167,7 +147,7 @@ final class AcidCaveScene {
         int wall = MenuStyle.mix(MenuStyle.mix(panel, BLACK, 0.35f), acid, 0.04f);
         int rockNear = MenuStyle.mix(panel, BLACK, 0.72f);
 
-        // ---- the cave behind: dark above, lit green from the lake below
+        // The cave behind: dark above, lit green from the lake below.
         r.gradient(0, 0, w, (int) (h * 0.55), deep, wall);
         r.gradient(0, (int) (h * 0.55), w, lakeY, wall, MenuStyle.mix(wall, acid, 0.22f));
         for (int i = 0; i < blocks; i++) {
@@ -175,10 +155,9 @@ final class AcidCaveScene {
                     : MenuStyle.mix(wall, BLACK, -blockShade[i] * 0.5f);
             fill(r, blockX[i], blockY[i], blockX[i] + blockS[i], blockY[i] + blockS[i], c);
         }
-        // Far fog settling toward the lake.
         r.gradient(0, (int) (h * 0.45), w, lakeY, MenuStyle.alpha(acid, 0), MenuStyle.alpha(acid, 0x2C));
 
-        // ---- fogged pillars (stalactite meets stalagmite)
+        // Fogged pillars (stalactite meets stalagmite).
         int pillar = MenuStyle.mix(MenuStyle.mix(wall, acid, 0.10f), BLACK, 0.15f);
         int pStep = Math.max(3, Math.round(8 * s));
         for (int i = 0; i < PILLARS; i++) {
@@ -210,7 +189,7 @@ final class AcidCaveScene {
         }
         motes(r, w, h, t, hot, density);
 
-        // ---- the frame: ceiling, stalactites, side walls
+        // The frame: ceiling, stalactites, side walls.
         int frame = MenuStyle.mix(panel, BLACK, 0.80f);
         int ceil = Math.round(5 * s);
         r.gradient(0, 0, w, ceil * 3, frame, MenuStyle.alpha(frame, 0));
@@ -234,7 +213,6 @@ final class AcidCaveScene {
             fill(r, stepX0[i], stepTop[i], stepX1[i], h, rockNear);
             fill(r, stepX0[i], stepTop[i], stepX1[i], stepTop[i] + px, lip);
         }
-        // Bottom-right rocks so the lake has a far shore.
         int bs = Math.max(2, Math.round(6 * s));
         for (int k = 0; k < 5; k++) {
             int x0 = w - rightWall[bands - 1] - Math.round((float) ((k + 1) * 16 * s));
@@ -265,7 +243,6 @@ final class AcidCaveScene {
         double w1 = w0 * 1.6;
         int len = lakeY - top;
         MainMenuScenes.glow(r, (int) cx, top + len / 2, w1 * 1.7, len * 0.6, acid, 0x22, 3);
-        // The hole it pours out of.
         int mouth = (int) (w0 * 0.75);
         fill(r, (int) cx - mouth, 0, (int) cx + mouth, top + Math.round(2 * s), 0xFF020402);
         r.gradient((int) cx - mouth + 2, top - Math.round(8 * s), (int) cx + mouth - 2, top + 1, MenuStyle.alpha(acid, 0),
@@ -289,7 +266,6 @@ final class AcidCaveScene {
             fill(r, x0, y0, x0 + e, y1, MenuStyle.alpha(hot, 0x50));
             fill(r, x1 - e, y0, x1, y1, MenuStyle.alpha(hot, 0x50));
         }
-        // Falling streaks: bright ones, and a few dark ones for texture.
         int n = scaled(30, density, 10, 40);
         for (int i = 0; i < n; i++) {
             double u = h(i, 20);
@@ -307,7 +283,6 @@ final class AcidCaveScene {
             r.gradient(x, y0, x + sw, y1, MenuStyle.alpha(c, 0), c);
         }
 
-        // The splash: foam, a glow, droplets thrown out and mist rising.
         double foam = w1 * (0.62 + 0.06 * Math.sin(t * 5.3));
         MainMenuScenes.glow(r, (int) cx, lakeY, w1 * 1.5, 9 * s, hot, 0x58, 3);
         fill(r, (int) (cx - foam), lakeY - Math.round(2 * s), (int) (cx + foam), lakeY + Math.round(2 * s),
@@ -337,14 +312,12 @@ final class AcidCaveScene {
     private static void lake(GuiRects r, int w, int h, double t, int acid, int hot, float density) {
         int surface = MenuStyle.mix(acid, BLACK, 0.38f);
         int bottom = MenuStyle.mix(acid, BLACK, 0.80f);
-        // The glow it throws on the air above it, then the acid itself.
         r.gradient(0, lakeY - (int) (h * 0.10), w, lakeY, MenuStyle.alpha(acid, 0), MenuStyle.alpha(acid, 0x48));
         r.gradient(0, lakeY, w, h, surface, bottom);
         int px = Math.max(1, Math.round(s));
         fill(r, 0, lakeY, w, lakeY + px, MenuStyle.alpha(hot, 0xA0));
         int depth = h - lakeY;
 
-        // The waterfall's reflection, broken by the ripples.
         double cx = w * 0.80;
         double w1 = Math.max(12, w * 0.040) * 1.6;
         for (int k = 0; k < 12; k++) {
@@ -353,7 +326,6 @@ final class AcidCaveScene {
             int x = (int) Math.round(cx - ww / 2 + Math.sin(t * 2 + k * 0.9) * 3 * s);
             fill(r, x, y, x + (int) ww, y + Math.max(1, Math.round(2 * s)), MenuStyle.alpha(hot, (int) (0x58 * (1 - k / 13.0))));
         }
-        // Ripples: short bright lines drifting, longer and thicker toward the front.
         int n = scaled(44, density, 14, 60);
         for (int i = 0; i < n; i++) {
             double d = Math.pow(h(i, 40), 1.4);
@@ -366,7 +338,6 @@ final class AcidCaveScene {
             int th = d > 0.55 ? Math.max(1, Math.round(2 * s)) : Math.max(1, Math.round(s));
             fill(r, (int) x, y, (int) (x + len), y + th, MenuStyle.alpha(hot, a));
         }
-        // Bubbles rising and popping at the surface.
         int b = scaled(24, density, 8, 32);
         for (int i = 0; i < b; i++) {
             double ph = (t * (0.10 + h(i, 45) * 0.14) + h(i, 46)) % 1.0;
@@ -386,7 +357,6 @@ final class AcidCaveScene {
                 fill(r, (int) x, lakeY - px - up, (int) x + px, lakeY - up, MenuStyle.alpha(hot, a));
             }
         }
-        // Rings spreading on the surface.
         for (int i = 0; i < 6; i++) {
             double ph = (t * 0.35 + h(i, 49)) % 1.0;
             int x = (int) (h(i, 50) * w);
@@ -424,7 +394,6 @@ final class AcidCaveScene {
             }
             fill(r, x - Math.round(stalW[i] / 2), 0, x + Math.round(stalW[i] / 2), ceil, frame);
             int tip = ceil + rows * step;
-            // Its tip catches the lake's light.
             fill(r, x - 1, tip - step, x + 1, tip, MenuStyle.alpha(acid, 0x40));
             if (stalDrip[i] > 0) {
                 double ph = (t / stalDrip[i] + h(i, 70)) % 1.0;
@@ -492,11 +461,9 @@ final class AcidCaveScene {
         // Light behind them both, so the silhouette reads against the wall.
         MainMenuScenes.glow(r, (int) (px + 18 * u), (int) (feet - 18 * u), 34 * u, 22 * u, acid, 0x30, 3);
         MainMenuScenes.glow(r, (int) scx, (int) (feet - air - shh / 2.0), S * 0.95, S * 0.75, acid, 0x34, 3);
-        // The slime's shadow, smaller while it is in the air.
         double shadow = sw * 0.55 * (1 - air / (15 * u) * 0.45);
         MainMenuScenes.glow(r, (int) scx, (int) feet, shadow, 2.5 * u, BLACK, 0xA0, 2);
 
-        // The slime: a translucent outer cube, a solid inner one, its face turned toward the player.
         int slimeOuter = MenuStyle.mix(LIME, acid, 0.5f);
         fill(r, sl, st, sl + sw, sb, MenuStyle.alpha(slimeOuter, 0x9C));
         int ci = (int) Math.round(sw * 0.2);
@@ -517,7 +484,6 @@ final class AcidCaveScene {
             fill(r, sl, st, sl + sw, sb, MenuStyle.alpha(WHITE, (int) (0x60 * (1 - (p - 0.6) / 0.1))));
         }
 
-        // The player: an acid rim one pixel out, then the silhouette over it.
         int rim = MenuStyle.alpha(hot, 0x78);
         int e = Math.max(1, Math.round(s));
         // Part by part, back to front, each with its own rim, so a limb in front of the body keeps its outline.
@@ -526,7 +492,6 @@ final class AcidCaveScene {
             figure(r, px, feet, u, p, theta, lunge, part, 0, SHADOW);
         }
 
-        // The blade's trail through the strike.
         if (p >= 0.5 && p < 0.72) {
             double fade = p < 0.62 ? 1 : 1 - (p - 0.62) / 0.10;
             double shX = px + 3.5 * u + lunge * 1.5 * u;
@@ -563,7 +528,6 @@ final class AcidCaveScene {
         double neckX = hipX + 2 * u;
         double neckY = hipY - 12 * u;
         if (part == 0) {
-            // The back leg behind in the lunge, and the back arm swinging a little behind.
             double back = Math.toRadians(-25 + 10 * Math.sin(p * Math.PI * 2));
             bar(r, hipX, hipY, px - 6 * u, feet - 2 * u, 4 * u, e, c);
             rect(r, px - 8.5 * u, feet - 2.5 * u, px - 4 * u, feet, e, c);
@@ -572,13 +536,11 @@ final class AcidCaveScene {
             return;
         }
         if (part == 1) {
-            // The front leg, its foot forward.
             bar(r, hipX, hipY, px + 6 * u, feet - 2 * u, 4 * u, e, c);
             rect(r, px + 4 * u, feet - 2.5 * u, px + 9 * u, feet, e, c);
             return;
         }
         if (part == 2) {
-            // The body, leaning into the swing.
             bar(r, hipX, hipY - 1 * u, neckX, neckY + 2.5 * u, 5 * u, e, c);
             rect(r, neckX - 2.5 * u, neckY, neckX + 2.5 * u, neckY + 2.5 * u, e, c);
             // The head with its hat layer (9 pixels where the head is 8), the hair down its back and the ears on top.

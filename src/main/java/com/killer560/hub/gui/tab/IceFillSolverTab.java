@@ -7,8 +7,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Ice Fill Solver settings - see {@link com.killer560.hub.puzzlesolvers.IceFillSolverFeature}'s class
- *  doc for the real path database this is built on. */
+/** Ice Fill Solver settings - see {@link com.killer560.hub.puzzlesolvers.IceFillSolverFeature}'s class doc. */
 public class IceFillSolverTab extends BaseTab {
 
     public IceFillSolverTab() {
@@ -31,7 +30,7 @@ public class IceFillSolverTab extends BaseTab {
                 null, contentX, y, contentWidth, 18));
         y += 22;
 
-        // killer560, 2026-11-01: "line color should be a customizable box not a toggle through".
+        // Line color is a customizable box, not a toggle.
         widgets.add(SettingsButtonWidget.builder(com.killer560.hub.gui.ColorSwatch.label("Line Color", cfg.getLineColorArgb()),
                 btn -> {
                     net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();

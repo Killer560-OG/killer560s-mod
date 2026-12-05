@@ -26,18 +26,10 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * Hide Pause Menu Icons (killer560, 2026-11-01: "the issue with the menu is those little buttons. I dont think they are
- * needed"). javap 26.3 and 26.2: {@code PauseScreen.createPauseMenu} builds the icon row (Report Bugs, Give Feedback, the
- * FriendsButton, Player Reporting) as a {@code LinearLayout.horizontal()} and adds it to the grid with
- * {@code RowHelper.addChild(LayoutElement, int, LayoutSettings)} spanning both columns. The only other call of that
- * descriptor there adds Back to Game, a Button. Not adding the row leaves no hole: the grid's next element starts the next
- * row, so Options (or Hypixel's Server Links, added through {@code addChild(LayoutElement, int)}) follows Statistics with
- * the usual 4 px padding, and the row's buttons never become screen widgets ({@code visitWidgets} walks the grid).
- * <p>
- * The Mods row (killer560, 2026-11-04: "it should also be in your normal esc button press ingame to see that menu. there
- * should be a mods button") goes in at the same call, after the icon row or in its place: a full-width
- * {@code addChild(LayoutElement, int)} row like Mod Menu's own. With Mod Menu installed its own Mods button is kept and
- * ours is added only when the hidden icon row took Mod Menu's icon with it, so there is never a second one.
+ * Hide Pause Menu Icons: {@code PauseScreen.createPauseMenu} adds the icon row (Report Bugs, Give Feedback, FriendsButton,
+ * Player Reporting) with {@code RowHelper.addChild(LayoutElement, int, LayoutSettings)}; not adding it leaves no hole.
+ * The Mods row goes in at the same call, a full-width row like Mod Menu's own; with Mod Menu installed ours is added
+ * only when the hidden icon row took Mod Menu's icon with it.
  */
 @Mixin(PauseScreen.class)
 public abstract class PauseMenuIconRowMixin {

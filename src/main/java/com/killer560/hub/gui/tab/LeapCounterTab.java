@@ -19,13 +19,9 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /**
- * Leap Counter settings - how many teammates must leap to you per F7/M7 section before the alert fires (see
- * {@link com.killer560.hub.leapcounter.LeapTracker}). Informational, so not cheat-only: orange headers, ships on both
- * jars. Master ships OFF; every change saves immediately. A Dungeons card.
- * <p>
- * Labels double as tooltip keys (label cut at ':' and lower-cased, see {@code gui/SettingTooltips}), so a few are
- * prefixed to stay clear of keys other tabs already own: "Leap Alert Sound" (not "Alert Sound"), "Counter HUD" (not
- * "HUD").
+ * Leap Counter settings: how many teammates must leap to you per section before the alert fires
+ * ({@link com.killer560.hub.leapcounter.LeapTracker}). Labels double as tooltip keys, so a few carry a prefix
+ * ("Leap Alert Sound", "Counter HUD") to stay clear of keys other tabs own.
  */
 public class LeapCounterTab extends BaseTab {
 
@@ -43,13 +39,12 @@ public class LeapCounterTab extends BaseTab {
         int half = Math.max(100, (contentWidth - gap) / 2);
         int colB = contentX + half + gap;
 
-        // The switch is the tab's first row (no header above it; the tab name already says Leap Counter).
         w.add(onOffButton("Leap Counter", cfg::getEnabledRaw, cfg::setEnabled, cfg::save,
                 requestRebuild, contentX, y[0], contentWidth, 20));
         y[0] += 24;
-        // Settings stay visible while the master is OFF (like F7 Spots) so the counts can be set up before a run.
+        // Settings stay visible while the master is OFF so the counts can be set up before a run.
 
-        // Per-section targets - killer560's numbers for S2/S3/S4, S1 and Core/Relic from the reference (0 = off).
+        // Per-section targets (0 = off).
         header(w, contentX, y, contentWidth, "Expected Leaps");
         countSlider(w, contentX, y[0], half, "S1 Leaps", cfg::getCountS1, cfg::setCountS1, cfg);
         countSlider(w, colB, y[0], half, "S2 Leaps", cfg::getCountS2, cfg::setCountS2, cfg);
@@ -94,7 +89,7 @@ public class LeapCounterTab extends BaseTab {
         });
         y[0] += 24;
 
-        // "Alert Sound" alone is already a tooltip key (Dungeon Alerts' 270/300 title) - hence the "Leap" prefix.
+        // "Alert Sound" alone is already a tooltip key (Dungeon Alerts), hence the "Leap" prefix.
         header(w, contentX, y, contentWidth, "Alert");
         toggle(w, contentX, y[0], half, "Leap Alert Title", cfg::isAlert, cfg::setAlert, cfg);
         toggle(w, colB, y[0], half, "Leap Alert Sound", cfg::isSound, cfg::setSound, cfg);

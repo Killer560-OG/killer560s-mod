@@ -6,46 +6,35 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Util;
 
 /**
- * The main menu's animated backgrounds (killer560, 2026-10-15: "You can make custom things like the waterfall theme is
- * more like falling water"), one per theme and all drawn in that theme's colors. Since 2026-10-16 each theme has a Fancy
- * scene (its painted picture) and a Simple one ({@link SimpleScenes}), picked by Main Menu Scene; the older drawn scenes
- * below (embers, waterfall, starfield, blocky soft light, aurora) stay reachable through the hooks and Custom's Background.
+ * The main menu's animated backgrounds, one per theme, drawn in that theme's colors. Each theme has a Fancy scene (its
+ * painted picture) and a Simple one ({@link SimpleScenes}), picked by Main Menu Scene; the older drawn scenes below
+ * stay reachable through the hooks and Custom's Background.
  * <p>
- * Every position is a function of the clock, the screen size and a per-particle hash - no per-frame state, so a resize
- * or a GUI-scale change costs nothing and nothing accumulates. All of a scene is ONE render element through
- * {@link GuiRects} (docs/LESSONS-GUI.md: every separate fill is placed against every earlier one), a few hundred quads.
+ * Every position is a function of the clock, the screen size and a per-particle hash, so nothing accumulates. A scene
+ * is ONE render element through {@link GuiRects} (docs/LESSONS-GUI.md: every separate fill is placed against every
+ * earlier one).
  */
 public final class MainMenuScenes {
 
     private MainMenuScenes() {
     }
 
-    /** Which background Amber's Fancy scene ({@link MainMenuThemeConfig.Scene#EMBERS}) draws (killer560, 2026-10-15: "send
-     *  me a quick video of it and I will tell you to swap back or not"). NEW is {@link AmberForgeScene} (the dusk
-     *  colonnade); EMBERS is the original drifting embers, kept below; SIMPLE is {@link AmberCalmScene}, the first calm
-     *  embers, now drawn in HD as the Simple scene ({@link SimpleScenes}) and kept here only for the testkit's hook. AURORA
-     *  is {@link AmberAuroraScene}, his orange aurora picture animated (2026-10-16), the default: approved and released to
-     *  every instance with the Fancy/Simple toggle (killer560, 2026-10-16). */
+    /** Which background Amber's Fancy scene ({@link MainMenuThemeConfig.Scene#EMBERS}) draws: NEW is
+     *  {@link AmberForgeScene}; EMBERS the original drifting embers below; SIMPLE {@link AmberCalmScene} (kept for the
+     *  testkit's hook); AURORA {@link AmberAuroraScene}, the default. */
     public enum AmberScene { NEW, EMBERS, SIMPLE, AURORA }
 
     public static final AmberScene AMBER_SCENE = AmberScene.AURORA;
 
-    /** Which background Green's Fireflies scene draws (killer560, 2026-10-15: "can you make the main menu more of a
-     *  forest?"): FOREST is {@link MainMenuFireflies} (layered trees, canopy, undergrowth, light shafts); SIMPLE is
-     *  {@link MainMenuFirefliesSimple}, the first lighter scene; ACID is {@link AcidCaveScene}, the designer's acid cave
-     *  (2026-10-15: "an acid looking cave with an acid lake and waterfall ... a silhouette of my character fighting a big
-     *  green slime"); BOSS is {@link SlimeBossScene}, the designer's second idea (2026-10-15: "the hollow knight is just the
-     *  silhouette of a minecraft looking character, and the radiance is the slime boss ... the only animation being the
-     *  screen swaying a little side to side"); TARGET is {@link TargetScene}, the designer's own picture of it, animated
-     *  (2026-10-16: "match THIS image almost exactly"), the default. FOREST, SIMPLE, ACID and BOSS stay selectable here. */
+    /** Which background Green's Fireflies scene draws: FOREST is {@link MainMenuFireflies}; SIMPLE
+     *  {@link MainMenuFirefliesSimple}; ACID {@link AcidCaveScene}; BOSS {@link SlimeBossScene}; TARGET
+     *  {@link TargetScene}, the default. All stay selectable here. */
     public enum GreenScene { FOREST, SIMPLE, ACID, BOSS, TARGET }
 
     public static final GreenScene GREEN_SCENE = GreenScene.TARGET;
 
-    /** Dark's background (killer560, 2026-10-16: "can you make the starfield more milky way themed?", then "For the
-     *  starfield one make one without the character as it is building now and one with", his own picture, and "mainly
-     *  black and white"): STARS is the original drifting starfield; MILKY_WAY_HERO is {@link MilkyWayTexScene}, his
-     *  picture graded black and white and animated ({@link PictureScene}); MILKY_WAY the same without the character. */
+    /** Dark's background: STARS is the original drifting starfield; MILKY_WAY_HERO is {@link MilkyWayTexScene}, a picture
+     *  graded black and white and animated ({@link PictureScene}); MILKY_WAY the same without the character. */
     public enum DarkScene { STARS, MILKY_WAY, MILKY_WAY_HERO }
 
     public static final DarkScene DARK_SCENE = DarkScene.MILKY_WAY_HERO;
@@ -66,8 +55,7 @@ public final class MainMenuScenes {
         darkScene = name == null || name.isEmpty() ? null : DarkScene.valueOf(name);
     }
 
-    /** Ocean's background (killer560, 2026-10-16: his waterfall picture, "can you do a similar thing with this new
-     *  waterfall one"): WATERFALL is the drawn waterfall below; CAVERN_FALLS is {@link OceanFallsScene}, his picture
+    /** Ocean's background: WATERFALL is the drawn waterfall below; CAVERN_FALLS is {@link OceanFallsScene}, a picture
      *  animated ({@link PictureScene}), the default. */
     public enum OceanScene { WATERFALL, CAVERN_FALLS }
 
@@ -92,13 +80,9 @@ public final class MainMenuScenes {
     /** Test probe: tiles a picture scene's ripples (a character's cape) redrew in the last frame (0 = none). */
     public static int heroRects;
 
-    // The new pictures were held to the Title Screen GUI instance (previewScenes(), 2026-10-16: "for these new pictures only
-    // push them to my title screen instance not the others yet") until killer560 approved them all the same day with the
-    // Fancy/Simple toggle; every instance now shows them.
 
     /** The Green scene this game shows by default ({@link #GREEN_SCENE}). */
     public static GreenScene defaultGreenScene() {
-        // Released to every instance 2026-10-16 ("push it to all instances as the viridian theme").
         return GREEN_SCENE;
     }
 
@@ -163,18 +147,15 @@ public final class MainMenuScenes {
     }
 
     /** Seconds on the scene clock (speed applied), wrapped every hour so floats stay precise. Read from the nanosecond
-     *  clock (killer560, 2026-10-16: "120fps"): {@code Util.getMillis} steps whole milliseconds, an eighth of a 120 fps frame,
-     *  so motion read from it lands up to 12% of a frame early or late and judders. */
+     *  clock: {@code Util.getMillis} steps whole milliseconds, which judders motion at 120 fps. */
     static double clock(float speed) {
         if (testClockMs >= 0) return (testClockMs % 3_600_000.0) / 1000.0 * speed;
         long ns = Util.getNanos();
         return Math.floorMod(ns, 3_600_000_000_000L) / 1.0e9 * speed;
     }
 
-    /** Starts decoding the picture the current look shows ({@link WebpPictures}), so the first title screen does not
-     *  wait about a second for it, and asks for the look's downloads ({@link ThemeAssets}: an install that chose a theme
-     *  before themedl-1104 gets its full picture at its first start). Called at client init (the tour's picks only request); never
-     *  throws. */
+    /** Starts decoding the picture the current look shows ({@link WebpPictures}) and asks for the look's downloads
+     *  ({@link ThemeAssets}), so the first title screen does not wait for them. Called at client init; never throws. */
     public static void preloadPictures() {
         try {
             ThemeAssets.scan();
@@ -313,7 +294,7 @@ public final class MainMenuScenes {
                 }
             }
             case SOFT_LIGHT -> {
-                // the smooth version (killer560, 2026-10-16: "can you smooth out the light one"); the blocky one for a test
+                // the smooth version; the blocky one for a test
                 if (smoothLight) {
                     SoftLightSmooth.draw(r, w, h, t, accent, panel, light, count(9000, w, h, look.density(), 12, 34));
                 } else {
@@ -427,7 +408,6 @@ public final class MainMenuScenes {
         return Math.max(Math.round(min * density), Math.min(Math.round(max * density), n));
     }
 
-    // ---------------------------------------------------------------- Embers (Amber)
 
     private static void embers(GuiRects r, int w, int h, double t, int accent, float density) {
         int logoCx = w / 2 + (int) Math.round(Math.sin(t * 0.21) * Math.min(40, w * 0.06));
@@ -461,7 +441,6 @@ public final class MainMenuScenes {
         }
     }
 
-    // ---------------------------------------------------------------- Waterfall (Ocean)
 
     /**
      * A wide fall of water behind the menu: rock walls with ragged edges on both sides, a translucent curtain, hundreds
@@ -559,7 +538,6 @@ public final class MainMenuScenes {
         }
     }
 
-    // ---------------------------------------------------------------- Starfield (Dark)
 
     private static void starfield(GuiRects r, int w, int h, double t, int accent, int text, float density) {
         glow(r, (int) (w * 0.28 + Math.sin(t * 0.05) * 30), (int) (h * 0.35), w * 0.35, h * 0.28, accent, 0x1C, 9);
@@ -606,7 +584,6 @@ public final class MainMenuScenes {
         }
     }
 
-    // ---------------------------------------------------------------- Aurora (Custom)
 
     private static void aurora(GuiRects r, int w, int h, double t, int accent, int second, float density) {
         int star = 0xFFE8F0FF;
@@ -639,7 +616,6 @@ public final class MainMenuScenes {
         glow(r, w / 2, h + 20, w * 0.7, h * 0.3, accent, 0x1A, 4);
     }
 
-    // ---------------------------------------------------------------- Soft Light (Light)
 
     private static void softLight(GuiRects r, int w, int h, double t, int accent, int panel, boolean light, float density) {
         // Slanted rays from the top left.

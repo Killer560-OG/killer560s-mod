@@ -16,24 +16,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /**
- * Which Minecraft account, Skyblock profile and mod profile a piece of profit data belongs to, and which of them a
- * tracker screen is showing.
- *
- * <p>killer560, 2026-10-11: "In profit trackers have an option where you can select specific Minecraft accounts,
- * specific Minecraft profiles, and specific mod profiles, each tracked individually. Also add an option for all
- * profit ever found." Every record a tracker stores carries a {@link Key} (written by {@link Key#writeTo}); a
- * screen picks a {@link Filter} (any field null = every value) and sums only the records that match it. The filter
- * with all three fields null is "All Profit".
- *
- * <p>killer560, 2026-10-15: profit is separate per Minecraft account by default, with an option for all accounts, and
- * shared across mod profiles or kept per mod profile ({@link ProfitConfig}). A record's account is its UUID
- * ({@link Key#accountId}; the name beside it is only for display, so a renamed account keeps its profit), and what
- * a screen shows is its saved filter put through {@link #resolve}: the account from Show Profit, the mod profile
- * forced to the current one under Per Mod Profile.
- *
- * <p>Records from before the account UUID was stored are given one the first time the current account is known
- * ({@link #migrated}): the account that recorded it when its name says so (the current account, or one of Prism's
- * saved accounts), otherwise - data from before any names were kept - the current account.
+ * Which Minecraft account, Skyblock profile and mod profile a piece of profit data belongs to, and which a tracker screen
+ * shows. Every stored record carries a {@link Key}; a screen picks a {@link Filter} (a null field = every value) and sums
+ * the matching records. An account is its UUID ({@link Key#accountId}; the name is display only). A screen shows its saved
+ * filter put through {@link #resolve}. Records without a UUID are given one by {@link #migrated}.
  */
 public final class ProfitScope {
 
@@ -255,11 +241,8 @@ public final class ProfitScope {
         }
     }
 
-    /**
-     * What a screen's saved filter selects once the shared settings apply: the account from Show Profit (the
-     * current account, every account, or the one picked on a screen), and under Per Mod Profile the current mod
-     * profile whatever the filter says. Every tracker's numbers, graph and reset go through this.
-     */
+    /** What a screen's saved filter selects once shared settings apply (Show Profit's account, Per Mod Profile's current
+     *  profile). Every tracker's numbers, graph and reset go through this. */
     public static Filter resolve(Filter view) {
         Filter f = view == null ? new Filter() : view.copy();
         ProfitConfig cfg = ProfitConfig.getInstance();
@@ -414,12 +397,9 @@ public final class ProfitScope {
         return !UNKNOWN.equals(currentAccountId()) && !UNKNOWN.equals(currentAccount());
     }
 
-    /**
-     * An older record's key with an account UUID: the account that recorded it when its name names one we know (the
-     * current account, or one of Prism's saved accounts), the current account when no name was kept at all; a name
-     * nobody knows stays a name (still matched by name, and by UUID once that name is seen with one). A record with
-     * no mod profile is given the current one. Returns {@code k} itself when nothing changes.
-     */
+    /** An older record's key with an account UUID: the account its name names (current or a Prism account), else the
+     *  current one when no name was kept; an unknown name stays a name. A record with no mod profile gets the current one.
+     *  Returns {@code k} itself when nothing changes. */
     public static Key migrated(Key k) {
         if (k.hasAccountId() && !UNKNOWN.equals(k.modProfile())) {
             return k;

@@ -27,7 +27,6 @@ public class CopyChatTab extends BaseTab {
                     btn.setMessage(enabledText());
                 }).bounds(contentX, y, 220, 20).build());
 
-        // In-panel usage text moved to the toggle's hover tooltip (mod-wide in-panel-paragraph cleanup, 2026-09-21).
         return widgets;
     }
 

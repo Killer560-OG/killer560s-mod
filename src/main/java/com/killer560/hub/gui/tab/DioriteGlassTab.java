@@ -29,7 +29,6 @@ public class DioriteGlassTab extends BaseTab {
         widgets.add(onOffButton("I Hate Diorite", cfg::isEnabled, cfg::setEnabled, cfg::save,
                 requestRebuild, contentX, y, contentWidth, 20));
 
-        // In-panel description moved to the toggle's hover tooltip (mod-wide in-panel-paragraph cleanup, 2026-09-21).
         return widgets;
     }
 }

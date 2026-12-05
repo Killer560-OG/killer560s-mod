@@ -14,14 +14,10 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * What each menu theme brings besides its colors (killer560, 2026-10-21: "Can you add an option for menu themes to have
- * their own background music as well for all themes"). Saved in {@code killer560smod-menu-themeextras.json} (the
- * {@code menu} row of ModPaths, so {@code config/killer560/interface/menu/}); re-read by
- * {@code ProfileManager.reloadAllConfigs}. Everything here except the music switch is off or "none" until he picks it, so a theme with nothing set
- * looks exactly as it did before; with the switch on by default, each theme plays its own track.
- * <p>Per theme ({@link MenuTheme}, Custom included): the music track ({@link ThemeMusic}) and the font
- * ({@link ThemeFonts}) and the main menu background ({@link ThemeBackgrounds}). Shared: the Theme Music switch
- * (default ON since 2026-10-22; a file that saved OFF keeps it) and its volume.
+ * What each menu theme brings besides its colors, saved in {@code killer560smod-menu-themeextras.json} and re-read by
+ * {@code ProfileManager.reloadAllConfigs}. Everything except the music switch is off or "none" until picked.
+ * <p>Per theme ({@link MenuTheme}, Custom included): the music track ({@link ThemeMusic}), the font ({@link ThemeFonts})
+ * and the main menu background ({@link ThemeBackgrounds}). Shared: the Theme Music switch (default ON) and its volume.
  */
 public final class ThemeExtrasConfig {
 

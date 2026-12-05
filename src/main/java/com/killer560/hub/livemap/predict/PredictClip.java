@@ -17,32 +17,19 @@ import java.util.List;
 
 /**
  * {@code level.clip(new ClipContext(from, to, VISUAL, Fluid.NONE, player))} for {@link RoomPredictor}'s rays, with the
- * same answer and less work (fps-1104: the predictor's rays were the mod's largest per-tick cost in a dungeon, 95-perf
- * features: ~400 us and ~220 KB a tick at defaults, nearly all of it inside vanilla's clip).
+ * same answer and less work: the predictor's rays were the mod's largest per-tick cost in a dungeon.
  *
- * <p>The walk is {@code BlockGetter.traverseBlocks} step for step (javap, identical on 26.2 and 26.3: the same -1.0E-7
- * lerp of both ends, the same tie order between the axes), and a block that is not air is judged exactly as vanilla's
- * {@code clip} lambda judges it ({@code getBlockShape}, then {@code clipWithInteractionOverride} on the unlerped ends).
- * What it leaves out, each provably without effect:
+ * <p>The walk is {@code BlockGetter.traverseBlocks} step for step (same lerp, same tie order between the axes), and a
+ * non-air block is judged as vanilla's {@code clip} lambda does. It leaves out, each without effect on the answer:
  * <ul>
- * <li>Air: its visual shape is empty (AirBlock has no collision and {@code getVisualShape} is the collision shape), and
- * {@code VoxelShape.clip} on an empty shape is null, so vanilla's step returns null there. Skipped on {@code isAir()}.
- * <li>The fluid: {@code Fluid.NONE} never picks a fluid, so its shape is {@code Shapes.empty()} and its clip null; the
- * block answer always wins. Never read.
- * <li>{@code Level.getBlockState} is {@code isInValidBounds ? getChunk(x >> 4, z >> 4).getBlockState(pos) : VOID_AIR}
- * (javap, both versions); the chunk is looked up once per column the ray enters instead of once per block (the walk
- * never returns to a column it left, and nothing changes the world during it).
+ * <li>Air (empty visual shape) and the fluid ({@code Fluid.NONE} never picks one).
+ * <li>The per-block chunk lookup: the chunk is looked up once per column the ray enters.
  * <li>{@code stop}: the caller's box of tiles a hit can count in. The walk never turns back on an axis, so once a block
- * lies beyond that box in the direction of travel every later one does too, and any hit there is thrown away by
- * {@link RoomPredictor}'s {@code record} - the ray ends as a miss, which the caller treats the same way.
- * <li>One {@link ClipContext} per sweep instead of per ray: its shape answer reads only the block and its collision
- * context, which {@code CollisionContext.of(player)} builds from where he stands, and he does not move during a sweep.
- * <li>No allocation (perfalloc-1105: ~550 B a ray, 159 KB a tick, nearly all of it {@code clipWithInteractionOverride}'s
- * {@code toAabbs()} list, moved boxes, Vec3s and hit results): the answer goes into this class's fields instead of a
- * {@link BlockHitResult}, each shape's boxes are read once ({@link #boxes}), and {@code VoxelShape.clip},
- * {@code AABB.clip}, {@code getDirection} and {@code clipPoint} are ported operation for operation (javap, identical on
- * 26.2 and 26.3). Their one other branch, a start point already inside the shape ({@code isFullWide}), is left to
- * vanilla whenever the test point lies within the shape's bounds.
+ * lies beyond the box every later one does too, and the ray ends as a miss.
+ * <li>One {@link ClipContext} per sweep instead of per ray: he does not move during a sweep.
+ * <li>Allocation: the answer goes into this class's fields instead of a {@link BlockHitResult}, each shape's boxes are
+ * read once ({@link #boxes}), and {@code VoxelShape.clip}, {@code AABB.clip}, {@code getDirection} and {@code clipPoint}
+ * are ported operation for operation. A start point already inside the shape ({@code isFullWide}) is left to vanilla.
  * </ul>
  * Client thread only.
  */
@@ -59,11 +46,7 @@ final class PredictClip {
     static Direction hitDir;
     static boolean hitInside;
 
-    /**
-     * Whether a block is hit from {@code from} to {@code to}; false for a miss or a ray that left the box [minX..maxX] x
-     * [minZ..maxZ] (block coordinates, inclusive) in its direction of travel. A hit is in {@link #HIT_POS} and the hit
-     * fields: what {@code level.clip}'s {@link BlockHitResult} would hold.
-     */
+    /** Whether a block is hit from {@code from} to {@code to}; false for a miss or a ray that left the box [minX..maxX] x [minZ..maxZ] (block coordinates) in its direction of travel. The hit is in {@link #HIT_POS} and the hit fields. */
     static boolean clip(Level level, ClipContext ctx, Vec3 from, double toX0, double toY0, double toZ0, int minX, int maxX,
                         int minZ, int maxZ) {
         if (Double.compare(from.x, toX0) == 0 && Double.compare(from.y, toY0) == 0 && Double.compare(from.z, toZ0) == 0) {

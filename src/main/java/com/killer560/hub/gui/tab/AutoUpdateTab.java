@@ -14,7 +14,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Home's Auto Update section (2026-10-11): the channel and a Check Now button. See {@link AutoUpdateFeature}. */
+/** Home's Auto Update section: the channel and a Check Now button. See {@link AutoUpdateFeature}. */
 public class AutoUpdateTab extends BaseTab {
 
     public AutoUpdateTab() {
@@ -33,9 +33,8 @@ public class AutoUpdateTab extends BaseTab {
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Auto Update", false));
         y += 16;
 
-        // Auto Update as a whole (killer560, 2026-10-13: "make a toggle for auto update"): first, so it is the card's
-        // switch; on by default. Off, the updater follows Channel.OFF (AutoUpdateConfig#effectiveChannel) and the
-        // channel row is hidden.
+        // Auto Update as a whole: first, so it is the card's switch; on by default. Off, the updater follows Channel.OFF
+        // (AutoUpdateConfig#effectiveChannel) and the channel row is hidden.
         AutoUpdateConfig ac = AutoUpdateConfig.getInstance();
         widgets.add(SettingsButtonWidget.builder(Component.literal("Auto Update: " + (ac.isEnabled() ? "§aON" : "§cOFF")),
                 btn -> {
@@ -61,7 +60,7 @@ public class AutoUpdateTab extends BaseTab {
                 }).bounds(contentX + half + gap, y, rightW, 20).build());
         y += 24;
 
-        // The "updated to" popup's own Theme (2026-10-13; Theme Default follows the menu).
+        // The "updated to" popup's own Theme (Default follows the menu).
         widgets.add(com.killer560.hub.gui.ScreenThemes.button(com.killer560.hub.autoupdate.UpdatedScreen.THEME_ID, contentX, y, half, 20));
         y += 24;
 

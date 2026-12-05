@@ -11,19 +11,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Maxor's Crystals settings - {@code killer560smod-maxor.json}. Everything ships OFF. Per-key
- * {@link ConfigJson} readers, {@link #save()} on every GUI change, reloaded by
- * {@code ProfileManager.reloadAllConfigs()}. Feature getters AND {@link SkyblockGate#allows()}.
+ * Persisted Maxor's Crystals settings - {@code killer560smod-maxor.json}. Everything ships OFF. Reloaded by
+ * {@code ProfileManager.reloadAllConfigs()}; feature getters AND {@link SkyblockGate#allows()}.
  * <p>
- * {@code bestPlaceMs} is state, not a setting: the personal best for "picked up -> placed", the equivalent of
- * The {@code PersonalBest.getPB("F7_crystal_placement")} (this repo has no PersonalBest store, so the
- * one value lives here and therefore survives a restart, per killer560's persistence rule).
+ * {@code bestPlaceMs} is state, not a setting: the personal best for "picked up -> placed".
  */
 public final class MaxorConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-maxor.json");
 
-    /** Cyan cyan ("&b") crystal spawn timer text. */
+    /** Cyan ("&b") crystal spawn timer text. */
     public static final int DEFAULT_HIGHLIGHT_COLOR = 0xFF55FFFF;
 
     /** Aggro Sphere: red when someone else is closest to Maxor, green (the margin to the 2nd closest) when you are. */
@@ -74,9 +71,7 @@ public final class MaxorConfig {
             }
         }
         if (obj != null) {
-            // A "Maxor's Crystals as a whole" switch (2026-10-13) sat over every switch below and is gone (2026-10-15):
-            // they are independent. A file saved with it OFF had them all standing down, so they load OFF; the key is
-            // not written back.
+            // The old "Maxor's Crystals as a whole" switch is gone: a file saved with it OFF loads every part OFF; the key is not written back.
             boolean legacyWholeOff = obj.has("maxorCrystalsEnabled") && !ConfigJson.getBool(obj, "maxorCrystalsEnabled", true);
             cfg.spawnTimer = ConfigJson.getBool(obj, "spawnTimer", false);
             cfg.placeTimer = ConfigJson.getBool(obj, "placeTimer", false);

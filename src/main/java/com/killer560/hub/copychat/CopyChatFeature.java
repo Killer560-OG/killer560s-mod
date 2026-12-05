@@ -19,39 +19,24 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Copy Chat (killer560, 2026-10-08): "if you hold shift or control while left or right clicking it does its respective
- * action". With the chat open, Shift or Ctrl + LEFT click on a message copies the WHOLE message (every wrapped line of
- * it); Shift or Ctrl + RIGHT click copies only the one wrapped line under the cursor. A plain click is left to vanilla.
- * Copied text never carries formatting codes.
+ * Copy Chat: with the chat open, Shift or Ctrl + LEFT click on a message copies the WHOLE message, + RIGHT click only
+ * the wrapped line under the cursor; a plain click is left to vanilla. Copied text never carries formatting codes.
  * <p>
- * Why it did not work before: the whole-message copy rode on Click Translate's {@code ClickEvent} baked into each line,
- * so it only fired when vanilla's {@code ClickableStyleFinder} found that event under the cursor. A Hypixel line whose
- * text has its own click event (names, "Click here" links, party invites) overrides the parent's on that text, a click
- * past the end of the text finds no style at all, and lines received before the feature was switched on were never
- * wrapped - and the modifier was Shift only, read from GLFW, never Ctrl. Both gestures now go through ONE hook at the
- * head of {@code ChatScreen.mouseClicked} ({@code copychat/mixin/ChatScreenLineClickMixin}), take the modifiers from
- * the click event itself, and find the line under the cursor by asking vanilla's own chat layout
- * ({@code ChatComponent.captureClickableText}, which lays out exactly the lines it draws, with the pose it draws them
- * with), so the geometry cannot drift from what is on screen on 26.1.2 or 26.2. The whole message is the line's
- * {@code GuiMessage.Line.parent()}.
- * <p>
- * The clipboard is Minecraft's own ({@code keyboardHandler.setClipboard}, GLFW), the same call the Crosshair share code
- * and Waypoint Routes use - instant, on the render thread, no PowerShell process (the old shell-out took seconds on its
- * first call and only worked on Windows).
+ * One hook at the head of {@code ChatScreen.mouseClicked} ({@code ChatScreenLineClickMixin}) finds the line through
+ * vanilla's own chat layout ({@code ChatComponent.captureClickableText}), so the geometry cannot drift from the screen,
+ * and the clipboard is Minecraft's own ({@code keyboardHandler.setClipboard}).
  */
 public final class CopyChatFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-copychat");
 
-    // Test hooks (testkit, by reflection).
     private static volatile String lastKind = "";
     private static long copies;
 
     private CopyChatFeature() {
     }
 
-    /** Shift or Ctrl held right now, read from the window (for callers that have no input event, like
-     *  {@code ChatScreen.handleComponentClicked}). */
+    /** Shift or Ctrl held right now, read from the window (for callers with no input event). */
     public static boolean isCopyModifierDown() {
         var window = Minecraft.getInstance().getWindow();
         return com.killer560.hub.util.KeyUtil.isKeyDown(window, com.killer560.hub.util.Keys.LEFT_SHIFT)
@@ -89,10 +74,8 @@ public final class CopyChatFeature {
     }
 
     /**
-     * The wrapped chat line under (mouseX, mouseY) in GUI coordinates, or null. Lays the chat out through vanilla's own
-     * {@code captureClickableText} with a collector that records each line's position and pose instead of searching
-     * styles, then hit-tests the line's full row (vanilla's entry rectangle: {@code entryHeight} tall, ending
-     * {@code entryBottomToMessageY} below the text's y), so a click anywhere along the row counts, not only on a glyph.
+     * The wrapped chat line under (mouseX, mouseY) in GUI coordinates, or null: the chat is laid out through vanilla's
+     * {@code captureClickableText} with a collector recording each line's position and pose, and the line's full row is hit-tested.
      */
     public static GuiMessage.Line lineAt(double mouseX, double mouseY) {
         Minecraft client = Minecraft.getInstance();
@@ -171,7 +154,6 @@ public final class CopyChatFeature {
         }
     }
 
-    /** Puts {@code text} on the clipboard (Cosmetics' copy button). Render thread. */
     public static void copyToClipboard(String text) {
         if (text == null || text.isBlank()) {
             return;

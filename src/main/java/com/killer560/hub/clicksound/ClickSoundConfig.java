@@ -10,9 +10,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * The menu click sound (killer560, 2026-10-15): which sound a button click makes and how loud. It plays on every screen
- * (the "Vanilla Screens" switch was removed 2026-10-18: "the click sounds if on should work for all menus regardless"). {@code choice} is {@code "default"} (vanilla's click), a preset id ({@code "soft"}, {@code "tick"}...)
- * or {@code "import:<file name>"} for an .ogg in {@link ClickSounds#importDir()}. See {@link ClickSounds}.
+ * The menu click sound: which sound a button click makes and how loud. {@code choice} is {@code "default"}, a preset
+ * id or {@code "import:<file name>"} (see {@link ClickSounds}).
  */
 public final class ClickSoundConfig {
 
@@ -22,9 +21,7 @@ public final class ClickSoundConfig {
 
     private String choice = ClickSounds.DEFAULT_ID;
     private float volume = MIN_VOLUME;
-    /** The quietest a click can be set: 100% (killer560, 2026-10-18: the slider runs 100% to 500%). */
     public static final float MIN_VOLUME = 1.0f;
-    /** The loudest a click can be set: five times (500%), made by playing it in layers (see {@link ClickSounds}). */
     public static final float MAX_VOLUME = 5.0f;
 
     private ClickSoundConfig() {
@@ -67,7 +64,6 @@ public final class ClickSoundConfig {
         choice = id == null || id.isBlank() ? ClickSounds.DEFAULT_ID : id.trim();
     }
 
-    /** 1..5, 1 being 100%: the click's loudness as a multiple of its own. */
     public float getVolume() {
         return volume;
     }

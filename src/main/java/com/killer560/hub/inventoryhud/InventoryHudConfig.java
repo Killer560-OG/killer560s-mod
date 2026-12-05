@@ -113,8 +113,7 @@ public final class InventoryHudConfig {
                         ? com.killer560.hub.util.KeyUtil.sanitize(ConfigJson.getInt(obj, "keyCode", cfg.keyCode)) : cfg.keyCode;
                 cfg.toggledVisible = bool(obj, "toggledVisible", cfg.toggledVisible);
             } catch (Exception e) {
-                // Only a file that does not parse at all gets here (each key reads on its own): keep a copy before
-                // the next save writes the defaults over it.
+                // Only an unparseable file gets here: keep a copy before the next save writes defaults over it.
                 ConfigJson.backupBroken(CONFIG_PATH);
                 cfg = new InventoryHudConfig();
             }

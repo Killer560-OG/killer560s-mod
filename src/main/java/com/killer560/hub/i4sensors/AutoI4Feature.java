@@ -32,42 +32,26 @@ import java.util.regex.Pattern;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Sharp Shooter (i4) automation - killer560's "Next lets work on the autoi4 portion" request (2026-09-14),
- * with the same Rotate / No Rotate split Simon Says has ("for i4 again it needs a rotate and no rotate
- * setting"). Cheat build only (see {@link I4SensorsConfig#isAutoI4Enabled}).
+ * Sharp Shooter (i4) automation with a Rotate / No Rotate split like Simon Says. Cheat build only
+ * (see {@link I4SensorsConfig#isAutoI4Enabled}).
  * <p>
- * Device logic own confirmed {@code AutoI4.kt}/{@code I4Helper.kt} (cloned at
- * a local the reference checkout), not guessed: while standing on the device (the isOnDev) holding a bow,
- * whenever one of the 9 wall targets ({@link I4SensorsFeature#DEV_BLOCKS}) turns {@code EMERALD_BLOCK},
- * aim at the per-column aim point (x 67.5 / 65.5 - between columns, so a Terminator's side arrow
- * catches the neighbor - y = 131 - 2*row, z 50) and shoot. With Predictions on, immediately follows up with
- * a shot at a likely next target (the getPredictionTarget - prefers horizontally adjacent pairs of still-
- * unhit blocks) so the arrow is already in the air when it lights. A target that stays lit 1s after the last
- * shot gets re-shot (the watchdog). A target turning {@code BLUE_TERRACOTTA} is done. Stops on the
- * player's own "completed a device!" line or an armor stand near the wall renamed "Active".
+ * While on the device holding a bow, whenever one of the 9 wall targets ({@link I4SensorsFeature#DEV_BLOCKS}) turns
+ * {@code EMERALD_BLOCK}, aim at the per-column aim point and shoot; with Predictions on, also shoot a likely next
+ * target. A target lit 1 s after the last shot is re-shot (the watchdog); {@code BLUE_TERRACOTTA} is done.
+ * Stops on the "completed a device!" line or an armor stand near the wall renamed "Active".
  * <p>
- * Rotate: eases the real camera to the aim point over Rotation Time (the easeInOutCubic) every render
- * frame, then fires - the slider is used even with Predictions on (2026-09-14, killer560: "Add a slider to
- * adjust how fast it rotates"; the forced 170ms is gone). No Rotate: turns the body to the aim (util/TurnFirst)
- * and shoots once a movement packet has carried the turn - the camera never moves. Per this mod's standing rotation rule, yaw is never
- * wrapped/clamped: every target yaw is the current running yaw plus the wrapped difference.
+ * Rotate eases the real camera to the aim over Rotation Time. No Rotate turns the body (util/TurnFirst) and shoots
+ * once a movement packet carried the turn; the camera never moves. Yaw is never wrapped or clamped.
  * <p>
- * In both modes a shot is over only when its arrow is seen leaving along the aim (2026-10-22); until then the aim is held
- * and the next cadence slot clicks again (see {@link #MAX_UNSEEN_AIMED_CLICKS}). Each click is a plain use; vanilla's own
- * keybind pass releases the bow draw later in the same tick (use key not down: {@code Minecraft.handleKeybinds} calls
- * {@code releaseUsingItem}), and Hypixel's shortbows fire on the use itself, so there is no draw to wait for.
+ * A shot is over only when its arrow is seen leaving along the aim; until then the aim is held and the next cadence
+ * slot clicks again ({@link #MAX_UNSEEN_AIMED_CLICKS}). Shortbows fire on the use itself, so there is no draw to wait for.
  * <p>
- * Weapon (2026-09-14): Terminator = the above (3-arrow spread, between-column aim points, predictions).
- * Machine Gun Shortbow (Skyblock id MACHINE_GUN_BOW) fires a single arrow, so it aims at the lit block's own
- * x center (x + 0.5) with the same arrow-drop height (y = 131 - 2*row, i.e. 0.5 above the block center)
- * and never predicts. Its "Rapid Fire" ability (hypixelskyblock.minecraft.wiki: LEFT CLICK, 5 arrows/s for
- * 8s, 100s cooldown) is activated with a left click (arm swing) when the attempt's first target lights, and
- * for its duration nothing swaps away ({@link #isAbilityHoldActive()} - {@link I4AutoMask} waits).
+ * Terminator: 3-arrow spread, between-column aim points, predictions. Machine Gun Shortbow fires one arrow at the
+ * block's own x center, never predicts, and activates Rapid Fire with a left click ({@link #isAbilityHoldActive()}
+ * stops {@link I4AutoMask} swapping away meanwhile).
  * <p>
- * Auto Swap To Bow: while on the device, swaps the hotbar to the selected weapon (Skyblock id, display-name
- * fallback) - not during a menu mask swap, not within 400ms of a hotbar change made by something else (so a
- * manual/other-mod swap gets its moment), and never after completion (so Auto Leap's swap isn't fought).
- * Not ported (not asked for): the rod swap and timed leap. Solver: {@link I4SolverFeature}.
+ * Auto Swap To Bow swaps to the selected weapon on the device, not during a menu mask swap, not within 400 ms of
+ * another hotbar change, and never after completion. Solver: {@link I4SolverFeature}.
  */
 public final class AutoI4Feature {
 
@@ -77,30 +61,22 @@ public final class AutoI4Feature {
     private static final String NOT_HOLDING_BOW = "not holding a bow";
     private static final long RESHOOT_AFTER_MS = 1000L;
     private static final float ALREADY_AIMED_TOLERANCE_DEG = 1f;
-    // Arrow out before the next turn (killer560, 2026-10-22: "often aims at a spot, does not shoot, and has to come back to
-    // it about 2 seconds later"). Both weapons are shortbows: Hypixel fires on the use packet and drops one that lands
-    // inside the shortbow cooldown (ceil(10 / (1 + AS/100)) ticks, 5-7 ticks at a Terminator's Attack Speed; see
-    // roomsim/SimAttackSpeed). A mid-turn click spends that cooldown, so the aimed click after it was often dropped, the
-    // camera turned straight on, and only the 1 s watchdog brought it back. A shot now ends when the client SEES its arrow
-    // leave along the aim; until then the camera stays and the next cadence slot clicks again. Given up (old behavior,
-    // watchdog as before) after this many aimed clicks with no arrow, so a server that shows no arrows cannot stall it.
+    // A shot ends when the client SEES its arrow leave along the aim, because Hypixel drops a use that lands inside the
+    // shortbow cooldown (ceil(10 / (1 + AS/100)) ticks, see roomsim/SimAttackSpeed). Until then the camera stays and
+    // the next cadence slot clicks again; given up after this many aimed clicks so a server showing no arrows cannot stall it.
     private static final int MAX_UNSEEN_AIMED_CLICKS = 3;
     private static final double ARROW_DIRECTION_TOLERANCE_DEG = 3.0;
     private static final double ARROW_SEEN_RANGE = 6.0;
-    // Never two shots closer than this - the effective cadence (it forces 170ms of rotation per shot
-    // with Predictions on), and stops No Rotate from firing a target + its prediction in the same tick.
-    // Click cadence (2026-09-14, killer560's own request): replaces the old fixed minimum shot gap. When the device
-    // starts, a base CPS is picked uniformly from the configured range; every click then rolls base +-2 CPS, so clicks
-    // come evenly spaced at roughly that rate - never bunched. Clicks keep coming while the camera turns (a click
-    // that lands before the aim settles just shoots wherever it's looking, like a person spam-clicking); the first
-    // click after the aim settles is the aimed shot. Note from a real p3sim log: the Terminator's own cooldown drops
-    // shots closer than ~180ms, so very high CPS mostly adds wasted clicks.
+    // Never two shots closer than this, which also stops No Rotate firing a target and its prediction in one tick.
+    // Click cadence: a base CPS is picked from the configured range when the device starts; every click rolls base +-2 CPS.
+    // Clicks keep coming while the camera turns; the first click after the aim settles is the aimed shot.
+    // The Terminator's own cooldown drops shots closer than ~180 ms, so very high CPS mostly adds wasted clicks.
     private static final double CPS_JITTER = 2.0;
     private static double sessionBaseCps = 0.0;
     private static long nextClickAtMs = 0L;
     // Machine Gun Shortbow "Rapid Fire" - hypixelskyblock.minecraft.wiki/w/Machine_Gun_Shortbow: 8s, 100s cooldown.
     private static final long RAPID_FIRE_DURATION_MS = 8000L;
-    // ASSUMPTION (unconfirmed exact text): Hypixel's generic ability-cooldown line. Only used to release the hold.
+    // ASSUMPTION: Hypixel's generic ability-cooldown line; only used to release the hold.
     private static final Pattern ABILITY_ON_COOLDOWN = Pattern.compile("^This ability is on cooldown for \\d+s");
     private static final long EXTERNAL_SWAP_GRACE_MS = 400L;
     private static final long WEAPON_SWAP_GAP_MS = 250L;
@@ -108,18 +84,12 @@ public final class AutoI4Feature {
     private static final Set<BlockPos> doneTargets = new HashSet<>();
     private static final Map<BlockPos, BlockState> lastWall = new HashMap<>();
     private static final Map<BlockPos, Integer> predictionCounts = new HashMap<>();
-    // The reference 1.2.9 (328e3444, "better prediction logic"): the lit target's aim point and its prediction's are
-    // decided once per light (I4Helper.targetAim / predictionAim) and the shots reuse them, and a prediction whose aim
-    // point equals the target's - one arrow already covers both - is re-rolled up to 3 times, excluding each one tried.
-    // Without pinning, the middle column's coin-flip aim was re-drawn at every shot, so "same aim" was not a fixed fact.
+    // Aim points are decided once per light and reused; a prediction whose aim equals the target's is re-rolled up to
+    // 3 times, excluding each one tried (the middle column's coin flip must not be re-drawn per shot).
     private static final Map<BlockPos, Vec3> pinnedAims = new HashMap<>();
     private static final int MAX_PREDICTION_REROLLS = 3;
-    // Continuous prefire (2026-09-14, killer560: "for i4 can you make it prefire more it doesnt really prefire much"):
-    // The reference only fires ONE prediction per newly lit target, then idles until the next one lights. Once the device has
-    // started (first target lit this attempt), any moment nothing is lit/queued/aiming, it now keeps prefiring the
-    // remaining unhit spots at the normal shot cadence, least-prefired spot first - so arrows are already in the air
-    // wherever the next light can appear. Lit targets and the watchdog re-shoot always take priority (they're queued
-    // first; a newly lit target also interrupts a prefire mid-aim).
+    // Continuous prefire: once the device has started, whenever nothing is lit, queued or aiming, keep prefiring the
+    // least-prefired unhit spots at the shot cadence. Lit targets and the watchdog take priority (a new light interrupts a prefire).
     private static boolean deviceStarted = false;
     /** Terror Aim this light (TerrorAim.active, read once per lit target). */
     private static boolean terrorActive = false;
@@ -131,8 +101,7 @@ public final class AutoI4Feature {
     // Shot queue: the current shot (aiming in progress in Rotate mode) plus at most one queued prediction.
     private static final List<BlockPos> shotQueue = new ArrayList<>();
     private static Shot currentShot = null;
-    // Armor stand names seen near the wall - completion only counts on a real RENAME to "Active", so a stand
-    // still reading "Active" from a previous attempt (p3sim restarts) can't instantly re-complete a new one.
+    // Armor stand names seen near the wall: completion counts only on a real RENAME to "Active", not a stale name.
     private static final Map<Integer, String> standNames = new HashMap<>();
 
     // Machine Gun Shortbow ability
@@ -183,19 +152,14 @@ public final class AutoI4Feature {
         I4SolverFeature.register();
         I4AutoMask.register();
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoI4Feature", client -> tick()));
-        // Shots go out at the start of the tick, after tick() has planned them; only Rotate's camera turn runs per frame.
-        // Both ran from this frame hook until 2026-10-11, and a use sent from a frame follows the tick's movement
-        // packet: GrimAC Post (testkit 833).
+        // Shots go out at the start of the tick after tick() planned them (a use sent from a frame follows the movement packet: GrimAC Post).
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoI4Feature.fire", client -> {
             if (!com.killer560.hub.macrostop.MacroStop.emergencyHeld()) {
                 fire();
             }
         }));
         LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(context -> frame());
-        // Real bug found and fixed (2026-09-14, real Hypixel F7 log): Fabric's CHAT/GAME events never fired for
-        // the real "completed a device!" line with Odin's Terminal Splits installed (it cancels the line via
-        // ALLOW_GAME and re-adds its own copy straight to ChatComponent), so completion-by-chat never worked.
-        // ChatObserver sees both paths, de-duplicated. (DEVICE_DONE has no end-anchor, so the suffix is fine.)
+        // ChatObserver sees both chat paths (another mod may cancel the game event and re-add the line), de-duplicated.
         ChatObserver.subscribe(AutoI4Feature::onChat);
     }
 
@@ -254,10 +218,7 @@ public final class AutoI4Feature {
             wasRunning = false;
             return;
         }
-        // Real bug found and fixed (2026-09-14 review pass): swapping off the bow (e.g. to a rod) or opening a menu
-        // used to stop wall tracking and re-snapshot on return, so a hit + new light during the pause were never
-        // seen and the device stalled on a dead target. A pause now keeps tracking, only shooting stops; the wall
-        // is only freshly snapshotted after a real reset.
+        // A pause (bow swapped away, menu open) keeps tracking and only stops shooting; the wall is re-snapshotted only after a real reset.
         if (lastWall.isEmpty()) {
             snapshotWall(client);
             snapshotStands(client);
@@ -281,8 +242,7 @@ public final class AutoI4Feature {
                 && now - lastShotAtActiveMs >= RESHOOT_AFTER_MS && isLit(client, activeTarget)) {
             shotQueue.add(activeTarget);
         }
-        // Prefire before the first target lights, too (killer560, 2026-10-06: "prefiring dev is something that it
-        // needs to do as well a little bit before it starts"): from Prefire Lead before P3's expected start.
+        // Prefire before the first target lights, from Prefire Lead before P3's expected start.
         boolean prefireWindow = !deviceStarted && cfg.isAutoI4Predictions()
                 && I4SensorsFeature.inPrefireWindow(cfg.getAutoI4PrefireLeadMs());
         if (prefireWindow) {
@@ -316,7 +276,7 @@ public final class AutoI4Feature {
             return "not on device";
         }
         if (!player.getMainHandItem().is(Items.BOW)) {
-            return NOT_HOLDING_BOW; // a constant: the old "(held ...)" text rebuilt the held stack's name every tick
+            return NOT_HOLDING_BOW; // constant: avoids rebuilding the held stack's name every tick
         }
         return "";
     }
@@ -334,8 +294,7 @@ public final class AutoI4Feature {
     }
 
     private static void trackWall(Minecraft client) {
-        // Two passes (2026-09-14 review pass): record every hit first, THEN handle new lights - otherwise a block
-        // lit earlier in the loop than a same-tick hit could pick that just-hit block as its prediction.
+        // Two passes: record every hit first, then handle new lights, so a lit block cannot pick a just-hit block as its prediction.
         List<BlockPos> lit = new ArrayList<>();
         Map<BlockPos, String> litFrom = new HashMap<>();
         for (BlockPos pos : I4SensorsFeature.DEV_BLOCKS) {
@@ -390,12 +349,9 @@ public final class AutoI4Feature {
         lastShotAtActiveMs = 0L;
         Minecraft client = Minecraft.getInstance();
         terrorActive = TerrorAim.active(I4SensorsConfig.getInstance(), client, client.player);
-        // Same real log: prefires kept getting thrown away mid-turn whenever a new target lit - even when the prefire
-        // was already aimed at a spot that covers the new target (a Terminator aim point hits both columns beside it).
-        // Keep that shot and let it fire; it now counts as the shot at the new target.
+        // Keep a prefire already aimed at a spot that also covers the new target (a Terminator aim hits both neighbor
+        // columns); otherwise a new light retargets and gets a fresh prediction.
         boolean keepPrefire = currentShot != null && currentShot.prediction && covers(currentShot.aimPoint, pos);
-        // A freshly lit target otherwise takes priority over whatever was being aimed at (the getEmerald
-        // retarget), and gets a fresh prediction after it. Aims are decided afresh for this light (the reference 1.2.9).
         shotQueue.clear();
         pinnedAims.clear();
         pinnedAims.put(pos, aimPointFor(pos));
@@ -416,10 +372,9 @@ public final class AutoI4Feature {
     }
 
     /**
-     * A prediction for {@code lit} (null = none lit) with the reference 1.2.9's re-roll: a candidate whose aim point is the
-     * lit target's own is set aside and another drawn, at most {@link #MAX_PREDICTION_REROLLS} times; after that the
-     * last draw stands, and running out of candidates means no prediction (both I4Helper does). The chosen
-     * block's aim is pinned for its shot and it counts once toward the least-prefired rotation.
+     * A prediction for {@code lit} (null = none lit): a candidate with the same aim point as the lit target is set
+     * aside and redrawn, at most {@link #MAX_PREDICTION_REROLLS} times; running out of candidates means none.
+     * The chosen block's aim is pinned for its shot and counts once toward the least-prefired rotation.
      */
     private static BlockPos choosePrediction(BlockPos lit) {
         Vec3 litAim = lit == null ? null : pinnedAims.get(lit);
@@ -640,10 +595,7 @@ public final class AutoI4Feature {
         }
         Vec3 pinned = pinnedAims.get(target);
         Vec3 aim = pinned != null ? pinned : aimPointFor(target);
-        // Shot Accuracy (2026-09-14, killer560's own request): with probability (100 - accuracy)%, aim a little
-        // too high or too low so the arrow misses. Rows are 2 blocks apart, so ~1 block up/down lands the arrow in
-        // the empty gap between rows instead of on a neighboring target. A missed target stays lit and gets
-        // picked up again by the normal re-shoot logic.
+        // Shot Accuracy: with probability (100 - accuracy)% aim ~1 block up or down so the arrow lands in the gap between rows.
         int accuracy = cfg.getShotAccuracyPercent();
         if (accuracy < 100 && Math.random() * 100.0 >= accuracy) {
             double offset = (0.9 + Math.random() * 0.2) * (Math.random() < 0.5 ? -1.0 : 1.0);
@@ -656,7 +608,7 @@ public final class AutoI4Feature {
         float rawPitch = (float) -(Mth.atan2(diff.y, horizontal) * (180.0 / Math.PI));
         float currentYaw = player.getYRot();
         float currentPitch = player.getXRot();
-        // Never wrap/clamp the running yaw (this mod's standing rotation rule) - add the wrapped difference.
+        // Never wrap or clamp the running yaw: add the wrapped difference.
         float targetYaw = currentYaw + Mth.wrapDegrees(rawYaw - currentYaw);
         float targetPitch = Mth.clamp(rawPitch, -90f, 90f);
         boolean alreadyAimed = Math.abs(targetYaw - currentYaw) <= ALREADY_AIMED_TOLERANCE_DEG
@@ -685,15 +637,13 @@ public final class AutoI4Feature {
     }
 
     /**
-     * The shots, at the START of the client tick (registered after {@link #tick}), so the use goes out before the
-     * tick's movement packet as a vanilla click does. The cadence keeps its rate on average: each click is due one
-     * rolled interval after the previous one was DUE, not after it went out, so 7 CPS (143 ms) comes out as gaps of 3
-     * and 2 ticks rather than a flat 3 (6.7 CPS); a backlog never exceeds one tick, so there is no burst.
+     * The shots, at the START of the client tick (after {@link #tick}) so the use goes out before the tick's movement
+     * packet. Each click is due one rolled interval after the previous one was DUE, so 7 CPS gives 3- and 2-tick gaps.
      */
     private static void fire() {
         I4SensorsConfig cfg = I4SensorsConfig.getInstance();
         Minecraft client = Minecraft.getInstance();
-        TURN.tick(client.player); // first, always: a body turned for a No Rotate shot is given back the tick after
+        TURN.tick(client.player); // first: gives back a body turned for a No Rotate shot
         if (!wasRunning || completed || client.player == null || client.gameMode == null) {
             return;
         }
@@ -718,19 +668,17 @@ public final class AutoI4Feature {
         }
         boolean settled = shot != null && (!cfg.isAutoI4Rotate() || progress(shot, now) >= 1.0);
         // Clicking only once the device has started, holding the bow, with no menu open.
-        // His attack or hotbar key goes out later this tick, and vanilla never sends either after a use in one tick
-        // (experimental GrimAC PacketOrderI): the shot waits a tick.
+        // Waits a tick when his own attack or hotbar key goes out later this tick (experimental GrimAC PacketOrderI).
         if (sessionBaseCps <= 0 || com.killer560.hub.util.ModScreens.blocksAutomation(client) || !player.getMainHandItem().is(Items.BOW)
                 || now < nextClickAtMs || com.killer560.hub.util.ActionGate.hisAttackOrSwapQueued(client)) {
             return;
         }
         if (shot == null && !cfg.isAutoI4Rotate()) {
-            // No Rotate sends nothing without a shot, so it must not use up a cadence slot on one: the slot made the first
-            // shot at the next light wait out up to a whole click interval.
+            // No Rotate sends nothing without a shot, so it must not use up a cadence slot.
             return;
         }
         if (shot != null && settled && !cfg.isAutoI4Rotate() && !fireNoRotate(client, player, shot)) {
-            return; // the body was turned this tick; the shot goes out once a movement packet has carried it
+            return; // the shot goes out once a movement packet has carried the turn
         }
         double cps = Math.max(1.0, sessionBaseCps + (Math.random() * 2 - 1) * CPS_JITTER);
         nextClickAtMs = Math.max(nextClickAtMs, now - 50L) + Math.round(1000.0 / cps);
@@ -757,10 +705,8 @@ public final class AutoI4Feature {
     private static final com.killer560.hub.util.TurnFirst TURN = new com.killer560.hub.util.TurnFirst();
 
     /**
-     * No Rotate - the camera never moves. The BODY is turned to the aim point (camera held), and the shot goes out on a
-     * later tick, once that tick's movement packet has carried the turn; false = turned, not shot yet. It used to send its
-     * own extra rotation packet ahead of the use and put the view straight back, which is a second flying packet in the
-     * tick: GrimAC AimDuplicateLook plus Post on the use that followed it (testkit 834, 2026-10-11).
+     * No Rotate: the BODY is turned to the aim (camera held) and the shot goes out on a later tick, once that tick's
+     * movement packet has carried the turn; false = turned, not shot yet. No extra rotation packet (GrimAC AimDuplicateLook).
      */
     private static boolean fireNoRotate(Minecraft client, LocalPlayer player, Shot shot) {
         Vec3 eye = player.getEyePosition();
@@ -789,10 +735,8 @@ public final class AutoI4Feature {
     }
 
     /**
-     * True once an arrow that was not there at the shot's first aimed click is near his eye (a server tick of flight at
-     * most), his or ownerless, and flying along the shot's aim. The Terminator's side arrows are 5 degrees out and an
-     * arrow from a mid-turn click points elsewhere, so neither counts; the Machine Gun Shortbow's one arrow (and Rapid
-     * Fire's) is the aim itself.
+     * True once an arrow not there at the shot's first aimed click is near his eye, his or ownerless, and flying along
+     * the aim (the Terminator's side arrows are 5 degrees out and do not count).
      */
     private static boolean arrowLeft(Minecraft client, LocalPlayer player, Shot shot) {
         Vec3 eye = player.getEyePosition();

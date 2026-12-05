@@ -25,38 +25,21 @@ import java.util.Arrays;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Leap Order editor (2026-09-15 redo, killer560: "There should first be a menu where you select what class you
- * currently are playing, then itll open a new menu with the players names where they normally are on the leap
- * menu, and you can swap the names from there").
+ * Leap Order editor. Page 1 picks the class you are playing; page 2 shows your party in the same 4 spots the custom leap
+ * menu uses (click a name, then another spot, to swap). Each class keeps its own layout; the leap menu uses the one for
+ * the class the dungeon tab list says you play.
  * <p>
- * Page 1 picks the class you are playing. Page 2 shows your party in the same 4 spots the custom leap menu uses;
- * click one name, then another spot, to swap them. Each class keeps its own layout, and the leap menu uses the
- * layout for the class the dungeon tab list says you are playing.
+ * The Default Order button picks a {@link LeapOrderMode}; every teammate not moved by hand sits where it puts their
+ * class. A swap pins both names (drawn with a gray "pinned"); shift-click unpins one, Reset Positions all.
  * <p>
- * 2026-10-09 (killer560: "once I set everyone's class then it should automatically move them where they would normally
- * be; I should still be able to manually move them"): the Default Order button picks a {@link LeapOrderMode}, and every
- * teammate not moved by hand sits where it puts their class - so setting a class moves that teammate at once. A swap
- * pins both names it moved (drawn with a small gray "pinned"); shift-click unpins one, Reset Positions unpins all.
+ * Class wizard: starts on its own only when some teammate's class is unknown. Each teammate gets a page (face, name, the
+ * tab list's class pre-filled, a Class button, the five classes, Back / Skip / Next); a pick is the mod-wide class
+ * override (what the tab list already says just clears it). The bottom row is Back, Reset Classes, Reset Positions and
+ * Done; opening the editor asks for the party list itself (/pl, at most every 10 s, not in a dungeon).
  * <p>
- * 2026-10-11, the class wizard (killer560: "it goes though player by player asking you their class, then after you get
- * a player on the right class you press next on a button on the bottom of your screen. Then it goes through all 4 of the
- * other players then once it gets to the end it shows the current menu thing"). After page 1, each teammate gets a page
- * of their own: their face and name, what the dungeon tab list already says they are (pre-filled), a Class button
- * (left click forward, right click back) and the five classes to pick from, and Back / Skip / Next at the bottom. A pick
- * is the same mod-wide class override the spot buttons set (picking what the tab list already says just clears the
- * override). After the last one the editor shows, laid out by the Default Order from those classes. The wizard runs on
- * its own only when some teammate's class is still unknown (so inside a dungeon, where the tab list knows everyone, it
- * goes straight to the layout). 2026-10-12 (killer560: "remove the set classes button up top I should never
- * need that"): that automatic start is the only way in. The bottom row is Back, Reset Classes (the party's class picks),
- * Reset Positions (this class's pins) and Done; opening the editor asks for the party list itself (/pl, at most every
- * 10 s, not in a dungeon), so there is no Refresh Party button and no hint line.
- * <p>
- * 2026-10-21, the chat panel (killer560: players type their class in chat, and he reads it and answers himself - no
- * auto-fill from chat, because of misspellings): a Chat button in the header's top-right corner on every stage opens
- * {@link LeapChatPanel} down the left side (moved from the right, killer560 2026-10-22), from under the header to just above
- * the bottom row. The stage's own content (class cards, wizard rows, the four spots) shrinks into the space right of it;
- * the bottom rows keep the full width.
- * While its input has the keyboard every key goes to it (Enter sends, Escape leaves the box, Up/Down recall).
+ * Chat panel: a Chat button in the header's top-right corner opens {@link LeapChatPanel} down the left side; the stage's
+ * content shrinks into the space right of it, the bottom rows keep the full width. While its input has the keyboard every
+ * key goes to it (Enter sends, Escape leaves the box, Up/Down recall).
  */
 public class LeapOrderScreen extends Screen implements MenuThemedScreen {
 
@@ -91,7 +74,7 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
     private int wizardIndex = 0;
     /** The editor opened with nobody in the party yet: start the wizard once names arrive (a /pl answer). */
     private boolean wizardWhenPartyArrives = false;
-    /** The chat panel (killer560, 2026-10-21), on every stage, closed when the editor opens. */
+    /** The chat panel, on every stage, closed when the editor opens. */
     private final LeapChatPanel chat = new LeapChatPanel();
     /** Set by the Chat button when it opens the panel during a mouse press (see {@link #addChat}). */
     private boolean focusChatAfterClick = false;
@@ -125,8 +108,8 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
     protected void init() {
         DropdownWidget.closeAll(); // a rebuilt screen never keeps the old widgets' list open
         if (!refreshedOnOpen) {
-            // killer560 (2026-10-12): "have it auto refresh party every time i open this menu". init() also runs on a
-            // resize, so once per opening; and at most once per REFRESH_EVERY_MS however often it is reopened.
+            // Asks for the party on every opening (init() also runs on a resize, so once per opening), at most once per
+            // REFRESH_EVERY_MS.
             refreshedOnOpen = true;
             refreshParty();
         }
@@ -153,9 +136,7 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
         addChat(typing);
         int cx = width / 2;
         if (editing == null) {
-            // Page 1 (redesigned 2026-10-15, killer560: "make this menu use a better amount of its space"): the five
-            // classes are tall cards side by side across the whole panel, each listing the party members who are on
-            // that class right now, instead of a short list in the middle of an empty screen.
+            // Page 1: the five classes are tall cards side by side across the whole panel.
             DungeonClass[] classes = DungeonClass.values();
             int[] area = classArea();
             int cardGap = CARD_GAP;
@@ -166,7 +147,7 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
                     editing = c;
                     LeapMenuConfig cfg = LeapMenuConfig.getInstance();
                     cfg.setLastEditedClass(c);
-                    // Your own pick: it beats Hypixel's last "You have selected" (leaporder-class-1118).
+                    // Your own pick: it beats Hypixel's last "You have selected".
                     String me = Minecraft.getInstance().player == null ? null : Minecraft.getInstance().player.getGameProfile().name();
                     if (me != null) {
                         ClassOverrides.set(me, c);
@@ -179,7 +160,7 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
                 }));
                 x += cardW + cardGap;
             }
-            // Reset All (killer560, 2026-10-21): every class pick on the party and every saved class layout, in one go.
+            // Reset All: every class pick on the party and every saved class layout, in one go.
             addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Reset All"), btn -> {
                 LeapMenuConfig cfg = LeapMenuConfig.getInstance();
                 ClassOverrides.clearAll();
@@ -196,8 +177,7 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
             buildWizard(cx);
             return;
         }
-        // Bottom row, evenly spaced (killer560, 2026-10-12): Back, Reset Classes, Reset Positions, Done. Refresh Party
-        // went: opening the editor refreshes the party, and joins/leaves after that arrive by themselves.
+        // Bottom row, evenly spaced: Back, Reset Classes, Reset Positions, Done (joins and leaves arrive by themselves).
         int by = height - 30;
         int bw = Math.min(90, (width - 20 - 3 * 6) / 4);
         int bx = cx - (4 * bw + 3 * 6) / 2;
@@ -219,7 +199,7 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
             cfg.save();
             rebuild(); // the class buttons follow the names
         }).bounds(bx + 2 * (bw + 6), by, bw, 20).build());
-        // The default order (2026-10-09): where every teammate not moved by hand goes, by their class.
+        // The default order: where every teammate not moved by hand goes, by their class.
         addRenderableWidget(SettingsButtonWidget.cycling(defaultOrderText(), (btn, dir) -> {
             LeapMenuConfig cfg = LeapMenuConfig.getInstance();
             cfg.setDefaultOrder(SettingsButtonWidget.step(cfg.getDefaultOrder(), dir));
@@ -244,10 +224,8 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
     }
 
     /**
-     * Class picks, bundled into Leap Order (killer560, 2026-09-21: "I would like this to be bundled into the
-     * leaporder in a sense"; the separate Class Overrides tab was removed 2026-10-15 and this is now the only editor):
-     * every spot with a player gets a button at the bottom of its box that cycles that player's mod-wide class pick
-     * (None -> Mage -> Tank -> Healer -> Archer -> Berserker -> None), stored with the Leap Order itself. Right-clicking a spot does the same when the boxes are too small for it.
+     * Class picks: every spot with a player gets a button at the bottom of its box that cycles that player's mod-wide
+     * class pick (None -> Mage -> Tank -> Healer -> Archer -> Berserker -> None); right-click does the same when the boxes are too small.
      */
     private void addClassButtons() {
         String[] layout = currentLayout();
@@ -277,8 +255,7 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
         return Component.literal("Class: " + cls + (override != null ? " \u00a78(override)" : ""));
     }
 
-    /** The class button as a drop-down (leaporder-reset-1123, killer560: "be a drop down box that i choose what they are"):
-     *  Auto (the tab list's class, no override) then every class, picked straight; it sets what the cycle used to. */
+    /** The class button as a drop-down: Auto (the tab list's class, no override) then every class, picked straight. */
     private DropdownWidget<DungeonClass> classDropdown(String name, int x, int y, int w, int h) {
         DungeonClass override = ClassOverrides.has(name) ? ClassOverrides.classOf(name, null) : null;
         java.util.List<DropdownWidget.Option<DungeonClass>> options = new java.util.ArrayList<>();
@@ -441,8 +418,7 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
         }
     }
 
-    /** The four spots keep the leap menu's proportions but grow to fill the panel (2026-10-15; before, they stopped at the
-     *  Custom Leap Menu's own scale and sat as a small block in the middle of a big screen). */
+    /** The four spots keep the leap menu's proportions but grow to fill the panel. */
     private float boxScale() {
         float fitW = (contentWidth() - 40) / (float) (BOX_W * 2 + GAP * 2);
         float fitH = (height - 90) / (float) (BOX_H * 2 + GAP * 2);
@@ -466,19 +442,16 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
     }
 
     private String[] currentLayout() {
-        // teammatesInLeapOrder(), not teammates(): spots nobody has been placed in yet must auto-fill in the order
-        // the real Spirit Leap menu shows (its container slot order), not the party listing order - otherwise the
-        // saved layout is off by a position until something is swapped.
-        // Hand-moved teammates keep their spot; everyone else goes where the default order puts their class - the
-        // same call the custom leap menu lays out with.
+        // teammatesInLeapOrder(), not teammates(): spots nobody has been placed in yet auto-fill in the real Spirit Leap
+        // menu's slot order, or the saved layout is off by a position until something is swapped. Hand-moved teammates
+        // keep their spot; the rest follow the default order, as in the custom leap menu.
         return LeapMenuFeature.layout(PartyTracker.teammatesInLeapOrder(), editing);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        // The menu theme (screen sweep, 2026-10-13): one panel over the whole window with a header band for the title
-        // (and the Default Order pill), the spots as the menu's cards with their class color as the edge, the class
-        // buttons as cards too. Every position is the one it had: the spots still sit exactly where the leap menu puts them.
+        // Menu theme: one panel over the whole window with a header band, the spots as cards edged in their class color,
+        // the class buttons as cards too; every position is where the leap menu puts it.
         ScreenChrome.backdrop(graphics, this.width, this.height);
         themedBounds = new int[]{6, 6, width - 12, height - 12};
         ScreenChrome.frame(graphics, 6, 6, width - 12, height - 12);
@@ -545,8 +518,8 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
         DropdownWidget.extractOpen(graphics, mouseX, mouseY);
     }
 
-    /** The left edge of what the stage may use: 0 (the whole width), or a little right of the chat panel when it is open
-     *  (killer560, 2026-10-22: the panel moved from the right side to the left). The stage runs from here to the right edge. */
+    /** The left edge of what the stage may use: 0, or a little right of the chat panel when it is open. The stage runs
+     *  from here to the right edge. */
     private int contentLeft() {
         return chat.open ? chat.right() + 6 : 0;
     }
@@ -749,14 +722,13 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
         protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
             int c = ScreenChrome.readable(cls.color());
             // Lit: the class you are playing as the mod reads it (tab list, else Hypixel's last "You have selected"), not
-            // the class last opened here, which read as the mod getting your class wrong (leaporder-1102).
+            // the class last opened here.
             boolean last = LeapMenuFeature.playingClass() == cls;
             int x = getX();
             int y = getY();
             int w = getWidth();
             int h = getHeight();
-            // Just the class, large (killer560, 2026-10-18: "select what class you are playing much larger so people
-            // cant mistake what they need to do"). No names: who is on which class is the list on the tab list, not here.
+            // Just the class, large, so nobody mistakes what to do. No names here.
             GuiRects r = GuiRects.begin(graphics);
             ScreenChrome.card(r, x, y, w, h, isHovered, last);
             r.outline(x + 1, y + 1, w - 2, h - 2, c);
@@ -793,7 +765,7 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
 
         @Override
         protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            // A card in the menu theme with the class color as its edge (screen sweep, 2026-10-13).
+            // A card in the menu theme with the class color as its edge.
             int c = ScreenChrome.readable(color);
             GuiRects r = GuiRects.begin(graphics);
             ScreenChrome.card(r, getX(), getY(), getWidth(), getHeight(), isHovered, false);

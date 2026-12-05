@@ -6,8 +6,7 @@ import com.killer560.hub.util.ModPaths;
 
 import java.nio.file.Path;
 
-/** Cringe's master switch (killer560, 2026-10-13): off, {@code /cringe} and Leap Message's cringe line send nothing.
- *  On by default, so nothing changes until he flips it. The lines themselves stay in {@link CringeLines}' text file. */
+/** Cringe's master switch (on by default): off, {@code /cringe} and Leap Message's cringe line send nothing. */
 public final class CringeConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-cringe.json");

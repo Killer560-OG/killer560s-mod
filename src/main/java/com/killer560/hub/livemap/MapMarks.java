@@ -12,19 +12,14 @@ import java.util.Map;
 
 /**
  * The room marks (checkmarks, the failed cross, the unopened "?") the Dungeon Map and the Interactive Map draw.
- * <p>
- * killer560, 2026-10-15: "Change checkmarks sprites to custom checkmark sprite so by default if it is off it uses
- * hypixels sprites. If it is on then it uses the one you created or they can make their own custom sprite."
  * <ul>
- *   <li><b>Hypixel's</b> (Custom Checkmark Sprite off, the default): the mark's own pixels, copied off the dungeon map
- *       ITEM - every pixel inside the room's squares that is not the room's color, in that pixel's own map color, at
- *       the place Hypixel put it. Exact by construction, and it is only ever what the item shows. With no map item to
- *       copy from (the sim, p3sim, a Funny Map room the item has not shown) the built-in copy of the same shapes in
- *       {@link MapPainter} is drawn instead.</li>
+ *   <li><b>Hypixel's</b> (Custom Checkmark Sprite off, the default): the mark's own pixels copied off the dungeon map ITEM
+ *       (every pixel in the room's squares that is not the room's color). With no map item (the sim, p3sim, a Funny Map
+ *       room the item has not shown) the built-in copy of the shapes in {@link MapPainter} is drawn.</li>
  *   <li><b>Mod Sprites</b>: this mod's own outlined marks, below.</li>
- *   <li><b>Your Own</b>: PNGs he draws, {@code cleared.png}, {@code green.png}, {@code failed.png} and
- *       {@code unopened.png} in the {@code killer560smod-livemap-checkmarks} folder (any size; small pixel art reads
- *       best). A missing file falls back to the mod's sprite for that mark. Re-read when a file changes.</li>
+ *   <li><b>Your Own</b>: PNGs {@code cleared.png}, {@code green.png}, {@code failed.png} and {@code unopened.png} in the
+ *       {@code killer560smod-livemap-checkmarks} folder (any size). A missing file falls back to the mod's sprite.
+ *       Re-read when a file changes.</li>
  * </ul>
  */
 public final class MapMarks {
@@ -145,8 +140,7 @@ public final class MapMarks {
         return gid < 0 ? 0 : hypixelRuns(LiveMapFeature.groupsView().get(gid)).colors.length;
     }
 
-    // '#' the mark's color, 'o' its outline (black), '.' nothing. Drawn by this mod for its Custom Checkmark Sprite:
-    // bolder than Hypixel's, each with a one-pixel dark edge so it reads on any room color.
+    // '#' the mark's color, 'o' its outline (black), '.' nothing. Bolder than Hypixel's, with a one-pixel dark edge.
     private static final String[] MOD_CHECK = {
             "........ooo",
             ".......o##o",
@@ -198,7 +192,7 @@ public final class MapMarks {
         return new Sprite(out);
     }
 
-    /** {@link #modSprite} by state: they never change, and were rebuilt (rows of int arrays) for every mark drawn. */
+    /** {@link #modSprite} by state: they never change. */
     private static final Sprite[] MOD_SPRITES = new Sprite[5];
 
     /** The mod's own sprite for a state, in the state's color, or null for a state with no mark. */

@@ -6,9 +6,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.joml.Matrix3x2fc;
 
 /**
- * Fills placed in FRAMEBUFFER pixels, from coordinates given in the caller's GUI units (killer560, 2026-10-07: "right now
- * 1 is far too large, I want to be able to make it thinner"). A GUI-unit fill is {@code guiScale} pixels at the least, so
- * a one-unit line was 2 pixels at GUI 2 and 3 at GUI 3; Line Width is now counted in real pixels.
+ * Fills placed in FRAMEBUFFER pixels, from coordinates given in the caller's GUI units. A GUI-unit fill is at least
+ * {@code guiScale} pixels, so Line Width is counted in real pixels instead.
  * <p>
  * {@link #begin} remembers the pose the caller drew in (its translate and uniform scale: a container screen's
  * leftPos/topPos, the themed hotbar's scale, Auto Scale's), then draws under {@code identity().scale(1 / guiScale)} -

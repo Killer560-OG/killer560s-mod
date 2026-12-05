@@ -5,15 +5,13 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import java.util.function.BooleanSupplier;
 
 /**
- * A HUD element for something drawn only over a container screen (killer560, 2026-10-12: "make it so I can edit the hud
- * position of the croesus profit tracker thing on screen as its own gui"). The feature still draws it from the container
- * screen's own pass; this element only gives it a place in Edit HUD: an id, a box, a preview, a saved position and
- * scale.
+ * A HUD element for something drawn only over a container screen. The feature still draws it from the container
+ * screen's own pass; this element only gives it a place in Edit HUD: an id, a box, a preview, a saved position and scale.
  * <p>
- * Never saved: it goes where the feature puts it (its {@link #place} "auto" spot, beside the container) - that spot is
- * this element's default, so Edit HUD shows the box exactly where it draws. Once dragged, the saved position wins. Either
- * way it is drawn at {@link HudElementRegistry#resolveScale} like every other element. {@code HudInGameRenderer} only
- * draws an allow-list, so registering one of these never draws it on the plain HUD.
+ * Never saved: it goes where the feature puts it (its {@link #place} "auto" spot, beside the container), which is this
+ * element's default, so Edit HUD shows the box where it draws. Once dragged, the saved position wins. It is drawn at
+ * {@link HudElementRegistry#resolveScale}. {@code HudInGameRenderer} draws only an allow-list, so registering one never
+ * draws it on the plain HUD.
  */
 public final class ContainerOverlayElement implements HudElement {
 
@@ -81,7 +79,7 @@ public final class ContainerOverlayElement implements HudElement {
                 pos[1] = Math.max(0, Math.min(pos[1], s.height - Math.round(this.height * scale)));
             }
         }
-        // Laid out above the Inventory Search bar's fixed bottom-middle spot when it would reach it (killer560, 2026-11-02).
+        // Laid out above the Inventory Search bar's fixed bottom-middle spot when it would reach it.
         pos[1] = (int) com.killer560.hub.inventorysearch.InventorySearchFeature.keepAbove(
                 com.killer560.hub.compat.McCompat.screen(net.minecraft.client.Minecraft.getInstance()), pos[0], pos[1],
                 (this.width + 3) * scale, (this.height + 3) * scale);

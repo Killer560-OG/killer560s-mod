@@ -42,22 +42,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Auto Crash Reports (killer560, 2026-11-04): opt-in, OFF by default, in both builds. After the game crashes, ONE report of
- * that crash goes through the relay ({@code POST /crash-report}) to the admins' private channel: the crash file (a
- * Minecraft crash report or a JVM {@code hs_err_pid*.log}), the mod's version, commit, variant and Minecraft version, the
- * other mods and the features that were on.
+ * Auto Crash Reports: opt-in, OFF by default. After a crash ONE report (the crash file, mod version, commit, variant,
+ * Minecraft version, other mods and features on) goes through the relay ({@code POST /crash-report}) to the admins.
  *
- * <p><b>When:</b> as it crashes, from {@code mixin.CrashReportSaveMixin} once Minecraft has written its crash report (the
- * crashing thread waits up to {@link #LIVE_WAIT_S} s for the send); otherwise on the next start, about 5 s after the client
- * is up, for the NEWEST crash file only (a JVM crash never reaches Java code). Each crash file is sent once (its hashed
- * key is kept here and checked by the relay), never one from before the switch went on or older than a week, at most one
- * every 5 minutes and five a day.
+ * <p>Sent as it crashes, from {@code mixin.CrashReportSaveMixin} (the crashing thread waits up to {@link #LIVE_WAIT_S}
+ * s), else on the next start for the NEWEST crash file only (a JVM crash never reaches Java code). Each file is sent
+ * once, never one from before the switch went on or older than a week, at most one every 5 minutes and five a day.
  *
- * <p><b>Scrubbed before it leaves:</b> credential shapes and home folders ({@code BugReportFeature.redactShapes}, the
- * shapes of tools/verify-artifact.py), the launcher's {@code --accessToken}/{@code --xuid}/{@code --clientId} and server
- * arguments, IP addresses and {@code host:port} servers, other players' names and UUIDs, e-mail addresses, the OS account
- * name, and his own name and UUID unless "Include My Minecraft Name" is on (then "Include My Discord" lets the relay add
- * his linked Discord, discordlink-1105).
+ * <p>Scrubbed first: credentials, home folders, launcher arguments, IPs and servers, other players' names and UUIDs,
+ * e-mails, the OS account, and his own name and UUID unless "Include My Minecraft Name" is on.
  */
 public final class CrashReportFeature {
 
@@ -100,7 +93,6 @@ public final class CrashReportFeature {
     private static int ticks;
     private static boolean bootScanned;
 
-    // ---- test hooks --------------------------------------------------------------------------------------------------
     private static final List<String> ATTEMPTS = new ArrayList<>();
     private static final List<String> DECISIONS = new ArrayList<>();
     private static volatile String lastResult = "";
@@ -238,7 +230,6 @@ public final class CrashReportFeature {
         }
     }
 
-    // ---- the report ------------------------------------------------------------------------------------------------
 
     static JsonObject buildPayload(Path file, String key, String source, boolean identify) throws Exception {
         boolean nativeCrash = HS_ERR.matcher(file.getFileName().toString()).matches();
@@ -278,11 +269,7 @@ public final class CrashReportFeature {
         return o;
     }
 
-    /**
-     * The crash text as it may leave: launcher credentials and server arguments, {@code host:port} servers, other
-     * players in the crash's player list, then Auto Report Bans' scrub (shapes, home folder, UUIDs, IPs, e-mail, names,
-     * the OS account). Without {@code identify} his own name and UUID go too.
-     */
+    /** The crash text as it may leave: launcher credentials, servers and other players scrubbed, then Auto Report Bans' scrub; his own name and UUID go too without {@code identify}. */
     static String scrub(String text, String self, String selfUuid, boolean identify, Set<String> otherNames) {
         String out = SERVER_ARG.matcher(text).replaceAll("$1<server>");
         if (!identify) {
@@ -345,7 +332,6 @@ public final class CrashReportFeature {
         return s.length() > MAX_SUMMARY ? s.substring(0, MAX_SUMMARY - 3) + "..." : s;
     }
 
-    // ---- sending ---------------------------------------------------------------------------------------------------
 
     private static CompletableFuture<?> send(String key, String body) {
         String base = RelayEndpoint.normalise(RelayEndpoint.DEFAULT_BASE_URL);
@@ -411,7 +397,6 @@ public final class CrashReportFeature {
         }
     }
 
-    // ---- test hooks ------------------------------------------------------------------------------------------------
 
     /** Test hook: every report body built (before the network), oldest first. */
     public static List<String> attemptsForTest() {

@@ -23,22 +23,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * "Compactor Preview" - hover a Personal Deletor and the items it deletes are drawn as a small slot grid, so you do not
- * have to open its menu (killer560, 2026-11-25: "no preview for anything but the deletor"; compactors get none). Shown
- * on hover, or only while a key is held (setting). Visual only, on both builds.
+ * "Compactor Preview": hover a Personal Deletor and the items it deletes are drawn as a small slot grid (only the
+ * deletor, not compactors), on hover or while a key is held. Visual only, on both builds.
  * <p>
- * Data shape: the item's custom data holds one string entry per configured item, {@code personal_deletor_<n>}, whose
- * value is a SkyBlock id, and {@code PERSONAL_DELETOR_ACTIVE}. Deletor slots by tier (rows of 7): 4000 7, 5000 14,
- * 6000 21, 7000 28 (patch notes 0.27.3).
- * <p>
- * The grid and lines are {@link ClientTooltipComponent}s spliced into the tooltip list by {@code CompactorPreviewTooltipMixin}
- * just before vanilla draws it, so they move, flip and clamp with the tooltip like any other line.
+ * The item's custom data holds {@code personal_deletor_<n>} entries (SkyBlock ids) and {@code PERSONAL_DELETOR_ACTIVE};
+ * slots by tier in rows of 7. The grid is spliced into the tooltip list by {@code CompactorPreviewTooltipMixin}, so it
+ * moves, flips and clamps with the tooltip.
  */
 public final class CompactorPreviewFeature {
 
     private static final Pattern ITEM_ID = Pattern.compile("^PERSONAL_DELETOR_(\\d{1,5})$");
 
-    /** A deletor's rows of 7 by tier. */
     private static final Map<String, Integer> DELETOR_ROWS = Map.of("4000", 1, "5000", 2, "6000", 3, "7000", 4);
 
     private CompactorPreviewFeature() {
@@ -101,8 +96,7 @@ public final class CompactorPreviewFeature {
         return modeAllows(cfg.getMode(), mc != null && KeyUtil.isBindDown(mc.getWindow(), cfg.getKeyCode()));
     }
 
-    /** Test hook (docs/TESTING-HOOKS.md): when non-null it replaces the polled key state, because a harness key press
-     *  never reaches the GLFW poll. Always null in play. */
+    /** Test hook (docs/TESTING-HOOKS.md): replaces the polled key state, which a harness key press never reaches. Null in play. */
     public static volatile Boolean keyHeldForTest;
 
     /** The mode rule on its own, public for the tests. */
@@ -133,8 +127,8 @@ public final class CompactorPreviewFeature {
         if (tag == null) {
             return components;
         }
-        // Hover path runs every frame: the answer for one stack's tag (contents, icons, built lines) is kept, so a hover costs
-        // an identity compare. Re-resolved after a couple of seconds so an icon catalog that finishes loading is picked up.
+        // Runs every frame: one stack's answer is kept (an identity compare per hover) and re-resolved after a couple of
+        // seconds so an icon catalog that finishes loading is picked up.
         long now = System.nanoTime();
         CachedExtra c = cache;
         if (c == null || c.tag != tag || now - c.at > CACHE_NANOS) {
@@ -189,8 +183,8 @@ public final class CompactorPreviewFeature {
 
     /** Before the second blank line (the gap that follows the item's description), else at the very end. */
     private static int insertionIndex(List<ClientTooltipComponent> components) {
-        // Blank lines are components of height 10 and width 0; the first text line is the name. Position is cosmetic, so
-        // when nothing recognizable is found the grid simply goes last.
+        // Blank lines are components of height 10 and width 0; the first text line is the name. Position is cosmetic,
+        // so when nothing is recognized the grid goes last.
         int blanks = 0;
         Minecraft mc = Minecraft.getInstance();
         for (int i = 0; i < components.size(); i++) {

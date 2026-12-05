@@ -8,11 +8,9 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Auto GFS (/gfs from sacks; optional Dungeons &amp; Kuudra Only restriction) - see
- *  {@code com.killer560.hub.cheatutils.CheatUtils}. Cheat build
- *  only; split out of the old "Cheat Utils" tab 2026-09-20 per killer560: "Move auto gfs its own tab as
- *  well" - shares {@link CheatUtilsConfig} with {@code CheatUtilsTab} (deleted 2026-09-21), {@link AutoUltTab} and
- *  {@link AutoChocolateFactoryTab}; the config file itself was not split. */
+/** Auto GFS (/gfs from sacks; optional Dungeons &amp; Kuudra Only restriction), cheat build only; see
+ *  {@code com.killer560.hub.cheatutils.CheatUtils}. Shares {@link CheatUtilsConfig} with {@link AutoUltTab} and
+ *  {@link AutoChocolateFactoryTab}. */
 public class AutoGfsTab extends BaseTab {
 
     private static final int BTN_W = 220;

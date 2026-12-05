@@ -22,13 +22,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Left-clicking any player chat message translates it to English, per killer560's request. Hooked
- * two ways: {@link com.killer560.hub.clicktranslate.mixin.ChatComponentMixin} wraps every incoming
- * player message with a custom {@link ClickEvent.Custom} whose NBT payload carries the message's
- * own plain text - no side-table of message id -&gt; text is needed, so nothing can go stale or
- * leak. {@link com.killer560.hub.clicktranslate.mixin.ChatScreenClickMixin} then recognizes that
- * custom click event in {@code ChatScreen.handleComponentClicked} and calls {@link #tryHandleClick}
- * instead of letting vanilla try to interpret it as a URL/command.
+ * Left-clicking a player chat message translates it. {@code ChatComponentMixin} wraps each message with a custom
+ * {@link ClickEvent.Custom} carrying its plain text (no side table to go stale); {@code ChatScreenClickMixin} routes
+ * that click to {@link #tryHandleClick}.
  */
 public final class ClickTranslateFeature {
 
@@ -41,17 +37,7 @@ public final class ClickTranslateFeature {
         return t;
     });
 
-    // Per killer560's "Ctrl+Click to copy" roadmap request (2026-09-09, changed to Shift+Click round 11)
-    // - Copy Chat shares this exact click event rather than adding a second, competing one: a chat line's
-    // Style can only carry one ClickEvent at a time, so the wrap gate now fires for EITHER feature (Copy
-    // still works with Translate off) and #tryHandleClick below decides which one a given click actually
-    // means.
-    /**
-     * A line a player wrote: an optional channel prefix ("Party > ", "Guild > ", "From ", "To "), optional rank tags, a name
-     * ({@code [A-Za-z0-9_]{1,16}}), then ": " and the message. Server lines have none of that - "Killer560 picked up an Energy
-     * Crystal!" has no colon, and "[BOSS] Maxor: ..." or "[NPC] Mort: ..." carry a server tag - so they are never wrapped
-     * (killer560, 2026-10-18: a click on a server message must not translate it).
-     */
+    /** A line a player wrote: optional channel prefix and rank tags, a name, then ": " and the message. Server lines never match, so they are never wrapped. */
     static final java.util.regex.Pattern PLAYER_LINE = java.util.regex.Pattern.compile(
             "^(?:(?:Party|Guild|Co-op|Officer) > |From |To )?((?:\\[[^\\]]{1,24}\\] )*)[A-Za-z0-9_]{1,16}(?: [^\\s:]{1,3})?: \\S.*$");
     private static final java.util.Set<String> SERVER_TAGS = java.util.Set.of("[BOSS]", "[NPC]", "[SKYBLOCK]");
@@ -70,8 +56,7 @@ public final class ClickTranslateFeature {
     }
 
     public static Component wrap(Component message) {
-        // Translate only since 2026-10-08: Copy Chat no longer rides on this click event (it finds the clicked line
-        // itself, copychat/CopyChatFeature), so with Translate off a plain click on chat is vanilla's again.
+        // Copy Chat finds the clicked line itself, so with Translate off a plain click on chat is vanilla's.
         if (!ClickTranslateConfig.getInstance().isEnabled()) {
             return message;
         }
@@ -99,28 +84,17 @@ public final class ClickTranslateFeature {
         if (!(custom.payload().orElse(null) instanceof StringTag stringTag) || stringTag.value().isBlank()) {
             return true;
         }
-        // Per killer560's "make sure that my translate mod only fires if i am pressing lmb on a message
-        // ... it should not fire at the same time i copy" request (2026-09-09, round 12): checking shift
-        // FIRST and always consuming the click when it's held - regardless of whether Copy Chat itself
-        // is toggled on - means a Shift+Click can never also translate, even if Copy Chat happens to be
-        // off. Used to only check this when Copy Chat was enabled, so a Shift+Click with Copy Chat off
-        // fell straight through to translate below.
-        // Shift or Ctrl (Copy Chat's modifiers since 2026-10-08) never translates. Copy Chat itself handles the click
-        // earlier, at the head of ChatScreen.mouseClicked.
+        // Shift or Ctrl (Copy Chat's modifiers) never translates and the click is always consumed; Copy Chat handles
+        // it earlier, at the head of ChatScreen.mouseClicked.
         if (CopyChatFeature.isCopyModifierDown()) {
             return true;
         }
         if (!ClickTranslateConfig.getInstance().isEnabled()) {
-            // Translate is off - nothing left for a plain click to do (Copy already handled above if it
-            // was a Shift+click) - still consumed rather than falling through to vanilla, matching the
-            // original behavior from when Translate was the only feature on this click event.
+            // Translate is off: the click is still consumed rather than falling through to vanilla.
             return true;
         }
-        // Strip formatting codes and peel off the "Party > Name: "/"[MVP+] Name: " sender prefix
-        // before translating - sending the raw line (codes, rank tags, and all) both feeds the
-        // translator noise it doesn't need and, confirmed from a real test, can throw off language
-        // auto-detection entirely (a clean Japanese sentence got misdetected as Hungarian once the
-        // English-heavy prefix was mixed in). The prefix is kept as-is and reattached for display.
+        // Strip formatting codes and the sender prefix before translating (they feed the translator noise and spoil
+        // language detection); the prefix is reattached for display.
         String plain = ChatFormatting.stripFormatting(stringTag.value());
         int colonIdx = plain.indexOf(": ");
         String prefix = colonIdx >= 0 ? plain.substring(0, colonIdx + 2) : "";
@@ -147,9 +121,7 @@ public final class ClickTranslateFeature {
             String fromSuffix = (fromCode == null || fromCode.isBlank())
                     ? "" : " §7(from " + TranslateLanguages.nameForCode(fromCode) + ")";
             String targetName = TranslateLanguages.nameForCode(targetCode);
-            // Orange-themed via ModChat (2026-09-14): only the mod's own framing is themed - the orange
-            // "[Killer560's Mod → X]" tag and the dim "(from Y)" note. The translated sender prefix + text
-            // stays in the neutral light body color, exactly as readable as the old white.
+            // Only the mod's own framing is themed; the translated prefix and text stay in the neutral body color.
             McCompat.chat(client).addClientSystemMessage(ModChat.line("Killer560's Mod → " + targetName,
                     ModChat.text(prefix + result.text()), ModChat.dim(fromSuffix)));
         }));

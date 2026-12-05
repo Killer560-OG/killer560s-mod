@@ -29,12 +29,10 @@ public final class ClickSoundBuffers {
     private ClickSoundBuffers() {
     }
 
-    /** True for the Sound path ({@code killer560smod:sounds/imported/<key>.ogg}) an imported click asks the engine for. */
     public static boolean isImported(Identifier id) {
         return id != null && ClickSounds.NAMESPACE.equals(id.getNamespace()) && id.getPath().startsWith("sounds/imported/");
     }
 
-    /** The buffer for the engine's request for one of our imported sounds. */
     public static CompletableFuture<SoundBuffer> bufferFor(Identifier id) {
         String path = id.getPath(); // sounds/imported/<key>.ogg
         String key = path.substring("sounds/".length(), path.length() - (path.endsWith(".ogg") ? 4 : 0));
@@ -64,7 +62,6 @@ public final class ClickSoundBuffers {
         return fresh;
     }
 
-    /** Decodes an Ogg Vorbis stream the way the engine decodes a resource-pack sound. */
     static SoundBuffer decode(InputStream in) throws IOException {
         try (JOrbisAudioStream stream = new JOrbisAudioStream(in)) {
             FiniteAudioStream finite = stream;
@@ -132,7 +129,6 @@ public final class ClickSoundBuffers {
         }
     }
 
-    /** Forget a file's decoded copy (it was just replaced). */
     static void forget(Path file) {
         CACHE.remove(file);
     }

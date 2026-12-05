@@ -15,37 +15,20 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
- * What stops a macro (killer560, 2026-11-01): "for auto etable only make it stop if I press escape or the emergency
- * cancel key not other keys. Do the same for other macros too. For movement macros it should be any movement key or
- * escape or chat or the emergency cancel key."
- * <p>
- * Every macro registers here once, as a {@link Kind#CLICK} macro (it clicks in menus: Auto E-Table, Bazaar Flip, Auto
- * Croesus, Auto Sell, Auto Anvil, Inventory Sorter, Storage Scan All) or a {@link Kind#MOVEMENT} macro (it moves him:
- * Auto Fairy Souls, Auto Secret, Auto Clear, Blood Rush). {@code MacroStopKeyMixin} / {@code MacroStopMouseMixin} hand
- * every fresh raw press here, at the head of Minecraft's own key and mouse handlers, ahead of every screen, so Block
- * Input or a menu cannot hide it:
+ * What stops a macro. Every macro registers once as a {@link Kind#CLICK} macro (clicks in menus), a {@link Kind#MOVEMENT}
+ * macro (moves him) or an {@link Kind#EMERGENCY} one (own stop rules). {@code MacroStopKeyMixin} / {@code MacroStopMouseMixin}
+ * hand every fresh raw press here, ahead of every screen, so Block Input or a menu cannot hide it.
  * <ul>
- *   <li>Escape stops both kinds - with no screen open (it opens the pause menu), a container open (it closes it) or a
- *       sign open (Bazaar Flip's amount sign, where its stop press is swallowed).</li>
- *   <li>The Emergency Cancel Key ({@link MacroStopConfig}) stops both kinds - with no screen, a container or a sign open.</li>
- *   <li>A movement key (forward, back, left, right, jump) or the chat / command key, with no screen open, stops a
- *       movement macro.</li>
- *   <li>Nothing else does: no other key, no mouse button, no scroll. Keys typed into a screen that is not a container
- *       (chat, this mod's menu) are never counted, per the CLAUDE.md "any key stops it" lesson.</li>
+ *   <li>Escape and the Emergency Cancel Key ({@link MacroStopConfig}) stop CLICK and MOVEMENT macros, with no screen, a container or a sign open.</li>
+ *   <li>A movement key or the chat / command key, with no screen open, stops a movement macro.</li>
+ *   <li>Nothing else does; keys typed into a non-container screen (chat, this mod's menu) never count.</li>
  * </ul>
- * A macro's own Start/Stop key stays its own business (each feature polls it). Only presses count, never releases or
- * repeats, so a key held from before a start never stops it.
+ * A macro's own Start/Stop key is its own business. Only presses count, never releases or repeats.
  * <p>
- * <b>The Emergency Cancel Key stops everything automatic</b> (killer560, 2026-11-01: "an emergency cancel that misses
- * half the automation would be surprising"). Automation with stop rules of its own - Auto Routes, AP3, Mimic Killer, the
- * Interactive Map's executor and the etherwarp / pearl hoppers - registers as {@link Kind#EMERGENCY}: only this key stops
- * it here, and its own rules are untouched. Automation that acts by itself whenever it is on (auras, triggerbots, Auto
- * Terminals, the auto puzzles, Auto I4...) has nothing to "stop", so the key also starts an <b>emergency hold</b>: every
- * automated interaction through {@code util/ActionGate} is refused (his own binds - Slot Binds, Pet Wheel, Loadout
- * Keybinds - excepted), Zero Ping Etherwarp's own warps (Warps Per Tick extras, Aimed Warps; they do not pass ActionGate)
- * are not sent, the auto puzzles are reset and do not act, Auto Routes and AP3 do not start a node, and Auto I4
- * does not fire. The hold ends when he presses the key again with nothing running, on a world change, or when he starts
- * a click or movement macro himself. Chat says each.
+ * The Emergency Cancel Key stops everything automatic: EMERGENCY macros stop only on it, and automation with nothing to
+ * stop (auras, triggerbots, auto puzzles, Auto I4...) is held: {@code util/ActionGate} refuses every automated
+ * interaction (his own binds excepted), Zero Ping Etherwarp's own warps are not sent, Auto Routes and AP3 start no node.
+ * The hold ends on a second press with nothing running, a world change, or when he starts a click or movement macro.
  */
 public final class MacroStop {
 
@@ -58,8 +41,7 @@ public final class MacroStop {
         EMERGENCY
     }
 
-    /** What a macro wants done with a press: the stop decision is made here; the macro says whether the press then
-     *  still reaches the game. */
+    /** What a macro wants done with a press: the stop decision is made here; the macro says whether the press still reaches the game. */
     @FunctionalInterface
     public interface Swallow {
         /** @param stopped whether this press just stopped the macro
@@ -200,8 +182,8 @@ public final class MacroStop {
      */
     public static boolean onPress(int code, String keyName, boolean movementKey, boolean chatKey) {
         Screen screen = McCompat.screen(Minecraft.getInstance());
-        // A sign is not typing here: the only sign open during a macro is Bazaar Flip's amount sign, which the flip fills
-        // itself, and Escape / the Emergency Cancel Key must still stop it there (testkit 2767).
+        // A sign is not typing here: the only sign open during a macro is Bazaar Flip's amount sign, which Escape / the
+        // Emergency Cancel Key must still stop.
         boolean typing = screen != null && !(screen instanceof AbstractContainerScreen<?>)
                 && !(screen instanceof net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen);
         int cancelKey = MacroStopConfig.getInstance().getEmergencyCancelKeyCode();

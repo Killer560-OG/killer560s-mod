@@ -48,8 +48,7 @@ public class ThornTab extends BaseTab {
         int col2X = contentX + colW + gap;
         int y = contentY;
 
-        // No switch over the whole tab (killer560, 2026-10-14): the counter, each highlight and the stun spots are
-        // independent, each has its own switch, and the card is ON while any is.
+        // No switch over the whole tab: the counter, each highlight and the stun spots are independent; the card is ON while any is.
 
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Spirit Bear Counter", false));
         y += 16;
@@ -133,8 +132,7 @@ public class ThornTab extends BaseTab {
                 }).bounds(col2X, y, colW, 18).build());
         y += 28;
 
-        // Cheat build: at the bottom of the tab, below every legit section (killer560, 2026-10-07: cheat settings go at
-        // the bottom, not right under the setting they belong with). It sat between Thorn Highlights and Stun Spots.
+        // Cheat build: at the bottom of the tab, below every legit section.
         if (cheat) {
             widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Cheat Build - Thorn", true));
             y += 16;
@@ -143,9 +141,7 @@ public class ThornTab extends BaseTab {
             widgets.add(toggle(contentX, y, colW, "All Mobs Through Walls", cfg::getAllMobsThroughWallsRaw, cfg::setAllMobsThroughWalls));
             widgets.add(toggle(col2X, y, colW, "Bats Through Walls", cfg::getBatsThroughWallsRaw, cfg::setBatsThroughWalls));
             y += 22;
-            // Thorn Triggerbot: its own card until killer560, 2026-11-02 ("move thorn triggerbot under the thorn stuff
-            // already built with that cheat build section"). Same config keys; its toggle key keeps the old card's id
-            // (ModuleKeybinds.THORN_TRIGGERBOT_ID), so a bind made on the card carries over.
+            // Thorn Triggerbot: same config keys as its old own card; its toggle key keeps that card's id (ModuleKeybinds.THORN_TRIGGERBOT_ID), so a bind carries over.
             widgets.add(onOffButton("Thorn Triggerbot", cfg::isTriggerbotRaw, cfg::setTriggerbot, cfg::save, requestRebuild,
                     contentX, y, colW, 18));
             if (cfg.isTriggerbotRaw() || isSearchScan()) {

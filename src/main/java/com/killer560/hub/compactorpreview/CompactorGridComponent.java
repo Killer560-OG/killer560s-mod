@@ -7,9 +7,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.Map;
 
-/** The slot grid {@link CompactorPreviewFeature} adds to a Personal Deletor tooltip: a "Contents" label and
- *  one 18-unit square per slot of the item (rows x columns by tier), the configured ones holding their item. Drawn with
- *  plain fills in vanilla's slot colors, so it needs no texture. */
+/** The slot grid {@link CompactorPreviewFeature} adds to a Personal Deletor tooltip: a "Contents" label and one 18-unit square per slot, drawn with plain fills in vanilla's slot colors. */
 final class CompactorGridComponent implements ClientTooltipComponent {
 
     private static final int CELL = 18;
@@ -59,12 +57,10 @@ final class CompactorGridComponent implements ClientTooltipComponent {
         }
     }
 
-    /** Slot count drawn, for the tests. */
     int cells() {
         return contents.rows() * contents.cols();
     }
 
-    /** Which slot numbers hold an item, for the tests. */
     java.util.Set<Integer> filled() {
         return stacks.keySet();
     }

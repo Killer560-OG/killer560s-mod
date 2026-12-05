@@ -7,11 +7,7 @@ import com.killer560.hub.util.ModPaths;
 
 import java.nio.file.Path;
 
-/**
- * The mod-wide Emergency Cancel Key (Home tab, killer560 2026-11-01: a macro stops "if I press escape or the emergency
- * cancel key"). One key for every macro, stored in the same code space as every other bind ({@link KeyUtil}: a GLFW key,
- * or a mouse button as {@link KeyUtil#codeForMouseButton}). Unset ({@link KeyUtil#NONE}) by default.
- */
+/** The mod-wide Emergency Cancel Key: one key for every macro, in the same code space as every other bind ({@link KeyUtil}). Unset by default. */
 public final class MacroStopConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-macrostop.json");

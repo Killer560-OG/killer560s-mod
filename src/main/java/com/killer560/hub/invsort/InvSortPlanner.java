@@ -9,33 +9,18 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * Plans the fewest container clicks that put a layout in place (killer560, 2026-11-01: "double check that any move you
- * make is the most optimized method that there is no way to do it in less clicks"). Pure Java, no Minecraft classes, so
+ * Plans the fewest container clicks that put a layout in place. Pure Java, no Minecraft classes, so
  * {@code tools/invsort-optimality} can run it against an exhaustive search of the real click rules.
  * <p>
  * <b>The model.</b> Positions 0..n-1 hold whole stacks (an identity, or null for empty); positions below
- * {@code hotbarCount} are hotbar slots. A plan is a list of two kinds of click, the only two that move a whole stack
- * without merging or splitting it:
- * <ul>
- *   <li>{@code PICKUP p} (left click): exchanges the cursor with position p.</li>
- *   <li>{@code SWAP p h} (number key h over p, cursor empty): exchanges position p with hotbar slot h.</li>
- * </ul>
- * Every click is therefore one transposition, and every transposition touches a HUB: the cursor or a hotbar slot.
+ * {@code hotbarCount} are hotbar slots. The only clicks that move a whole stack without merging or splitting are
+ * {@code PICKUP p} (exchanges the cursor with p) and {@code SWAP p h} (number key h over p, cursor empty: exchanges p with
+ * hotbar slot h). Each is one transposition touching a HUB: the cursor or a hotbar slot.
  * <p>
- * <b>Why this is the minimum</b> (the full argument is in docs/INVSORT-OPTIMALITY.md). Fix which stack ends where: that is
- * a permutation, and it splits into cycles. A cycle of length L needs at least L-1 transpositions (each transposition
- * changes the number of cycles by exactly one). A cycle with no hub in it needs L+1: none of its positions can be
- * touched without first joining a hub's cycle (one extra join), which must be split off again (one extra split). A cycle
- * holding an empty slot but no hotbar slot needs L, because the cursor's own emptiness can stand in for that slot's. So
- * for a fixed permutation the minimum is the sum of (L-1) + 0 / 1 / 2 per cycle, and this class reaches it exactly:
- * hotbar cycles by number-key swaps around one hotbar slot, the rest by carrying the cursor round the cycle.
- * <p>
- * What is left is choosing the permutation: which copy of an item fills which slot, where a displaced item goes, and
- * which cycles to join. Displaced items with no slot of their own go back to where the moved item came from (a slot
- * the layout does not use); every path with no hub in it is spliced into a cycle that has one, or into one shared cycle.
- * Copies of the same item are tried exhaustively (with a budget; past it the plan is still valid but
- * {@link Plan#provenMinimal} is false). Moves that split, merge, shift-click or drag stacks are never better: the
- * exhaustive check runs them too and none beats this plan on any instance.
+ * <b>Why this is the minimum</b> (full argument in docs/INVSORT-OPTIMALITY.md): for a fixed permutation a cycle of length
+ * L needs L-1 transpositions, L+1 with no hub in it, L with an empty slot but no hotbar slot. This class reaches that sum
+ * exactly; what is left is choosing the permutation (which copy fills which slot), tried exhaustively within a budget (past
+ * it the plan is valid but {@link Plan#provenMinimal} is false). Splitting, merging, shift-click or drag never beats it.
  */
 public final class InvSortPlanner {
 
@@ -117,9 +102,8 @@ public final class InvSortPlanner {
     }
 
     /**
-     * Whether two identities name the same item: equal ignoring case, or - when exactly one of them is an exact key
-     * ({@code ID|...}, see {@code InvSortMatch}) and the other an id alone (an older layout's slot) - the same id. Pure
-     * Java so the optimality check still compiles this file alone; with no {@code |} anywhere it is plain equality.
+     * Whether two identities name the same item: equal ignoring case, or one an exact key ({@code ID|...}) and the other
+     * an id alone with the same id. Pure Java so the optimality check compiles this file alone.
      */
     public static boolean same(String a, String b) {
         if (a == null || b == null) {
@@ -166,10 +150,8 @@ public final class InvSortPlanner {
                 needed.add(idPart(cur[t]));
             }
         }
-        // A layout slot that is already right still takes part when a wrong slot needs the same item: its copy may go to
-        // the wrong slot while another copy comes back to it. That is how a hotbar slot holding a matching copy brings
-        // a hub into a cycle that had none (the exhaustive check found it: [A,-,B,A,-] wanting 0=A 2=A 3=B is two swaps
-        // through slot 0, not three cursor clicks).
+        // A layout slot already right still takes part when a wrong slot needs the same item: its copy may move out while
+        // another comes back, which can bring a hotbar hub into a hub-less cycle.
         for (Map.Entry<Integer, String> e : new java.util.TreeMap<>(want).entrySet()) {
             int t = e.getKey();
             if (t >= 0 && t < n && !locked[t] && same(cur[t], e.getValue())
@@ -181,9 +163,8 @@ public final class InvSortPlanner {
         demands.addAll(wrong);
         demands.sort(null);
         wrongSet.addAll(wrong);
-        // Sources for each demand: any unlocked position holding that identity. Free positions (not in the layout) of
-        // one kind (hotbar / main) are interchangeable for the cost, so only as many of each kind as there are demands
-        // for that identity are offered (fewer branches, same optimum).
+        // Sources per demand: any unlocked position holding that identity. Free positions of one kind (hotbar / main) cost
+        // the same, so only as many of each kind as there are demands are offered.
         Map<String, Integer> demandCount = new HashMap<>();
         for (int t : demands) {
             demandCount.merge(want.get(t).toUpperCase(java.util.Locale.ROOT), 1, Integer::sum);

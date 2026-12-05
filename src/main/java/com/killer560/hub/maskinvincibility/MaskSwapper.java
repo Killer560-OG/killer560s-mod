@@ -29,47 +29,10 @@ import java.util.regex.Pattern;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * The mod's one death-item swap mechanism: {@code /stats} + a click on the mask in the menu for Spirit and
- * Bonzo, a rod throw for Phoenix.
- * <p>
- * killer560 (2026-09-21): "instead of it being in hotbar it should run /stats and click on it in my inventory,
- * or throw a rod to swap to phoenix. make sure there is delay of some sort between each action. Also make the
- * order it should use them as spirit, phoenix, bonzo."
- * <p>
- * <b>Why a separate class.</b> {@link MaskInvincibilityFeature} (proc timers) and {@code i4sensors.I4AutoMask}
- * (the Sharp Shooter timeline) both want to put a different mask on your head, with the same menu flow and the
- * same anti-spam rules. This is the single implementation both call: {@link #request} takes a target and a
- * requester label, refuses while another swap is running, and everything below - the gate calls, the inter-step
- * delay, the "don't retry, mark it missing" rule - applies once, for whoever asked. {@code I4AutoMask} has
- * already dropped its own copy of this flow in favor of this class; it is still not this agent's file.
- * <p>
- * <b>The rod.</b> A Phoenix pet cannot be equipped from {@code /stats}, and {@code /pets} is another menu and
- * another command. killer560's own route is a Hypixel <i>Autopet rule</i> keyed to holding a rod ("throw a rod
- * to swap to phoenix"): select the rod in the hotbar, cast it, and Hypixel's own rule summons Phoenix. This
- * sends no command at all for Phoenix - it is a hotbar select plus one right-click, spaced by the same delay -
- * and stays the default ({@link MaskInvincibilityConfig.PhoenixRoute#ROD}). The rod itself is found by real
- * item type ({@link #findRodSlot} - {@code Items.FISHING_ROD}, killer560 9.1), not by a name typed into a
- * settings-tab text box - every Skyblock rod skin/reforge/rarity is still that one vanilla item underneath,
- * so there is nothing to configure and nothing that silently stops matching after a rename.
- * <p>
- * <b>The /pets menu (regression fix, 2026-09-21).</b> Unifying the mod's two independent swap flows onto this
- * class dropped {@code i4sensors.I4AutoMask}'s old {@code /pets} walk - the one route that actually works
- * without an Autopet rule set up. It is ported back here, verbatim off the deleted class ({@code git show
- * <pre-unify commit>:.../I4AutoMask.java}: real menu title {@link #PETS_TITLE}, pet matched by "Phoenix" in its
- * hover name, "Click to despawn!" in its lore meaning it's already out, "Next Page" paging), as
- * {@link MaskInvincibilityConfig.PhoenixRoute#PETS} - a setting, not a second implementation. Two things use it:
- * killer560 can pick it directly in the tab, and {@link #request} falls back to it on its own whenever the rod
- * route can't find a rod, because a death-save silently doing nothing (his Autopet rule not being set up) is
- * worse than sending one extra command - it says so once in chat either way.
- * <p>
- * <b>Send rate.</b> A swap only ever starts from a real proc, an Auto Mask key press or the i4 timeline, never from a poll, and it
- * never retries: one command per swap ({@code /stats} for a mask, {@code /pets} for the Phoenix menu route - the
- * rod route sends none), and a failure (menu never opened, item not in the menu) marks that target unavailable
- * until the world changes, so the same miss cannot loop. On top of that {@link #MIN_COMMAND_GAP_MS} is a hard
- * floor between any two commands this class sends, {@code /pets} included - so a mask swap and a Phoenix-via-
- * pets swap can never both slip a command past it for what is effectively the same fight moment. Worst case is
- * therefore <b>6 commands per minute</b>, and in practice it is bounded by the masks' own cooldowns (Spirit 30s,
- * Phoenix 60s, Bonzo 180s), i.e. about 2/min in the worst real fight.
+ * The mod's one death-item swap: {@code /stats} + a menu click for Spirit and Bonzo, a rod throw (or the {@code /pets}
+ * menu) for Phoenix. Callers go through {@link #request}, which refuses while another swap runs. The rod route sends no
+ * command (Hypixel's Autopet rule summons Phoenix) and falls back to {@code /pets} with no rod. Never retries: a failure
+ * marks the target missing until the world changes; {@link #MIN_COMMAND_GAP_MS} floors the gap between commands.
  */
 public final class MaskSwapper {
 
@@ -77,33 +40,22 @@ public final class MaskSwapper {
     private static final String CHAT = "Mask";
 
     /** Hard floor between two commands this class sends, on top of everything else. Anti-mute, not anti-cheat. */
-    // 4s, not 10s. A 10s floor read as safe in isolation, but Auto i4 legitimately wants a swap at two
-    // points inside one device, and the second was being refused outright - the "anti-mute" measure was
-    // quietly breaking the feature it protects. Two /stats a few seconds apart is unremarkable traffic; a
-    // retry LOOP is what gets people muted, and there is still no retry anywhere in this class.
     public static final long MIN_COMMAND_GAP_MS = 4_000L;
     /** Give up on a swap this long after it started. One shot - see the class doc, there is no retry. */
     private static final long TIMEOUT_MS = 6_000L;
 
-    /** Real title from the deleted {@code I4AutoMask}, ported verbatim: {@code "Pets"} or {@code "(N/M) Pets"}. */
+    /** Menu title: {@code "Pets"} or {@code "(N/M) Pets"}. */
     private static final Pattern PETS_TITLE = Pattern.compile("^(?:\\((\\d+)/(\\d+)\\)\\s*)?Pets$");
-    /** Ported from the deleted class - stop paging through /pets after this many "Next Page" clicks. */
+    /** Stop paging through /pets after this many "Next Page" clicks. */
     private static final int MAX_PET_PAGES = 6;
 
     /**
-     * How long {@link #pickTarget} treats Phoenix as just handled, even though neither route can see it die
-     * again afterward (a rod throw has no confirmation at all; {@code /pets} only tells us at the moment we
-     * open it - see {@link #msSincePhoenixHandled()}). Long enough to bridge Auto i4's own two swap points
-     * (3.5s apart) so it stops needing its own local "already thrown" flag; short enough that a genuine second
-     * Phoenix pop later in the same fight - which the caller's own cooldown predicate already tracks
-     * separately - is never the thing blocking a real retry.
+     * How long Phoenix counts as just handled: neither route sees it despawn again. Bridges Auto i4's two swap
+     * points (3.5s apart) without a local flag.
      */
     private static final long PHOENIX_HANDLED_GUARD_MS = 5_000L;
 
-    /**
-     * ActionGate's own actors for this class's three kinds of action (the command, the menu click, the rod
-     * cast) - {@link ActionGate.Actor#MASK_SWAP_CMD}/{@code MASK_SWAP_MENU}/{@code MASK_SWAP_ROD}.
-     */
+    /** ActionGate actors for the command, the menu click and the rod cast. */
     private static final ActionGate.Actor CMD_ACTOR = ActionGate.Actor.MASK_SWAP_CMD;
     private static final ActionGate.Actor MENU_ACTOR = ActionGate.Actor.MASK_SWAP_MENU;
     private static final ActionGate.Actor WORLD_ACTOR = ActionGate.Actor.MASK_SWAP_ROD;
@@ -139,7 +91,7 @@ public final class MaskSwapper {
     private static Target target = null;
     private static String requester = "";
     private static long startedMs = 0L;
-    /** START_CLIENT_TICKs seen; a step waits until {@link #nextActionTick} (whole ticks, killer560 2026-10-16). */
+    /** START_CLIENT_TICKs seen; a step waits until {@link #nextActionTick}. */
     private static long tickNo = 0L;
     private static long nextActionTick = 0L;
     /** When a screen started holding up this swap's next command/hotbar/rod step (0 = not held up). */
@@ -154,16 +106,10 @@ public final class MaskSwapper {
     /** Set the moment a rod is thrown or {@code /pets} confirms Phoenix is out - see {@link #msSincePhoenixHandled()}. */
     private static long lastPhoenixRodThrowMs = 0L;
     private static long lastPhoenixConfirmedSummonMs = 0L;
-    /**
-     * Phoenix is the summoned pet, from Hypixel's own lines: "You summoned your Phoenix!", "Autopet equipped your
-     * [Lvl 100] Phoenix! VIEW RULE" (true) and "You despawned your Phoenix!" or another pet summoned (false). Kept across
-     * world changes, as the pet is. {@link #pickTarget} skips Phoenix while it is out: summoning it again buys nothing.
-     */
+    /** True while Phoenix is the summoned pet, read from Hypixel's lines; kept across world changes. {@link #pickTarget} skips it then. */
     private static boolean phoenixSummoned = false;
-    /** Server lines only: each starts at the line's start, where a player's message has his rank and name. The pet name is
-     *  letters, spaces and apostrophes, bounded, with an optional skin star. */
-    /** The pet name as any line carries it: an optional level before ("[Lvl 100] Phoenix") or after it ("Phoenix [Lvl 100]",
-     *  "(Lvl 100)", "Lvl 100"; 0.27.3 puts the level in the summon line, exact wording unknown), then the optional skin star. */
+    /** Server lines only, anchored at the line start so a player's message cannot match. */
+    /** Pet name with an optional level before or after it, then an optional skin star. */
     private static final String LVL = "(?:\\[Lvl \\d{1,3}]|\\(Lvl \\d{1,3}\\)|Lvl \\d{1,3})";
     private static final String PET = "(?:" + LVL + " )?([A-Za-z' ]{1,32}?)(?: " + LVL + ")?(?: \u2726)?(?: " + LVL + ")?";
     private static final Pattern SUMMONED = Pattern.compile("^You summoned your " + PET + "!$");
@@ -205,11 +151,8 @@ public final class MaskSwapper {
     public static boolean isBusy() { return stage != Stage.IDLE; }
 
     /**
-     * First target in {@code order} that is worth swapping to: not on cooldown (the caller owns that knowledge -
-     * the proc timers and the i4 tracker count it differently), not already on you, not known missing, and -
-     * Phoenix only - not just handled (see {@link #msSincePhoenixHandled()}).
-     *
-     * @return null when there is nothing to swap to, which is a normal outcome and must not be retried.
+     * First target in {@code order} worth swapping to: not on cooldown (the caller owns that), not on you, not
+     * known missing and, for Phoenix, not just handled. Null means nothing to swap to; do not retry.
      */
     public static Target pickTarget(List<Target> order, Predicate<Target> onCooldown) {
         Minecraft client = Minecraft.getInstance();
@@ -224,39 +167,24 @@ public final class MaskSwapper {
         return null;
     }
 
-    /**
-     * Milliseconds since either Phoenix route last did something ({@code null}/never handled reads as a huge
-     * number). Neither route can see the pet despawn again afterward, so this is a short anti-duplicate guard
-     * (see {@link #PHOENIX_HANDLED_GUARD_MS}), not a durable "Phoenix is out" fact - the real per-fight cooldown
-     * still belongs to whatever {@code onCooldown} predicate the caller passes {@link #pickTarget}.
-     */
+    /** Milliseconds since a Phoenix route last acted (huge if never): a short anti-duplicate guard, not a "Phoenix is out" fact. */
     public static long msSincePhoenixHandled() {
         long last = Math.max(lastPhoenixRodThrowMs, lastPhoenixConfirmedSummonMs);
         return last <= 0 ? Long.MAX_VALUE / 2 : System.currentTimeMillis() - last;
     }
 
-    /**
-     * Starts a swap. Refused (returns false, no side effects) while another swap is running, while the target
-     * is already known missing, or while the command floor has not elapsed. Callers must treat false as
-     * "not this time" and never loop on it.
-     */
+    /** Starts a swap. False (no side effects) while another runs, the target is known missing or the command floor has not elapsed; never loop on it. */
     public static boolean request(Target wanted, String who) {
         if (wanted == null || stage != Stage.IDLE) return false;
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) return false;
         if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
-            // A terminal or any other Hypixel menu is already up: /stats would stack a second container on
-            // top of it and the rod cast would be an interaction the server can see is impossible. Chat and the
-            // inventory refuse too (2026-10-16). One of the mod's own screens does not (killer560, 2026-11-26: "no they
-            // should close the menus"): the swap starts and the menu it opens closes his.
+            // A Hypixel menu, chat or the inventory is up: refuse. One of the mod's own screens is closed by the swap's menu instead.
             LOGGER.info("[MaskSwap] {} asked for {} - refused, a screen is open.", who, wanted.label());
             return false;
         }
         if (unavailable.contains(wanted)) return false;
-        // The rod route sends no command at all, so only a mask swap or a direct Phoenix-via-/pets request has
-        // to clear the floor here. A rod route that ends up falling back to /pets (no rod found) checks the
-        // same floor again at that point, in rodSelect() - it isn't known yet which command, if any, this
-        // swap will send.
+        // Only a mask swap or a direct /pets request clears the command floor here; a rod route that falls back to /pets checks it in rodSelect().
         boolean phoenixViaPets = wanted == Target.PHOENIX
                 && MaskInvincibilityConfig.getInstance().getPhoenixRoute() == MaskInvincibilityConfig.PhoenixRoute.PETS;
         // The sim answers /stats (SimWardrobe) but has no /pets menu, and a co-op guest has no menu server at all.
@@ -294,10 +222,7 @@ public final class MaskSwapper {
             return;
         }
         long now = System.currentTimeMillis();
-        // Nothing fires under a screen except in the menu this swap opened itself (killer560, 2026-10-16): a command,
-        // a hotbar switch or a rod cast waits while chat, the inventory or any screen but the mod's own is up. The wait does not
-        // count toward the timeout (which would mark the target missing); a screen kept open past SCREEN_WAIT_MS
-        // cancels the swap without marking anything.
+        // Nothing fires under a screen except the menu this swap opened: steps wait (not counted toward the timeout), and a screen held past SCREEN_WAIT_MS cancels the swap without marking anything missing.
         if (com.killer560.hub.util.ModScreens.blocksAutomation(client) && sendsOutsideAMenu(stage)) {
             if (blockedSinceMs == 0L) {
                 blockedSinceMs = now;
@@ -320,8 +245,7 @@ public final class MaskSwapper {
             abort("timeout");
             return;
         }
-        // Every step waits out the inter-step delay first; ActionGate's own one-action-per-tick pacing then
-        // applies on top of it (killer560: "make sure there is delay of some sort between each action").
+        // Each step waits out the inter-step delay; ActionGate's one-action-per-tick pacing applies on top.
         if (tickNo < nextActionTick) return;
         switch (stage) {
             case SEND_STATS -> sendStats(player, now);
@@ -382,9 +306,7 @@ public final class MaskSwapper {
     private static void rodSelect(LocalPlayer player, long now) {
         int slot = findRodSlot(player);
         if (slot < 0) {
-            // killer560's own route relies on a Hypixel Autopet rule he might not have set up - a death-save
-            // silently doing nothing is exactly the regression this whole change exists to fix, so fall back to
-            // the /pets menu instead of just giving up. That's a second command, so it still owes the floor.
+            // No rod found: fall back to /pets rather than do nothing. A second command, so it owes the floor.
             if (now - lastCommandMs < MIN_COMMAND_GAP_MS) {
                 ModChat.send(CHAT, ModChat.bad("No rod for Phoenix, and /pets can't send yet (command floor)."));
                 abort("no rod, floored");
@@ -425,9 +347,7 @@ public final class MaskSwapper {
         abort("rod done");
     }
 
-    // ------------------------------------------------------------------ /pets (Phoenix menu route)
-    // Ported off the deleted i4sensors.I4AutoMask (pre-unify commit, its AWAIT_PETS/tickMenu pets branch) -
-    // same title pattern, same "Phoenix" hover-name match, same "Click to despawn!" lore check, same paging.
+    // /pets route (Phoenix): menu title pattern, "Phoenix" hover-name match, "Click to despawn!" lore check, paging.
 
     private static void sendPets(LocalPlayer player, long now) {
         if (!ActionGate.tryAct(CMD_ACTOR)) return;
@@ -504,7 +424,7 @@ public final class MaskSwapper {
                     if (!ActionGate.tryAct(MENU_ACTOR, screen)) return;
                     petPagesTried++;
                     menuFirstSeenMs = 0L;
-                    startedMs = now; // fresh timeout for the next page, same as the deleted class did
+                    startedMs = now; // fresh timeout for the next page
                     client.gameMode.handleContainerInput(screen.getMenu().containerId, i, 0, ContainerInput.PICKUP, player);
                     nextActionTick = tickNo + stepDelayTicks();
                     return;
@@ -518,14 +438,7 @@ public final class MaskSwapper {
     }
 
 
-    /**
-     * killer560 9.1: "Remove the rod text section as well it should auto detect the rod." Used to match a
-     * user-typed substring against each hotbar item's display name - fragile (a renamed/reforged rod, or a
-     * typo in the box, silently stopped matching) and needed its own settings-tab text field. The Autopet
-     * "on rod cast" rule triggers off actually casting a real fishing rod, so the base vanilla item type
-     * ({@code Items.FISHING_ROD} - every Skyblock rod skin, reforge and rarity is still that item under the
-     * hood) is the one thing that always identifies it, with nothing to configure.
-     */
+    /** The rod is found by item type: every Skyblock rod skin, reforge and rarity is still {@code Items.FISHING_ROD}. */
     private static int findRodSlot(LocalPlayer player) {
         for (int i = 0; i < 9; i++) {
             ItemStack stack = player.getInventory().getItem(i);

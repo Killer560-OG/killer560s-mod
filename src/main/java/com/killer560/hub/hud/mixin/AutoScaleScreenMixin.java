@@ -15,12 +15,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Auto Scale for the mod's own screens (see {@link AutoScale}), done once here instead of in thirty screens.
  * <p>
- * A screen scaled by {@code F} is laid out on a virtual canvas {@code F} times smaller than the real GUI area
- * ({@code init}/{@code resize} get {@code width / F, height / F}), drawn with the pose scaled by {@code F}, and sees
- * the mouse divided by {@code F} ({@link AutoScaleMouseMixin}). All three use the factor stored when the screen was
- * laid out, so a widget is clicked exactly where it is drawn. Scissor rectangles go through the pose
- * ({@code GuiGraphicsExtractor.enableScissor} transforms by it, javap 26.1.2 and 26.2), so clipped lists still clip
- * in the right place. Every target below has the same descriptor on 26.1.2 and 26.2 (javap, 2026-10-05).
+ * A screen scaled by {@code F} is laid out on a virtual canvas {@code F} times smaller than the real GUI area, drawn
+ * with the pose scaled by {@code F}, and sees the mouse divided by {@code F} ({@link AutoScaleMouseMixin}). All three use
+ * the factor stored when the screen was laid out, so a widget is clicked where it is drawn. Scissors go through the
+ * pose, so clipped lists still clip in the right place.
  */
 @Mixin(Screen.class)
 public abstract class AutoScaleScreenMixin {
@@ -53,14 +51,12 @@ public abstract class AutoScaleScreenMixin {
                                              CallbackInfo ci) {
         Screen self = (Screen) (Object) this;
         killer560smod$autoScalePushed = false;
-        // Not while a mouse button is held: the HUD Scale slider sizes this very menu now (2026-10-08), and a relayout
-        // mid-drag would rebuild the slider out from under the cursor. It lays out on the first frame after release.
-        // ...except a mod-menu slider's own drag (ThemedSliderButton#liveDragKey): ModScreen hands that drag to the
-        // rebuilt slider, so HUD Scale resizes the menu live while it is dragged (killer560, 2026-10-13).
+        // Not while a mouse button is held: a relayout mid-drag would rebuild the HUD Scale slider under the cursor. It
+        // lays out on the first frame after release, except a mod-menu slider's own drag (ThemedSliderButton#liveDragKey),
+        // which ModScreen hands to the rebuilt slider so HUD Scale resizes the menu live.
         boolean liveSlider = com.killer560.hub.gui.ThemedSliderButton.liveDragKey() != null && self.isDragging();
         if (AutoScale.needsRelayout(self) && (liveSlider || (!self.isDragging() && !killer560smod$leftMouseDown()))) {
-            // Auto Scale was toggled (or its factor moved) while this screen was open - usually from the very menu
-            // holding the toggle. Lay it out again before drawing so drawing, layout and mouse agree.
+            // Auto Scale was toggled or its factor moved while this screen was open: lay it out again before drawing.
             Window window = Minecraft.getInstance().getWindow();
             self.resize(window.getGuiScaledWidth(), window.getGuiScaledHeight());
         }

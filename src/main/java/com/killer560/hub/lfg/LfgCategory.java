@@ -4,12 +4,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The Custom Party Finder's activities (killer560's to-do item 1, 2026-10-18; Kuudra is left out until he asks for it; Misc
- * added the same day), in his order: the start screen offers each. Each names the relay's category id, the largest party it allows (the relay checks the same numbers), the
- * activities a listing picks from, and the numeric requirements a listing can set.
+ * The Custom Party Finder's activities, in the start screen's order. Each names the relay's category id, the largest party
+ * it allows (the relay checks the same numbers), its activities and the numeric requirements a listing can set.
  * <p>
- * Only requirements this mod can read for another player are CHECKED against a joiner ({@link LfgRequirements}): Catacombs
- * level, total secrets and the floor's S+ PB, from the Party Finder stats cache (the relay checks the same three). The rest are shown to everyone but never checked, and say so.
+ * Only requirements readable for another player are CHECKED against a joiner ({@link LfgRequirements}): Catacombs level,
+ * total secrets and the floor's S+ PB, from the Party Finder stats cache. The rest are shown but never checked.
  */
 public enum LfgCategory {
     DUNGEONS("dungeons", "Dungeons", 5,
@@ -18,7 +17,7 @@ public enum LfgCategory {
                     new Field("pb", "S+ PB", 3599))), // "pb" is PB below (an enum constant cannot name it yet)
     DIANA("diana", "Diana", 5, List.of("Diana"), List.of()),
     FISHING("fishing", "Fishing", 5, List.of("Fishing"), List.of()),
-    /** Any party that fits none of the others (killer560, 2026-10-18); its activity is typed, not picked. */
+    /** Any party that fits none of the others; its activity is typed, not picked. */
     MISC("misc", "Misc", 5, List.of("Misc"), List.of());
 
     /** The PB requirement's key: the floor's S+ personal best, in whole seconds, at most this fast (lower is harder). */

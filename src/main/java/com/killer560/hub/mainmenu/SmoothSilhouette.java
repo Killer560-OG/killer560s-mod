@@ -4,17 +4,14 @@ import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.hud.GuiRects;
 
 /**
- * The slime boss scene's character as a smooth silhouette after the theme's designer's reference (2026-10-16: "could you
- * make the actual silhouette kind of based more on this? ... instead of flowing hair ... use a hoodie"): a girl in an
- * oversized hoodie with the hood up and cat ears on the hood, the hem at mid-thigh, slim legs, sneakers, natural
- * proportions (the hooded head about a seventh of her height). She stands on the left facing the boss, one sleeve hanging,
- * the other hand holding a clean blade low and forward; the edges facing the boss are lit.
+ * The slime boss scene's character as a smooth silhouette: a girl in an oversized hoodie with the hood up and cat ears
+ * on it, the hem at mid-thigh, slim legs, sneakers, natural proportions. She stands on the left facing the boss, one
+ * sleeve hanging, the other hand holding a clean blade low and forward; the edges facing the boss are lit.
  * <p>
  * The shape is a union of soft primitives (ellipses and tapered capsules) measured as a signed distance in real screen
- * pixels. Once per screen size it is rasterized into spans at screen resolution - inside pixels dark, the one-pixel edge at
- * half alpha (antialiasing), and the pixels within a few of the edge facing the boss in the rim color - and runs that repeat
- * on the next row are merged into one rectangle. A frame then only replays those rectangles under a pose scaled to real
- * pixels; it allocates nothing beyond the batch's own parts.
+ * pixels. Once per screen size it is rasterized into spans (inside dark, the one-pixel edge at half alpha, the pixels
+ * near the edge facing the boss in the rim color), and runs repeating on the next row are merged into one rectangle. A
+ * frame only replays those rectangles under a pose scaled to real pixels, allocating nothing beyond the batch's parts.
  */
 final class SmoothSilhouette {
 
@@ -23,7 +20,7 @@ final class SmoothSilhouette {
 
     private static final int SHADOW = 0xFF030704;
 
-    // ---- the shape, in head heights; x toward the boss (right), y down from the top of the hood ---------------------
+    // The shape, in head heights; x toward the boss (right), y down from the top of the hood.
     /** Ellipses: cx, cy, rx, ry. */
     private static final float[][] ELLIPSES = {
             {0.00f, 0.62f, 0.50f, 0.58f},   // the hood, up
@@ -97,7 +94,7 @@ final class SmoothSilhouette {
         return Math.sqrt(dx * dx + dy * dy) - (ra + (rb - ra) * t);
     }
 
-    // ---- the rasterized spans (rebuilt only when the screen size or GUI scale changes) -----------------------------
+    // The rasterized spans, rebuilt only when the screen size or GUI scale changes.
     private static int builtW = -1;
     private static int builtH = -1;
     private static int builtScale = -1;

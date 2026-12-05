@@ -14,14 +14,11 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Persisted Auto Inventory Sorter settings. Ships disabled by default, same as every other new feature in this
- *  mod - it automates real container clicks, so it is also hard-gated on
+/** Persisted Auto Inventory Sorter settings. Off by default and hard-gated on
  *  {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED} (see {@link #isEnabled()}).
  *  <p>
- *  Pacing is in client TICKS since 2026-10-08 (killer560: "it should have a slider for ticks between sorting ...
- *  Have a random slider essentially to it as an option as well"): every click waits {@link #ticksBetweenMoves} plus
- *  0..{@link #randomExtraTicks} more. A file from before then has {@code minDelayMs}/{@code maxDelayMs}; they are
- *  converted once, from the old keys, at 50 ms a tick. Per-layout keybinds live here too (layout name -> key code). */
+ *  Pacing is in client TICKS: every click waits {@link #ticksBetweenMoves} plus 0..{@link #randomExtraTicks} more. An old
+ *  file's {@code minDelayMs}/{@code maxDelayMs} are converted once at 50 ms a tick. Per-layout keybinds live here too. */
 public final class InventorySorterConfig {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -42,21 +39,20 @@ public final class InventorySorterConfig {
     /** Layout name -> key (or mouse-button, {@link KeyUtil#MOUSE_CODE_BASE}) code that applies it. Insertion ordered. */
     private final Map<String, Integer> layoutKeys = new LinkedHashMap<>();
     private final Map<String, Integer> layoutKeysReadOnly = java.util.Collections.unmodifiableMap(layoutKeys);
-    /** Key (or mouse-button) code that opens the layouts menu (killer560, 2026-11-01), {@link KeyUtil#NONE} for none. */
+    /** Key (or mouse-button) code that opens the layouts menu, {@link KeyUtil#NONE} for none. */
     private int openMenuKey = KeyUtil.NONE;
-    /** Layout names in the order the menu shows them, dragged there (killer560, 2026-11-01). A name missing from it
-     *  sorts after these, alphabetically. */
+    /** Layout names in the menu's dragged order. A name missing from it sorts after these, alphabetically. */
     private final java.util.List<String> layoutOrder = new java.util.ArrayList<>();
     /** Instant (0-tick): every click of the sort in ONE client tick, without opening the inventory screen. Off by
      *  default; see docs/FEATURES.md for what it does to the packet pattern. */
     private boolean instant = false;
-    /** Dump Into Chest (killer560, 2026-11-04): show the button on chest screens. */
+    /** Dump Into Chest: show the button on chest screens. */
     private boolean dumpButton = true;
     /** Dump Into Chest also moves the hotbar (never slot 8). Off by default. */
     private boolean dumpHotbar = true;
-    /** Fetch Missing From Sacks (invsortsacks-1113): what no storage page holds is asked of the sacks with /gfs. */
+    /** Fetch Missing From Sacks: what no storage page holds is asked of the sacks with /gfs. */
     private boolean fetchSacks = true;
-    /** Sell/Drop Listed Items Before Sorting (invsort-selldrop-1204): Auto Sell's sell list is sold and its drop list thrown out first. */
+    /** Sell/Drop Listed Items Before Sorting: Auto Sell's sell list is sold and its drop list thrown out first. */
     private boolean sellDropFirst = false;
     /** Key (or mouse button) code that dumps into the open chest, KeyUtil.NONE for none. */
     private int dumpKey = KeyUtil.NONE;
@@ -93,7 +89,7 @@ public final class InventorySorterConfig {
             cfg.openMenuKey = KeyUtil.sanitizeBind(ConfigJson.getInt(obj, "openMenuKey", KeyUtil.NONE));
             cfg.instant = ConfigJson.getBool(obj, "instant", cfg.instant);
             cfg.dumpButton = ConfigJson.getBool(obj, "dumpButton", cfg.dumpButton);
-            // Dump Hotbar became ON by default (dumpbtn-1105): a file without the version key gets it ON once.
+            // Dump Hotbar is ON by default: a file without the version key gets it ON once.
             cfg.dumpHotbar = !obj.has("dumpHotbarV2") || ConfigJson.getBool(obj, "dumpHotbar", cfg.dumpHotbar);
             cfg.fetchSacks = ConfigJson.getBool(obj, "fetchSacks", cfg.fetchSacks);
             cfg.sellDropFirst = ConfigJson.getBool(obj, "sellDropFirst", cfg.sellDropFirst);
@@ -151,8 +147,7 @@ public final class InventorySorterConfig {
         }
     }
 
-    /** Gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED}: it clicks container slots for
-     *  you, same category as Auto Croesus. */
+    /** Gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED}: it clicks container slots. */
     public boolean isEnabled() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && enabled && com.killer560.hub.util.SkyblockGate.allows();
     }

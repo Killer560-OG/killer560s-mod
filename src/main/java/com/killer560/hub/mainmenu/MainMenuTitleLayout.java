@@ -23,8 +23,8 @@ import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Themed title screen button layout (2026-09-15, killer560): no Realms button, no language / accessibility /
- * friends / Mod Menu icon buttons, and "Swap Accounts" moved from the top-left corner into the main button column:
+ * Themed title screen button layout: no Realms button, no language / accessibility / friends / Mod Menu icon buttons,
+ * and "Swap Accounts" moved into the main button column:
  * <pre>
  *   Singleplayer
  *   Multiplayer
@@ -37,38 +37,26 @@ import com.killer560.hub.compat.McCompat;
  *   Options... | Quit Game
  *        Playing as &lt;name&gt;   (dim line, or button tooltip when there's no vertical room)
  * </pre>
- * Runs from a Fabric {@code ScreenEvents.AFTER_INIT} listener, which fires after {@code TitleScreen.init()}
- * and every mixin TAIL on it, on first open AND on every resize / GUI-scale change / return from a child
- * screen (Fabric wraps both {@code Screen.init(II)} and {@code Screen.resize(II)}). The listener is
- * registered in a phase ordered AFTER Fabric's default phase, so ModMenu's own AFTER_INIT listener (default
- * phase; finds the Realms button by its "menu.online" key to insert/replace/shrink next to it) has always
- * run first - removing Realms before ModMenu saw it would make ModMenu silently skip its Mods button.
+ * Runs from a Fabric {@code ScreenEvents.AFTER_INIT} listener (after {@code TitleScreen.init()} and its mixin TAILs, on
+ * first open and on every resize / GUI-scale change / return from a child screen). It is registered in a phase AFTER
+ * Fabric's default one so ModMenu's own listener, which finds the Realms button by its "menu.online" key, runs first;
+ * removing Realms earlier would make ModMenu skip its Mods button.
  * <p>
- * Nothing is keyed on pixel positions from other mods: Realms / language / accessibility / Options / Quit are
- * found by their translation keys (javap 26.1.2: TitleScreen uses "menu.online", "menu.options", "menu.quit";
- * CommonButtons.language/accessibility use "options.language" / "options.accessibility"), ModMenu's widgets
- * by class name (no hard runtime dependency), 26.2's Friends icon through {@code McCompat.isFriendsButton}
- * (a FriendsButton; 26.1.2 has none), and our button by its marker class.
+ * Nothing is keyed on pixel positions from other mods: Realms / language / accessibility / Options / Quit are found by
+ * their translation keys, ModMenu's widgets by class name (no hard dependency), 26.2's Friends icon through
+ * {@code McCompat.isFriendsButton}, and our button by its marker class.
  * <p>
- * 26.2 (javap): TitleScreen.init puts a row of icons (friends, language, accessibility) between the column and
- * Options/Quit, and Mod Menu 20's "icon" style adds a {@code SmallModMenuButtonWidget} to that row (Mod Menu 18
- * on 26.1.2 used {@code UpdateCheckerTexturedButtonWidget} beside Quit instead). The row stayed at its old y on
- * top of the rebuilt column (killer560, 2026-10-13: "it has the friends and mod menu thing on my main screen on
- * 26.2 and that should be hidden"), so every icon in it is removed, on both versions. Mod Menu's list stays
- * reachable from the pause menu's Mods button and its "Open Mod Menu" key (Controls, Miscellaneous, unbound by
- * default). Its full-width "classic" Mods row goes too (killer560, 2026-10-13: the mod menu thing "should be
- * hidden"), so both versions show the same column whatever Mod Menu's style. The column is rebuilt from
- * scratch each init, so whatever ModMenu's button style shifted, it ends up in the same place.
+ * 26.2's TitleScreen puts an icon row (friends, language, accessibility) between the column and Options/Quit, and Mod
+ * Menu 20's "icon" style adds a button to it; every icon in it is removed, on both versions, and so is Mod Menu's
+ * full-width "classic" Mods row, so the column is the same whatever Mod Menu's style. Mod Menu stays reachable from the
+ * pause menu's Mods button and its "Open Mod Menu" key. The column is rebuilt from scratch each init.
  * <p>
- * Removing the Realms button is safe: TitleScreen keeps no field for it (fields: splash,
- * realmsNotificationsScreen, fading, fadeInStart, logoRenderer). The only thing tied to its position is
- * {@code RealmsNotificationsScreen}, which draws its news/invite/trial icons at the hard-coded Realms slot -
- * {@code mixin.MainMenuRealmsNotificationsMixin} cancels that draw while {@link #isAppliedTo} the current
- * screen. ModMenu's update badge is drawn by ModMenuButtonWidget relative to its own x/y/width, so it moves
- * with the button.
+ * Removing Realms is safe: TitleScreen keeps no field for it. The only thing tied to its slot is
+ * {@code RealmsNotificationsScreen}, whose icon draw {@code mixin.MainMenuRealmsNotificationsMixin} cancels while
+ * {@link #isAppliedTo} the screen.
  * <p>
- * Only while {@link MainMenuTheme#active()}; otherwise nothing is touched and (see accounts TitleScreenMixin)
- * the old top-left SettingsButtonWidget is used, i.e. the title screen is fully vanilla again.
+ * Only while {@link MainMenuTheme#active()}; otherwise nothing is touched and the old top-left SettingsButtonWidget
+ * is used (see accounts TitleScreenMixin).
  */
 public final class MainMenuTitleLayout {
 
@@ -110,19 +98,9 @@ public final class MainMenuTitleLayout {
     private static final String KEY_QUIT = "menu.quit";
     private static final String KEY_MULTIPLAYER = "menu.multiplayer";
 
-    /**
-     * The Dungeon Sim row, kept by reference so a re-layout moves it instead of adding a second one.
-     *
-     * <p>killer560 (2026-09-28): "Put the join sim right below the multiplayer button there." It used to sit in
-     * the corner of the Multiplayer SERVER LIST, which was a misreading of his earlier "its own option to join
-     * under multiplayer on the main menu" - he meant the main menu's own column, under the Multiplayer button.
-     *
-     * <p>It goes in HERE rather than in its own {@code AFTER_INIT} listener because this class already owns the
-     * title screen's column: it collects the full-width buttons, sorts them and lays them out at an even step,
-     * shifting the Options/Quit row to suit. A button added from outside would either be swept up as an
-     * anonymous column member and land wherever its y happened to sort, or be positioned by hand and then be
-     * moved by this code on the next resize.
-     */
+    /** The Dungeon Sim row, kept by reference so a re-layout moves it instead of adding a second one. It is added here
+     *  rather than from its own listener because this class owns the column: an outside button would be swept up as an
+     *  anonymous column member or be moved by this code on the next resize. */
     private static WeakReference<AbstractWidget> simButton = new WeakReference<>(null);
 
     private static final String KEY_LANGUAGE = "options.language";
@@ -151,10 +129,9 @@ public final class MainMenuTitleLayout {
         });
     }
 
-    /** True while the themed layout (Realms removed) is in effect on {@code screen}. Deliberately not gated on
-     *  {@link MainMenuTheme#active()}: if a later error flips the theme off while this screen is open, the Realms
-     *  button is still physically gone until the next init (which resets {@link #appliedTo}), so its
-     *  notification icons must stay hidden too instead of reappearing next to Swap Accounts. */
+    /** True while the themed layout (Realms removed) is in effect on {@code screen}. Not gated on
+     *  {@link MainMenuTheme#active()}: if an error flips the theme off while the screen is open, the Realms button is
+     *  still gone until the next init, so its notification icons must stay hidden too. */
     public static boolean isAppliedTo(Screen screen) { return screen != null && appliedTo.get() == screen; }
 
 
@@ -166,8 +143,7 @@ public final class MainMenuTitleLayout {
         }
     }
 
-    /** The Dungeon Sim row: a plain vanilla Button like the rest of the column, so it is drawn in the main menu's
-     *  theme by MainMenuButtonMixin exactly like Singleplayer (it was a SettingsButtonWidget in the mod menu's style). */
+    /** The Dungeon Sim row: a plain vanilla Button, drawn in the main menu's theme by MainMenuButtonMixin. */
     public static final class DungeonSimButton extends Button.Plain {
         private DungeonSimButton(int x, int y, int width, int height, Component message, OnPress onPress) {
             super(x, y, width, height, message, onPress, DEFAULT_NARRATION);
@@ -321,15 +297,7 @@ public final class MainMenuTitleLayout {
                     sim = new DungeonSimButton(cx - COLUMN_WIDTH / 2, oldRowY, COLUMN_WIDTH, ROW_HEIGHT,
                             Component.literal("Dungeon Sim"), btn -> McCompat.setScreen(Minecraft.getInstance(),
                                     com.killer560.hub.roomsim.SimMenuScreen.open(screen)));
-                    // killer560 (2026-09-28, and again on 2026-09-30): "the button for the sim still doesnt
-                    // load in like the other buttons do." It fades with them now, and nothing here does it.
-                    //
-                    // The first attempt hid the row for a second and then popped it in at full opacity, on the
-                    // theory that a widget added after init could not join vanilla's fade. That theory was
-                    // wrong: TitleScreen fades by walking its children every frame and calling setAlpha on each
-                    // AbstractWidget, and this button IS one of its children - it was being handed the right
-                    // alpha all along. SettingsButtonWidget drew with hardcoded 0xFF colors and ignored it.
-                    // Fixed there, so the button simply fades like the rest and this needs no timer at all.
+                    // Fades with the rest of the column: TitleScreen calls setAlpha on every child each frame.
                     // Into the screen's widget list at the matching spot, so tab order follows what you see.
                     int idx = widgets.indexOf(multiplayer);
                     if (idx >= 0) {
@@ -347,9 +315,7 @@ public final class MainMenuTitleLayout {
                 simButton = new WeakReference<>(null);
             }
 
-            // The mod's own settings, straight from the title screen (killer560, 2026-10-15: "add a button on the main menu
-            // to open my mod's settings and edit them from the main menu"). Above Swap Accounts; closing the menu returns
-            // here (ModScreen.onClose goes back to its parent).
+            // The mod's own settings, straight from the title screen, above Swap Accounts.
             AbstractWidget modSettings = null;
             for (AbstractWidget w : widgets) {
                 if (w instanceof ModSettingsButton) {
@@ -369,15 +335,14 @@ public final class MainMenuTitleLayout {
             }
             modSettings.visible = true;
 
-            // The built-in mod list (killer560, 2026-11-04: "add another button for mods that opens a browser to see all
-            // of their mods"), the top of the Mod Settings section; its own switch in the Mods Screen card.
+            // The built-in mod list, the top of the Mod Settings section; its own switch is in the Mods Screen card.
             AbstractWidget modsList = null;
             for (AbstractWidget w : widgets) {
                 if (w instanceof ModsButton) {
                     modsList = w;
                 }
             }
-            // Mod Menu, when installed, owns the Mods button (killer560, 2026-11-05); ours only stands in without it.
+            // Mod Menu, when installed, owns the Mods button; ours only stands in without it.
             if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("modmenu")
                     && com.killer560.hub.modlist.ModListConfig.getInstance().isEnabled()) {
                 if (modsList == null) {
@@ -391,7 +356,7 @@ public final class MainMenuTitleLayout {
             } else if (modsList != null) {
                 removeWidget(screen, widgets, modsList);
             }
-            // Mods takes the top slot and Mod Settings sits under it (killer560, 2026-12-01: flip them); no Mods, no gap.
+            // Mods takes the top slot and Mod Settings sits under it; no Mods, no gap.
             column.add(modSettings);
 
             AbstractWidget whatsNew = null;
@@ -414,8 +379,8 @@ public final class MainMenuTitleLayout {
             }
 
             int rows = column.size();
-            // Three sections (killer560, 2026-11-13): play rows up to Dungeon Sim, then Mod Settings to Swap Accounts,
-            // then Options | Quit, each break the same divider gap and rule.
+            // Three sections: play rows up to Dungeon Sim, then Mod Settings to Swap Accounts, then Options | Quit, each
+            // break the same divider gap and rule.
             int split = Math.max(0, column.indexOf(modSettings) - (column.contains(modsList) ? 1 : 0));
             int breaks = split > 0 ? 1 : 0;
             int base = screen.height / 4 + 48;
@@ -475,7 +440,7 @@ public final class MainMenuTitleLayout {
                 removeWidget(screen, widgets, m);
             }
 
-            // The frosted panel behind the column and the Options/Quit row (2026-10-15), with a rule between them.
+            // The frosted panel behind the column and the Options/Quit row, with a rule between them.
             int lastBottom = column.get(rows - 1).getY() + ROW_HEIGHT;
             ruleY = (lastBottom + rowY) / 2;
             int padTop = Math.max(4, Math.min(10, start - LOGO_BOTTOM + 4));
@@ -515,11 +480,10 @@ public final class MainMenuTitleLayout {
         }
     }
 
-    /** Themed menu OFF (killer560, 2026-11-16: "move the swap account buttons and the dungeon sim button and other stuff
-     *  that is needed onto the normal lines and make it fit the default minecraft theme"): plain vanilla Buttons in the
-     *  vanilla column, under whatever vanilla (and other mods) put above Options. Rows: Dungeon Sim | Mods,
-     *  What's New | Mod Settings (Dungeon Sim | Mod Settings and What's New alone when Mod Menu owns Mods), Swap Accounts with the account name. The lower
-     *  vanilla rows move down by the rows added; a short window first lifts the column, then tightens the row step. */
+    /** Themed menu OFF: plain vanilla Buttons in the vanilla column, under whatever vanilla (and other mods) put above
+     *  Options. Rows: Dungeon Sim | Mods, What's New | Mod Settings (Dungeon Sim | Mod Settings and What's New alone when
+     *  Mod Menu owns Mods), Swap Accounts with the account name. The lower vanilla rows move down by the rows added; a
+     *  short window first lifts the column, then tightens the row step. */
     private static void applyVanilla(Screen screen) {
         try {
             List<AbstractWidget> widgets = Screens.getWidgets(screen);
@@ -664,7 +628,7 @@ public final class MainMenuTitleLayout {
 
     /** "Playing as <name>" as a chip centered under the panel when it fits above the footer band; otherwise (very
      *  small windows / huge GUI scale) as the button's tooltip instead. The name is always the account's real one,
-     *  never Name Changer's (killer560, 2026-10-15: "Do not have the custom ign color work on this page"). */
+     *  never Name Changer's. */
     private static void installPlayingAs(Screen screen, SwapAccountsButton swap, String name, int cx, int chipY) {
         if (chipY + CHIP_HEIGHT > screen.height - FOOTER_CLEARANCE) {
             swap.setTooltip(Tooltip.create(Component.literal("Playing as " + name)));

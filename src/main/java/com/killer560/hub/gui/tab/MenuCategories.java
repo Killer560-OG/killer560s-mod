@@ -8,17 +8,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The Option A menu's categories (2026-10-12; killer560 left the grouping to us): Home, then Dungeons, Mining (the pre-2.0
- * mining features, 2026-11-01), Foraging (2026-11-23), HUD, Chat, Items, Social, Cosmetics, Misc, then Profiles - Favorites sits after Home in the sidebar but is not a category of its own.
+ * The Option A menu's categories: Home, Dungeons, Mining, Foraging, HUD, Chat, Items, Social, Cosmetics, Misc, then Profiles.
+ * Favorites sits after Home in the sidebar but is not a category.
  *
- * <p>The feature tabs themselves are still made by the old category folders ({@link DungeonTab}, {@link HudElementsTab},
- * {@link GeneralTab}, {@link DisplayTab}, {@link HelpersTab}, ...), which keep every {@code CHEAT_FEATURES_ENABLED} gate
- * where it was; this class only regroups what they built. Each leaf remembers the category it USED to live in
- * ({@link #legacyCategory}), because the setting tooltips scoped by category ("dungeon/mode", "hud elements/scale",
- * "helpers/mode") are keyed by those names - so no tooltip changes or goes missing with the regroup.
+ * <p>The feature tabs are still made by the old category folders ({@link DungeonTab}, {@link HudElementsTab}, ...), which keep every
+ * {@code CHEAT_FEATURES_ENABLED} gate; this class only regroups them. Each leaf remembers its old category ({@link #legacyCategory})
+ * because category-scoped tooltip keys ("dungeon/mode", "hud elements/scale") use those names.
  *
- * <p>Inside a category every legit section comes first and every cheat-only one after it (the menu placement rule: the
- * menu draws the cheat block under one red "Cheat" header), each run alphabetical by display name - see {@link #cheatLast}.
+ * <p>Inside a category legit sections come first, then cheat-only ones, each run alphabetical ({@link #cheatLast}).
  */
 public final class MenuCategories {
 
@@ -47,7 +44,6 @@ public final class MenuCategories {
         FolderTab hud = new HudElementsTab();
         FolderTab helpers = new HelpersTab();
         FolderTab dungeon = new DungeonTab();
-        // The pre-2.0 Mining category (to-do Doc, 2026-11-01): its tabs are made by MiningQolTab, like the other folders.
         // Not in a testing jar (RemoveFor20): no Mining or Foraging category, no card.
         List<FolderTab> folders = new ArrayList<>(List.of(general, display, chat, social, cosmetics, items, hud, helpers, dungeon));
         FolderTab mining = RemoveFor20.ACTIVE ? new MiningQolTab() : null;
@@ -147,8 +143,8 @@ public final class MenuCategories {
         return t;
     }
 
-    /** The name of the category {@code tab} lived in before 2026-10-12 ("Dungeon", "Hud Elements", "General", ...),
-     *  for the category-scoped tooltip keys. Its current category's name for anything made after that. */
+    /** The category name the tab had before the regroup ("Dungeon", "Hud Elements", ...), for category-scoped tooltip keys;
+     *  its current category's name for anything newer. */
     public static String legacyCategory(BaseTab tab) {
         String s = LEGACY.get(tab);
         return s != null ? s : category(tab).name;
@@ -173,12 +169,7 @@ public final class MenuCategories {
         return out;
     }
 
-    /**
-     * The one ordering rule (killer560, 2026-10-14: "sort them alphabetically or something of your choosing"): inside a
-     * category every legit tab comes first, then every cheat-only one, and each of those two runs is alphabetical by the
-     * tab's display name, ignoring case. The Secrets and Puzzle Solvers groups are placed by their own names like any
-     * tab and sort their own sections the same way.
-     */
+    /** The one ordering rule: in a category legit tabs first, then cheat-only, each run alphabetical by display name ignoring case. */
     static List<BaseTab> cheatLast(List<BaseTab> in) {
         List<BaseTab> legit = new ArrayList<>();
         List<BaseTab> cheat = new ArrayList<>();

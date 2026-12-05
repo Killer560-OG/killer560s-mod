@@ -24,36 +24,12 @@ import org.slf4j.Logger;
 import java.util.regex.Pattern;
 
 /**
- * Kick Rejoin Timer (killer560, 2026-11-03: "it should be for kicked to spawn. when you have to wait 1m to rejoin"):
- * The {@code SkyBlockKickDuration}, our own code. Kicked out of SkyBlock into a Hypixel lobby, Hypixel will not
- * let you back in for about a minute; a HUD counts it down and a title and sound say when you can rejoin.
- * <p>
- * The lines, as they appear in his own logs (26.1.2 Dungeons / Mod Only Test, July-October 2026):
- * <ul>
- *   <li>Start: "You were kicked while joining that server!" (after "Exception Connecting:ReadTimeoutException", then
- *       "You tried to rejoin too fast, please try again in a moment!" and the Prototype Lobby), and "A kick occurred in
- *       your connection, so you were put in the SkyBlock lobby!" ("An exception occurred ... SkyBlock Lobby!" too).
- *       Measured from those lines to "Welcome to Hypixel SkyBlock!": 61-82 s when he had to wait (refusals came up to
- *       79 s in), so the default wait is 60 s.</li>
- *   <li>The wait is always {@link #WAIT_MS} from the kick line (killer560, 2026-11-03: "have it be 60 seconds no
- *       matter what that's what's hypixels rejoin policy"). Hypixel's refusals while waiting ("Cannot join SkyBlock for
- *       a moment! (Queue join in cooldown)", "You tried to rejoin too fast, please try again in a moment!") change
- *       nothing.</li>
- *   <li>Not counted: "You were spawned in Limbo." (an AFK / timeout limbo: his logs show SkyBlock again 10-20 s later
- *       with no refusal) and "There was a problem joining SkyBlock, try again in a moment!" (back 13 s later).</li>
- * </ul>
- * Every line is matched whole on the stripped text, so a player typing one (always behind a "name: " prefix) does
- * nothing. The timer clears once he is back on SkyBlock after having been off it, if he never left SkyBlock within
- * {@link #STAY_MS} (a failed island warp that left him where he was), or after 5 minutes.
- * <p>Party Message (off by default, his own text): once per kick, a second after the kick line and only once he is
- * really off SkyBlock, it asks Hypixel with "/pl" (killer560, 2026-11-03: "It can just do /pl to see if I am in a party
- * or not") and reads the reply, as it appears in his logs: a separator line, "Party Members (N)", a blank line, "Party
- * Leader: ...", optionally "Party Moderators: ..." and "Party Members: ...", a separator; or a separator, "You are not
- * in a party right now." (or "You are not currently in a party."), a separator. A member list means "/pc text"
- * {@link #PC_GAP_MS} after the reply; "not in a party", or no reply within {@link #PL_REPLY_MS}, means nothing. The reply
- * to our own /pl is hidden from his chat (only inside that window, and only those exact lines) and handed to
- * {@link PartyTracker}, which learns the party from it. Both go through {@link OutgoingChat}, the queue every automated line uses (0.5 s apart, one resend on a slow-down). A kick line that
- * restarts a running wait asks and sends nothing again. Nothing else is ever sent.
+ * After a kick from SkyBlock into a lobby, a HUD counts down Hypixel's 60 s rejoin wait and a title and sound say when
+ * to rejoin. Lines are matched whole on the stripped text, so player chat does nothing. The timer clears on return to
+ * SkyBlock, after {@link #STAY_MS} if he never left, or after 5 minutes.
+ * <p>Party Message (off by default): once per kick, a second after the kick line and only once off SkyBlock, it sends
+ * "/pl" (reply hidden within {@link #PL_REPLY_MS} and handed to {@link PartyTracker}); a member list means "/pc text"
+ * {@link #PC_GAP_MS} later, otherwise nothing. Both go through {@link OutgoingChat}.
  */
 public final class KickRejoinFeature {
 

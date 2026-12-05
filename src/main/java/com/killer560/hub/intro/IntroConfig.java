@@ -10,11 +10,9 @@ import java.nio.file.Path;
  * The first-launch tour's one setting: whether this instance has seen it. Kept out of profiles
  * ({@code ProfileData.EXCLUDED_NAMES}) and out of the shared stats store, so each instance shows it once.
  *
- * <p>killer560, 2026-11-01: it shows for everyone, fresh installs and players who just updated, "once and only once":
- * {@code seen} is saved the moment it opens on its own, so closing the game mid-tour does not bring it back. Home's
- * Replay Intro shows it again whenever wanted. The key is {@code seen}, not the first version's {@code done}: that
- * version wrote {@code done: true} without showing anything on every install that already had settings, and those
- * instances must still get the tour once.
+ * <p>It shows once for everyone, fresh installs and updated players: {@code seen} is saved the moment it opens on
+ * its own, so closing the game mid-tour does not bring it back. Home's Replay Intro shows it again. The key is
+ * {@code seen}, not the old {@code done}, which was written without showing anything on existing installs.
  */
 public final class IntroConfig {
 

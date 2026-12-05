@@ -18,8 +18,8 @@ public interface HudElement {
 
     int width();
 
-    /** This element's own scale when the player has never resized it (multiplied by the global HUD scale like any
-     *  saved scale). 1.0 for everything except the built-in GIF, which ships at the size killer560 uses it at. */
+    /** This element's own scale when the player has never resized it (multiplied by the global HUD scale). 1.0 for
+     *  everything except the built-in GIF. */
     default float defaultScale() {
         return 1.0f;
     }
@@ -27,16 +27,9 @@ public interface HudElement {
     int height();
 
     /**
-     * Whether this element's own setting is switched on.
-     *
-     * <p>Only the setting. Where he has to be standing for it to appear is NOT asked here - that half is the
-     * {@link HudSeen} draw stamp, taken at the point the element really draws. One predicate answering both
-     * questions drifted from the render path it was meant to mirror: Split Timers' copy tested
-     * {@code isInDungeon()} while its own {@code render()} never did.
-     *
-     * <p>A false here keeps the element out of the HUD editor entirely, however recently it drew (killer560: "if a
-     * setting is disabled i shouldn't be able to edit its gui"). Must never throw - an exception counts as enabled,
-     * so a broken check can't make an element uneditable.
+     * Whether this element's own setting is switched on, and nothing else: where he must stand for it to appear is the
+     * {@link HudSeen} draw stamp, taken where the element really draws (one predicate for both drifted from the render
+     * path). A false keeps the element out of the HUD editor entirely. Must never throw; an exception counts as enabled.
      */
     boolean isEnabledInSettings();
 
@@ -45,30 +38,26 @@ public interface HudElement {
 
     /**
      * Where a layout places this element right now, in GUI pixels, or null when its own saved position applies (every
-     * element but the Health and Mana Bars readouts under their Predefined layout, 2026-10-07). When non-null,
-     * {@link HudElementRegistry#resolvePosition} returns it as it is: the layout keeps it on screen itself, and the
-     * element's saved position is left untouched for when the layout is switched off. The returned array is shared;
-     * callers must not change it.
+     * element but the Health and Mana Bars readouts under their Predefined layout). When non-null,
+     * {@link HudElementRegistry#resolvePosition} returns it as is and the saved position is left untouched. The returned
+     * array is shared; callers must not change it.
      */
     default int[] layoutPosition() {
         return null;
     }
 
     /**
-     * The own scale a layout draws this element at, in place of its saved HUD-editor scale, or 0 (or less) when the
-     * saved scale applies. Like {@link #layoutPosition()}: the saved value is left untouched for when the layout is off.
-     * Health and Mana Bars' Predefined layout uses it so every readout in it shares one scale (2026-10-07). Multiplied
-     * by the global HUD scale like any own scale ({@link HudElementRegistry#resolveScale}).
+     * The own scale a layout draws this element at, in place of its saved scale, or 0 (or less) when the saved scale
+     * applies; the saved value is left untouched. Health and Mana Bars' Predefined layout uses it so every readout
+     * shares one scale. Multiplied by the global HUD scale ({@link HudElementRegistry#resolveScale}).
      */
     default float layoutScale() {
         return 0f;
     }
 
     /**
-     * True for an element that may never be drawn or dragged past any screen edge, at any scale. The HUD editor clamps
-     * such an element's box into the screen while it is dragged, resized or scrolled (2026-10-15, the Custom Scoreboard:
-     * killer560, "not able to go off the right side of the screen"). Every other element keeps the old rule, where a
-     * deliberate half-off-screen placement is his to keep.
+     * True for an element that may never be drawn or dragged past any screen edge, at any scale; the HUD editor clamps
+     * its box into the screen. Every other element may be placed half off screen.
      */
     default boolean keepOnScreen() {
         return false;

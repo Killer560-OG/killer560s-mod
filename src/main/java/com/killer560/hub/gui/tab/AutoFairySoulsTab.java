@@ -10,15 +10,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Auto Fairy Souls - walks to and collects every unfound Fairy Soul by itself. CHEAT BUILD ONLY (the whole tab sits in
- * the cheat block of its category).
- * <p>
- * killer560, 2026-10-17: "have auto fairy soul toggle itself if it is on as the whole setting then auto walk and auto
- * fairy soul should both be on by default". The tab's switch IS the feature (it needs nothing else switched on - not
- * the Fairy Souls tab either). Auto Walk and Auto Click are parts of that one feature, not features of their own:
- * neither does anything unless a run is going, so they are plain rows under the switch, both ON by default, and the
- * card stands for the feature switch alone (CLAUDE.md's no-"X as a whole" rule is about independent features side by
- * side, which these are not). Turn Speed is gone - the turning draws its own human speeds.
+ * Auto Fairy Souls: walks to and collects every unfound Fairy Soul. Cheat build only. The tab's switch IS the feature;
+ * Auto Walk and Auto Click are plain rows under it (both ON by default) that do nothing unless a run is going, so the card
+ * stands for the feature switch alone.
  */
 public class AutoFairySoulsTab extends BaseTab implements KeyCaptureTab {
 
@@ -68,8 +62,7 @@ public class AutoFairySoulsTab extends BaseTab implements KeyCaptureTab {
         widgets.add(onOffButton("Sprint", cfg::isAutoSprint, cfg::setAutoSprint, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 20;
-        // killer560, 2026-11-01: "have the freecam as an option for it", and "if it gets stuck you can have it do stuff
-        // like /hub and pathfind back to the island it was on".
+        // Freecam as an option, and getting unstuck (e.g. /hub and pathfinding back to the island).
         widgets.add(onOffButton("Free Camera", cfg::isFreecam, cfg::setFreecam, cfg::save,
                 null, contentX, y, col2W, 18));
         widgets.add(onOffButton("Warp When Stuck", cfg::isWarpWhenStuck, cfg::setWarpWhenStuck, cfg::save,
@@ -80,7 +73,7 @@ public class AutoFairySoulsTab extends BaseTab implements KeyCaptureTab {
                     capturingResumeKey = true;
                     btn.setMessage(Component.literal("Press any key..."));
                 }).bounds(contentX, y, contentWidth, 18).build());
-        // No Start/Stop button (killer560, 2026-10-11): the Start/Stop key starts it.
+        // No Start/Stop button: the Start/Stop key starts it.
         return widgets;
     }
 

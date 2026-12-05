@@ -9,10 +9,8 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * One Custom Party Finder listing as the relay serves it ({@code /lfg/listings}, {@code /lfg/me}), plus the two request
- * shapes. Everything is validated again here even though the relay validated it: a name that will ever reach a command
- * must be a Minecraft name ({@code [A-Za-z0-9_]{1,16}}, so no space or second argument can ride along), and an entry that
- * fails any check is dropped whole rather than shown half-trusted.
+ * One Custom Party Finder listing as the relay serves it, plus the two request shapes. Validated again here: a name that
+ * can reach a command must be {@code [A-Za-z0-9_]{1,16}}, and an entry failing any check is dropped whole.
  */
 public record LfgListing(String id, String leader, String leaderUuid, boolean verified, LfgCategory category,
                          String activity, String note, Map<String, Integer> reqs, int size, int max, String source,

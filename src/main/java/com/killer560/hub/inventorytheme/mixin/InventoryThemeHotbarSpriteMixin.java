@@ -15,9 +15,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * layer under its themed background. Everything else that layer draws (the items with their pickup pop, counts,
  * durability bars, cooldowns, and the hotbar attack indicator, whose sprites have other names) still comes from vanilla.
  * <p>
- * Target verified with javap on both versions: {@code GuiGraphicsExtractor.blitSprite(RenderPipeline, Identifier, int,
- * int, int, int)} is what {@code Gui.extractItemHotbar} (26.1.2) and {@code Hud.extractItemHotbar} (26.2) call for all
- * four, with identical arguments. The class itself is the same on both, so one mixin covers both versions.
+ * Target: {@code GuiGraphicsExtractor.blitSprite(RenderPipeline, Identifier, int, int, int, int)}, which the vanilla
+ * hotbar extraction calls for all four sprites with identical arguments on both versions.
  */
 @Mixin(GuiGraphicsExtractor.class)
 public abstract class InventoryThemeHotbarSpriteMixin {

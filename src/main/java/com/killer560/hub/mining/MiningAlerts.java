@@ -6,7 +6,7 @@ import com.killer560.hub.dungeonalerts.SecretSound;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
-/** The Mining category's alert pieces (staging-mining): a vanilla title and a local UI sound, nothing sent anywhere. */
+/** The Mining category's alert pieces: a vanilla title and a local UI sound, nothing sent anywhere. */
 public final class MiningAlerts {
 
     private MiningAlerts() {

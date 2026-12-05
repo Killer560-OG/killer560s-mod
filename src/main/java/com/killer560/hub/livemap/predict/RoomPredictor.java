@@ -29,77 +29,41 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Predictive Rooms: names a room he has not entered from what he has SEEN of it, and fills in only as much of it as
- * that settles. killer560, 2026-10-15: "if your player could see into a room and see enough of the room to know the
- * orientation of the room or something then it can predtermine it without scanning and show it on their map", "Be
- * careful deciding orientation of rooms if you cannot tell. It should not scan only go off of base knowledge stuff",
- * "I can definitely tell the block on the map right in front of me and the one after that so those would become pirate
- * and the left and right side would be question marks if its not possible to tell".
+ * Predictive Rooms: names a room he has not entered from what he has SEEN of it, and fills in only as much of it as that settles.
  *
- * <p><b>What it sees.</b> Every {@link #SAMPLE_EVERY_TICKS} ticks ({@link #SAMPLE_WHILE_SEEING_TICKS} while the last
- * sweep met an unopened room, with extra rays round the ones that did, {@link #FOCUS_MAX_RAYS}) a grid of rays leaves his eyes across his field of
- * view ({@link ClipContext}, the game's own line-of-sight test). The first block each ray hits, if it stands inside a
- * room tile the held map does not show opened, is recorded with its block id. That is the only block read: the blocks
- * a ray passes through on the way are air by definition, and no other block in the world is ever looked at. A block
- * behind a wall, round a corner or under the floor is never seen and never recorded.
+ * <p><b>What it sees.</b> Every {@link #SAMPLE_EVERY_TICKS} ticks ({@link #SAMPLE_WHILE_SEEING_TICKS} while the last sweep
+ * met an unopened room, with extra rays round the ones that did, {@link #FOCUS_MAX_RAYS}) a grid of rays leaves his eyes
+ * across his field of view ({@link ClipContext}). The first block each ray hits, if it stands inside a room tile the held
+ * map does not show opened, is recorded with its block id. No other block is ever looked at.
  *
- * <p><b>What it knows.</b> The room library that ships in the jar (the sim's 135 captured rooms, {@link RoomLibrary}):
- * every block of every room. A candidate is one room, turned one of four ways, placed so that its footprint covers the
- * tile the block was seen in and no tile the map shows opened, inside the floor. Every seen block inside a candidate's
- * footprint is compared with the block that room has there (block ids only - states turn with the room; the edges of
- * each tile, where doorways differ between floors, are skipped, and so are chests, heads, levers' neighbors and door
- * blocks that change during a run, and a puzzle's moving parts - {@link #VOLATILE}, Water Board's board). A candidate
- * that disagrees with more than {@link #MISMATCH_FLOOR} plus
- * {@link #MISMATCH_RATE} of what it was compared with is ruled out, for good.
+ * <p><b>What it knows.</b> The room library in the jar (the sim's captured rooms, {@link RoomLibrary}). A candidate is one
+ * room, turned one of four ways, placed so its footprint covers the tile the block was seen in and no opened tile. Every
+ * seen block inside a candidate's footprint is compared with the block that room has there (block ids only; tile edges,
+ * chests, heads, doors and a puzzle's moving parts are skipped: {@link #VOLATILE}). A candidate that disagrees with more
+ * than {@link #MISMATCH_FLOOR} plus {@link #MISMATCH_RATE} of what it was compared with is ruled out, for good.
  *
- * <p><b>What it says.</b> For a tile with at least {@link #MIN_EVIDENCE} seen blocks: if every candidate still standing
- * is the same room, and each has matched at least {@link #MIN_MATCHES} blocks, that is the room. The tiles EVERY standing candidate covers are certain and are filled in; tiles
- * only some of them cover are "?". So a room whose turn he cannot tell yet shows only the tiles he can be sure of, and
- * the rest follows as soon as something he sees rules the other turns out. Two different rooms still standing: nothing.
- * Doors are never predicted - the map draws only doors the held map shows.
+ * <p><b>What it says.</b> For a tile with at least {@link #MIN_EVIDENCE} seen blocks: if every candidate still standing is
+ * the same room, and each has matched at least {@link #MIN_MATCHES} blocks, that is the room. Tiles EVERY standing candidate
+ * covers are certain and filled in; tiles only some cover are "?". Two different rooms still standing: nothing. Doors are
+ * never predicted.
  */
 public final class RoomPredictor {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-livemap");
 
-    // Not final: testkit 1020-predict-matrix sweeps them through {@link #tune} on the same floors, paired. Nothing in the
-    // mod writes them.
-    /**
-     * Ticks between sweeps; while the previous sweep met an unopened room, {@link #SAMPLE_WHILE_SEEING_TICKS}. They were
-     * 4 and 2 until 2026-10-20, and most of a glance's time to a name was the wait for the next sweep (testkit
-     * 1020-predict-matrix: mean tick to a name 8.0 with them on 2026-10-20's main, 2.2 with these and the focus round and
-     * thresholds below).
-     */
+    // Not final: testkit 1020-predict-matrix sweeps them through {@link #tune}. Nothing in the mod writes them.
+    /** Ticks between sweeps; while the previous sweep met an unopened room, {@link #SAMPLE_WHILE_SEEING_TICKS}. Short, since most of a glance's time to a name is the wait for the next sweep. */
     static int SAMPLE_EVERY_TICKS = 2;
     /** The sweep interval while the previous sweep met an unopened room ({@link #FOCUS_MAX_RAYS}). */
     static int SAMPLE_WHILE_SEEING_TICKS = 1;
     private static boolean lastSweepProductive = false;
     static final int RAYS_X = 24;
     static final int RAYS_Y = 14;
-    /**
-     * How far a ray reaches. It was 48 until 2026-10-19, and that was why the SECOND room through a doorway never got a
-     * name (killer560, 14:46:59: "I can see not just 1 room ahead but 2. They should both be filled"): from inside his
-     * room the next one spans about 5-36 blocks ahead and the one after it about 37-68, so a 48-block ray stopped in the
-     * air short of nearly all of it and the tile never reached {@link #MIN_EVIDENCE}. 96 covers two whole tiles ahead
-     * from anywhere in the tile he stands in (31 + 2 x 32). A ray still records only the first block it meets.
-     */
+    /** How far a ray reaches: 96 covers two whole tiles ahead from anywhere in the tile he stands in (31 + 2 x 32), so the second room through a doorway gets a name. A ray records only the first block it meets. */
     static double RAY_RANGE = 96.0;
-    /**
-     * Seen blocks a tile needs before anything is said about it. It was 120 until 2026-10-18, and that was why Predictive
-     * Rooms "doesnt work" on Hypixel (to-do item 22): a player glancing through a doorway as he passes gives a tile 50-120
-     * blocks, and by then every room but the right one is long ruled out. 1018-predict-hypixel-walk walked a whole sim floor
-     * the way a player does and found 15 tiles closing with exactly one room standing and fewer than 120 seen (54-116), so
-     * the map named none of them; 1726 never saw it because it stares through each doorway for 150 ticks. What makes a
-     * name safe is that every other room, at every turn and anchor, has been ruled out ({@link #decide}) and that the one
-     * left has matched {@link #MIN_MATCHES} blocks, not a count of blocks seen.
-     */
+    /** Seen blocks a tile needs before anything is said about it. Low, since a player glancing through a doorway gives a tile 50-120 blocks; what makes a name safe is that every other room has been ruled out ({@link #decide}) and the one left matched {@link #MIN_MATCHES} blocks. */
     static int MIN_EVIDENCE = 20;
-    /**
-     * Blocks every placement still standing must have matched before its room is named: 30 (and 40 seen) until
-     * 2026-10-20. 1020-predict-matrix found no wrong name at 20 and 15, on clean floors or with 5% or 8% of seen blocks
-     * read as random others (the way a Hypixel room differs from its capture) - once a {@link Candidate#soft} match
-     * stopped counting here ({@link #SOFT_COUNTS}), which was the one way a wrong name got through.
-     */
+    /** Blocks every placement still standing must have matched before its room is named. Tested with 5-8% of seen blocks read as other blocks, once a {@link Candidate#soft} match stopped counting here ({@link #SOFT_COUNTS}). */
     static int MIN_MATCHES = 15;
     static int MISMATCH_FLOOR = 3;
     static double MISMATCH_RATE = 0.04;
@@ -126,13 +90,13 @@ public final class RoomPredictor {
     private static float[] obsEye = new float[4096 * 3];
     private static float[] obsHit = new float[4096 * 3];
     private static int obsCount = 0;
-    /** Packed position -> observation index; primitive, so a ray's lookup boxes no Long (perfalloc-1105). */
+    /** Packed position -> observation index; primitive, so a ray's lookup boxes no Long. */
     private static final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap OBS_INDEX = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
     private static final int[] EVIDENCE = new int[TILES * TILES];
 
     private static final Map<String, Integer> BLOCK_IDS = new HashMap<>();
     private static final List<String> BLOCK_NAMES = new ArrayList<>();
-    /** {@link #blockId} of a block's registry name, by the block itself (one entry per block type; perfalloc-1105). */
+    /** {@link #blockId} of a block's registry name, by the block itself (one entry per block type). */
     private static final it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<net.minecraft.world.level.block.Block> BLOCK_OF =
             new it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<>();
 
@@ -250,15 +214,9 @@ public final class RoomPredictor {
     /**
      * The tile (tz * TILES + tx) he stood in when the floor began, before any held map existed: the start room, or -1.
      *
-     * <p>killer560 (to-do Doc, 2026-11-01, "PREDICTIVE MAP MODE"): digging the green room's door before the run starts
-     * lets him see into the first room, the map names it, "then once the run starts it bugs out the map entirely". Before
-     * the run Hypixel has given no map (Mort hands it over at the start), so {@link HeldMap#available()} is false and
-     * nothing was known to be opened: the start room itself was a tile to look into whenever he stood in its doorway gap
-     * (the eye outside every tile's 31 blocks - exactly where he stands digging the door), and every placement of the
-     * room he peeked into was free to cover the start tile. A wrong room named over the start tile (his 2026-11-01
-     * picture: "Grand Library" where his head is, the green room gone) then stayed when the map arrived, because nothing
-     * re-decided the predictions on the held map changing ({@link #noteOpenedChange}). The start room is the one room a
-     * player knows is opened before the map does: he is in it.
+     * <p>Before the run Hypixel has given no map, so {@link HeldMap#available()} is false and nothing was known to be
+     * opened: the start room itself was a tile to look into from its doorway gap, and a wrong room could be named over
+     * it. The start room is the one room a player knows is opened before the map does: he is in it.
      */
     private static int startTile = -1;
 
@@ -294,11 +252,7 @@ public final class RoomPredictor {
     /** The opened tiles as last decided on (bit tz * TILES + tx), with bit 63 = a held map was there. */
     private static long openedSeen = Long.MIN_VALUE + 1;
 
-    /**
-     * Re-decides every prediction when the opened tiles change - the held map arriving at the start of the run above all.
-     * {@link #decide} leaves out every placement covering an opened tile, but it only ran when something new was seen or
-     * compared, so a prediction made before the map arrived stood over a tile the map now shows opened.
-     */
+    /** Re-decides every prediction when the opened tiles change (the held map arriving at the start of the run above all), since {@link #decide} only ran when something new was seen or compared. */
     private static void noteOpenedChange() {
         long mask = HeldMap.available() ? 1L << 63 : 0L;
         for (int t = 0; t < TILES * TILES; t++) {
@@ -323,8 +277,7 @@ public final class RoomPredictor {
 
     /** One tick's work, seen from {@code eye} looking along {@code view}. */
     private static void step(Minecraft client, Vec3 eye, Vec3 view) {
-        // Every tick while the last sweep found a room he can see into, every other tick otherwise (2026-10-20; was 2
-        // and 4: killer560 wants a name near instantly).
+        // Every tick while the last sweep found a room he can see into, every other tick otherwise.
         if (++ticks >= (lastSweepProductive ? SAMPLE_WHILE_SEEING_TICKS : SAMPLE_EVERY_TICKS)) {
             ticks = 0;
             sample(client, eye, view);
@@ -435,11 +388,8 @@ public final class RoomPredictor {
         }
         lastSweepProductive = hits > 0;
         // Which of those rays get the extra rays round them: the ones into the tile that has the least to go on, first.
-        // Until 2026-10-19 it was the first 42 in grid order, so with the room ahead filling the doorway every extra ray
-        // went to it (already named, often) and the room beyond it, a few rays deep in the same slot, got none.
         int productive = Math.min(hits, FOCUS_SEEDS.length / 2);
-        // A stable insertion sort on primitive keys: the same order Arrays.sort gave an Integer[] (stable, by need), with
-        // no boxing or lambda per sweep (perfalloc-1105).
+        // A stable insertion sort on primitive keys (same order as a stable Arrays.sort by need), with no boxing or lambda per sweep.
         int[] order = HIT_ORDER;
         int[] need = HIT_NEED;
         for (int k = 0; k < hits; k++) {
@@ -457,14 +407,10 @@ public final class RoomPredictor {
             FOCUS_SEEDS[k * 2] = HIT_U[order[k]];
             FOCUS_SEEDS[k * 2 + 1] = HIT_V[order[k]];
         }
-        // Where the grid found a room he can see into - in a corridor, through a doorway that is a narrow slot in his
-        // view, a handful of its 336 rays - the gaps round each of those rays are filled in, eight more rays a third of
-        // the grid's spacing apart. Until 2026-10-18 the slot got only its handful a sweep, and the 40 blocks a name
-        // needs took seconds to gather (killer560: about 20 s after he stopped in a corridor, and he wants it near
-        // instant). The extra rays go only where the room is already known to show, so a sweep that sees no unopened
-        // room casts none, and at most {@link #FOCUS_MAX_RAYS} more however much of one it sees. Since 2026-10-20 a second
-        // round ({@link #FOCUS_LEVELS}) puts eight more a ninth of the spacing apart round each extra ray that met the
-        // room: a doorway 14-27 blocks off is a slot a few extra rays wide, and this round is most of what reaches it.
+        // Where the grid found a room he can see into (in a corridor, through a doorway that is a narrow slot in his view)
+        // the gaps round each of those rays are filled in, eight more rays a third of the grid's spacing apart. They go
+        // only where the room is already known to show, at most {@link #FOCUS_MAX_RAYS} more; a second round
+        // ({@link #FOCUS_LEVELS}) puts eight more a ninth of the spacing apart round each extra ray that met the room.
         double du = 2.0 / RAYS_X / 3.0;
         double dv = 2.0 / RAYS_Y / 3.0;
         int extra = 0;
@@ -502,30 +448,21 @@ public final class RoomPredictor {
         }
     }
 
-    /** Extra rays a sweep may cast round the grid rays that met an unopened room ({@link #sample}): 336 until 2026-10-20. */
+    /** Extra rays a sweep may cast round the grid rays that met an unopened room ({@link #sample}). */
     static int FOCUS_MAX_RAYS = 1024;
-    /** Rounds of extra rays: 1 is the eight round each grid ray; 2 adds eight a third as far round each of those that
-     *  met the room, and so on, all within {@link #FOCUS_MAX_RAYS}. 1 until 2026-10-20. */
+    /** Rounds of extra rays: 1 is the eight round each grid ray; 2 adds eight a third as far round each of those that met the room, and so on, within {@link #FOCUS_MAX_RAYS}. */
     static int FOCUS_LEVELS = 2;
     /** Room for {@link #FOCUS_MAX_RAYS} up to 2048 (testkit tuning). */
     private static final double[] FOCUS_SEEDS = new double[2 * (2048 / 8)];
     private static final double[] FOCUS_NEXT = new double[2 * (2048 / 8)];
     /** Test only, 0 outside testkit 1020-predict-matrix: the share of seen blocks {@link #record} reads as another. */
     static double TEST_NOISE = 0;
-    /**
-     * Whether {@link Candidate#soft} matches count toward {@link #MIN_MATCHES}. They did until 2026-10-20, and
-     * 1020-predict-matrix with 5-8% of seen blocks read as other blocks named Water Board on a Mines tile in 1-12
-     * glances a run: Mines was ruled out by the noise, and Water Board's board planes, whose blocks match whatever
-     * stone a look meets there, made up its matches. Off, it names Water Board as often as before.
-     */
+    /** Whether {@link Candidate#soft} matches count toward {@link #MIN_MATCHES}. Off: noise in seen blocks plus Water Board's board planes (which match whatever stone a look meets) could name Water Board wrongly. */
     static boolean SOFT_COUNTS = false;
-    /** Test only: the comparison budget as it was before 2026-10-20, every block in a span charged ({@link #evaluate}). */
+    /** Test only: the old comparison budget, every block in a span charged ({@link #evaluate}). */
     static boolean LEGACY_WORK = false;
 
-    /**
-     * Test hook: sets one tunable by its field name (testkit 1020-predict-matrix runs every variant on the same floors);
-     * {@code "defaults"} puts every one back as shipped. Returns the tuning now in force, as {@link #tuning} prints it.
-     */
+    /** Test hook: sets one tunable by its field name; {@code "defaults"} puts every one back as shipped. Returns the tuning now in force, as {@link #tuning} prints it. */
     public static String tune(String key, double value) {
         switch (key) {
             case "defaults" -> {
@@ -583,14 +520,10 @@ public final class RoomPredictor {
         return (named ? MAX_OBSERVATIONS : 0) + EVIDENCE[t];
     }
 
-    /**
-     * Casts one ray at screen position {@code u, v} (each -1..1 across the view) and records what it meets. Returns the
-     * tile (tz * TILES + tx) when it met a block inside a tile being looked into (seen before or not), else -1.
-     */
+    /** Casts one ray at screen position {@code u, v} (each -1..1 across the view) and records what it meets. Returns the tile (tz * TILES + tx) when it met a block inside a tile being looked into, else -1. */
     private static int castRay(Minecraft client, Vec3 eye, Vec3 f, Vec3 right, Vec3 up, double tanH, double tanV,
                                    double u, double v, int[] floor) {
-        // The same arithmetic as f.add(right.scale(u * tanH)).add(up.scale(v * tanV)).normalize() and
-        // eye.add(dir.scale(RAY_RANGE)), operation for operation, without the five Vec3 between them.
+        // The same arithmetic as f.add(right.scale(u * tanH)).add(up.scale(v * tanV)).normalize() and eye.add(dir.scale(RAY_RANGE)), without the Vec3 allocations.
         double su = u * tanH;
         double sv = v * tanV;
         double dx = f.x + right.x * su + up.x * sv;
@@ -609,8 +542,7 @@ public final class RoomPredictor {
         double ex = eye.x + dx * RAY_RANGE;
         double ey = eye.y + dy * RAY_RANGE;
         double ez = eye.z + dz * RAY_RANGE;
-        // A ray whose whole reach (plus the block a hit can round to) lies over tiles none of which is a
-        // target can only meet blocks record() throws away: not cast. Exact, never skips a ray that could count.
+        // A ray whose whole reach lies over tiles none of which is a target can only meet blocks record() throws away: not cast.
         if (!reachesTarget(Math.min(eye.x, ex), Math.min(eye.z, ez), Math.max(eye.x, ex), Math.max(eye.z, ez))) {
             return -1;
         }
@@ -676,11 +608,7 @@ public final class RoomPredictor {
     /** Tiles whose outcome {@link #reportClosed} has logged, once a floor. */
     private static final boolean[] REPORTED = new boolean[TILES * TILES];
 
-    /**
-     * One line when a tile he looked into stops being looked into (he walked in, or the map opened it): what Predictive
-     * Rooms made of it and, when nothing, why - too little seen, comparisons still running, every placement ruled out,
-     * too few matches, or more than one room still fitting. The line an in-game check reads (to-do item 22, 2026-10-18).
-     */
+    /** One line when a tile he looked into stops being looked into (he walked in, or the map opened it): what Predictive Rooms made of it and, when nothing, why (too little seen, comparisons still running, every placement ruled out, too few matches, or more than one room fitting). */
     private static void reportClosed(int t) {
         REPORTED[t] = true;
         String where = (t % TILES) + "," + (t / TILES);
@@ -723,13 +651,7 @@ public final class RoomPredictor {
     static final int DISAGREE_ROOMS = 3;
     static final int DISAGREE_BLOCKS = 6;
 
-    /**
-     * Owner evidence for "If i can see through 1 room into another that middle room will stay grey" (to-do item 5,
-     * 2026-11-01): no sim run reproduces it, so the cause is in what Hypixel's blocks look like. Once per tile a floor, when
-     * the tile ends with no answer, the rooms ruled out there that came closest (each room's placement with the lowest
-     * share of mismatches) are logged with the seen blocks that disagreed with them - the blocks that kept the tile gray.
-     * Logging only: nothing it reads is changed.
-     */
+    /** Diagnostic logging only: once per tile a floor, when the tile ends with no answer, the rooms ruled out there that came closest are logged with the seen blocks that disagreed with them. */
     private static void logRuledOutRooms(int t) {
         if (LOGGED_DISAGREE[t] || BY_TILE[t] == null) {
             return;
@@ -812,8 +734,7 @@ public final class RoomPredictor {
             BLOCK_OF.put(b, block);
         }
         if (TEST_NOISE > 0 && !ignored(block)) {
-            // Test only (testkit 1020-predict-matrix): a fixed share of seen blocks read as some other block, the way a
-            // Hypixel room differs from its capture, picked by position so every variant sees the same noise.
+            // Test only (testkit 1020-predict-matrix): a fixed share of seen blocks read as another block, picked by position so every variant sees the same noise.
             long h = key * 0x9E3779B97F4A7C15L;
             h ^= h >>> 29;
             h *= 0xBF58476D1CE4E5B9L;
@@ -865,11 +786,7 @@ public final class RoomPredictor {
         return !(Math.abs(eye.x - (c.getX() + 0.5)) < 15.5 && Math.abs(eye.z - (c.getZ() + 0.5)) < 15.5);
     }
 
-    /**
-     * What a room contributes to every tile's candidates, worked out once (perf, roompredictor-1123): usable (a scan of
-     * every column), its size in tiles, whether it is an L and its missing quarter per turn (column scans), its block ids.
-     * Rebuilding these for 134 rooms on each first look into a tile cost 10-45 ms on the render thread.
-     */
+    /** What a room contributes to every tile's candidates, worked out once (a scan of every column, its size in tiles, whether it is an L and its missing quarter per turn, its block ids): rebuilding them on each first look into a tile cost 10-45 ms on the render thread. */
     private record RoomInfo(RoomLibrary.Room room, int tilesX, int tilesZ, boolean noEntry, boolean isL, int[][] missing,
                             int[] norm) {
     }
@@ -1008,11 +925,8 @@ public final class RoomPredictor {
             if (c.dead || c.cursor >= obsCount) {
                 continue;
             }
-            // The budget counts what a candidate really does (2026-10-20): a seen block in one of its tiles is one unit,
-            // one elsewhere, which costs a bit test, a sixteenth, and a candidate ruled out stops counting where it was
-            // ruled out. It charged every block in the span, ruled out or not, so 3506 placements over 1712 seen blocks
-            // (two tiles' rooms at once, 96-block rays) queued 24 ticks of "work" that took a few, and 1018-predict-
-            // hypixel-fresh's room was named at tick 20 instead of 1-2.
+            // The budget counts what a candidate really does: a seen block in one of its tiles is one unit, one elsewhere a
+            // sixteenth, and a candidate ruled out stops counting where it was ruled out.
             int budget = Math.max(1, WORK_PER_TICK - work);
             int end = LEGACY_WORK ? Math.min(obsCount, c.cursor + budget) : obsCount;
             int compared = 0;
@@ -1031,8 +945,7 @@ public final class RoomPredictor {
                 if (ignored(observed)) {
                     continue;
                 }
-                // The packed position read in place: a BlockPos per observation per candidate was most of this
-                // tick's allocation (95-perf-features ALL ON, 2026-10-15).
+                // The packed position is read in place: a BlockPos per observation per candidate was most of the tick's allocation.
                 long packed = obsPos[i];
                 int expected = expectedAt(c, BlockPos.getX(packed), BlockPos.getY(packed) - off, BlockPos.getZ(packed));
                 if (expected == VOLATILE_EXPECTED) {
@@ -1066,26 +979,17 @@ public final class RoomPredictor {
     }
 
     /**
-     * Room-relative boxes {x0, y0, z0, x1, y1, z1} (inclusive; the room database's own frame, which the puzzle solvers
-     * use) of rooms whose blocks there differ from run to run, and during a run, for reasons that say nothing about which
-     * room it is. A block seen inside one is never a mismatch; it is a match when the capture's box holds that block
-     * somewhere ({@link #volatilePalette}).
+     * Room-relative boxes {x0, y0, z0, x1, y1, z1} (inclusive; the room database's own frame) of rooms whose blocks there
+     * differ from run to run for reasons that say nothing about which room it is. A block seen inside one is never a
+     * mismatch; it is a match when the capture's box holds that block somewhere ({@link #volatilePalette}).
      *
-     * <p>Water Board (killer560, 2026-10-18: "it didnt work on water board"; his Mod Only Test log 19:25:02, "every
-     * placement ruled out - 330 block(s) seen, 0 of 412 placement(s) standing"). The front glass is see-through to a ray
-     * (glass has no visual shape), so most of what a look into the room meets is the board behind it, and that board is
-     * different on every run: Hypixel has four layouts (the identifier blocks at relative (14|16, 77|78, 27) say which),
-     * and twenty-seven sticky pistons move its ore gates as the levers are flicked. Every capture of the room there is
-     * holds the same frame of board 0, every color retracted. Under the walkway glass, three of the five color columns
-     * are pushed out on every run. Decoded off the bundled {@code Water_Board.json} (capture x = relative z + 1, capture z
-     * = 31 - relative x, its own turn 270): the front glass is relative z 25; the maze plane, the ore wall, the pistons and
-     * the redstone behind them are relative z 26..30 from y 59 up; the color columns are relative z 15..19, x 12..18,
-     * y 54..57 (the wool and the pistons beside it). The room's shell, floors, stairs, walkway and lever plinths are
-     * compared as for any room, and they are what names it.
+     * <p>Water Board: the front glass is see-through to a ray, so most of what a look meets is the board behind it, which
+     * differs per run (four layouts, and twenty-seven sticky pistons move its ore gates). Boxes: the maze plane, ore wall,
+     * pistons and redstone behind the glass (relative z 26..30 from y 59 up) and the color columns (z 15..19, x 12..18,
+     * y 54..57). The shell, floors, stairs, walkway and lever plinths are compared as for any room and name it.
      *
-     * <p>Relative, not capture, coordinates on purpose: his Mod Only Test instance holds its own capture of the room,
-     * turned a quarter from the bundled one, and a usable disk capture wins ({@code RoomLibrary}). Each loaded capture's
-     * boxes are worked out from its own turn ({@link #volatileBoxes}).
+     * <p>Relative, not capture, coordinates, since a disk capture may be turned from the bundled one and wins
+     * ({@code RoomLibrary}); each loaded capture's boxes are worked out from its own turn ({@link #volatileBoxes}).
      */
     private static final Map<String, int[][]> VOLATILE = Map.of(
             "Water Board", new int[][]{
@@ -1099,13 +1003,7 @@ public final class RoomPredictor {
     /** What {@link #expectedAt} returns inside a {@link #VOLATILE} box. */
     private static final int VOLATILE_EXPECTED = -2;
 
-    /**
-     * The blocks {@code room}'s moving parts are made of, from its capture: a seen block inside a {@link #VOLATILE} box
-     * that is one of these counts as a match (the board's layout and gates move, its blocks do not - a look down a
-     * corridor at Water Board meets the board and little else, and with the board left out entirely a 10-block-back
-     * glance gathered 22 comparable blocks, under {@link #MIN_MATCHES}); any other block there says nothing. Never a
-     * mismatch, so another layout can never rule the room out. Null when the room has no boxes.
-     */
+    /** The blocks {@code room}'s moving parts are made of, from its capture: a seen block inside a {@link #VOLATILE} box that is one of these counts as a match, any other there says nothing. Never a mismatch, so another layout cannot rule the room out. Null when the room has no boxes. */
     static java.util.BitSet volatilePalette(RoomLibrary.Room room) {
         int[][] boxes = volatileBoxes(room);
         if (boxes == null) {
@@ -1130,13 +1028,7 @@ public final class RoomPredictor {
         });
     }
 
-    /**
-     * {@code room}'s {@link #VOLATILE} boxes in its capture's coordinates, or null when it has none. Pasted at rotation 0
-     * the capture's block (cx, cz) stands at (ORIGIN - margin + cx, ORIGIN - margin + cz) of tile (0, 0), and the room's
-     * relative frame there is the one {@code RoomCaptureRotation} reads off the capture (the sim places every secret and
-     * puzzle part through the same pair); each box's corners go through {@code RoomDatabase.toRealCoord} into it. Needs
-     * the room database (the capture's turn is voted on with its secrets): callers skip the room until it is ready.
-     */
+    /** {@code room}'s {@link #VOLATILE} boxes in its capture's coordinates (each box's corners go through {@code RoomDatabase.toRealCoord}), or null when it has none. Needs the room database: callers skip the room until it is ready. */
     static int[][] volatileBoxes(RoomLibrary.Room room) {
         int[][] rel = VOLATILE.get(room.name);
         if (rel == null) {
@@ -1254,7 +1146,7 @@ public final class RoomPredictor {
             }
             long all = -1L;
             long any = 0L;
-            // One placement (turn and anchor) left among them; it was a set of "rot@ax,az" strings, one per candidate.
+            // One placement (turn and anchor) left among them.
             boolean oneTurn = true;
             Candidate first = standing.get(0);
             for (Candidate c : standing) {

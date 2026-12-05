@@ -4,23 +4,12 @@ import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.hud.GuiRects;
 
 /**
- * The Green theme's main menu background: a forest at dusk (killer560, 2026-10-15: "can you make the main menu more of a
- * forest?"). Three depth layers, back to front:
- * <ul>
- *   <li>far: thin hazy pale-green trunks and leafy crowns half lost in fog;</li>
- *   <li>mid: darker, thicker trunks and crowns, with bushes at their feet;</li>
- *   <li>near: a few big near-black trunks framing the edges with a moonlit rim, a dark canopy overhead, and undergrowth
- *       along the bottom - ferns, bushes and grass tufts.</li>
- * </ul>
- * Soft light shafts fall through the canopy between the far and mid layers, mist drifts along the ground, fireflies wander
- * between the layers (dim ones behind the mid trees, bright ones in front), and a few leaves fall. Each layer drifts
- * sideways by its own amount (parallax) and the crowns, ferns and grass sway; the middle third, where the title and
- * button column sit, has no near trunks and no light shafts so it stays dark and calm.
+ * The Green theme's main menu background: a forest at dusk in three parallax depth layers (far hazy trunks, mid trunks
+ * with bushes, near framing trunks with canopy and undergrowth), light shafts, mist, fireflies and falling leaves. The
+ * middle third, where the title and buttons sit, has no near trunks or shafts so it stays dark and calm.
  * <p>
- * Every shape's place and size is built once per screen size into fixed arrays ({@link #layout}) and only offset by the
- * clock each frame; the arrays are allocated once with the class, so neither a frame nor a resize allocates anything
- * beyond the batch's own rectangle parts. Like every scene it draws into the {@link GuiRects} batch
- * {@link MainMenuScenes#draw} already opened.
+ * Shape positions are built once per screen size into fixed arrays ({@link #layout}) and only offset by the clock each
+ * frame, so nothing allocates beyond the {@link GuiRects} batch's own parts.
  */
 final class MainMenuFireflies {
 
@@ -34,7 +23,7 @@ final class MainMenuFireflies {
     private static final int MID = 1;
     private static final int NEAR = 2;
 
-    // ---- cached geometry (rebuilt only when the size changes) -----------------------------------------------------
+    // Cached geometry, rebuilt only when the size changes.
     private static int builtW = -1;
     private static int builtH = -1;
 
@@ -78,7 +67,6 @@ final class MainMenuFireflies {
         trunks = 0;
         lobes = 0;
 
-        // Far layer: many thin trunks across the whole width, crowns high up.
         int farCount = Math.min(26, Math.max(10, w / 38));
         for (int i = 0; i < farCount; i++) {
             float x = (float) ((i + 0.15 + h(i, 11) * 0.7) * w / farCount);
@@ -91,13 +79,11 @@ final class MainMenuFireflies {
                         (float) ((14 + h(i * 7 + k, 17) * 14) * s), (float) ((10 + h(i * 7 + k, 18) * 10) * s));
             }
         }
-        // A far crown line closing the gaps, so the treetops read as a forest and not a fence.
         for (int i = 0; i < 18 && lobes < MAX_LOBES; i++) {
             addLobe(FAR, (float) ((i + h(i, 19)) * w / 18.0), (float) (h * (0.04 + h(i, 20) * 0.08)),
                     (float) ((26 + h(i, 21) * 20) * s), (float) ((12 + h(i, 22) * 8) * s));
         }
 
-        // Mid layer: fewer, thicker trunks; none straight behind the title's middle.
         int midCount = Math.min(14, Math.max(6, w / 85));
         for (int i = 0; i < midCount; i++) {
             float x = (float) ((i + 0.2 + h(i, 31) * 0.6) * w / midCount);
@@ -112,14 +98,12 @@ final class MainMenuFireflies {
                 addLobe(MID, x + (float) ((h(i * 9 + k, 35) - 0.5) * 60 * s), top + (float) ((h(i * 9 + k, 36) - 0.4) * 34 * s),
                         (float) ((20 + h(i * 9 + k, 37) * 18) * s), (float) ((13 + h(i * 9 + k, 38) * 11) * s));
             }
-            // A bush at its foot.
             for (int k = 0; k < 2; k++) {
                 addLobe(MID, x + (float) ((h(i * 3 + k, 39) - 0.5) * 40 * s), h * 0.87f - (float) (h(i * 3 + k, 40) * 6 * s),
                         (float) ((14 + h(i * 3 + k, 41) * 12) * s), (float) ((7 + h(i * 3 + k, 42) * 6) * s));
             }
         }
 
-        // Near layer: two or three big trunks each side, framing the menu.
         int perSide = w > 700 ? 3 : 2;
         for (int side = 0; side < 2; side++) {
             for (int i = 0; i < perSide; i++) {
@@ -129,14 +113,12 @@ final class MainMenuFireflies {
                 addTrunk(NEAR, x - tw / 2, tw, -10, h + 4);
             }
         }
-        // The canopy overhead: dark lobes along the top edge, heavier at the sides.
         for (int i = 0; i < 26 && lobes < MAX_LOBES; i++) {
             float x = (float) ((i + h(i, 53)) * w / 26.0);
             float edge = Math.abs(x - w / 2f) / (w / 2f);
             float y = (float) (-6 * s + edge * h * 0.10 + h(i, 54) * 10 * s);
             addLobe(NEAR, x, y, (float) ((30 + h(i, 55) * 26 + edge * 30) * s), (float) ((14 + h(i, 56) * 10 + edge * 16) * s));
         }
-        // Bushes at the bottom corners.
         for (int i = 0; i < 10 && lobes < MAX_LOBES; i++) {
             float f = (float) (h(i, 57) * 0.3);
             float x = i % 2 == 0 ? f * w : w - f * w;
@@ -144,7 +126,6 @@ final class MainMenuFireflies {
                     (float) ((12 + h(i, 60) * 12) * s));
         }
 
-        // Ferns: clumps along the bottom, mostly toward the sides.
         ferns = Math.min(MAX_FERNS, Math.max(6, w / 90));
         for (int i = 0; i < ferns; i++) {
             double u = h(i, 61);
@@ -152,7 +133,6 @@ final class MainMenuFireflies {
             fernX[i] = (float) (edgeBias * w);
             fernSize[i] = (float) ((26 + h(i, 62) * 22) * s);
         }
-        // Grass tufts all along the bottom.
         tufts = Math.min(MAX_TUFTS, Math.max(20, w / 14));
         for (int i = 0; i < tufts; i++) {
             tuftX[i] = (float) ((i + h(i, 63)) * w / tufts);
@@ -205,23 +185,20 @@ final class MainMenuFireflies {
         int nearLeaf = MenuStyle.mix(panel, BLACK, 0.55f);
         int rim = MenuStyle.alpha(mint, 0x30);
 
-        // Parallax: each layer drifts sideways by its own amount, slowly.
         double drift = Math.sin(t * 0.035);
         int farDx = (int) Math.round(drift * 2 * s);
         int midDx = (int) Math.round(drift * 5 * s);
         int nearDx = (int) Math.round(drift * 9 * s);
 
-        // Light from above through the canopy.
         MainMenuScenes.glow(r, w / 2, -10, w * 0.55, h * 0.30, mint, 0x1C, 5);
 
         drawTrunks(r, FAR, farDx, farTrunk, 0, s);
         drawLobes(r, FAR, farDx, farLeaf, t, 0.6f * s);
         r.gradient(0, (int) (h * 0.72), w, (int) (h * 0.84), MenuStyle.alpha(fog, 0), MenuStyle.alpha(fog, 0xC0));
         r.fill(0, (int) (h * 0.84), w, h, MenuStyle.alpha(MenuStyle.mix(fog, panel, 0.5f), 0xE0));
-        // Haze over the whole far layer: it sits back in the fog.
         r.gradient(0, 0, w, (int) (h * 0.8), MenuStyle.alpha(panel, 0x50), MenuStyle.alpha(fog, 0x40));
 
-        // ---- light shafts falling through the gaps (not across the menu column)
+        // Light shafts falling through the gaps (not across the menu column).
         double breathe = 0.75 + 0.25 * Math.sin(t * 0.4);
         int bands = 14;
         for (int i = 0; i < SHAFTS; i++) {
@@ -241,7 +218,7 @@ final class MainMenuFireflies {
             }
         }
 
-        // ---- fireflies behind the mid trees (dim, small)
+        // Fireflies behind the mid trees (dim, small).
         fireflies(r, w, h, t, accent, mint, text, density, 0);
 
         drawTrunks(r, MID, midDx, midTrunk, MenuStyle.alpha(mint, 0x14), s);
@@ -259,7 +236,7 @@ final class MainMenuFireflies {
 
         fireflies(r, w, h, t, accent, mint, text, density, 1);
 
-        // ---- near layer: framing trunks, canopy overhead, undergrowth
+        // Near layer: framing trunks, canopy overhead, undergrowth.
         drawTrunks(r, NEAR, nearDx, nearTrunk, rim, s);
         drawLobes(r, NEAR, nearDx, nearLeaf, t, 1.6f * s);
         // Undergrowth, its tops caught by the light: dark fronds and moonlit ones side by side.

@@ -13,21 +13,9 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-/** Toggles that hide specific vanilla/Hypixel screen elements, entities and particles. Started (2026-09-08) as a
- *  single "Hide Fire Overlay" switch; expanded (2026-09-16) into the full Object Hider pack backed by
- *  {@link com.killer560.hub.objecthider.ObjectHiderFeature} - the biggest FPS/visibility win available in M7 P5
- *  and F7 P3. Everything here is legit: pure client-side render suppression, no entity is ever removed from the
- *  world. Every switch defaults to OFF. The whole list scrolls (ModScreen owns scrolling), so it's laid out as
- *  one column of full-width rows under orange section headers.
- *  <p>
- *  2026-09-20: added every hide the reference 1.1.0/1.1.1 has that this pack didn't yet (killer560: "reference another mod for
- *  what exactly to include ... dont go beyond what they have" - see {@code wave/research-pack.md} section 1),
- *  grouped under the section names (Render Optimizer / Name Tags / Player Display: Hide / Tweaks /
- *  Item Animations / Chat Replacements / Splits / 1.1.1's Hide Players) so it stays obvious which switch maps
- *  to which the reference feature. Everything below "World" is new; nothing above it changed except the Explosion
- *  Particles rename right above (killer560 already has this - {@code HugeExplosionParticle} - and just
- *  couldn't find it under that name). Entity/nametag/chat hides never change what's sent to the server, same
- *  as everything else in this pack - see each mixin's own class doc for the exact mechanism. */
+/** Toggles that hide vanilla/Hypixel screen elements, entities and particles, backed by
+ *  {@link com.killer560.hub.objecthider.ObjectHiderFeature}. All legit: client-side render suppression only, nothing sent to the server
+ *  changes. Every switch defaults OFF; one scrolling column of full-width rows under orange section headers. */
 public class ObjectHiderTab extends BaseTab {
 
     public ObjectHiderTab() {
@@ -40,8 +28,7 @@ public class ObjectHiderTab extends BaseTab {
         ObjectHiderConfig cfg = ObjectHiderConfig.getInstance();
         int[] y = {contentY};
 
-        // Object Hider as a whole (killer560, 2026-10-13): first, so it is the card's switch. Off, the feature stands down in its
-        // config's effective getters and the settings below are hidden.
+        // Off, the feature stands down in its config's effective getters and the settings below are hidden.
         widgets.add(SettingsButtonWidget.builder(Component.literal("Object Hider: " + (cfg.isObjectHiderEnabled() ? "§aON" : "§cOFF")), btn -> {
                     cfg.setObjectHiderEnabled(!cfg.isObjectHiderEnabled());
                     cfg.save();
@@ -167,10 +154,7 @@ public class ObjectHiderTab extends BaseTab {
         toggle(widgets, contentX, contentWidth, y, cfg, requestRebuild,
                 "Cancel Vanilla Nametags", cfg::getCancelVanillaNametagsRaw, cfg::setCancelVanillaNametags);
 
-        // "Player Display: Hide" moved out 2026-09-30, per killer560: "move the player display hide to
-        // another section ... where we will reskin the health hearts into a custom health bar and make a
-        // mana bar" - it now lives in HealthAndManaBarsTab, which is where the custom bars will be built.
-        // Every toggle still reads and writes the same ObjectHiderConfig keys, so nothing resets.
+        // "Player Display: Hide" lives in HealthAndManaBarsTab now; the toggles keep the same ObjectHiderConfig keys.
 
         header(widgets, contentX, contentWidth, y, "Tweaks");
 
@@ -184,10 +168,7 @@ public class ObjectHiderTab extends BaseTab {
         toggle(widgets, contentX, contentWidth, y, cfg, requestRebuild,
                 "Hide Shortbow Swing", cfg::getNoShortbowSwingRaw, cfg::setNoShortbowSwing);
 
-        // "Chat Replacements" moved out 2026-09-30, per killer560: "move the hide chat stuff into the chat
-        // section" - it became HideChatMessagesTab, and on 2026-10-08 part of Chat Hider (ChatHiderTab, its own
-        // ChatTidyConfig keys, migrated). "Hide Players" left at the same time to become its own HidePlayersTab
-        // section, still on the same ObjectHiderConfig keys.
+        // "Chat Replacements" moved to ChatHiderTab and "Hide Players" to HidePlayersTab; the keys are unchanged.
 
         return widgets;
     }

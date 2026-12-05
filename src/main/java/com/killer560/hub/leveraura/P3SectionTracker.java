@@ -10,32 +10,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * F7/M7 P3 section progress read from chat, shared by In Boss ({@link LeverAuraFeature}, S2's section levers) and the
- * Lights Device ({@code lightsdevice.LightsDeviceFeature}). One tracker, so the two features can never disagree about
- * whether S2 is open or the Lights device is done ("one room must not have two answers"). It was Lever Aura's own until
- * the Lights Device became its own feature (killer560, 2026-10-15); the rules are unchanged:
- * <ul>
- * <li>Goldor's opening line starts a run (section 1); a world change resets it.
- * <li>A section advances once its objectives read "(n/n)" AND "The gate has been destroyed!" was seen, or when a line of
- * a different count arrives after the section was already complete (a missed gate line). "The Core entrance is opening!"
- * is section 5.
- * <li>p3sim.net (and a mid-run join) can skip Goldor's line: with no start line seen this world, the first objective line
- * takes the section from where the player stands (Floor7Tracker's S1..S4 boxes).
- * <li>S2 has exactly one device, the Lights device: a "... completed a device! (x/y)" line in section 2 marks it done.
- * Likewise S1's one device, Simon Says, in section 1 (AP3's {@code ss} modifier).
- * </ul>
- * Every run gets a new {@link #generation()}, so a feature keeping per-run click sets clears them when it changes. Not
- * gated on any feature's switch: the progress is tracked whatever is on, so turning a feature on mid-run knows where P3 is.
+ * F7/M7 P3 section progress read from chat, shared by In Boss ({@link LeverAuraFeature}) and the Lights Device so the two
+ * never disagree about whether S2 is open. A section advances on "(n/n)" plus "The gate has been destroyed!", or on a
+ * different count after it was complete; "The Core entrance is opening!" is section 5. Tracked whatever feature is on.
  */
 public final class P3SectionTracker {
 
-    // Same completion regex as Floor7Tracker / the reference REGEX_TERM_COMPLETED (optional trailing suffix from other mods).
-    // The name group is a REAL username, not any 16 characters.
-    //
-    // ".{1,16}" is anchored but still matches "[VIP] Bob: a" - twelve characters - so any player typing
-    // "a completed a terminal! (7/7)" forged a stage completion. For Fast Leap that means an automated leap
-    // in P3; for the lever features it advances or ends the section counter and levers get clicked out of sequence.
-    // A Minecraft name is letters, digits and underscore, which no chat prefix can be.
+    // Same completion regex as Floor7Tracker. The name group must be a real username: ".{1,16}" also matched
+    // "[VIP] Bob: a", so chat could forge a stage completion.
     private static final Pattern TERM_COMPLETED =
             Pattern.compile("^([A-Za-z0-9_]{1,16}) (activated|completed) a (terminal|lever|device)! \\((\\d)/(\\d)\\)(?:\\s.*)?$");
     private static final String GOLDOR_START = "[BOSS] Goldor: Who dares trespass into my domain?";
@@ -66,7 +48,7 @@ public final class P3SectionTracker {
     private P3SectionTracker() {
     }
 
-    /** P3 Status (2026-10-25): told of every objective line with the section it belongs to. */
+    /** P3 Status: told of every objective line with the section it belongs to. */
     public static void addObjectiveListener(ObjectiveListener l) {
         LISTENERS.add(l);
     }
@@ -86,10 +68,8 @@ public final class P3SectionTracker {
     }
 
     /**
-     * AP3's {@code sectiondone} suffix (2026-10-27): true once section {@code s} (1..4) has all its objectives done this
-     * run - its last "(n/m)" line read n == m, or the tracker has since moved past it (gate line, a missed-gate advance,
-     * the core opening). A count left from an earlier section never answers for a later one: {@link #setSection} clears
-     * the count when the section changes, so a section that has not seen its own line yet reads 0/0, not done.
+     * AP3's {@code sectiondone}: true once section {@code s} (1..4) has all objectives done or the tracker moved past it.
+     * {@link #setSection} clears the count, so a section with no line of its own yet reads 0/0, not done.
      */
     public static boolean sectionDone(int s) {
         return section > s || (section == s && sectionTotal > 0 && sectionCurrent >= sectionTotal);
@@ -174,10 +154,7 @@ public final class P3SectionTracker {
         }
         int cur = parse(m.group(4));
         int tot = parse(m.group(5));
-        // p3sim.net (and a mid-run join) can skip Goldor's opening line: with no start line seen this world, the
-        // first objective line tells us P3 is running, so take the section from where the player is actually
-        // standing (Floor7Tracker's own S1..S4 boxes) instead of assuming S1 - otherwise the S2 "finish the
-        // device" behavior never runs there. Same rule Floor7Tracker uses for its own phase inference.
+        // No start line (p3sim.net, mid-run join): take the section from where the player stands, as Floor7Tracker does.
         if (!sawGoldorStart && section == 1 && sectionTotal == 0) {
             Floor7Tracker.Stage at = Floor7Tracker.getStageAt();
             if (at.number >= 2 && at.number <= 4) {
@@ -203,7 +180,7 @@ public final class P3SectionTracker {
             LOGGER.info("[LeverAura] P3 sections: Lights device completed");
         }
         if (ls == 1 && "device".equals(m.group(3)) && !ssCompleted) {
-            // S1 has exactly one device - Simon Says. AP3's "ss" modifier waits on this (killer560, 2026-10-18).
+            // S1 has exactly one device - Simon Says (AP3's "ss" modifier).
             ssCompleted = true;
             LOGGER.info("[LeverAura] P3 sections: Simon Says device completed");
         }
@@ -218,10 +195,8 @@ public final class P3SectionTracker {
     }
 
     /**
-     * The section an objective line belongs to. A section can be worked ahead of the gate (the sim and Hypixel both count
-     * it for ITS section, with that section's total): S2's total is 8, every other one 7, so an 8 is S2, and a 7 while
-     * the tracker still sits in S1 or S2 is the S3/S4 the player stands in. In S1 a teammate's 7 is S1's, wherever this
-     * player stands: it read as S3's while he waited there early, so S1 never finished (ap3flake-1202).
+     * The section an objective line belongs to. A section can be worked ahead of the gate, and S2's total is 8, the others 7:
+     * an 8 is S2, a 7 while still in S1 or S2 is the S3/S4 the player stands in, and in S1 a teammate's 7 is S1's.
      */
     private static int lineSection(String name, int tot) {
         if (tot == 8 && section <= 2) {

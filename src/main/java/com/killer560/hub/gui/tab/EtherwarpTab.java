@@ -15,12 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
-/** Etherwarp/secret-spot waypoint settings - see {@link EtherwarpFeature}'s class doc for the 2026-09-27
- *  room-relative rewrite (why these now persist across restarts, and why the list below only ever shows
- *  the room you're currently standing in). Use "/ew waypoint add [name]" in-game while looking at
- *  the spot you want to remember; this tab just shows/manages what's been added. Moved from a top-level
- *  {@code NewTab} entry into the "Secrets" folder 2026-09-21 (see {@link SecretsTab}) per killer560's
- *  menu-structure request - no behavior change, just a different accordion home. */
+/** Etherwarp/secret-spot waypoint settings - see {@link EtherwarpFeature}. The list shows only the room you're standing in; add a spot
+ *  with "/ew waypoint add [name]" while looking at it. */
 public class EtherwarpTab extends BaseTab {
 
     public EtherwarpTab() {
@@ -33,8 +29,6 @@ public class EtherwarpTab extends BaseTab {
         int y = contentY;
         EtherwarpWaypointsConfig cfg = EtherwarpWaypointsConfig.getInstance();
 
-        // The section toggle (killer560, 2026-09-21: "make a toggle for that section"); the old "Show HUD list"
-        // option is gone with the HUD list itself.
         widgets.add(SettingsButtonWidget.builder(masterText(), btn -> {
                     cfg.setHighlightBlocks(!cfg.isHighlightBlocks());
                     cfg.save();
@@ -72,10 +66,8 @@ public class EtherwarpTab extends BaseTab {
                 Component.literal("§7/ew waypoint add [name] | /ew delete [n] | clear | undo | redo"), Minecraft.getInstance().font));
         y += 16;
 
-        // killer560, 2026-09-27: "Make sure they dont save based off of location but off of location in a
-        // room... If i do clear it should only clear the ones in the room I am in." So this list, and the
-        // clear button below it, are scoped to the room you're standing in right now - never the whole
-        // saved set (see EtherwarpFeature.waypointsHere()/clearCurrentRoom()).
+        // This list and the clear button below it are scoped to the room you're standing in, never the whole saved set
+        // (see EtherwarpFeature.waypointsHere()/clearCurrentRoom()).
         List<EtherwarpWaypoint> waypoints = EtherwarpFeature.waypointsHere();
         if (waypoints.isEmpty()) {
             widgets.add(new StringWidget(contentX, y, contentWidth, 12,

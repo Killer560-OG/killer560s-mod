@@ -10,10 +10,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Loadout Keybinds settings - see {@link com.killer560.hub.loadoutkeybinds.LoadoutKeybindsFeature}'s
- *  class doc for the real loadout-navigation this is built on. Real "(N/M) Loadout" screen
- *  only - unrelated to any other menu. {@code capturingIndex}: -1 none, 0-11 slot keys, 12 next page,
- *  13 previous page, 14 the Open Loadouts key. */
+/** Loadout Keybinds settings, see {@link com.killer560.hub.loadoutkeybinds.LoadoutKeybindsFeature}. {@code capturingIndex}:
+ *  -1 none, 0-11 slot keys, 12 next page, 13 previous page, 14 the Open Loadouts key. */
 public class LoadoutKeybindsTab extends BaseTab implements KeyCaptureTab {
 
     private int capturingIndex = -1;
@@ -37,8 +35,7 @@ public class LoadoutKeybindsTab extends BaseTab implements KeyCaptureTab {
         applyCapture(keyCode == com.killer560.hub.util.Keys.ESCAPE ? -1 : keyCode);
     }
 
-    /** killer560 (2026-10-07): "for loadout keybinds I cannot use my special mouse buttons like side mouse buttons".
-     *  Stored the same way every other mouse-capable bind is ({@code KeyUtil.codeForMouseButton}). */
+    /** Stored like every other mouse-capable bind ({@code KeyUtil.codeForMouseButton}), so side mouse buttons work. */
     @Override
     public boolean supportsMouseCapture() {
         return true;
@@ -74,9 +71,8 @@ public class LoadoutKeybindsTab extends BaseTab implements KeyCaptureTab {
                 requestRebuild, contentX, y, contentWidth, 20));
         y += 26;
 
-        // killer560, 2026-10-13: "a button to open loadouts (the button should run /loadouts)". Hypixel's command, sent
-        // below the client dispatcher (util/ServerCommands), so nothing client-side can catch it; the menu Hypixel opens
-        // replaces this screen. Shown whether or not the keybinds are on.
+        // Hypixel's command, sent below the client dispatcher (util/ServerCommands) so nothing client-side can catch it.
+        // Shown whether or not the keybinds are on.
         widgets.add(SettingsButtonWidget.builder(Component.literal(OPEN_LOADOUTS_LABEL), btn -> openLoadouts())
                 .bounds(contentX, y, contentWidth, 20).build());
         y += 26;
@@ -90,7 +86,6 @@ public class LoadoutKeybindsTab extends BaseTab implements KeyCaptureTab {
         int col2aX = contentX;
         int col2bX = contentX + col2W + gap;
 
-        // killer560, 2026-10-18: "a bind to open the loadouts page" - the same /loadouts as the button above.
         widgets.add(SettingsButtonWidget.builder(keyText("Open Loadouts Key", cfg.getOpenKey(), 14), btn -> {
                     capturingIndex = 14;
                     btn.setMessage(Component.literal("Press any key..."));
@@ -107,7 +102,6 @@ public class LoadoutKeybindsTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(col2bX, y, col2W, 18).build());
         y += 24;
 
-        // killer560, 2026-11-03: "also in loadout if one is selected have it highlighted" (loadoutkeybinds/LoadoutHighlight).
         widgets.add(SettingsButtonWidget.builder(onOff("Highlight Selected Loadout", cfg.isHighlightSelected()), btn -> {
                     boolean now = !cfg.isHighlightSelected();
                     cfg.setHighlightSelected(now);
@@ -116,8 +110,7 @@ public class LoadoutKeybindsTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 24;
 
-        // killer560, 2026-10-13: "a toggle per keybind to have that keybind open the menu and swap then close it or just
-        // only swap if you are in the menu. This should be for each keybind." One row per slot: its key, then its mode.
+        // One row per slot: its key, then its mode (open the menu, swap, then close, or only swap while in the menu).
         for (int i = 0; i < 12; i++) {
             int index = i;
             widgets.add(SettingsButtonWidget.builder(keyText("Slot " + (index + 1), cfg.getSlotKey(index), index), btn -> {

@@ -14,12 +14,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@code is}</b> - {@link #assertReadOnly} rejects anything else outright, so there is no code path here that
  * can call another mod's setter, mutator, or anything that sends a packet.</li>
  * <li>Fields are read, never written. There is no {@code Field.set} in this class.</li>
- * <li>Nothing here opens a socket, resolves a host, or touches another mod's network layer. Those mods share
- * their party data over their own servers; we do not connect to them and never will.</li>
+ * <li>Nothing here opens a socket or touches another mod's network layer.</li>
  * </ul>
- * Failure handling: every lookup and every call is wrapped, and a lookup that fails is <b>cached as failed</b>
- * so a missing class or a renamed method costs one reflective miss for the whole session, not one per poll.
- * Nothing here ever logs per frame - a dead handle logs once, at debug level, and then stays quiet.
+ * Every lookup and call is wrapped, and a failed lookup is <b>cached as failed</b>: a missing class or renamed
+ * method costs one reflective miss per session. A dead handle logs once at debug level, then stays quiet.
  */
 final class ReadOnlyReflect {
 

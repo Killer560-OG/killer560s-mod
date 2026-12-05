@@ -27,19 +27,16 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * In Boss's own lever clicking (the Secret Aura tab's "In Boss", once the separate Lever Aura) - F7/M7 P3 Section 2's
- * two section levers, cheat build only. The Lights device it used to flick as well is its own feature since 2026-10-15
- * ({@code lightsdevice.LightsDeviceFeature}; killer560: "Make lights have its own aura trigger and own triggerbot stuff
- * it should not be impacted by other auras"), so nothing here touches the six Lights levers any more.
+ * In Boss's own lever clicking (the Secret Aura tab's "In Boss") for F7/M7 P3 Section 2's two section levers, cheat build
+ * only. The Lights device is its own feature ({@code lightsdevice.LightsDeviceFeature}); nothing here touches its levers.
  * <p>
- * S2's two section levers (27,124,127) and (23,132,138) are the (SecretAuraFeature#BOSS_LEVERS, the two inside
- * Floor7Tracker's S2 box x 19..111, z 121..145). Each is flicked while its "Not Activated" stand is above it - once after
- * S2 opens, and optionally once more beforehand ("early"). The stand check stops any re-click after they activated.
- * Section progress is {@link P3SectionTracker}'s, shared with the Lights Device; everything resets on a new run, and
- * nothing happens past S2.
+ * S2's levers (27,124,127) and (23,132,138) are {@code SecretAuraFeature#BOSS_LEVERS}, inside Floor7Tracker's S2 box. Each
+ * is flicked while its "Not Activated" stand is above it: once after S2 opens, optionally once more beforehand ("early");
+ * the stand check stops any re-click after they activated. Section progress is {@link P3SectionTracker}'s, shared with
+ * the Lights Device; everything resets on a new run, and nothing happens past S2.
  * <p>
- * Click is {@code SecretAuraFeature}'s: {@code gameMode.useItemOn} with a surface hit clipped from the eye, box range,
- * no line-of-sight check, never with a container open; a lever the reported look does not reach gets the body (never the
+ * Click is {@code SecretAuraFeature}'s: {@code gameMode.useItemOn} with a surface hit clipped from the eye, box range, no
+ * line-of-sight check, never with a container open; a lever the reported look does not reach gets the body (never the
  * camera) turned to it a tick first (util/TurnFirst), while moving the tick before it comes into reach. Pacing is the
  * Lever Cooldown (50-1000 ms, +-10% jitter) since the previous flick's due tick, at most one a tick.
  */
@@ -101,7 +98,7 @@ public final class LeverAuraFeature {
     public static void register() {
         P3SectionTracker.register();
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("LeverAuraFeature.tick", LeverAuraFeature::tick));
-        // A Blink Charge shot's ticks flick the levers he passes, as real ticks would (2026-10-25).
+        // A Blink Charge shot's ticks flick the levers he passes, as real ticks would.
         com.killer560.hub.blink.BlinkCharge.addShotTickHook(LeverAuraFeature::tick);
         LOGGER.debug("[LeverAura] Registered (cheatBuild={})", com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED);
     }
@@ -154,9 +151,8 @@ public final class LeverAuraFeature {
         Vec3 eye = client.player.getEyePosition();
         double rangeSq = cfg.getRange() * cfg.getRange();
         double approachSq = (cfg.getRange() - 0.05) * (cfg.getRange() - 0.05);
-        // An AP3 walk can carry him through a lever's reach in 2 ticks or fewer (HEE2-EE3 v3 missed the high lever that
-        // way), so a lever in reach from next tick's eye (this tick's step, the fall counting in the air) has the body
-        // turned now and is flicked in its first tick in reach.
+        // An AP3 walk can carry him through a lever's reach in 2 ticks or fewer, so a lever in reach from next tick's eye
+        // (this tick's step, the fall counting in the air) has the body turned now and is flicked in its first tick in reach.
         Vec3 v = client.player.getDeltaMovement();
         Vec3 eyeNext = new Vec3(eye.x + v.x, eye.y + (client.player.onGround() ? 0.0 : v.y), eye.z + v.z);
 
@@ -176,8 +172,8 @@ public final class LeverAuraFeature {
                 // Nearest point of the block, not its center. See BlockHits.boxDistanceSq.
                 double d = com.killer560.hub.util.BlockHits.boxDistanceSq(eye, pos);
                 boolean next = d > rangeSq;
-                // 0.05 short of the range: the push of next tick's keys is not in eyeNext, and a lever predicted in reach by a
-                // hair stayed out, so the turn aimed from an eye a tick early missed (leverap3-1109, low lever 4.50 vs 4.505).
+                // 0.05 short of the range: the push of next tick's keys is not in eyeNext, so a lever predicted in reach by a
+                // hair stayed out and the turn aimed from an eye a tick early missed.
                 if (next && com.killer560.hub.util.BlockHits.boxDistanceSq(eyeNext, pos) > approachSq) {
                     logLever(pos, "outOfRange", "out of range " + String.format(java.util.Locale.ROOT, "%.2f", cfg.getRange()), d);
                     continue;
@@ -185,8 +181,7 @@ public final class LeverAuraFeature {
                 long key = pos.asLong();
                 boolean wasClicked = (s2Open ? clickedS2 : clickedEarly).contains(key)
                         && !notTaken(client, pos, st, s2Open ? clickedS2 : clickedEarly);
-                // An activated lever gets nothing (ap3auralook-1116: no aura turns the body while AP3 runs, so the
-                // ap3leverturn-1115 turn-only flick that kept AP3's keys the same in both lever states is gone).
+                // An activated lever gets nothing: no aura turns the body while AP3 runs.
                 if (wasClicked || !hasNotActivatedStand(client, pos)) {
                     logLever(pos, wasClicked ? "clicked" : "activated", wasClicked ? "already flicked this run"
                             : "no Not Activated stand above (already activated)", d);
@@ -209,7 +204,7 @@ public final class LeverAuraFeature {
         if (target == null) {
             turnStartTick = -1L;
             // The lever it turned for left reach unflicked: give the body back next tick, not after TurnFirst's whole wait
-            // (an air walk held turned 8 ticks lost its line and fell off the HEE2-EE3 v3 landing, leverap3-1109).
+            // (an air walk held turned for 8 ticks lost its line).
             TURN.drop();
             return;
         }
@@ -218,9 +213,8 @@ public final class LeverAuraFeature {
                     + " (now " + tick + ") lever " + target.toShortString());
             return;
         }
-        // killer560 (2026-09-20): "make sure that stuff like breaker aura, and flicking levers aren't gonna go off in
-        // the same packet". Last check before anything is mutated - a refusal must cost nothing, the same lever is
-        // simply re-picked next tick. Target selection above is already nearest-first, one lever per tick.
+        // Last check before anything is mutated, so GrimAC never sees Breaker Aura and a lever flick in one packet; a
+        // refusal costs nothing and the same lever is re-picked next tick. Target selection above is nearest-first.
         if (!ActionGate.tryAct(ActionGate.Actor.LEVER_AURA)) {
             logHeld("gate", "ActionGate refused LEVER_AURA, lever " + target.toShortString());
             return;
@@ -233,13 +227,12 @@ public final class LeverAuraFeature {
             }
             return;
         }
-        // A flick that needed a turn first counts from the tick the turn took, not the tick after: otherwise every
-        // turned flick added its turn tick to the gap and 10 CPS measured about 8.
+        // A flick that needed a turn first counts from the tick the turn took, not the tick after, or every turned flick
+        // adds its turn tick to the gap.
         long base = turnStartTick >= 0 ? turnStartTick : tick;
         turnStartTick = -1L;
-        // Cooldown (2026-11-09): an unflicked lever goes the moment the cooldown since the last flick has passed (nothing
-        // pending = nothing sent, no fixed rate); each cooldown is the set ms +-10% (never a metronome). One flick a tick
-        // at most, so 50 ms is the shortest.
+        // Cooldown: an unflicked lever goes the moment the cooldown since the last flick has passed (nothing pending =
+        // nothing sent); each cooldown is the set ms +-10%. One flick a tick at most, so 50 ms is the shortest.
         nextClickDueTick = base + gapMs(cfg) / 50.0;
     }
 
@@ -265,7 +258,7 @@ public final class LeverAuraFeature {
             return true;
         }
         // Already turned (a slow approach): keep that hold; asking again would read "hits" and give the body back early.
-        // Never while AP3 runs or he holds a movement key: an aura never turns the walking body (owner 2026-11-16).
+        // Never while AP3 runs or he holds a movement key: an aura never turns the walking body.
         if (hit != null && !TURN.isTurned() && !com.killer560.hub.ap3.Ap3Executor.isRunning()
                 && !com.killer560.hub.util.PacketLook.keysHeld(client.player)
                 && !TURN.readyBlock(client.player, client.level, pos, hit.getLocation(), eyeNext.distanceTo(hit.getLocation()) + 1.0)) {
@@ -278,10 +271,9 @@ public final class LeverAuraFeature {
     /** False when nothing went out this tick (no hit yet, or the body was turned to the lever first; while AP3 runs,
      *  the aim waiting for a still tick's packet, util/PacketLook). */
     private static boolean click(Minecraft client, LeverAuraConfig cfg, BlockPos pos, String reason, boolean s2Open) {
-        // A surface hit from the eye rather than the block's center: a point INSIDE the block is what GrimAC flagged on
-        // Secret Aura (2026-09-28, PositionPlace at a distance the server itself accepted). See BlockHits. The best spot
-        // on the outline, not its middle (leverbest-1112): the ray that enters the full cube soonest, which is what GrimAC
-        // RotationPlace measures against 4.5.
+        // A surface hit from the eye, not the block's center: a point INSIDE the block is what GrimAC flagged
+        // (PositionPlace). The best spot on the outline is the ray that enters the full cube soonest, which RotationPlace
+        // measures against 4.5. See BlockHits.
         Vec3 eye = client.player.getEyePosition();
         BlockHitResult hit = bestHit(client, pos, eye);
         if (hit == null) {
@@ -290,16 +282,15 @@ public final class LeverAuraFeature {
             logHeld("noHit", "no surface hit on lever " + pos.toShortString() + " from here");
             return false;
         }
-        // A lever the look the server was told about does not reach (behind him) gets the BODY turned to it first,
-        // the camera held: Secret Aura's identical click drew GrimAC RotationPlace from behind (testkit 419).
+        // A lever the look the server was told about does not reach (behind him) gets the BODY turned to it first, the
+        // camera held: an identical click drew GrimAC RotationPlace from behind.
         double reach = eye.distanceTo(hit.getLocation()) + 1.0;
         if (!com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance().auraSkipsTurn()
                 && !TURN.readyBlock(client.player, client.level, pos, hit.getLocation(), reach)) {
             boolean packetLook = com.killer560.hub.ap3.Ap3Executor.isRunning() || com.killer560.hub.util.PacketLook.keysHeld(client.player);
             // No turn while AP3 runs or he walks: the aim rides one movement packet (util/PacketLook). A lever out of
-            // reach next tick, or a tick that carries his use (a look in it is BadPacketsJ), has no packet to ride: it is clicked now on the heard look (owner exception, 2026-11-17
-            // "Accept the flag": the one RotationPlace that may draw), else it was missed (his use or dig in the
-            // approach tick kept the look from moving, 1109-boss-ee3route-same-use).
+            // reach next tick, or a tick that carries his use (a look in it is BadPacketsJ), has no packet to ride: it is
+            // clicked now on the heard look (accepted: the one RotationPlace that may draw), else it was missed.
             Vec3 v = client.player.getDeltaMovement();
             Vec3 eyeNext = new Vec3(eye.x + v.x, eye.y + (client.player.onGround() ? 0.0 : v.y), eye.z + v.z);
             double r = cfg.getRange();
@@ -309,10 +300,8 @@ public final class LeverAuraFeature {
             boolean hisUse = ActionGate.hisUseGoesThisTick(client);
             boolean reachNext = com.killer560.hub.util.BlockHits.boxDistanceSq(eyeNext, pos) <= r * r;
             // A no-look click while GrimAC RotationPlace's buffer is up is CANCELED (util/GrimHitBuffer): with the lever
-            // still in reach next tick and no use of his in this one, ask the look again instead (ee3-rowfix-1125: r34g's
-            // high lever clicked on the heard look at 4.42 under his swap, thrown away, out of reach before the retry).
-            // Not while his uses keep coming (a use tick carries no look either, and GrimHitBuffer reads a miss where the
-            // server may not: in the same-use rows the no-look click at buffer 0.7 was taken).
+            // still in reach next tick and no use of his in this one, ask the look again instead. Not while his uses keep
+            // coming (a use tick carries no look either, and GrimHitBuffer reads a miss where the server may not).
             boolean canceled = !com.killer560.hub.util.GrimHitBuffer.placeClear() && !hisUse && reachNext
                     && !com.killer560.hub.util.PlaceRotationGuard.usedLately();
             if (!packetLook || !cfg.isNoLookClick() || canceled || (!(asked || hisUse) && reachNext)) {
@@ -380,7 +369,7 @@ public final class LeverAuraFeature {
      * True when a flick sent earlier was not taken: a round trip later the lever still shows the state it had when the flick
      * went and its "Not Activated" stand is still there (the server dropped it - GrimAC cancels a missed block click while
      * its place buffer is up - or it never arrived). The lever then leaves the clicked set so it is flicked again, at most
-     * {@link #MAX_RETRIES} times a run (leverplace0-1117: a route's lever must never be left unflicked). A changed lever
+     * {@link #MAX_RETRIES} times a run, so a route's lever is never left unflicked. A changed lever
      * is taken and its record dropped.
      */
     private static boolean notTaken(Minecraft client, BlockPos pos, BlockState st, Set<Long> clicked) {

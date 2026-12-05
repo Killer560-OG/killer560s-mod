@@ -6,21 +6,10 @@ import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-/** Drop-in replacement for vanilla {@link AbstractSliderButton} that only overrides its rendering
- *  (vanilla draws its own fixed gray sprite track/handle with no way to recolor it) - every other bit
- *  of behavior (drag-to-set-value, click-to-jump, keyboard nudging, {@code updateMessage()}/
- *  {@code applyValue()}) is fully inherited unchanged. Existing anonymous subclasses just need
- *  {@code AbstractSliderButton} swapped for {@code ThemedSliderButton} at their `new` site - same
- *  constructor shape, same abstract methods to implement.
- *  <p>
- *  Built (2026-09-07), part of the black+amber GUI overhaul, per killer560's "make those sliding bars fit
- *  the theme as well... make the handle itself orange."
- *  <p>
- *  Option A menu (2026-10-12): inside the mod menu a slider is a setting ROW - its label on the left, a recessed track
- *  with an orange fill and a white knob in the middle, the value on the right. A click or drag maps onto that drawn
- *  track ({@link #trackRange()}), not the whole row, so the knob lands where the mouse is. Too narrow for that, the
- *  label and value sit above a full-width track. A MenuThemedScreen (screen sweep C) gets the same row; elsewhere it keeps the old box.
- */
+/** Drop-in replacement for vanilla {@link AbstractSliderButton} that only overrides its rendering (vanilla's gray sprite
+ *  track cannot be recolored); behavior is inherited. In the mod menu a slider is a setting row: label left, recessed track
+ *  with a fill and knob in the middle, value right; a click or drag maps onto the drawn track ({@link #trackRange()}).
+ *  Too narrow for that, the label and value sit above a full-width track. */
 public abstract class ThemedSliderButton extends AbstractSliderButton implements MenuAnim.Animated {
 
     private static final int TRACK_BG = 0xFF1A1A1A;
@@ -40,16 +29,12 @@ public abstract class ThemedSliderButton extends AbstractSliderButton implements
     /** Set by a click on the track: the knob glides to the new value. A drag (or a key) moves it with the mouse. */
     private boolean clickJump;
 
-    // ---- steps (killer560, 2026-10-15: "for all sliders that snap to values make it so the slider cannot be halfway
-    // between values, it should snap to its proper position") ------------------------------------------------------
     private int steps;
-    /** True once this slider has been seen to snap (its knob then glides from step to step instead of following the
-     *  mouse between them). */
+    /** True once this slider has been seen to snap (its knob then glides from step to step). */
     private boolean stepped;
 
-    /** Snaps this slider to {@code n} equal steps ({@code n + 1} stops). Returns this, for a builder-style call after
-     *  an anonymous subclass. Inside the mod menu a slider needs no count: it is snapped to wherever its own label puts
-     *  it (see {@link #setValue}). */
+    /** Snaps this slider to {@code n} equal steps ({@code n + 1} stops); returns this. In the mod menu a slider needs no
+     *  count: it snaps to wherever its own label puts it (see {@link #setValue}). */
     public ThemedSliderButton steps(int n) {
         this.steps = Math.max(0, n);
         if (steps > 0) {
@@ -79,11 +64,9 @@ public abstract class ThemedSliderButton extends AbstractSliderButton implements
     }
 
     /**
-     * Every change of value - a click, a drag, a key - comes through here (vanilla's own mouse and key paths call it).
-     * A slider with a known step count is snapped before it is applied. One in the mod menu is then put exactly where
-     * its label says: the tab is built again off-screen and this row's twin, constructed from the value just saved,
-     * holds the knob position for that label ({@link ModScreen#twinSliderValue}). So the knob always sits on a step and
-     * the number shown always matches it, for every slider in the menu without each one declaring its steps.
+     * Every change of value (click, drag, key) comes through here. A slider with a known step count is snapped first; one in
+     * the mod menu is then put where its label says, via the rebuilt row's twin ({@link ModScreen#twinSliderValue}), so the
+     * knob sits on a step and the number shown matches it.
      */
     @Override
     protected void setValue(double v) {
@@ -108,7 +91,6 @@ public abstract class ThemedSliderButton extends AbstractSliderButton implements
         }
     }
 
-    // ---- save on release (sweep 2026-10-21: every drag step wrote the whole config file) ----------------------------
 
     /** Saves asked for by the value change running right now, or null outside one. */
     private static java.util.List<Runnable> stepSaves;
@@ -120,11 +102,8 @@ public abstract class ThemedSliderButton extends AbstractSliderButton implements
     private static Object pressScreen;
     private static boolean flushTickRegistered;
 
-    /**
-     * Saves a slider's setting: once when the press that moves it is released, or at once for a key or a programmatic
-     * change. A slider's {@code applyValue} (and any setter it calls) uses this instead of calling {@code save()} itself,
-     * so a drag still applies every step live but writes the file only once. Outside a slider change it just runs.
-     */
+    /** Saves a slider's setting once when the press that moves it is released, or at once for a key or programmatic change.
+     *  A slider's {@code applyValue} calls this instead of {@code save()}; outside a slider change it just runs. */
     public static void saveOnRelease(Runnable save) {
         if (stepSaves != null) {
             stepSaves.add(save);
@@ -277,8 +256,7 @@ public abstract class ThemedSliderButton extends AbstractSliderButton implements
     private net.minecraft.network.chat.Component splitFor;
     private String[] splitParts;
 
-    /** {@link #computeSplit} of the current message, kept while it is the same object (a slider replaces its message
-     *  with {@code setMessage} on every change; it was split three times a frame per slider, fps-gui-1015). */
+    /** {@link #computeSplit} of the current message, cached while it is the same object. */
     private String[] split() {
         net.minecraft.network.chat.Component msg = getMessage();
         if (splitParts == null || msg != splitFor) {
@@ -332,12 +310,9 @@ public abstract class ThemedSliderButton extends AbstractSliderButton implements
     }
 
     /**
-     * A drag in the mod menu, held by its row's label and with the track's ends in WINDOW GUI units (layout units times
-     * the screen's Auto Scale factor), taken at the press. HUD Scale resizes the very menu it sits in, and since
-     * 2026-10-13 it does so live while it is dragged (killer560: "the HUD must update live while dragging, not only on
-     * release"): the relayout rebuilds this row, and ModScreen hands the drag to the new one ({@link #liveDragKey}).
-     * Measuring against the track where it was pressed, in window units, keeps the value under the cursor monotonic
-     * however the menu grows or shrinks under it.
+     * A drag in the mod menu, held by its row's label with the track's ends in WINDOW GUI units taken at the press. HUD
+     * Scale resizes the menu live while dragged: the relayout rebuilds this row and ModScreen hands the drag to the new one
+     * ({@link #liveDragKey}); measuring against the pressed track keeps the value under the cursor monotonic.
      */
     private record LiveDrag(String key, double x0, double x1) {
     }
@@ -449,8 +424,7 @@ public abstract class ThemedSliderButton extends AbstractSliderButton implements
         }
         graphics.fill(x0, y0, x0 + w, y0 + h, TRACK_BG);
         int handleX = x0 + (int) Math.round(this.value * (w - HANDLE_WIDTH));
-        // A subtle "filled up to here" strip behind the handle, same idea as vanilla's own slider
-        // (the portion already dragged past reads visually distinct from the empty remainder).
+        // A strip behind the handle marks the portion already dragged past.
         graphics.fill(x0 + 1, y0 + 1, handleX, y0 + h - 1, ThemeAccent.fill(FILLED));
         graphics.outline(x0, y0, w, h, isHovered ? ThemeAccent.accent(TRACK_BORDER_HOVER) : ThemeAccent.dim(TRACK_BORDER));
         graphics.fill(handleX, y0, handleX + HANDLE_WIDTH, y0 + h, ThemeAccent.accent(HANDLE));

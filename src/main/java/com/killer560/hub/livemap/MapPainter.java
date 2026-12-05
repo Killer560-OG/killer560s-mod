@@ -17,27 +17,15 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * The one dungeon-map painter, shared by the {@link InteractiveMapScreen} and the
- * {@link LiveMapFeature.LiveMapHudElement} HUD.
+ * The one dungeon-map painter, shared by the {@link InteractiveMapScreen} and the {@link LiveMapFeature.LiveMapHudElement} HUD.
  * <p>
- * killer560, 2026-09-17 (screenshots {@code 14.17.05} = ours vs {@code 14.18.46} = the real held map): the HUD map
- * "does not look like the real dungeon map" - it drew every room the same gray on a uniform 8px grid with a 1px inset
- * on all four sides, so rooms, corridors and gaps were all the same size and nothing ever touched anything. Only the
- * interactive map had the real layout, so that painter was pulled out here and the HUD now calls it too.
+ * Geometry follows {@code MapRenderer.renderRooms}/{@code drawRoomConnector}: a room is 16 units, the gap between rooms is
+ * 4, and a connector starts at exactly {@code +roomSize} so it is flush with both rooms. The 11x11 grid is {@link #MAP_UNITS}
+ * units square; everything works in those units, placed by an (origin, units-per-pixel) pair.
  * <p>
- * Geometry is the {@code MapRenderer.renderRooms}/{@code drawRoomConnector}: a room is 16 units, the gap
- * between two rooms is 4 units, and a connector starts at exactly {@code +roomSize} so it is flush with both rooms
- * (nothing is ever inset). The whole 11x11 grid is therefore {@link #MAP_UNITS} units square. Everything here works
- * in those units and is placed by an (origin, units-per-pixel) pair, so the same code draws a 116px HUD map and a
- * zoomed full-screen one.
- * <p>
- * Room types come from the real map's own bytes: /{@code DoorType.kt} decode Hypixel's
- * {@code MapColor} ids (63/85 normal, 30 entrance, 66 puzzle, 62 trap, 74 miniboss, 82 fairy, 18 blood, 119 wither
- * door). The default COLORS they are drawn in are ones since 2026-10-19 (killer560:
- * "ours should essentially match that style"), Blood excepted - see {@link MapThemes#REAL}; a Custom scheme recolors
- * any of them.
- * A plain door takes the color of its most interesting neighboring room (
- * The reference {@code doorColor}) - that is why corridors on the real map are the same brown as the rooms they join.
+ * Room types come from Hypixel's {@code MapColor} ids (63/85 normal, 30 entrance, 66 puzzle, 62 trap, 74 miniboss, 82
+ * fairy, 18 blood, 119 wither door). The default colors are the real map's ({@link MapThemes#REAL}, Blood excepted); a
+ * Custom scheme recolors any. A plain door takes the color of its most interesting neighboring room ({@code doorColor}).
  */
 public final class MapPainter {
 
@@ -45,26 +33,16 @@ public final class MapPainter {
     static final int MAP_UNITS = 116;
 
     /**
-     * Room slots, {@code {across, down}}, of the grid each Catacombs floor is generated on.
+     * Room slots, {@code {across, down}}, of the grid each Catacombs floor is generated on. The scale comes from the floor
+     * alone and is fixed from the run's start (it must not zoom to the rooms revealed so far).
      *
-     * <p>killer560 (2026-10-04): "It should always have the same outline, it should auto know the scale based on
-     * the floor I am playing to adjust that. It shouldn't do this weird fill in and shrink in real dungeons." The
-     * map used to zoom to the bounding box of the rooms REVEALED so far ({@code autoFit}/{@code panelUnits}, removed
-     * here), so the box changed shape and the rooms shrank every time a far room came into view. The scale now
-     * comes from the floor alone and is fixed from the moment the run starts.
+     * <p>{@link DungeonMapScanner#calibrate}'s per-floor start corners put the Entrance at 4x4, Floor 1 at 4 across by 5
+     * down, Floors 2-3 at 5x5, and everything above at the 6-wide grid; {@code FloorSizeLog} samples agree (F4 is 6x5).
+     * Master Mode floors match the same number. Hypixel lays a floor out from the north-west corner, so a small floor
+     * occupies slots {@code 0..across-1, 0..down-1}.
      *
-     * <p>Where the numbers come from. {@link DungeonMapScanner#calibrate}'s per-floor start corners (the
-     * {@code MapUtils}) put the Entrance at 4x4 (corner 22,22), Floor 1 at 4 across by 5 down (22,11), and Floors
-     * 2-3 at 5x5 (11,11); everything above that is the 16px-room map, i.e. a 6-wide grid. {@code FloorSizeLog}'s
-     * fully-revealed samples from his own runs agree (E 4x4, F1 4x5, F2/F3 5x5, F4 6x5, F5-F7 and M7 6x6) and
-     * settle F4's 6 across by 5 down. Master Mode floors are the same grid as the floor of the same number - the
-     * scanner's {@code floorNumber()} already calibrates M1 exactly like F1. Hypixel always lays a floor out from
-     * the dungeon's north-west corner, so a small floor occupies slots {@code 0..across-1, 0..down-1}.
-     *
-     * <p>The sim reports M7 ({@link com.killer560.hub.secrets.DungeonState#getFloor}) and its generator lays
-     * every floor out anywhere on the full 6x6 ({@code SimFloorGen.ROOM_GRID}), so the map fits a sim floor to its
-     * published extent instead ({@link #gridExtent}). Unknown or unparseable floor: 6x6, the largest, so nothing
-     * can fall outside it.
+     * <p>The sim reports M7 and lays every floor out anywhere on the full 6x6 ({@code SimFloorGen.ROOM_GRID}), so the map
+     * fits a sim floor to its published extent ({@link #gridExtent}). Unknown floor: 6x6, so nothing falls outside.
      */
     public static int[] floorRooms(String floor) {
         char last = floor == null || floor.isEmpty() ? ' ' : floor.charAt(floor.length() - 1);
@@ -90,22 +68,13 @@ public final class MapPainter {
     /**
      * The part of the 6x6 room grid the map shows, in map units: {@code {startX, startZ, unitsX, unitsZ}}.
      *
-     * <p><b>On Hypixel:</b> the floor's own grid from its north-west corner ({@link #floorRooms}). It is widened
-     * only by a room the vanilla map ITEM shows outside it, which would mean the table is wrong for some floor.
-     * Until 2026-10-07 it was also widened by any room the WORLD SCAN or a teammate reported outside it, and that is
-     * exactly what broke small floors (killer560, 2026-10-07: "the map doesn't rescale very well for other floors").
-     * Floor 1's boss arena (Bonzo's, x &gt; -71, z &gt; -39) stands in room slots (4..5, 5) of the 6x6 footprint;
-     * the block scan read its roof as two ROOM tiles, the grid widened to 6x6 to take them in, and the real 4x5
-     * floor sat in the top-left two thirds of the frame with two brown "rooms" floating at the bottom right. The
-     * scan no longer looks outside the floor's grid ({@code LiveMapFeature.scan}), and nothing but the map item may
-     * widen it.
+     * <p><b>On Hypixel:</b> the floor's own grid from its north-west corner ({@link #floorRooms}), widened only by a room the
+     * vanilla map ITEM shows outside it. The world scan or a teammate must not widen it: Floor 1's boss arena reads as two
+     * ROOM tiles in slots (4..5, 5) and broke the fit of small floors ({@code LiveMapFeature.scan} no longer looks outside).
      *
-     * <p><b>In the sim:</b> the sim reports M7 but lays out every floor size on the full 6x6, anywhere in it. The
-     * whole floor is published at once ({@code LiveMapFeature.publishSimFloor}), so its measured bounding box is
-     * known exactly from the start and is used instead - an F1-sized sim floor fills the frame like a real F1.
-     * A single room is published with the whole 6x6 as its extent instead (killer560, 2026-10-07: "if it is only a
-     * single room on the map for sim, then have it at the normal F7 scale size"), so it draws at F7's cell size in
-     * its own slot rather than blown up to fill the frame.
+     * <p><b>In the sim:</b> the whole floor is published at once ({@code LiveMapFeature.publishSimFloor}), so its measured
+     * bounding box is used and a small floor fills the frame. A single room is published with the whole 6x6 as its extent,
+     * so it draws at F7's cell size in its own slot.
      */
     static int[] gridExtent(java.util.List<LiveMapFeature.RoomGroup> groups) {
         int[] sim = LiveMapFeature.simRoomExtent();
@@ -151,21 +120,15 @@ public final class MapPainter {
         return col >= c0 && col <= c1 && row >= r0 && row <= r1;
     }
 
-    /** A teammate's report of a cell outside this floor's grid: an older scan of a boss arena (see
-     *  {@link #gridExtent}). Not drawn - it would land outside the fitted map. */
+    /** A teammate's report of a cell outside this floor's grid (an older boss-arena scan, see {@link #gridExtent}). Not drawn: it would land outside the fitted map. */
     private static boolean outsideFloor(int idx) {
         return !insideExtent(gridExtent(LiveMapFeature.groupsView()), idx);
     }
 
     /**
-     * How to draw the floor's grid inside the fixed {@link #MAP_UNITS}-square outline:
-     * {@code {scale, offsetUnitsX, offsetUnitsY}}.
-     *
-     * <p>{@code scale} blows the shown part of the grid ({@link #gridExtent}) up until its long side fills the
-     * outline (1 on a 6x6 floor, about 1.5 on the Entrance's 4x4); the offsets, in the floor's own units, center the
-     * short side and shift a part that does not start at slot 0 (a sim floor) back to the outline's corner. Multiply
-     * the pixels-per-unit by the scale and add the offsets times that ppu to the origin, and every drawing call
-     * stays untouched.
+     * How to draw the floor's grid inside the fixed {@link #MAP_UNITS}-square outline: {@code {scale, offsetUnitsX, offsetUnitsY}}.
+     * {@code scale} blows the shown part ({@link #gridExtent}) up until its long side fills the outline (1 on 6x6, about 1.5
+     * on the Entrance); the offsets center the short side and shift a part not starting at slot 0 back to the corner.
      */
     static float[] floorFit(java.util.List<LiveMapFeature.RoomGroup> groups) {
         int[] e = gridExtent(groups);
@@ -178,15 +141,10 @@ public final class MapPainter {
     static final int GAP_UNITS = 4;
 
     /**
-     * killer560, 2026-09-20: "the map the legit version should have is the non funnymap style where it only shows
-     * opened rooms"; 2026-10-15: "For dungeon map by default it should only display what is on the normal handheld
-     * map meaning rooms you have already opened. It should not be able to scan to see what rooms there are. Funnymap
-     * the toggle should be in cheat version only and that means it scans for rooms." So on BOTH jars the Dungeon Map
-     * paints a cell only when the vanilla dungeon map item has data for it - our own world block scan and the room
-     * database are ignored for DRAWING (they keep running: the solvers, Secret Waypoints and room names all still need
-     * {@code LiveMapFeature.currentRoomEntry()}, which is about the room you are standing in, not a reveal). Only the
-     * cheat build's Funny Map ({@link LiveMapConfig#isFunnyMap()}) draws the scanned floor, and the Interactive Map
-     * (cheat) always does ({@link #beginFullScan}).
+     * On BOTH jars the Dungeon Map paints a cell only when the vanilla dungeon map item has data for it; our world scan and
+     * the room database are ignored for DRAWING (they keep running: solvers, Secret Waypoints and room names need
+     * {@code LiveMapFeature.currentRoomEntry()}). Only the cheat build's Funny Map ({@link LiveMapConfig#isFunnyMap()}) draws
+     * the scanned floor, and the Interactive Map (cheat) always does ({@link #beginFullScan}).
      */
     private static boolean fullScan = false;
 
@@ -210,26 +168,17 @@ public final class MapPainter {
     private MapPainter() {
     }
 
-    // ------------------------------------------------------------------------------- what the map item has revealed
 
-    /** p3sim.net has no dungeon map item at all, so the strict reveal-only rule above would leave the map
-     *  permanently blank there. It is a practice site, not Hypixel, so the world scan still drives what
-     *  {@link #cellRevealed}/{@link #visibleState} allow onto the Interactive Map and the pathfinders that
-     *  read through it - same carve-out {@code SkyblockGate.isP3Sim} already makes for the Skyblock gate.
-     *  Package-visible (not {@code private}) so {@link LiveMapFeature.LiveMapHudElement} can reuse this same
-     *  server-IP test for its own, separate p3sim rule (killer560: hide the Dungeon Map HUD on p3sim, same
-     *  as a boss room) instead of a second copy of the check. */
+    /** p3sim.net has no dungeon map item, so the world scan still drives what {@link #cellRevealed}/{@link #visibleState}
+     *  allow there (as {@code SkyblockGate.isP3Sim} carves out). Package-visible so {@link LiveMapFeature.LiveMapHudElement}
+     *  reuses this server-IP test instead of a second copy. */
     /** The ServerData the cached answer was computed for; a different one recomputes. */
     private static net.minecraft.client.multiplayer.ServerData p3SimCachedFor;
     private static boolean p3SimCached;
 
     /**
-     * Whether the current server is p3sim.
-     *
-     * <p>Cached on the server object. This is called from {@code hideUnrevealed}, which the cell painter asks
-     * per cell - up to 121 times a frame - and each call was {@code getCurrentServer} plus a
-     * {@code toLowerCase} allocation plus a {@code contains}. The answer cannot change without the server
-     * changing, and comparing the ServerData reference catches that exactly.
+     * Whether the current server is p3sim. Cached on the server object: the cell painter asks per cell (up to 121 times a
+     * frame) and the answer changes only with the server.
      */
     static boolean onP3Sim() {
         net.minecraft.client.multiplayer.ServerData server =
@@ -247,10 +196,8 @@ public final class MapPainter {
         if (fullScan || LiveMapConfig.getInstance().isFunnyMap() || onP3Sim()) {
             return false;
         }
-        // The dungeon SIM is exempt while it has no map item, exactly as p3sim is: the map only draws what the vanilla
-        // map ITEM has revealed, and a singleplayer sim has none, so the scanner is never calibrated, every cell reads
-        // as undiscovered and the map would simply be blank. Nothing is being revealed early: the floor is one the mod
-        // built itself and he drew or generated. A sim that DOES hold a dungeon map in slot 9 is read like Hypixel.
+        // The sim is exempt while it has no map item, as p3sim is: a singleplayer sim has none, so the scanner is never
+        // calibrated and the map would be blank. A sim that holds a dungeon map in slot 9 is read like Hypixel.
         return !com.killer560.hub.roomsim.SimState.isActive() || DungeonMapScanner.hasMapItem();
     }
 
@@ -275,12 +222,9 @@ public final class MapPainter {
     }
 
     /**
-     * A room he has not been in yet, which Darken Unexplored darkens. On the map-item map that is a gray "?" room the
-     * map shows as unopened; on Funny Map it is any room the map item does not show as opened yet, drawn in its real
-     * color. With no map item to ask (the sim, p3sim) nothing is known to be unexplored.
-     * <p>killer560, 2026-10-15: "Darken Unexplored does not work." It darkened only rooms in the UNDISCOVERED state,
-     * and those are exactly the rooms the map never draws; and on the cheat jar every scanned room was promoted to
-     * discovered first, so the slider could not reach a single drawn pixel.
+     * A room he has not been in yet, which Darken Unexplored darkens. On the map-item map that is a gray "?" room shown as
+     * unopened; on Funny Map any room the map item does not show as opened, in its real color. With no map item (the sim,
+     * p3sim) nothing is known to be unexplored.
      */
     static boolean unexplored(LiveMapFeature.RoomGroup group) {
         if (!DungeonMapScanner.isCalibrated() || isStandingRoom(group)) {
@@ -312,12 +256,9 @@ public final class MapPainter {
     }
 
     /**
-     * killer560, 2026-10-19: "sometimes, after entering a room, it takes a while for the map to fill in the new
-     * split-off part of that room." The map drew a room's tiles only as the map item showed them, and Hypixel redraws the
-     * map item on its own schedule: the tile he walked into showed at once, the rest of the room up to a few seconds
-     * later. The room he is standing in is a room he has opened - he can see all of it - so its tiles (as the world scan
-     * groups them, which is what this map's rooms are) are drawn opened from the tick he is inside its walls. The map item
-     * still decides everything else.
+     * The room he is standing in is one he has opened, so its tiles (as the world scan groups them) are drawn opened from
+     * the tick he is inside its walls; Hypixel redraws the map item on its own schedule, up to a few seconds late. The map
+     * item still decides everything else.
      */
     private static int standingTick = Integer.MIN_VALUE;
     private static int standingGeneration = Integer.MIN_VALUE;
@@ -380,13 +321,8 @@ public final class MapPainter {
         if (best >= DungeonMapScanner.STATE_UNOPENED && isStandingRoom(group)) {
             return DungeonMapScanner.STATE_DISCOVERED; // he is inside it: opened, whether or not the map item says so yet
         }
-        // killer560, 2026-09-20 (screenshot 14.52.05, cheat build): "it still isn't properly showing each room as
-        // gray - some still have question marks" - two teammates were standing INSIDE a room our own world scan had
-        // long since marked visited, yet it kept drawing gray with "?" because the held map's own byte for it was
-        // still STATE_UNOPENED, not STATE_UNDISCOVERED - the old check here only forgave UNDISCOVERED, so a room the
-        // map item is merely slow to redraw as opened stayed stuck behind its stale "?" even on the cheat build. Any
-        // world-scanned tile (grid[] != UNKNOWN, i.e. we resolved a real roof height there) proves the room is open,
-        // whatever the map item currently says - the legit build still never takes this branch (hideUnrevealed()).
+        // A world-scanned tile (grid[] != UNKNOWN) proves the room is open even while the map item still shows a stale "?";
+        // the legit build never takes this branch (hideUnrevealed()).
         if (!hideUnrevealed() && best >= DungeonMapScanner.STATE_UNOPENED
                 && java.util.Arrays.stream(group.tiles).anyMatch(LiveMapFeature::isWorldScanned)) {
             return DungeonMapScanner.STATE_DISCOVERED;
@@ -400,12 +336,9 @@ public final class MapPainter {
 
     /**
      * The state a room's MARK and name color are drawn from. Same as {@link #visibleState} except on a map that draws the
-     * scanned floor (Funny Map, the Interactive Map): there {@code visibleState} promotes every scanned room to
-     * "discovered", so a room he has never entered looked exactly like one he entered and has not cleared (killer560,
-     * 2026-11-03: "the funny map style currently has no way for me to tell if a room has been entered but not cleared or
-     * never entered"). A scanned room the map item still shows unopened (or does not show) keeps Hypixel's "?", as on the
-     * real map; entered stays unmarked and cleared keeps its check. The room's fill is unchanged (the 2026-11-02 rule:
-     * Funny Map rooms keep their own color, darkened only by Darken Unexplored).
+     * scanned floor (Funny Map, the Interactive Map), where {@code visibleState} promotes every scanned room to "discovered".
+     * A scanned room the map item still shows unopened (or not at all) keeps Hypixel's "?"; entered stays unmarked and
+     * cleared keeps its check. The room's fill is unchanged (Funny Map rooms keep their own color).
      */
     static int markState(LiveMapFeature.RoomGroup group) {
         int state = visibleState(group);
@@ -413,8 +346,7 @@ public final class MapPainter {
                 ? DungeonMapScanner.STATE_UNOPENED : state;
     }
 
-    /** On the legit map a room the game only shows as a gray "unopened" block must not carry its name, its secret
-     *  count or its real type - Hypixel has not told you what is in there yet. */
+    /** On the legit map a room the game only shows as a gray "unopened" block must not carry its name, secret count or real type. */
     static boolean identityRevealed(LiveMapFeature.RoomGroup group) {
         int state = visibleState(group);
         return state != DungeonMapScanner.STATE_UNDISCOVERED
@@ -432,11 +364,8 @@ public final class MapPainter {
 
     /**
      * Where a room's text goes, in map units: {@code {centreX, centreZ, boxW, boxH}} for a room made of these room tiles
-     * (grid indices, even cells). A room that fills its bounding rectangle (1x1, 1xN, 2x2) is labeled on the rectangle;
-     * any other shape - the L - on its longest straight run of tiles, a row before a column (the
-     * {@code textPlacement}: the L's horizontal pair). Drawing only: nothing here feeds the room's logic.
-     * <p>killer560, 2026-10-19 (23:15:17): Predictive Rooms labeled the L room Chambers on the center of its 2x2
-     * bounding box, the empty corner, so "Chambers 0/5" sat half outside the room and was sized for a 2x2 room.
+     * (grid indices, even cells). A room that fills its bounding rectangle is labeled on it; any other shape (the L) on its
+     * longest straight run of tiles, a row before a column ({@code textPlacement}). Drawing only.
      */
     static float[] labelBox(int[] tiles) {
         int g = LiveMapFeature.GRID;
@@ -528,9 +457,8 @@ public final class MapPainter {
     }
 
     /**
-     * The gray a room or door the map item shows as unopened is drawn in (the "?" rooms, and the door into one): the
-     * Unopened color {@code RoomTile.getColor}/{@code DoorTile.getColor} draw it (65, 65, 65, not
-     * darkened), then Darken Unexplored, whose default 0 leaves it exactly the gray (killer560, 2026-10-19).
+     * The gray a room or door the map item shows as unopened is drawn in (the "?" rooms and the door into one): the
+     * Unopened color of {@code RoomTile.getColor}/{@code DoorTile.getColor} (65, 65, 65), then Darken Unexplored (default 0).
      */
     public static int unopenedFill(LiveMapConfig cfg) {
         return multiply(cfg.getColorUnopened(), 1f - cfg.getDarkenUnopened());
@@ -543,11 +471,7 @@ public final class MapPainter {
      */
     static int unexploredFill(int argb, LiveMapConfig cfg) {
         if (cfg.isFunnyMap()) {
-            // killer560, 2026-11-02: "the dungeon map when using funny map is one color while in green room then once the
-            // door drops it gets alot darker. have it be the same color and not change." Hypixel hands the map item over
-            // when the run starts, and "unopened" is the map item's word: before it every scanned room is drawn in its own
-            // color, after it every room not yet opened went two darker() steps down at once. On Funny Map an unopened
-            // room keeps its own color, as before the run; only Darken Unexplored (0 by default) darkens it.
+            // On Funny Map an unopened room keeps its own color (the map item hands over only when the run starts); only Darken Unexplored darkens it.
             return multiply(argb, 1f - cfg.getDarkenUnopened());
         }
         return multiply(awtDarker(awtDarker(argb)), 1f - cfg.getDarkenUnopened());
@@ -588,8 +512,7 @@ public final class MapPainter {
         return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
-    /** Database type where the room is identified, else the dungeon map item's own room byte
-     * . */
+    /** Database type where the room is identified, else the dungeon map item's own room byte. */
     static String roomType(LiveMapFeature.RoomGroup group) {
         if (!identityRevealed(group)) {
             return "UNKNOWN"; // legit map: unopened means unopened, type included
@@ -597,8 +520,7 @@ public final class MapPainter {
         if (group.entry != null && group.entry.type != null) {
             return group.entry.type.toUpperCase(Locale.ROOT);
         }
-        // killer560, 2026-10-18 (to-do 20): "just show it as normal no grey" - a room that is not in the database is
-        // drawn as an ordinary room, never in the unopened gray.
+        // A room not in the database is drawn as an ordinary room, never in the unopened gray.
         String mapType = mapColorType(group.mainIdx);
         return mapType != null ? mapType : "NORMAL";
     }
@@ -619,9 +541,8 @@ public final class MapPainter {
     }
 
     /**
-     * A room still shown unopened that sits behind a blood door (the Blood Room's door, red on the map): killer560,
-     * 2026-10-18: grayed out in the Funny Map's grayed brown in both styles, and on the regular map with no "?" over it.
-     * Such a room is told apart by the blood door beside it being its only door (the map item gives no type for an
+     * A room still shown unopened that sits behind a blood door (red on the map): grayed in the Funny Map's brown and on the
+     * regular map with no "?". Told apart by the blood door being its only door (the map item gives no type for an
      * unopened room), or by its database type where the identity is already shown.
      */
     static boolean unopenedBloodRoom(LiveMapFeature.RoomGroup group) {
@@ -634,9 +555,7 @@ public final class MapPainter {
             // Its type is already shown: that answers it, whichever doors are next to it.
             return group.entry.type.equalsIgnoreCase("BLOOD");
         }
-        // A blood door has a room on BOTH sides, and the one it is reached from is often still unopened as well (the
-        // Gold room in killer560's 2026-10-18 screenshot was grayed with the blood room). The Blood Room is the dead end:
-        // the blood door is its only door.
+        // A blood door has a room on BOTH sides and the near one is often still unopened too; the Blood Room is the dead end: the blood door is its only door.
         boolean bloodDoor = false;
         int g = LiveMapFeature.GRID;
         int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -683,8 +602,7 @@ public final class MapPainter {
         };
     }
 
-    /** The reference {@code RoomTypes.prio} - which neighbor a plain door borrows its color from. Fairy sits BELOW
-     *  normal because the {@code DoorTile.getColor} explicitly prefers a non-fairy neighbor. */
+    /** The reference {@code RoomTypes.prio}: which neighbor a plain door borrows its color from. Fairy sits BELOW normal because {@code DoorTile.getColor} prefers a non-fairy neighbor. */
     public static int typePriority(String type) {
         return switch (type) {
             case "BLOOD" -> 0;
@@ -704,7 +622,7 @@ public final class MapPainter {
     private static final Set<String> BLOOD_LOGGED = new HashSet<>();
     private static int bloodLogGeneration = Integer.MIN_VALUE;
 
-    /** One INFO line the first time a room is colored as Blood in a run (killer560 checks it in latest.log). */
+    /** One INFO line the first time a room is colored as Blood in a run. */
     private static void logBloodRoom(LiveMapFeature.RoomGroup group) {
         int generation = LiveMapFeature.resetGeneration();
         if (generation != bloodLogGeneration) {
@@ -726,20 +644,15 @@ public final class MapPainter {
         return unopenedBloodRoom(group) || (identityRevealed(group) && "BLOOD".equals(roomType(group)));
     }
 
-    /** Room fill before the current-room/hover tweaks. The reference {@code RoomTile.getColor}: an unopened room is
-     *  gray whatever its real type is, because that is all the map itself knows about it. */
+    /** Room fill before the current-room/hover tweaks ({@code RoomTile.getColor}): an unopened room is gray whatever its real type, as that is all the map knows. */
     static int roomColor(LiveMapFeature.RoomGroup group, LiveMapConfig cfg) {
         int state = visibleState(group);
         if (state != DungeonMapScanner.STATE_UNDISCOVERED && unopenedBloodRoom(group)) {
-            // killer560, 2026-10-19 (15:52:11): "the map is not labeling blood or showing it as red either for funny map."
-            // The room behind the blood door is the Blood Room: drawn in the Blood color (darkened as unexplored, like
-            // every other room he has not been in), in both styles. It was the grayed Normal brown (2026-10-18), which
-            // on Funny Map read as an ordinary unopened room. On the regular map only once its blood door is known.
+            // The room behind the blood door is the Blood Room: Blood color (darkened as unexplored) in both styles; on the regular map only once its blood door is known.
             logBloodRoom(group);
             return unexploredFill(cfg.getColorBlood(), cfg);
         }
-        // Funny Map: an unopened room the world scan has not reached yet is still a Funny Map room - its own color
-        // (the map item's byte, Normal brown for a plain unopened room) darkened below, not the regular map's gray.
+        // Funny Map: an unopened room the scan has not reached is still a Funny Map room: its own color darkened below, not the regular map's gray.
         if (state == DungeonMapScanner.STATE_UNDISCOVERED
                 || (state == DungeonMapScanner.STATE_UNOPENED && !cfg.isFunnyMap())) {
             return unopenedFill(cfg);
@@ -749,27 +662,10 @@ public final class MapPainter {
         if (cfg.isColourByType() && "BLOOD".equals(type)) {
             logBloodRoom(group);
         }
-        // A failed puzzle does NOT recolor its square. killer560, 2026-10-01: "no not the square the text
-        // should become red." The room keeps its own type color and the NAME goes red, which it already does
-        // - every label's color is stateColor(visibleState(group)), and STATE_FAILED's is 0xFFFF0000. So the
-        // only thing the sim had to add was a way to reach that state without a map item (SimRoomState).
-        // killer560, 2026-09-27: "if you have cheater map then it should highlight the room tha thas mimic
-        // as a faint red instead of the normal brown" - cheat build only, same live "is this known secret
-        // chest position actually a trapped_chest right now" check SecretWaypointsFeature already uses for
-        // its own per-chest tint (see isMimic() there), just evaluated for every identified+rotated room
-        // instead of only the one the player is standing in - this map shows the whole run at once, not
-        // just the current room. A faint blend (mix(), same helper reportedRoomColor's dimming above uses),
-        // not a flat overwrite, so it reads as "this brown room" plus a warning, not a different room type.
-        // The sim's mimic is a real trapped chest at one of the room's database secret positions (SimMimic), so
-        // this one check covers it too; the sim-only branch that asked SimMimic for its cell is gone (2026-10-13).
-        // The tint only blends the FILL: the room's checkmark, name color and secret count are drawn over it as
-        // before, so a cleared mimic room reads "red-tinted brown with its checkmark".
-        // Both builds: a room is red once the mimic is known to be there. The cheat build knows it in advance (the
-        // trapped chest scan); the legit build only once HE has killed it there (onMimicKillTick), killer560 2026-10-13.
-        // The default tint is 20% red over the room's own color - the mimic room highlight exactly: its
-        // MapRenderer draws ColorUtils.lerp(roomColour, colorMimic, 0.2) with colorMimic (255, 0, 0) (javap of
-        // The reference 1.2.7, 2026-10-05). 0x33 = 51/255 = 0.2. The cheat build's Mimic Room Color recolors it; its
-        // alpha is how strongly it is blended.
+        // A failed puzzle does NOT recolor its square: the NAME goes red (stateColor of STATE_FAILED), which SimRoomState reaches in the sim.
+        // Mimic room: a faint blend over the FILL only (checkmark, name and secrets draw over it). Both builds color it once the
+        // mimic is known to be there: the cheat build in advance (trapped chest scan), the legit build only after HE kills it
+        // (onMimicKillTick). The default is 20% red (0x33 = 51/255, the reference's lerp 0.2); the cheat build's Mimic Room Color recolors it.
         if (hasLiveMimic(group)) {
             color = mix(color, cfg.getMimicColor());
         }
@@ -781,18 +677,10 @@ public final class MapPainter {
 
     /**
      * Every room TILE (grid index) that has shown the mimic this run. Once a second the scan below looks for a
-     * {@code trapped_chest} at each identified room's database secret chest positions, and any room it finds one
-     * in has its tiles added here - and never removed until {@link #forgetMimics} (a grid reset: new floor, new
-     * world, a sim rebuild).
-     *
-     * <p>killer560, 2026-10-13: "If i get a mimic in a room do not have that room go back to being gray it should
-     * stay red on my map." It went back because this used to be a per-second SNAPSHOT of what the world held:
-     * when the mimic springs, Hypixel replaces its trapped chest (the sim does the same, with air), and when he
-     * walks away the chunk can unload ({@code isLoaded} false) - either way the next scan found nothing and the
-     * tint was gone the moment he had found the mimic. A room that has had the mimic keeps it.
-     *
-     * <p>Tiles rather than {@code mainIdx}: a room's group is rebuilt as more of it is revealed, and its top-left
-     * tile can change with it, while the tiles already seen stay part of the room.
+     * {@code trapped_chest} at each identified room's database secret chest positions and latches the room's tiles here until
+     * {@link #forgetMimics} (a grid reset). Latched because the mimic's chest is replaced when it springs and its chunk can
+     * unload, so a per-second snapshot lost the tint. Tiles rather than {@code mainIdx}: a room's group is rebuilt as more of
+     * it is revealed and its top-left tile can change.
      */
     private static final Set<Integer> MIMIC_TILES = new HashSet<>();
     private static long mimicScanStampMs = 0L;
@@ -816,11 +704,9 @@ public final class MapPainter {
     private static final double MIMIC_KILL_RANGE = 12.0;
 
     /**
-     * Every client tick in a dungeon (from {@code LiveMapFeature.tick}), BOTH builds: the mimic dying near him latches
-     * its room. killer560's coordinator, 2026-10-13: on the legit map too, "a room where HE killed the mimic turns red
-     * and stays red for the rest of the run (no advance warning - only after his own kill)". The signal is the one
-     * Auto Routes' {@code AwaitEvents} and the score calculator use for the mimic kill - a baby zombie dying (the reference
-     * Mimic.kt) - here within {@link #MIMIC_KILL_RANGE} of him; never a chest scan, which stays cheat-only.
+     * Every client tick in a dungeon (from {@code LiveMapFeature.tick}), BOTH builds: the mimic dying near him latches its
+     * room, so on the legit map a room where HE killed the mimic turns red. The signal is the one Auto Routes'
+     * {@code AwaitEvents} and the score calculator use (a baby zombie dying) within {@link #MIMIC_KILL_RANGE}; never a chest scan, which stays cheat-only.
      */
     static void onMimicKillTick(Minecraft client) {
         if (client.level == null || client.player == null) {
@@ -865,8 +751,7 @@ public final class MapPainter {
         return best;
     }
 
-    /** For the Dungeon Map's draw cache: runs the mimic scan when it is due, exactly as painting a room does, and says
-     *  how many tiles are latched (they are only ever added within a run; a grid reset bumps the map's version). */
+    /** For the Dungeon Map's draw cache: runs the mimic scan when due, as painting a room does, and says how many tiles are latched (only added within a run; a grid reset bumps the map's version). */
     static int mimicDrawVersion() {
         if (LiveMapConfig.getInstance().isMimicScan()) {
             refreshMimicScanIfStale();
@@ -876,10 +761,9 @@ public final class MapPainter {
 
     private static boolean hasLiveMimic(LiveMapFeature.RoomGroup group) {
         if (StreamSafeMap.hidingFunny()) {
-            return false;   // Stream Safe (killer560 2026-11-18): the mimic room shows only on his overlay
+            return false;   // Stream Safe: the mimic room shows only on his overlay
         }
-        // The scan that knows the mimic's room in advance is the cheat build's Funny Map with Show Mimic Room
-        // (killer560, 2026-10-15: "In the normal map it cannot scan for mimic to know which rooms has it").
+        // The scan that knows the mimic's room in advance is the cheat build's Funny Map with Show Mimic Room.
         if (LiveMapConfig.getInstance().isMimicScan()) {
             refreshMimicScanIfStale();
         }
@@ -907,8 +791,7 @@ public final class MapPainter {
                 continue;
             }
             for (RoomEntry.Pos relative : entry.secretCoords.chest) {
-                // Shifted with the floor, like Secret Waypoints' copy of the same transform. Without it the
-                // mimic tint reads air in the sim and the room is never marked, even with a mimic in it.
+                // Shifted with the floor, like Secret Waypoints' copy of the transform: unshifted, the tint reads air in the sim.
                 BlockPos real = RoomDatabase.toRealCoord(relative, clayRot[0], clayRot[1], clayRot[2])
                         .above(DungeonLayout.simYOffset());
                 if (level.isLoaded(real) && level.getBlockState(real).getBlock() == Blocks.TRAPPED_CHEST) {
@@ -919,10 +802,8 @@ public final class MapPainter {
         }
     }
 
-    /** A teammate-reported room's fill color: its real type color once {@link RoomDatabase#lookupByName}
-     *  resolves it, else a plain generic box - never the "unopened"/gray treatment {@link #roomColor} gives
-     *  an unseen local cell, since a reported cell is not "unseen", it is "seen by someone else". Dimmed the
-     *  same way {@link #drawDoors} dims a reported door when {@link LiveMapConfig#isMarkReportedRooms()} is on. */
+    /** A teammate-reported room's fill: its real type color once {@link RoomDatabase#lookupByName} resolves it, else a plain
+     *  generic box, never the gray "unseen" treatment; dimmed as {@link #drawDoors} dims a reported door when {@link LiveMapConfig#isMarkReportedRooms()} is on. */
     static int reportedRoomColor(PartyMapIntel.ReportedRoom room, LiveMapConfig cfg) {
         // an unresolved name stays a generic discovered room, never dropped
         int color = room.entry() != null && room.entry().type != null && cfg.isColourByType()
@@ -930,8 +811,7 @@ public final class MapPainter {
         return cfg.isMarkReportedRooms() ? multiply(color, REPORTED_DIM) : color;
     }
 
-    /** Fills a reported room's single 16-unit anchor cell - see {@link PartyMapIntel.ReportedRoom}'s doc for
-     *  why a multi-tile room only ever gets one box here. */
+    /** Fills a reported room's single 16-unit anchor cell (see {@link PartyMapIntel.ReportedRoom}: a multi-tile room only gets one box). */
     static void drawReportedRoom(GuiGraphicsExtractor graphics, PartyMapIntel.ReportedRoom room, LiveMapConfig cfg,
                                  float ox, float oy, float ppu) {
         if (outsideFloor(room.idx()) || drawnGroupAt(room.idx()) >= 0) {
@@ -951,8 +831,7 @@ public final class MapPainter {
         }
     }
 
-    /** The room group the map draws on this tile: its own scanned one, else the one {@link MapInference} completed
-     *  onto it; negative for none. */
+    /** The room group the map draws on this tile: its own scanned one, else the one {@link MapInference} completed onto it; negative for none. */
     static int drawnGroupAt(int idx) {
         int gid = LiveMapFeature.groupIdAt(idx);
         int[] inferred = MapInference.current().cell();
@@ -960,10 +839,8 @@ public final class MapPainter {
     }
 
     /**
-     * Whether the map itself already writes this reported room's name: it draws a room on the report's tile, or one of
-     * its own rooms carries the name. A report is one tile of the room, often not the one the scan saw first, so the
-     * far tile of a room the map had already completed got a second box and a second, small "Cathedral ?/8" under the
-     * real name (killer560, 2026-11-29 12:40:51 AM: "why does the map look goofy", Cathedral and Crypt named twice).
+     * Whether the map itself already writes this reported room's name: it draws a room on the report's tile, or one of its own
+     * rooms carries the name. Else the far tile of an already completed room got a second box and a second small name.
      */
     static boolean reportedNamedByMap(PartyMapIntel.ReportedRoom room) {
         if (drawnGroupAt(room.idx()) >= 0) {
@@ -978,8 +855,7 @@ public final class MapPainter {
         return false;
     }
 
-    /** Test hooks (testkit 1129-logic-map-names-onename): a teammate's report of {@code name} on a tile (null forgets
-     *  it), and what the map draws for the report there: "none", "box" or "box+name". */
+    /** Test hooks: a teammate's report of {@code name} on a tile (null forgets it), and what the map draws for it there: "none", "box" or "box+name". */
     public static void testReport(int idx, String name) {
         PartyMapIntel.testPut(idx, name);
     }
@@ -990,9 +866,7 @@ public final class MapPainter {
                 : reportedNamedByMap(room) ? "box" : "box+name";
     }
 
-    /** Same {@code found/total} shape {@link #secretsText} draws for a local room, for a reported one -
-     *  {@code found} can only ever come from a teammate's own {@code PartyInteropState} report here, since
-     *  this client has not opened the room itself. */
+    /** Same {@code found/total} shape {@link #secretsText} draws for a local room; {@code found} can only come from a teammate's own {@code PartyInteropState} report. */
     static String reportedSecretsText(PartyMapIntel.ReportedRoom room) {
         RoomEntry entry = room.entry();
         if (entry == null) {
@@ -1007,9 +881,7 @@ public final class MapPainter {
         return (found < 0 ? "?" : String.valueOf(found)) + "/" + entry.secrets;
     }
 
-    /** A reported room's name/secrets label, drawn independently of {@link #labels} (a reported room has no
-     *  {@code RoomGroup} - no tiles, no map-item state, no checkmark) but following the same
-     *  {@code roomLabels} style so it does not visually contradict the local rooms around it. */
+    /** A reported room's name/secrets label, drawn independently of {@link #labels} (it has no {@code RoomGroup}) but in the same {@code roomLabels} style. */
     static void drawReportedLabel(GuiGraphicsExtractor graphics, Font font, int style, LiveMapConfig cfg,
                                   PartyMapIntel.ReportedRoom room, float ox, float oy, float ppu) {
         if (style == 0 || style == 1 || outsideFloor(room.idx()) || reportedNamedByMap(room)) {
@@ -1035,7 +907,7 @@ public final class MapPainter {
         if (lines.isEmpty()) {
             return;
         }
-        // neutral color - a reported room has no cleared/failed/unopened state to color by
+        // neutral color: a reported room has no cleared/failed/unopened state
         drawFittedLines(graphics, font, lines.toArray(new String[0]), ox + (cellPos(room.col()) + ROOM_UNITS / 2f) * ppu,
                 oy + (cellPos(room.row()) + ROOM_UNITS / 2f) * ppu, ROOM_UNITS * ppu, ROOM_UNITS * ppu,
                 LABEL_SCALE * cfg.getFontScale() * ppu, 0xFFCCCCCC, cfg.isTextShadow());
@@ -1104,8 +976,7 @@ public final class MapPainter {
         rects.submit();
     }
 
-    /** {@link #drawRoom(GuiGraphicsExtractor, LiveMapFeature.RoomGroup, int, int, float, float, float)} into a batch,
-     *  so the HUD map can submit every room as one render-state element (rooms never overlap one another). */
+    /** {@link #drawRoom(GuiGraphicsExtractor, LiveMapFeature.RoomGroup, int, int, float, float, float)} into a batch, so the HUD map submits every room as one render-state element. */
     static void drawRoom(com.killer560.hub.hud.GuiRects graphics, LiveMapFeature.RoomGroup group, int gid, int color,
                          float ox, float oy, float ppu) {
         int n = 0;
@@ -1126,16 +997,13 @@ public final class MapPainter {
             n++;
         }
         fillMerged(graphics, ROOM_RECTS, n, color);
-        // No diagonal stripes over unexplored rooms, whatever any setting says (killer560, 2026-10-19: "That stripe should
-        // never exist no matter what setting"). Stripe Unexplored and its hatch were removed.
+        // No diagonal stripes over unexplored rooms, whatever any setting says.
     }
 
     /**
-     * Whether {@link #drawRoom} paints cell (gx, gz) of room {@code gid}: every tile; a 2x2 room's center; and a gap
-     * between two tiles only when the room's tiles on BOTH sides of it are in the room. A gap the grouping joined to one
-     * room alone (its union with the room on the other side was refused, or that side is not a room) is a wall, not part
-     * of the room. killer560, 2026-10-19 15:39: "map broke again and looks all weird" - such a strip bridged a room into
-     * its neighbor, and the standing-room fill (cellRevealed) painted it even where the map item shows nothing.
+     * Whether {@link #drawRoom} paints cell (gx, gz) of room {@code gid}: every tile; a 2x2 room's center; and a gap between
+     * two tiles only when the room's tiles on BOTH sides are in the room. A gap joined to one room alone is a wall, else it
+     * bridges a room into its neighbor.
      */
     static boolean drawnCell(int gid, int gx, int gz) {
         boolean oddX = gx % 2 == 1;
@@ -1159,11 +1027,9 @@ public final class MapPainter {
     private static final int[] ROOM_RECTS = new int[4 * 64];
 
     /**
-     * Fills {@code n} disjoint rectangles of one color as few fills as cover exactly the same pixels: rectangles that
-     * share a full edge are joined, along rows first and then down columns. A room of four cells and its connectors was
-     * nine fills, and every GUI fill is a render-state element that the next one is intersection-tested against (see
-     * the GUI fill lesson in docs/LESSONS-GUI.md); the map was ~120 fills a frame on F7 (FPS sweep, 2026-10-07). Only
-     * rectangles meeting edge to edge are joined, so nothing ever overlaps and a translucent room color blends once.
+     * Fills {@code n} disjoint rectangles of one color as few fills as cover exactly the same pixels: rectangles sharing a
+     * full edge are joined, along rows first and then down columns. Every GUI fill is a render-state element the next is
+     * intersection-tested against (docs/LESSONS-GUI.md). Only edge-to-edge rectangles join, so a translucent color blends once.
      */
     static void fillMerged(com.killer560.hub.hud.GuiRects graphics, int[] r, int n, int color) {
         boolean merged = true;
@@ -1211,18 +1077,14 @@ public final class MapPainter {
                 && (gx % 2 != 1 || gz % 2 != 1 || centreOfSquare(gid, gx, gz));
     }
 
-    /** Fill color a reported-but-unseen cell is dimmed by, when {@link LiveMapConfig#isMarkReportedRooms()}
-     *  is on - "subtly", per killer560s-mod-relay task (2026-09-21): still readable as its real color, just
-     *  not mistaken for something this client actually saw. */
+    /** Fill color a reported-but-unseen cell is dimmed by when {@link LiveMapConfig#isMarkReportedRooms()} is on: still its real color, not mistaken for a seen one. */
     private static final float REPORTED_DIM = 0.78f;
-    /** Accent color for the small reported-cell corner marker - the same amber already used for the
-     *  locked-wither-door outline below, so it reads as "the mod's own accent", not a new color language. */
+    /** Accent color for the small reported-cell corner marker, the amber of the locked-wither-door outline. */
     private static final int REPORTED_MARK_COLOR = 0xFFFFAA00;
 
     /**
-     * A doorway's box in map units, {@code {x, z, width, height}}, for the odd grid cell {@code (gx, gz)} that
-     * holds it: the {@link #GAP_UNITS}-long stub across the gap, 6 units wide across the doorway, centered on the
-     * 16-unit room. Shared with the Dungeon Sim's map designer so both draw the same doorway.
+     * A doorway's box in map units, {@code {x, z, width, height}}, for the odd grid cell {@code (gx, gz)}: the
+     * {@link #GAP_UNITS}-long stub across the gap, 6 units wide, centered on the 16-unit room. Shared with the sim's map designer.
      */
     public static float[] doorUnits(int gx, int gz) {
         float ux = gx % 2 == 1 ? cellPos(gx) : cellPos(gx) + 5;
@@ -1240,9 +1102,7 @@ public final class MapPainter {
     /** Map units from one room's origin to the next: the room plus the gap after it. */
     public static final int ROOM_PITCH_UNITS = ROOM_UNITS + GAP_UNITS;
 
-    /**
-     * The reference {@code drawRoomConnector}: the stub starts at exactly {@code +roomSize} so it is flush with the
-     *  rooms on both sides, is the 4-unit gap long, and 6 units wide across the doorway. */
+    /** The reference {@code drawRoomConnector}: the stub starts at exactly {@code +roomSize}, flush with the rooms on both sides, the 4-unit gap long and 6 units wide. */
     static void drawDoors(GuiGraphicsExtractor graphics, DungeonLayout layout, LiveMapConfig cfg,
                           float ox, float oy, float ppu, int hoveredDoor) {
         // Every door's fill and outlines as ONE render-state element, in the same order (hud/GuiRects).
@@ -1251,9 +1111,7 @@ public final class MapPainter {
             int type = layout.doorType(idx);
             boolean locked = layout.isLocked(idx);
             if (hideUnrevealed()) {
-                // Legit build: the door AND whether it is still locked come from the map item's own byte, never
-                // from the world scan or the chunk cache - an opened wither door turns room-colored on the real
-                // map, so that is the only thing we are allowed to know.
+                // Legit build: the door and its lock come from the map item's own byte, never the world scan or chunk cache (an opened wither door turns room-colored).
                 type = switch (DungeonMapScanner.doorTileAt(idx)) {
                     case DOOR_WITHER -> DungeonLayout.DOOR_WITHER;
                     case DOOR_BLOOD -> DungeonLayout.DOOR_BLOOD;
@@ -1266,9 +1124,7 @@ public final class MapPainter {
             if (type == DungeonLayout.DOOR_NONE || !cellRevealed(idx)) {
                 continue;
             }
-            // SIM ONLY (isTheoretical is false unless SimState.isActive()): an ordinary sim door where a real
-            // floor would have a wither door. Drawn in the wither color with a SINGLE amber outline, against the
-            // double one a real locked wither door gets, because it is passable and the pathfinders treat it so.
+            // SIM ONLY: an ordinary sim door where a real floor would have a wither door, drawn wither-colored with a SINGLE amber outline since it is passable.
             boolean theoreticalWither = type == DungeonLayout.DOOR_NORMAL
                     && com.killer560.hub.roomsim.SimWitherDoors.isTheoretical(idx);
             int gx = idx % LiveMapFeature.GRID;
@@ -1279,10 +1135,7 @@ public final class MapPainter {
                 case DungeonLayout.DOOR_ENTRANCE -> cfg.getColorEntrance();
                 default -> connectorColor(idx, cfg);
             };
-            // The Fairy door, pink (to-do Doc, 2026-11-01: "the fairy door should be pink no orange highlight. That is the
-            // default"): a door into the Fairy room, wherever the map knows that room is Fairy. Ordinary doors take the
-            // color of the room they lead from, and connectorColor deliberately prefers a non-fairy neighbor, so the door
-            // into Fairy was brown on Funny Map; a map-WITHER door is black on Hypixel's map until the room is known.
+            // The Fairy door is pink: ordinary doors take the color of the room they lead from and connectorColor prefers a non-fairy neighbor, so it was brown on Funny Map; a map-WITHER door is black until the room is known.
             LiveMapFeature.RoomGroup fairy = theoreticalWither || type == DungeonLayout.DOOR_BLOOD
                     || type == DungeonLayout.DOOR_ENTRANCE || (type == DungeonLayout.DOOR_WITHER && locked && hideUnrevealed())
                     ? null : fairyBeside(idx);
@@ -1292,16 +1145,11 @@ public final class MapPainter {
             }
             int mapByte = hideUnrevealed() ? DungeonMapScanner.doorColorAt(idx) : 0;
             if (!fairyDoor && mapByte == 85) {
-                // The map item's own gray: a door into a room nobody has opened yet. Hypixel draws it gray (the reference
-                // DoorTile: "Unopened Door"), not in the color of the opened room it leads from; it used to be drawn as
-                // that room's color darkened, so it read as an opened corridor.
+                // The map item's own gray ("Unopened Door"): a door into a room nobody has opened, not the opened room's color.
                 color = unopenedFill(cfg);
             } else if (!fairyDoor && DungeonMapScanner.isCalibrated()
                     && DungeonMapScanner.stateAt(idx) >= DungeonMapScanner.STATE_UNOPENED && !cfg.isFunnyMap()) {
-                // Not on Funny Map (to-do Doc, 2026-11-01: "For funny map style the doors are too dark on the map, they
-                // should be the same color of the rooms"): there a door's color is already the room color as drawn
-                // (connectorColor reads roomColor, which darkens an unexplored room itself), and darkening it again here
-                // drew every door to an unexplored room two awt-darker steps below the rooms either side of it.
+                // Not on Funny Map: there a door's color is already the room color as drawn (roomColor darkens an unexplored room itself).
                 color = unexploredFill(color, cfg);
             }
             if (idx == hoveredDoor) {
@@ -1314,12 +1162,7 @@ public final class MapPainter {
             int y1 = dr[3];
             rects.fill(x0, y0, x1, y1, color);
             if (type == DungeonLayout.DOOR_WITHER && locked && !fairyDoor && cfg.isWitherDoorOutline()) {
-                // Wither Door Outline, OFF by default since 2026-11-01 ("no orange highlight. That is the default").
-                // killer560, 2026-09-20: "wither doors are very hard to see on the map" - the real map's own byte
-                // for a locked wither door is near-black (default #101010), which vanishes into the HUD background.
-                // A double amber outline (the mod's own accent color) makes it read as a warning at a glance
-                // without touching the fill color itself, which is still the real map's own and still a picker.
-                // Its color and thickness are settings since 2026-11-02; the defaults draw exactly the old two amber rings.
+                // Wither Door Outline (default OFF): the real map's locked wither door is near-black (#101010) and vanishes into the HUD background; an outline (default two amber rings) makes it read as a warning without touching the fill.
                 witherDoorOutline(rects::outline, x0, y0, x1, y1, cfg);
             }
             if (theoreticalWither) {
@@ -1333,15 +1176,10 @@ public final class MapPainter {
     }
 
     /**
-     * killer560s-mod-relay task (2026-09-21): teammate-reported doors this client has not scanned itself yet
-     * - drawn entirely independently of {@link #drawDoors}/{@link DungeonLayout}, which also feed the
-     * teleport pathfinders and Auto Blood Rush ({@code livemap.autoclear}). Unverified network data must
-     * never reach automation, only this display path, fed straight from {@link PartyMapIntel}. A cell
-     * {@link PartyMapIntel} has already dropped (local scan settled it) simply is not in
-     * {@link PartyMapIntel#reportedDoorsView()} any more, so this can never draw over a real local door.
-     * <p>
-     * The wire format carries only the door TYPE, never a lock state, so this always draws the LOCKED color
-     * for a wither/blood door - the safer default for a door nobody here has actually checked.
+     * Teammate-reported doors this client has not scanned, drawn independently of {@link #drawDoors}/{@link DungeonLayout},
+     * which also feed the pathfinders and Auto Blood Rush: unverified network data must never reach automation, only this
+     * display path, fed from {@link PartyMapIntel} (which drops a cell a local scan settled). The wire format carries no
+     * lock state, so a wither/blood door is always drawn LOCKED.
      */
     static void drawReportedDoors(GuiGraphicsExtractor graphics, LiveMapConfig cfg, float ox, float oy, float ppu) {
         boolean mark = cfg.isMarkReportedRooms();
@@ -1384,8 +1222,7 @@ public final class MapPainter {
         return t.compareTo(LiveMapFeature.Tile.DOOR_NORMAL) >= 0;
     }
 
-    // The real map draws bitmap sprites, not font glyphs (killer560's screenshot: fat white/green checks, a red
-    // cross, a black '?'). These are the same shapes drawn as run-length filled rows so no texture is needed.
+    // The real map draws bitmap sprites, not glyphs; these are the same shapes as run-length filled rows, so no texture is needed.
     private static final String[] CHECK = {
             "........##",
             ".......##.",
@@ -1417,8 +1254,7 @@ public final class MapPainter {
             "...##...",
     };
 
-    /** Label (and mark) color by room state: the {@code MapRenderer.renderText} (lines 177-182) - green
-     *  85,255,85, cleared white, failed pure red 255,0,0 (ours was 255,85,85 until 2026-10-19), anything else 170 gray. */
+    /** Label (and mark) color by room state ({@code MapRenderer.renderText}): green 85,255,85, cleared white, failed pure red 255,0,0, anything else 170 gray. */
     static int stateColor(int state) {
         return switch (state) {
             case DungeonMapScanner.STATE_GREEN -> 0xFF55FF55;
@@ -1477,10 +1313,8 @@ public final class MapPainter {
     }
 
     /**
-     * Room text size per map unit at Font Scale 1, and the smallest it is ever shrunk to: the "Map Text Scale"
-     * default 1 and its "Limit Room Name Size" floor 0.39 ({@code MapConfig.kt} line 30, {@code MapRenderer.kt} line 199).
-     * The text is as big as it can be up to that, and shrinks only to fit the room. Until 2026-10-19 this was 0.4 and 0.3
-     * , which kept every name well under the room's width.
+     * Room text size per map unit at Font Scale 1, and the smallest it is shrunk to: the "Map Text Scale" default 1 and its
+     * "Limit Room Name Size" floor 0.39. The text is as big as it can be up to that and shrinks only to fit the room.
      */
     public static final float LABEL_SCALE = 1f;
     public static final float LABEL_MIN_SCALE = 0.39f;
@@ -1491,16 +1325,8 @@ public final class MapPainter {
     }
 
     /**
-     * Whether text in {@code text} would be hard to read on a room filled with {@code fill}.
-     *
-     * <p>killer560 (2026-09-29): "for those rare rooms that are gray, make a way for the room name text on the
-     * map to stand out. Right now it doesnt." A rare room is gray and the label is light, so the two sit at
-     * nearly the same brightness and the name disappears into the fill.
-     *
-     * <p>Measured rather than special-cased on "RARE", because every one of these colors is his to change in
-     * the GUI - a rule written around today's gray would be wrong the moment he recolors anything. This
-     * compares perceived brightness (the usual 0.299/0.587/0.114 weighting, since green reads far brighter
-     * than blue at the same value) and calls it a problem when they are within a quarter of the range.
+     * Whether text in {@code text} would be hard to read on a room filled with {@code fill}: measured by perceived
+     * brightness (0.299/0.587/0.114 weighting), a problem within a quarter of the range, since every color is his to change.
      */
     private static boolean lowContrast(int text, int fill) {
         return Math.abs(luminance(text) - luminance(fill)) < 0.25;
@@ -1517,9 +1343,7 @@ public final class MapPainter {
     /** Whether the cache was built for the map-item-only map: the Interactive Map draws the full scan in the same tick. */
     private static boolean labelHide = false;
 
-    /** Rebuilt at most once a tick (fps report 2026-09-20: the map rebuilt every room's line list, and measured every
-     *  line, on every single frame). Nothing a label depends on - map state, found secrets, room identity - can
-     *  change more often than a tick. */
+    /** Rebuilt at most once a tick: nothing a label depends on (map state, found secrets, room identity) changes more often. */
     private static List<Label> labels(int style, Font font) {
         int tick = LiveMapFeature.tickCount();
         int generation = LiveMapFeature.resetGeneration();
@@ -1536,8 +1360,7 @@ public final class MapPainter {
             RoomEntry entry = group.entry;
             List<String> lines;
             if (style >= 3 && bloodLabelled(group)) {
-                // killer560, 2026-10-19: the Blood Room is labeled "Blood" in both styles, known by its blood door even
-                // before it is opened or identified (the renderName writes no name on it; he wants one).
+                // The Blood Room is labeled "Blood" in both styles, known by its blood door even before it is opened or identified.
                 lines = new ArrayList<>(List.of("Blood"));
             } else if (entry == null || !identityRevealed(group)) {
                 continue; // unidentified (or, on the legit map, still-unopened) rooms only get a checkmark
@@ -1559,9 +1382,7 @@ public final class MapPainter {
         return LABEL_CACHE;
     }
 
-    /** A predicted room's certain tiles plus the painted tiles of the map's own room around each of them (an unidentified
-     *  room, or one of the same name), so its text centers on the whole room; the certain tiles alone when the join
-     *  would exceed the room's shape. */
+    /** A predicted room's certain tiles plus the painted tiles of the map's own room around each (an unidentified room, or one of the same name), so its text centers on the whole room; the certain tiles alone when the join would exceed the room's shape. */
     static int[] knownTiles(int[] certain, String name) {
         com.killer560.hub.roomdatabase.RoomEntry entry = com.killer560.hub.roomdatabase.RoomDatabase.lookupByName(name);
         java.util.Set<Integer> set = new java.util.TreeSet<>();
@@ -1584,12 +1405,8 @@ public final class MapPainter {
     }
 
     /**
-     * {@link #labelBox} over the room's tiles the map actually paints (all of them when it paints none), so the text
-     * never lands on a tile of the room that is not drawn. That includes the tiles {@link MapInference} paints as this
-     * room: the world scan fills a floor in over about ten seconds, the inference draws a room's missing tiles from its
-     * database shape at once, and the name sat on the scanned part of a room that was already drawn whole (killer560,
-     * 2026-11-28 8:18:32 PM, before the start: Skull on one tile of two, Deathmite on two of three, Atlas on the top
-     * row of its square).
+     * {@link #labelBox} over the room's tiles the map actually paints (all when it paints none), so the text never lands on
+     * an undrawn tile, including the tiles {@link MapInference} paints as this room before the world scan fills them in.
      */
     private static float[] drawnLabelBox(LiveMapFeature.RoomGroup group) {
         int n = 0;
@@ -1611,8 +1428,7 @@ public final class MapPainter {
         return labelBox(n == 0 ? group.tiles : java.util.Arrays.copyOf(shown, n));
     }
 
-    /** Test hook (testkit 1128-logic-map-names-inferred): where the live map writes the name of the room called
-     *  {@code name} ({@link #labelBox} format), or null when no room group has that name. */
+    /** Test hook: where the live map writes the name of the room called {@code name} ({@link #labelBox} format), or null when no room group has that name. */
     public static float[] testGroupLabelBox(String name) {
         for (LiveMapFeature.RoomGroup g : LiveMapFeature.groupsView()) {
             if (g.entry != null && name.equals(g.entry.name)) {
@@ -1647,8 +1463,7 @@ public final class MapPainter {
         return lines;
     }
 
-    /** The secrets line of a room nobody has opened: what {@link #secretsText} gives for a revealed room with
-     *  nothing found, {@code 0/N}, or a bare {@code 0} for a room with no secrets. */
+    /** The secrets line of a room nobody has opened: {@code 0/N}, or a bare {@code 0} for a room with no secrets. */
     public static String unvisitedSecretsText(int secrets) {
         return secrets <= 0 ? "0" : "0/" + secrets;
     }
@@ -1658,8 +1473,7 @@ public final class MapPainter {
         return stateColor(DungeonMapScanner.STATE_UNOPENED);
     }
 
-    /** Whether the live map would put a shadow under text of this color on this fill (its Text Shadow setting,
-     *  or low contrast), so the designer's labels read the way the map's do. */
+    /** Whether the live map would put a shadow under text of this color on this fill (Text Shadow setting or low contrast), so the designer's labels match. */
     public static boolean labelShadow(LiveMapConfig cfg, int textColor, int fillColor) {
         return cfg.isTextShadow() || lowContrast(textColor, fillColor);
     }
@@ -1672,8 +1486,7 @@ public final class MapPainter {
         return entry.secrets == 0 ? "0" : foundSecretsCount(group) + "/" + entry.secrets;
     }
 
-    /** The "found" half of {@link #secretsText} as a number (0 where that label shows no "found/total"), so a caller
-     *  that wants the count does not format the label and parse it back. */
+    /** The "found" half of {@link #secretsText} as a number (0 where that label shows no "found/total"). */
     static int foundSecretsCount(LiveMapFeature.RoomGroup group) {
         RoomEntry entry = group.entry;
         if (entry == null || entry.secrets <= 0 || !identityRevealed(group)) {
@@ -1683,10 +1496,7 @@ public final class MapPainter {
         if (visibleState(group) == DungeonMapScanner.STATE_GREEN) {
             found = entry.secrets;
         } else {
-            // killer560s-mod-relay task (2026-09-21): a teammate's own found-count (PartyInteropState, RELAY
-            // source) is at least as fresh as ours - it is monotonic within a run, same as our own action-bar
-            // parse - so take whichever is higher instead of only ever trusting our own. Never regresses what
-            // we already show ourselves.
+            // A teammate's own found-count (PartyInteropState, RELAY source) is monotonic within a run, so take whichever is higher; never regresses what we show.
             com.killer560.hub.interop.PartyInteropState.Fact<com.killer560.hub.interop.PartyInteropState.RoomSecrets> fact =
                     com.killer560.hub.interop.PartyInteropState.roomSecrets(entry.name);
             if (fact != null) {
@@ -1715,8 +1525,7 @@ public final class MapPainter {
             if (style >= 3 && unopenedBloodRoom(group)) {
                 continue;
             }
-            // A room Predictive Rooms names is drawn over by PredictedRoomsPainter, name and secrets included. Its "?"
-            // drawn here first showed through as a dark smudge behind the name (killer560's Stairs, 2026-10-19 15:22:38).
+            // A room Predictive Rooms names is drawn over by PredictedRoomsPainter; a "?" drawn here first showed through as a smudge behind the name.
             if (PredictedRoomsPainter.namesAny(group.tiles)) {
                 continue;
             }
@@ -1728,9 +1537,7 @@ public final class MapPainter {
         }
         for (Label label : labels(style, font)) {
             float want = LABEL_SCALE * cfg.getFontScale() * ppu;
-            // A shadow whenever the name would otherwise blend into the room it is written on, whatever
-            // his Text Shadow setting says. The setting is about how he likes the map to look; this is
-            // about the name being readable at all, and it only overrides when it has to.
+            // A shadow whenever the name would otherwise blend into the room, whatever his Text Shadow setting says.
             boolean shadow = cfg.isTextShadow() || lowContrast(label.color, label.fill);
             drawFittedLines(graphics, font, label.lines, ox + label.cx * ppu, oy + label.cy * ppu,
                     label.boxW * ppu, label.boxH * ppu, want, label.color, shadow);
@@ -1738,8 +1545,8 @@ public final class MapPainter {
     }
 
     /**
-     * Room-name text, one word per line, scaled down until it fits a box and centered on it - the live map's
-     * own fitting rule, shared so the sim's map designer writes names exactly the way this map does.
+     * Room-name text, one word per line, scaled down until it fits a box and centered on it: the live map's own fitting rule,
+     * shared with the sim's map designer.
      *
      * @param boxW  the room's width in screen pixels
      * @param boxH  the room's height in screen pixels
@@ -1826,19 +1633,11 @@ public final class MapPainter {
     /** Sub-rows per unit a triangle is filled at, so a one-unit outline stays one unit at any rotation. */
     private static final int TRI_RES = 2;
 
-    /** One player marker. {@code markerScale} is a straight multiplier on the icon size so the full-screen map can
-     *  keep its fixed 8px icons while the HUD scales them with the map.
+    /** One player marker. {@code markerScale} multiplies the icon size so the full-screen map keeps its fixed 8px icons while the HUD scales them with the map.
      *  <p>
-     *  killer560, 2026-10-07: "make an option to have people's symbols be by player head for the default ones. It
-     *  should work on your own head as well. Also don't make the green blend in so well with green room for the
-     *  arrow pointer." With Player Heads on, a player whose skin is known ({@link MapHeads}) is drawn as their face
-     *  turned so the TOP of the head points where they face (killer560, same day: "it shouldn't have that arrow for
-     *  where they face, it should just rotate their head ... with the top of their head being their facing
-     *  direction"; until then it was upright with a heading tick orbiting it); anyone else keeps the arrow.
-     *  (The skin-head option removed on 2026-09-20, "i do not want it showing the white heads for mobs", drew mobs
-     *  because the marker list took every Player entity; {@link InteractiveMapFeature#players} only takes vouched
-     *  teammates since, so no mob can get a head.) Every arrow and tick has a solid outline in the color that
-     *  contrasts with its own fill ({@link #outlineFor}), which is what keeps the green arrow off a green room.
+     *  With Player Heads on, a player whose skin is known ({@link MapHeads}) is drawn as their face turned so the TOP of the
+     *  head points where they face; anyone else keeps the arrow. {@link InteractiveMapFeature#players} only takes vouched
+     *  teammates, so no mob gets a head. Every arrow and tick has a solid outline contrasting with its fill ({@link #outlineFor}).
      *  @return whether {@code (mouseX, mouseY)} is over this marker. */
     static boolean drawMarker(GuiGraphicsExtractor graphics, Font font, InteractiveMapFeature.MapPlayer mp,
                               LiveMapConfig cfg, float ox, float oy, float ppu, float markerScale,
@@ -1851,11 +1650,9 @@ public final class MapPainter {
 
         net.minecraft.world.entity.player.PlayerSkin skin = cfg.isPlayerHeads() ? MapHeads.skinFor(mp) : null;
         if (skin != null) {
-            // The head is 12 map pixels with a 1px black frame (MapRenderer.drawPlayerHead, lines 289-290),
-            // half again the arrow's 8: the face has to be big enough to tell who it is.
+            // The head is 12 map pixels with a 1px black frame (MapRenderer.drawPlayerHead), half again the arrow's 8, so the face tells who it is.
             size = Math.max(5, Math.round(HEAD_UNITS * cfg.getIconScale() * markerScale));
-            // killer560, 2026-10-15: "have recolor by class ... also have a faint outline around their player head on
-            // the map" - a teammate's head gets a translucent ring in his class color outside its black edge.
+            // A teammate's head gets a translucent ring in his class color outside its black edge.
             int ring = !mp.self() && classColours && cls != null ? (CLASS_RING_ALPHA << 24) | (cls.color() & 0xFFFFFF) : 0;
             drawHead(graphics, skin, x, y, size, mp.yaw(), ring);
         } else {
@@ -1879,9 +1676,7 @@ public final class MapPainter {
         return Math.abs(mouseX - x) <= size / 2f + 1 && Math.abs(mouseY - y) <= size / 2f + 1;
     }
 
-    /** A {@code size}-unit face (skin face + hat layer) centered on {@code (x, y)}, framed by a one-unit black edge,
-     *  turned by exactly the arrow's rotation ({@link #headRotationDegrees}), so the top of the head is where the arrow
-     *  would point: facing north (yaw 180) the head is upright on the north-up map. No arrow or tick is drawn. */
+    /** A {@code size}-unit face (skin face + hat layer) centered on {@code (x, y)}, framed by a one-unit black edge and turned by the arrow's rotation ({@link #headRotationDegrees}): facing north the head is upright. No arrow or tick is drawn. */
     private static void drawHead(GuiGraphicsExtractor graphics, net.minecraft.world.entity.player.PlayerSkin skin,
                                  float x, float y, int size, float yaw, int ring) {
         float half = size / 2f;
@@ -1911,16 +1706,9 @@ public final class MapPainter {
         return 180f + yaw;
     }
 
-    /** Map marker pointing toward local -y (rotated to the player's heading by the caller).
-     *  <p>
-     *  killer560, 2026-09-20 (screenshot 14.52.05): "the player arrow should read as an arrow at small scale" - a
-     *  plain triangle, width non-decreasing from the tip (the heading) to a flat back edge, at any size.
-     *  <p>
-     *  killer560, 2026-10-07: "don't make the green blend in so well with green room for the arrow pointer". The old
-     *  arrow's dark edge was one-unit side strips drawn row by row: the tip rows were all edge, the back edge had none,
-     *  and under the heading rotation the thin strips break up, so on the Entrance's #00FF00 his #55FF55 arrow had
-     *  next to nothing around it. It is now two solid triangles: an outline triangle {@link #MARKER_OUTLINE} unit
-     *  bigger on every side, then the fill. Same point, same back edge, same size setting. */
+    /** Map marker pointing toward local -y (rotated to the player's heading by the caller): a plain triangle, width
+     *  non-decreasing from the tip to a flat back edge. Two solid triangles, an outline triangle {@link #MARKER_OUTLINE} unit
+     *  bigger on every side and then the fill (thin side strips broke up under rotation and left no edge on a green room). */
     public static void drawArrow(GuiGraphicsExtractor graphics, int size, int color) {
         int half = Math.max(3, size / 2);
         outlinedTriangle(graphics, -half, half, color);
@@ -1935,9 +1723,7 @@ public final class MapPainter {
         fillTriangle(graphics, tipY, baseY, color);
     }
 
-    /** Rows of a point-up triangle at {@link #TRI_RES} sub-rows per unit, rows of equal width merged into one fill
-     *  (every GUI fill costs a render-state element; docs/LESSONS.md "Every GUI fill"). Full-width rows abut
-     *  exactly, so the shape has no gaps under any rotation. */
+    /** Rows of a point-up triangle at {@link #TRI_RES} sub-rows per unit, equal-width rows merged into one fill (every GUI fill costs a render-state element; docs/LESSONS.md "Every GUI fill"). Full-width rows abut, so there are no gaps under rotation. */
     private static void fillTriangle(GuiGraphicsExtractor graphics, float tipY, float baseY, int color) {
         int top = Math.round(tipY * TRI_RES);
         int bottom = Math.round(baseY * TRI_RES);
@@ -1966,8 +1752,7 @@ public final class MapPainter {
         graphics.pose().popMatrix();
     }
 
-    /** Black around a light fill, white around a dark one. Either way the outline is far from the fill, so whatever
-     *  color a room is (and every room color is a picker), it cannot match both: the marker always has an edge. */
+    /** Black around a light fill, white around a dark one: whatever color a room is (every room color is a picker), it cannot match both, so the marker always has an edge. */
     static int outlineFor(int fill) {
         int r = (fill >> 16) & 0xFF;
         int g = (fill >> 8) & 0xFF;
@@ -1976,13 +1761,7 @@ public final class MapPainter {
         return luma < 0.4f ? 0xFFFFFFFF : 0xFF000000;
     }
 
-    /** killer560, 2026-09-27: "if i click on a room to etherwarp to it ... it shows a small circle at each
-     *  etherwarp spot that it is going to take to get to the next room, and a line from one spot to another.
-     *  Make it a toggleable section." A small circle at each queued hop
-     *  ({@link com.killer560.hub.livemap.autoclear.ClearExecutor#plannedHopPositions()}), in order, with a line
-     *  joining consecutive hops - same orange {@link com.killer560.hub.livemap.autoclear.ClearNode#toEther}
-     *  already colors the in-world hop markers, just drawn flat on the map instead. Gated on
-     *  {@link LiveMapConfig#isShowEtherwarpPath()}, so it costs nothing when the section is off. */
+    /** A small circle at each queued etherwarp hop ({@link com.killer560.hub.livemap.autoclear.ClearExecutor#plannedHopPositions()}), in order, with a line joining consecutive hops, in the orange {@link com.killer560.hub.livemap.autoclear.ClearNode#toEther} colors the in-world markers. Gated on {@link LiveMapConfig#isShowEtherwarpPath()}. */
     static void drawEtherwarpPath(GuiGraphicsExtractor graphics, LiveMapConfig cfg, float ox, float oy, float ppu) {
         if (!cfg.isShowEtherwarpPath()) {
             return;
@@ -2010,8 +1789,7 @@ public final class MapPainter {
         }
     }
 
-    /** A small filled circle (scanline fill via {@code fill()} rects - {@code GuiGraphicsExtractor} has no
-     *  round-shape primitive) with a 1px darker ring so it reads against any room color underneath it. */
+    /** A small filled circle (scanline fill via {@code fill()} rects, as {@code GuiGraphicsExtractor} has no round primitive) with a 1px darker ring so it reads on any room color. */
     private static void fillCircle(GuiGraphicsExtractor graphics, int cx, int cy, int radius, int argb, int outlineArgb) {
         for (int dy = -radius - 1; dy <= radius + 1; dy++) {
             int outerDx = (int) Math.round(Math.sqrt(Math.max(0, (radius + 1) * (radius + 1) - dy * dy)));
@@ -2023,8 +1801,7 @@ public final class MapPainter {
         }
     }
 
-    /** A 1px line between two arbitrary screen points, stepped in ~2px dabs (no arbitrary-angle line primitive
-     *  on {@code GuiGraphicsExtractor} either - {@code horizontalLine}/{@code verticalLine} are axis-only). */
+    /** A 1px line between two screen points, stepped in ~2px dabs ({@code horizontalLine}/{@code verticalLine} are axis-only). */
     private static void drawLineSegment(GuiGraphicsExtractor graphics, float x1, float y1, float x2, float y2, int argb) {
         double dist = Math.hypot(x2 - x1, y2 - y1);
         int steps = Math.max(1, (int) Math.ceil(dist / 2.0));

@@ -31,29 +31,12 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The always-on map logger: every skull block in the dungeon room he stands in, written to a log file.
- *
- * <p>killer560 (2026-10-20): "rooms are missing skulls on the sim". The sim's rooms come from captures, and a
- * capture only has the skulls that were there when it was read. Decorative skulls are not secrets: he cannot
- * etherwarp onto them, so the pathfinder treats them as open floor, and a sim room without one sends it through a
- * wall. This logger records the skulls as the room is first seen, so the next capture can be checked against them.
- *
- * <p>What it records, and what it does not:
- * <ul>
- *   <li>Only skull blocks ({@link AbstractSkullBlock}). Nothing else in the room is read, so ordinary blocks, chests
- *       and levers are never written.</li>
- *   <li>A skull is written once, the first time it is seen in a room. A skull that later disappears is written as
- *       "gone" and never goes back into the room's record: that is how a skull the Dungeon Breaker or Breaker Aura
- *       broke (the breaker's target list includes skulls, {@code BreakerAuraFeature}) is kept out of the room.</li>
- *   <li>A skull the player has already broken before the logger first sees its room is never written at all.</li>
- * </ul>
- * Positions are written the way captures store them: x and z from the room's origin, y in the capture's own heights
- * ({@link DungeonLayout#simYOffset()}), so a line can be compared with a capture directly.
- *
- * <p>Dev builds only ({@link BuildVariant#DEV_TOOLS}): a release jar does not write files into friends' folders. The
- * file is {@code killer560smod-maplog-<time>.log} under {@code dungeons/maplog/}; the {@code .log} name keeps it out of
- * profiles. It runs with no setting and no command. Only the newest {@link #KEEP_LOGS} of those files are kept: older
- * ones are deleted at startup (2026-10-26; one a session had grown to 19 in a week on his play instance).
+ * The always-on map logger: every skull block in the dungeon room he stands in, written to a log file, so sim room
+ * captures can be checked for missing decorative skulls. A skull is written once when first seen; one that later
+ * disappears is written as "gone" and stays out of the room's record; one broken before the room is first seen is never
+ * written. Positions are capture space ({@link DungeonLayout#simYOffset()} for y). Dev builds only
+ * ({@link BuildVariant#DEV_TOOLS}); {@code killer560smod-maplog-<time>.log} under {@code dungeons/maplog/}, newest
+ * {@link #KEEP_LOGS} kept.
  */
 public final class MapLogger {
 
@@ -79,8 +62,7 @@ public final class MapLogger {
     public static void register() {
         pruneOldLogs();
         if (!BuildVariant.DEV_TOOLS) return;
-        // Through FeatureGuard so the Performance HUD's stutter line can name it (stutter-1026: his logs show ~250-line
-        // bursts from here on entering a room).
+        // Through FeatureGuard so the Performance HUD's stutter line can name it.
         ClientTickEvents.END_CLIENT_TICK.register(com.killer560.hub.util.FeatureGuard.end("MapLogger", client -> {
             if (++ticks % SCAN_EVERY_TICKS != 0) return;
             try {

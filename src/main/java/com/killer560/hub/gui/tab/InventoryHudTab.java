@@ -85,7 +85,7 @@ public class InventoryHudTab extends BaseTab implements KeyCaptureTab {
         return widgets;
     }
 
-    /** The panel's fill, outline and slot backdrops (killer560, 2026-10-18: split from Item Opacity). */
+    /** The panel's fill, outline and slot backdrops. */
     private static ThemedSliderButton backgroundOpacitySlider(int x, int y, int width, InventoryHudConfig cfg) {
         return new ThemedSliderButton(x, y, width, 18, backgroundOpacityText(cfg), cfg.getBackgroundOpacity() / 100.0) {
             @Override

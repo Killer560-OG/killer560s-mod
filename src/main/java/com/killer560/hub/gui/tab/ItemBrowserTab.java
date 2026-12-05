@@ -10,11 +10,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Item Browser (panel) settings - see
- *  {@link com.killer560.hub.itembrowser.ItemBrowserFeature}'s class doc for the real Not Enough
- *  Updates-referenced item panel this is built on, and how it shares its search box with
- *  {@link com.killer560.hub.inventorysearch.InventorySearchFeature}. Explanatory text moved into
- *  tooltips per the mod-wide "no in-panel paragraphs" rule - hover each control. */
+/** Item Browser (panel) settings - see {@link com.killer560.hub.itembrowser.ItemBrowserFeature}'s class doc, which also covers how it
+ *  shares its search box with {@link com.killer560.hub.inventorysearch.InventorySearchFeature}. */
 public class ItemBrowserTab extends BaseTab {
 
     public ItemBrowserTab() {
@@ -108,8 +105,7 @@ public class ItemBrowserTab extends BaseTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 26;
 
-        // The old "Show Item Value (Tooltip)" row (2026-09-27) became its own feature, Price Tooltip, in the Items
-        // category on 2026-10-15 (pricetooltip/); its saved value seeds that feature's switch once.
+        // Show Item Value (Tooltip) is its own feature, Price Tooltip (pricetooltip/); its saved value seeds that feature's switch once.
 
         return widgets;
     }

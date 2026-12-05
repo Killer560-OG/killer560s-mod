@@ -15,8 +15,8 @@ import java.util.List;
 import java.util.Locale;
 import com.killer560.hub.compat.McCompat;
 
-/** Teammate Highlight settings - see {@link com.killer560.hub.teammates.TeammatesFeature}. Through Walls is the only
- *  cheat-build setting and lives under its own red header, same as every other cheat-only section. */
+/** Teammate Highlight settings, see {@link com.killer560.hub.teammates.TeammatesFeature}. Through Walls is the only
+ *  cheat-build setting and sits under its own red header. */
 public class TeammatesTab extends BaseTab {
 
     public TeammatesTab() {

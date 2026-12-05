@@ -9,15 +9,11 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * The relay's {@code /lfg/*} endpoints (killer560s-mod-relay PROTOCOL.md "Custom Party Finder"), authenticated the way
- * Supporters self-service is ({@link RelayAuth}: the Mojang chat key signs a relay challenge; no password, no API key).
- * The relay stamps the caller's name and uuid from that token, so nothing sent here can claim to be someone else.
+ * The relay's {@code /lfg/*} endpoints, authenticated like Supporters self-service ({@link RelayAuth}). The relay stamps
+ * the caller's name and uuid from that token, so nothing sent here can claim to be someone else.
  * <p>
- * The call itself is {@link RelayCalls#call} (shared client, token reuse, every future completes with a Reply).
- * {@link #calls()} is the testkit's record of what was attempted, written before the network is touched, so it reads the
- * same offline.
- * <p>
- * Service key {@code lfg-relay} (read on every call) points just these endpoints at a fake, on top of {@code relay}.
+ * The call is {@link RelayCalls#call}; {@link #calls()} is the testkit's record of attempts, written before the network is
+ * touched. Service key {@code lfg-relay} points just these endpoints at a fake.
  */
 public final class LfgRelay {
 

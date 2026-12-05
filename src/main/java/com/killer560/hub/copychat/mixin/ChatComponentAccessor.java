@@ -8,14 +8,7 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 
 import java.util.List;
 
-/** Exposes the private per-visual-line state {@link com.killer560.hub.copychat.CopyChatFeature}'s own
- *  "shift-click copies just this line" mode needs (killer560's request, 2026-09-09) - {@code trimmedMessages}
- *  is the actual wrapped/visible line list (one entry per on-screen row, not per full message), and
- *  {@code getScale()}/{@code getLineHeight()} are the exact real values the chat GUI itself already uses
- *  to lay those rows out, needed to correctly reverse a raw click Y back into a specific line index -
- *  same math another mod's own {@code ChatUtils.toChatLineMY}/{@code getMessageLineIdx} use (decompiled
- *  2026-09-09 as reference), reproduced here via accessors instead of duplicating the formula by hand so
- *  it can never drift from what the screen actually rendered. */
+/** Exposes the private per-visual-line state of {@code ChatComponent} ({@code trimmedMessages}, {@code getScale()}, {@code getLineHeight()}) that Copy Chat needs to map a click Y to a line, without duplicating vanilla's formula. */
 @Mixin(ChatComponent.class)
 public interface ChatComponentAccessor {
 

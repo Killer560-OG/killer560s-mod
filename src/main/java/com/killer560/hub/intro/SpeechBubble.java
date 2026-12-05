@@ -10,15 +10,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The tour's speech bubble (killer560, 2026-11-01: "make the text box more dynamic and fit the mod", then "less square"):
- * a rounded, theme-colored bubble with a curved tail that reaches for the guide's head and follows him, a soft shadow,
+ * The tour's speech bubble: a rounded, theme-colored bubble with a curved tail that reaches for the guide's head and follows him, a soft shadow,
  * a squash-and-stretch pop-in, a slow float, a smooth resize between scenes, and its text typed in with key words in the
  * theme's accent.
  *
- * <p>The shape is rasterized here: every row of the rounded rectangle and the tail (a quadratic curve that narrows to a
- * point) is unioned into spans and drawn as fills, in device pixels ({@link #res} rows per GUI unit, the real pixel
- * density, so the curves are as smooth as the screen allows at every GUI scale). Rows that come out the same are
- * merged, and the whole bubble goes out as one {@link GuiRects} batch per layer.
+ * <p>The shape is rasterized here: each row of the rounded rectangle and the tail is unioned into spans and drawn
+ * as fills in device pixels ({@link #res} rows per GUI unit). Equal rows are merged, and the bubble goes out as
+ * one {@link GuiRects} batch per layer.
  *
  * <p>Text markup: {@code {words}} draws in the accent color, {@code [key]} as a key cap, {@code <words>} in red (the
  * cheat-version warning), {@code \n} starts a new paragraph.
@@ -178,9 +176,7 @@ final class SpeechBubble {
         if (word.length() > 0) {
             out.add(new Seg(word.toString(), Seg.PLAIN));
         }
-        // Glue punctuation that follows a marked run onto it ("{Mod}!" must not wrap the "!" alone): merge a plain
-        // word with no space before it into the previous segment's line by keeping order; wrapping treats them apart,
-        // which is acceptable for single characters, so nothing more is done here.
+        // Punctuation after a marked run ("{Mod}!") is wrapped apart from it, which is acceptable for single characters.
         return out;
     }
 
@@ -317,9 +313,8 @@ final class SpeechBubble {
     float lastTipY = Float.NaN;
 
     /**
-     * Draws the bubble with its tail coming from his mouth at ({@code mouthX}, {@code mouthY}) (killer560, 2026-11-01:
-     * "the tail must come from the character's mouth"), and its text. {@code inside} draws anything that must move with
-     * the bubble (its buttons), under the bubble's pose.
+     * Draws the bubble with its tail coming from his mouth at ({@code mouthX}, {@code mouthY}), and its text.
+     * {@code inside} draws anything that must move with the bubble (its buttons), under the bubble's pose.
      */
     void draw(GuiGraphicsExtractor g, long now, float mouthX, float mouthY, Runnable inside) {
         rect(now);
@@ -361,7 +356,7 @@ final class SpeechBubble {
         g.pose().scale(sx, sy);
         g.pose().translate(-tipX, -tipY);
 
-        // Round (killer560 picked it over the first, squarer bubble, 2026-11-01): pill-round corners, a curved tail.
+        // Pill-round corners, a curved tail.
         float radius = Math.min(h / 2f - 1f, RADIUS);
         Shape shape = new Shape(x, y, w, h, radius, guideLeft, tipX, tipY - fl, 18f, 9.5f);
         int fillTop = MenuStyle.CARD_TOP;
@@ -441,9 +436,8 @@ final class SpeechBubble {
 
     /**
      * A rounded box in the bubble's own look - soft shadow, accent border, the theme's card gradient (or the accent
-     * itself for a primary or chosen box) - drawn in device pixels like the bubble. The tour's buttons, its time box and
-     * its page dots all use it, so they match the bubble (killer560, 2026-11-01: "the bottom buttons don't fit the
-     * bubble").
+     * itself for a primary or chosen box) - drawn in device pixels like the bubble. The tour's buttons, time box and
+     * page dots all use it.
      */
     static void roundBox(GuiGraphicsExtractor g, float x, float y, float w, float h, float radius, int fillTop,
                          int fillBottom, int border, float borderW, boolean shadow) {

@@ -12,9 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Home's Ban Reports section (killer560, 2026-11-01, to-do Doc "BAN LOGGER": "Make it a toggle that is very noticeable
- * where they can turn on auto report bans. Do not have it auto on."). On Home, below his own ordered cards, with a loud
- * switch and a plain list of what is and is not sent. See {@code banreport/BanReportFeature}.
+ * Home's Ban Reports section: a loud Auto Report Bans switch (never auto on) and a plain list of what is and is not sent.
+ * See {@code banreport/BanReportFeature}.
  */
 public class BanReportTab extends BaseTab {
 
@@ -37,8 +36,7 @@ public class BanReportTab extends BaseTab {
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 24;
 
-        // Short bullets (killer560, 2026-11-02: "this says way to much ... shorter and more bullet point style"). Each
-        // line wraps at the drawer's width instead of being cut off; a wrapped bullet keeps its color and indent.
+        // Short bullets; each line wraps at the drawer's width, and a wrapped bullet keeps its color and indent.
         for (String line : LINES) {
             String color = line.startsWith("§") ? line.substring(0, 2) : "";
             String body = line.substring(color.length());

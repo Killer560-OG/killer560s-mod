@@ -10,10 +10,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Wither Boss Triggerbot (Goldor Triggerbot until 2026-11-01) settings - cheat build only, so the whole tab only exists on the cheat jar and its header is
- *  drawn red. The rate is a two-handled CPS range ({@link RangeSliderWidget}, the same control i4 Sensors uses),
- *  with the millisecond band it works out to shown alongside it so it lines up with Arrow Align's delays. See
- *  {@code GoldorTriggerbotFeature}. */
+/** Wither Boss Triggerbot settings - cheat build only, so the tab exists only on the cheat jar and its header is red. The rate is a
+ *  two-handled CPS range ({@link RangeSliderWidget}) with the millisecond band shown beside it. See {@code GoldorTriggerbotFeature}. */
 public class GoldorTriggerbotTab extends BaseTab {
 
     private static final int ROW = 18;

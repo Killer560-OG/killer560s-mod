@@ -33,7 +33,7 @@ public final class ProfitCardWidget extends AbstractWidget {
         int y = getY();
         int w = getWidth();
         int h = getHeight();
-        // In the menu's theme (sweep-b, 2026-10-13): a raised card, lifted and ringed while hovered, accent stripe.
+        // In the menu's theme: a raised card, lifted and ringed while hovered, accent stripe.
         ScreenChrome.card(g, x, y, w, h, isHovered);
         ScreenChrome.stripe(g, x, y, h, MenuStyle.OR);
         MenuStyle.text(g, font.plainSubstrByWidth(tracker.label, w - 20), x + 10, y + 8,

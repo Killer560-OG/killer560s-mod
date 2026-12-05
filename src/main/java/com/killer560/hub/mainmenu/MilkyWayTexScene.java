@@ -1,18 +1,14 @@
 package com.killer560.hub.mainmenu;
 
 /**
- * Dark's Milky Way after killer560's inspiration picture (2026-10-16): a Minecraft-styled night - a blocky galaxy band
- * running from the top left down to a bright core low on the right, dark dust lanes, crisp cross-shaped stars, a small
- * blocky caped character sitting on a stepped grass-block hill at the lower left looking up, blocky pines and dark rolling
- * hills - graded almost black and white ("I still want it to be a black theme though, not so much colour"), a faint warm
- * hint left at the core.
+ * Dark's Milky Way: a Minecraft-styled night with a blocky galaxy band, dust lanes, crisp cross-shaped stars, a small
+ * caped character on a grass-block hill, pines and hills, graded almost black and white with a faint warm hint at the
+ * core.
  * <p>
- * The base is the picture itself ({@code textures/gui/milkyway.webp}, 1920x1080, built from his image by
- * {@code killer560s-mod-logs/scenes-dark-aurora/ref/make_textures.py}); without the character a small patch
- * ({@code milkyway_nochar_patch.png}) fills her place from the sky and hills beside her. On top, in the picture's own
- * 1920x1080 space: the bright stars twinkling as crisp crosses, a few faint ones flickering, a blocky shooting star every
- * few seconds (never across the title), the core's glow breathing, faint haze drifting along the hills and, with the
- * character, her cape fluttering (that region redrawn as small tiles of the picture offset by a traveling sine). Built on
+ * The base is {@code textures/gui/milkyway.webp} (1920x1080 space, built by {@code make_textures.py}); without the
+ * character a small patch ({@code milkyway_nochar_patch.png}) fills her place. On top: twinkling and flickering stars, a
+ * shooting star every few seconds (never across the title), the core's glow breathing, haze along the hills and, with
+ * the character, her cape fluttering (small tiles of the picture offset by a traveling sine). Built on
  * {@link PictureScene}.
  */
 final class MilkyWayTexScene {
@@ -20,8 +16,8 @@ final class MilkyWayTexScene {
     private MilkyWayTexScene() {
     }
 
-    /** The picture's space is its texture's: 2560x1440 (killer560, 2026-10-16: "You can make it high res"), sampled
-     *  linearly (milkyway.webp.mcmeta). Every size below was laid out at 1920x1080 and is scaled by {@link #K}. */
+    /** The picture's space is its texture's: 2560x1440, sampled linearly (milkyway.webp.mcmeta). Every size below was
+     *  laid out at 1920x1080 and is scaled by {@link #K}. */
     private static final int TW = 2560;
     private static final int TH = 1440;
     private static final double K = TW / 1920.0;

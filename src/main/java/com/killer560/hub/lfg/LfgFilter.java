@@ -6,17 +6,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The browse page's search, filters and sort (killer560, 2026-10-18: "sortable, filterable and searchable"). Local to the
- * menu: it only reorders and hides what the relay already sent, and the relay never sees any of it.
- * <ul>
- * <li>Search matches the leader's name, the activity and the note, ignoring case; every word must match one of them.</li>
- * <li>Activity: inside a category with several (Dungeons), only that floor.</li>
- * <li>"I meet": only parties none of whose checked requirements (Cata Level, Secrets, S+ PB) he is under. A requirement
- * not known yet for him is not held against the party.</li>
- * <li>Hide full: a party at its size limit is hidden.</li>
- * <li>Sort: newest or oldest first, lowest or highest Cata Level requirement, easiest or hardest S+ PB requirement (no
- * PB requirement counts as the easiest).</li>
- * </ul>
+ * The browse page's search, filters and sort. Local to the menu: it only reorders and hides what the relay sent.
+ * Search needs every word in the leader's name, activity or note; "I meet" hides parties whose checked requirements he
+ * is under (an unknown one is not held against it); Hide full drops parties at their size limit; a missing PB
+ * requirement sorts as the easiest.
  */
 public final class LfgFilter {
 

@@ -15,13 +15,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Held Item Transform's Edit menu (killer560, 2026-11-01: "The edit button should open the edit menu with all the
- * sliders but on the opposite side that the player is holding the item on so they can see it as they edit it").
- *
- * <p>The same rows as the tab ({@link HeldItemTab#buildSettings}) in one column against the screen edge away from the
- * main hand: the left edge for a right-handed player, the right edge for a left-handed one. The world is not blurred
- * or dimmed and the game is not paused, so the first-person item stays in view and every change shows at once. The
- * mouse wheel scrolls the column when it is taller than the screen.
+ * Held Item Transform's Edit menu: the same rows as the tab ({@link HeldItemTab#buildSettings}) in one column against the
+ * screen edge away from the main hand (left edge for a right-handed player), so the first-person item stays in view.
+ * The world is not blurred or dimmed and the game is not paused, so every change shows at once. The mouse wheel scrolls
+ * the column when it is taller than the screen.
  */
 public class HeldItemEditScreen extends Screen implements MenuThemedScreen {
 

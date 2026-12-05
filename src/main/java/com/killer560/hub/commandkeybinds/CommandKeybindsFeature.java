@@ -12,17 +12,8 @@ import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Chat Keybinds (originally "Command Keybinds" - "various
- * keybinds for common skyblock commands"). killer560 (2026-09-20) asked to "let me type my own command or
- * message" instead of only the 8 built-in menu commands, so a bind is now a key (or mouse button) plus the
- * exact line to send: a leading "/" sends it as a command, anything else as a normal chat message.
- * <p>
- * Each bind only ever fires on the player's own key press and sends only the one line it's set to - not
- * automation, just a shortcut for something that could already be typed by hand.
- * <p>
- * Since 2026-10-08 the feature also owns Command Shortcuts (killer560: "Chat keybinds and command shortcuts should be
- * combined into just chat keybinds."): {@code commandshortcuts.CommandShortcutsFeature} still registers /f7 and the
- * custom shortcuts, under this feature's one switch, and a custom shortcut may carry a key that this tick fires.
+ * Chat Keybinds: a key (or mouse button) plus the exact line to send ("/" sends a command, anything else chat). Fires
+ * only on the player's own press. It also owns Command Shortcuts ({@code CommandShortcutsFeature}) under one switch.
  */
 public final class CommandKeybindsFeature {
 
@@ -68,7 +59,6 @@ public final class CommandKeybindsFeature {
             wasDown[i] = isDown;
         }
 
-        // A custom shortcut with a key (since the merge, 2026-10-08): the key sends exactly what typing /name sends.
         for (int i = 0; i < customs.size(); i++) {
             CommandShortcutsConfig.CustomShortcut c = customs.get(i);
             // The key is polled first: isKeyLive trims the command string, which is wasted work on every tick a key is up.
@@ -100,9 +90,7 @@ public final class CommandKeybindsFeature {
         LOGGER.info("[CommandKeybinds] sent chat line");
     }
 
-    /** Polls a keyboard code through {@code KeyUtil} (which guards GLFW's keyboard-only range) or a mouse
-     *  code through {@code glfwGetMouseButton}. Local helper until {@code KeyUtil} itself learns about mouse
-     *  binds - that patch is in this wave's staging notes for the main session. */
+    /** Polls a keyboard code through {@code KeyUtil} (GLFW's keyboard-only range) or a mouse code through {@code glfwGetMouseButton}. */
     static boolean isBindDown(Minecraft client, int code) {
         if (code == -1 || client.getWindow() == null) {
             return false;

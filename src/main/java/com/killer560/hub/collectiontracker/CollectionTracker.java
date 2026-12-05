@@ -45,21 +45,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Collection Tracker (killer560, 2026-11-04: "you select what collections you want and it shows up on your hud"). The
- * player picks any number of Skyblock collections in the menu; a movable HUD element shows, per pick, the amount, the tier,
- * the progress to the next tier and the gain per hour this session.
+ * Collection Tracker: a movable HUD element showing, per picked Skyblock collection, the amount, tier, progress and
+ * gain per hour this session.
  *
- * <p>Sources, all on the client thread except the two downloads: the collection list is Hypixel's keyless
- * {@code /v2/resources/skyblock/collections} ({@link ExtraTables#collections()}, once a session), with a bundled copy
- * (assets/killer560smod/collectiontracker/collections.json, same shape) until it lands or when it fails. The amounts come
- * from the player's own profile through the Profile Viewer's fetch ({@link ProfileViewerApi#fetchProfiles}: his own key or
- * the SkyBlockPV backend, never a key in the jar) every {@link #API_REFRESH_MS}; between fetches a {@code [Sacks]} line's
- * hover ("+40 Wheat (Farming Sack)"), items picked up into the inventory with no screen open, and the Collection menu's
- * "Total Collected" lore move them. An API amount below what the tracker already counted is ignored (the API lags).
+ * <p>The list is Hypixel's keyless collections resource ({@link ExtraTables#collections()}) with a bundled fallback.
+ * Amounts come from the player's profile through {@link ProfileViewerApi#fetchProfiles} every {@link #API_REFRESH_MS};
+ * between fetches {@code [Sacks]} hovers, inventory pickups and the Collection menu's "Total Collected" lore move them.
+ * An API amount below what the tracker already counted is ignored (the API lags).
  *
- * <p>Everything is gated on the switch, the Skyblock gate and at least one pick; the HUD lines are rebuilt only when a count
- * or the picks change (and once a second for the rate). Per-pick state is bounded by {@link CollectionTrackerConfig#MAX_SELECTED};
- * the inventory snapshot is dropped on a world change.
+ * <p>The HUD lines are rebuilt only when a count or the picks change (and once a second for the rate).
  */
 public final class CollectionTracker {
 
@@ -145,7 +139,6 @@ public final class CollectionTracker {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("CollectionTracker", CollectionTracker::tick));
     }
 
-    // ------------------------------------------------------------------ the collection list
 
     /** The list the picker and the HUD use, or null while the bundled copy is still being read (starts that read). */
     public static Catalog catalog() {
@@ -174,7 +167,6 @@ public final class CollectionTracker {
         });
     }
 
-    /** Runs {@code r} on the client thread once the bundled list has been read (the picker's rebuild). */
     public static synchronized void whenCatalogLoaded(Runnable r) {
         startCatalogLoad();
         catalogLoad.thenRun(() -> Minecraft.getInstance().execute(r));
@@ -201,9 +193,7 @@ public final class CollectionTracker {
         }
     }
 
-    // ------------------------------------------------------------------ state
 
-    /** The picks or the settings changed: line up one track per pick (dropping the rest) and redraw. Client thread. */
     public static void selectionChanged() {
         List<String> sel = CollectionTrackerConfig.getInstance().getSelected();
         TRACKS.keySet().retainAll(sel);
@@ -246,7 +236,6 @@ public final class CollectionTracker {
         return f.base == null ? null : f;
     }
 
-    /** Adds {@code n} to {@code t}'s current second. */
     private static void bucket(Track t, long now, long n) {
         long sec = now / 1000;
         if (t.ring == null) {
@@ -257,7 +246,6 @@ public final class CollectionTracker {
         t.ring[(int) (t.ringSec % RING)] += n;
     }
 
-    /** Moves the ring's newest bucket to second {@code sec}, clearing the seconds in between. */
     private static void advance(Track t, long sec) {
         if (t.ring == null || sec <= t.ringSec) return;
         if (sec - t.ringSec >= RING) {
@@ -268,7 +256,6 @@ public final class CollectionTracker {
         t.ringSec = sec;
     }
 
-    /** What {@code t} gained in the last {@code windowSec} seconds (clamped at 0 after take-backs). */
     private static long recent(Track t, long now, int windowSec) {
         if (t.ring == null) return 0;
         advance(t, now / 1000);
@@ -325,7 +312,6 @@ public final class CollectionTracker {
         version++;
     }
 
-    // ------------------------------------------------------------------ tick: API, inventory, menu
 
     private static void tick(Minecraft client) {
         Map<String, Long> api = apiPending;
@@ -400,7 +386,6 @@ public final class CollectionTracker {
         return pick == null ? CompletableFuture.completedFuture(null) : pick.extras().thenApply(ex -> ex.collections);
     }
 
-    /** Adds the stack to {@code into} as base-equivalent units of the picked collection it counts toward, if any. */
     private static void tally(ItemStack st, Map<String, Long> into) {
         if (st.isEmpty()) return;
         String id = com.killer560.hub.autoroutes.ItemIdentity.skyblockId(st);
@@ -409,10 +394,8 @@ public final class CollectionTracker {
     }
 
     /**
-     * Counts what entered the inventory since the last scan, open screen or not. Items moved between the inventory and
-     * the open menu (or the cursor) are not gains: the menu's other slots and the cursor are tallied too, so a take-out
-     * lowers them as much as it raises the inventory. A menu filling up (its count rising) is never a gain, and
-     * compacting 160 Gold Ingot into one Enchanted Gold changes nothing (both count in Gold Ingot units).
+     * Counts what entered the inventory since the last scan. Items moved to or from the open menu or the cursor are
+     * not gains (those slots are tallied too), and compacting into an enchanted form changes nothing.
      */
     private static void scanInventory(Minecraft client) {
         Map<String, Long> swap = invPrev;
@@ -484,7 +467,6 @@ public final class CollectionTracker {
         }
     }
 
-    // ------------------------------------------------------------------ sacks
 
     private static void onChat(Component message) {
         if (!active()) return;
@@ -500,9 +482,8 @@ public final class CollectionTracker {
             return Optional.empty();
         }, Style.EMPTY);
         long t = System.currentTimeMillis();
-        // Per base item, in base units: what the message adds (pos) and what it takes out of the sacks with no inventory gain to
-        // explain it (neg). A sack compacting 15,040 Enchanted Gold Ingot into 94 Enchanted Gold Block prints both; counting
-        // only the block's +2.4M turned 1,856 real gold into a 2.4M gain and the rate to 300M/h (recorded 2026-11-17).
+        // Per base item, in base units: what the message adds (pos) and what it takes out of the sacks with no inventory
+        // gain to explain it (neg). A compacting sack prints both, and counting only the block would inflate the rate.
         Map<String, long[]> net = new HashMap<>(4);
         for (Component h : hovers) {
             for (String line : ChatObserver.stripCodes(h.getString()).split("\n")) {
@@ -541,7 +522,6 @@ public final class CollectionTracker {
         }
     }
 
-    // ------------------------------------------------------------------ HUD text
 
     private static List<String> lines = List.of();
     private static int linesWidth;
@@ -600,7 +580,6 @@ public final class CollectionTracker {
             sb.append(' ').append("§6").append(tier == 0 ? "0" : Blessing.toRoman(tier))
                     .append("§7: §f").append(String.format(Locale.US, "%,d", t.amount));
             if (tiers.length == 0) {
-                // No tier list for this id.
             } else if (tier >= tiers.length) {
                 sb.append(" §a(Maxed)");
             } else {
@@ -647,7 +626,6 @@ public final class CollectionTracker {
         }
     }
 
-    // ------------------------------------------------------------------ testkit
 
     /** Testkit: feeds a {@code /v2/resources/skyblock/collections} body through the same parser as the download. */
     public static int loadCatalogForTest(String body) {
@@ -657,7 +635,6 @@ public final class CollectionTracker {
         return catalog.byId().size();
     }
 
-    /** Testkit: the bundled list, read on the calling thread; its item count. */
     public static int bundledCountForTest() throws Exception {
         startCatalogLoad();
         Catalog c = catalogLoad.get();
@@ -673,7 +650,6 @@ public final class CollectionTracker {
         return cols;
     }
 
-    /** Testkit: forget every amount and gain, and stop the API fetch for a refresh period. */
     public static void resetForTest() {
         TRACKS.clear();
         apiAt = System.currentTimeMillis();
@@ -681,19 +657,16 @@ public final class CollectionTracker {
         selectionChanged();
     }
 
-    /** Testkit: the HUD's per-hour rate for {@code id} over {@code windowSec}, Long.MIN_VALUE when not picked. */
     public static long rateForTest(String id, int windowSec) {
         Track t = TRACKS.get(id);
         return t == null ? Long.MIN_VALUE : perHour(t, System.currentTimeMillis(), windowSec);
     }
 
-    /** Testkit: this session's gain for {@code id}, Long.MIN_VALUE when not picked. */
     public static long gainedForTest(String id) {
         Track t = TRACKS.get(id);
         return t == null ? Long.MIN_VALUE : t.gained;
     }
 
-    /** Testkit: the tracked amount for {@code id}, -1 when unknown, Long.MIN_VALUE when not picked. */
     public static long amountForTest(String id) {
         Track t = TRACKS.get(id);
         return t == null ? Long.MIN_VALUE : t.amount;

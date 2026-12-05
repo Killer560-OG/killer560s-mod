@@ -9,32 +9,22 @@ import net.minecraft.world.item.ItemStack;
 import java.util.Locale;
 
 /**
- * Shared "what is this item worth" lookup - killer560 (2026-09-27): "make a whole new setting just like
- * another mod that shows the items value on its tooltip and use that info as well [for the item browser's
- * sort]." One value source for both features, per the brief ("use that info as well" / item 3's own
- * "use the same value source for the browser's value sort"):
+ * Shared "what is this item worth" lookup, one value source for the Item Value tooltip and the browser's value sort:
  * <ul>
- *   <li>{@link #getValue(String)} - a catalog {@link SkyblockItemEntry#id()} straight to
- *   {@link RngMeterEngine#PRICES}, the mod's existing Bazaar-first/AH-lowest-BIN price engine
- *   ({@link com.killer560.hub.rngmeter.HypixelMarketPrices}) - already running its own background
- *   refresh (see {@code RngMeterConfig}), reused here rather than fetching anything new, exactly like
- *   {@link com.killer560.hub.croesus.DungeonChestValuer} already does for Croesus.</li>
- *   <li>{@link #getValue(ItemStack)} - resolves a real, in-game {@code ItemStack} (anywhere: inventory,
- *   a container, held) down to its Hypixel internal id first, ported from
- *   {@link com.killer560.hub.croesus.DungeonChestValuer}'s own {@code priceStack} (enchanted books and
- *   pets need their id built from NBT sub-fields, not the plain {@code id} tag), then the same lookup.</li>
+ *   <li>{@link #getValue(String)} - a catalog id straight to {@link RngMeterEngine#PRICES}, the existing Bazaar-first /
+ *   AH-lowest-BIN price engine ({@link com.killer560.hub.rngmeter.HypixelMarketPrices}), reused as
+ *   {@link com.killer560.hub.croesus.DungeonChestValuer} does.</li>
+ *   <li>{@link #getValue(ItemStack)} - resolves any {@code ItemStack} to its Hypixel id first (ported from
+ *   {@code DungeonChestValuer#priceStack}: enchanted books and pets build their id from NBT sub-fields), then the same lookup.</li>
  * </ul>
- * Both return null (never 0 or a guess) when nothing is known - "no price known" is a real, common case
- * (most of the ~5,655-item catalog has no Bazaar/AH listing at all) that every call site has to handle
- * gracefully rather than showing a misleading "0 coins".
+ * Both return null (never 0 or a guess) when nothing is known, which call sites must handle instead of showing "0 coins".
  */
 public final class SkyblockItemValue {
 
     private SkyblockItemValue() {
     }
 
-    /** Live unit price for a catalog id, or null if nothing is known for it yet (prices not loaded,
-     *  or this item just isn't tradable on the Bazaar or Auction House). */
+    /** Live unit price for a catalog id, or null if nothing is known (prices not loaded, or not tradable). */
     public static Long getValue(String id) {
         if (id == null || id.isEmpty()) {
             return null;
@@ -47,18 +37,15 @@ public final class SkyblockItemValue {
         return RngMeterEngine.PRICES.getLastRefreshedAtMs();
     }
 
-    /** Live unit price for a real item stack (anywhere in the game), or null if it couldn't be
-     *  identified or has no known price. */
+    /** Live unit price for an item stack, or null if it couldn't be identified or has no known price. */
     public static Long getValue(ItemStack stack) {
         String id = extractId(stack);
         return id == null ? null : getValue(id);
     }
 
-    /** Hypixel internal item id for a real stack, ported from
-     *  {@link com.killer560.hub.croesus.DungeonChestValuer}'s own {@code priceStack} id resolution
-     *  (enchanted books resolve to {@code ENCHANTMENT_<NAME>_<LEVEL>}, pets to {@code PET_<TYPE>}, a
-     *  starred item's {@code STARRED_} prefix is stripped) - null for anything with no Hypixel item NBT
-     *  at all (a plain vanilla block/item never sold through Skyblock's own economy). */
+    /** Hypixel internal item id for a stack, ported from {@code DungeonChestValuer#priceStack} (enchanted books resolve to
+     *  {@code ENCHANTMENT_<NAME>_<LEVEL>}, pets to {@code PET_<TYPE>}, a {@code STARRED_} prefix is stripped); null for
+     *  anything with no Hypixel item NBT. */
     public static String extractId(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return null;
@@ -96,9 +83,8 @@ public final class SkyblockItemValue {
         return id;
     }
 
-    /** "1.25M", "350k" - same shorthand {@code DungeonChestValuer.formatCoins} uses for Croesus, kept as
-     *  its own tiny copy here rather than a cross-package call (itembrowser is a shared/lower-level
-     *  feature other packages - including croesus - already depend on; not the other way around). */
+    /** "1.25M", "350k": the shorthand {@code DungeonChestValuer.formatCoins} uses, kept as its own copy because croesus
+     *  already depends on itembrowser, not the other way around. */
     public static String formatCoins(long coins) {
         long abs = Math.abs(coins);
         String sign = coins < 0 ? "-" : "";

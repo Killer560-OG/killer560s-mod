@@ -8,11 +8,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Frame boundaries and the frame's tick, packet/task and FPS-limiter phases for {@link FrameStats} (stutter-1026).
- * Targets checked with javap on 26.1.2 and 26.2 (identical): {@code private void runTick(boolean)} calls
- * {@code PacketProcessor.processQueuedPackets()V}, {@code Minecraft.runAllTasks()V} and {@code Minecraft.tick()V};
- * {@code renderFrame(boolean)} calls the static {@code FramerateLimiter.limitDisplayFPS(I)V}. {@code require = 0}: a
- * clash with another mod must never stop the game starting; testkit 1026-stutter-hooks proves every phase fires.
+ * Frame boundaries and the tick, packet/task and FPS-limiter phases for {@link FrameStats}: {@code runTick} calls
+ * {@code processQueuedPackets}, {@code runAllTasks} and {@code tick}; {@code renderFrame} calls
+ * {@code FramerateLimiter.limitDisplayFPS}. {@code require = 0}: a clash with another mod must never stop the game starting.
  */
 @Mixin(Minecraft.class)
 public abstract class FrameStatsMinecraftMixin {
@@ -57,9 +55,8 @@ public abstract class FrameStatsMinecraftMixin {
         }
     }
 
-    /** The buffer swap / present, where the GPU driver and vsync wait: 26.1.2 {@code RenderSystem.flipFrame(TracyFrameCapture)},
-     *  26.2 {@code GpuSurface.present()}, 26.3 the same method on {@code com.mojang.renderpearl.api.device.GpuSurface}
-     *  (javap, all called from {@code renderFrame}). Mixin strings are not remapped by remap.txt, so both owners are listed. */
+    /** The buffer swap / present, where the GPU driver and vsync wait (26.1.2 {@code RenderSystem.flipFrame}, 26.2 and 26.3
+     *  {@code GpuSurface.present()}). Mixin strings are not remapped, so both owners are listed. */
     @Inject(method = "renderFrame", at = {
             @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderSystem;flipFrame(Lcom/mojang/blaze3d/TracyFrameCapture;)V"),
             @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/GpuSurface;present()V"),

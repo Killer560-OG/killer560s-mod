@@ -12,8 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Door Keys settings - see {@link com.killer560.hub.doorkeys.DoorKeysFeature}'s class doc for the real
- *  noamm-ported highlight this is built on. */
+/** Door Keys settings - see {@link com.killer560.hub.doorkeys.DoorKeysFeature}'s class doc. */
 public class DoorKeysTab extends BaseTab {
 
     public DoorKeysTab() {
@@ -63,7 +62,7 @@ public class DoorKeysTab extends BaseTab {
         }
         y += 22;
 
-        // killer560, 2026-10-15: "have a toggle for sphere or radius" - how the pickup range is drawn.
+        // Toggle between sphere and radius: how the pickup range is drawn.
         widgets.add(SettingsButtonWidget.cycling(rangeText(cfg), (btn, dir) -> {
                     cfg.setRangeStyle(SettingsButtonWidget.step(cfg.getRangeStyle(), dir,
                             DoorKeysConfig.RANGE_STYLE_NAMES.length));
@@ -74,11 +73,10 @@ public class DoorKeysTab extends BaseTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 26;
 
-        // killer560, 2026-10-18: the circle's line thickness and height, and colors for the tracer, the circle and the
-        // sphere's fill. A color left on Auto follows the key (near-black Wither Key, red Blood Key); right-click resets.
+        // The circle's line thickness and height, and colors for the tracer, the circle and the sphere's fill.
+        // A color left on Auto follows the key (near-black Wither Key, red Blood Key); right-click resets.
         boolean sphere = cfg.getRangeStyle() == DoorKeysConfig.RANGE_SPHERE;
-        // killer560, 2026-11-01: "the radius should apply for the sphere and the circle options". Far left follows the
-        // key pickup range (the Key Base Range + 5); otherwise 1-10 blocks.
+        // The radius applies to the sphere and the circle. Far left follows the key pickup range (the Key Base Range + 5); otherwise 1-10 blocks.
         float rSpan = DoorKeysConfig.MAX_RADIUS - DoorKeysConfig.MIN_RADIUS;
         widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, radiusText(cfg),
                 cfg.getRadius() == DoorKeysConfig.RADIUS_PICKUP ? 0.0
@@ -130,7 +128,7 @@ public class DoorKeysTab extends BaseTab {
             y += 22;
         }
         // One color for the circle or the whole sphere; Auto is the key's own (black for Wither, red for Blood) at 50%,
-        // and an Auto tracer follows it (killer560, 2026-11-01).
+        // and an Auto tracer follows it.
         widgets.add(colorButton(sphere ? "Sphere Color" : "Circle Color", cfg::getCircleColor, cfg::setCircleColor,
                 0x80000000, 0x80000000, cfg, col2aX, y, col2W));
         widgets.add(colorButton("Tracer Color", cfg::getTracerColor, cfg::setTracerColor, 0x80000000, 0x80000000, cfg, col2bX, y, col2W));

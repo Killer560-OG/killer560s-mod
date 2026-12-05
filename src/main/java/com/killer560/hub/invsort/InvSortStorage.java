@@ -24,21 +24,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The layout's storage mode (killer560, 2026-11-01: "allow a mode for each layout where it can go through your storage
- * and whatnot and get items that you dont have in your inventory and put them there, and where you can select a chest
- * to put items that you have in your inventory that were not in that saved loadout").
+ * The layout's storage mode: before the sort, one storage page at a time (as {@code storagesearch/StorageScanAll} does),
+ * send {@code /enderchest N} or {@code /backpack N}, wait for the page's title and contents, shift-click, close. First the
+ * dump page (every inventory stack the layout does not use; never the SkyBlock Menu), then the pages the Storage Overlay
+ * has seen each missing item in. The cache only chooses WHICH page to open: clicks are read from the live page, so a stale
+ * cache costs a visit, never a wrong click. Slots 0-8 of a page are Hypixel's chrome and are never clicked.
  * <p>
- * Runs before the sort, one storage page at a time, the same way {@code storagesearch/StorageScanAll} visits pages: send
- * {@code /enderchest N} or {@code /backpack N}, wait for that page's own title, let its contents arrive, shift-click,
- * close. First the dump page (if the layout has one): every inventory stack the layout does not use is shift-clicked into
- * it (never the SkyBlock Menu; Item Protect does not keep an item out of storage). Then, for every item the layout
- * wants that is not in the inventory, the pages the Storage Overlay has seen it in. The cache only chooses WHICH page to
- * open: what is clicked is read from the live page, so a stale cache costs a visit, never a wrong click. Slots 0-8 of a
- * page are Hypixel's chrome and are never clicked.
- * <p>
- * Shift-click is the one click that moves a stack between the page and the inventory: the alternative (pick up, click
- * a slot in the other half) is two clicks for the same move, and neither half's slot order matters here because the
- * sort that follows puts every stack where it belongs.
+ * Shift-click moves a stack in one click; slot order does not matter because the sort that follows places every stack.
  */
 final class InvSortStorage {
 
@@ -59,8 +51,8 @@ final class InvSortStorage {
     private final InventoryLayout layout;
     private final List<Visit> visits = new ArrayList<>();
     private Visit visit;
-    /** Inventory slots already shift-clicked on this page: a late full-state packet from the server can show a moved
-     *  stack back for a tick, and clicking it again sends a second click on an empty slot (26.2 run c262, 2026-11-01). */
+    /** Inventory slots already shift-clicked on this page: a late full-state packet can show a moved stack back for a
+     *  tick, and clicking it again would send a click on an empty slot. */
     private final java.util.Set<Integer> clickedThisPage = new java.util.HashSet<>();
     /** Page slots already shift-clicked out on this page, for the same reason. */
     private final java.util.Set<Integer> clickedPageSlots = new java.util.HashSet<>();
@@ -109,10 +101,8 @@ final class InvSortStorage {
         visits.clear();
         notFound.clear();
         Inventory inv = client.player.getInventory();
-        // What the layout wants that the inventory does not have, matched by exact item (InvSortMatch): with two
-        // runebooks, the one the layout was saved with (killer560, 2026-11-02: it fetched the wrong one).
-        // By ITEM COUNT (invsortgfs-1116): the layout's saved amount per slot minus what the inventory holds, so several
-        // partial storage stacks are combined and an inventory that holds only part of an item still visits storage.
+        // What the layout wants that the inventory does not have, matched by exact item (InvSortMatch) and by ITEM COUNT
+        // (saved amount minus held), so partial storage stacks combine.
         Map<String, Integer> missing = layout.fetchFromStorage()
                 ? new LinkedHashMap<>(InvSortSacks.lacking(layout, inv)) : new LinkedHashMap<>();
         boolean dump = layout.dumpPage() != null && !dumpSlots(client).isEmpty();
@@ -257,8 +247,8 @@ final class InvSortStorage {
         for (int i = 0; i < 36; i++) {
             ItemStack stack = inv.getItem(i);
             String id = ItemIdentity.of(stack);
-            // Item Protect / Lock In Place do not keep an item out of storage here (killer560, 2026-11-03: "The item lock
-            // shouldnt apply to this"): storage is not losing it, and the sorter's own clicks never go through slotClicked.
+            // Item Protect / Lock In Place do not keep an item out of storage here: storage is not losing it, and the
+            // sorter's own clicks never go through slotClicked.
             if (kept[i] || layout.isFree(i) || stack.isEmpty() || id == null || SKYBLOCK_MENU.equalsIgnoreCase(id)
                     || lack.keySet().stream().anyMatch(k -> InvSortMatch.matches(stack, k))) {
                 continue; // still short of that item: a second partial stack is kept, not put away and fetched again
@@ -436,10 +426,9 @@ final class InvSortStorage {
     private final java.util.ArrayDeque<int[]> pending = new java.util.ArrayDeque<>();
 
     /**
-     * Take exactly {@code r} of the {@code c} in page slot {@code p} and leave the excess on the page (invsortgfs-1116).
-     * With the stack on the cursor, a right click on an empty inventory slot sets one down: r of them, then the rest goes
-     * back to the page slot (r + 2 clicks); when the excess is the smaller number it goes back one by one instead
-     * (excess + 4 clicks: all into the inventory slot, pick it up again, excess right clicks on the page slot, the rest back).
+     * Take exactly {@code r} of the {@code c} in page slot {@code p} and leave the excess on the page: with the stack on
+     * the cursor, right-click an empty inventory slot r times, then the rest goes back to the page slot (r + 2 clicks);
+     * when the excess is smaller it goes back one by one instead (excess + 4 clicks).
      * @return false when no inventory slot is empty to work in (the caller shift-clicks it all)
      */
     private boolean queueExcess(AbstractContainerMenu menu, Inventory inv, int p, int c, int r) {

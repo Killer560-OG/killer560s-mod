@@ -19,23 +19,20 @@ public final class MaskInvincibilityConfig {
 
     private static MaskInvincibilityConfig instance;
 
-    /** Bounds for {@link #getSwapStepDelayTicks()} - the pause between two steps of one automated swap, in whole
-     *  client ticks (killer560, 2026-10-16: "change the mask ms timer to be in ticks"). The old millisecond range was
-     *  150-1000, i.e. 3-20 ticks. killer560, 2026-10-18: "0 to 2 seconds" - the range is now 0-40 ticks. A 0 delay
-     *  still waits one START tick between steps (the step gate is {@code tickNo < nextActionTick}), so no two steps share a tick. */
+    /** Bounds for {@link #getSwapStepDelayTicks()} (whole client ticks, 0-40). A 0 delay still waits one START tick between steps, so no two steps share a tick. */
     public static final int MIN_STEP_DELAY_TICKS = 0;
     public static final int MAX_STEP_DELAY_TICKS = 40;
     public static final int DEFAULT_STEP_DELAY_TICKS = 7;
 
     private boolean enabled = false;
     private boolean announceToParty = false;
-    /** A title on screen when a mask procs (killer560, 2026-11-03: "not a title that pops up"). */
+    /** A title on screen when a mask procs. */
     private boolean procTitle = true;
     private boolean procSound = false;
     private boolean showSpirit = true;
     private boolean showBonzo = true;
     private boolean showPhoenix = true;
-    /** Auto Mask's own choice of what it may swap to (killer560, 2026-10-18), separate from the HUD switches above. */
+    /** Auto Mask's own choice of what it may swap to, separate from the HUD switches above. */
     private boolean autoSwapSpirit = true;
     private boolean autoSwapBonzo = true;
     private boolean autoSwapPhoenix = true;
@@ -47,7 +44,6 @@ public final class MaskInvincibilityConfig {
     private AutoMaskMode autoMaskMode = AutoMaskMode.FULL_AUTO;
     private SwapOrder swapOrder = SwapOrder.MASK_FIRST;
     private int swapKey = com.killer560.hub.util.KeyUtil.NONE;
-    // ---- Mask Keybinds (legit, killer560 2026-11-01) - see MaskKeybind ----
     private boolean maskKeyEnabled = false;
     private int maskKey = com.killer560.hub.util.KeyUtil.NONE;
     private boolean maskKeyBonzoFirst = false;
@@ -59,19 +55,14 @@ public final class MaskInvincibilityConfig {
     private boolean rodReturnToPreviousSlot = true;
     private PhoenixRoute phoenixRoute = PhoenixRoute.ROD;
 
-    /** How an automated swap puts Phoenix out. killer560's own route ("throw a rod to swap to phoenix", relying
-     *  on a Hypixel Autopet rule) is {@link #ROD} and stays the default; {@link #PETS} is the {@code /pets} menu
-     *  walk i4's old Auto Mask used before the two mods were unified onto {@link MaskSwapper} - restored here
-     *  as a setting instead of a second implementation (2026-09-21 regression fix: i4 lost this route entirely,
-     *  and {@link MaskSwapper#request} falls back to it on its own if the rod route can't find a rod). */
+    /** How an automated swap puts Phoenix out: {@link #ROD} (throw a rod, relying on a Hypixel Autopet rule; the default) or
+     *  {@link #PETS} (the {@code /pets} menu walk, which {@link MaskSwapper#request} also falls back to when no rod is found). */
     public enum PhoenixRoute {
         ROD,
         PETS
     }
 
-    /** killer560, 2026-10-16: "for auto mask have a swap keybind and a full auto mode". {@link #KEYBIND} swaps only
-     *  when {@link #getSwapKey()} is pressed; {@link #FULL_AUTO} swaps the moment the worn mask (or Phoenix) procs,
-     *  which is what Auto Swap always did. */
+    /** {@link #KEYBIND} swaps only when {@link #getSwapKey()} is pressed; {@link #FULL_AUTO} swaps the moment the worn mask (or Phoenix) procs. */
     public enum AutoMaskMode {
         KEYBIND("Keybind"),
         FULL_AUTO("Full Auto");
@@ -85,8 +76,7 @@ public final class MaskInvincibilityConfig {
         public String label() { return label; }
     }
 
-    /** killer560, 2026-10-16: "an option of swap mask first or swap phoenix first". What an Auto Mask swap tries
-     *  next: {@link #MASK_FIRST} the other mask (Spirit before Bonzo when none is worn), then Phoenix;
+    /** What an Auto Mask swap tries next: {@link #MASK_FIRST} the other mask (Spirit before Bonzo when none is worn), then Phoenix;
      *  {@link #PHOENIX_FIRST} Phoenix, then the masks. */
     public enum SwapOrder {
         MASK_FIRST("Mask First"),
@@ -146,15 +136,13 @@ public final class MaskInvincibilityConfig {
             JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
             MaskInvincibilityConfig cfg = new MaskInvincibilityConfig();
             BOOLS.load(cfg, obj);
-            // Ticks since 2026-10-16. A file from before that has only the millisecond key: ms / 50, rounded, so he
-            // keeps about the same pause (350 ms -> 7 ticks). The ms key is not written again.
+            // Ticks key; an older file has only the millisecond key: ms / 50, rounded. The ms key is not written again.
             if (obj.has("swapStepDelayTicks")) {
                 cfg.swapStepDelayTicks = clampDelay(ConfigJson.getInt(obj, "swapStepDelayTicks", DEFAULT_STEP_DELAY_TICKS));
             } else if (obj.has("swapStepDelayMs")) {
                 cfg.swapStepDelayTicks = clampDelay((int) Math.round(ConfigJson.getInt(obj, "swapStepDelayMs", 350) / 50.0));
             }
-            // A file from before Mode existed only had the one Auto Swap switch, which always swapped on a proc:
-            // that is Full Auto, so a missing key reads as Full Auto and the switch itself keeps its saved value.
+            // A file from before Mode existed always swapped on a proc: a missing key reads as Full Auto.
             cfg.autoMaskMode = ConfigJson.getEnum(obj, "autoMaskMode", AutoMaskMode.class, AutoMaskMode.FULL_AUTO);
             cfg.swapOrder = ConfigJson.getEnum(obj, "autoMaskSwapOrder", SwapOrder.class, SwapOrder.MASK_FIRST);
             cfg.swapKey = com.killer560.hub.util.KeyUtil.sanitizeBind(
@@ -162,12 +150,8 @@ public final class MaskInvincibilityConfig {
             cfg.maskKey = com.killer560.hub.util.KeyUtil.sanitize(
                     ConfigJson.getInt(obj, "maskKey", com.killer560.hub.util.KeyUtil.NONE));
             cfg.phoenixRoute = ConfigJson.getEnum(obj, "phoenixRoute", PhoenixRoute.class, PhoenixRoute.ROD);
-            // Real bug found and fixed (2026-09-14, pre-testing bug-review pass): this used to also gate
-            // on CHEAT_FEATURES_ENABLED here, forcing the raw field itself to false in memory on a legit
-            // build even if the saved file said true - isAutoSwapEnabled() below already applies that
-            // same gate on every read, so gating here too just meant a legit-build session that saved ANY
-            // other unrelated setting afterward would silently persist "false" back to disk, permanently
-            // losing a cheat-build user's real setting the next time they switched builds.
+            // Not gated on CHEAT_FEATURES_ENABLED here: isAutoSwapEnabled() gates every read, and gating the raw field
+            // would persist false back to disk after a legit-build session.
             instance = cfg;
         } catch (Exception e) {
             instance = new MaskInvincibilityConfig();
@@ -190,9 +174,7 @@ public final class MaskInvincibilityConfig {
 
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
 
-    /** killer560, 2026-09-21: "For announce in chat make it send to party chat not client side." Kept as its
-     *  own toggle next to the client-side one (same shape as {@code BlessingTracker}'s pair) and default OFF,
-     *  so nothing starts typing in his party until he turns it on. */
+    /** Party-chat announce, its own toggle next to the client-side one; default OFF. */
     public boolean isProcTitle() { return procTitle; }
 
     public boolean isProcSound() { return procSound; }
@@ -205,9 +187,7 @@ public final class MaskInvincibilityConfig {
 
     public void setAnnounceToParty(boolean announceToParty) { this.announceToParty = announceToParty; }
 
-    /** killer560 9.1: "allow them to select which invulnerabilities they actually own" - not just a HUD
-     *  display toggle any more, since a proc timer for a mask you don't have is dead weight either way.
-     *  {@link MaskInvincibilityFeature#unusable} also makes Auto Mask skip a type this is off for. */
+    /** Which masks you own; also makes Auto Mask skip a type this is off for ({@link MaskInvincibilityFeature#unusable}). */
     public boolean isShowSpirit() { return showSpirit; }
 
     public void setShowSpirit(boolean showSpirit) { this.showSpirit = showSpirit; }
@@ -249,15 +229,12 @@ public final class MaskInvincibilityConfig {
 
     public void setHideMaskNames(boolean hideMaskNames) { this.hideMaskNames = hideMaskNames; }
 
-    /** killer560 9.1: "add an option to only show the invulnerabilites in dungeons". */
+    /** Only show the invulnerabilities in dungeons. */
     public boolean isOnlyInDungeons() { return onlyInDungeons; }
 
     public void setOnlyInDungeons(boolean onlyInDungeons) { this.onlyInDungeons = onlyInDungeons; }
 
-    /** killer560 9.1: "and one for boss only" - same shape as {@code SecretsConfig#isBossOnly()}. Only
-     *  meaningful together with {@link #isOnlyInDungeons()} (a boss fight is still a dungeon), but kept as
-     *  its own independent flag rather than nested under it, the same way Secrets' own Boss Only stands
-     *  alone next to its dungeon gating. */
+    /** Boss fights only; independent of {@link #isOnlyInDungeons()}, like Secrets' Boss Only. */
     public boolean isBossOnly() { return bossOnly; }
 
     public void setBossOnly(boolean bossOnly) { this.bossOnly = bossOnly; }

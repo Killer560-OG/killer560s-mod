@@ -20,18 +20,8 @@ import java.util.Locale;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Everything related to Spirit Leaping in one tab (killer560, 2026-09-14): the custom leap menu + Leap Order editor
- * and Leap Message. 2026-09-15 redo: labels only (no explanation lines), the Leap Order button opens the class-first
- * editor ({@link LeapOrderScreen}).
- * <p>
- * 2026-09-15, second pass ("For fast leap put that in its own complete section outside of the leap menu"): Fast Leap
- * moved out to its own cheat-only {@link FastLeapTab} ("Fast/Auto Leap"), so this tab is now all legit features and
- * every header is orange ({@link SectionHeaders}). The Leap Order editor only arranges the custom leap menu, so it
- * lives in that section instead of under a header of its own.
- * <p>
- * Same pass, "make it so the actual chat message line with set next to it takes up a full line so I can see what I am
- * typing": the Leaping To message {@link EditBox} no longer shares its row with the Set button - it gets a full-width
- * line of its own, with a compact Set (and the {@code {name}} reminder) on the line below it.
+ * Spirit Leap settings: the custom leap menu, the Leap Order editor ({@link LeapOrderScreen}) and Leap Message.
+ * All legit; the cheat-only Fast Leap lives in {@link FastLeapTab}. The Leaping To box gets a full-width line of its own.
  */
 public class LeapMenuTab extends BaseTab {
 
@@ -45,7 +35,7 @@ public class LeapMenuTab extends BaseTab {
         super("Leap Menu");
     }
 
-    /** The card is ON while any of its features is, OFF only when all are (killer560, 2026-10-14): the Custom Leap Menu and the Leap Message are separate features. */
+    /** The card is ON while any of its features is, OFF only when all are. */
     @Override
     public List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
         return switchRows(built, "Custom Leap Menu", "Leap Message Enabled", "Queue Leap");
@@ -58,11 +48,9 @@ public class LeapMenuTab extends BaseTab {
 
         y = buildCustomMenuSection(widgets, contentX, y, contentWidth, requestRebuild);
         y = buildLeapMessageSection(widgets, contentX, y, contentWidth, requestRebuild);
-        // The Class Selection section (the Class Selection Overlay switch and Edit Classes) and the overlay itself were removed (killer560,
-        // 2026-11-01: "Remove the class selection settings ... and the edit classes button along with it").
         com.killer560.hub.gui.ScreenThemes.append(widgets, LeapOrderScreen.THEME_ID, contentX, contentWidth, y);
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            // cheat-only rows at the very bottom, under the red Cheat header (queueleap-1119)
+            // cheat-only rows at the very bottom, under the red Cheat header
             int cy = y;
             for (AbstractWidget w : widgets) {
                 cy = Math.max(cy, w.getY() + w.getHeight() + SECTION_GAP);
@@ -87,14 +75,12 @@ public class LeapMenuTab extends BaseTab {
         SpiritLeapOverlayConfig cfg = SpiritLeapOverlayConfig.getInstance();
         widgets.add(onOffButton("Custom Leap Menu", cfg::isEnabled, cfg::setEnabled, cfg::save,
                 requestRebuild, x, y, half, ROW));
-        // Renamed from "Open Leap Order" (killer560, 2026-11-01).
         widgets.add(SettingsButtonWidget.builder(Component.literal("Open Custom Leap Order Editor"), btn -> {
                     Minecraft client = Minecraft.getInstance();
                     client.setScreenAndShow(new LeapOrderScreen(McCompat.screen(client)));
                 }).bounds(rightX, y, rightW, ROW).build());
         y += ROW + GAP;
 
-        // The Leap Order's default order (2026-10-09): also a button in the editor itself.
         widgets.add(SettingsButtonWidget.cycling(LeapOrderScreen.defaultOrderText(), (btn, dir) -> {
                     com.killer560.hub.leapmenu.LeapMenuConfig order = com.killer560.hub.leapmenu.LeapMenuConfig.getInstance();
                     order.setDefaultOrder(SettingsButtonWidget.step(order.getDefaultOrder(), dir));
@@ -108,8 +94,7 @@ public class LeapMenuTab extends BaseTab {
                 null, x, y, Math.max(1, width), ROW));
         y += ROW + GAP;
 
-        // No Theme row here any more: the Leap Menu overlay follows the one Theme at the bottom of the tab (killer560,
-        // 2026-10-18, ScreenThemes.section).
+        // The Leap Menu overlay follows the one Theme at the bottom of the tab (ScreenThemes.section).
 
         if (cfg.isEnabled()) {
             widgets.add(onOffButton("Use Class Colors", cfg::isUseClassColors, cfg::setUseClassColors, cfg::save,
@@ -133,11 +118,9 @@ public class LeapMenuTab extends BaseTab {
             });
             y += ROW + GAP;
 
-            // 2026-10-11: each box shows the teammate's face; and the map style for the clear (boxes again in boss).
             widgets.add(onOffButton("Show Player Heads", cfg::isShowHeads, cfg::setShowHeads, cfg::save,
                     null, x, y, half, ROW));
-            // Leap Style became a switch (killer560, 2026-11-01: "change leap style to a toggle for show map during
-            // clear"): on is the Map in Clear style, off the boxes. Same saved "style" key.
+            // Leap Style is a switch: on = Map in Clear style, off = boxes (same saved "style" key).
             widgets.add(onOffButton("Show Map During Clear",
                     () -> cfg.getStyle() == SpiritLeapOverlayConfig.LeapStyle.MAP_IN_CLEAR,
                     v -> cfg.setStyle(v ? SpiritLeapOverlayConfig.LeapStyle.MAP_IN_CLEAR : SpiritLeapOverlayConfig.LeapStyle.BOXES),
@@ -177,10 +160,7 @@ public class LeapMenuTab extends BaseTab {
                 }).bounds(x, y, Math.max(1, width), ROW).build());
         y += ROW + GAP;
 
-        // Set sits on the right of the field itself (2026-09-16, killer560: "put the set button to the right of the
-        // box i type in to set the leap message"); the {name} reminder keeps its own line underneath, so the field
-        // is still nearly full width and you can read everything you type.
-        // message text "Leaping To message" is also the SettingTooltips key - keep it
+        // Set sits right of the field; the {name} reminder keeps its own line below. The "Leaping To message" label is also the SettingTooltips key.
         int msgW = Math.max(1, width - SET_W - GAP);
         CommitEditBox messageField = new CommitEditBox(Minecraft.getInstance().font, x, y, msgW, ROW,
                 Component.literal("Leaping To message"));

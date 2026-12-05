@@ -13,9 +13,8 @@ import java.nio.file.Path;
 /**
  * Persisted Party Interop settings - see {@link InteropFeature}. Ships disabled, like every new feature.
  * <p>
- * Each feed is switchable on its own because they are not equally safe: chat parsing reads other mods'
- * announcements (their wording, their next update may change it), the local bridge only does anything on a
- * machine that already has those mods installed, and the relay only carries our own users' data.
+ * Each feed is switchable on its own: chat parsing depends on other mods' wording, the local bridge only works
+ * with those mods installed, and the relay only carries our own users' data.
  */
 public final class InteropConfig {
 

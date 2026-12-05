@@ -16,11 +16,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The dungeon map as a leap menu (killer560, 2026-10-11: "have an option where during clear it shows the map with their
- * head and i click on their player head to leap to them"). Draws the same rooms, doors and labels the Interactive Map
- * does ({@link MapPainter}, the same fit to the floor), then each leapable teammate as a big upright face at their map
- * position, and hands back where those faces are so the leap menu can turn a click on one into the real container click.
- * Only the faces are targets; the rooms are just context.
+ * The dungeon map as a leap menu: draws the same rooms, doors and labels as the Interactive Map ({@link MapPainter}), then
+ * each leapable teammate as a big upright face at their map position, and hands back where those faces are so a click on
+ * one becomes the real container click. Only the faces are targets.
  */
 public final class LeapMapView {
 
@@ -107,8 +105,7 @@ public final class LeapMapView {
     }
 
     /**
-     * A {@code size}x{@code size} upright face (face + hat layer) for a teammate: the skin the server sent for them
-     * ({@link MapHeads} - their own tab entry, or Hypixel's dungeon tab entry), else {@link PlayerHeadRenderer}'s lookup
+     * A {@code size}x{@code size} upright face (face + hat layer) for a teammate: the server-sent skin ({@link MapHeads}), else {@link PlayerHeadRenderer}'s lookup
      * by name. Shared by the map view and the leap menu boxes.
      */
     public static void drawFace(GuiGraphicsExtractor graphics, String name, int x, int y, int size) {

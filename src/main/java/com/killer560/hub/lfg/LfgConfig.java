@@ -16,11 +16,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Custom Party Finder settings ({@link LfgFeature}). Defaults: the feature on (nothing reaches the relay until the menu
- * is opened, a listing is made or a Hypixel queue is dual-listed), Dual-List Hypixel Queues on and Auto Accept Invite
- * on (both are what killer560 asked for), Check Requirements on, Auto Accept Requests on. The browse page's sort and
- * filters are kept here too, so they ride in profiles with the rest. Per tab it remembers the last activity, party size,
- * note and requirement values, which is what fills the Create form ("auto fill requirements").
+ * Custom Party Finder settings ({@link LfgFeature}); the browse page's sort and filters ride in profiles here too. Per tab
+ * it remembers the last activity, party size, note and requirement values, which fill the Create form.
  */
 public final class LfgConfig {
 
@@ -46,8 +43,7 @@ public final class LfgConfig {
     private boolean dualList = true;
     private boolean autoAcceptInvite = true;
     private boolean checkRequirements = true;
-    /** The leader's client invites a joiner who meets every checked requirement, without a click (killer560, 2026-10-18:
-     *  "Have my client send them a request to join and theirs accept it"). Off: every request waits for Accept. */
+    /** The leader's client invites a joiner who meets every checked requirement, without a click. Off: every request waits for Accept. */
     private boolean autoAcceptRequests = true;
     private LfgCategory lastTab = LfgCategory.DUNGEONS;
     /** The browse page's sort and filters (local to the menu; the relay never sees them). */

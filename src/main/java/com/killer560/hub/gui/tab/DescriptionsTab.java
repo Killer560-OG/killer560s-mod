@@ -9,10 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Home's Descriptions (killer560, 2026-10-15): whether the feature cards show their one-line description, and whether the
- * HUD editor shows its hint lines. Both on by default; the long hover descriptions stay either way. Since 2026-10-20 the
- * first row is the tab's own switch (killer560: "make descriptions have a normal toggle for the whole setting as well"),
- * which is the card's switch too: off hides both kinds of description and leaves the two rows' values as they were.
+ * Home's Descriptions: whether the feature cards show their one-line description and the HUD editor its hint lines. The first row is
+ * the tab's own (and the card's) switch: off hides both kinds and keeps the two rows' values.
  */
 public class DescriptionsTab extends BaseTab {
 

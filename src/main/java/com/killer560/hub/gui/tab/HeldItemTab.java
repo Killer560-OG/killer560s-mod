@@ -28,8 +28,7 @@ public class HeldItemTab extends BaseTab {
         int y = contentY;
         HeldItemConfig cfg = HeldItemConfig.getInstance();
 
-        // The switch and an Edit button on one row (killer560, 2026-11-01): Edit opens the sliders over the game, on the
-        // side away from the held item, so the item can be watched while it is set.
+        // The switch and an Edit button on one row: Edit opens the sliders over the game, on the side away from the held item.
         int editW = 56;
         widgets.add(onOffButton("Held Item Transform", cfg::isEnabled, cfg::setEnabled, cfg::save,
                 requestRebuild, contentX, y, Math.max(1, contentWidth - editW - 4), 20));
@@ -40,8 +39,7 @@ public class HeldItemTab extends BaseTab {
                 }).bounds(contentX + contentWidth - editW, y, editW, 20).build());
         y += 26;
 
-        // Only the switch and Edit show here (killer560, 2026-11-04); every other row is on the Edit screen. The menu
-        // search still scans them, so a search for "animations" lands on this card.
+        // Only the switch and Edit show here; every other row is on the Edit screen. The menu search still scans them.
         if (isSearchScan()) {
             buildSettings(widgets, contentX, y, contentWidth, requestRebuild);
         }
@@ -76,7 +74,7 @@ public class HeldItemTab extends BaseTab {
                     HeldItemConfig.MIN_SWING_SPEED, HeldItemConfig.MAX_SWING_SPEED, 0.05f, 2,
                     cfg::getSwingSpeed, cfg::setSwingSpeed, cfg));
             y += 22;
-            // Swing Range (killer560, 2026-11-01): how far the item travels forward on each hit.
+            // Swing Range: how far the item travels forward on each hit.
             widgets.add(slider(contentX, y, contentWidth, "Swing Range", "x",
                     HeldItemConfig.MIN_SWING_RANGE, HeldItemConfig.MAX_SWING_RANGE, 0.05f, 2,
                     cfg::getSwingRange, cfg::setSwingRange, cfg));

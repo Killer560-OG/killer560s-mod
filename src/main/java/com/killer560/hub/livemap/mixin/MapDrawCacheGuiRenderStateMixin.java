@@ -12,11 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Hands every element added to the GUI render state to {@link MapDrawCache} while the Dungeon Map records one of its
- * parts (otherwise a static read and a return). Same class and method names in 26.1.2 and 26.2 (javap).
- * The testkit's 95-perf-livemap asserts the cache hits, so a target that stopped matching shows up there.
- */
+/** Hands every element added to the GUI render state to {@link MapDrawCache} while the Dungeon Map records one of its parts. */
 @Mixin(GuiRenderState.class)
 public abstract class MapDrawCacheGuiRenderStateMixin {
 

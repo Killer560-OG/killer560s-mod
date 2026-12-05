@@ -9,19 +9,16 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Special Room Guess: an unopened room the held map shows is one tile across is split-colored with the special rooms
- * it can still be. killer560, 2026-10-15: "the map should determine if i dont have the cheater map on that this single
- * room is likley a puzzle or yellow room or trap and show like a split color even if i havent looked here before. I
- * believe another mod or another mod have this as an option for their map". Neither does - the map has it ("isKnown1x1" with
- * a guess color per tile, split two or three ways); the rule here is written from that idea, not from its code.
+ * Special Room Guess: an unopened room the held map shows is one tile across is split-colored with the special rooms it can
+ * still be. Only what the map shows is read; nothing here looks at the world.
  *
  * <p><b>One tile across:</b> on every side the tile is either the edge of the floor or an OPENED room the map does not
  * join to it. An opened room's extent is known, so the tile cannot be part of it; an unopened or unknown neighbor
  * could be the rest of this room, and then nothing is guessed.
  *
- * <p><b>What it can still be:</b> Puzzle while fewer puzzle rooms are opened than the tab list's "Puzzles: (N)" (or
- * that count is not known), Trap while no trap room is opened, Miniboss (yellow) while no miniboss room is opened -
- * the three special rooms that are always one tile. Only what the map shows is read; nothing here looks at the world.
+ * <p><b>What it can still be:</b> Puzzle while fewer puzzle rooms are opened than the tab list's "Puzzles: (N)" (or that
+ * count is unknown), Trap while no trap room is opened, Miniboss (yellow) while no miniboss room is opened: the three
+ * special rooms that are always one tile.
  */
 public final class SpecialRoomGuess {
 
@@ -35,8 +32,7 @@ public final class SpecialRoomGuess {
 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-livemap");
 
-    /** Logging only: each tile's last logged guess as bits (1 blood, 2 champion, 4 trap, 8 puzzle); asked per frame, so
-     *  a line is written only when a tile's guess changes. */
+    /** Logging only: each tile's last logged guess as bits (1 blood, 2 champion, 4 trap, 8 puzzle), so a line is written only when it changes. */
     private static final int[] LOGGED_GUESS = new int[DungeonLayout.GRID * DungeonLayout.GRID];
 
     private static List<String> noted(int tile, List<String> out, String why) {
@@ -56,9 +52,7 @@ public final class SpecialRoomGuess {
         if (!HeldMap.available() || HeldMap.roomState(tile) != HeldMap.STATE_UNOPENED) {
             return noted(tile, out, "no map, or the tile is not an unopened room");
         }
-        // killer560, 2026-10-19 (15:23:57): an unopened room with the red blood door beside it was split yellow/purple
-        // with a "?". The Blood Room is one tile and a dead end, and the blood door is drawn once the room on its other
-        // side is opened - so an unopened tile across a blood door from an opened room is the Blood Room.
+        // The Blood Room is one tile and a dead end, and its blood door is drawn once the room on its other side is opened: an unopened tile across a blood door from an opened room is the Blood Room.
         if (behindBloodDoor(tile)) {
             out.add("BLOOD");
             return noted(tile, out, "its only door is the blood door and no Blood Room is opened");
@@ -85,9 +79,7 @@ public final class SpecialRoomGuess {
                 }
             }
         }
-        // Rooms Predictive Rooms has named but nobody has opened yet count too (killer560, 2026-10-19: "it still isnt
-        // auto filling yellow room ever"): a named trap or puzzle ahead is one the guessed tile cannot be, which is what
-        // leaves the miniboss room as the only thing a lone tile can still be. Only predictions off this tile, unopened.
+        // Rooms Predictive Rooms has named but nobody has opened count too: a named trap or puzzle ahead is one the guessed tile cannot be, which leaves miniboss. Only predictions off this tile, unopened.
         if (com.killer560.hub.livemap.predict.PredictiveRoomsConfig.getInstance().isEnabled()) {
             java.util.Set<String> counted = new java.util.HashSet<>(); // one room can be named from two target tiles
             for (com.killer560.hub.livemap.predict.RoomPredictor.Prediction p
@@ -145,10 +137,8 @@ public final class SpecialRoomGuess {
     }
 
     /**
-     * The blood door is on one side of {@code tile} and it is the tile's only door the map shows, and no Blood Room is
-     * opened anywhere. A blood door has a room on both sides; the Blood Room is the dead end of the two, the one whose
-     * only door it is (the room it is reached from always has the door he came in by) - the rule
-     * {@code MapPainter.unopenedBloodRoom} uses for the room under it.
+     * The blood door is on one side of {@code tile}, is its only door the map shows, and no Blood Room is opened anywhere. The
+     * Blood Room is the dead end of the two rooms a blood door joins: the rule {@code MapPainter.unopenedBloodRoom} uses.
      */
     static boolean behindBloodDoor(int tile) {
         int gx = tile % DungeonLayout.GRID;

@@ -4,17 +4,12 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * The mod's own share of one frame, per callback (stutter-1026): an always-on, fixed-array cousin of the debug-only
- * {@code perfprobe/PerfProbe}. Only while {@link FrameStats} is measuring ({@link #active}), every tick handler wrapped by
- * {@code util/FeatureGuard} and every HUD element drawn by {@code HudElementRegistry.drawAt} adds its wall time to a slot;
- * {@link FrameStats} reads the top three on a stutter frame and clears the slots that were touched at every frame start.
+ * The mod's own share of one frame, per callback: an always-on fixed-array cousin of {@code perfprobe/PerfProbe}. Only
+ * while {@link FrameStats} is measuring ({@link #active}), every tick handler wrapped by {@code util/FeatureGuard} and
+ * every HUD element drawn by {@code HudElementRegistry.drawAt} adds its wall time to a slot.
  *
- * <p>Cost while active: two {@code System.nanoTime()} calls and an array add per call, no allocation (testkit
- * 95-perf-stutter). While inactive: one static boolean read per call. Render thread only: a call from any other thread is
- * not counted (FeatureGuard's handlers and the HUD both run on it).
- *
- * <p>Not covered: the mod's mixins into vanilla code, Fabric listeners registered without FeatureGuard (level render,
- * screen and chat events), and work a feature hands to another thread.
+ * <p>Two nanoTime calls and an array add per call, no allocation; inactive: one boolean read. Render thread only.
+ * Not covered: mixins into vanilla, Fabric listeners without FeatureGuard, work handed to other threads.
  */
 public final class ModCallbackTimes {
 

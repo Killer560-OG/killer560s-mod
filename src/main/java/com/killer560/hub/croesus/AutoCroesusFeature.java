@@ -36,29 +36,17 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.ThemeAccent;
 
 /**
- * Auto Croesus (CHEAT BUILD ONLY - {@link CroesusConfig#isAutoCroesusEnabled()} is hard-gated on
- * {@code BuildVariant.CHEAT_FEATURES_ENABLED}). Walks every run whose head says "No chests opened yet!",
- * opens its run view, and claims the profitable chests, optionally spending a Dungeon Chest Key on a second
- * chest and a Kismet Feather to reroll a poor Bedrock chest.
+ * Auto Croesus (CHEAT BUILD ONLY, hard-gated on {@code BuildVariant.CHEAT_FEATURES_ENABLED}). Walks every run whose
+ * head says "No chests opened yet!", opens its run view and claims the profitable chests, optionally spending a
+ * Dungeon Chest Key on a second chest and a Kismet Feather to reroll a poor Bedrock chest.
  *
- * <p><b>Starting and stopping (killer560, 2026-09-20).</b> "Make it so there is a button just like for the
- * etable to start it, and it will keep going until i press any key while it is going or it finishes." So it
- * no longer arms itself the moment the Croesus menu opens - a "Start Croesus" button is drawn over the menu
- * (a draggable HUD element, exactly like the Start ETable button) and nothing happens until it is clicked.
- * Any key press while it is running stops it. That also answers "double check why it may not have ran the
- * first time": the old start condition was invisible - it fired only on the transition INTO the Croesus menu
- * and was suppressed until the menu had been closed again, so enabling the toggle with the menu already open,
- * or re-opening after any stop, silently did nothing and printed no reason. There is now exactly one way to
- * start, it is on screen, and every refusal says why in chat.
+ * <p>It starts only from the "Start Croesus" button drawn over the menu (a draggable HUD element) and stops on
+ * Escape or the Emergency Cancel Key or when it finishes; every refusal says why in chat.
  *
- * <p>Menu layout facts, all from the real menu: run heads
- * live in slots 10-16/19-25/28-34/37-43 and are PLAYER_HEADs; next page is an ARROW in slot 53; a run view's
- * chests are clicked by slot; in a chest screen the open button is slot 31, the Kismet "Reroll Chest" button
- * is slot 50 and "Go Back" is slot 49; after a claim the menu may close, in which case Croesus is re-opened
- * by clicking the same NPC again. Clicks use the same
- * {@code handleContainerInput(..., ContainerInput.CLONE, ...)} mechanism as ExperimentsFeature, each after a
- * random human-ish delay between the configured min/max. Any screen that isn't the one expected next stops
- * the run immediately.
+ * <p>Menu layout: run heads are PLAYER_HEADs in slots 10-16/19-25/28-34/37-43, next page is slot 53, in a chest
+ * screen the open button is slot 31, Kismet "Reroll Chest" slot 50 and "Go Back" slot 49. After a claim the menu may
+ * close and Croesus is re-opened by clicking the NPC again. Clicks use {@code handleContainerInput(..., CLONE, ...)}
+ * after a random delay between the configured min/max; any screen other than the expected one stops the run.
  */
 public final class AutoCroesusFeature {
 
@@ -72,38 +60,19 @@ public final class AutoCroesusFeature {
     /** How long a fresh session waits for the Bazaar/AH feed before giving up (see {@link #start}). */
     private static final long PRICE_WAIT_MS = 10_000L;
     private static final long ENTITY_BIND_WINDOW_MS = 3000L;
-    /**
-     * Measured ENTITY reach, squared (how far the Croesus NPC may be for a re-open click).
-     *
-     * <p>Was 36.0 - 6.0 blocks, feet to feet, for what is an entity interaction limited to 3.0 to the box.
-     * Double the real limit against a measure that already flatters itself.
-     */
+    /** Measured ENTITY reach, squared (how far the Croesus NPC may be for a re-open click). */
     private static final double NPC_RANGE_SQ = com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH * com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH;
     private static final int MAX_CLICKS_PER_SESSION = 400;
     private static final Pattern PAGE_TITLE = Pattern.compile("^\\((\\d+)/(\\d+)\\) Croesus$");
 
     private static final String START_BUTTON_ELEMENT_ID = "croesus_start_button";
-    /** killer560 (2026-09-27): "Read my start croesus button placement and size and make that default for
-     *  all mods going forward." HOUSE DEFAULT for any mod-drawn "Start X" overlay button: 110x20, default
-     *  position centered horizontally and {@code guiScaledHeight/2 + 90} vertically (see
-     *  {@link #registerStartButtonElement}'s {@code defaultX}/{@code defaultY} below) - this is the exact,
-     *  already-tuned placement/size to reuse, not a new one to invent per feature.
-     *  <p>
-     *  UPDATE (2026-09-27, later the same night, from his list): "the Start Croesus button's position and
-     *  size should act as the default for other HUD buttons of that kind" - a firmer version of the note
-     *  above, this time explicitly retroactive rather than "going forward" only. {@link #sharedStartButtonWidth}/
-     *  {@link #sharedStartButtonHeight}/{@link #sharedStartButtonPosition} below are the wiring for that:
-     *  the Experimentation Table's "Start ETable" button (see {@code ExperimentsFeature}, the only other
-     *  member of this button family right now) now reads its own default width/height/position from these
-     *  instead of its previously-separate 100x20 numbers. This is a DEFAULT ONLY - {@link HudElementRegistry
-     *  #resolvePosition} only ever consults an element's defaultX()/defaultY() when that element itself has
-     *  no saved position (see {@link com.killer560.hub.hud.HudConfig#hasPosition}), so a position killer560 has already dragged
-     *  Start ETable to specifically still always wins over this shared fallback. Size has no separate saved
-     *  override in this codebase (only a scale multiplier, applied on top of whichever base width/height is
-     *  in effect), so Start ETable's base size simply follows Croesus's from here on. */
+    /**
+     * House default for any mod-drawn "Start X" overlay button: 110x20, centered horizontally at
+     * {@code guiScaledHeight/2 + 90}. Start ETable reads its default size and position from here too
+     * ({@link #sharedStartButtonWidth}...); a position dragged by hand still wins over the default.
+     */
     private static final int START_BUTTON_WIDTH = 110;
     private static final int START_BUTTON_HEIGHT = 20;
-    // Same palette as the Start ETable button, which reuses SettingsButtonWidget's own colors.
     private static final int START_BUTTON_BG = 0xFF1A1A1A;
     private static final int START_BUTTON_BORDER = 0xFFCC6600;
     private static final int START_BUTTON_BORDER_RUNNING = 0xFFFF5555;
@@ -134,8 +103,7 @@ public final class AutoCroesusFeature {
     private static int targetSlot = -1;
     private static boolean pendingReroll = false;
     private static boolean rerolledThisRun = false;
-    /** Whether anything was claimed out of the run currently open - a run that gave a chest and then ran out
-     *  of profitable ones has not been "skipped" and must not say so. */
+    /** Whether anything was claimed out of the run currently open: a run that gave a chest and then ran out of profitable ones is not "skipped". */
     private static boolean claimedThisRun = false;
     private static boolean kismetAvailable = true;
     private static String preRerollSignature = null;
@@ -149,11 +117,9 @@ public final class AutoCroesusFeature {
     private static long claimedProfit = 0L;
     private static int skipped = 0;
     /**
-     * The run to walk back into for a second chest with a Dungeon Chest Key (killer560, 2026-10-11: "it needs to
-     * click back into the run it just claimed and get another chest"). Hypixel closes Croesus after a claim, and the
-     * reopened menu's head no longer says "No chests opened yet!", so the menu scan alone never found that run again
-     * and no key was ever spent. Decided in the run view BEFORE the first claim, from the other chests' lore valued
-     * with the key's price taken off; cleared once it has been acted on.
+     * The run to walk back into for a second chest with a Dungeon Chest Key. Hypixel closes Croesus after a claim and
+     * the reopened head no longer says "No chests opened yet!", so the menu scan alone never found it. Decided in the
+     * run view BEFORE the first claim; cleared once acted on.
      */
     private static String revisitRunKey = null;
     private static int revisitPage = -1;
@@ -167,7 +133,7 @@ public final class AutoCroesusFeature {
 
     public static void register() {
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoCroesusFeature.tick", AutoCroesusFeature::tick));
-        // Escape and the Emergency Cancel Key stop it (killer560, 2026-11-01: not other keys); Escape still closes the menu.
+        // Escape and the Emergency Cancel Key stop it; Escape still closes the menu.
         com.killer560.hub.macrostop.MacroStop.register("Auto Croesus", com.killer560.hub.macrostop.MacroStop.Kind.CLICK,
                 () -> state != State.IDLE || armed, AutoCroesusFeature::stopByPlayer);
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> {
@@ -176,14 +142,11 @@ public final class AutoCroesusFeature {
             }
             armed = false;
             croesusEntity = null;
-            // Review fix (2026-09-15): also drop the last right-clicked entity, so a stale Entity (and the
-            // whole old ClientLevel it references) isn't kept alive until the next interaction.
+            // Also drop the last right-clicked entity, so a stale Entity (and its old ClientLevel) is not kept alive.
             lastUsedEntity = null;
         });
-        // Purely observational (always PASS) - same pattern as ExperimentsFeature: remember what the player
-        // themselves right-clicked so the Croesus NPC can be right-clicked again after a claim closes the menu.
-        // Client side only: UseEntityCallback also fires on the integrated server thread in singleplayer,
-        // which must never write these fields or bind a server-side entity.
+        // Observational only: remember what the player right-clicked so the Croesus NPC can be clicked again after a
+        // claim closes the menu. Client side only: the callback also fires on the integrated server thread.
         UseEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
             if (level.isClientSide()) {
                 lastUsedEntity = entity;
@@ -208,16 +171,13 @@ public final class AutoCroesusFeature {
         }
     }
 
-    /** A run (or a pressed Start button) is in progress: {@link ChestProfitFeature}'s key hook keeps his other keys off
-     *  the menu meanwhile - a stray number key there is a real hotbar-swap packet. */
+    /** A run (or a pressed Start button) is in progress: {@link ChestProfitFeature}'s key hook keeps his other keys off the menu (a stray number key is a real hotbar-swap packet). */
     public static boolean isBusy() {
         return state != State.IDLE || armed;
     }
 
     /**
-     * Escape or the Emergency Cancel Key ({@code macrostop/MacroStop}; killer560, 2026-11-01: "only make it stop if I
-     * press escape or the emergency cancel key not other keys"). It was any key from 2026-09-20 ("it will keep going
-     * until i press any key while it is going or it finishes").
+     * Escape or the Emergency Cancel Key ({@code macrostop/MacroStop}).
      *
      * @return whether something was actually stopped.
      */
@@ -235,8 +195,7 @@ public final class AutoCroesusFeature {
         return false;
     }
 
-    /** Whether the Start button should be drawn/clickable right now: cheat jar, feature on, nothing running
-     *  yet, and the focused screen really is the Croesus menu. */
+    /** Whether the Start button should be drawn/clickable now: cheat jar, feature on, nothing running, and the focused screen is the Croesus menu. */
     public static boolean shouldShowStartButton() {
         if (!CroesusConfig.getInstance().isAutoCroesusEnabled() || state != State.IDLE || armed) {
             return false;
@@ -245,8 +204,7 @@ public final class AutoCroesusFeature {
         return McCompat.screen(client) instanceof AbstractContainerScreen<?> screen && isCroesusMenu(screen);
     }
 
-    /** The last container screen asked about and whether its title is the Croesus menu's. A screen's title never
-     *  changes, and this is asked every frame (and every click) with the feature on, in every container. */
+    /** The last container screen asked about and whether its title is the Croesus menu's (a title never changes; this is asked every frame in every container). */
     private static java.lang.ref.WeakReference<AbstractContainerScreen<?>> titleCheckedScreen = new java.lang.ref.WeakReference<>(null);
     private static boolean titleCheckedIsMenu = false;
 
@@ -258,9 +216,7 @@ public final class AutoCroesusFeature {
         return titleCheckedIsMenu;
     }
 
-    /** Drawn from {@link ChestProfitFeature}'s {@code ScreenEvents.afterExtract} hook, i.e. the container
-     *  screen's OWN render pass - the earlier HUD pass would put it under the menu's darkened background
-     *  (the exact z-order bug the Start ETable button hit in 2026-09-06). */
+    /** Drawn from {@link ChestProfitFeature}'s {@code ScreenEvents.afterExtract} hook, the container screen's OWN render pass: the HUD pass would put it under the menu's darkened background. */
     public static void renderStartButton(GuiGraphicsExtractor graphics) {
         if (!CroesusConfig.getInstance().isAutoCroesusEnabled()) {
             return;
@@ -276,8 +232,7 @@ public final class AutoCroesusFeature {
         float scale = resolveStartButtonScale();
         pos[1] = (int) com.killer560.hub.inventorysearch.InventorySearchFeature.keepAbove(McCompat.screen(Minecraft.getInstance()), pos[0], pos[1],
                 START_BUTTON_WIDTH * scale, START_BUTTON_HEIGHT * scale); // clear of the search bar
-        // This, not the element's render(), is where the button really appears - render() is only the HUD
-        // editor's preview. So this is where the "it was on screen" stamp has to be taken.
+        // This, not the element's render() (only the HUD editor's preview), is where the button appears, so the "on screen" stamp is taken here.
         HudSeen.markDrawn(START_BUTTON_ELEMENT_ID);
         com.killer560.hub.containercover.ContainerCover.coverRectOnCurrentScreen("croesus.start",
                 pos[0], pos[1], pos[0] + START_BUTTON_WIDTH * scale, pos[1] + START_BUTTON_HEIGHT * scale);
@@ -370,42 +325,25 @@ public final class AutoCroesusFeature {
         return element == null ? 1.0f : HudElementRegistry.resolveScale(element);
     }
 
-    // ---- shared "Start X" button default, for sibling buttons like Start ETable (killer560, 2026-09-27,
-    // see the START_BUTTON_WIDTH javadoc above) --------------------------------------------------------
-
-    /** Base width every "Start X" button family member defaults to when it has no size override of its
-     *  own (there is no such override in this codebase beyond the per-element scale multiplier - see
-     *  {@link com.killer560.hub.hud.HudConfig#getScale}). */
+    // ---- shared "Start X" button default ----
+    /** Base width every "Start X" button defaults to (only a per-element scale multiplier overrides it, see {@link com.killer560.hub.hud.HudConfig#getScale}). */
     public static int sharedStartButtonWidth() {
         return START_BUTTON_WIDTH;
     }
 
-    /** @see #sharedStartButtonWidth() */
     public static int sharedStartButtonHeight() {
         return START_BUTTON_HEIGHT;
     }
 
-    /** This button's OWN resolved position - its saved position if killer560 has dragged it, otherwise its
-     *  own computed default. A sibling button (Start ETable) uses this as ITS default, so dragging the
-     *  Croesus button carries every sibling that hasn't been dragged on its own along with it; a sibling's
-     *  own saved position, once it has one, always overrides this instead. */
+    /** This button's OWN resolved position (saved, else computed default); a sibling button (Start ETable) uses it as ITS default, unless it has its own saved position. */
     public static int[] sharedStartButtonPosition() {
         return resolveStartButtonPosition();
     }
 
     /**
-     * The profit floor a second chest must clear before a real Dungeon Chest Key gets spent on it -
-     * killer560 (2026-09-27): "have an option for it to use based off of key insta buy price, buy offer
-     * price, or by set profit. If it has to go off of key price then pull the api data for the key."
-     * <p>
-     * {@link com.killer560.hub.croesus.CroesusConfig.ChestKeyMode#SET_PROFIT} keeps the original fixed
-     * {@link CroesusConfig#getAutoKeyMinProfitK()} number unchanged. The other two modes use the Dungeon
-     * Chest Key's own LIVE Bazaar price instead - pulled straight from {@link BazaarApi}, the same running
-     * Bazaar scan the Bazaar tab/screen already keeps refreshed (per the brief: reuse it, don't fetch
-     * anything new) - so the key only gets spent once a chest's profit is at least what a replacement key
-     * currently costs (insta-buy) or is currently worth (buy-offer). Falls back to the fixed number if the
-     * key isn't in the Bazaar feed yet (still loading, or a fetch failed) - same "prices not ready"
-     * graceful degradation every other Croesus price lookup already has.
+     * The profit floor a second chest must clear before a Dungeon Chest Key is spent on it. SET_PROFIT keeps the fixed
+     * {@link CroesusConfig#getAutoKeyMinProfitK()}; the other two modes use the key's live Bazaar price from
+     * {@link BazaarApi} and fall back to the fixed number while it is not in the feed.
      */
     private static long keyModeThreshold(CroesusConfig cfg) {
         Long live = switch (cfg.getChestKeyMode()) {
@@ -416,11 +354,9 @@ public final class AutoCroesusFeature {
         return live != null ? live : cfg.getAutoKeyMinProfitK() * 1000L;
     }
 
-    /** @return the Dungeon Chest Key's live Bazaar insta-buy ({@code instaBuy=true}) or buy-offer price,
-     *  or null if it isn't in the current Bazaar feed yet. */
+    /** @return the Dungeon Chest Key's live Bazaar insta-buy ({@code instaBuy=true}) or buy-offer price, or null if not in the feed yet. */
     private static Long keyBazaarPrice(boolean instaBuy) {
-        // Asked once per drawn slot per frame in the Croesus menu (ChestProfitFeature.keyWorthFloor), so the scan of the
-        // whole feed is done once per feed: BazaarApi replaces its list wholesale on every refresh.
+        // Asked per drawn slot per frame, so the feed scan is done once per feed (BazaarApi replaces its list on every refresh).
         List<BazaarProduct> feed = BazaarApi.getProducts();
         if (feed != keyFeed) {
             BazaarProduct found = feed.stream().filter(product -> product.productId().equals(DungeonChestValuer.DUNGEON_CHEST_KEY_ID))
@@ -453,8 +389,7 @@ public final class AutoCroesusFeature {
 
     private static void tickUnsafe(Minecraft client) {
         long now = System.currentTimeMillis();
-        // Cheap idle exit first (review fix, 2026-09-15): while idle and unarmed, skip the per-tick title
-        // regex work entirely.
+        // Cheap idle exit first: while idle and unarmed, skip the per-tick title regex work.
         if (state == State.IDLE && !armed) {
             return;
         }
@@ -534,8 +469,7 @@ public final class AutoCroesusFeature {
                     }
                     String floor = ChestProfitFeature.floorFromCroesusHead(head);
                     if (!click(client, screen, slot)) {
-                        // Gate denied: nothing remembered, no currentRunKey, no state change - this exact
-                        // run head is found again next tick and opened then.
+                        // Gate denied: nothing remembered and no state change; this run head is found again next tick.
                         return;
                     }
                     ChestProfitFeature.rememberRunFloor(floor);
@@ -548,8 +482,7 @@ public final class AutoCroesusFeature {
                     return;
                 }
                 if (hasNextPage(stacks)) {
-                    // A gate denial leaves lastPageClickedFrom at -1, so the page-transition watchdog isn't
-                    // armed for a click that never went out. Retried next tick.
+                    // A gate denial leaves lastPageClickedFrom at -1, so the page watchdog is not armed for a click that never went out.
                     clickNextPage(client, screen, page, now);
                     return;
                 }
@@ -610,9 +543,7 @@ public final class AutoCroesusFeature {
             return;
         }
         if (!DungeonChestValuer.pricesReady()) {
-            // killer560, 2026-09-20: "double check why it may not have ran the first time". One real way the
-            // very first attempt after a launch does nothing: the Bazaar feed hadn't landed yet and the old
-            // code stopped outright on the first run view. start() now kicks a refresh and this waits for it.
+            // Cold start: the Bazaar feed may not have landed yet; start() kicks a refresh and this waits for it.
             if (inState > PRICE_WAIT_MS) {
                 stop("prices still aren't loaded - try again in a moment", true);
             }
@@ -628,11 +559,8 @@ public final class AutoCroesusFeature {
         CroesusConfig cfg = CroesusConfig.getInstance();
         long minProfit = cfg.getAutoMinProfitK() * 1000L;
 
-        // Kismet first (killer560, 2026-11-01: "For kismet it should reroll a chest before opening if it is bad enough to
-        // deem it needs a reroll. Also I should be able to select which floors I want it to reroll on"). Before any chest
-        // of the run is claimed, a Bedrock chest worth less than Reroll Below is rerolled - whatever else the run holds -
-        // and the run is judged again from the rerolled chest (the chest screen claims it, or refuses it and walks back).
-        // Only a Bedrock chest, once per run, while a Kismet Feather is on you, on a selected floor (2026-09-20 rules).
+        // Kismet first: before any chest of the run is claimed, a Bedrock chest worth less than Reroll Below is rerolled
+        // (once per run, with a Kismet Feather, on a selected floor) and the run is judged again from the rerolled chest.
         if (cfg.isAutoUseKismets() && kismetAvailable && !rerolledThisRun && !claimedThisRun
                 && (cfg.isRerollFloor(currentRunFloor) || (currentRunFloor == null && cfg.isRerollEveryFloor()))) {
             ChestValue bedrock = chests.stream().filter(c -> !c.opened() && c.slot() >= 0 && c.type() == ChestType.BEDROCK
@@ -655,16 +583,14 @@ public final class AutoCroesusFeature {
             }
         }
 
-        // The lore only lists "Dungeon Chest Key" once a chest in this run has already been claimed, so a
-        // requiresKey chest IS the "second chest" case - its own, higher threshold applies, and the key's
-        // Bazaar price is already inside c.profit() (DungeonChestValuer.fromLore).
+        // The lore lists "Dungeon Chest Key" only once a chest in this run was claimed, so a requiresKey chest IS the
+        // "second chest" case; its higher threshold applies and the key's price is already inside c.profit().
         ChestValue target = chests.stream().filter(c -> !c.opened() && c.slot() >= 0 && !refusedChests.contains(chestKey(c.slot()))
                 && (c.requiresKey() ? cfg.isAutoUseChestKeys() && c.profit() >= keyFloor(cfg) : c.profit() >= minProfit))
                 .findFirst().orElse(null);
         if (target != null) {
             if (!click(client, screen, target.slot())) {
-                // Gate denied: targetType stays as it was and the state machine doesn't advance, so
-                // WAIT_CHEST can't start waiting for a chest nobody asked for. Retried next tick.
+                // Gate denied: targetType stays and the state does not advance. Retried next tick.
                 return;
             }
             targetType = target.type();
@@ -679,8 +605,7 @@ public final class AutoCroesusFeature {
             return;
         }
 
-        // The skip bookkeeping and its chat line only happen once the "go back" click has actually gone out -
-        // a gate denial here must not count the run as skipped or spam a second message.
+        // Skip bookkeeping and its chat line happen only once the "go back" click has gone out.
         ChestValue best = chests.stream().filter(c -> !c.opened()).findFirst().orElse(null);
         if (!goBack(client, screen, now)) {
             return;
@@ -753,13 +678,10 @@ public final class AutoCroesusFeature {
         }
         ChestValue value = DungeonChestValuer.fromChestScreen(chestTitle, stacks);
         CroesusConfig cfg = CroesusConfig.getInstance();
-        // The same key floor the run view chose this chest by (keyModeThreshold); this used to read only the fixed
-        // "set profit" number, so with a key-price mode the two disagreed about the same chest.
+        // The same key floor the run view chose this chest by (keyModeThreshold).
         long minProfit = value.requiresKey() ? keyFloor(cfg) : cfg.getAutoMinProfitK() * 1000L;
         if (value.profit() < minProfit) {
-            // Re-check with the real reward stacks before paying. This used to stop the whole session; with
-            // rerolling in the mix a chest legitimately lands here (a reroll that made things worse), so it
-            // walks back to the run view and refuses this one chest instead of ending the run.
+            // Re-check with the real reward stacks before paying: a reroll that made things worse lands here, so walk back and refuse this chest instead of ending the run.
             refuseCurrentChest();
             if (!value.requiresKey() && onRevisitRun()) {
                 clearRevisit(); // the first chest was not taken, so there is no second one to come back for
@@ -767,9 +689,7 @@ public final class AutoCroesusFeature {
             goBack(client, screen, now);
             return;
         }
-        // onClaimClick has to run immediately before the packet leaves, so it is handed to click() as
-        // the beforeSend hook rather than being called here - a gate denial must not leave a pending
-        // claim registered for a click that was never sent.
+        // onClaimClick must run immediately before the packet leaves, so it is the beforeSend hook: a gate denial must not leave a pending claim for a click never sent.
         if (!click(client, screen, DungeonChestValuer.CLAIM_BUTTON_SLOT,
                 () -> ChestProfitFeature.onClaimClick(screen, "auto"))) {
             return;
@@ -788,8 +708,7 @@ public final class AutoCroesusFeature {
         setState(State.WAIT_AFTER_CLAIM, now);
     }
 
-    /** Remembers that this exact chest slot in this exact run is done with, so the run view can't pick it
-     *  again and spin. */
+    /** Remembers that this chest slot in this run is done with, so the run view cannot pick it again and spin. */
     private static void refuseCurrentChest() {
         if (targetSlot >= 0) {
             refusedChests.add(chestKey(targetSlot));
@@ -804,8 +723,7 @@ public final class AutoCroesusFeature {
         return (currentRunKey == null ? "?" : currentRunKey) + ":" + chestSlot;
     }
 
-    /** The reward stacks as a string, so a reroll can be detected by the contents actually changing rather
-     *  than by a fixed wait (which would risk claiming the pre-reroll chest). */
+    /** The reward stacks as a string, so a reroll is detected by the contents changing rather than a fixed wait (which could claim the pre-reroll chest). */
     private static String chestSignature(List<ItemStack> stacks) {
         StringBuilder sb = new StringBuilder();
         int limit = Math.min(41, stacks.size());
@@ -822,8 +740,7 @@ public final class AutoCroesusFeature {
         return sb.toString();
     }
 
-    /** Shared handling after a claim click or a "go back" click: menu -> continue, closed -> re-open NPC,
-     *  run view (after a claim) -> go back to the menu; anything else stops. */
+    /** Shared handling after a claim or "go back" click: menu -> continue, closed -> re-open NPC, run view -> go back to the menu; anything else stops. */
     private static void afterTransition(Minecraft client, AbstractContainerScreen<?> screen, String title, boolean inMenu,
                                         boolean inRunView, long now, long inState, boolean onTargetChest) {
         if (inMenu) {
@@ -831,8 +748,7 @@ public final class AutoCroesusFeature {
             return;
         }
         if (inRunView && CroesusConfig.getInstance().isAutoUseChestKeys()) {
-            // With chest keys on, a claim that leaves you in the run view is the chance to spend one on the
-            // next chest - re-evaluate here instead of walking straight back out.
+            // With chest keys on, a claim that leaves you in the run view is the chance to spend one on the next chest.
             setState(State.RUN_VIEW, now);
             return;
         }
@@ -856,11 +772,9 @@ public final class AutoCroesusFeature {
             chestDone = stacks.size() > DungeonChestValuer.CLAIM_BUTTON_SLOT
                     && !DungeonChestValuer.isClaimableButton(stacks.get(DungeonChestValuer.CLAIM_BUTTON_SLOT));
         }
-        // Menu stayed open after the claim (run view, or the chest screen now "Already opened!"): walk back
-        // one screen at a time - at most one back click per container instance.
+        // Menu stayed open after the claim: walk back one screen at a time, at most one back click per container instance.
         if ((inRunView || chestDone) && containerId != lastBackContainerId) {
-            // A false return means the gate denied this tick and nothing advanced, so this same branch is
-            // reached again next tick and retries - hence no special handling here.
+            // A false return means the gate denied this tick; this branch is reached again next tick.
             goBack(client, screen, now);
             return;
         }
@@ -869,11 +783,7 @@ public final class AutoCroesusFeature {
         }
     }
 
-    /**
-     * killer560, 2026-09-20: "after it claims a chest have it left or right click again to reopen croeseus.
-     * If it cant then it should stop." So: right-click the NPC, and if the menu still hasn't come back, one
-     * left-click as the second and last attempt before stopping cleanly.
-     */
+    /** Right-clicks the NPC to re-open Croesus; if the menu has not come back, one left click as the second and last attempt before stopping. */
     private static void reopen(Minecraft client, String title, boolean inMenu, long now, long inState) {
         if (inMenu) {
             setState(State.MENU, now);
@@ -901,15 +811,11 @@ public final class AutoCroesusFeature {
             stop("can't re-open Croesus - stand next to him and press Start Croesus again", false);
             return;
         }
-        // The one WORLD interaction in this otherwise all-GUI flow, so it takes the tick through CROESUS_NPC
-        // rather than CROESUS (which is a SCREEN actor and would be refused here, with no screen open).
-        // A denial leaves reopenSent false and retries on the next tick.
+        // The one WORLD interaction in this GUI flow, so it takes the tick through CROESUS_NPC (CROESUS is a SCREEN actor). A denial retries next tick.
         if (!ActionGate.tryAct(ActionGate.Actor.CROESUS_NPC)) {
             return;
         }
-        // A point ON his box where the eye's line meets it (EntityHitResult(entity) reported his feet, which no ray
-        // produces), and the BODY turned to him first when the reported look misses him - an interact or attack the
-        // look misses is GrimAC Hitboxes (testkit 415/418). Turned this tick, clicked next tick, given back after.
+        // A point ON his box where the eye's line meets it, and the BODY turned to him first when the reported look misses (GrimAC Hitboxes). Turned this tick, clicked next, given back after.
         net.minecraft.world.phys.Vec3 eye = client.player.getEyePosition();
         net.minecraft.world.phys.AABB box = entity.getBoundingBox();
         net.minecraft.world.phys.Vec3 aim = box.clip(eye, box.getCenter()).orElse(box.getCenter());
@@ -926,13 +832,7 @@ public final class AutoCroesusFeature {
         stateSinceMs = now;
     }
 
-    /**
-     * The entity to click to re-open Croesus: the one the player themselves opened him with while it is
-     * still valid, otherwise whatever is standing under the "Croesus" nameplate near you.
-     * <p>
-     * The second half matters now that the session starts from a button instead of from the player's own
-     * right-click - by then the interaction that opened the menu can be long past.
-     */
+    /** The entity to click to re-open Croesus: the one the player opened him with while valid, else whatever stands under the "Croesus" nameplate nearby (the session starts from a button, not a right-click). */
     private static Entity resolveCroesusEntity(Minecraft client) {
         if (client.player == null || client.level == null || client.gameMode == null) {
             return null;
@@ -944,8 +844,7 @@ public final class AutoCroesusFeature {
             croesusEntity = lastUsedEntity;
             return croesusEntity;
         }
-        // matches the NPC by an entity whose CUSTOM NAME is exactly "Croesus" - that is
-        // the floating nameplate stand, so the clickable body is the nearest other entity sharing its spot.
+        // The NPC is the entity whose CUSTOM NAME is exactly "Croesus" (the floating nameplate stand); the clickable body is the nearest other entity at its spot.
         Entity plate = null;
         double bestPlate = Double.MAX_VALUE;
         for (Entity entity : client.level.entitiesForRendering()) {
@@ -953,9 +852,7 @@ public final class AutoCroesusFeature {
                     || !DungeonChestValuer.strip(entity.getCustomName().getString()).trim().equals("Croesus")) {
                 continue;
             }
-            // EYE to the stand's BOX, not origin to origin - the same fix AutoPuzzlesFeature's NPC path got.
-            // The constant above was tightened to MEASURED_MAX_ENTITY_REACH and the measure was left on
-            // distanceToSqr(Entity), which is feet to feet, against a limit the server applies eye to box.
+            // Eye to the stand's BOX (the limit the server applies), not feet to feet.
             double distance = com.killer560.hub.util.BlockHits.boxDistanceSq(
                     client.player.getEyePosition(), entity.getBoundingBox());
             if (distance <= NPC_RANGE_SQ && distance < bestPlate) {
@@ -986,17 +883,14 @@ public final class AutoCroesusFeature {
     }
 
     private static boolean inRange(Minecraft client, Entity entity) {
-        // Eye to box, matching the picker above - this is the gate on the interact/attack packets, so the two
-        // must not disagree about what "in range" means.
+        // Eye to box, matching the picker above: this gates the interact/attack packets.
         return entity != null && entity.isAlive() && client.player != null
                 && entity.level() == client.level
                 && com.killer560.hub.util.BlockHits.boxDistanceSq(
                         client.player.getEyePosition(), entity.getBoundingBox()) <= NPC_RANGE_SQ;
     }
 
-    /** @return whether the "go back" actually happened. False means the {@link ActionGate} denied the click
-     *  this tick and NOTHING moved - {@code lastBackContainerId} in particular, so the caller's
-     *  "at most one back click per container instance" check still lets this be retried next tick. */
+    /** @return whether the "go back" happened; false means the {@link ActionGate} denied it and nothing moved, so it can be retried next tick. */
     private static boolean goBack(Minecraft client, AbstractContainerScreen<?> screen, long now) {
         List<ItemStack> stacks = ChestProfitFeature.containerStacks(screen);
         for (int i = 0; i < stacks.size(); i++) {
@@ -1010,8 +904,7 @@ public final class AutoCroesusFeature {
                 return true;
             }
         }
-        // No "Go Back" arrow found - close instead and re-open the NPC (another mod's own fallback after a claim).
-        // Not gated: closing a container is not an interaction.
+        // No "Go Back" arrow: close and re-open the NPC. Not gated: closing a container is not an interaction.
         lastBackContainerId = screen.getMenu().containerId;
         if (client.player != null) {
             client.player.closeContainer();
@@ -1020,7 +913,6 @@ public final class AutoCroesusFeature {
         return true;
     }
 
-    // ---- the second chest (Dungeon Chest Key) ------------------------------------------------------
 
     /** The key floor under the current settings, for the Croesus menu's "worth a key" highlight (ChestProfitFeature). */
     public static long keyWorthFloor() {
@@ -1032,10 +924,7 @@ public final class AutoCroesusFeature {
         return Math.max(cfg.getAutoMinProfitK() * 1000L, keyModeThreshold(cfg));
     }
 
-    /**
-     * Called as the FIRST chest of a run is clicked: if keys are on and another unopened chest in this run is worth a
-     * key (its profit with the key's Bazaar price taken off clears {@link #keyFloor}), remember to come back for it.
-     */
+    /** Called as the FIRST chest of a run is clicked: if keys are on and another unopened chest is worth a key (profit with the key's price taken off clears {@link #keyFloor}), remember to come back for it. */
     private static void planKeyRevisit(List<ChestValue> chests, ChestValue first, CroesusConfig cfg) {
         if (!cfg.isAutoUseChestKeys() || currentRunKey == null || DungeonChestValuer.dungeonChestKeyPrice() == null) {
             return;
@@ -1070,8 +959,8 @@ public final class AutoCroesusFeature {
     }
 
     /**
-     * In the Croesus menu with a run to go back into: on its page, click its head (once, and only while it is still
-     * the same floor and no longer reads "No chests opened yet!"); on an earlier page, turn the page.
+     * In the Croesus menu with a run to go back into: click its head on its page (once, while it is the same floor and no
+     * longer reads "No chests opened yet!"), else turn the page.
      *
      * @return whether this tick was spent here (a click went out, or the gate said wait)
      */
@@ -1136,7 +1025,6 @@ public final class AutoCroesusFeature {
         revisitFloor = null;
     }
 
-    /** For the testkit: the run Auto Croesus means to walk back into for a keyed chest, or null. */
     public static String pendingKeyRevisitForTest() {
         return revisitRunKey;
     }
@@ -1167,8 +1055,7 @@ public final class AutoCroesusFeature {
         if (lastUsedEntity != null && now - lastUsedEntityAtMs < ENTITY_BIND_WINDOW_MS) {
             croesusEntity = lastUsedEntity;
         }
-        // See the RUN_VIEW price wait: a cold launch can reach the first run view before the Bazaar feed has
-        // landed, which used to look like "it just didn't run".
+        // See the RUN_VIEW price wait: a cold launch can reach the first run view before the Bazaar feed lands.
         if (!DungeonChestValuer.pricesReady()) {
             com.killer560.hub.rngmeter.RngMeterEngine.PRICES.refreshIfStale();
         }
@@ -1242,13 +1129,9 @@ public final class AutoCroesusFeature {
         return click(client, screen, slot, null);
     }
 
-    /** The one place this feature talks to the server, so it is also the one place the mod-wide
-     *  {@link ActionGate} is consulted. Every caller must treat {@code false} as "nothing happened this
-     *  tick": no state change, no counter, no {@code setState} - the same check simply runs again next tick.
+    /** The one place this feature talks to the server, so the one place the {@link ActionGate} is consulted. A caller must treat {@code false} as "nothing happened this tick": no state change, no counter.
      *
-     *  @param beforeSend bookkeeping that has to be in place before the packet leaves (see
-     *                    {@link ChestProfitFeature#onClaimClick}); only run once the gate has accepted, so a
-     *                    denied tick can't register a claim for a click that was never sent.
+     *  @param beforeSend bookkeeping that must be in place before the packet leaves (see {@link ChestProfitFeature#onClaimClick}); run only once the gate accepted.
      *  @return whether the click was actually sent. */
     private static boolean click(Minecraft client, AbstractContainerScreen<?> screen, int slot, Runnable beforeSend) {
         if (client.player == null || client.gameMode == null) {

@@ -95,7 +95,7 @@ public class ZoomTab extends BaseTab implements KeyCaptureTab {
                 requestRebuild, contentX, y, contentWidth, 18));
         y += 22;
 
-        // How far one wheel notch moves the zoom, 2% to 50% (killer560, 2026-10-19: "a slider for how much the zoom changes").
+        // How far one wheel notch moves the zoom, 2% to 50%.
         float stepRange = ZoomConfig.MAX_SCROLL_STEP - ZoomConfig.MIN_SCROLL_STEP;
         widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, scrollStepText(cfg),
                 (cfg.getScrollStep() - ZoomConfig.MIN_SCROLL_STEP) / stepRange) {

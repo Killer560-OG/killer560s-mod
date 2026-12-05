@@ -13,14 +13,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Applies {@link ContainerCover}: no vanilla slot under a GUI this mod draws hovers or takes input (killer560,
- * 2026-11-01). Targets, javap on 26.3 and 26.2 (identical in both): {@code private Slot getHoveredSlot(double, double)}
- * - the only source of {@code hoveredSlot}, assigned every frame in {@code extractContents} and asked again by
- * {@code mouseClicked}, {@code mouseReleased} and {@code mouseDragged} with the event's position; each of those three calls
- * it exactly once. {@code mouseClicked} calls it after {@code Screen.mouseClicked} (child widgets) has already declined
- * the click, so stopping there leaves widgets alone; {@code mouseReleased}/{@code mouseDragged} call it first and hand
- * the event to {@code Screen.mouseReleased}/{@code mouseDragged} only at their end, so under a cover they go there
- * directly. Keys need no hook: every slot key (number keys, Q, F, middle-click pick) reads {@code hoveredSlot}.
+ * Applies {@link ContainerCover}: no vanilla slot under a GUI this mod draws hovers or takes input. Targets the private
+ * {@code getHoveredSlot(double, double)}, the only source of {@code hoveredSlot} (every slot key reads it), which
+ * {@code mouseClicked} calls after child widgets declined the click; {@code mouseReleased}/{@code mouseDragged} call it first.
  */
 @Mixin(AbstractContainerScreen.class)
 public abstract class ContainerCoverMixin extends Screen {

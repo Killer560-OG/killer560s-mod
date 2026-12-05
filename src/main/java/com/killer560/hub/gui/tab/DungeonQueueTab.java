@@ -31,8 +31,7 @@ public class DungeonQueueTab extends BaseTab {
         super("Dungeon Queue");
     }
 
-    /** Auto Requeue and Party Finder Overlay are two features with a switch each, not one feature with sub-settings: the
-     *  card is ON while either is, OFF only when both are (killer560, 2026-10-14). */
+    /** Auto Requeue and Party Finder Overlay are two features with a switch each: the card is ON while either is, OFF only when both are. */
     @Override
     public List<SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
         return switchRows(built, "Auto Requeue", "PV Link on Join", "Party Finder Overlay");
@@ -71,7 +70,7 @@ public class DungeonQueueTab extends BaseTab {
         }
         y += 6;
 
-        // ---------------------------------------------------------------- PV Link on Join (its own switch)
+        // PV Link on Join (its own switch)
         widgets.add(onOffButton("PV Link on Join", queue::isPvLinkOnJoin, queue::setPvLinkOnJoin, queue::save,
                 requestRebuild, contentX, y, contentWidth, 20));
         y += 30;
@@ -123,8 +122,7 @@ public class DungeonQueueTab extends BaseTab {
         widgets.add(toggle("Show Missing", pf::isShowMissing, pf::setShowMissing, pf::save, contentX, y, colW));
         widgets.add(SettingsButtonWidget.cycleEnum(() -> valueText("PB Mode", pf.getPbMode().label), pf::getPbMode, pf::setPbMode, pf::save).bounds(colBX, y, colW, 18).build());
         y += 20;
-        // Label renamed from "Compact" to "Party Finder style" (killer560 7.2) - the persisted CompactMode
-        // enum values (NONE/STYLE1/STYLE2/CUSTOM) are untouched, so an existing selection still loads.
+        // The label differs from the persisted CompactMode enum names (NONE/STYLE1/STYLE2/CUSTOM), which stay as saved.
         widgets.add(SettingsButtonWidget.cycling(valueText("Party Finder style", pf.getCompactMode().label), (btn, dir) -> {
                     pf.setCompactMode(SettingsButtonWidget.step(pf.getCompactMode(), dir));
                     pf.save();
@@ -136,17 +134,16 @@ public class DungeonQueueTab extends BaseTab {
             y = buildCustomStyleEditor(widgets, pf, requestRebuild, contentX, y, contentWidth, colW, colBX);
         }
 
-        // Always shown, no toggle (killer560, 2026-10-14: "it should always show down there").
+        // Always shown, no toggle.
         y += 4;
         int previewHeight = 8 + (PartyFinderOverlay.PREVIEW_LINE_COUNT + 1) * 10;
         widgets.add(new StylePreviewWidget(contentX, y, contentWidth, previewHeight, pf));
         return widgets;
     }
 
-    /** The Custom style editor (killer560, 2026-10-15: "a better way for them to make and save a custom style"): a Saved
-     *  Style button that steps through the named styles (loading each), a name box with Save and Delete, the style text with
-     *  its placeholders as buttons that add themselves to it, Load Built-in to start from one of the built-in styles, and a
-     *  line naming any {@code $Word} that is not a placeholder. The preview below shows the result live.
+    /** The Custom style editor: a Saved Style button that steps through the named styles (loading each), a name box with Save and
+     *  Delete, the style text with its placeholders as buttons, Load Built-in, and a line naming any {@code $Word} that is not a
+     *  placeholder. The preview below shows the result live.
      *  @return the y under the editor */
     private int buildCustomStyleEditor(List<AbstractWidget> widgets, PartyFinderOverlayConfig pf, Runnable requestRebuild,
                                        int contentX, int y, int contentWidth, int colW, int colBX) {
@@ -270,12 +267,9 @@ public class DungeonQueueTab extends BaseTab {
         return valueText("Saved Style", active.isEmpty() ? "\u00a77none" : active + (pf.isActiveStyleModified() ? "\u00a77 *" : ""));
     }
 
-    /** Live preview of "Party Finder style" (killer560 7.2): killer560/aut0balls/agreencatgirl/
-     *  femboy_recruiter/latinomommy at cata/class 50/45/40/35/30, rendered through the exact same
-     *  {@link PartyFinderOverlay#renderPreviewLines} the real tooltip formatting uses. Reads {@code cfg} fresh
-     *  every frame, so it tracks the selected style, PB Mode, Rank Name Colors and Custom Style text live
-     *  without needing {@code requestRebuild} (which would otherwise steal focus from the Custom Style box
-     *  while typing). */
+    /** Live preview of "Party Finder style" through {@link PartyFinderOverlay#renderPreviewLines}, the real tooltip formatting. Reads
+     *  {@code cfg} fresh every frame, so it tracks the settings without {@code requestRebuild}, which would steal focus from the
+     *  Custom Style box while typing. */
     private static final class StylePreviewWidget extends AbstractWidget {
         private static final int BG = 0xFF1A1108;
         private static final int BORDER = 0xFF663D1A;

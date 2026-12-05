@@ -21,22 +21,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Persisted Chat Keybinds settings - see {@link CommandKeybindsFeature}. The class/package names stay
- * {@code commandkeybinds} (the client entrypoint, {@code ProfileManager} and the testkit name them); the user-facing
- * name is "Chat Keybinds" since killer560 asked for free-text binds instead of the 8 fixed menu commands (2026-09-20).
+ * Chat Keybinds settings (see {@link CommandKeybindsFeature}); the package keeps the name {@code commandkeybinds}.
+ * One master switch, {@code "enabled"}, covers the binds and the {@code "shortcuts"} object ({@link CommandShortcutsConfig}).
  * <p>
- * <b>One feature since 2026-10-08</b> (killer560: "Chat keybinds and command shortcuts should be combined into just
- * chat keybinds."). This file now also holds the Command Shortcuts settings, as its {@code "shortcuts"} object
- * ({@link CommandShortcutsConfig}), and there is ONE master switch, {@code "enabled"}, defaulting ON (the shortcuts
- * always defaulted on; with no binds the key half does nothing). Each bind has its own on/off, like a custom shortcut.
- * <p>
- * <b>Migration.</b> The file is "merged" once it has a {@code "shortcuts"} object. Before that, its {@code "enabled"}
- * was Chat Keybinds' own switch (default off), and Command Shortcuts lived in {@code killer560smod-commandshortcuts.json}
- * (switch default on). Both are read; the merged switch is on if either half was; a half that was off while the other
- * was on has its rows switched off one by one (binds, or every built-in group and custom shortcut), so nothing starts
- * or stops doing anything. Then the merged file is written and the old shortcuts file is renamed to {@code .migrated}
- * (kept, never deleted; the profile list ignores it). An old shortcuts file found beside an already merged file (a
- * profile from before the merge applied over it) is taken as the newer word on the shortcuts and migrated the same way.
+ * Migration: a file with no {@code "shortcuts"} object is unmerged; its old switch and the old
+ * {@code killer560smod-commandshortcuts.json} are both read, the merged switch is on if either half was, and a half
+ * that was off has its rows switched off one by one. The old file is renamed to {@code .migrated} (also when found
+ * beside an already merged file, where it counts as the newer word on the shortcuts).
  */
 public final class CommandKeybindsConfig {
 
@@ -48,20 +39,17 @@ public final class CommandKeybindsConfig {
     private static final Path OLD_SHORTCUTS_PATH =
             ModPaths.config("killer560smod-commandshortcuts.json");
 
-    /** Mouse buttons are stored as {@code MOUSE_CODE_BASE - button} (left -100, right -101, middle -102, ...)
-     *  so one int field keeps holding a whole bind - killer560 (2026-09-20): "make all of the keybind things
-     *  compatible with mouse buttons and middle mouse buttons". {@code -1} is still "Not Set". */
+    /** Mouse buttons are stored as {@code MOUSE_CODE_BASE - button} (left -100, right -101, ...) so one int holds a whole bind; {@code -1} is "Not Set". */
     public static final int MOUSE_CODE_BASE = -100;
     public static final int MAX_MOUSE_BUTTON = 7;
 
     private static CommandKeybindsConfig instance;
 
-    /** One key/mouse bind and the exact line it sends. A leading "/" makes it a command, anything else is
-     *  sent as a normal chat message. */
+    /** One key/mouse bind and the exact line it sends ("/" makes it a command, else chat). */
     public static final class Bind {
         public int key;
         public String text;
-        /** Its own on/off (since the merge, 2026-10-08); a bind from before it was on whenever the feature was. */
+        /** Its own on/off; a bind from before it existed was on whenever the feature was. */
         public boolean enabled;
 
         public Bind(int key, String text) {
@@ -104,8 +92,7 @@ public final class CommandKeybindsConfig {
         return MOUSE_CODE_BASE - button;
     }
 
-    /** Like {@code KeyUtil.sanitize}, but keeps mouse-button codes (which KeyUtil rejects, since it only
-     *  ever expected keyboard codes). */
+    /** Like {@code KeyUtil.sanitize}, but keeps mouse-button codes. */
     public static int sanitizeBind(int code) {
         return isMouseCode(code) ? code : com.killer560.hub.util.KeyUtil.sanitize(code);
     }
@@ -194,9 +181,7 @@ public final class CommandKeybindsConfig {
         }
     }
 
-    /** One-time migration of the original 8 fixed menu binds ("petsKey" ... "potionBagKey") into the free-text
-     *  list, so the keys killer560 already had keep doing the same thing after the Chat Keybinds rewrite
-     *  instead of being orphaned. Unset keys are skipped, so an untouched config still starts empty. */
+    /** One-time migration of the original 8 fixed menu binds into the free-text list; unset keys are skipped. */
     private static void migrateLegacyBinds(CommandKeybindsConfig cfg, JsonObject obj) {
         addLegacy(cfg, obj, "petsKey", "/pets");
         addLegacy(cfg, obj, "storageKey", "/storage");

@@ -9,12 +9,11 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 /**
- * A solver's own world-highlight rows (killer560, 2026-10-18: "remove solver highlights and put each of those as an
- * individual option in each of the solvers"): Solver Highlight, Solver Highlight Through Walls and, for a solver that draws
+ * A solver's own world-highlight rows: Solver Highlight, Solver Highlight Through Walls and, for a solver that draws
  * waypoints, Solver Highlight Style. They read and write that solver's entry in {@link SolverEspConfig}, and every solver
  * tab adds them with {@link #append} under its own settings. The labels are not "Through Walls" / "Highlight Style": the
- * tooltip table is keyed by label, a bare "through walls" is the Dungeon Mob Highlight one and a bare "highlight style" is Breaker
- * Aura's (Tic Tac Toe has its own Highlight Style row too).
+ * tooltip table is keyed by label, a bare "through walls" is the Dungeon Mob Highlight one and a bare "highlight style" is
+ * Breaker Aura's (Tic Tac Toe has its own Highlight Style row too).
  */
 final class SolverEspRows {
 
@@ -67,7 +66,7 @@ final class SolverEspRows {
             }));
             y += 22;
         }
-        // killer560, 2026-11-23: "add" (settings gap 10): 0 = each box and line keeps the width it always had.
+        // Gap (settings gap 10): 0 = each box and line keeps the width it always had.
         widgets.add(BaseTab.valueSlider(x, y, width, "Solver Highlight Line Width", "", 1, 6, 0.5, 1,
                 () -> cfg.getLineWidth(solver) > 0 ? cfg.getLineWidth(solver) : 2.0, v -> cfg.setLineWidth(solver, (float) v),
                 cfg::save));
@@ -80,7 +79,7 @@ final class SolverEspRows {
         }
     }
 
-    /** The rows per solver, in the order of the color slots its feature passes to SolverEspRender (gaps-colors-1124). */
+    /** The rows per solver, in the order of the color slots its feature passes to SolverEspRender. */
     private static final java.util.Map<SolverEspConfig.Solver, ColorRow[]> COLORS = java.util.Map.of(
             SolverEspConfig.Solver.BOULDER, new ColorRow[]{new ColorRow("Solver Highlight Color", 0.4f, 0.9f, 1.0f)},
             SolverEspConfig.Solver.QUIZ, new ColorRow[]{new ColorRow("Solver Answer Color", 0.2f, 1.0f, 0.3f)},

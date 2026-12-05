@@ -32,42 +32,29 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Lights Device - the F7/M7 P3 Section 2 Lights device (six levers, all lit = done), as its own cheat-only feature
- * (killer560, 2026-10-15: "Make lights have its own aura trigger and own triggerbot stuff it should not be impacted by
- * other auras. It should be its own cheat."). Until then it was part of In Boss (the old Lever Aura), and before that
- * killer560's original spec: "in s2 if I have lever aura on it'll do each corner lever and the two in the middle if s2
- * isn't open yet. Then once s1 finishes if I go into s2 it should flick any lever prioritizing levers that would
- * complete the dev then if not click another lever to activate the dev. Don't keep flicking, only flick it once."
+ * Lights Device: the F7/M7 P3 Section 2 Lights device (six levers, all lit = done) as its own cheat-only feature.
  * <p>
- * The six levers sit on the wall at z=142 - corners (58/62, 133/136) and middle (60, 134/135). Flicking a lit lever does
- * not turn its light off ("Levers don't turn off lights only on", hypixel.net/threads/5607893). Coordinates: the reference
- * {@code skyblock/dungeon/device/LightsOn.java}, identical to 's device lever list.
+ * The six levers sit on the wall at z=142: corners (58/62, 133/136) and middle (60, 134/135). Flicking a lit lever does not
+ * turn its light off. Coordinates match the reference {@code skyblock/dungeon/device/LightsOn.java}.
  * <p>
- * Two halves, each with its own switch, its own settings and its own {@link ActionGate} actor ({@code LIGHTS_TRIGGER},
- * {@code LIGHTS_AURA}), so neither Secret Aura nor In Boss shares a switch, a setting or a click budget with them, and
- * both of those leave the six levers alone ({@link #isLightsLever}). The gate's one-interaction-per-tick rule still holds
- * for everything in the mod: two actors wanting the same tick means one goes on the next, never both at once.
+ * Two halves, each with its own switch, settings and {@link ActionGate} actor ({@code LIGHTS_TRIGGER}, {@code LIGHTS_AURA});
+ * Secret Aura and In Boss leave the six levers alone ({@link #isLightsLever}).
  * <ul>
- * <li><b>Aura</b> - every lever in range, nearest first: before S2 is open (Pre-Flick), every UNLIT lever once; once S2 is
- * open (Finish, S1 objectives "(n/n)" + "The gate has been destroyed!", {@link P3SectionTracker}): an unlit lever (the last
- * one completes it); all six already lit, exactly ONE flick to make the now-active device register. Paced by its cooldown (a
- * lever must be in range for one gap before its first flick; gaps of the cooldown ms +-10%, scheduled from the last flick's
- * due tick). Surface hit clipped from the eye, box range checked again at the send, and a lever the reported look does
- * not reach gets the body (never the camera) turned to it a tick first (util/TurnFirst).
- * <li><b>Triggerbot</b> - only the lever under the crosshair ({@code Minecraft#hitResult}, a real ray within vanilla
- * reach, so no turn is ever needed), by the same device rules, after its Delay (whole ticks, rounded up) and at least its
- * Cooldown after its last flick; dropped if the crosshair leaves the lever before the delay ends.
+ * <li><b>Aura</b> - every lever in range, nearest first: before S2 is open (Pre-Flick) every UNLIT lever once; once S2 is
+ * open (Finish, {@link P3SectionTracker}) an unlit lever, and with all six lit exactly ONE flick to register the device.
+ * A lever must be in range for one cooldown gap (+-10%) before its first flick. Box range is checked again at the send,
+ * and a lever the reported look does not reach gets the body (never the camera) turned first (util/TurnFirst).
+ * <li><b>Triggerbot</b> - only the lever under the crosshair ({@code Minecraft#hitResult}, so no turn is needed), by the
+ * same device rules, after its Delay and at least its Cooldown after its last flick; dropped if the crosshair leaves.
  * </ul>
- * Both share one per-run record of which levers were flicked, so the two halves never flick the same lever twice, and
- * nothing is flicked once the device is done or past S2. Everything resets on a new run (Goldor's line, a world change).
- * Never with a container open (the Triggerbot: never with any screen open, the crosshair is stale then).
+ * Both share one per-run record of flicked levers, so nothing is flicked twice or once the device is done or past S2.
+ * Everything resets on a new run. Never with a container open (the Triggerbot: never with any screen open).
  */
 public final class LightsDeviceFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-lightsdevice");
     private static final String CHAT_TAG = "Lights Device";
 
-    /**  /. */
     private static final List<BlockPos> LIGHTS_LEVERS = List.of(
             new BlockPos(62, 136, 142), new BlockPos(58, 136, 142),   // top corners
             new BlockPos(60, 135, 142), new BlockPos(60, 134, 142),   // middle
@@ -76,7 +63,6 @@ public final class LightsDeviceFeature {
     private static final String ACTIVATION_REASON = "all lit, one activation flick";
     private static final int HISTORY = 32;
 
-    // ---- per-run bookkeeping, shared by both halves ----
     /** Levers flicked before S2 opened (per run). */
     private static final Set<Long> clickedEarly = new HashSet<>();
     /** Levers flicked after S2 opened (per run). */
@@ -275,8 +261,7 @@ public final class LightsDeviceFeature {
             }
             return;
         }
-        // A flick that needed a turn first counts from the tick the turn took, so a turned flick does not add a tick to
-        // the gap (10 CPS measured about 8 before, testkit 846).
+        // A flick that needed a turn first counts from the tick the turn took, so a turn adds no tick to the gap.
         long base = turnStartTick >= 0 ? turnStartTick : tick;
         turnStartTick = -1L;
         nextAuraDueTick = Math.max(nextAuraDueTick, base - 1) + gapMs(cfg) / 50.0;
@@ -286,19 +271,16 @@ public final class LightsDeviceFeature {
     private static boolean auraClick(Minecraft client, LightsDeviceConfig cfg, BlockPos pos, String reason, boolean s2Open,
                                      double rangeSq) {
         Vec3 eye = client.player.getEyePosition();
-        // The reach is measured HERE, at the send, to the block's box - a flick that waited a tick for its turn is not
-        // sent from where it was picked.
+        // Reach is measured here, at the send, to the block's box: a flick that waited a tick for its turn is not sent from where it was picked.
         if (BlockHits.boxDistanceSq(eye, pos) > rangeSq) {
             return false;
         }
-        // A surface hit from the eye rather than the block's center: a point inside the block is what GrimAC flagged on
-        // Secret Aura (2026-09-28, PositionPlace at a distance the server itself accepted). See BlockHits.
+        // A surface hit from the eye, not the block's center: a point inside the block flagged GrimAC PositionPlace. See BlockHits.
         BlockHitResult hit = BlockHits.surface(client.level, pos, eye);
         if (hit == null) {
             return false; // no ray could produce a hit from here; try again next tick
         }
-        // A lever the look the server was told about does not reach gets the BODY turned to it first, the camera held:
-        // a click the look misses draws GrimAC RotationPlace (testkit 419).
+        // A lever the look the server heard does not reach gets the BODY turned to it first, the camera held (else RotationPlace).
         if (!TURN.readyBlock(client.player, client.level, pos, hit.getLocation(), eye.distanceTo(hit.getLocation()) + 1.0)) {
             return false;
         }

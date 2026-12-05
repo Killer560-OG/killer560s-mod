@@ -10,12 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Auto Door Opener (cheat build only) - see {@link com.killer560.hub.doorhelpers.DoorHelpersFeature}.
- *  <p>
- *  killer560, 2026-09-27: "Remove look at doors as a setting from door helpers ... And rename it to auto door
- *  opener." This tab used to also hold Look At Door (its own camera-turn feature, with its own keybind); that
- *  section is gone entirely, so this class no longer implements {@code KeyCaptureTab} - there is nothing left
- *  here to bind a key to. */
+/** Auto Door Opener (cheat build only) - see {@link com.killer560.hub.doorhelpers.DoorHelpersFeature}. */
 public class DoorHelpersTab extends BaseTab {
 
     public DoorHelpersTab() {

@@ -7,10 +7,8 @@ import com.killer560.hub.util.ModPaths;
 import java.nio.file.Path;
 
 /**
- * Held Item Outline (killer560, 2026-10-09): "outline the item you are currently holding in your hand, not in the HUD,
- * not on your scrollbar, but the actual item (first-person held item model). It should have an option for outline,
- * fill, or filled outline, where you can set the color and whatnot." Purely visual, legit, OFF by default. Drawn by
- * {@link HeldOutlineRenderer}.
+ * Held Item Outline: outline, fill, or both around the first-person held item model (not the HUD or scrollbar), with
+ * color options. Purely visual, legit, OFF by default. Drawn by {@link HeldOutlineRenderer}.
  */
 public final class HeldOutlineConfig {
 
@@ -31,9 +29,8 @@ public final class HeldOutlineConfig {
     }
 
     /**
-     * Which face of the held item the outline follows (killer560, 2026-10-11: "the outline is kind of on the far side of
-     * the item. Can I have an option for close side far side or both with lines between the two at points"). A flat
-     * item is an extruded sprite: a near face, a far face, and the thin walls between them.
+     * Which face of the held item the outline follows: near, far or both with lines between. A flat item is an
+     * extruded sprite: a near face, a far face, and the thin walls between them.
      */
     public enum Side {
         NEAR("Near"),
@@ -77,8 +74,7 @@ public final class HeldOutlineConfig {
         return instance;
     }
 
-    /** The saved toggle alone. NOT gated by "Skyblock Only" (killer560, 2026-10-11: "It should ALWAYS show when it's
-     *  on"): it is a cosmetic on your own screen, so it draws on any server or in singleplayer. */
+    /** The saved toggle alone, NOT gated by "Skyblock Only": a cosmetic on your own screen, so it draws on any server or singleplayer. */
     public boolean isActive() {
         return enabled;
     }
@@ -123,7 +119,7 @@ public final class HeldOutlineConfig {
         fillColor = v;
     }
 
-    /** The outline as drawn: the untouched default follows the menu theme, a picked color stays (helditem outline, 2026-11-18). */
+    /** The outline as drawn: the untouched default follows the menu theme, a picked color stays. */
     public int drawnOutlineColor() {
         return outlineColor == DEFAULT_OUTLINE_COLOR ? com.killer560.hub.gui.ThemeAccent.accent(outlineColor) : outlineColor;
     }

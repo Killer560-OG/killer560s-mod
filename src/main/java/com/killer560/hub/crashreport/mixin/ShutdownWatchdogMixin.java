@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Vanilla starts its shutdown watchdog from the end of Main.main ("post-main"); the guard starts beside it (crashguard-1110). */
+/** Starts {@link ShutdownGuard} beside vanilla's shutdown watchdog ("post-main"). */
 @Mixin(ClientShutdownWatchdog.class)
 public abstract class ShutdownWatchdogMixin {
 

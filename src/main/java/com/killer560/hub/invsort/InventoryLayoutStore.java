@@ -20,24 +20,15 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Every saved inventory layout, ONE FILE PER LAYOUT so any single one can be handed to a friend on its own -
- * same shape as {@code ap3/Ap3Store}'s chains folder ("I am fine with it being a json file as long as it is easy
- * to edit in notepad and share really easily"), just without that store's "one file active at a time" idea: every
- * layout in the folder is loaded and available by name at once, closer to how {@code autoroutes/RouteStore} keeps
- * every route addressable by name (just split one-per-file instead of one-per-room-inside-a-shared-file).
- * <p>
- * Folder: {@code config/killer560/skyblock/invsort/killer560smod-invsort/<name>.json}. Layout shape:
+ * Every saved inventory layout, ONE FILE PER LAYOUT so a single one can be shared on its own; every layout in the folder
+ * is loaded and available by name at once. Folder: {@code config/killer560/skyblock/invsort/killer560smod-invsort/<name>.json}.
  * <pre>
  * { "version": 1, "name": "Dungeon Kit",
  *   "slots": { "9": "ASPECT_OF_THE_END", "10": "SPIRIT_BOOTS", ... } }
  * </pre>
- * Keys of {@code slots} are {@link net.minecraft.world.entity.player.Inventory} item indices (0-35) as strings
- * (JSON object keys are always strings); values are the Skyblock item id (or the name-fallback identity)
- * {@code autoroutes/ItemIdentity} produced when the layout was saved.
- * <p>
- * Loading is defensive because a layout file is meant to be handed around: a file whose parse fails is skipped
- * (logged, not deleted - the folder has one file per layout, so a bad file can't corrupt anyone else's) and a
- * malformed slot entry inside an otherwise good file is skipped, the rest of that layout still loads.
+ * Keys of {@code slots} are {@link net.minecraft.world.entity.player.Inventory} item indices (0-35) as strings; values are
+ * the {@code autoroutes/ItemIdentity} produced at save. A file that fails to parse is skipped (logged, not deleted), and a
+ * malformed slot entry is skipped while the rest of that layout still loads.
  */
 public final class InventoryLayoutStore {
 
@@ -47,8 +38,7 @@ public final class InventoryLayoutStore {
     private static final String JSON = ".json";
     private static final int FORMAT_VERSION = 1;
 
-    /** Letters, digits, space, dash, underscore, dot - same rule {@code Ap3Store} uses, for the same reason
-     *  (a name Windows, Discord and Notepad all agree on). */
+    /** Letters, digits, space, dash, underscore, dot - the rule {@code Ap3Store} uses. */
     private static final Pattern SAFE_NAME = Pattern.compile("[A-Za-z0-9 _\\-.]+");
     public static final int MAX_NAME = 40;
     /** Proportionate cap for a friend's file, not a network input - one entry per managed inventory slot. */
@@ -112,8 +102,8 @@ public final class InventoryLayoutStore {
         load();
     }
 
-    /** Every layout name in the menu's order: the order he dragged them into ({@link InventorySorterConfig}), then any
-     *  not placed yet, alphabetically - the {@code /invsort list} order too. */
+    /** Every layout name in the menu's order ({@link InventorySorterConfig}), then any not placed yet, alphabetically;
+     *  also the {@code /invsort list} order. */
     public List<String> listNames() {
         List<String> rest = new ArrayList<>(layouts.keySet());
         rest.sort(String.CASE_INSENSITIVE_ORDER);
@@ -301,8 +291,7 @@ public final class InventoryLayoutStore {
                 }
             }
         }
-        // On unless the file says otherwise (killer560, 2026-11-03: "by default have fetch from storage on"). Every file
-        // this store writes says it, so only a hand-written or handed-over file without the key picks the new default.
+        // On unless the file says otherwise: only a hand-written file without the key picks the default.
         boolean fetch = ConfigJson.getBool(root, "fetchFromStorage", true);
         String dump = ConfigJson.getString(root, "dumpPage", null);
         if (dump != null && !DUMP_PAGE.matcher(dump).matches()) {

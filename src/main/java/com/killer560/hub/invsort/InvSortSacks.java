@@ -16,11 +16,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Fetch Missing From Sacks (invsortsacks-1113, killer560 2026-11-13: "if something is in my sax that it can get have it do that
- * for invsort ... prioritize items in storage first then from sacks"). After the storage visits, every item the layout needs
- * that no storage page held is asked for with {@code /gfs <item_id> <amount>}, one at a time through {@link SackCommands}
- * (Hypixel Skyblock only, waits for the reply, stops on unknown-command). Replies, as Hypixel writes them (26.3 logs):
- * "Moved 33 Superboom TNT from your Sacks to your inventory.", "You have no X in your Sacks!" (Auto GFS), "Your inventory is full!".
+ * Fetch Missing From Sacks: after the storage visits, every item the layout needs that no storage page held is asked for
+ * with {@code /gfs <item_id> <amount>}, one at a time through {@link SackCommands} (Skyblock only, waits for the reply,
+ * stops on unknown-command).
  */
 final class InvSortSacks {
 

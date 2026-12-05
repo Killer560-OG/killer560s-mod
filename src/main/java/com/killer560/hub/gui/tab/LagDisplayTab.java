@@ -12,9 +12,8 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Performance HUD settings (renamed from "Lag Display", killer560 2026-09-27) - TPS, ping, FPS and CPS in
- *  one movable HUD element. See {@link com.killer560.hub.lagdisplay.LagDisplayFeature} for the reference /
- *  the reference sources and the TPS/ping caveats. Master ships OFF; every change saves immediately. */
+/** Performance HUD settings - TPS, ping, FPS and CPS in one movable HUD element. See {@link com.killer560.hub.lagdisplay.LagDisplayFeature}.
+ *  Master ships OFF; every change saves immediately. */
 public class LagDisplayTab extends BaseTab {
 
     public LagDisplayTab() {
@@ -51,7 +50,7 @@ public class LagDisplayTab extends BaseTab {
         toggle(w, contentX, y[0], contentWidth, "Color By Value", cfg::isColorByValue, cfg::setColorByValue, cfg);
         y[0] += 24;
 
-        // Frame times (stutter-1026): one long frame barely moves the FPS line, so these time each frame.
+        // Frame times: one long frame barely moves the FPS line, so these time each frame.
         header(w, contentX, y, contentWidth, "Stutters");
         toggle(w, contentX, y[0], half, "Frame Time", cfg::isShowFrame, cfg::setShowFrame, cfg);
         toggle(w, colB, y[0], half, "1% Low FPS", cfg::isShowLowFps, cfg::setShowLowFps, cfg);
@@ -71,7 +70,7 @@ public class LagDisplayTab extends BaseTab {
         toggle(w, colB, y[0], half, "Log Stutters", cfg::isLogStutters, cfg::setLogStutters, cfg);
         y[0] += 24;
 
-        // Custom colors (killer560, 2026-10-18). The four value colors only matter with Color By Value on.
+        // Custom colors. The four value colors only matter with Color By Value on.
         header(w, contentX, y, contentWidth, "Colors");
         color(w, contentX, y[0], half, "Good Color", cfg::getColorGood, cfg::setColorGood,
                 LagDisplayConfig.DEFAULT_GOOD, cfg);

@@ -1,10 +1,9 @@
 package com.killer560.hub.inventorytheme;
 
 /**
- * The shades the vanilla-shaped Inventory Theme is drawn in (killer560, 2026-10-12: "change inventory up to essentially
- * be a reskin of the original with its coloring"). Every shape is vanilla's own - the beveled panel, each slot's sunken
- * square, the player-model window, the crafting arrow, the hotbar - drawn procedurally (no texture is copied or tinted),
- * and each part takes one of these colors, mapped from vanilla's own light / mid / dark grays:
+ * The shades the vanilla-shaped Inventory Theme is drawn in. Every shape is vanilla's own (beveled panel, sunken
+ * slots, player-model window, crafting arrow, hotbar), drawn procedurally with no texture copied or tinted, and each
+ * part takes one of these colors, mapped from vanilla's light / mid / dark grays:
  * <ul>
  *   <li>{@code border} - the panel's 1-unit outline (vanilla black).</li>
  *   <li>{@code panel}, {@code light}, {@code dark} - the panel fill and its raised bevel: light top-left, dark bottom-right
@@ -16,12 +15,11 @@ package com.killer560.hub.inventorytheme;
  *   <li>{@code accent} - the hover highlight and the selected hotbar slot (vanilla white).</li>
  *   <li>{@code text} - the menu title (vanilla #404040).</li>
  * </ul>
- * All are opaque RGB with alpha FF, and drawn opaque (no Background Opacity since 2026-10-12).
+ * All are opaque RGB with alpha FF.
  * <p>
  * {@code bevelSlots}: true only for Default, whose slots keep vanilla's sunken bevel (its dark top / left line stands
- * out against the light gray panel). Every other preset outlines each slot on all four sides in {@code slotLight}: their
- * {@code slotDark} sits within a few levels of the panel and the slot fill, so the top and left of every slot had no
- * visible line (killer560, 2026-10-13: "make a full outline for the left side of my inventory slots and the top side").
+ * out against the light gray panel). Every other preset outlines each slot on all four sides in {@code slotLight}:
+ * their {@code slotDark} sits within a few levels of the panel and slot fill, so the top and left would show no line.
  */
 public record InventoryPalette(int border, int panel, int light, int dark, int slotFill, int slotDark, int slotLight,
                                int modelFill, int arrow, int accent, int text, boolean bevelSlots) {
@@ -38,7 +36,7 @@ public record InventoryPalette(int border, int panel, int light, int dark, int s
                 opaque(accent), 0xFF000000, opaque(accent), opaque(accent), opaque(accent), false);
     }
 
-    /** The menu theme's look (Menu Theme setting, 2026-10-15), shaped like Mod Theme: the panel and card fills, the accent
+    /** The menu theme's look (Menu Theme setting), shaped like Mod Theme: the panel and card fills, the accent
      *  where vanilla has its light shades, the menu's text for titles so a light theme stays readable. */
     public static InventoryPalette fromMenu(com.killer560.hub.gui.OverlayPalette m) {
         int accent = opaque(m.accent());

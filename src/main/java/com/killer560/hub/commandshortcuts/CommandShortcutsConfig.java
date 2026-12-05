@@ -13,26 +13,17 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The command-shortcut half of Chat Keybinds: the built-in /f0../f7, /m1../m7 and Kuudra toggles, and his own Custom
- * shortcuts. Every shortcut defaults ON - they are client-side aliases that re-send the real Hypixel command (see
- * {@link CommandShortcutsFeature}) and never act in the world.
+ * The command-shortcut half of Chat Keybinds: the built-in /f0../f7, /m1../m7 and Kuudra toggles plus custom
+ * shortcuts, all default ON (client-side aliases that re-send the real Hypixel command, see {@link CommandShortcutsFeature}).
  * <p>
- * <b>Merged into Chat Keybinds (killer560, 2026-10-08: "Chat keybinds and command shortcuts should be combined into
- * just chat keybinds.").</b> This object no longer has a file of its own: it is a section ({@code "shortcuts"}) of
- * {@code killer560smod-commandkeybinds.json}, owned and saved by {@link CommandKeybindsConfig}, and its master switch IS
- * the Chat Keybinds switch. {@link #load()}, {@link #save()} and {@link #getInstance()} stay so every caller (the
- * feature, the profile reload list, the testkit) keeps working; they go through the merged config. The old
- * {@code killer560smod-commandshortcuts.json} is read once by {@link CommandKeybindsConfig#load()} and renamed to
- * {@code .migrated}.
- * <p>
- * <b>2026-09-27 regroup</b> (killer560: "clump them into groups like catacombs/mastermode as one toggle for each
- * floor. Same for kuudra."): one toggle per {@link CommandShortcutsFeature.Group}. A file from before it stored one
- * boolean per {@code Shortcut} under {@code "shortcut.<name>"}; a group with no {@code "group.<name>"} key reads its
- * old member keys and comes back on only if every one was on.
+ * It has no file of its own: it is the {@code "shortcuts"} section of {@code killer560smod-commandkeybinds.json},
+ * owned by {@link CommandKeybindsConfig}, and its master switch is the Chat Keybinds switch. There is one toggle per
+ * {@link CommandShortcutsFeature.Group}; a group with no {@code "group.<name>"} key reads the old per-shortcut keys
+ * and is on only if every one was.
  */
 public final class CommandShortcutsConfig {
 
-    /** What he types, without the slash: Brigadier literal characters only (killer560, 2026-10-07). */
+    /** What he types, without the slash: Brigadier literal characters only. */
     public static final java.util.regex.Pattern CUSTOM_NAME = java.util.regex.Pattern.compile("[A-Za-z0-9_]{1,32}");
     public static final int MAX_CUSTOM_NAME = 32;
     /** The command a custom shortcut sends; Hypixel's chat box takes 256 characters, so nothing longer is useful. */
@@ -40,10 +31,8 @@ public final class CommandShortcutsConfig {
     public static final int MAX_CUSTOMS = 50;
 
     /**
-     * One of his own shortcuts (the Custom section, killer560 2026-10-07): typing {@code /name} sends {@code command}
-     * to the server. {@code name} is only ever set to a value {@link CommandShortcutsFeature#nameProblem} accepted
-     * (or "" for a new row), so what is saved is always a legal literal. Since the merge a row can also carry a key
-     * (stored like a Chat Keybinds bind, -1 for none) that sends the same command.
+     * One of his own shortcuts: typing {@code /name} sends {@code command}. {@code name} only ever holds a value
+     * {@link CommandShortcutsFeature#nameProblem} accepted (or "" for a new row). A row can also carry a key.
      */
     public static final class CustomShortcut {
         private String name;
@@ -176,8 +165,7 @@ public final class CommandShortcutsConfig {
         obj.add("custom", arr);
     }
 
-    /** Switches every built-in group and every custom row off: what a migrated "Command Shortcuts: OFF" becomes once
-     *  the one Chat Keybinds switch is on for its key binds. */
+    /** Switches every built-in group and every custom row off (a migrated "Command Shortcuts: OFF"). */
     public void switchAllOff() {
         for (CommandShortcutsFeature.Group g : CommandShortcutsFeature.Group.values()) {
             groups.put(g, false);
@@ -191,14 +179,12 @@ public final class CommandShortcutsConfig {
         return "group." + g.name().toLowerCase(Locale.US);
     }
 
-    /** Pre-2026-09-27 config key for an individual shortcut - read during migration, never written. */
+    /** Pre-regroup config key for one shortcut: read during migration, never written. */
     private static String legacyShortcutKey(CommandShortcutsFeature.Shortcut s) {
         return "shortcut." + s.name().toLowerCase(Locale.US);
     }
 
-    /** The Chat Keybinds master switch, raw (not gated by {@code SkyblockGate}) - registration only cares whether the
-     *  player wants the aliases to exist at all; {@link CommandShortcutsFeature} checks the Skyblock/p3sim gate at run
-     *  time. */
+    /** The Chat Keybinds master switch, raw (not SkyblockGate-gated): registration only asks whether the aliases should exist. */
     public boolean isEnabledRaw() {
         return CommandKeybindsConfig.getInstance().isEnabledRaw();
     }

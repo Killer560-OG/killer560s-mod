@@ -12,13 +12,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Real "Loadout" GUI keybind navigation. The real
- * Skyblock Loadout screen (accessed via the wardrobe/equipment menu) shows a real "(N/M) Loadout" title
- * and up to 12 real loadout slots per page at fixed real slot indices; this lets number-row keys (and
- * left/right arrows for paging) click them directly instead of needing the mouse, using the exact real
- * container click ({@code MultiPlayerGameMode#handleContainerInput} with real
- * {@code ContainerInput.PICKUP}) - the same real technique {@code AutoLeapFeature}/{@code SlotBinds}
- * already use. Built on the same real Fabric Screen API this session already verified via {@code javap}.
+ * Loadout GUI keybind navigation: in Hypixel's "(N/M) Loadout" menu (up to 12 loadout slots a page) number-row keys and
+ * the left/right arrows click the slots and page arrows with a container click, like {@code AutoLeapFeature}/{@code SlotBinds}.
  */
 public final class LoadoutKeybindsFeature {
 
@@ -73,8 +68,7 @@ public final class LoadoutKeybindsFeature {
             return;
         }
         ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> !press(client, containerScreen, com.killer560.hub.compat.McInput.key(event)));
-        // Mouse buttons (side buttons included) are stored as KeyUtil mouse codes, so a press that matches a bind is
-        // that bind; any other click goes through to the screen untouched.
+        // Mouse buttons are stored as KeyUtil mouse codes, so a matching press is that bind; any other click goes through.
         ScreenMouseEvents.allowMouseClick(screen).register((s, event) ->
                 !press(client, containerScreen, com.killer560.hub.util.KeyUtil.codeForMouseButton(com.killer560.hub.compat.McInput.button(event))));
     }
@@ -85,8 +79,7 @@ public final class LoadoutKeybindsFeature {
             return false;
         }
         LoadoutKeybindsConfig cfg = LoadoutKeybindsConfig.getInstance();
-        // Which bind this is comes first (a few int compares); the title regex runs only for a key that is bound,
-        // not on every key press in every container screen.
+        // Which bind this is comes first (a few int compares); the title regex runs only for a bound key.
         boolean next = code == cfg.getNextPageKey();
         boolean previous = !next && code == cfg.getPreviousPageKey();
         int keyIndex = -1;

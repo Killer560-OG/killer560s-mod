@@ -24,36 +24,23 @@ public final class HudConfig {
     private final Map<String, Float> scales = new HashMap<>();
     /** GLFW key code for opening the HUD editor, or -1 if unbound. */
     private int editKeyCode = -1;
-    /** GLFW key code that opens the mod's menu, or -1 if unbound (killer560, 2026-10-26: default backslash). Kept here
-     *  beside the Edit HUD key, which Home's Mod section shows with it. */
+    /** GLFW key code that opens the mod's menu, or -1 if unbound (default backslash). Kept beside the Edit HUD key. */
     private int openMenuKeyCode = com.killer560.hub.util.Keys.BACKSLASH;
-    /** HUD editor "Show Unseen" toggle: make every element whose setting is ON draggable, not just the ones
-     *  that were actually on screen within {@link HudSeen#GRACE_MS} of the editor opening. A switched-off
-     *  element is never listed either way (see {@link HudElement#isEnabledInSettings()}). Persisted like
-     *  every other setting so the editor reopens the way it was left; the key keeps its old
-     *  {@code editorShowAll} name so existing configs still load. Default off - killer560 asked for the
-     *  filtered view. */
+    /** HUD editor "Show Unseen" toggle: make every element whose setting is ON draggable, not just those that drew within
+     *  {@link HudSeen#GRACE_MS} of the editor opening. The key keeps its old {@code editorShowAll} name so existing
+     *  configs load. Default off. */
     private boolean editorShowAll = false;
     /**
-     * The global HUD scale on the Home tab (killer560, 2026-10-04: "a GUI resizer slider...... from
-     * 5% to 300% in 5% increments. It should resize everything my mod has uniformly"). Every element is drawn at its
-     * own scale TIMES this, and the per-element scale is stored on its own, so an element set to 2.0x with this at 0.5
-     * draws at its original size and goes back to 2.0x when this returns to 100%. Lives in this file so a profile
-     * carries it with the positions it multiplies.
+     * The global HUD scale on the Home tab (5% to 300% in 5% steps). Every element is drawn at its own scale TIMES this;
+     * the per-element scale is stored separately. Lives in this file so a profile carries it with the positions.
      */
     public static final float MIN_GLOBAL_SCALE = 0.05f;
     public static final float MAX_GLOBAL_SCALE = 3.0f;
     private float globalScale = 1.0f;
-    /** Auto Scale (monitor), ON by default for everyone (killer560, 2026-10-05). Multiplies the HUD (and the mod's
-     *  screens) by {@link AutoScale#current()} so they keep the size they have on his 2560x1440 / GUI 3 monitor as a
-     *  fraction of any window. The HUD Scale slider still multiplies on top. Lives here, beside {@link #globalScale},
-     *  so profiles carry it with the positions it affects. */
+    /** Auto Scale (monitor), ON by default: multiplies the HUD and the mod's screens by {@link AutoScale#current()}. The
+     *  HUD Scale slider multiplies on top. Lives here so profiles carry it with the positions it affects. */
     private boolean autoScale = true;
-    /**
-     * HUD editor snapping (2026-10-07, killer560: "Those should kind of do a snapping style where they snap to align with
-     * things. You can choose what all they will align with."). The master switch and what a dragged or resized box
-     * snaps to; all on by default. Hold Alt while dragging to place freely. See {@link HudSnap}.
-     */
+    /** HUD editor snapping: the master switch and what a dragged or resized box snaps to; all on by default. See {@link HudSnap}. */
     private boolean editorSnap = true;
     private boolean snapElementEdges = true;
     private boolean snapElementCentres = true;
@@ -143,9 +130,7 @@ public final class HudConfig {
             pos.addProperty("scale", scales.getOrDefault(entry.getKey(), 1.0f));
             positions.add(entry.getKey(), pos);
         }
-        // Bug fix (2026-09-15 persistence audit): an element resized with the scroll wheel in the HUD
-        // editor but never dragged has a scale and no position - it used to be dropped here, so the
-        // resize reset on restart. Write it scale-only; load() leaves its position on the default.
+        // An element resized in the editor but never dragged has a scale and no position: write it scale-only.
         for (Map.Entry<String, Float> entry : this.scales.entrySet()) {
             if (!this.positions.containsKey(entry.getKey())) {
                 JsonObject pos = new JsonObject();
@@ -158,9 +143,7 @@ public final class HudConfig {
     }
 
     public int[] getPosition(String id, int defaultX, int defaultY) {
-        // getOrDefault EVALUATES its default eagerly, so this allocated a fresh int[2] on every call even
-        // when the element had a saved position - about 110 allocations a frame across the HUD, every frame,
-        // almost all of them thrown away immediately. The lookup answers first now.
+        // getOrDefault evaluates its default eagerly (a fresh int[2] per call); look up first.
         int[] saved = positions.get(id);
         return saved != null ? saved : new int[]{defaultX, defaultY};
     }
@@ -187,10 +170,7 @@ public final class HudConfig {
     }
 
     public float getScale(String id, float defaultScale) {
-        // Same trap as getPosition above, fourteen lines up: getOrDefault takes an Object, so defaultScale is
-        // boxed BEFORE the call and thrown away again whenever the id has a saved scale. Float.valueOf has no
-        // value cache the way Integer.valueOf does, so that box is a real allocation every time - and this is
-        // read per element per frame by HudInGameRenderer plus a dozen feature render callbacks.
+        // Same trap as getPosition: getOrDefault boxes defaultScale before the call (Float.valueOf has no cache) on a per-element per-frame path.
         Float saved = scales.get(id);
         return saved != null ? saved : defaultScale;
     }
@@ -225,9 +205,8 @@ public final class HudConfig {
         version++;
     }
 
-    /** The multiplier every HUD element is drawn at on top of its own scale: the HUD Scale slider times the Auto
-     *  Scale factor (1.0 when Auto Scale is off). {@link HudElementRegistry#resolveScale} and the HUD editor both
-     *  read this, so the editor shows each element at the size it draws in game. */
+    /** The multiplier every HUD element is drawn at on top of its own scale: the HUD Scale slider times the Auto Scale
+     *  factor (1.0 when off). {@link HudElementRegistry#resolveScale} and the HUD editor both read it. */
     public float getEffectiveGlobalScale() {
         return globalScale * AutoScale.current();
     }

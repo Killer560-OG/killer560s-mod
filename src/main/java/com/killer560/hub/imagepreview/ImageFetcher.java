@@ -39,11 +39,9 @@ import java.util.regex.Pattern;
  * The network and disk half of Image Preview. Every call blocks, so it only ever runs on {@link ImagePreviewFeature}'s
  * worker threads, never the render thread.
  *
- * <p>Safety: http and https only; at most {@link #MAX_REDIRECTS} redirects, each one checked against the same host rule
- * as the link; never a private, loopback or link-local address (a chat link must not make the game poke the player's
- * router); {@link #MAX_BYTES} per picture, refused from the Content-Length or as soon as the body passes it; a
- * connect, header and whole-body deadline; no cookies (the client has no cookie handler) and no account data. Every
- * request goes through {@link ModNet}, so the testkit's offline switch and service fakes apply.
+ * <p>Safety: http and https only; at most {@link #MAX_REDIRECTS} redirects, each checked against the link's host
+ * rule; never a private, loopback or link-local address; {@link #MAX_BYTES} per picture; connect, header and
+ * whole-body deadlines; no cookies or account data. Requests go through {@link ModNet} (testkit fakes apply).
  */
 final class ImageFetcher {
 
@@ -58,8 +56,7 @@ final class ImageFetcher {
     private static final Duration HEADER_TIMEOUT = Duration.ofSeconds(10);
     private static final long BODY_DEADLINE_MS = 20_000;
 
-    /** imgur's own web client id (public, in imgur.com's page script): their post API answers albums and single pages
-     *  with it, no account and no key of ours. Used only for imgur.com page and album links. */
+    /** imgur's public web client id: its post API answers albums and pages with it. Only for imgur page and album links. */
     private static final String IMGUR_CLIENT_ID = "546c25a59c58ad7";
     static final String USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
@@ -284,8 +281,8 @@ final class ImageFetcher {
             urls.add("https://i.imgur.com/" + target.id() + ".png");
         }
         if (urls.isEmpty() && failure != null) {
-            // The API failed (the shared client id may be dead): the album's page still names its cover picture in
-            // og:image, a direct i.imgur.com link. Not cached, so the full album comes back once the API answers.
+            // API failed: the album page's og:image still names its cover picture. Not cached, so the full album
+            // returns once the API answers.
             String cover = imgurPageCover(target.id());
             if (cover != null) {
                 LOGGER.warn("imgur API failed ({}), showing the album's cover picture only", failure.getMessage());
@@ -315,8 +312,7 @@ final class ImageFetcher {
         return null;
     }
 
-    /** The address the request really goes to: imgur's and Discord's hosts go through their {@link ModNet} services, so
-     *  the testkit can stand fakes in for them. Unchanged in play. */
+    /** The address the request goes to: imgur and Discord hosts go through {@link ModNet} services so the testkit can fake them. */
     static String route(String url) {
         String host = ImageLinks.hostOf(url);
         if (host == null) {
@@ -353,8 +349,8 @@ final class ImageFetcher {
                 return true;
             }
             if (b.length == 16) {
-                // An IPv6 address that carries an IPv4 one (security audit 2026-10-27): NAT64 64:ff9b::/96, 6to4
-                // 2002::/16 and IPv4-compatible ::a.b.c.d reach the embedded address, so a private one counts too.
+                // NAT64 64:ff9b::/96, 6to4 2002::/16 and IPv4-compatible ::a.b.c.d reach the embedded IPv4 address,
+                // so a private one counts too.
                 boolean nat64 = (b[0] & 0xFF) == 0x00 && (b[1] & 0xFF) == 0x64 && (b[2] & 0xFF) == 0xFF
                         && (b[3] & 0xFF) == 0x9B && allZero(b, 4, 12);
                 boolean compat = allZero(b, 0, 12);

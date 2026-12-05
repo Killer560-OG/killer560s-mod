@@ -11,25 +11,16 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 
 /**
- * The one rule for every GUI this mod draws over a real container screen (killer560, 2026-11-01: hovering blank Storage
- * Overlay space hovered a hidden chest slot and a click there picked up his Spirit Sceptre; "make that happen for all
- * guis we draw over"): a vanilla slot under something we drew never hovers, never shows its tooltip or highlight, and
- * never takes a click, a hotbar number key, Q, a middle click, a shift click, a double-click collect or a drag.
- * <p>
- * Two kinds of cover:
+ * The one rule for every GUI this mod draws over a real container screen: a vanilla slot under something we drew
+ * never hovers, shows a tooltip or highlight, or takes a click, key, drag or double-click collect.
  * <ul>
- *   <li><b>Whole screen</b> - a reskin that hides the real menu (Storage Overlay, AH/Bazaar reskin, Spirit Leap menu,
- *       Terminal Custom GUI, the sorter's locked inventory): {@link #registerFull} once, or have the screen class
- *       implement {@link FullyCovered}.</li>
- *   <li><b>A panel</b> drawn beside or over the menu (Croesus profit, Start buttons, Superpairs, Listing Helper, item
- *       browser, search bar, RNG ranking): {@link #coverRect} every frame it is drawn, in GUI-scaled screen coordinates.
- *       A rect lapses {@link #RECT_TTL_NANOS} after its last report, so a panel that stops drawing stops covering.</li>
+ *   <li><b>Whole screen</b> (a reskin that hides the real menu): {@link #registerFull} once, or implement {@link FullyCovered}.</li>
+ *   <li><b>A panel</b> drawn beside or over the menu: {@link #coverRect} every frame it is drawn, in GUI-scaled coordinates;
+ *       a rect lapses {@link #RECT_TTL_NANOS} after its last report.</li>
  * </ul>
- * {@code containercover.mixin.ContainerCoverMixin} applies it: {@code getHoveredSlot} answers null under a cover (the
- * one source of {@code hoveredSlot}, which the highlight, tooltip, number keys, Q, F, the scroll actions and every other
- * feature's hover read), and {@code mouseClicked}/{@code mouseReleased}/{@code mouseDragged} stop before their slot logic
- * (child widgets still get the event). A feature's own panel clicks are claimed before that (Fabric allow-listeners or
- * HEAD injects), and its deliberate slot redirects through {@code SlotClickInvoker} are not affected.
+ * {@code ContainerCoverMixin} applies it: {@code getHoveredSlot} answers null under a cover and the mouse handlers
+ * stop before their slot logic (child widgets still get the event). A feature's own panel clicks are claimed earlier,
+ * and its deliberate slot redirects through {@code SlotClickInvoker} are not affected.
  */
 public final class ContainerCover {
 
@@ -88,7 +79,7 @@ public final class ContainerCover {
                     return true;
                 }
             } catch (RuntimeException ignored) {
-                // A broken predicate must not take the screen's input path down; it simply does not cover.
+                // A broken predicate must not take the input path down; it just does not cover.
             }
         }
         return false;
@@ -121,7 +112,6 @@ public final class ContainerCover {
         return false;
     }
 
-    /** For the testkit: the owners whose panel currently covers {@code x,y} on {@code screen} (empty when none). */
     public static List<String> coveringOwners(Screen screen, double x, double y) {
         List<String> out = new java.util.ArrayList<>();
         if (screen == null) {
@@ -140,7 +130,6 @@ public final class ContainerCover {
         return out;
     }
 
-    /** For the testkit: the last reported rect of {@code owner} on the open screen as {x0,y0,x1,y1}, or null. */
     public static double[] rectOf(String owner) {
         Rect r = RECTS.get(owner);
         if (r == null || System.nanoTime() - r.atNanos() > RECT_TTL_NANOS) {

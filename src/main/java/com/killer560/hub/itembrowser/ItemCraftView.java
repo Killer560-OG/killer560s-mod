@@ -11,21 +11,13 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The craft/obtain popup killer560 asked for (2026-09-21): "if I left click on it then itll open up the
- * menu showing how to craft/obtain it". Drawn as an overlay on top of the currently open real container
- * screen (from {@code ItemBrowserRenderMixin}, inside the container's own render pass, so its hover tooltips
- * are real tooltips) rather than a real separate {@link net.minecraft.client.gui.screens.Screen} - switching to a
- * real Screen would call the underlying real container screen's {@code removed()}, which for a real Hypixel menu
- * sends a real close-container packet and kicks him out of whatever he actually has open just to look up an item.
- * This never touches the real container at all.
+ * The craft/obtain popup, an overlay on the open container screen (from {@code ItemBrowserRenderMixin}, inside the
+ * container's render pass so hover tooltips are real) rather than a {@link net.minecraft.client.gui.screens.Screen}: a new
+ * Screen would call the container screen's {@code removed()}, which sends a close-container packet to Hypixel.
  * <p>
- * Recipes come from the reference item repo ({@link NeuItemData}) - killer560, 2026-10-11: "Some things are missing
- * recipe data" - with Hypixel's own single {@code recipes[0]} entry as the fallback while the reference is loading or when
- * it has none. Obtain info (requirements, NPC sell price, minion/museum/salvage) comes from Hypixel's catalog.
- * <p>
- * Also hosts the minion tier picker (killer560, 2026-10-11: "Make it so minions are a sort of stack that if you
- * press on something like blaze minion then it has a popup for all tiers"): {@link #openTiers} shows every tier
- * of one minion, and clicking a tier opens that tier's craft view.
+ * Recipes come from the reference item repo ({@link NeuItemData}), with Hypixel's single {@code recipes[0]} entry as the
+ * fallback while it loads or has none; obtain info comes from Hypixel's catalog. Also hosts the minion tier picker:
+ * {@link #openTiers} shows every tier of one minion, and a click opens that tier's craft view.
  */
 public final class ItemCraftView {
 
@@ -87,8 +79,8 @@ public final class ItemCraftView {
         tierCells.clear();
     }
 
-    /** @return true if the click landed anywhere relevant to the popup (which is all of them while it's
-     *  open - every click is swallowed so it can't fall through onto the real container underneath). */
+    /** @return true if the click landed anywhere relevant to the popup (all of them while it is open: every click is
+     *  swallowed so it cannot fall through onto the container). */
     public static boolean handleClick(double mouseX, double mouseY, int button) {
         if (!isOpen()) {
             return false;
@@ -198,7 +190,7 @@ public final class ItemCraftView {
 
         List<String> descriptionLines = wrap(font, entry.description(), contentWidth);
         List<String> obtainLines = entry.obtainLines();
-        // The placeholder wraps to the popup width like every other line (it used to run past the right edge).
+        // The placeholder wraps to the popup width like every other line.
         List<String> noObtainLines = obtainLines.isEmpty()
                 ? wrap(font, "§8No obtain information available from Hypixel's API.", contentWidth) : List.of();
 

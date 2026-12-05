@@ -27,18 +27,11 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * Creation Cooldown (to-do Doc 2026-11-01, "Look at creation cooldown in another mod"): a port of the
- * {@code DungeonCreationCooldown}. Hypixel will not create another dungeon instance for 30 s after you entered one; the
- * clock starts on any player's "&lt;name&gt; entered The Catacombs, Floor N!" line (Hypixel prints only the creator's line to the party)
- * <ul>
- *   <li>HUD "Creation Cooldown: 12s" while it runs, in a dungeon (only in the green Entrance room with Only In Green
- *       Room, the "Only Show In Entrance Room") and, with Show On All Islands, anywhere else on Skyblock.</li>
- *   <li>Block Instance Creation: a {@code /joininstance} or {@code /joindungeon} during the cooldown is held back with
- *       a chat line - typed ones through Fabric's ALLOW_COMMAND, the mod's own (the /f7 shortcuts, Party Commands' !f7,
- *       Insta Clear Warning's requeue) in {@link com.killer560.hub.util.ServerCommands#toServer}.</li>
- *   <li>Chat When Over: one line when the cooldown ends.</li>
- * </ul>
- * The clock itself always runs (it is one chat match): Insta Clear Warning's requeue waits on {@link #remainingMs}.
+ * Creation Cooldown: Hypixel will not create another dungeon instance for 30 s after one was entered; the clock
+ * starts on any player's "&lt;name&gt; entered The Catacombs, Floor N!" line. It shows a HUD, optionally holds back
+ * {@code /joininstance} and {@code /joindungeon} (typed through ALLOW_COMMAND, the mod's own through
+ * {@link com.killer560.hub.util.ServerCommands#toServer}) and can say when it is over. The clock always runs:
+ * Insta Clear Warning's requeue waits on {@link #remainingMs}.
  */
 public final class CreationCooldownFeature {
 
@@ -46,11 +39,7 @@ public final class CreationCooldownFeature {
     private static final String FEATURE = "Creation Cooldown";
     public static final long COOLDOWN_MS = 30_000L;
 
-    /**
-     * One line of the entry announcement, e.g. "[MVP+] Chissl entered The Catacombs, Floor I!" or "... entered MM The
-     * Catacombs, Floor I!". Anchored, with a {@code [A-Za-z0-9_]{1,16}} name: a player's chat always has a prefix
-     * before any text it carries, so "[VIP] Bob: Me entered The Catacombs..." cannot match.
-     */
+    /** One entry-announcement line, anchored with a {@code [A-Za-z0-9_]{1,16}} name so "[VIP] Bob: Me entered The Catacombs..." cannot match. */
     static final Pattern ENTERED = Pattern.compile(
             "^(?:\\[[^\\]]{1,20}] ){0,2}([A-Za-z0-9_]{1,16}) entered (?:MM )?The Catacombs, .{1,30}!$");
 
@@ -78,9 +67,8 @@ public final class CreationCooldownFeature {
                     }
                     com.killer560.hub.hud.HudElementRegistry.drawAt(graphics, HUD);
                 });
-        // Over every other screen too (killer560, 2026-11-09: "show in any gui"): the HUD layer sits under a screen, so a
-        // screen that hides gameplay HUDs gets the timer from its own afterExtract (chat, terminals and the HUD editor
-        // are drawn by the layer or the editor already).
+        // Over every other screen too: the HUD layer sits under a screen, so a screen that hides gameplay HUDs gets the
+        // timer from its own afterExtract (chat, terminals and the HUD editor are drawn by the layer or editor already).
         net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (!HudVisibility.menuOpen() || screen instanceof HudEditorScreen) {
                 return;
@@ -114,8 +102,7 @@ public final class CreationCooldownFeature {
         LOGGER.info("[CreationCooldown] entered a dungeon: no new instance for {} s", COOLDOWN_MS / 1000);
     }
 
-    /** Who made the last instance (the name in the last "entered" line; Hypixel prints only the creator's), or null. Only the
-     *  creator can re-queue it (Map Cycler). */
+    /** Who made the last instance (Hypixel prints only the creator's line), or null. Only the creator can re-queue it (Map Cycler). */
     public static String creator() {
         return creator;
     }
@@ -135,10 +122,7 @@ public final class CreationCooldownFeature {
         return endsAtMs > 0;
     }
 
-    /**
-     * Whether {@code command} (no leading slash) is an instance creation that Block Instance Creation holds back now.
-     * Says so in chat when it does.
-     */
+    /** Whether {@code command} (no leading slash) is an instance creation Block Instance Creation holds back now; says so in chat when it does. */
     public static boolean blocks(String command) {
         if (command == null || !CreationCooldownConfig.getInstance().isBlockCreation() || !SkyblockGate.allows()) {
             return false;
@@ -184,8 +168,7 @@ public final class CreationCooldownFeature {
         return cfg.isShowOnAllIslands() && SkyblockGate.isOnSkyblock();
     }
 
-    /** In the Entrance (green) room - or before the map knows any room, which is where a run starts (the rule). Also
-     *  Map Cycler's gate. */
+    /** In the Entrance (green) room, or before the map knows any room (where a run starts). Also Map Cycler's gate. */
     public static boolean inEntrance() {
         if (LiveMapFeature.isInBoss()) {
             return false;

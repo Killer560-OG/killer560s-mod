@@ -21,43 +21,30 @@ import java.util.Locale;
 
 /**
  * "I4" (the F7/M7 P3 section-4 arrow device right before Necron's P4) shared state: whether the player is near
- * the device, and the i4 timeline counted from Storm's death line. (This class used to also be a wide sensor
- * logger built for sim testing; that logging was removed once Auto i4 shipped.)
+ * the device, and the i4 timeline counted from Storm's death line.
  * <p>
- * Real device layout now CONFIRMED from the {@code I4Helper.kt}/{@code AutoI4.kt} (cloned
- * reference at a local the reference checkout): a 3x3 wall of target blocks at z=50, x in {68,66,64}, y in
- * {130,128,126}; a lit target is {@code EMERALD_BLOCK}, a hit one turns {@code BLUE_TERRACOTTA}; the player
- * stands on the device at y~127, x 62-65, z 34-37 and shoots them with a bow. The reference times its rod swap /
- * mask swap / leap off server ticks counted from Storm's death line (174 / 244 / 307; since 1.2.9 from Goldor's
- * "Who dares trespass" line, 70 / 140 / 203 - the same moments, minus its old 104-tick gap) and treats an armor
- * stand renamed "Active" or the "completed a device!" chat line as completion. The original version of this
- * class only diffed the standing platform (the pre4Box) and never watched the target wall at all.
+ * Layout: a 3x3 wall of target blocks at z=50, x in {68,66,64}, y in {130,128,126}; a lit target is
+ * {@code EMERALD_BLOCK}, a hit one {@code BLUE_TERRACOTTA}; the player stands at y~127, x 62-65, z 34-37.
  * <p>
- * Nothing here clicks, rotates, or changes anything. It is always on (no toggle) whenever the player is near
- * the device on hypixel.net or p3sim.net. The i4 timeline counts client ticks since Storm's death line, so it lines
- * up directly with the server-tick timings.
+ * Nothing here clicks, rotates, or changes anything. Always on (no toggle) near the device on hypixel.net or p3sim.net.
  */
 public final class I4SensorsFeature {
 
-    // Real target wall from the I4Helper.devBlocks - index = row * 3 + col, row 0 = top (y 130),
-    // col 0 = x 68.
+    // Target wall: index = row * 3 + col, row 0 = top (y 130), col 0 = x 68.
     static final List<BlockPos> DEV_BLOCKS = List.of(
             new BlockPos(68, 130, 50), new BlockPos(66, 130, 50), new BlockPos(64, 130, 50),
             new BlockPos(68, 128, 50), new BlockPos(66, 128, 50), new BlockPos(64, 128, 50),
             new BlockPos(68, 126, 50), new BlockPos(66, 126, 50), new BlockPos(64, 126, 50));
     private static final AABB NEAR_BOX = new AABB(45, 110, 20, 85, 150, 65);
     private static final String STORM_DEATH_LINE = "[BOSS] Storm: I should have known that I stood no chance.";
-    /** P3's real start. Exact line, as in TickTimersFeature / Floor7Tracker. */
+    /** P3's start line, as in TickTimersFeature / Floor7Tracker. */
     private static final String GOLDOR_START_LINE = "[BOSS] Goldor: Who dares trespass into my domain?";
-    /** Storm's death line to Goldor's (P3's start) since SkyBlock 0.27.2: 64 server ticks, shared with Tick Timers'
-     *  Goldor "Start:" (482 runs in his logs, 3.26 s on average; the reference 1.2.9's 17 did not fit, tickfix2-1104).
-     *  Before 0.27.2 it was 104 ticks. */
+    /** Storm's death line to Goldor's (P3's start): 64 server ticks, shared with Tick Timers' Goldor "Start:". */
     static final long STORM_TO_GOLDOR_MS = com.killer560.hub.ticktimers.TickTimersFeature.GOLDOR_START_TICKS * 50L;
 
-    // --- session (player near the device) ---
     private static boolean near = false;
 
-    // --- timeline (persists across sessions within a world, reset on world change) ---
+    // Timeline: persists across sessions within a world, reset on world change.
     private static long stormDeathAtMs = 0L;
     private static int stormDeathClientTick = -1;
     private static int goldorLineClientTick = -1;
@@ -68,15 +55,11 @@ public final class I4SensorsFeature {
     }
 
     public static void register() {
-        // Real bug found and fixed (2026-09-14, real Hypixel F7 log): Fabric's CHAT/GAME events never fired for a
-        // line another mod cancels via ALLOW_GAME and re-adds straight to ChatComponent (the Terminal Splits
-        // does this to "completed a device!"), so this always-on chat logging stayed silent for it. ChatObserver
-        // sees both paths, de-duplicated, non-overlay only.
+        // Fabric's CHAT/GAME events never fire for a line another mod cancels via ALLOW_GAME and re-adds to
+        // ChatComponent (Terminal Splits does this to "completed a device!"); ChatObserver sees both paths.
         ChatObserver.subscribe(message -> onChatMessage(message, false));
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("I4SensorsFeature", client -> tick()));
     }
-
-    // Chat
 
     private static void onChatMessage(Component message, boolean overlay) {
         if (overlay) {
@@ -98,8 +81,6 @@ public final class I4SensorsFeature {
         }
     }
 
-    // Tick
-
     private static void tick() {
         clientTick++;
         Minecraft client = Minecraft.getInstance();
@@ -117,19 +98,15 @@ public final class I4SensorsFeature {
         near = nowNear;
     }
 
-    // Helpers
-
     /** Whether the always-on sensors' session is active: on hypixel.net/p3sim.net and inside the area around i4. */
     static boolean isNearDevice() {
         return near;
     }
 
     /**
-     * Whether Auto i4 may prefire before the device's first target lights (killer560, 2026-10-06: "prefiring dev is
-     * something that it needs to do as well a little bit before it starts"). P3 - and the device - starts at Goldor's
-     * line, which comes {@link #STORM_TO_GOLDOR_MS} after Storm's death on 0.27.2's pacing: the window opens
-     * {@code leadMs} before that expected moment, and at Goldor's line itself whichever is first. Closed before
-     * Storm's death this world.
+     * Whether Auto i4 may prefire before the device's first target lights. The window opens {@code leadMs}
+     * before Goldor's expected line ({@link #STORM_TO_GOLDOR_MS} after Storm's death), or at the line itself
+     * if first. Closed before Storm's death this world.
      */
     static boolean inPrefireWindow(int leadMs) {
         if (stormDeathClientTick < 0) {
@@ -161,8 +138,7 @@ public final class I4SensorsFeature {
         return tag.contains("id") ? tag.getStringOr("id", "") : "";
     }
 
-    // The server address checks run every tick (and on every chat line); lower-casing the address each time allocated
-    // a string for nothing, so the answers are kept for as long as the connection's address string is the same object.
+    // The address checks run every tick and chat line: answers are cached while the address string is the same object.
     private static String cachedIp = null;
     private static boolean cachedHypixelOrSim = false;
     private static boolean cachedP3sim = false;
@@ -181,7 +157,7 @@ public final class I4SensorsFeature {
 
     static boolean isOnDungeonServer(Minecraft client) {
         refreshServer(client);
-        // The mod's own dungeon sim counts, as in CheatUtils.isOnDungeonServer (simgates-1105).
+        // The mod's own dungeon sim counts, as in CheatUtils.isOnDungeonServer.
         return cachedHypixelOrSim || cachedIp == null && com.killer560.hub.roomsim.SimState.canAct(client)
                 || com.killer560.hub.roomsim.SimState.isGuest(client); // a co-op sim guest (read-only)
     }

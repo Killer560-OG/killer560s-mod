@@ -22,7 +22,7 @@ public abstract class MainMenuLabelShadowMixin {
     private boolean killer560smod$noShadowOnLightMainMenu(boolean dropShadow) {
         if (!dropShadow) return false;
         try {
-            // Every themed vanilla menu on a light theme (2026-10-15); the mod's own screens draw their text themselves.
+            // Every themed vanilla menu on a light theme; the mod's own screens draw their text themselves.
             net.minecraft.client.gui.screens.Screen screen =
                     com.killer560.hub.compat.McCompat.screen(net.minecraft.client.Minecraft.getInstance());
             if (MainMenuTheme.activeOnMenus() && screen != null

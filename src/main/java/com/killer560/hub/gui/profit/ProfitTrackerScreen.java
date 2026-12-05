@@ -12,13 +12,9 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 /**
- * A standalone profit screen for a tracker that used to live only in a settings tab (Experimentation Table,
- * and the shelved Mining Profit / Nucleus Runs): headline cards, a ranked list on the left, and on the right either a graph or a
- * few detail lines. Everything is drawn with {@link ProfitPanels}, the same pieces the Croesus screen uses; a
- * subclass only supplies the numbers.
- *
- * <p>Back (top right) and Escape both return to {@code parent} - the {@code /profit} hub when it was opened from
- * there, or the game when it was opened directly.
+ * A standalone profit screen for a tracker (Experimentation Table, Mining Profit, Nucleus Runs): headline cards, a ranked
+ * list on the left, and on the right a graph or a few detail lines, drawn with {@link ProfitPanels}; a subclass supplies
+ * the numbers. Back and Escape return to {@code parent} (the {@code /profit} hub, or the game when opened directly).
  */
 public abstract class ProfitTrackerScreen extends Screen implements MenuThemedScreen {
 

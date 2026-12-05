@@ -8,24 +8,10 @@ import com.killer560.hub.util.ModLog;
 import org.slf4j.Logger;
 
 /**
- * Sends the structures found in this lobby to everyone else running this mod in it, and folds in theirs.
- *
- * <p>killer560 (2026-09-30): "it should be tied in so that way anyone else using our mod can also see way
- * points that I acquire there should be an option for sharing the waypoints under the map specifically so if
- * I don't want to share way points than it won't."
- *
- * <p><b>Its own switch, under the map.</b> The mod-wide sharing toggle is not the one that governs this -
- * that is the point of what he asked for - so {@link CrystalHollowsMapConfig} carries a share flag and a
- * receive flag of its own. They default ON, which is this project's rule for sharing settings, and turning
- * the share one off stops this sending anything while still letting him receive.
- *
- * <p><b>Keyed on the lobby, not the party.</b> A Crystal Hollows find is only meaningful to someone standing
- * in the same lobby - the layout differs on every server - so this only publishes while the relay is in a
- * {@code lobby:} room, which {@code HypixelLocation} already maintains from Hypixel's own server id. Sending
- * a find into a party room would be telling people about terrain that does not exist where they are.
- *
- * <p><b>What is NOT sent:</b> his position, anything about his inventory, and anything at all when he is not
- * in the Crystal Hollows. A find is a structure name and the box it was seen to occupy, nothing else.
+ * Sends the structures found in this lobby to everyone else running this mod in it, and folds in theirs. Its own share
+ * and receive flags live in {@link CrystalHollowsMapConfig} (default ON; share off still receives). Keyed on the lobby,
+ * since layouts differ per server: it publishes only while the relay is in a {@code lobby:} room. Sent: a structure name
+ * and its box, only in the Crystal Hollows; never his position or inventory.
  */
 public final class ChShare {
 
@@ -44,14 +30,8 @@ public final class ChShare {
     }
 
     /**
-     * Whether the relay should be in a LOBBY room for us right now.
-     *
-     * <p>Read by {@code ModChatFeature}, which is the single place that decides the room. A Crystal Hollows
-     * find travels in the lobby room or not at all, and the room mode defaults to Party - so without this
-     * the whole sharing feature would compile, run every tick, and never send a single packet.
-     *
-     * <p>Only while he is actually in the Crystal Hollows, so this never takes the relay off the party room
-     * anywhere it matters.
+     * Whether the relay should be in a LOBBY room for us now. Read by {@code ModChatFeature}, which decides the room;
+     * without it a find would never send (the room mode defaults to Party). Only while in the Crystal Hollows.
      */
     public static boolean wantsLobbyRoom() {
         CrystalHollowsMapConfig cfg = CrystalHollowsMapConfig.getInstance();
@@ -85,9 +65,7 @@ public final class ChShare {
             return;
         }
         long now = System.currentTimeMillis();
-        // On a change, or occasionally regardless so a late joiner catches up. Counting is enough to notice
-        // a new structure; a box that merely grew will go out on the next periodic send, which is soon and
-        // costs nothing to wait for.
+        // On a change, or occasionally so a late joiner catches up. A box that merely grew goes out on the next periodic send.
         boolean changed = finds.size() != lastSentCount;
         if (!changed && now - lastSentAtMs < RESEND_EVERY_MS) {
             return;
@@ -95,10 +73,8 @@ public final class ChShare {
         lastSentAtMs = now;
         lastSentCount = finds.size();
         for (ChFind f : finds) {
-            // Only what he actually established himself. Relaying a find that came from someone else would
-            // turn one person's guess into everybody's consensus with no way back to who saw it.
-            // A SCANNED find (the cheat-only Structure Scanner) is never sent either: it would hand other players
-            // information their own game did not give them, and say how it was got.
+            // Only what he established himself: relaying someone else's find would turn one guess into consensus.
+            // A SCANNED find (cheat-only Structure Scanner) is never sent either.
             if (f.source == ChFind.Source.SHARED || f.source == ChFind.Source.SCANNED) {
                 continue;
             }
@@ -162,14 +138,7 @@ public final class ChShare {
         return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isString() ? e.getAsString() : null;
     }
 
-    /**
-     * One coordinate, or NaN when it is not a number in range.
-     *
-     * <p>Bounded to the Crystal Hollows' own extent rather than merely "is a number": the cave is a fixed
-     * 621x157x621 box, so anything outside that could not be a real find and would only serve to stretch a
-     * border across the whole map. This is another client's data, and the project has already been bitten by
-     * trusting another player's text - see the chat-pattern rules in CLAUDE.md.
-     */
+    /** One coordinate, or NaN when not a number within the Crystal Hollows' 621x157x621 extent: another client's data is not trusted. */
     private static double readCoord(JsonObject o, String key) {
         JsonElement e = o.get(key);
         if (e == null || !e.isJsonPrimitive() || !e.getAsJsonPrimitive().isNumber()) {

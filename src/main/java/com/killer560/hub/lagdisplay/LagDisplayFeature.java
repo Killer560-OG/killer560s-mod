@@ -20,37 +20,17 @@ import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Performance HUD (renamed from "Lag Display", killer560 2026-09-27) - gap-analysis item 1.5 ("Lag /
- * server-tick display"). One movable HUD element with up to six lines: TPS, ping, FPS, CPS, Frame (worst frame time in
- * the last five seconds and stutters in the last minute) and 1% Low; the last two and the stutter log are
- * {@link FrameStats} (stutter-1026), which times individual frames because the FPS count hides a single long one.
+ * Performance HUD: one movable HUD element with up to six lines: TPS, ping, FPS, CPS, Frame (worst frame time in the
+ * last five seconds, stutters in the last minute) and 1% Low; the last two and the stutter log are {@link FrameStats}.
  *
- * <p>Ported from the reference {@code misc/{PingDisplay,FPSDisplay}.kt} plus the reference
- * {@code features/impl/visual/InfoDisplay.kt} (local source, a local the reference checkout) for the CPS
- * counter - the reference counts click timestamps and drops anything older than 1000 ms, which is exactly
- * what {@link #cps(Deque)} does. The old "server lag" line (the "zzz for N.NNs", threshold slider
- * and all) is gone - killer560 (2026-09-27): "instead of server lag make it tps" - replaced by a real TPS
- * readout, same windowed-tick-time math as {@code ChatCommandsFeature}'s own "!tps" command.
- *
- * <p><b>Ping</b> is a measured round trip ({@link com.killer560.hub.util.PingTracker}: vanilla's ping request /
- * pong pair, once a second while the line is on). It used to read the player's own tab-list latency, which Hypixel
- * never fills in, so it always said 1ms (killer560, 2026-10-11).
- *
- * <p><b>TPS source.</b> No new clock: this subscribes to {@link com.killer560.hub.util.PerTickServerClock} (on
- * hypixel.net its per-tick ping chain, not the random-id pings beside it; tickfix3-1104) and keeps a rolling window of
- * tick timestamps, like {@code InfoReplies}' "!tps". A server the clock does not trust (singleplayer, GrimAC's
- * transactions) would show a fake number, so the TPS line prints one only while it is trusted; otherwise it reads "-".
- *
- * <p><b>CPS</b> is sampled by polling GLFW's mouse-button state from a frame callback rather than adding a
- * {@code MouseHandler} mixin, so clicks are counted at frame rate. At normal FPS that is far faster than
- * anyone can click; at very low FPS a click could be missed, which is called out in the tab.
- *
- * <p>Ships OFF.
+ * <p>Ping is a measured round trip ({@link com.killer560.hub.util.PingTracker}), not the tab-list latency Hypixel never
+ * fills in. TPS keeps a rolling window of {@link com.killer560.hub.util.PerTickServerClock} timestamps; a server the
+ * clock does not trust would show a fake number, so the line reads "-" then. CPS polls GLFW's mouse-button state from a
+ * frame callback instead of a mixin, so at very low FPS a click can be missed. Ships OFF.
  */
 public final class LagDisplayFeature {
 
-    /** HUD element id - also the key its position/scale are stored under in {@code killer560smod-hud.json}.
-     *  Kept as "lag_display" (the old name) so a saved drag position carries over the rename. */
+    /** HUD element id, also its key in {@code killer560smod-hud.json}. Kept as "lag_display" so saved positions survive. */
     public static final String HUD_ID = "lag_display";
 
     private static final long CPS_WINDOW_MS = 1000L;
@@ -115,16 +95,15 @@ public final class LagDisplayFeature {
         }
         synchronized (TICK_TIMES) {
             TICK_TIMES.addLast(System.currentTimeMillis());
-            // Bounded independently of pruneTicks() below - a sudden ping burst after a stall must never
-            // grow this without limit while nothing has pruned it yet.
+            // Bounded independently of pruneTicks(): a ping burst after a stall must not grow this without limit.
             while (TICK_TIMES.size() > 200) {
                 TICK_TIMES.pollFirst();
             }
         }
     }
 
-    /** A TPS reading needs a server that pings once a tick: the per-tick clock's trust (hypixel.net from its first ping;
-     *  ServerTickClock's 15 pings a second, which GrimAC's transactions reach, is no test: tickfix2/tickfix3-1104). */
+    /** A TPS reading needs a server that pings once a tick: only the per-tick clock's trust counts (hypixel.net);
+     *  ServerTickClock's 15 pings a second is no test. */
     private static boolean perTickServer() {
         return com.killer560.hub.util.PerTickServerClock.trusted();
     }
@@ -175,9 +154,7 @@ public final class LagDisplayFeature {
         }
     }
 
-    /** @return current server TPS (capped at 20), or -1 when the server isn't ping-driven right now or
-     *  there isn't enough data yet - same windowed-tick-time approach as {@code ChatCommandsFeature}'s
-     *  own "!tps" command; see that method's doc for why this only ever trusts ping-driven ticks. */
+    /** @return current server TPS (capped at 20), or -1 when the server isn't ping-driven or there is too little data. */
     public static double tps() {
         if (!perTickServer()) {
             return -1.0;
@@ -191,8 +168,7 @@ public final class LagDisplayFeature {
         }
     }
 
-    /** @return the measured round trip ({@link com.killer560.hub.util.PingTracker}), or -1 when unknown. The tab-list
-     *  latency this used to read is never filled in by Hypixel, which is why the HUD said 1 ms. */
+    /** @return the measured round trip ({@link com.killer560.hub.util.PingTracker}), or -1 when unknown. */
     private static int ping() {
         return com.killer560.hub.util.PingTracker.bestMs();
     }
@@ -212,8 +188,7 @@ public final class LagDisplayFeature {
 
         @Override
         public int width() {
-            // The widest drawn line (it was a fixed 110 around about 45 units of text).
-            // Kept with the lines: a stream over them on every call cost 466 B (95-perf-fixes budget 300, perfalloc-1105).
+            // The widest drawn line, kept with the lines: a stream over them on every call allocated.
             List<Line> lines = lines();
             if (cachedWidth < 0) {
                 Font font = Minecraft.getInstance().font;
@@ -255,9 +230,7 @@ public final class LagDisplayFeature {
         private record Line(String text, int color) {
         }
 
-        // The lines only change when a shown number does, so they are built once per change rather than every frame
-        // and again for width()/height() (String.format's Formatter each time: 23 us and 2.5 KB a frame,
-        // 95-perf-features 2026-10-15). Render thread only.
+        // Lines change only when a shown number does, so they are built once per change, not per frame. Render thread only.
         private static List<Line> cachedLines = List.of();
         private static int cachedWidth = -1;
         private static long cachedKey = Long.MIN_VALUE;
@@ -353,9 +326,7 @@ public final class LagDisplayFeature {
             return t >= 15.0 ? COLOR_OK : t >= 10.0 ? COLOR_BAD : COLOR_AWFUL;
         }
 
-        /** killer560, 2026-11-01: "make the ping under 100 good under 150 meh and over 200 as bad". Under 100 good
-         *  (green), 100-149 meh (yellow), 150-199 the in-between Bad color (orange: worse than meh, not yet the 200+
-         *  he called bad), 200 and over the worst color (red). */
+        /** Under 100 good (green), 100-149 meh (yellow), 150-199 Bad (orange), 200 and over the worst color (red). */
         static int pingColor(int ping) {
             if (ping < 100) {
                 return COLOR_GOOD;

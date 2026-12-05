@@ -9,8 +9,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /**
- * A button of the tour, drawn in the speech bubble's own look (killer560, 2026-11-01: the bottom buttons "don't fit the
- * bubble"): a rounded box with the bubble's accent border and card gradient, the text in the bubble's font and color.
+ * A button of the tour, drawn in the speech bubble's own look: a rounded box with the bubble's accent border and card gradient, the text in the bubble's font and color.
  * Kinds: PLAIN, PRIMARY (accent fill: Next, and the suggested answer of a choice) and CHOSEN (the answer picked: accent
  * fill with a brighter border). An inactive one (Next before a choice) is drawn dim and takes no click.
  */

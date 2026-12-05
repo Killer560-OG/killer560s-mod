@@ -11,19 +11,16 @@ import com.killer560.hub.util.ModLog;
  * Party Interop: one place that collects what the whole party knows about the current dungeon run, from
  * whichever source can supply it.
  * <p>
- * killer560 (2026-09-20): "The issue with reading their mods based of me having them assumes someone else
- * using my mod also has them. Which I don't want them to have to do." So the order of preference is:
+ * It must not assume party mates have other mods installed, so the order of preference is:
  * <ol>
  * <li>{@link SelfDerivation} - work it out from what Hypixel sends every client. Needs nothing installed
  * anywhere and is always on when this feature is on.</li>
  * <li>{@link InteropChatParser} - read other dungeon mods' party-chat announcements. Needs nothing installed
  * on our side; helps whenever a party mate happens to run one of them.</li>
- * <li>Our own relay ({@code com.killer560.hub.relay}) - structured data between users of THIS mod. That is the
- * real answer for a party who all run this mod, and it needs nobody else's cooperation. The seam is
- * {@link PartyInteropState}'s offer/read API with {@link InteropSource#RELAY}; nothing in this package
- * implements the transport.</li>
- * <li>{@link LocalModBridge} - read another mod's own state inside this Minecraft. Off by default, because it
- * only ever does anything on a machine that already has that mod installed.</li>
+ * <li>Our own relay ({@code com.killer560.hub.relay}) - structured data between users of THIS mod, through
+ * {@link PartyInteropState}'s offer/read API with {@link InteropSource#RELAY}; this package has no transport.</li>
+ * <li>{@link LocalModBridge} - read another mod's own state inside this Minecraft. Off by default; it only does
+ * anything when that mod is installed.</li>
  * </ol>
  * Nothing here runs outside Skyblock/p3sim ({@link com.killer560.hub.util.SkyblockGate} via
  * {@link InteropConfig#isEnabled()}) or outside a dungeon ({@link DungeonState#isInDungeon()}).
@@ -36,8 +33,7 @@ public final class InteropFeature {
 
     private static boolean wasInDungeon = false;
     /** The live map's grid generation last seen: a new floor without leaving the dungeon (a new Dungeon Sim map) is a
-     *  new run too. killer560 (2026-10-14): after a new sim map, a room cleared on the previous map showed its secrets
-     *  as already found - the room facts are keyed by room name and outlived the floor. */
+     *  new run too, since room facts are keyed by room name and would outlive the floor. */
     private static int lastGridGeneration = -1;
     private static int tickCounter = 0;
 
@@ -82,9 +78,7 @@ public final class InteropFeature {
     }
 
     /**
-     * Whether a party mate's own mod already announced this in party chat this run. Used to stop us repeating
-     * an announcement the party has already seen - with five dungeon mods in one party, the same "Mimic
-     * Killed!" being said four times is noise, not information.
+     * Whether a party mate's own mod already announced this in party chat this run, so we do not repeat it.
      */
     public static boolean alreadyAnnouncedInParty(PartyInteropState.Flag flag) {
         if (!InteropConfig.getInstance().isEnabled() || !InteropConfig.getInstance().isChatParsing()) {

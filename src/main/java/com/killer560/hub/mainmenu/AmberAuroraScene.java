@@ -19,24 +19,12 @@ import org.joml.Matrix3x2fStack;
 import org.slf4j.Logger;
 
 /**
- * Amber's "Aurora" main menu (killer560, 2026-10-16: his own picture of an orange aurora over a Minecraft valley at
- * sunset, "try taking that and editing the video for it ... make sure [the aurora lines] do line up for the render of
- * it"). Amber's Fancy scene in every instance since he approved it (2026-10-16, with the Fancy/Simple toggle); the old
- * embers stay reachable as {@code MainMenuScenes.AmberScene.EMBERS}.
- * <p>
- * The base is {@code textures/gui/amber_aurora.webp}, built by {@code killer560s-mod-logs/aurora-picture/make_aurora.py}
- * from his picture with the baked-in title and buttons removed and every aurora band followed across the holes they left.
- * It is 2560x2880 (killer560, 2026-10-16: "make the high res version"; the softer, less streaky look he picked): the
- * picture on top at 2560x1440, its animation maps below at the same size, sampled linearly ({@code .mcmeta} blur, and the
- * pipeline's own LINEAR sampler). The shader and the overlays work in 1920x1080 picture units whatever the texture size. One full-screen quad draws it through the
- * {@code killer560smod:pipeline/amber_aurora} shader ({@code shaders/core/amber_aurora.fsh}), sampled LINEAR, so all of
- * the motion is smooth at full resolution: the curtains ripple (traveling waves move the sky a few pixels sideways and up
- * and down, nothing on the land), each ray flickers softly on its own phase, light travels slowly along the bands, the
- * stars twinkle in place, the low sun's glow breathes, glints drift on the river and the lava pulses. The view never sways.
- * The clock rides in the quad's vertex color as a 24-bit fraction of a 600 s loop whose every motion is a whole number of
- * turns, so it wraps without a jump. A few soft embers drift up at the sides over it ({@link PictureScene} overlays).
- * <p>
- * If the pipeline is unavailable (VulkanMod, a failure) the picture is drawn still with the embers over it.
+ * Amber's "Aurora" main menu: {@code textures/gui/amber_aurora.webp} (picture 2560x1440 on top, its animation maps
+ * below, built by {@code make_aurora.py}) drawn by one full-screen quad through the
+ * {@code killer560smod:pipeline/amber_aurora} shader, so all motion is smooth at full resolution. The clock rides in
+ * the quad's vertex color as a 24-bit fraction of a 600 s loop whose every motion is a whole number of turns, so it
+ * wraps without a jump. Soft embers drift over it ({@link PictureScene} overlays). Without the pipeline (VulkanMod,
+ * a failure) the picture is drawn still. The old embers stay reachable as {@code MainMenuScenes.AmberScene.EMBERS}.
  */
 final class AmberAuroraScene {
 

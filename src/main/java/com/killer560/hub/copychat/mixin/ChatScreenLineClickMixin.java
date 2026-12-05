@@ -8,10 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Copy Chat's one click hook (see {@link CopyChatFeature}): Shift or Ctrl + left click copies the whole message, + right
- *  click the line, before vanilla resolves the click to a style (and before its Shift-click insertion). Anything else -
- *  a plain click, no line under the cursor, the feature off - falls through to vanilla unchanged. Same descriptor on
- *  26.1.2 and 26.2 (javap 2026-10-08). */
+/** Copy Chat's one click hook (see {@link CopyChatFeature}), ahead of vanilla's style resolution; anything that is not a copy falls through unchanged. */
 @Mixin(ChatScreen.class)
 public abstract class ChatScreenLineClickMixin {
 

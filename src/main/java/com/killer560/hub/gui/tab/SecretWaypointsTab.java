@@ -13,11 +13,7 @@ import java.util.List;
 import java.util.function.IntConsumer;
 import com.killer560.hub.compat.McCompat;
 
-/** Secret Waypoints settings - see
- *  {@link com.killer560.hub.secretwaypoints.SecretWaypointsFeature}'s class doc for the real room
- *  database this is built on (same one Live Map uses). Moved from a top-level {@code NewTab} entry into
- *  the "Secrets" folder 2026-09-21 (see {@link SecretsTab}) per killer560's menu-structure request - no
- *  behavior change, just a different accordion home. */
+/** Secret Waypoints settings, see {@link com.killer560.hub.secretwaypoints.SecretWaypointsFeature} (same room database Live Map uses). */
 public class SecretWaypointsTab extends BaseTab {
 
     public SecretWaypointsTab() {
@@ -50,7 +46,6 @@ public class SecretWaypointsTab extends BaseTab {
                 null, contentX, y, 220, 18));
         y += 22;
 
-        // killer560, 2026-10-05: "There should be a toggle to show princes and a toggle to show crypts."
         widgets.add(onOffButton("Show Crypts", cfg::isShowCrypts, cfg::setShowCrypts, cfg::save,
                 null, contentX, y, 220, 18));
         y += 22;
@@ -59,7 +54,6 @@ public class SecretWaypointsTab extends BaseTab {
                 null, contentX, y, 220, 18));
         y += 22;
 
-        // killer560, 2026-11-01: "make an option to not show crypts or princes after you get the 5 crypts or 1 prince."
         widgets.add(onOffButton("Hide Crypts After 5", cfg::isHideCryptsAfterFive, cfg::setHideCryptsAfterFive, cfg::save,
                 null, contentX, y, 220, 18));
         y += 22;
@@ -76,9 +70,7 @@ public class SecretWaypointsTab extends BaseTab {
                 v -> cfg.setLineWidth((float) v), cfg::save));
         y += 26;
 
-        // Per-type colors (killer560, 2026-09-27: "You can choose the colour for levers" - and there was no
-        // color picker for any of the other five either until now, same gap EtherwarpOverlayTab/MobEspTab's
-        // colorButton already closed for their own features).
+        // Per-type colors.
         int gap = 8;
         int colW = (contentWidth - gap) / 2;
         int col2X = contentX + colW + gap;

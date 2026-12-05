@@ -13,10 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Mining Profit/Hour tracker (killer560, verbatim: "Profit per hour tracker") - see
- * {@link MiningProfitTracker}'s class doc for exactly how items-gained and their coin value are measured.
- * Observational only (never clicks/moves), so not cheat-gated. On by default, like every profit tracker (killer560, 2026-10-04); a Mining category
- * tab.
+ * Mining Profit/Hour tracker, see {@link MiningProfitTracker} for how gains and their coin value are measured.
+ * Observational only, so not cheat-gated; on by default like every profit tracker.
  */
 public class MiningProfitTab extends BaseTab {
 

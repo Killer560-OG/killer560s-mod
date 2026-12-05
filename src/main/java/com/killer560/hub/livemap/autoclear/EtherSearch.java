@@ -5,22 +5,15 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * The etherwarp path search itself, with no Minecraft types in it.
+ * The etherwarp path search itself, with no Minecraft types in it. Every block is one byte from a {@link Grid} (built once
+ * per chunk section and kept, see {@link LevelEtherGrid}), the open set is a primitive binary heap over parallel arrays, the
+ * closed map is open-addressed on the packed block position, the search is one thread, and a leg finishes the moment any
+ * landing satisfies its goal rather than when it is popped.
  *
- * <p>killer560 (2026-10-04): "the found path needs to be faster, like 1-2 ms every time it has to calculate."
- * The reference port it replaces read every voxel through {@code LevelChunk.getBlockState}, a registry lookup for its
- * flags and, on every hit, a {@code VoxelShape} query for the collision top; it allocated a {@code Node}, a
- * {@code BlockPos} and a boxed map key per landing, ran four threads over one synchronized priority queue, and
- * expanded a fan of about a thousand rays per node. Here every block is one byte from a {@link Grid} (built
- * once per chunk section and kept - see {@link LevelEtherGrid}), the open set is a primitive binary heap over
- * parallel arrays, the closed map is open-addressed on the packed block position, the search is one thread,
- * and a leg finishes the moment any landing satisfies its goal rather than when that landing is popped.
- *
- * <p>Kept free of Minecraft imports on purpose, so {@code tools/bench/EtherSearchBench.java} can compile it on
- * its own and time it against the real room captures without booting a game. Every rule here is a straight
- * port of {@link TeleportUtils#traverseVoxels}, {@code etherwarpable} and {@code getEtherwarpDirection}, and the
- * look vector is computed with exactly the float arithmetic of {@link TeleportUtils#getLook} - the executor and
- * the sim's server-side etherwarp cast with that, so an aim found here lands where it was planned.
+ * <p>Kept free of Minecraft imports so {@code tools/bench/EtherSearchBench.java} can compile it alone. Every rule is a
+ * straight port of {@link TeleportUtils#traverseVoxels}, {@code etherwarpable} and {@code getEtherwarpDirection}, and the
+ * look vector uses exactly the float arithmetic of {@link TeleportUtils#getLook}, as the executor and the sim's server-side
+ * etherwarp do, so an aim found here lands where it was planned.
  */
 public final class EtherSearch {
 
@@ -140,9 +133,8 @@ public final class EtherSearch {
     private static volatile Fan cachedFan;
 
     /**
-     * The {@code generateRaycasts}: rows of pitch, each with as many yaws as keep the spacing even. The yaw is
-     * stored WRAPPED and the direction computed from the wrapped value, because the hop is executed with
-     * {@code getLook(wrapDegrees(yaw))} and 350 and -10 are not the same float arithmetic.
+     * The {@code generateRaycasts}: rows of pitch, each with as many yaws as keep the spacing even. The yaw is stored WRAPPED
+     * and the direction computed from it, because the hop runs {@code getLook(wrapDegrees(yaw))} and 350 and -10 differ in float arithmetic.
      */
     public static Fan fan(double range, float yawStep, float pitchStep) {
         Fan f = cachedFan;
@@ -183,8 +175,7 @@ public final class EtherSearch {
      * {@link TeleportUtils#traverseVoxels} with {@code etherwarp = true}: the first solid block along the ray,
      * and whether there are two blocks of standing room on top of it.
      *
-     * @return {@link #MISS}, {@link #BLOCKED} (solid but no room on it - {@link #hitX} etc. are still set) or
-     *         {@link #LANDS}
+     * @return {@link #MISS}, {@link #BLOCKED} (solid but no room on it, {@link #hitX} etc. still set) or {@link #LANDS}
      */
     public int cast(double x0, double y0, double z0, double x1, double y1, double z1) {
         rays++;
@@ -275,9 +266,8 @@ public final class EtherSearch {
     public float aimPitch;
 
     /**
-     * {@link TeleportUtils#getEtherwarpDirection} with {@code thorough = false}: an aim from {@code eye} that the
-     * real hop - this float yaw and pitch, for exactly {@code range} blocks - lands on the block. Sets
-     * {@link #aimYaw}/{@link #aimPitch}.
+     * {@link TeleportUtils#getEtherwarpDirection} with {@code thorough = false}: an aim from {@code eye} that the real hop
+     * (this float yaw and pitch, exactly {@code range} blocks) lands on the block. Sets {@link #aimYaw}/{@link #aimPitch}.
      */
     public boolean aim(double ex, double ey, double ez, int bx, int by, int bz, double range) {
         double cx = bx + 0.5 - ex;
@@ -311,12 +301,9 @@ public final class EtherSearch {
     }
 
     /**
-     * How far off the planned yaw and pitch the server may resolve a hop, in degrees. The use packet carries the
-     * RUNNING yaw (the player's unwrapped yaw plus the wrapped turn - never wrapped, per the anticheat rules), and a
-     * float near 900 or 10,000 degrees keeps fewer fraction bits than the wrapped aim it stands for: the sim's server
-     * wrapped 893.65979 back to 173.65979 where 173.65981 was planned (95-sim-map-warp, 2026-10-06), and that ray
-     * caught the corner of a block 13 blocks out that the planned one cleared by a few millionths of a block. Hypixel
-     * computes its look from the raw float, which loses the same bits. 0.01 degrees covers a running yaw up to about
+     * How far off the planned yaw and pitch the server may resolve a hop, in degrees. The use packet carries the RUNNING
+     * yaw (unwrapped, never wrapped, per the anticheat rules), and a float near 900 or 10,000 degrees keeps fewer fraction
+     * bits than the wrapped aim it stands for; Hypixel loses the same bits. 0.01 degrees covers a running yaw up to about
      * 100,000 degrees (a float's step there is 0.008) and is about a centimeter at 57 blocks.
      */
     public static final float AIM_MARGIN = 0.01f;
@@ -340,9 +327,8 @@ public final class EtherSearch {
     }
 
     /**
-     * {@link #aim} restricted to aims that {@link #holds}: every aim point in the same order, the first whose hop
-     * still lands on the block when the server reads the yaw or pitch a little off. Sets {@link #aimYaw}/{@link
-     * #aimPitch}.
+     * {@link #aim} restricted to aims that {@link #holds}: every aim point in the same order, the first whose hop still lands
+     * when the server reads the yaw or pitch a little off. Sets {@link #aimYaw}/{@link #aimPitch}.
      */
     public boolean aimFirm(double ex, double ey, double ez, int bx, int by, int bz, double range) {
         double cx = bx + 0.5 - ex;
@@ -370,9 +356,8 @@ public final class EtherSearch {
     }
 
     /**
-     * More top-face points for {@link #aimFirm}, off the half-block lattice: from a stand at a block's center, a line
-     * to another block's center (or its quarter points) with whole-number offsets runs exactly through block corners
-     * on the way - yaw 18.43495 is atan(1/3) - which is what makes an aim fragile in the first place.
+     * More top-face points for {@link #aimFirm}, off the half-block lattice: a line between block centers with whole-number
+     * offsets runs exactly through block corners (yaw 18.43495 is atan(1/3)), which is what makes an aim fragile.
      */
     private static final double[][] FIRM_POINTS = {
             {0.37, 0.97, 0.61}, {0.63, 0.97, 0.39}, {0.41, 0.97, 0.43}, {0.59, 0.97, 0.57},
@@ -380,19 +365,15 @@ public final class EtherSearch {
     };
 
     /**
-     * With this, {@link #aim} and {@link #aimPast} try {@link #AIM_ALL} rather than only the face points. Set for the
-     * planner's fine room search (EtherwarpPathfinder.finePlan) and nothing else: on the floor graph the extra points
-     * changed none of 7,354 plans of the 404-sim-planner-sweep, so the warm-up does not pay for them.
+     * With this, {@link #aim} and {@link #aimPast} try {@link #AIM_ALL} rather than only the face points. Set for the planner's
+     * fine room search (EtherwarpPathfinder.finePlan) only: on the floor graph the extra points changed no plan of the sweep.
      */
     public boolean extraPoints;
 
     /**
-     * What {@link #aim} and {@link #aimPast} try with {@link #extraPoints}, in order: the face points, then the
-     * off-lattice top points. A landing
-     * past a lip, steeply below him, can be seen only between the face points: from a ledge on Atlas (testkit
-     * 404-sim-planner-gaps) the hop to a stair 5 blocks down had no face point clear of the ledge's corner while two of
-     * these were, so the graph had no such edge and the planner proved "no way" to a block three warps off. The real
-     * hop is still cast for every one, so nothing is planned that does not land.
+     * What {@link #aim} and {@link #aimPast} try with {@link #extraPoints}, in order: the face points, then the off-lattice
+     * top points. A landing past a lip, steeply below him, can be seen only between the face points. The real hop is still
+     * cast for every one, so nothing is planned that does not land.
      */
     private static final double[][] AIM_ALL = concat(AIM_POINTS, FIRM_POINTS);
 
@@ -408,12 +389,10 @@ public final class EtherSearch {
     private final int[] blockZ = new int[26];
 
     /**
-     * {@link #aim}, same aim points in the same order and the same answer, but an aim point whose straight line
-     * passes through the inside of a block already seen to stop another line toward this target is not cast: the
-     * cast would stop at that block (or before it) and so cannot land on the target. Every point a full aim tries
-     * against a wall costs a whole cast from the eye; most of a partly hidden block's points are hidden by the same
-     * one or two blocks, so this skips most of them. {@code known} is a block a previous line toward the target
-     * stopped on, if the caller has one.
+     * {@link #aim}, same points in the same order and the same answer, but a point whose line passes through the inside of a
+     * block already seen to stop another line toward this target is not cast (it would stop there or earlier). Most of a
+     * partly hidden block's points are hidden by the same one or two blocks. {@code known} is a block a previous line toward
+     * the target stopped on, if the caller has one.
      */
     public boolean aimPast(double ex, double ey, double ez, int bx, int by, int bz, double range, boolean known,
                            int knownX, int knownY, int knownZ) {
@@ -475,9 +454,8 @@ public final class EtherSearch {
     }
 
     /**
-     * Whether the segment from the eye to a point passes through the INSIDE of a block (shrunk by a hair, so a line
-     * that only grazes an edge or a corner - where the voxel walk might pick either neighbor - does not count). A
-     * line through a block's inside is walked through that block, so a cast along it stops there or earlier.
+     * Whether the segment from the eye to a point passes through the INSIDE of a block (shrunk by a hair, so a line that only
+     * grazes an edge or corner does not count): a cast along it stops there or earlier.
      */
     static boolean segmentThroughBlock(double ex, double ey, double ez, double tx, double ty, double tz, int x, int y,
                                        int z) {
@@ -510,9 +488,8 @@ public final class EtherSearch {
     }
 
     /**
-     * How finely {@link #aimExact} looks at each face: a face is split into quarters this many times, so its smallest
-     * cells are {@code 1 / 2^depth} of a block across (4: a sixteenth, 256 cells a face). Every cell that is not
-     * proved hidden gets its center cast.
+     * How finely {@link #aimExact} looks at each face: split into quarters this many times, so the smallest cells are
+     * {@code 1 / 2^depth} of a block across (4: 256 cells a face). Every cell not proved hidden gets its center cast.
      */
     public int exactDepth = 4;
     /** Points inside the face a cell's corners and center are moved in by, so the walk enters the target block. */
@@ -526,16 +503,13 @@ public final class EtherSearch {
     public long exactPoints;
 
     /**
-     * Whether ANY firm aim from the eye lands on the block: {@link #AIM_ALL} first (the cheap common case), then every
-     * visible face split into cells down to {@link #exactDepth}. A cell whose four corners are all hidden behind the
-     * inside of one block already seen to stop a line is hidden as a whole (the block is convex and lies between the
-     * eye and the face, so it hides every line to a point between the corners too) and is not looked into; any other
-     * cell has its center cast, and is split further. A point counts only when the line to it reaches the block first
-     * AND the real hop - the float yaw and pitch toward it, cast the full range - lands on the block for every aim
-     * within {@link #AIM_MARGIN} ({@link #holds}). Sets {@link #aimYaw}/{@link #aimPitch}.
+     * Whether ANY firm aim from the eye lands on the block: {@link #AIM_ALL} first (the cheap common case), then every visible
+     * face split into cells down to {@link #exactDepth}. A cell whose four corners are all hidden behind the inside of one block
+     * already seen to stop a line is hidden as a whole (the block is convex) and not looked into; any other cell has its center
+     * cast and is split further. A point counts only when the line to it reaches the block first AND the real hop lands on the
+     * block for every aim within {@link #AIM_MARGIN} ({@link #holds}). Sets {@link #aimYaw}/{@link #aimPitch}.
      *
-     * <p>This is the planner's definition of "one etherwarp reaches it" (ExactWarpSearch): what he can line up by
-     * hand, to a sixteenth of a block, and that still lands when the server reads the yaw a hair off.
+     * <p>This is the planner's definition of "one etherwarp reaches it" (ExactWarpSearch).
      */
     public boolean aimExact(double ex, double ey, double ez, int bx, int by, int bz, double range) {
         double nx = Math.max(bx, Math.min(ex, bx + 1.0)) - ex;
@@ -898,15 +872,10 @@ public final class EtherSearch {
         double gy = leg.goalY;
         double gz = leg.goalZ;
         int s = 0;   // the start node, the first made after reset()
-        // AIM AT THE GOAL FROM EVERY NODE, not only from the start. The fan is 6 degrees of yaw by 7 of pitch, so
-        // a single block 14 blocks away (about 4 degrees across) can fall between every ray of every node the
-        // search reaches, and a leg whose goal IS one block - a click on a chest, a raised step - then expands
-        // the whole floor until the deadline. killer560's log (2026-10-04): "No single-room path ... within
-        // 57.0 blocks a hop" for a Tic Tac Toe chest 14 blocks from him, ten times in a row, 670 ms each. The
-        // aim is the same verified one directHop uses (the real float yaw/pitch is cast and must land on it).
-        // The goal block skips the blacklist and landingOk only while the leg's own goal test takes it: a door leg whose
-        // aim block lies in a trap room has it refused (newtrap-1121), and landing there anyway made the next warp go
-        // from inside the trap.
+        // AIM AT THE GOAL FROM EVERY NODE, not only the start: the fan is 6 degrees of yaw by 7 of pitch, so a single block 14 blocks
+        // away can fall between every ray, and a leg whose goal IS one block then expands the whole floor until the deadline. The aim
+        // is the verified one directHop uses. The goal block skips the blacklist and landingOk only while the leg's own goal test
+        // takes it: a door leg whose aim block lies in a trap room has it refused, else the next warp went from inside the trap.
         boolean goalOk = leg.isGoal.test(leg.goalX, leg.goalY, leg.goalZ);
         boolean goalAimable = goalOk && etherwarpable(leg.goalX, leg.goalY, leg.goalZ);
         while (heapSize > 0) {
@@ -1002,8 +971,7 @@ public final class EtherSearch {
                             fan.yaw[i], fan.pitch[i]);
                     mapPut(key, node);
                 }
-                // A landing that satisfies the goal finishes the leg on the spot. Weighted A* is not
-                // optimal anyway, and waiting for it to come out of the heap only buys more expansions.
+                // A landing that satisfies the goal finishes the leg at once: weighted A* is not optimal anyway.
                 if (leg.isGoal.test(hx, hy, hz)) {
                     return reconstruct(node);
                 }
@@ -1088,13 +1056,10 @@ public final class EtherSearch {
     }
 
     /**
-     * The fewest warps over a plan's OWN stops: stop i (i < k) stands where {@code hops[i]} stands, stop k is the
-     * plan's last landing ({@code lx, ly, lz}), and any stop may warp straight onto any later one that
-     * {@link #aimExact} reaches. A dynamic program from the last stop back, at most k(k-1)/2 exact aims, nearest-to-
-     * goal stops first so the furthest reachable wins a tie. Every landing is one the plan already had, so the plan's
-     * landing rules still hold. Returns {@code hops} itself when nothing is shorter or the deadline passes.
-     * pathfind-bench-1126: the floor graph's 18-point aims leave 15-45% more warps than the exact search on whole-floor
-     * trips, and a third of that comes back here in about a millisecond.
+     * The fewest warps over a plan's OWN stops: stop i (i < k) stands where {@code hops[i]} stands, stop k is the plan's last
+     * landing ({@code lx, ly, lz}), and any stop may warp straight onto any later one that {@link #aimExact} reaches. A dynamic
+     * program from the last stop back, nearest-to-goal stops first so the furthest reachable wins a tie. Every landing is one
+     * the plan already had. Returns {@code hops} itself when nothing is shorter or the deadline passes.
      */
     public List<Hop> shortcut(List<Hop> hops, int lx, int ly, int lz, double range, long deadlineNanos,
                               StopFilter filter) {
@@ -1142,9 +1107,8 @@ public final class EtherSearch {
     }
 
     /**
-     * The {@code smoothPath}: from each stop, jump to the furthest later stop one warp can reach, aimed with
-     * {@link #aim}. Where no later stop is aimable the search's own ray to the next one is kept - it reached that
-     * block by construction.
+     * The {@code smoothPath}: from each stop, jump to the furthest later stop one warp can reach, aimed with {@link #aim}.
+     * Where no later stop is aimable the search's own ray to the next one is kept.
      */
     public List<Hop> smooth(List<Hop> path, double range, boolean withLast) {
         if (path.size() < 2) {

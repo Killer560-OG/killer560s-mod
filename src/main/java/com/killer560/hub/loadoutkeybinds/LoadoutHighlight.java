@@ -16,21 +16,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Highlight Selected Loadout (killer560, 2026-11-03: "also in loadout if one is selected have it highlighted"): in Hypixel's
- * "(N/M) Loadouts" menu the loadout he has on gets a green slot background and border, behind the item (drawn from
- * {@code miningqol/mixin/CommissionMenuSlotMixin}). Draw-only: no click, no packet.
+ * Highlight Selected Loadout: in Hypixel's "(N/M) Loadouts" menu the loadout he has on gets a green slot background and
+ * border behind the item (drawn from {@code miningqol/mixin/CommissionMenuSlotMixin}). Draw-only: no click, no packet.
  *
- * <p>Which loadout is on: a loadout slot whose lore says so ("Selected", "Equipped", "Currently selected", "Click to
- * unequip"... a whole line, never "Click to equip"); when no slot's lore says it, the last "You equipped Loadout N!" line
- * Hypixel sent this session (his chat, 2026-11-02), placed on its page: twelve loadouts a page in
- * {@link LoadoutKeybindsFeature#LOADOUT_SLOTS} order. A RENAMED loadout is announced by its name ("You equipped Dwarven
- * Coms!", 2026-11-04): that name is matched to the slot whose item name equals it, else nothing is highlighted. The chat
- * lines are anchored, so a player's message cannot set them.
+ * <p>It is on when a slot's lore says so ("Selected", "Equipped", ... a whole line, never "Click to equip"); else by the
+ * last "You equipped Loadout N!" chat line, placed on its page (twelve a page, {@link LoadoutKeybindsFeature#LOADOUT_SLOTS}
+ * order). A renamed loadout is announced by name and matched to the slot with that item name, else nothing is
+ * highlighted. The chat lines are anchored, so a player's message cannot set them.
  */
 public final class LoadoutHighlight {
 
-    // Owner 2026-11-03: the old 0x60 fill under the item was "very dim". A strong fill, and a 2 px border on the slot's
-    // edge (x-1..x+17), outside the 16 px the item icon covers.
+    // A strong fill, and a 2 px border on the slot's edge (x-1..x+17), outside the 16 px the item icon covers.
     private static final int FILL = 0xB055FF55;
     private static final int BORDER = 0xFF55FF55;
     /** Hypixel's line; anchored with a bounded number, so "[VIP] Bob: You equipped Loadout 3!" never matches. */

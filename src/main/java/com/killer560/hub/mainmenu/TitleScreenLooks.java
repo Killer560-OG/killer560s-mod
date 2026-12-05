@@ -23,19 +23,16 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The Title Screen Switcher (killer560, 2026-10-16: "make a new instance called title screen gui that has our mod with a
- * button on the title screen to swap through different gui's you have built", then "add a button to replace the
- * multiplayer button that opens a menu to swap gui's"). It exists only in the Prism instance "Title Screen GUI", which
- * "will never be loaded into a server - only for testing the main menus": the instance carries the marker file
+ * The Title Screen Switcher. It exists only in the Prism instance "Title Screen GUI", which carries the marker file
  * {@link #MARKER_FILE} in its game folder (or a harness sets {@code -Dkiller560smod.titleScreenSwitcher=true}); with
- * neither, nothing here does anything and the title screen is the normal one.
+ * neither, nothing here does anything.
  *
  * <p>In that instance the title screen's Multiplayer button becomes {@code Main Menu Looks}, which opens
  * {@link TitleScreenLooksScreen} (every look, grouped by theme), and a small cycling button in the top right corner
  * steps through the same list (left click next, right click previous) with the current look's name on it.
  *
- * <p>A look is a session-only override: it never writes a setting, so the instance's saved choice is what comes back on
- * the next launch. {@link MainMenuLook#current()} and {@link MainMenuTheme#active()} read it, so it applies live.
+ * <p>A look is a session-only override: it never writes a setting. {@link MainMenuLook#current()} and
+ * {@link MainMenuTheme#active()} read it, so it applies live.
  */
 public final class TitleScreenLooks {
 
@@ -76,19 +73,17 @@ public final class TitleScreenLooks {
         l.add(variant(MenuTheme.OCEAN, "Cavern Falls", MainMenuScenes.OceanScene.CAVERN_FALLS,
                 "CAVERN_FALLS: your waterfall picture, animated (glowing falls, mist, the lake); Ocean's Fancy scene."));
         l.add(simple(MenuTheme.OCEAN, "Bubbles rising and wobbling, motes drifting, light from the surface (Ocean's Simple scene)."));
-        // killer560 (2026-10-16): "let's use the one with the player" - Dark lists only that look. MILKY_WAY (without her)
-        // and STARS stay in code (MainMenuScenes.DarkScene) but not here.
+        // Dark lists only the look with the player. MILKY_WAY and STARS stay in code (MainMenuScenes.DarkScene) but not here.
         l.add(variant(MenuTheme.DARK, "Milky Way", MainMenuScenes.DarkScene.MILKY_WAY_HERO,
                 "MILKY_WAY_HERO: your Milky Way picture in black and white, the caped character on the hill; Dark's Fancy scene."));
         l.add(simple(MenuTheme.DARK, "Stars twinkling and drifting, dust rising, the odd shooting star (Dark's Simple scene)."));
         l.add(plain(MenuTheme.LIGHT, "Soft Light", "Light's soft light, its only scene (Fancy and Simple)."));
-        // killer560 (2026-10-16): the designer's picture with droplets is Green's final look - "Remove the other ones from
-        // the title screen gui instance." The other Green scenes stay in code (MainMenuScenes.GreenScene) but not here.
+        // Green's final look is the designer's picture with droplets; the other Green scenes stay in code
+        // (MainMenuScenes.GreenScene) but not here.
         l.add(green("Slime Boss", MainMenuScenes.GreenScene.TARGET, GreenTheme.DEFAULT_GRADIENT,
                 "TARGET: the designer's picture, animated, with droplets (Viridian's Fancy scene), gradient C."));
         l.add(simple(MenuTheme.GREEN, "Fireflies wandering and blinking, spores drifting down (Viridian's Simple scene)."));
-        // killer560 (2026-10-16): "for custom on fancy or plain have it do the colors of their custom theme" - Custom's one
-        // scene, Fancy and Simple alike, is the embers in its own colors, so it has one look.
+        // Custom's one scene, Fancy and Simple alike, is the embers in its own colors, so it has one look.
         l.add(simple(MenuTheme.CUSTOM, "Custom's scene (Fancy and Simple): the Simple embers in the Custom colors."));
         LOOKS = Collections.unmodifiableList(l);
     }

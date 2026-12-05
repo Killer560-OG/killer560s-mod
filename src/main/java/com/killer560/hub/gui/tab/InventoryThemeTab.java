@@ -16,23 +16,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Custom Inventory Overlay settings - killer560's item 5.8, "Custom inventory overlay in the mod's
- *  theme." See {@link com.killer560.hub.inventorytheme.InventoryThemeFeature}'s class doc for exactly
- *  which vanilla screens/draws this re-skins. In-panel explanatory text is intentionally left out per
- *  the mod-wide "no in-panel paragraphs" rule - hover each control for its tooltip.
- *  <p>
- *  Rearranged 2026-10-18 (killer560): there is no Inventory Theme row in here (the card's switch is that setting); the first
- *  row is the Theme - Default follows the mod menu's theme, then the menu's themes, Vanilla and Custom - and while it is on
- *  Custom a Customize row opens {@link InventoryCustomizeScreen}. Hide Potion Effects left this tab (its own card since
- *  2026-11-02, {@link HidePotionEffectsTab}), and the Hotbar Scale slider sits with Theme Hotbar. */
+/** Custom Inventory Overlay settings - see {@link com.killer560.hub.inventorytheme.InventoryThemeFeature}'s class doc for which vanilla
+ *  screens it re-skins. The first row is the Theme (Default follows the mod menu's theme, then the menu's themes, Vanilla and Custom);
+ *  on Custom a Customize row opens {@link InventoryCustomizeScreen}. */
 public class InventoryThemeTab extends BaseTab {
 
     public InventoryThemeTab() {
         super("Inventory Theme");
     }
 
-    /** The card's switch, built with every drawer but not drawn in it: the setting is the card's own switch (killer560,
-     *  2026-10-18: "remove the inventory theme option because if the setting itself is on then that is on"). */
+    /** The card's switch, built with every drawer but not drawn in it: the setting is the card's own switch. */
     private SettingsButtonWidget cardSwitch;
 
     @Override

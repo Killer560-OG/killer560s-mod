@@ -26,15 +26,13 @@ import java.util.Map;
 import java.util.regex.Matcher;
 
 /**
- * The contents of Hypixel's /loadouts pages as last seen (loadoutpick-1105, killer560 2026-11-05: the loadout picker
- * "doesnt show the actual loadout"; loadout1-1105: every page, for the picker's Next Page), kept per account in memory and
- * in {@code killer560smod-loadout-cache.json} (page 1 under the account, page N under {@code account#N}, the page count
+ * The contents of Hypixel's /loadouts pages as last seen, kept per account in memory and in
+ * {@code killer560smod-loadout-cache.json} (page 1 under the account, page N under {@code account#N}, the page count
  * under {@code account#pages}) so the picker can draw them after a restart. A cache, not a setting: it stays out of
- * profiles. Read off the render thread; the file is written on {@link SharedWriter}, and only when a page changed.
+ * profiles. Read off the render thread; written on {@link SharedWriter}, only when a page changed.
  * <p>
- * A page is never taken while the cursor holds an item (loadout1-1105): a click on a loadout, by him or by Loadout
- * Keybinds' swap, puts that loadout's item on the cursor on the client until Hypixel answers, and the swap closes the menu
- * before it does, so the page used to be saved with the clicked loadout's slot empty (his loadout 1 showed no icon).
+ * A page is never taken while the cursor holds an item: a clicked loadout's item sits on the cursor until Hypixel
+ * answers, so the page would be saved with that slot empty.
  */
 public final class InvSortLoadoutCache {
 

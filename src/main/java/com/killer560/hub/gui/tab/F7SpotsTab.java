@@ -29,17 +29,9 @@ import java.util.function.Consumer;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * F7 Spots settings - walk-to waypoints and Last Breath aim spots (see {@link F7SpotsFeature}). Everything
- * defaults OFF and both coordinate lists start empty; the "Add ... Here" buttons and
- * {@code killer560smod-f7spots.json} are how they get filled.
- * <p>
- * The "New waypoint"/"New aim spot" dropdowns only decide what the NEXT added entry is tagged with - they are
- * screen-local, not saved settings. "Auto" tags it with wherever you're standing right now (current floor/phase,
- * your class).
- * <p>
- * <b>2026-09-21:</b> Storm's crush timer (HUD, title, purple pad highlight, pad cycle) moved to the Tick Timers
- * tab - killer560: "Move them to Tick Timers. One home per timer. F7 Spots keeps its waypoints; every countdown
- * lives on Tick Timers." See {@code ticktimers.CrushTimer} / {@code TickTimersTab}.
+ * F7 Spots settings - walk-to waypoints and Last Breath aim spots (see {@link F7SpotsFeature}). Everything defaults OFF and both
+ * lists start empty; the "Add ... Here" buttons and {@code killer560smod-f7spots.json} fill them. The "New waypoint"/"New aim spot"
+ * dropdowns only tag the NEXT added entry ("Auto": current floor/phase and class); they are screen-local, not saved.
  */
 public class F7SpotsTab extends BaseTab {
 
@@ -76,8 +68,6 @@ public class F7SpotsTab extends BaseTab {
         int col2X = contentX + colW + gap;
         int y = contentY;
 
-        // No switch over the whole tab (killer560, 2026-10-14): Walk Waypoints and Aim Spots are independent, each has
-        // its own switch, and the card is ON while either is.
 
         // ---- Walk-to waypoints ----
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Walk-To Waypoints", false));

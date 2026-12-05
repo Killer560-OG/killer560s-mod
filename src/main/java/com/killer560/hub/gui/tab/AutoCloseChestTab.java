@@ -7,8 +7,8 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Auto Close Chest settings: Close On Any Key (every build, featE-1108) and the cheat-only Auto, which closes the chest
- *  before it opens (killer560, 2026-10-07; 2026-11-09 rework). See {@link com.killer560.hub.autoclosechest.AutoCloseChestFeature}. */
+/** Auto Close Chest settings: Close On Any Key (every build) and the cheat-only Auto, which closes the chest before it
+ *  opens. See {@link com.killer560.hub.autoclosechest.AutoCloseChestFeature}. */
 public class AutoCloseChestTab extends BaseTab {
 
     public AutoCloseChestTab() {

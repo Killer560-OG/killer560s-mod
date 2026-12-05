@@ -6,11 +6,8 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Mask/pet invincibility timer settings - see
- *  {@link com.killer560.hub.maskinvincibility.MaskInvincibilityFeature}'s class doc for the real
- *  proc detection this is built on. The cheat-build auto-swap
- *  ({@link com.killer560.hub.maskinvincibility.MaskSwapper}) has its own red section, {@link AutoMaskTab},
- *  since 2026-10-04. */
+/** Mask/pet invincibility timer settings, see {@link com.killer560.hub.maskinvincibility.MaskInvincibilityFeature}.
+ *  The cheat-build auto-swap has its own tab, {@link AutoMaskTab}. */
 public class MaskInvincibilityTab extends BaseTab {
 
     public MaskInvincibilityTab() {
@@ -48,8 +45,7 @@ public class MaskInvincibilityTab extends BaseTab {
         }
         y += 22;
 
-        // killer560 9.1: "add an option to only show the invulnerabilites in dungeons, and one for boss only".
-        // Even halves of the tab's real content width, same fix as Announce In Chat/To Party just below.
+        // Even halves of the tab's content width, like Announce In Chat/To Party below.
         int gateGap = 8;
         int gateW = (contentWidth - gateGap) / 2;
         widgets.add(onOffButton("Only In Dungeons", cfg::isOnlyInDungeons, cfg::setOnlyInDungeons, cfg::save,
@@ -59,7 +55,7 @@ public class MaskInvincibilityTab extends BaseTab {
                 null, contentX + gateW + gateGap, y, gateW, 18));
         y += 22;
 
-        // Announce To Party is the only announce (killer560, 2026-10-18: "remove the announce in chat option"), full width.
+        // Announce To Party is the only announce, full width.
         widgets.add(onOffButton("Announce To Party", cfg::isAnnounceToParty, cfg::setAnnounceToParty, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 24;

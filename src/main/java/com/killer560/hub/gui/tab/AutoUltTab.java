@@ -10,10 +10,8 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Auto Ult (F7/M7 boss, Healer/Tank) - see {@code com.killer560.hub.cheatutils.CheatUtils}. Cheat build
- *  only; split out of the old "Cheat Utils" tab 2026-09-20 per killer560: "Make auto ult its own category
- *  as well" - shares {@link CheatUtilsConfig} with {@code CheatUtilsTab} (deleted 2026-09-21), {@link AutoGfsTab} and
- *  {@link AutoChocolateFactoryTab}; the config file itself was not split. */
+/** Auto Ult (F7/M7 boss, Healer/Tank), cheat build only; see {@code com.killer560.hub.cheatutils.CheatUtils}. Shares
+ *  {@link CheatUtilsConfig} with {@link AutoGfsTab} and {@link AutoChocolateFactoryTab}. */
 public class AutoUltTab extends BaseTab {
 
     private static final int BTN_W = 220;
@@ -56,7 +54,7 @@ public class AutoUltTab extends BaseTab {
         toggle(w, contentX, y, "On Goldor Factory Destroyed", cfg::isUltGoldorFactory, cfg::setUltGoldorFactory, null);
         y[0] += 4;
 
-        // Which of your classes it ults for (killer560, 2026-11-01). "Class" above only says how your class is found.
+        // Which of your classes it ults for; "Class" above only says how your class is found.
         w.add(com.killer560.hub.gui.SectionHeaders.row(contentX, y[0], BTN_W, "Ult For", true));
         y[0] += 16;
         for (com.killer560.hub.dungeonclass.DungeonClass c : com.killer560.hub.dungeonclass.DungeonClass.values()) {

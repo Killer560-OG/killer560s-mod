@@ -15,11 +15,8 @@ import java.util.List;
 import java.util.function.IntConsumer;
 
 /**
- * Auto Inventory Sorter settings (rebuilt 2026-10-08 to killer560's list: "There should be the toggle, a button to open
- * a menu that has the inventories you saved shown ... You should be able to set keybinds to swap to different
- * inventories ... it should have a slider for ticks between sorting ... Have a random slider"). Layouts are made,
- * renamed and deleted in {@link InventorySorterScreen} ({@code /invsort}); this tab is the switch, the menu button,
- * the two pacing sliders and one key per saved layout.
+ * Auto Inventory Sorter settings: layouts are made, renamed and deleted in {@link InventorySorterScreen} ({@code /invsort}); this tab is
+ * the switch, the menu button, the two pacing sliders and one key per saved layout.
  */
 public class InventorySorterTab extends BaseTab implements KeyCaptureTab {
 
@@ -88,7 +85,7 @@ public class InventorySorterTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 22;
 
-        // A key that opens the layouts menu (killer560, 2026-11-01).
+        // A key that opens the layouts menu.
         boolean openListening = OPEN_MENU.equals(capturingFor);
         widgets.add(SettingsButtonWidget.builder(Component.literal(openListening ? "Press any key..."
                         : "Open Menu Key: " + CommandKeybindsTab.bindName(cfg.getOpenMenuKey())), btn -> {
@@ -105,7 +102,7 @@ public class InventorySorterTab extends BaseTab implements KeyCaptureTab {
                 requestRebuild, contentX, y, contentWidth, 18));
         y += 22;
 
-        // Dump Into Chest (killer560, 2026-11-04).
+        // Dump Into Chest.
         widgets.add(onOffButton("Dump Button On Chests", cfg::isDumpButton, cfg::setDumpButton, cfg::save, requestRebuild,
                 contentX, y, contentWidth, 18));
         y += 22;
@@ -147,9 +144,8 @@ public class InventorySorterTab extends BaseTab implements KeyCaptureTab {
             y += 20;
         }
 
-        // Cheat block (coordinator, 2026-11-01): Instant sends clicks with no inventory open and no close - the shape
-        // that got him limboed for "Bad client inventory move" (killer560s-mod-logs/invwalk-legit-model.md). Compiled out
-        // of the legit build.
+        // Cheat block: Instant sends clicks with no inventory open and no close, the shape that got a player limboed for "Bad client inventory
+        // move" (killer560s-mod-logs/invwalk-legit-model.md). Compiled out of the legit build.
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             y += 6;
             widgets.add(com.killer560.hub.gui.SectionHeaders.row(contentX, y, contentWidth, "Instant", true));

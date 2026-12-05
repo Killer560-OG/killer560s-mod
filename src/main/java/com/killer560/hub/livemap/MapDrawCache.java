@@ -15,28 +15,17 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * The Dungeon Map HUD's painted output, kept between frames (FPS pass, 2026-10-15).
+ * The Dungeon Map HUD's painted output, kept between frames: what the map draws changes a few times a second at most,
+ * so the render-state elements one part hands to {@link GuiRenderState} are RECORDED ({@code livemap/mixin/MapDrawCacheGuiRenderStateMixin}
+ * hands every {@code add*} call here while a {@link Segment} records) and, on a later frame with an identical {@link Key},
+ * handed to the render state again in the same order, so the pixels are the same. A {@link GuiTextRenderState} keeps its
+ * glyph layout once prepared; that belongs to the font's textures, so {@link #fontGeneration} (bumped by
+ * {@code FontSet.reload}) is part of every key.
  *
- * <p>What the map draws is a function of state that changes a few times a second at most - rooms, doors, map item
- * states, labels, settings - but it used to be worked out and submitted from scratch every frame: every room's state
- * and color, every door's color from its neighbors, every label and checkmark run, a fresh render-state object per
- * fill and per line of text, and for every line a fresh glyph layout in the GUI renderer. The heaviest HUD element
- * under ALL ON (95-perf-features: ~55 us and ~19.5 KB a frame).
- *
- * <p>So the render-state elements one part of the map hands to {@link GuiRenderState} are RECORDED
- * ({@code livemap/mixin/MapDrawCacheGuiRenderStateMixin} hands every {@code add*} call here while a {@link Segment}
- * records), and on a later frame whose {@link Key} is identical the same elements are handed to the render state again,
- * in the same order, through the same methods - so they are layered against the rest of the HUD exactly as a fresh
- * draw would be, and the pixels are the same. A {@link GuiTextRenderState} keeps its glyph layout once prepared, so a
- * replayed line of text is not laid out again either; that layout belongs to the font's glyph textures, which is why
- * {@link #fontGeneration} (bumped by {@code FontSet.reload}) is part of every key.
- *
- * <p>The keys are the inputs, compared exactly (no hashes): see {@code LiveMapHudElement.render}. With
- * {@code -Dkiller560.livemap.verifyCache=true} (testkit) every replayed frame is ALSO painted fresh into a scratch
- * segment that is not submitted, and compared element by element with what was replayed; {@link #stats()} counts the
- * frames that differed, split by whether the cached copy was built in the same client tick (state that changed between
- * two frames of one tick: shown at the next tick, at most 50 ms later) or in an earlier tick (an input the key misses,
- * i.e. a bug).
+ * <p>Keys are the inputs, compared exactly (see {@code LiveMapHudElement.render}). With {@code -Dkiller560.livemap.verifyCache=true}
+ * (testkit) every replayed frame is also painted fresh into an unsubmitted scratch segment and compared; {@link #stats()}
+ * counts the differing frames, split by whether the cached copy came from the same tick (shown at the next tick) or an
+ * earlier one (an input the key misses, a bug).
  *
  * <p>Render thread only.
  */
@@ -75,8 +64,7 @@ public final class MapDrawCache {
             return false;
         }
         if (depth > 0) {
-            // Called from inside a recorded call (addGuiElement opens a new layer with up() when the element overlaps
-            // one below): that is the render state's own doing and happens again when the outer call is replayed.
+            // Called from inside a recorded call (addGuiElement opens a new layer with up() when the element overlaps one below): the render state's own doing, repeated when the outer call is replayed.
             depth++;
             return false;
         }
@@ -418,8 +406,7 @@ public final class MapDrawCache {
             return false;
         }
         if (a instanceof GuiTextRenderState ta) {
-            // By reflection, every field but the lazily built layout: 26.2 made most of them private, and a release
-            // jar runs remapped, so they are found by type rather than by name. Test-only (verify mode).
+            // By reflection, every field but the lazily built layout: 26.2 made most private and a release jar is remapped, so found by type, not name. Test-only (verify mode).
             GuiTextRenderState tb = (GuiTextRenderState) b;
             ta.ensurePrepared();
             tb.ensurePrepared();

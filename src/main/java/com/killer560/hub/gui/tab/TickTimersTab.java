@@ -14,13 +14,9 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import com.killer560.hub.compat.McCompat;
 
-/** Tick Timers settings - see {@link com.killer560.hub.ticktimers.TickTimersFeature}'s class doc for
- *  the real chat triggers/tick counts this is built on.
- *  <p>
- *  <b>2026-09-21:</b> Storm's pad highlight moved here from the F7 Spots tab - killer560: "Move them to Tick Timers. One
- *  home per timer." <b>2026-11-02:</b> Storm has one line ("Storm Line", {@code ticktimers.StormLine}); the
- *  old "Storm", "Pad Cycle Timer", crush HUD, crush title, interval, warning and trigger rows are gone (killer560: "for
- *  storm there should be no option for crush or storm there, remove those as settings"). */
+/** Tick Timers settings, see {@link com.killer560.hub.ticktimers.TickTimersFeature}'s class doc for the chat triggers
+ *  and tick counts. Storm's pad highlight lives here (one home per timer); Storm has one line ("Storm Line",
+ *  {@code ticktimers.StormLine}) with no crush or pad-cycle options. */
 public class TickTimersTab extends BaseTab {
 
     public TickTimersTab() {
@@ -63,11 +59,11 @@ public class TickTimersTab extends BaseTab {
                 null, col3, y, 108, 18));
         y += 22;
 
-        // Folded in from the old Goldor Frenzy Timer tab (2026-09-20 merge) - see TickTimersFeature's class doc.
+        // Folded in from the old Goldor Frenzy Timer tab, see TickTimersFeature's class doc.
         widgets.add(onOffButton("Show Total", cfg::isGoldorShowTotal, cfg::setGoldorShowTotal, cfg::save,
                 null, col1, y, 108, 18));
 
-        // The reference 1.2.9 floor7/TickTimers.kt "Maxor Start" - in the slot the removed clear Death Tick had.
+        // "Maxor Start" (reference floor7/TickTimers.kt), in the slot the removed clear Death Tick had.
         widgets.add(onOffButton("Maxor Start", cfg::isMaxorStartTimer, cfg::setMaxorStartTimer, cfg::save,
                 null, col3, y, 108, 18));
         y += 26;

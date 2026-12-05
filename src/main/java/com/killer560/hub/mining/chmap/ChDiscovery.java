@@ -11,20 +11,9 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * What has been found in the Crystal Hollows lobby we are in now.
- *
- * <p>killer560 (2026-09-30) asked for two maps that differ in one thing only: the legit one "will only get
- * structures based off of if I'm actually in them or not", and the cheat one "should scan everything in
- * range to note whether it is there or not". Both end up here; {@link ChFind.Source} records which produced
- * a given find, so the distinction survives being drawn, saved and shared.
- *
- * <p><b>Per lobby, and thrown away when the lobby changes.</b> Hypixel lays the Crystal Hollows out
- * differently on every server, so a find from the last lobby is not merely stale, it is wrong - it would
- * draw a border round terrain that is now something else entirely. The lobby is identified the same way the
- * relay identifies it, and anything learned under a different id is dropped rather than migrated.
- *
- * <p>Nothing here decides what to DRAW - that is the map's job - and nothing here talks to the network. The
- * sharing layer reads {@link #all()} and feeds {@link #addShared} back in.
+ * What has been found in the Crystal Hollows lobby we are in now. The legit map records only structures you stand in;
+ * the cheat map also scans in range ({@link ChFind.Source} records which). Per lobby: anything learned under a different
+ * lobby id is dropped, since Hollows layouts differ per server. Nothing here draws or touches the network.
  */
 public final class ChDiscovery {
 
@@ -45,12 +34,7 @@ public final class ChDiscovery {
     private ChDiscovery() {
     }
 
-    /**
-     * Starts watching where he is.
-     *
-     * <p>Guarded and caught the same way the other mining trackers are: discovery is a convenience, and a
-     * failure in it must never take a tick handler down with it.
-     */
+    /** Starts watching where he is; guarded and caught like the other mining trackers so a failure never takes a tick handler down. */
     public static void register() {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
                 com.killer560.hub.util.FeatureGuard.end("ChDiscovery", client -> {
@@ -63,11 +47,8 @@ public final class ChDiscovery {
     }
 
     /**
-     * Notices where he is standing, every tick, and records it against the structure he is in.
-     *
-     * <p>This is the whole of the LEGIT map's discovery: no scanning, nothing read beyond the area name the
-     * sidebar already publishes and his own position. Standing in the Mines of Divan is what puts the Mines
-     * of Divan on the map, and walking around inside widens its border to the part he has actually covered.
+     * Notices where he is standing every tick and records it against the structure he is in: the whole of the LEGIT
+     * map's discovery (the sidebar area name plus his position, no scanning).
      */
     public static void tick(Minecraft client) {
         // The same check the CH profit tracker and the map screen already use, rather than a new one.
@@ -89,13 +70,7 @@ public final class ChDiscovery {
                 client.player.getX(), client.player.getY(), client.player.getZ());
     }
 
-    /**
-     * Records a position as belonging to a structure, widening what is known rather than replacing it.
-     *
-     * <p>A find that was SCANNED is upgraded to VISITED when he actually walks into it, never the other way
-     * round: having stood somewhere is a stronger claim than having seen it from outside, and a later scan
-     * must not quietly downgrade it.
-     */
+    /** Records a position as belonging to a structure, widening what is known. A SCANNED find becomes VISITED when he walks into it, never the reverse. */
     public static synchronized void record(ChStructure structure, ChFind.Source source,
                                            double x, double y, double z) {
         if (structure == null) {
@@ -118,14 +93,7 @@ public final class ChDiscovery {
         }
     }
 
-    /**
-     * Folds in a find someone else sent.
-     *
-     * <p>Only when it is for THIS lobby - the caller checks that, because the room id is the sharing layer's
-     * business - and never as an upgrade over something he found himself. A shared find widening his own box
-     * is fine and useful; a shared find overwriting the source of one is not, because then the map could not
-     * tell him which parts of it he has actually been to.
-     */
+    /** Folds in a shared find, only for THIS lobby (the caller checks) and never as an upgrade over one he found himself. */
     public static synchronized void addShared(ChFind incoming) {
         if (incoming == null || incoming.structure == null) {
             return;
@@ -174,14 +142,7 @@ public final class ChDiscovery {
         lastArea = "";
     }
 
-    /**
-     * Drops everything if we have moved to a different lobby.
-     *
-     * <p>Called from every entry point rather than from a world-change event, because the id arrives
-     * asynchronously - the sidebar id shows some time after the join - so "which lobby is this"
-     * can change while we are already standing in the new one. Checking on use means the first find after a
-     * swap lands in the right place even though nothing told us the moment it happened.
-     */
+    /** Drops everything if we have moved to a different lobby. Called from every entry point because the sidebar id arrives some time after the join. */
     private static void ensureCurrentLobby() {
         String now = com.killer560.hub.relay.HypixelLocation.lobbyKey();
         if (now == null) {

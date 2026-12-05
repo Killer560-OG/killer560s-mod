@@ -68,8 +68,7 @@ public class NucleusProfitScreen extends ProfitTrackerScreen {
                 : "Tracker is off - turn it on in Settings > Mining > Nucleus Run Profit";
     }
 
-    /** One running sum, not records split by account or profile (it predates ProfitScope), so the scope bar always
-     *  reads "All Profit" - see MiningProfitScreen. */
+    /** One running sum, not records split by account or profile, so the scope bar always reads "All Profit" (see MiningProfitScreen). */
     private static final ProfitScope.Filter ALL = new ProfitScope.Filter();
 
     @Override

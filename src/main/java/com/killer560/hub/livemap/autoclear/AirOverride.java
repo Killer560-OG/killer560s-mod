@@ -3,10 +3,8 @@ package com.killer560.hub.livemap.autoclear;
 import java.util.Set;
 
 /**
- * A grid that reads given blocks as air: the blocks Breaker Aura will have broken by the time an Auto Routes path
- * flies past them. killer560 (2026-10-11): "the path node specifically should look at all blocks added to breaker
- * aura and treat those as not existing when it plans its route as they should be broken whenever it goes by". Both
- * the line of sight (a ray passes them) and standing room (a landing under one has its head room) read them as air.
+ * A grid that reads given blocks as air: the blocks Breaker Aura will have broken by the time an Auto Routes path flies past
+ * them. Both the line of sight (a ray passes them) and standing room (a landing under one has its head room) read them as air.
  *
  * <p>Only for a planner's own search: the floor graph is shared with the Interactive Map and caches what its rays saw,
  * so it is never handed one of these. No Minecraft imports (tools/bench compiles it).

@@ -23,27 +23,9 @@ import java.util.function.DoubleConsumer;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
-/** Health and Mana Bars - the home for the mod's own player-status bars.
- *  <p>
- *  Created 2026-09-30 from killer560's request to move the vanilla bar hides out of Object Hider; the custom bars
- *  and texts ({@link StatElements}) arrived 2026-10-04. Every vanilla-bar hide here still reads and writes the SAME
- *  {@link ObjectHiderConfig} fields under the same JSON keys it always did.
- *  <p>
- *  Redone 2026-10-07, killer560: "redo the bar section. It is way too complicated looking. Also no one needs to
- *  adjust scale there, they just use the edit hud menu portion." The four nested dropdowns are gone and the per-readout
- *  Scale sliders were removed: they wrote the very same {@code HudConfig} scale the HUD editor scrolls
- *  ({@code hud.setScale(r.hudId, ...)}), so every saved size is already the editor's and keeps drawing through
- *  {@code HudElementRegistry.resolveScale}. Bar Width and Bar Height stay: they set the bars' SHAPE (length against
- *  thickness, independently, and leave the number on the bar its normal size), which a uniform scale cannot do. Since
- *  the same day each bar can also be resized on its own in the HUD editor; the sliders set every bar at once.
- *  <p>
- *  Regrouped later that day, killer560: "Make the menu have text next to text and bars next to bars", and "remove the
- *  classic display option, that is not needed". The page is the Stat Bars switch, then <b>Bars</b> - every bar in a
- *  two-column grid, each with its color once it is on, then the bar settings - then <b>Text</b> - every text readout
- *  in the same grid, then Text Shadow - then <b>Hide</b>: the vanilla bars Stat Bars hides, and what is always hidden
- *  (Hypixel's own stat text and the vanilla XP bar included). Classic Display is gone (see
- *  {@code PlayerStatsConfig.migrateClassic}). Vitality and XP joined both grids; while an XP readout is on, the vanilla
- *  XP bar's hide is offered right under it too, since a custom XP bar mostly makes sense instead of the vanilla one. */
+/** Health and Mana Bars - the home for the mod's own player-status bars and texts ({@link StatElements}) and the vanilla bar hides, which
+ *  read and write the {@link ObjectHiderConfig} fields. Bar Width and Bar Height set the bars' SHAPE; scale is the HUD editor's
+ *  ({@code hud.setScale}, resolved by {@code HudElementRegistry.resolveScale}), so there are no per-readout Scale sliders. */
 public class HealthAndManaBarsTab extends BaseTab {
 
     private static final int GAP = 6;
@@ -51,7 +33,7 @@ public class HealthAndManaBarsTab extends BaseTab {
     private static final int ROW = 22;
     /** Width of the "Color: ■" button beside a readout's toggle. */
     private static final int SWATCH_W = 52;
-    /** Bar Size moves in halves (killer560, 2026-10-19). */
+    /** Bar Size moves in halves. */
     private static final double BAR_SIZE_STEP = 0.5;
 
     /** The Bars grid, two to a row, in reading order. */
@@ -78,7 +60,7 @@ public class HealthAndManaBarsTab extends BaseTab {
     /** True while {@link #editorWidgets} builds the page for Edit Bars' settings panel: every row but Edit Bars itself. */
     private boolean inEditor;
 
-    /** This page's rows for Edit Bars' settings panel (barsedit-1104): the same widgets and setters as the menu's. */
+    /** This page's rows for Edit Bars' settings panel: the same widgets and setters as the menu's. */
     public List<AbstractWidget> editorWidgets(int x, int y, int width, Runnable requestRebuild) {
         inEditor = true;
         try {
@@ -123,16 +105,11 @@ public class HealthAndManaBarsTab extends BaseTab {
     }
 
     /**
-     * Simplified 2026-10-12 (killer560: "go through and simplify the health and mana bar menu, there are just way too many
-     * things going on there and it should be far simpler"). The page is what most people touch - Stat Bars, Edit Bars,
-     * which bars are on, Style and Text Size - and one {@link CollapsibleSection} "Advanced", closed by default and
-     * remembered ({@code PlayerStatsConfig.menuAdvancedOpen}), holding everything else: Layout, the bar look (corners,
-     * icons, number, smooth fill, damage ghost, background, length and thickness), the colors in one grid, the text
-     * readouts and the vanilla hides. Every setting is the same field as before; only where its row sits changed. The
-     * "Hide Vanilla XP Bar" row was a second copy of Hide's "XP Bar And Level" and is gone (the setting stays there).
+     * The page shows what most people touch - Stat Bars, Edit Bars, which bars are on, Style and Text Size - and one
+     * {@link CollapsibleSection} "Advanced", closed by default and remembered ({@code PlayerStatsConfig.menuAdvancedOpen}), holding
+     * Layout, the bar look, the colors, the text readouts and the vanilla hides.
      */
-    /** The XP bar and stat text hides never depended on Stat Bars. Several independent features side by side, so the card is ON while any is on
-     *  (CLAUDE.md masterToggles rule; menufix-1102 sweep). */
+    /** The XP bar and stat text hides never depended on Stat Bars. Independent features side by side, so the card is ON while any is on. */
     @Override
     public java.util.List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(
             java.util.List<net.minecraft.client.gui.components.AbstractWidget> built) {
@@ -141,8 +118,8 @@ public class HealthAndManaBarsTab extends BaseTab {
         if (rows.size() == labels.length || scanningForSearch) {
             return rows;
         }
-        // The hides sit in Advanced, which is closed by default and then not built, so the card read only Stat Bars
-        // (testkit 525 on ship-1102m). Build the page with Advanced open, as the search does, for the missing rows.
+        // The hides sit in Advanced, which is closed by default and then not built, so the card read only Stat Bars.
+        // Build the page with Advanced open, as the search does, for the missing rows.
         java.util.List<net.minecraft.client.gui.components.AbstractWidget> full;
         scanningForSearch = true;
         try {
@@ -182,7 +159,7 @@ public class HealthAndManaBarsTab extends BaseTab {
         y[0] += 24;
 
         if (showAll && !inEditor) {
-            // The bars' own editor (2026-10-08): Edit HUD no longer lists them; this and Home's "Edit Bars" open it.
+            // The bars' own editor: this and Home's "Edit Bars" open it.
             widgets.add(SettingsButtonWidget.builder(Component.literal("Edit Bars"), btn -> {
                         Minecraft client = Minecraft.getInstance();
                         if (com.killer560.hub.gui.ModScreen.refuseWithoutWorld("Edit Bars")) {
@@ -219,8 +196,7 @@ public class HealthAndManaBarsTab extends BaseTab {
 
         if (showAll) {
             note(widgets, contentX, contentWidth, y, "Look");
-            // Layout (2026-10-07): Predefined puts the readouts in areas round the hotbar (StatLayout), Custom leaves
-            // each where Edit Bars put it.
+            // Layout: Predefined puts the readouts in areas round the hotbar (StatLayout), Custom leaves each where Edit Bars put it.
             widgets.add(SettingsButtonWidget.cycling(Component.literal("Layout: "
                             + (ps.isPredefinedLayout() ? "§6Predefined" : "§6Custom")), (btn, dir) -> {
                         ps.setPredefinedLayout(!ps.isPredefinedLayout());
@@ -245,9 +221,8 @@ public class HealthAndManaBarsTab extends BaseTab {
             toggle(widgets, col2, y[0], half, "Damage Ghost", ps::isBarDamageGhost, ps::setBarDamageGhost, ps::save,
                     null);
             y[0] += ROW;
-            // Every bar at once; one bar on its own is sized by dragging its edges in Edit Bars. Predefined's shared
-            // size has had its own Bar Size row below since 2026-10-19 (he asked for it in 0.5 steps); per-readout scale
-            // sliders stay gone (killer560, 2026-10-07: "no one needs to adjust scale there"; testkit 393).
+            // Every bar at once; one bar on its own is sized by dragging its edges in Edit Bars. Predefined's shared size has its own
+            // Bar Size row below; per-readout scale sliders are not offered.
             slider(widgets, contentX, y[0], half, () -> "Bar Width: " + ps.getBarWidth(),
                     (ps.getBarWidth() - PlayerStatsConfig.MIN_BAR_WIDTH)
                             / (double) (PlayerStatsConfig.MAX_BAR_WIDTH - PlayerStatsConfig.MIN_BAR_WIDTH),
@@ -265,10 +240,9 @@ public class HealthAndManaBarsTab extends BaseTab {
                         ThemedSliderButton.saveOnRelease(() -> ps.save());
                     });
             y[0] += ROW;
-            // Bar Size (killer560, 2026-10-19: the bar size slider should move in 0.5 increments): the size every readout
-            // shares in the Predefined layout, the same value scrolling a bar in Edit Bars changes (that scroll keeps its
-            // 0.1 step). 0.5x to 3.0x, six stops. Custom sizes each readout on its own in Edit Bars, so no row there.
-            // Show Symbols (killer560, 2026-10-19, default on) sits beside it: Hypixel's stat glyph before each number.
+            // Bar Size: the size every readout shares in the Predefined layout, the same value scrolling a bar in Edit Bars changes (that
+            // scroll keeps its 0.1 step). 0.5x to 3.0x, six stops. Custom sizes each readout in Edit Bars, so no row there.
+            // Show Symbols (default on) sits beside it: Hypixel's stat glyph before each number.
             toggle(widgets, col2, y[0], half, "Show Symbols", ps::isBarSymbols, ps::setBarSymbols, ps::save, null);
             if (ps.isPredefinedLayout() || scanningForSearch) {
                 double span = PlayerStatsConfig.MAX_PREDEFINED_SCALE - PlayerStatsConfig.MIN_PREDEFINED_SCALE;
@@ -357,15 +331,15 @@ public class HealthAndManaBarsTab extends BaseTab {
         toggle(widgets, col2, y[0], half, "Hypixel Stat Text", ps::isHideHypixelStatText, ps::setHideHypixelStatText,
                 ps::save, null);
         y[0] += ROW;
-        // Hypixel's "1,650/3k Drill Fuel" segment alone (drillfuel-1104), whether or not the stat text hides.
+        // Hypixel's "1,650/3k Drill Fuel" segment alone, whether or not the stat text hides.
         toggle(widgets, contentX, y[0], half, "Drill Fuel Text", ps::isHideDrillFuelText, ps::setHideDrillFuelText,
                 ps::save, null);
         y[0] += ROW;
-        // Hypixel's "+0.6 Mining (15.05%)" skill XP segment alone (hideskillxp-1110).
+        // Hypixel's "+0.6 Mining (15.05%)" skill XP segment alone.
         toggle(widgets, contentX, y[0], half, "Skill XP Text", ps::isHideSkillXpText, ps::setHideSkillXpText,
                 ps::save, null);
         y[0] += ROW;
-        // Vanilla's held-item name over the hotbar (2026-10-07): Shown / Hidden Over Bars (the default) / Hidden.
+            // Vanilla's held-item name over the hotbar: Shown / Hidden Over Bars (the default) / Hidden.
         widgets.add(SettingsButtonWidget.cycleEnum(() -> heldItemNameText(ps), ps::getHeldItemName, ps::setHeldItemName, ps::save).bounds(contentX, y[0], contentWidth, ROW_H).build());
         y[0] += ROW;
         return widgets;

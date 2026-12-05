@@ -30,22 +30,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Ordinary mob and sea creature kills for How Lucky Are You. Hypixel sends no line for a mob kill, so a kill is a mob he
- * hit (Fabric's attack callback: his own melee hit, the packet his client sends) that then dies, or, with Mob Kills set to
- * Within 8 Blocks, any named mob that dies that close (ability and bow kills, and others' kills near him). A mob is named
- * by its Hypixel nametag, "[Lv73] Zealot 13,000/13,000❤", on the mob itself or on the armor stand Hypixel puts over it
- * (the stand right after the mob's id, like Mob ESP reads it), and looked up in the table by name and level.
+ * Ordinary mob and sea creature kills for How Lucky Are You. Hypixel sends no line for a kill, so a kill is a mob he hit
+ * (his own melee hit, an ability or a bow) that then dies, or, with Mob Kills set to Within 8 Blocks, any named mob that
+ * dies that close. A mob is named by its Hypixel nametag ("[Lv73] Zealot 13,000/13,000❤"), on the mob or on the armor
+ * stand over it, and looked up in the table by name and level.
  *
- * <p>Death: the mob's health reaches 0 ({@code isDeadOrDying}), its nametag reads 0❤, or - for a mob he hit himself in the
- * last 3 s - it is removed. Each mob counts once. Looting is the held item's (any weapon, an axe or a fishing rod: patch 11-24;{@code enchantments.looting} in its
- * Skyblock data) when the death is seen, as the Looting page says: the weapon held when the mob dies.
+ * <p>Death: health reaches 0, the nametag reads 0❤, or, for a mob he hit in the last 3 s, it is removed. Each mob counts
+ * once (COUNTED remembers the last 256 ids for 20 s). Looting is the held item's when the death is seen.
  *
- * <p>"Hit by me" is also set (luckcount-1118; before it only melee set it, so kills by Implosion, Spirit Sceptre and the
- * other abilities, and by arrows, were never counted: 86 of ~6,100 combo kills in his logs of 11-16..18): (a) Hypixel's
- * line "Your Implosion hit 4 enemies for 36,865,522.3 damage." marks the 4 nearest named mobs within the ability's reach
- * (read on the next tick, at most once per 3 ticks), (b) a bow or crossbow use marks the named mobs on the look ray (up to
- * 3, an arrow volley). A mob counts once (COUNTED remembers the last 256 ids for 20 s, so a corpse hit again is not a new
- * kill).
+ * <p>Ability and bow hits: Hypixel's "Your Implosion hit 4 enemies for ..." line marks the N nearest named mobs within the
+ * ability's reach (read on the next tick, at most once per 3 ticks); a bow or crossbow use marks the named mobs on the look
+ * ray (up to 3).
  */
 final class LuckKills {
 

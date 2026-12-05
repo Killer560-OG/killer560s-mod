@@ -20,20 +20,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Chat Keybinds - see {@link com.killer560.hub.commandkeybinds.CommandKeybindsFeature}. Since 2026-10-08 it is also
- * Command Shortcuts (killer560: "Chat keybinds and command shortcuts should be combined into just chat keybinds."):
- * one master switch, then four sections:
- * <ul>
- *   <li>Key Binds: one row per bind - on/off, the key (or mouse button), the exact line it sends, Delete. The old 8
- *       fixed menu binds are migrated into rows by {@link CommandKeybindsConfig}.</li>
- *   <li>Catacombs / Master Mode and Kuudra: one full-width on/off row per built-in {@link Group}, just its name and state;
- *       what it sends is in its tooltip (killer560, 2026-10-07: "Remove all that extra text next to f0 f1 f2 command
- *       shortcuts and the text explaining them below it.").</li>
- *   <li>Custom Shortcuts (killer560, 2026-10-07: "There should be a custom section on command shortcuts."): on/off, a key,
- *       the name he types (no slash), the command it sends, Delete. A name is only saved when
- *       {@link CommandShortcutsFeature#nameProblem} accepts it; a refused one stays in its box in red with the reason on
- *       the line under the list. Changes register live. The key is optional and sends the same command.</li>
- * </ul>
+ * Chat Keybinds and Command Shortcuts - see {@link com.killer560.hub.commandkeybinds.CommandKeybindsFeature}: one master switch, then Key Binds
+ * (one row per bind), one row per built-in {@link Group} (what it sends is in its tooltip) and Custom Shortcuts (a name is saved only when
+ * {@link CommandShortcutsFeature#nameProblem} accepts it; a refused one stays red in its box with the reason under the list).
  */
 public class CommandKeybindsTab extends BaseTab implements KeyCaptureTab {
 
@@ -80,8 +69,7 @@ public class CommandKeybindsTab extends BaseTab implements KeyCaptureTab {
         return true;
     }
 
-    /** Mouse half of the capture (killer560: "make all of the keybind things compatible with mouse buttons
-     *  and middle mouse buttons"). */
+    /** Mouse half of the capture. */
     @Override
     public void onMouseCaptured(int button) {
         applyCapture(CommandKeybindsConfig.codeForMouseButton(button));
@@ -224,7 +212,7 @@ public class CommandKeybindsTab extends BaseTab implements KeyCaptureTab {
         int nameW = Math.max(60, Math.min(96, contentWidth / 5));
         int commandW = contentWidth - TOGGLE_W - keyW - nameW - DELETE_W - GAP * 4;
         // The command box gives up CommitEditBox's Set button width; in a narrow menu the name box pays for it, so the
-        // command box keeps at least 60 px (testkit 621).
+        // command box keeps at least 60 px.
         int commandShort = 60 + CommitEditBox.SET_W + CommitEditBox.SET_GAP - commandW;
         if (commandShort > 0) {
             int newNameW = Math.max(44, nameW - commandShort);
@@ -336,7 +324,7 @@ public class CommandKeybindsTab extends BaseTab implements KeyCaptureTab {
         if (code == -1) {
             return "Not Set";
         }
-        // "Mouse 4", "Middle Mouse"... the same words as every other key row (KeyUtil), on both versions.
+        // "Mouse 4", "Middle Mouse"... the same words as every other key row (KeyUtil).
         return com.killer560.hub.util.KeyUtil.bindDisplayName(code);
     }
 }

@@ -12,9 +12,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Score Warning: the pre-boss warning and the crypt reminder (see {@link com.killer560.hub.scorecalc.ScoreWarnings}).
- *  Two independent switches; the card is ON while either is. Works with Score Calculator off. Backed by
- *  {@link ScoreCalculatorConfig}; every change is saved at once. */
+/** Score Warning: the pre-boss warning and the crypt reminder (see {@link com.killer560.hub.scorecalc.ScoreWarnings}). Two independent
+ *  switches, the card is ON while either is. Works with Score Calculator off; backed by {@link ScoreCalculatorConfig}. */
 public class ScoreWarningTab extends BaseTab {
 
     public ScoreWarningTab() {
@@ -35,7 +34,7 @@ public class ScoreWarningTab extends BaseTab {
         w.add(onOffButton("Pre-Boss Warning", cfg::isPreBossWarning, cfg::setPreBossWarning, cfg::save, requestRebuild, contentX, y, contentWidth, 20));
         y += 24;
         if (cfg.isPreBossWarning() || isSearchScan()) {
-            // killer560, 2026-11-01: Mage only, and a Permanent title (DO NOT ENTER PORTAL / ENTER THE PORTAL).
+            // Mage only, and a Permanent title (DO NOT ENTER PORTAL / ENTER THE PORTAL).
             int half = (contentWidth - 6) / 2;
             w.add(onOffButton("Mage Only", cfg::isPreBossMageOnly, cfg::setPreBossMageOnly, cfg::save,
                     null, contentX, y, half, 18));

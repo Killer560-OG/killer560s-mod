@@ -13,12 +13,10 @@ import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
-/** Slot Binds settings - see {@link com.killer560.hub.slotbinds.SlotBindsFeature}'s class doc for the
- *  real swap mechanic this is built on and for the bind flow: set the bind key here, then in
- *  your real inventory screen hover a slot and press it (highlights that slot with a line to your
- *  cursor), then hover a second slot and press it again to link them (2026-10-11: no left click). Pressing the bind key while
- *  hovering a slot that's already bound deletes that bind instead. Bound slots get a border and a
- *  connecting line drawn in the inventory itself - see "Show Binds" below. */
+/** Slot Binds settings, see {@link com.killer560.hub.slotbinds.SlotBindsFeature}'s class doc for the swap mechanic.
+ *  Bind flow: set the bind key here, then in your inventory hover a slot and press it, hover a second slot and press
+ *  it again to link them. Pressing the key on an already bound slot deletes that bind. Bound slots get a border and a
+ *  connecting line (see "Show Binds"). */
 public class SlotBindsTab extends BaseTab implements KeyCaptureTab {
 
     private static final long ARM_MS = 4000L;
@@ -83,10 +81,9 @@ public class SlotBindsTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(col2, y, half, 18).build());
         y += 26;
 
-        // (b) killer560, 2026-09-27: "remove the no binds yet section in the menu" - an empty list just
-        // shows nothing below the toggles above instead of an explicit "No binds set yet." placeholder.
+        // An empty list shows nothing below the toggles (no "No binds set yet." placeholder).
 
-        // slotbinds-multi-1128: every bind cleared at once, with a confirming second click.
+        // Every bind cleared at once, with a confirming second click.
         boolean armed = System.currentTimeMillis() - clearArmedAt <= ARM_MS;
         widgets.add(SettingsButtonWidget.builder(Component.literal(armed ? "Confirm"
                         : "Clear All Binds: " + cfg.pairs().size()), btn -> {

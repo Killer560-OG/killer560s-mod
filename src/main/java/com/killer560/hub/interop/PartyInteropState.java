@@ -14,18 +14,13 @@ import java.util.regex.Pattern;
  * Three feeds write here and each stamps its {@link InteropSource} on what it writes:
  * <ul>
  * <li>{@link InteropSource#SELF} - this client worked it out on its own. Written by
- * {@link SelfDerivation} (and by any existing feature that already knows something; see
- * {@code ScoreCalculatorFeature}). This is the only feed that works for a player whose party mates run no
- * mods at all, so it is always preferred.</li>
- * <li>{@link InteropSource#CHAT} - {@link InteropChatParser} recognized an announcement another dungeon mod
- * made in party chat. Works for OUR user with only OUR mod installed, as long as a party mate runs one of
- * those mods.</li>
- * <li>{@link InteropSource#BRIDGE} - {@link LocalModBridge} read another mod's own state in this JVM.
- * Only ever does anything on a machine that already has that mod installed.</li>
- * <li>{@link InteropSource#RELAY} - reserved for our own relay ({@code com.killer560.hub.relay}). Nothing
- * here calls it; the relay client pushes in through {@link #offerFlag}/{@link #offerCounter}/
- * {@link #offerRoomSecrets} with {@code InteropSource.RELAY} and reads back through the getters. See the
- * "relay seam" note in the Interop staging notes.</li>
+ * {@link SelfDerivation} (and by existing features such as {@code ScoreCalculatorFeature}). It works with no
+ * other mods in the party, so it is always preferred.</li>
+ * <li>{@link InteropSource#CHAT} - {@link InteropChatParser} recognized another dungeon mod's party-chat
+ * announcement.</li>
+ * <li>{@link InteropSource#BRIDGE} - {@link LocalModBridge} read another mod's own state in this JVM.</li>
+ * <li>{@link InteropSource#RELAY} - our own relay ({@code com.killer560.hub.relay}); nothing here calls it, the
+ * relay client pushes in through {@link #offerFlag}/{@link #offerCounter}/{@link #offerRoomSecrets}.</li>
  * </ul>
  * Conflict rule: a fact is only overwritten by a source of equal or higher {@link InteropSource#rank()}, or
  * by anything at all once the held value has gone {@link #STALE_MS stale}. Flags are monotonic for a run - a
@@ -109,9 +104,8 @@ public final class PartyInteropState {
         }
         synchronized (LOCK) {
             if (source == InteropSource.CHAT) {
-                // Recorded even when the fact is rejected as lower-trust: "did a party mate already say this
-                // out loud" is a separate question from "do we believe it", and it is what stops us repeating
-                // an announcement the party has already seen.
+                // Recorded even when rejected as lower-trust: "did a party mate already say this" is separate
+                // from "do we believe it", and stops us repeating the announcement.
                 ANNOUNCED_IN_PARTY.add(flag);
             }
             Fact<Boolean> held = FLAGS.get(flag);
@@ -132,11 +126,10 @@ public final class PartyInteropState {
 
     /**
      * As {@link #offerCounter(Counter, int, InteropSource, String)}, with the "(n/m)" denominator when the source
-     * knows it ({@code -1} otherwise). Terminals, devices and levers are NOT run totals: Hypixel's
-     * "{@code Bob activated a terminal! (n/m)}" counts one P3 section, shared by all three kinds, and restarts at
-     * the next section (7/7, then 1/8). A new section is recognized when the denominator changes, or when the
-     * held section was complete and a lower number arrives; all three section counters are then dropped so the
-     * new section's values are accepted instead of being refused as "going backward" for {@link #STALE_MS}.
+     * knows it ({@code -1} otherwise). Terminals, devices and levers are NOT run totals: "{@code Bob activated a
+     * terminal! (n/m)}" counts one P3 section, shared by all three kinds, and restarts at the next (7/7, then 1/8).
+     * A new section is recognized when the denominator changes, or the held section was complete and a lower number
+     * arrives; all three section counters are then dropped so the new values are not refused as going backward.
      */
     public static boolean offerCounter(Counter counter, int value, int total, InteropSource source, String reporter) {
         if (counter == null || source == null || value < 0) {
@@ -198,8 +191,7 @@ public final class PartyInteropState {
             }
             int keptTotal = total >= 0 ? total : (held == null ? -1 : held.value().total());
             boolean changed = held == null || found != held.value().found() || keptTotal != held.value().total();
-            // The local bridge re-offers every room it knows about every other second: an unchanged room only
-            // refreshes its timestamp (and keeps the better source), it is not a new fact.
+            // The bridge re-offers every room every other second: an unchanged room only refreshes its timestamp.
             InteropSource keptSource = !changed && held.source().rank() > source.rank() ? held.source() : source;
             String keptReporter = keptSource == source ? reporter : held.reporter();
             ROOMS.put(key, new Fact<>(new RoomSecrets(found, keptTotal), keptSource, keptReporter, now));

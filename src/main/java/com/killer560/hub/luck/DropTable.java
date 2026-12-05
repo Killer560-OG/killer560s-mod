@@ -18,13 +18,11 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The drop table How Lucky Are You ships with ({@code assets/killer560smod/rngtracker/drop-table.json}), built from
- * hypixelskyblock.minecraft.wiki by {@code tools/rng-table/build_table.py} (every chance read from the wiki's own text; the
- * file's {@code notes} say what each number means and which page it came from).
+ * The bundled drop table ({@code assets/killer560smod/rngtracker/drop-table.json}), built from the SkyBlock wiki by
+ * {@code tools/rng-table/build_table.py}; the file's {@code notes} say what each number means.
  *
- * <p>An ACTIVITY is one attempt the mod can count: {@code chest:F7:Bedrock} (one claimed F7 Bedrock Chest),
- * {@code slayer:revenant:5} (one Revenant Horror V kill), or {@code untracked} for a drop whose attempts are not counted
- * yet (its drops are still recorded). A DROP is an item of one activity with its chance per attempt; its key is
+ * <p>An ACTIVITY is one countable attempt ({@code chest:F7:Bedrock}, {@code slayer:revenant:5}, or {@code untracked} for
+ * drops whose attempts are not counted). A DROP is an item of one activity with its chance per attempt; its key is
  * {@code activity + "|" + name}.
  */
 public final class DropTable {
@@ -39,8 +37,8 @@ public final class DropTable {
      * @param chance    base chance per attempt (chests: the wiki's "No Bonuses" average; slayers: every drop unlocked,
      *                  no Magic Find); NaN for an untracked drop
      * @param chanceMax chests: the wiki's "S+ Max Bonuses" average; NaN when the table has none
-     * @param mf        Magic Find raises it (flag for chests and the like; every mob and slayer drop is raised since 0.27.3)
-     * @param loot      a mob drop the old Looting raised (no longer applied since 0.27.3)
+     * @param mf        Magic Find raises it (flag for chests and the like; every mob and slayer drop is raised)
+     * @param loot      a mob drop the old Looting raised (no longer applied)
      * @param mob       for a mob drop, the mob's name as its nametag shows it (the page title less any "(...)")
      * @param level     for a mob drop, the table's mob level (0 when the page gives none)
      */
@@ -207,10 +205,7 @@ public final class DropTable {
 
     private static final java.util.regex.Pattern PIECE = java.util.regex.Pattern.compile("^(.+) (?:Helmet|Chestplate|Leggings|Boots)$");
 
-    /**
-     * The table's name for an announced drop: a dungeon mob's armor comes as one piece ("Zombie Soldier Boots") but the
-     * table holds a single "Zombie Soldier Armor Piece" row with the chance of any piece (luckcount-1118).
-     */
+    /** The table's name for an announced drop: a dungeon mob's armor comes as one piece but the table holds one "Armor Piece" row. */
     public String tableName(String name) {
         if (named(name).isEmpty()) {
             java.util.regex.Matcher m = PIECE.matcher(name.trim());

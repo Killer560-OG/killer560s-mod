@@ -13,12 +13,9 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /**
  * Checkboxes (chat/accessibility/experiments toggles, ModMenu and other mods' config screens): themed square with an
- * orange check mark when selected (light orange when hovered/focused). The label (a MultiLineTextWidget) stays neutral.
- * <p>
- * 26.1.2 (javap): Checkbox extends AbstractButton but does NOT use extractDefaultSprite; its
- * {@code extractContents(GuiGraphicsExtractor,int,int,float)} draws the box with exactly one
- * {@code GuiGraphicsExtractor.blitSprite(RenderPipeline,Identifier,int,int,int,int,int)} call at
- * (getX(), getY(), boxSize, boxSize, ARGB.white(alpha)).
+ * orange check mark when selected (light orange when hovered/focused). The label stays neutral. Checkbox does NOT use
+ * extractDefaultSprite; its {@code extractContents(...)} draws the box with exactly one
+ * {@code blitSprite(RenderPipeline,Identifier,int,int,int,int,int)} call.
  */
 @Mixin(Checkbox.class)
 public abstract class MenuCheckboxMixin {

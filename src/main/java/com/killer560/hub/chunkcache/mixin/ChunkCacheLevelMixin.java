@@ -10,13 +10,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * Keeps collision a vanilla question. javap on 26.1.2 shows {@code Level.getChunkForCollisions(x, z)} is exactly
- * {@code getChunk(x, z, FULL, false)} (one call site), and {@code BlockCollisions} skips a column whose chunk comes
- * back null - that null is how vanilla decides an entity or particle simply passes through un-loaded terrain.
- * <p>
- * With the Chunk Cache serving that lookup, entities and particles at the edge of the client's storage ring would
- * start colliding with terrain the client is only remembering. Bypassing the cache here keeps physics identical to
- * a run without this feature; no mod code calls {@code getChunkForCollisions}.
+ * Keeps collision vanilla: {@code getChunkForCollisions} must return null for unloaded terrain, or entities and
+ * particles at the storage edge would collide with chunks the client only remembers.
  */
 @Mixin(Level.class)
 public abstract class ChunkCacheLevelMixin {

@@ -19,10 +19,8 @@ import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
-/** Name Changer settings - see {@link NameChangerFeature}'s class doc. Own display name (color, fade, a color per
- *  letter, and a reset), and an editable "real name -> display name" list (same add/edit/delete row pattern as
- *  {@link PosmsgTab}). Randomize Others moved to its own {@link NickhiderTab} (killer560,
- *  2026-10-04). Purely visual: nothing typed or sent to the server changes. */
+/** Name Changer settings, see {@link NameChangerFeature}: your own display name (color, fade, a color per letter, reset) and an
+ *  editable "real name -> display name" list (like {@link PosmsgTab}). Purely visual: nothing sent to the server changes. */
 public class NameChangerTab extends BaseTab {
 
     private boolean letterColoursOpen = false;
@@ -61,8 +59,7 @@ public class NameChangerTab extends BaseTab {
         ownField.setMaxLength(64);
         ownField.setValue(cfg.getOwnDisplayName());
         ownField.setHint(Component.literal("§8My display name"));
-        // Preview (killer560, 2026-10-11, the fade fix): the name exactly as it is painted in game - color, fade and
-        // letter colors - updated as you type. Built here so the responder can reach it; added below the fade row.
+        // Preview of the name as painted in game; built here so the responder can reach it, added below the fade row.
         StringWidget preview = new StringWidget(contentX, 0, contentWidth, 12, previewLine(), font);
         ownField.setResponder(text -> {
             cfg.setOwnDisplayName(text);
@@ -75,13 +72,11 @@ public class NameChangerTab extends BaseTab {
                 argb -> {
                     cfg.setOwnColor(argb);
                     cfg.save();
-                    preview.setMessage(previewLine()); // the preview follows the pick (2026-11-01)
+                    preview.setMessage(previewLine());
                 }));
         y += 24;
 
-        // "Rank" (killer560, 2026-10-15: "custom prefix instead of the mvp++ or the vip ... quick change the color of it,
-        // select a different rank, or create your own rank"): the [MVP++] tag in front of your name wherever it is shown.
-        // Left click steps forward through Keep Original / None / the Hypixel ranks / Custom, right click back.
+        // Rank: the [MVP++] tag in front of your name. Left click steps forward through Keep Original / None / the Hypixel ranks / Custom, right click back.
         int rankW = (contentWidth - gap) / 2;
         widgets.add(SettingsButtonWidget.cycling(rankText(cfg), (btn, dir) -> {
                     cfg.setOwnRank(SettingsButtonWidget.step(cfg.getOwnRank(), dir));
@@ -120,17 +115,15 @@ public class NameChangerTab extends BaseTab {
             y += 24;
         }
 
-        // "Bold Name" (killer560, 2026-10-13: "make a toggle for custom names to be bold"): your own display name in
-        // bold here and, with Share if Supporter, for other mod users too (NameChangerFeature#ownStyled).
+        // Bold Name: also shared with Share if Supporter (NameChangerFeature#ownStyled).
         widgets.add(onOffButton("Bold Name", cfg::isOwnBold, cfg::setOwnBold, () -> { cfg.save(); preview.setMessage(previewLine()); }, null, contentX, y, contentWidth, 18));
         y += 24;
 
-        // "Text Shadow" (killer560, 2026-11-01): your name drawn with a drop shadow everywhere, name tags included.
+        // Text Shadow: your name drawn with a drop shadow everywhere, name tags included.
         widgets.add(onOffButton("Text Shadow", cfg::isOwnShadow, cfg::setOwnShadow, () -> { cfg.save(); preview.setMessage(previewLine()); }, null, contentX, y, contentWidth, 18));
         y += 24;
 
-        // "Fade Color" (killer560, cosmetics tab: "also allow them to fade the colour") - a second color
-        // endpoint that turns the flat single-color name into a per-letter gradient (NameColor#buildFade).
+        // Fade Color: a second color endpoint that makes the name a per-letter gradient (NameColor#buildFade).
         // Only the local render sees the gradient - SupportersAutoShare only ever shares the FROM color
         // (My Name Color above), since the relay's own contract has no true-color field to carry it.
         int fadeToggleW = cfg.isOwnColorFadeEnabled() ? Math.min(100, (contentWidth - gap) / 2) : contentWidth;
@@ -146,9 +139,7 @@ public class NameChangerTab extends BaseTab {
         }
         y += 24;
 
-        // "Name Animation" (killer560, 2026-10-13: "have it pulsate and kind of do a wave ... where the color shifts
-        // right"): only for a name with a fade or letter colors, the only kind that has colors to move. Shared with
-        // the name by Share if Supporter, so other mod users see it too (NameAnimation).
+        // Name Animation: only for a name with a fade or letter colors; shared by Share if Supporter (NameAnimation).
         if (cfg.isOwnColorFadeEnabled() || cfg.hasOwnCharColors()) {
             int animW = (contentWidth - gap) / 2;
             widgets.add(SettingsButtonWidget.cycling(animationText(cfg), (btn, dir) -> {
@@ -268,11 +259,8 @@ public class NameChangerTab extends BaseTab {
     }
 
     /**
-     * "Letter Colors" (killer560, 2026-10-04: "add an option to change each character's color for your own
-     * name"): one swatch per letter of your display name, each drawn in that letter's current color. Click one
-     * to pick its color; "Clear Letter Colors" drops them all so the name's normal color/fade shows again.
-     * It is a dropdown so opening it always lays the row out for the name as currently typed - rebuilding the
-     * tab on every keystroke would throw the focus out of the name box.
+     * "Letter Colors": one swatch per letter of your display name in its current color; click one to pick its color. A dropdown, so opening
+     * it lays the row out for the name as typed (rebuilding the tab on every keystroke would throw the focus out of the name box).
      */
     private int buildLetterColours(List<AbstractWidget> widgets, NameChangerConfig cfg, int contentX, int y,
                                    int contentWidth, net.minecraft.client.gui.Font font, Runnable requestRebuild) {
@@ -348,9 +336,8 @@ public class NameChangerTab extends BaseTab {
         return Component.literal(ch).withStyle(Style.EMPTY.withColor(TextColor.fromRgb(argb & 0xFFFFFF)));
     }
 
-    /** Color button for a name. killer560 (2026-09-20): "instead of using color codes I select a color for
-     *  it". The picker is free-form ARGB, but a replaced name travels as a legacy-coded string, so the pick
-     *  is snapped to the nearest of Minecraft's 16 chat colors (see {@link NameColor}). */
+    /** Color button for a name. The picker is free-form ARGB, but a replaced name travels as a legacy-coded string, so the pick
+     *  snaps to the nearest of Minecraft's 16 chat colors (see {@link NameColor}). */
     private static AbstractWidget colorButton(int x, int y, int width, String title, int argb,
                                               java.util.function.IntConsumer setter) {
         return SettingsButtonWidget.builder(swatch(argb, width), btn -> {

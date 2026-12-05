@@ -12,18 +12,16 @@ import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
-/** "Sharp Shooter (i4)" - everything i4 in one section, laid out like {@link SimonSaysTab} (killer560's own
- *  request, 2026-09-14): the visual Solver on every build, then Auto i4 (Mode, Weapon, Rotation Time,
- *  Predictions, Auto Swap To Bow, Auto Mask + Order) plus the mirrored Auto Leap i4 trigger behind the red
- *  "Cheat Build - Automation" divider on the cheat build only. No explanatory text lines (killer560: "remove
- *  the random text under sharp shooter"). See {@link com.killer560.hub.i4sensors.AutoI4Feature}. */
+/** "Sharp Shooter (i4)" - everything i4 in one section, laid out like {@link SimonSaysTab}: the visual Solver on every build, then Auto i4
+ *  plus the mirrored Auto Leap i4 trigger behind the red "Cheat Build - Automation" divider on the cheat build only.
+ *  See {@link com.killer560.hub.i4sensors.AutoI4Feature}. */
 public class I4SensorsTab extends BaseTab {
 
     public I4SensorsTab() {
         super("Sharp Shooter (i4)");
     }
 
-    /** The card is ON while any of its features is, OFF only when all are (killer560, 2026-10-14): the Solver, Auto i4 and I4 Leap are separate features. */
+    /** ON while any of its features is, OFF only when all are: the Solver, Auto i4 and I4 Leap are separate features. */
     @Override
     public List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
         return switchRows(built, "Solver", "Auto i4", "I4 Leap");
@@ -174,7 +172,7 @@ public class I4SensorsTab extends BaseTab {
             y += 22;
         }
 
-        // i4 Leap Out (2026-09-15): its own section, independent of the general auto leaps (the reference AutoLeap port).
+        // i4 Leap Out: its own section, independent of the general auto leaps.
         y += 6;
         y = com.killer560.hub.fastleap.I4LeapSection.build(widgets, contentX, y, contentWidth, requestRebuild);
 

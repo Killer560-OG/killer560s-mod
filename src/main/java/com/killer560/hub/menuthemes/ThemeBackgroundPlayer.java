@@ -28,16 +28,11 @@ import java.util.concurrent.Executors;
 import java.util.stream.Stream;
 
 /**
- * Draws a theme's imported main menu background ({@link ThemeBackgrounds}) in place of its animated scene. Called by
- * {@code MainMenuScenes.draw} for every themed out-of-world background; returns false (the theme's own scene draws) while
- * the theme has none, or until the first frame is ready, or after a file failed to load.
- * <p>Nothing heavy runs on the render thread. A GIF is decoded whole on the decode thread by GIF Player's
- * {@link GifDecoder}, and every frame is converted there into the texture's own pixel order. A video's frames are JPEGs
- * read one at a time on the same thread, the one due next prefetched while the current one shows; the render thread only
- * copies a finished frame into the texture (one bulk memory copy) and uploads it, once per new frame. A slow disk shows the
- * last frame a little longer; nothing waits.
- * <p>The texture is released when the background changes and when a world is joined (the menu background is not drawn
- * in a world).
+ * Draws a theme's imported main menu background ({@link ThemeBackgrounds}) in place of its animated scene, called by
+ * {@code MainMenuScenes.draw}; returns false (the theme's own scene draws) while the theme has none, the first frame is
+ * not ready, or a file failed to load. Nothing heavy runs on the render thread: a GIF is decoded whole on the decode
+ * thread, video frames are JPEGs read one at a time on it (the next prefetched), and the render thread only copies a
+ * finished frame into the texture and uploads it. The texture is released when the background changes and on joining a world.
  */
 public final class ThemeBackgroundPlayer {
 

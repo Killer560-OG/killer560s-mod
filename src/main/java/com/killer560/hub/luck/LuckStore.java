@@ -20,11 +20,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * How Lucky Are You's records, in the shared store ({@link RecordCatalog#LUCK}, one file per Minecraft account, every
- * instance adding to it). Per Skyblock profile: attempts per activity, expected drops (the chance of every table drop of
- * that activity added at each attempt, plain and at the attempt's Magic Find), and drops got. Dungeon chests are not
- * stored here: they are worked out from the Croesus claim log ({@link CroesusProfitLog#allClaims}), which already holds
- * every chest he opened with its contents, so his saved claims count from the first day.
+ * How Lucky Are You's records, in the shared store ({@link RecordCatalog#LUCK}, one file per account). Per Skyblock
+ * profile: attempts per activity, expected drops (plain and at the attempt's Magic Find), and drops got. Dungeon chests
+ * are worked out from the Croesus claim log ({@link CroesusProfitLog#allClaims}), not stored here.
  *
  * <p>All public methods are synchronized; writes go to the shared store on one background thread.
  */
@@ -130,11 +128,7 @@ public final class LuckStore {
         attempt(activity, LuckMath.Bonus.mf(magicFind));
     }
 
-    /**
-     * One attempt at {@code activity} (a slayer or mob kill, a Kuudra chest, a Nucleus bundle, an experiment): adds every
-     * unlocked table drop's chance, plain to "exp" and with {@code bonus} (Looting, Magic Find, RNG Meter) to "expMf".
-     * A drop above his slayer level adds nothing to either: it cannot drop.
-     */
+    /** One attempt at {@code activity}: adds every unlocked table drop's chance, plain to "exp" and with {@code bonus} to "expMf". A drop above his slayer level adds nothing. */
     public static synchronized void attempt(String activity, LuckMath.Bonus bonus) {
         ensure();
         Bucket b = bucket(ProfitScope.currentSkyblockProfile());
@@ -230,10 +224,7 @@ public final class LuckStore {
     public record Summary(int drops, double expected, long got, double meanPercentile, int above, int below) {
     }
 
-    /**
-     * Every drop with an attempt or a drop, for {@code profile} (null = every profile of this account). Expected uses the
-     * Magic Find of each slayer kill unless {@code plainOdds}, and the chest chance {@code chestOdds} names.
-     */
+    /** Every drop with an attempt or a drop, for {@code profile} (null = every profile). Expected uses each slayer kill's Magic Find unless {@code plainOdds}, and the chest chance {@code chestOdds} names. */
     public static synchronized List<Row> rows(String profile, LuckConfig.ChestOdds chestOdds, boolean plainOdds) {
         ensure();
         String cacheKey = profile + "|" + chestOdds + "|" + plainOdds + "|" + revision + "|" + CroesusProfitLog.revision()
@@ -249,10 +240,7 @@ public final class LuckStore {
     private static String cachedKey;
     private static List<Row> cachedRows = List.of();
 
-    /**
-     * One drop's row, as {@link #rows} would give it, for the drop announce: rebuilding every row (all Croesus claims)
-     * after each counted drop took 44-96 ms on the client thread (gamefreeze-1121). A chest key still goes through rows.
-     */
+    /** One drop's row as {@link #rows} would give it, without rebuilding every row (all Croesus claims) on the client thread. A chest key still goes through rows. */
     public static synchronized Row row(String profile, String key, LuckConfig.ChestOdds chestOdds, boolean plainOdds) {
         if (key.startsWith("chest:")) {
             for (Row r : rows(profile, chestOdds, plainOdds)) {
@@ -345,8 +333,7 @@ public final class LuckStore {
             List<DropTable.Drop> drops = table.ofActivity(activity);
             if (drops.isEmpty()) {
                 if ("Unknown".equals(floor)) {
-                    // Floor not known and not told by its items: one attempt at "chest:Unknown:<chest>", which has no
-                    // table and so no expectation, and its table items as drops - they still show, under Unknown.
+                    // Floor not known: one attempt at "chest:Unknown:<chest>" (no table, no expectation), its items as drops.
                     attempts.merge(activity, 1L, Long::sum);
                     for (CroesusProfitLog.LoggedItem item : c.items()) {
                         if (!table.named(item.name()).isEmpty()) {
@@ -374,11 +361,7 @@ public final class LuckStore {
         }
     }
 
-    /**
-     * The floor of a Croesus claim logged with floor "Unknown" (claimed after the run's floor was forgotten), told by its
-     * items: the one floor whose table for that chest holds every claimed item that any floor's table for that chest
-     * holds. "Unknown" when no item tells (books and essence come from every floor) or two floors fit.
-     */
+    /** The floor of a claim logged as "Unknown", told by its items: the one floor whose table holds every claimed item; "Unknown" when none or several fit. */
     static String inferFloor(DropTable table, CroesusProfitLog.Claim c) {
         java.util.Set<String> fits = null;
         String suffix = ":" + c.chest();

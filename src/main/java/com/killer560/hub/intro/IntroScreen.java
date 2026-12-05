@@ -38,8 +38,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The first-launch tour (killer560, 2026-11-01, "ONBOARDING / INTRO SPEC" in the handoff): killer560 himself, as a 3D
- * player model in his own skin ({@link Guide}), walks the new player through the mod in a few scenes with a themed
+ * The first-launch tour: killer560, as a 3D player model in his own skin ({@link Guide}), walks the new player through the mod in a few scenes with a themed
  * speech bubble ({@link SpeechBubble}) whose tail comes from his mouth. It runs once per instance, over the title
  * screen ({@link IntroLauncher}); Home's Replay Intro runs it again. Escape asks before skipping; Skip Guide skips at
  * once. Skipping an auto-opened tour turns on each question left unanswered (a replay changes nothing).
@@ -326,7 +325,7 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
                 List<IntroButton> styles = new ArrayList<>(java.util.Arrays.stream(MainMenuThemeConfig.SceneMode.values())
                         .map(m -> chip(m.label + " Main Menu", mm.isEnabled() && m == mm.getSceneMode()
                                 ? IntroButton.Kind.CHOSEN : IntroButton.Kind.PLAIN, () -> pickMainMenu(m))).toList());
-                // No custom title screen (themedl-1104, killer560 2026-11-04): Minecraft's own, and nothing downloads.
+                // No custom title screen: Minecraft's own, and nothing downloads.
                 styles.add(chip("Vanilla Main Menu", mm.isEnabled() ? IntroButton.Kind.PLAIN : IntroButton.Kind.CHOSEN,
                         this::pickVanillaMainMenu));
                 rowsOf.add(styles);
@@ -334,8 +333,8 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
             case BAN_LOGS -> rowsOf.add(yesNo("Yes, share them", banChoice, this::chooseBanLogs));
             case CRASH_REPORTS -> rowsOf.add(yesNo("Yes, send them", crashChoice, this::chooseCrashReports));
             case DISCORD_LINK -> {
-                // Never blocks the tour (killer560, 2026-11-05: "prompt them to link in the startup animation as well"):
-                // the relay calls run off-thread and the reply rebuilds this scene only while it is still on screen.
+                // Never blocks the tour: the relay calls run off-thread and the reply rebuilds this scene only while
+                // it is still on screen.
                 DiscordLink.watch(() -> {
                     if (McCompat.screen(Minecraft.getInstance()) == this && scene() == Scene.DISCORD_LINK) {
                         rebuildWidgets();
@@ -354,8 +353,7 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
                 rowsOf.add(row);
             }
             case AUTO_UPDATE -> rowsOf.add(yesNo("Yes, keep me updated", updateChoice, this::chooseAutoUpdate));
-            // ON by default (killer560, 2026-11-19: "have it put into the intro thing so on by default"): the current
-            // value is the chosen chip, and the scene never holds Next.
+            // ON by default: the current value is the chosen chip, and the scene never holds Next.
             case SHARE_WEBSITE -> {
                 boolean on = ShareToWebsiteConfig.getInstance().isEnabled();
                 rowsOf.add(List.of(chip("Keep it on", on ? IntroButton.Kind.CHOSEN : IntroButton.Kind.PLAIN, () -> chooseShareWebsite(true)),
@@ -367,9 +365,8 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
             default -> {
             }
         }
-        // The chips are a grid (killer560, 2026-11-02: "the bubbles dont fit quite right ... awkwardly spaced"): every line
-        // spans the bubble's whole content width with equal gaps, and the chips of a line share it equally. A row whose
-        // chips do not fit side by side in the lane is split into lines of as many as fit.
+        // The chips are a grid: every line spans the bubble's content width with equal gaps, its chips sharing it
+        // equally. A row that does not fit side by side is split into lines of as many as fit.
         int avail = Math.max(60, lane[1] - lane[0] - 2 * SpeechBubble.padX());
         List<List<IntroButton>> lines = new ArrayList<>();
         int need = 0;

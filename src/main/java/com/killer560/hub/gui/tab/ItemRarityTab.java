@@ -9,9 +9,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Item Rarity Backgrounds settings - see {@link com.killer560.hub.itemrarity.ItemRarityFeature}. Controls only:
- *  the two gray explainer lines (what it colors, Hypixel/p3sim-only) were removed 2026-09-16 - killer560 called
- *  them clutter. The tooltips still carry that information on hover. */
+/** Item Rarity Backgrounds settings - see {@link com.killer560.hub.itemrarity.ItemRarityFeature}. Controls only; the tooltips carry the explanation. */
 public class ItemRarityTab extends BaseTab {
 
     public ItemRarityTab() {

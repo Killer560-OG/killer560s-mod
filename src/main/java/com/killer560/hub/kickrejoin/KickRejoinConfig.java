@@ -6,11 +6,7 @@ import com.killer560.hub.util.ModPaths;
 
 import java.nio.file.Path;
 
-/**
- * Kick Rejoin Timer settings ({@link KickRejoinFeature}): off by default like every new feature; the title and sound
- * when the wait is over are on; the party message is off. The wait itself is not a setting: it is always Hypixel's 60 s
- * (killer560, 2026-11-03: "have it be 60 seconds no matter what that's what's hypixels rejoin policy").
- */
+/** Kick Rejoin Timer settings ({@link KickRejoinFeature}), off by default. The wait is always Hypixel's 60 s. */
 public final class KickRejoinConfig {
 
     public static final String DEFAULT_PARTY_TEXT = "Kicked from SkyBlock, back in 1 minute!";

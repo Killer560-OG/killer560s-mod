@@ -15,13 +15,8 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Dungeon Alerts pack settings: Shadow Assassin Alert + Room Alerts (see
- *  {@code com.killer560.hub.dungeonalerts}). Secret Sound moved into the new "Secrets" folder and
- *  Terracotta Timer/Spring Boots Overlay/Class Colors each got their own tab 2026-09-21, per killer560's
- *  menu-structure request ("Dungeon Alerts keeps Shadow Assassin + room alerts; Terracotta, Spring Boots
- *  and Class Colors each get their own section") - see {@link SecretSoundTab}, {@link TerracottaTimerTab},
- *  {@link SpringBootsTab}, {@link ClassColorsTab}. All four still read/write the same
- *  {@link DungeonAlertsConfig} instance and JSON keys, unchanged. Every change is saved immediately. */
+/** Dungeon Alerts pack settings (see {@code com.killer560.hub.dungeonalerts}); every change is saved immediately. Secret Sound,
+ *  Terracotta Timer, Spring Boots Overlay and Class Colors have their own tabs on the same {@link DungeonAlertsConfig}. */
 public class DungeonAlertsTab extends BaseTab {
 
     private static final int ORANGE = 0xFFCC6600;
@@ -46,8 +41,6 @@ public class DungeonAlertsTab extends BaseTab {
         int colB = contentX + half + gap;
         int[] y = {contentY};
 
-        // No switch over the whole tab (killer560, 2026-10-14): the two alerts are independent, each has its own switch,
-        // and the card is ON while either is.
         header(w, contentX, y, contentWidth, "Shadow Assassin Alert");
         master(w, contentX, y, contentWidth, "Shadow Assassin Alert", () -> cfg.shadowAssassinEnabled,
                 v -> cfg.shadowAssassinEnabled = v, requestRebuild);
@@ -57,7 +50,7 @@ public class DungeonAlertsTab extends BaseTab {
             y[0] += 24;
         }
 
-        // --- Room Alerts --- killer560 (2026-09-27): only Room Cleared + Secrets Done now - see RoomAlerts.
+        // --- Room Alerts --- only Room Cleared + Secrets Done now - see RoomAlerts.
         header(w, contentX, y, contentWidth, "Room Alerts");
         master(w, contentX, y, contentWidth, "Room Alerts", () -> cfg.roomAlertsEnabled, v -> cfg.roomAlertsEnabled = v, requestRebuild);
         sound(w, contentX, y, contentWidth, "Room Alert Sound", () -> cfg.roomAlertsSound, v -> cfg.roomAlertsSound = v);
@@ -85,12 +78,12 @@ public class DungeonAlertsTab extends BaseTab {
             y[0] += 24;
         }
 
-        // --- Key Spawn Alert (2026-10-25) --- a title when a Wither or Blood Key appears; see KeySpawnAlert.
+        // --- Key Spawn Alert --- a title when a Wither or Blood Key appears; see KeySpawnAlert.
         header(w, contentX, y, contentWidth, "Key Spawn Alert");
         master(w, contentX, y, contentWidth, "Key Spawn Alert", cfg::isKeySpawnAlert, cfg::setKeySpawnAlert, requestRebuild);
         sound(w, contentX, y, contentWidth, "Key Spawn Sound", () -> cfg.keySpawnSound, v -> cfg.keySpawnSound = v);
 
-        // --- featB-1108 --- Rare Room, Rare Drop, Duplicate Class (+ optional party line) and the two Wither King alerts.
+        // --- Rare Room, Rare Drop, Duplicate Class (+ optional party line) and the two Wither King alerts.
         header(w, contentX, y, contentWidth, "Rare Room Alerts");
         master(w, contentX, y, contentWidth, "Rare Room Alerts", () -> cfg.rareRoomAlert, v -> cfg.rareRoomAlert = v, requestRebuild);
         sound(w, contentX, y, contentWidth, "Rare Room Sound", () -> cfg.rareRoomSound, v -> cfg.rareRoomSound = v);

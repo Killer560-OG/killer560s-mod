@@ -9,8 +9,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Pack Disabler (2026-10-07): SkyBlock items drawn with their pre-resource-pack look. Default OFF. Its own tab under
- *  Display (killer560, 2026-10-18: "make pack disabler its own setting not inside of display options"). */
+/** Pack Disabler: SkyBlock items drawn with their pre-resource-pack look. Default OFF, its own tab. */
 public class PackDisablerTab extends BaseTab {
 
     public PackDisablerTab() {

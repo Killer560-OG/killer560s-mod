@@ -9,8 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Copy Chat settings - see {@link CopyChatFeature}. Ships disabled by default, same as every
- *  other new feature added going forward per killer560's standing instruction. */
+/** Copy Chat settings (see {@link CopyChatFeature}); disabled by default. */
 public final class CopyChatConfig {
 
     private static final Path CONFIG_PATH =

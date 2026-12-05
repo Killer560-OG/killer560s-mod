@@ -6,8 +6,8 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Auto Sprint (2026-11-01): one switch. Sprints whenever you walk forward yourself; the mod's own movement (AP3, Auto
- *  Routes, the pathfinder) always keeps its own sprint key - see {@link com.killer560.hub.autosprint.AutoSprintFeature}. */
+/** Auto Sprint: one switch. Sprints whenever you walk forward yourself; the mod's own movement (AP3, Auto Routes, the
+ *  pathfinder) always keeps its own sprint key. See {@link com.killer560.hub.autosprint.AutoSprintFeature}. */
 public class AutoSprintTab extends BaseTab {
 
     public AutoSprintTab() {

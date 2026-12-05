@@ -8,13 +8,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Replaces the vanilla chest-style background texture with the mod's own Amber-bordered panel -
- *  killer560's item 5.8 ("Custom inventory overlay in the mod's theme"). Same target/shape as the
- *  already-shipped {@code StorageOverlayBackgroundMixin} and {@code TerminalSolverBackgroundMixin}
- *  (both cancel this exact method on this exact class already) - {@code ContainerScreen.extractBackground}
- *  is the one place vanilla draws the stone chest texture for every generic chest-style menu, which is
- *  what every Hypixel Skyblock GUI (dungeon menus, NPC shops, etc.) actually is under the hood. Stands
- *  down on any screen Storage Overlay already owns - see {@link InventoryThemeFeature#isOwnedByStorageOverlay}. */
+/** Replaces the vanilla chest-style background texture with the mod's themed panel. Same target as
+ *  {@code StorageOverlayBackgroundMixin} and {@code TerminalSolverBackgroundMixin}:
+ *  {@code ContainerScreen.extractBackground} is the one place vanilla draws the stone texture for every generic
+ *  chest-style menu. Stands down on any screen Storage Overlay owns ({@link InventoryThemeFeature#isOwnedByStorageOverlay}). */
 @Mixin(ContainerScreen.class)
 public abstract class InventoryThemeContainerBackgroundMixin {
 

@@ -8,17 +8,9 @@ import com.killer560.hub.util.ConfigJson;
 import java.nio.file.Path;
 
 /**
- * Persisted Team Melody settings - see {@link MelodyTrackerFeature}. Two independent switches:
- * {@link #isHudEnabled()} (the HUD element itself) and {@link #isShareProgress()} (whether OUR read-only
- * tracker's own progress gets published at all, to the relay and/or the reference).
- * <p>
- * <b>Defaults.</b> The HUD ships OFF like every other new feature in this mod (killer560's "New tab until
- * confirmed" rule) - a player has to opt in even though the underlying read-only tracker itself always runs
- * (it is harmless, never clicks, and other features may want its data). "Share My Progress" instead follows
- * {@link PartyDataConfig}'s own precedent (2026-09-21, "Share Dungeon Data With Party"): sharing dungeon
- * facts we already worked out is only useful if the party-facing half is already on, so this defaults to
- * whatever {@link PartyDataConfig#isShareEnabled()} was the first time this config file is created - computed
- * once, never re-derived later (flipping the other setting off after that is the player's own later choice).
+ * Persisted Team Melody settings - see {@link MelodyTrackerFeature}. Two independent switches, both default OFF:
+ * {@link #isHudEnabled()} (the HUD element) and {@link #isShareProgress()} (whether OUR tracker's progress is
+ * published to the relay and/or the reference). The read-only tracker itself always runs.
  */
 public final class MelodyHudConfig {
 
@@ -67,7 +59,7 @@ public final class MelodyHudConfig {
 
     public static void load() {
         loadThreadForTest = Thread.currentThread().getName();
-        // Sharing is OFF by default (killer560, 2026-11-04: Team Melody off), independent of any other setting.
+        // Sharing is OFF by default, independent of any other setting.
         MelodyHudConfig cfg = new MelodyHudConfig();
         JsonObject obj = ConfigJson.read(CONFIG_PATH);
         if (obj != null) {

@@ -14,9 +14,8 @@ import java.util.regex.Pattern;
  * Reads what OTHER dungeon mods announce in party chat, so a player running only this mod still benefits when
  * a party mate runs NoammAddons, Odin, SkyHanni, Devonian, QUOI or Skytils.
  * <p>
- * This is the route that actually helps strangers: their announcement is an ordinary Hypixel party message that
- * every client in the party receives, so nothing has to be installed on our side and no other mod's server is
- * ever contacted.
+ * Their announcement is an ordinary party message every client receives, so nothing is installed on our side and
+ * no other mod's server is contacted.
  * <p>
  * Deliberately conservative, because a parser that fires on the wrong line is worse than one that misses:
  * <ul>
@@ -28,38 +27,19 @@ import java.util.regex.Pattern;
  * not mark the mimic dead.</li>
  * <li>Mimic claims are ignored below floor 6, where there is no mimic to kill.</li>
  * </ul>
- * Anything learned this way is stamped {@link InteropSource#CHAT}, the least trusted source, because a human
- * can type these words by hand and because the wording belongs to someone else's mod and can change.
+ * Anything learned this way is stamped {@link InteropSource#CHAT}, the least trusted source: a human can type
+ * these words and the wording belongs to someone else's mod.
  * <p>
- * Where the strings come from (all read from the mods' own sources/jars on disk, not guessed):
- * <ul>
- * <li>NoammAddons {@code utils/ChatUtils.kt} sends every announcement through {@code /pc} with formatting
- * stripped, so its wire text is plain. Its score announcements are {@code "Mimic Killed"},
- * {@code "Prince Killed"} and {@code "Bat Killed"}
- * ({@code utils/dungeons/map/handlers/ScoreCalculation.kt}).</li>
- * <li>Odin {@code features/impl/dungeon/Mimic} sends {@code "Mimic Killed!"}, {@code "Prince Killed!"} and
- * {@code "Bat Killed!"} via {@code sendCommand("pc …")}.</li>
- * <li>The wider vocabulary ({@code mimic dead}, {@code mimic slain}, the {@code $skytils-dungeon-score-*$}
- * markers, {@code child destroyed!} …) is the set NoammAddons itself listens for
- * ({@code ScoreCalculation.kt} {@code mimicMessages}/{@code princeMessages}/{@code batMessages}), i.e. the
- * de-facto shared vocabulary those mods already use to understand each other.</li>
- * </ul>
- * What is deliberately NOT parsed, having checked every {@code /pc} call site in all five mods (2026-09-20):
- * <ul>
- * <li><b>Per-room secret counts</b> - none of them announce these in chat at all. NoammAddons and Odin share
- * them over their own websockets between their own users, which we are not going to connect to. Our own
- * per-room numbers come from the action bar in {@link SelfDerivation}, and party-wide ones would come over
- * our own relay.</li>
- * <li><b>M7 dragon spawns</b> - no chat call exists in any of them either; it is all client-side HUD. We
- * already derive dragon spawns ourselves from Hypixel's flame-particle burst
- * ({@code WitherDragonsFeature}), which is strictly better than a relayed message anyway.</li>
- * <li><b>Terminal / device / lever completion</b> - nobody announces it because Hypixel already does, as a
- * normal server line every client receives. {@link SelfDerivation} reads that line.</li>
- * <li>Flavor and status chatter ({@code "Blaze Done!"}, {@code "Blaze puzzle solved!"},
- * {@code "270 Score!"}, {@code "FAST WATCHER"}, {@code "SS Broke!"}, leap messages) - real announcements, but
- * nothing here needs them yet. They are easy to add later; the point of not adding them now is that every
- * pattern is a chance to fire on the wrong line.</li>
- * </ul>
+ * Strings: NoammAddons sends plain {@code /pc} lines ({@code "Mimic Killed"}, {@code "Prince Killed"},
+ * {@code "Bat Killed"}); Odin sends the same with {@code !}. The wider vocabulary ({@code mimic dead},
+ * {@code mimic slain}, the {@code $skytils-dungeon-score-*$} markers, {@code child destroyed!}) is the set
+ * NoammAddons itself listens for.
+ * <p>
+ * Deliberately NOT parsed: per-room secret counts (the other mods share them over their own websockets; ours come
+ * from {@link SelfDerivation}), M7 dragon spawns (client-side HUD in those mods; we derive them from
+ * {@code WitherDragonsFeature}), terminal/device/lever completion (Hypixel announces it, {@link SelfDerivation}
+ * reads it) and flavor chatter ("Blaze Done!", "270 Score!"...), since every pattern is a chance to fire on the
+ * wrong line.
  */
 public final class InteropChatParser {
 

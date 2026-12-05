@@ -7,13 +7,9 @@ import net.minecraft.world.phys.AABB;
 import java.util.List;
 
 /**
- * Optional highlight for the Energy Crystals that are really in the world during F7/M7 Phase 1.
- * <p>
- *  has NO highlight and NO crystal coordinates, so nothing here is drawn
- * from a hardcoded position: every box is the bounding box of a live {@code END_CRYSTAL} entity. Depth-tested
- * through the repo's shared {@link WorldRenderUtils} (the same renderer {@code f7spots/F7SpotsRenderer} and
- * {@code thorn}'s stun spots use) - informational marker, not an ESP, and the repo's through-walls pipelines are
- * private to their own packages.
+ * Optional highlight for the Energy Crystals really in the world during F7/M7 Phase 1: every box is the bounding box
+ * of a live {@code END_CRYSTAL} entity, never a hardcoded position. Depth-tested through the shared
+ * {@link WorldRenderUtils}; an informational marker, not an ESP.
  */
 public final class MaxorCrystalsRenderer {
 
@@ -21,8 +17,7 @@ public final class MaxorCrystalsRenderer {
     }
 
     static void render(LevelRenderContext context) {
-        // 2026-09-20 FPS pass: the crystal list comes from MaxorCrystalsFeature's client tick now. This used
-        // to walk entitiesForRendering() here, i.e. once per FRAME, whenever the highlight was on.
+        // The crystal list comes from MaxorCrystalsFeature's client tick, not a per-frame entity walk.
         List<AABB> boxes = MaxorCrystalsFeature.highlightBoxes();
         if (boxes.isEmpty()) return;
         MaxorConfig cfg = MaxorConfig.getInstance();

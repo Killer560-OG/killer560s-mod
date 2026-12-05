@@ -5,16 +5,14 @@ import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
 
 /**
- * Keeps one HUD element off another that is on screen right now, in game (2026-10-07, killer560's dungeon screenshot:
- * the Split Timers' "Blood Rush" and "Boss Entry" rows were drawn straight over the Dungeon Map's Extra Info lines). The
- * map's box grew downward when Extra Info arrived (same day), so a Split Timers placed under the map was suddenly under
- * its info lines instead; nothing ever noticed two elements sharing pixels.
+ * Keeps one HUD element off another that is on screen right now, in game (e.g. Split Timers off the Dungeon Map's Extra
+ * Info lines).
  * <p>
  * Used from an element's {@link HudElement#layoutPosition()}: when its own box ({@link HudElementRegistry#ownPosition},
- * its drawn scale) meets the other element's drawn box, it goes just below that box, else just above it, else just to
- * its right ({@link #clearBeside}: to its right first) - keeping its own x (or y) - and otherwise stays exactly where it is. Only while the other element has
- * really drawn in the last {@link #LIVE_MS} ({@link HudSeen}), so leaving the dungeon puts it straight back. Never in
- * the HUD editor (the caller returns null there): what he drags is his own saved position, which this never writes.
+ * its drawn scale) meets the other element's drawn box, it goes just below it, else just above, else just to its right
+ * ({@link #clearBeside}: right first), keeping its own x (or y); otherwise it stays put. Only while the other element
+ * drew in the last {@link #LIVE_MS} ({@link HudSeen}). Never in the HUD editor (the caller returns null there); this
+ * never writes the saved position.
  */
 public final class HudAvoid {
 
@@ -39,8 +37,7 @@ public final class HudAvoid {
         }
     }
 
-    /** self id -> its memo. Keyed on the element's own id with the other id kept inside, so a frame's lookup builds no
-     *  "self|other" key string (it did, every frame, 2026-10-15). An element that avoids a second element replaces it. */
+    /** self id -> its memo. Keyed on the element's own id with the other id inside, so a frame's lookup builds no key string. */
     private static final java.util.Map<String, Memo> MEMO = new java.util.HashMap<>();
 
     /** Where {@code self} draws so it does not cover the element {@code otherId}, or null to use its own position. */
@@ -48,8 +45,7 @@ public final class HudAvoid {
         return clear(self, otherId, false);
     }
 
-    /** {@link #clear}, trying just to the other element's right first: for an element whose spot below it is where the
-     *  player keeps other HUDs (Advanced Position under a Dungeon Map moved to the top left, mapname-1122). */
+    /** {@link #clear}, trying just to the other element's right first: for an element whose spot below is where the player keeps other HUDs. */
     public static int[] clearBeside(HudElement self, String otherId) {
         return clear(self, otherId, true);
     }

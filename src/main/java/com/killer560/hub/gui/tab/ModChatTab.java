@@ -40,7 +40,6 @@ public class ModChatTab extends BaseTab {
                 null, contentX, y, 220, 18));
         y += 26;
 
-        // The live Relay / Room / Mod users lines are no longer drawn on this tab (killer560, 2026-10-18).
 
         return widgets;
     }

@@ -25,9 +25,7 @@ public final class InventorySearchConfig {
     private boolean searchLore = true;
     private boolean ignoreCase = true;
     private int highlightColor = 0xFFFF5555;
-    /** Scale of the standalone floating search bar (not drawn at all when the Item Browser panel's own
-     *  header already has a search box - see {@link InventorySearchFeature#render}) - killer560
-     *  (2026-09-21): "make it so I can... adjust the scale of it". */
+    /** Scale of the standalone floating search bar (see {@link InventorySearchFeature#render}). */
     private float boxScale = 1.0f;
 
     private InventorySearchConfig() {

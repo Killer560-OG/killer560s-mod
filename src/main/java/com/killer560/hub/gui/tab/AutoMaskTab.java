@@ -12,14 +12,9 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Auto Mask - the cheat-build mask/Phoenix auto-swap ({@link com.killer560.hub.maskinvincibility.AutoMask} deciding,
- *  {@link com.killer560.hub.maskinvincibility.MaskSwapper} swapping), moved out of {@link MaskInvincibilityTab}'s
- *  "Cheat Build - Auto Mask" divider into its own section on 2026-10-04, per killer560: "Move auto mask into its own
- *  section as well." Only added to {@link DungeonTab} on the cheat build, so its header is red ({@link #isCheatOnly()}).
- *  It reacts to the procs Mask Invincibility detects and reads its cooldowns, so it still needs that switched on.
- *  <p>
- *  Rows (killer560, 2026-10-16): the switch, Mode (Keybind / Full Auto), the Swap Key or a line saying what Full Auto
- *  does, Swap Order, Dungeons Only, Boss Only, then the swap's own Step Delay (ticks), Phoenix Route and Return To Slot. */
+/** Auto Mask: the cheat-build mask/Phoenix auto-swap ({@link com.killer560.hub.maskinvincibility.AutoMask} deciding,
+ *  {@link com.killer560.hub.maskinvincibility.MaskSwapper} swapping). Only added to {@link DungeonTab} on the cheat build
+ *  ({@link #isCheatOnly()}). It reacts to the procs Mask Invincibility detects and reads its cooldowns, so that must be on. */
 public class AutoMaskTab extends BaseTab implements KeyCaptureTab {
 
     private boolean capturing = false;
@@ -79,7 +74,7 @@ public class AutoMaskTab extends BaseTab implements KeyCaptureTab {
         int gap = 8;
         int half = (contentWidth - gap) / 2;
 
-        // Auto Mask as a whole (killer560, 2026-10-13) - first, so it is the card's switch even while Mask Invincibility is off.
+        // Auto Mask as a whole: first, so it is the card's switch even while Mask Invincibility is off.
         widgets.add(onOffButton("Auto Mask", cfg::isAutoSwapEnabled, cfg::setAutoSwapEnabled, cfg::save,
                 requestRebuild, col1, y, 100, 18));
         y += 22;
@@ -118,8 +113,8 @@ public class AutoMaskTab extends BaseTab implements KeyCaptureTab {
         widgets.add(SettingsButtonWidget.cycleEnum(() -> swapOrderLabel(cfg), cfg::getSwapOrder, cfg::setSwapOrder, cfg::save).bounds(contentX, y, half, 18).build());
         y += 22;
 
-        // killer560, 2026-10-18: which masks Auto Mask may swap to. Off skips that one in both modes, wherever it sits
-        // in the Swap Order. Separate from the HUD Spirit/Bonzo/Phoenix rows on Mask Invincibility.
+        // Which masks Auto Mask may swap to; Off skips that one in both modes, wherever it sits in the Swap Order.
+        // Separate from the HUD Spirit/Bonzo/Phoenix rows on Mask Invincibility.
         widgets.add(onOffButton("Swap To Spirit", cfg::isAutoSwapSpirit, cfg::setAutoSwapSpirit, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 22;
@@ -160,9 +155,7 @@ public class AutoMaskTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, 220, 18).build());
         y += 22;
 
-        // killer560 9.1: "Remove the rod text section as well it should auto detect the rod." The name-a-rod
-        // text box is gone - MaskSwapper#findRodSlot now finds whatever real fishing rod is in the hotbar on
-        // its own (see its javadoc), and falls back to the /pets menu route by itself if there isn't one.
+        // No rod text box: MaskSwapper#findRodSlot finds the hotbar rod itself and falls back to the /pets menu route.
         if (cfg.getPhoenixRoute() == MaskInvincibilityConfig.PhoenixRoute.ROD) {
             widgets.add(onOffButton("Return To Slot", cfg::isRodReturnToPreviousSlot, cfg::setRodReturnToPreviousSlot,
                     cfg::save, null, contentX, y, 220, 18));

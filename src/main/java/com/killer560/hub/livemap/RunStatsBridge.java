@@ -13,21 +13,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Public window onto the live map for {@code com.killer560.hub.runstats} - everything the room-clear
- * attribution needs lives on package-private members of {@link LiveMapFeature}, {@link DungeonMapScanner}
- * and {@link InteractiveMapFeature}, so the accessor has to sit in this package.
+ * Public window onto the live map for {@code com.killer560.hub.runstats}: the room-clear attribution needs package-private
+ * members of {@link LiveMapFeature}, {@link DungeonMapScanner} and {@link InteractiveMapFeature}, so the accessor sits here.
  *
- * <p>This is the same mechanism the reference uses for its "{@code [NA] Player: 4-7 Rooms | 3 Secrets}" end-of-run
- * lines ({@code utils/dungeons/map/handlers/ClearInfoUpdater.checkSplits} + {@code map/core/RoomTile.state}
- * observer): when a room on the dungeon map item flips from open (undiscovered / discovered / unopened) to done
- * (white check = CLEARED, green = GREEN), whoever is standing in that room at that moment is credited with the
- * clear. Hypixel does <b>not</b> publish per-player room counts anywhere, so this is a derived attribution, not
- * a server-provided number - see {@code RunStatsTracker}'s class doc.
+ * <p>When a room on the dungeon map item flips from open to done (white or green check), whoever stands in it is credited
+ * with the clear. Hypixel publishes no per-player room counts, so this is a derived attribution (see {@code RunStatsTracker}).
  *
- * <p>{@link InteractiveMapFeature#trackClears} already does exactly this for the interactive map's "cleared by"
- * tooltip, but only while the Interactive Map option is on, and it keeps only the last clearer per room. This
- * bridge runs the same detection on its own state so Run Stats works with the interactive map off; if the two
- * are ever merged, {@code InteractiveMapFeature.clearedBy} is the thing to fold into.
+ * <p>{@link InteractiveMapFeature#trackClears} does this for the "cleared by" tooltip only while that map is on and keeps
+ * only the last clearer; this runs the same detection on its own state so Run Stats works without it.
  */
 public final class RunStatsBridge {
 
@@ -41,7 +34,7 @@ public final class RunStatsBridge {
     private RunStatsBridge() {
     }
 
-    /** True when the dungeon map item is calibrated - without it there are no room states at all (p3sim, boss). */
+    /** True when the dungeon map item is calibrated; without it there are no room states at all (p3sim, boss). */
     public static boolean available() {
         return DungeonMapScanner.isCalibrated();
     }

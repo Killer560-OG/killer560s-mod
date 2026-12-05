@@ -8,10 +8,8 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Auto Dialogue - see {@link com.killer560.hub.dungeonextras.DungeonExtrasFeature}. Cheat build only; split
- *  out of the old "Dungeon Extras" tab 2026-09-20 per killer560: "make auto dialoug its own category as
- *  well" - shares {@link DungeonExtrasConfig} with {@link CustomMageBeamTab} and {@link BreakerAuraTab};
- *  the config file itself was not split. Answers anywhere on Skyblock (no dungeon gate, 2026-11-14). */
+/** Auto Dialogue (see {@link com.killer560.hub.dungeonextras.DungeonExtrasFeature}), cheat build only; shares
+ *  {@link DungeonExtrasConfig} with {@link CustomMageBeamTab} and {@link BreakerAuraTab}. Answers anywhere on Skyblock (no dungeon gate). */
 public class AutoDialogueTab extends BaseTab {
 
     public AutoDialogueTab() {

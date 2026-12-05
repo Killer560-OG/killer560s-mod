@@ -12,20 +12,14 @@ import java.util.List;
 /**
  * Etherwarp paths for the Interactive Map and the Etherwarp Hopper.
  *
- * <p><b>Dungeon clicks</b> ({@link #findDungeonPath}, {@link #findDungeonPathToTile}) search the whole floor as one
- * graph by the number of warps ({@link WarpGraph}), kept between clicks, warmed in the background while he is in a
- * dungeon ({@link #tickWarm}) and told about block changes by {@link LevelEtherGrid}. killer560 (2026-10-04): "it is
- * taking a lot of warps and taking like 40ms [...] prioritize using as few warps as physically possible." His log
- * had "11 leg(s) ... total 94.02 ms, 40 warp(s)" from the room-by-room planner this replaced; on
- * {@code tools/bench/FloorBench} (whole sim-style floors of the shipped captures) the graph takes 40% fewer warps
- * than that planner and a warm click a median of under a millisecond - see docs/SIM.md for the numbers and the
- * method. The room-by-room planner ({@link #legacyDungeonPath}: the {@code findDungeonPath}, one weighted-A*
- * leg per room along {@link DungeonMapPathfinder}'s route) is kept as the fallback for when the graph finds nothing,
- * so no click that used to find a path stops finding one.
+ * <p><b>Dungeon clicks</b> ({@link #findDungeonPath}, {@link #findDungeonPathToTile}) search the whole floor as one graph
+ * by the number of warps ({@link WarpGraph}), kept between clicks, warmed in the background in a dungeon
+ * ({@link #tickWarm}) and told about block changes by {@link LevelEtherGrid}. The room-by-room planner
+ * ({@link #legacyDungeonPath}, one weighted-A* leg per room along {@link DungeonMapPathfinder}'s route) is the fallback
+ * when the graph finds nothing.
  *
- * <p><b>Single searches</b> ({@link #findPath}, the Etherwarp Hopper) are the {@code EtherwarpPathfinder} in
- * behavior - A* whose moves are etherwarp rays from a fixed yaw/pitch fan, then {@code smoothPath} - over
- * {@link EtherSearch} and a byte-per-block {@link LevelEtherGrid}.
+ * <p><b>Single searches</b> ({@link #findPath}, the Etherwarp Hopper) are A* whose moves are etherwarp rays from a fixed
+ * yaw/pitch fan, then {@code smoothPath}, over {@link EtherSearch} and a byte-per-block {@link LevelEtherGrid}.
  */
 public final class EtherwarpPathfinder {
 
@@ -48,12 +42,7 @@ public final class EtherwarpPathfinder {
     public record CachePlan(List<Node> path, boolean onFull, boolean onGoal, BlockPos lastLanding) {
     }
 
-    /**
-     * Planner thread. The plan a map press for this goal would get from the floor graph right now - the same search
-     * ({@link #findDungeonPath} / {@link #findDungeonPathToTile}) - for TripCache to keep, but never the expensive
-     * fallbacks: when the graph has nothing (or only lands NEAR an exact goal) it answers null, and a press for that
-     * goal plans for itself as before. No INFO lines.
-     */
+    /** Planner thread. The plan a map press for this goal would get from the floor graph right now, for TripCache to keep, never the expensive fallbacks: when the graph has nothing (or only lands NEAR an exact goal) it answers null. No INFO lines. */
     public static CachePlan planForCache(Vec3 from, BlockPos to, int tileIdx, PathConfig cfg, double dist,
                                          DungeonLayout layout, boolean exact) {
         boolean[] flag = PRECOMPUTE.get();
@@ -87,11 +76,7 @@ public final class EtherwarpPathfinder {
         }
     }
 
-    /**
-     * Client thread: whether a floor-graph search now takes milliseconds and needs nothing finished first - the quick
-     * graph warm (and the full one not re-warming after a change, which a search would finish inside itself), no block
-     * change waiting to be applied. TripCache asks this before it queues anything on the planner thread.
-     */
+    /** Client thread: whether a floor-graph search now takes milliseconds and needs nothing finished first (quick graph warm, full one not re-warming, no block change waiting). TripCache asks before queueing anything. */
     public static boolean searchReady(double range) {
         FloorGraphs g = graph;
         if (g == null || graphLevel != Minecraft.getInstance().level || graphRange != range
@@ -101,9 +86,8 @@ public final class EtherwarpPathfinder {
         if (g.full.warmDone()) {
             return true;
         }
-        // FloorGraphs.plan's own rule: a full graph that once warmed on the whole floor ("knows the floor") is re-warming
-        // after a change and a search would finish that first; one that only ever warmed a corner (the sealed entrance
-        // before the gate opens) is not used at all - the quick graph plans, in milliseconds.
+        // FloorGraphs.plan's own rule: a full graph that once warmed on the whole floor is re-warming after a change and a
+        // search would finish that first; one that only warmed a corner is not used at all (the quick graph plans).
         if (g.quick == null || !g.quick.warmDone()) {
             return false;
         }
@@ -133,12 +117,7 @@ public final class EtherwarpPathfinder {
     /** {@link #tourWarps}: the warm full graph proved nothing reaches it. */
     public static final int TOUR_NO_WAY = -2;
 
-    /**
-     * Planner thread. The warps of a trip for a room order (RoomTour): the floor graph's plan only, as
-     * {@link #planForCache}, never the fallbacks (the room search, room by room), so one search holds the planner thread
-     * for about {@code cfg.timeout()} at most and a trip of the map's own (a correction's replan) never waits long
-     * behind it. {@link #TOUR_UNKNOWN} or {@link #TOUR_NO_WAY} when there is no plan.
-     */
+    /** Planner thread. The warps of a trip for a room order (RoomTour): the floor graph's plan only, never the fallbacks, so one search holds the planner thread about {@code cfg.timeout()} at most. {@link #TOUR_UNKNOWN} or {@link #TOUR_NO_WAY} when there is no plan. */
     public static int tourWarps(Vec3 from, BlockPos to, int tileIdx, PathConfig cfg, double dist, DungeonLayout layout) {
         boolean[] flag = PRECOMPUTE.get();
         flag[0] = true;
@@ -202,20 +181,13 @@ public final class EtherwarpPathfinder {
         return path == null ? null : toNodes(search.smooth(path, dist, withLast));
     }
 
-    /**
-     * Whether {@link #findPath}'s one-room search finds a warp chain from {@code from} onto {@code to} within
-     * {@code budgetMs}: TRUE, FALSE when it searched everything it could reach and found none, null when it ran out of
-     * time or {@code to} is no landing (unknown). Auto Clear's way-out check for a landing (acquizlate3-1123).
-     */
+    /** Whether {@link #findPath}'s one-room search finds a warp chain from {@code from} onto {@code to} within {@code budgetMs}: TRUE, FALSE when it searched everything reachable and found none, null when it ran out of time or {@code to} is no landing. Auto Clear's way-out check. */
     public static Boolean chainExists(Vec3 from, BlockPos to, PathConfig cfg, double dist, long budgetMs) {
         ChainProbe p = ChainProbe.start(from, to, cfg, dist);
         return p == null ? null : p.step(budgetMs);
     }
 
-    /**
-     * {@link #chainExists} spread over ticks: each {@link #step} searches for a slice and carries on where the last one
-     * stopped (Auto Clear's way-out check). Started on the client thread; then one other thread may step it (its own grid).
-     */
+    /** {@link #chainExists} spread over ticks: each {@link #step} searches for a slice and carries on. Started on the client thread; then one other thread may step it (its own grid). */
     public static final class ChainProbe {
         private final EtherSearch search;
         private final EtherSearch.Leg leg;
@@ -259,20 +231,13 @@ public final class EtherwarpPathfinder {
         }
     }
 
-    /**
-     * Fewest warps to one block, over the whole floor at once ({@link WarpGraph}). When the graph finds nothing
-     * (or the floor is not warm yet and the search runs out of its short budget) the old room-by-room legs run
-     * instead, so nothing that used to find a path stops finding one.
-     */
+    /** Fewest warps to one block, over the whole floor at once ({@link WarpGraph}); when the graph finds nothing the room-by-room legs run instead. */
     public static List<Node> findDungeonPath(Vec3 from, BlockPos to, PathConfig cfg, double dist,
                                              DungeonLayout layout) {
         return planFloor(from, to, -1, cfg, dist, layout, false, MAP_EXACT_NANOS, false);
     }
 
-    /**
-     * Whether the planner would pick {@code pos} as a landing of its own: solid, with standing room over it, and not a
-     * bottom slab or any other block he would drop half a block from (the landing blacklist). Client thread.
-     */
+    /** Whether the planner would pick {@code pos} as a landing of its own: solid, with standing room, not on the landing blacklist. Client thread. */
     public static boolean isEtherwarpable(BlockPos pos) {
         Level level = Minecraft.getInstance().level;
         if (level == null) {
@@ -283,23 +248,17 @@ public final class EtherwarpPathfinder {
                 && (grid.flags(pos.getX(), pos.getY(), pos.getZ()) & EtherSearch.BLACKLIST) == 0;
     }
 
-    /**
-     * An Auto Routes path pair: the fewest warps there are onto exactly {@code to}, proved by {@link ExactWarpSearch}
-     * within {@code exactNanos} (the floor graph's plan is its upper bound and its fallback). {@code to} itself may be
-     * any etherwarpable block - he placed the node there - but no landing on the way is ever a bottom slab or any
-     * other blacklisted block. {@link #lastExact} says what was proved.
-     */
+    /** An Auto Routes path pair: the fewest warps onto exactly {@code to}, proved by {@link ExactWarpSearch} within {@code exactNanos} (the floor graph's plan is its upper bound and fallback). {@code to} may be any etherwarpable block, but no landing on the way is blacklisted. {@link #lastExact} says what was proved. */
     public static List<Node> findOptimalPath(Vec3 from, BlockPos to, PathConfig cfg, double dist, DungeonLayout layout,
                                              long exactNanos) {
         return findOptimalPath(from, to, cfg, dist, layout, exactNanos, null);
     }
 
     /**
-     * {@link #findOptimalPath} with {@code air}: blocks (packed with {@link EtherSearch#pack}) planned as if they were
-     * not there - Breaker Aura's picks, which it breaks as he goes by (RoutePathPlanner). Rays pass them and a landing
-     * under one has its head room. The shared floor graph never sees them: its plan is only kept if it still lands
-     * hop by hop in that world. When the exact search runs out of {@code exactNanos} without proving its answer,
-     * {@link #lastProver} is left with the rest of the proof (no deadline) for the caller to run off this thread.
+     * {@link #findOptimalPath} with {@code air} (blocks packed with {@link EtherSearch#pack}) planned as if not there:
+     * Breaker Aura's picks. The shared floor graph never sees them, so its plan is kept only if it still lands hop by hop
+     * in that world. When the exact search runs out of {@code exactNanos}, {@link #lastProver} holds the rest of the
+     * proof (no deadline) for the caller to run off this thread.
      */
     public static List<Node> findOptimalPath(Vec3 from, BlockPos to, PathConfig cfg, double dist, DungeonLayout layout,
                                              long exactNanos, java.util.Set<Long> air) {
@@ -328,38 +287,18 @@ public final class EtherwarpPathfinder {
     /** Set by {@link #findOptimalPath} when its answer is not proved yet; null when it is. */
     public static volatile Prover lastProver;
 
-    /**
-     * How long a map click searches for fewer warps before its first warp: none (killer560, 2026-10-11: "The
-     * interactive map must START moving near-instantly on a click"). It flies the floor graph's plan at once and
-     * {@link #remainderProver} shortens what is left of it while he flies (ClearExecutor).
-     */
+    /** How long a map click searches for fewer warps before its first warp: none. It flies the floor graph's plan at once and {@link #remainderProver} shortens the rest while he flies. */
     public static final long MAP_EXACT_NANOS = 0L;
-    /**
-     * A map click whose graph plan has more warps than this is flown unproved without trying: on tools/bench/exact.sh
-     * (-Dfar) proving a whole-floor route takes 1-23 s on six threads (median 1.9 s), and a 4-warp one 20-150 ms, so
-     * the map would only add a quarter second to every long click for nothing. Path nodes have no such cap.
-     */
+    /** A map click whose graph plan has more warps than this is flown unproved: proving a whole-floor route takes 1-23 s, a 4-warp one 20-150 ms. Path nodes have no such cap. */
     public static final int MAP_EXACT_MAX_GRAPH_WARPS = 5;
-    /**
-     * How long a path node's plan searches on the planner thread before it hands the rest of the proof to
-     * {@link #lastProver} (killer560, 2026-10-11: path nodes must ALWAYS be proved - there is no give-up, only a
-     * hand-over so the Interactive Map's planner thread is not held).
-     */
+    /** How long a path node's plan searches on the planner thread before handing the rest of the proof to {@link #lastProver} (path nodes are always proved). */
     public static final long PATH_EXACT_NANOS = 1_500_000_000L;
-    /**
-     * A saved path hop held mid-flight and planned again from where he stands (RouteExecutor.replanHops): the floor
-     * graph's plan flies at once, unproved; the exact search gets {@link #PATH_EXACT_NANOS} only when the graph has no
-     * plan. His 2026-11-22 Slime #7 stood 17 ticks while the proof (842 ms) showed the graph's 5 warps, found in 1.6 ms,
-     * were already the fewest (arholds-1123). Negative = this rule.
-     */
+    /** A saved path hop held mid-flight and planned again (RouteExecutor.replanHops): the graph's plan flies at once, unproved; the exact search gets {@link #PATH_EXACT_NANOS} only when the graph has no plan. Negative = this rule. */
     public static final long HOLD_EXACT_NANOS = -PATH_EXACT_NANOS;
     /** The exact search never looks for routes longer than this when the graph has no plan to bound it. */
     private static final int EXACT_MAX_WARPS = 16;
 
-    /**
-     * What the last plan's exact search proved, for the caller's chat line: the graph's warps (-1: none, or it only
-     * landed near), the returned warps, whether they are proved the fewest, and how many warps were proved impossible.
-     */
+    /** What the last plan's exact search proved, for the chat line: the graph's warps (-1: none or only near), the returned warps, whether proved the fewest, and how many warps were proved impossible. */
     public record ExactInfo(int graphWarps, int warps, boolean proven, int fewerThan, double graphMs, double ms,
                             String why) {
     }
@@ -367,10 +306,7 @@ public final class EtherwarpPathfinder {
     /** Written by the planner thread at the end of every plan; read by the caller once the plan is handed back. */
     public static volatile ExactInfo lastExact;
 
-    /**
-     * {@link #findDungeonPath}, and with {@code exact} a "near" landing from the floor graph is not settled for
-     * until the room-by-room planner has been asked for the block itself (see {@code ClearExecutor.etherPathExact}).
-     */
+    /** {@link #findDungeonPath}; with {@code exact} a "near" landing from the floor graph is not settled for until the room-by-room planner has been asked for the block itself. */
     public static List<Node> findDungeonPath(Vec3 from, BlockPos to, PathConfig cfg, double dist,
                                              DungeonLayout layout, boolean exact) {
         return planFloor(from, to, -1, cfg, dist, layout, exact, MAP_EXACT_NANOS, false);
@@ -378,9 +314,8 @@ public final class EtherwarpPathfinder {
 
     /**
      * Fewest warps into one map tile: any landing in the clicked tile at its floor height, as
-     * {@link TeleportUtils#etherwarpableInTile} defines it - killer560 (2026-10-01): "it just needs to go to that
-     * room [...] It can choose anywhere in that room whatever is fastest." {@code to} is the block
-     * etherwarpableInTile picked, used if no landing of the tile can be reached.
+     * {@link TeleportUtils#etherwarpableInTile} defines it. {@code to} is the block etherwarpableInTile picked, used if
+     * no landing of the tile can be reached.
      *
      * @param tileIdx the 11x11 map index of the clicked tile (as {@link DungeonLayout#cellCenter(int)} takes it)
      */
@@ -389,37 +324,22 @@ public final class EtherwarpPathfinder {
         return planFloor(from, to, tileIdx, cfg, dist, layout, false, MAP_EXACT_NANOS, false);
     }
 
-    /**
-     * A map trip planned with {@code air} (packed blocks) read as not there: the green room's gate before the run starts,
-     * which opens at the start (ClearExecutor's pre-run hold). {@code tileIdx} -1 for one block, as
-     * {@link #findDungeonPath(Vec3, BlockPos, PathConfig, double, DungeonLayout, boolean)}. The floor graph reads the real
-     * world (the gate shut), so the exact search gets {@code exactNanos} to find the way through it.
-     */
+    /** A map trip planned with {@code air} (packed blocks) read as not there: the green room's gate before the run starts. {@code tileIdx} -1 for one block. The floor graph reads the real world (gate shut), so the exact search gets {@code exactNanos} to find the way through. */
     public static List<Node> findDungeonPathThrough(Vec3 from, BlockPos to, int tileIdx, PathConfig cfg, double dist,
                                                     DungeonLayout layout, boolean exact, java.util.Set<Long> air,
                                                     long exactNanos) {
-        // Room by room first, in the world with the gate gone: the floor graph is shared and keeps the gate shut, and the
-        // exact search over the whole floor took its 1.5 s and found nothing on a 5-warp trip (testkit 1101-prerun-trip,
-        // first run), where the room-by-room legs found it in 10 ms.
+        // Room by room first, in the world with the gate gone: the floor graph keeps the gate shut and the exact search
+        // over the whole floor can run out of time on a short trip the room legs find in milliseconds.
         List<Node> legacy = legacyDungeonPath(from, to, cfg, dist, layout, air);
         return legacy != null ? legacy : planFloor(from, to, tileIdx, cfg, dist, layout, exact, exactNanos, false, air);
     }
 
-    /**
-     * Test hook (docs/TESTING-HOOKS.md): every tile click also plans itself without the center preference and logs
-     * that plan's warps and landing, so the testkit can check the preference never costs a warp.
-     */
+    /** Test hook (docs/TESTING-HOOKS.md): every tile click also plans itself without the center preference and logs its warps, to check the preference never costs a warp. */
     private static final String CHECK_FEWEST = "killer560.test.checkFewest";
 
     /** No path is longer than this. */
     private static final int MAX_WARPS = 48;
-    /**
-     * Bucket width: one node per 2x2 columns and height (doorways and tile center lines: every landing). 2026-10-05:
-     * 3 -> 2 with PARTIAL_FROM 0.6 -> 0.3 took tools/bench/FloorBench whole floors from 8.26 to 8.04 warps a click
-     * (the every-landing reference: 7.81 on the same 180 clicks, where bucket 3 took 8.19 and bucket 2 takes 8.01),
-     * for 1.9x the edges and warm-up rays - affordable once EtherSearch.aimPast cut a warm-up's rays by 44-71%.
-     * Bucket 1 reaches the reference (7.89 vs 7.88) but clicks take 11-14 ms at p95 and the graph holds 12M edges.
-     */
+    /** Bucket width: one node per 2x2 columns and height (doorways and tile center lines: every landing). Bucket 3 costs about 0.2 warps a click more; bucket 1 reaches the every-landing reference but holds 12M edges and clicks take 11-14 ms at p95. */
     private static final int BUCKET = 2;
     /** A line blocked past this fraction of the way to a landing gets the full 18-point aim (WarpGraph). */
     private static final double PARTIAL_FROM = 0.3;
@@ -436,11 +356,9 @@ public final class EtherwarpPathfinder {
         if (!onBlock || plan == null || plan.isEmpty()) {
             return plan;
         }
-        // A path node's plan must end ON the node's block (killer560, 2026-10-12: "a path node must be 100% accurate").
-        // When the block itself cannot be reached, the fallbacks below (the floor graph's near landing, the room-by-room
-        // planner's "near") hand back a plan that ends on a block next to it, and the pair flew there and stopped short
-        // of the node (testkit 634, Scaffolding: floor blocks under the walkway that no warp reaches, the plan landing on
-        // a stair 4 up). Checked hop by hop in the world the plan was made for.
+        // A path node's plan must end ON the node's block: the fallbacks below (the graph's near landing, the room-by-room
+        // planner's "near") would hand back a plan ending next to it, and the pair would fly there and stop short.
+        // Checked hop by hop in the world the plan was made for.
         Level level = Minecraft.getInstance().level;
         if (level == null) {
             return null;
@@ -472,10 +390,7 @@ public final class EtherwarpPathfinder {
         return plan;
     }
 
-    /**
-     * Set by {@link #findOptimalPath} when it refused a plan because it does not end on the block itself (the block
-     * cannot be reached by etherwarp), so the caller can say so instead of "found no path".
-     */
+    /** Set by {@link #findOptimalPath} when it refused a plan because it does not end on the block itself (not reachable by etherwarp), so the caller can say so. */
     public static volatile boolean unreachable;
 
     /** Why the last search on the planner thread found no plan, in a few words for chat (null = no reason known). */
@@ -509,8 +424,7 @@ public final class EtherwarpPathfinder {
         }
         long t0 = System.nanoTime();
         LevelEtherGrid grid = new LevelEtherGrid(level);
-        // What this plan's own searches read: the world with Breaker Aura's picks gone (path nodes only). The floor
-        // graph always reads the real one (it is shared and keeps what its rays saw).
+        // What this plan's own searches read: the world with Breaker Aura's picks gone (path nodes only). The floor graph always reads the real one.
         EtherSearch.Grid view = AirOverride.wrap(grid, air);
         boolean airy = view != grid;
         if (tileIdx < 0 && !new EtherSearch(view).etherwarpable(to.getX(), to.getY(), to.getZ())) {
@@ -520,15 +434,14 @@ public final class EtherwarpPathfinder {
             return null;
         }
         if (tileIdx < 0 && !OPENS_ITSELF.contains(to) && !TeleportUtils.hasWayOut(to)) {
-            // A trip there would be the last one (strand-cages-1126: a route's start node inside Cages' iron-bar cage).
+            // A trip there would be the last one (a route's start node inside a cage).
             LOGGER.info("[Path] {} has no way out - no etherwarp from it lands anywhere else. Not going.", to);
             lastRefusal = NO_WAY_OUT;
             return null;
         }
         if (exactNanos < 0 && tileIdx < 0 && !airy) {
-            // A held hop planned again (HOLD_EXACT_NANOS) in the room he stands in: the room's own exact search answers in
-            // about a millisecond, where the floor graph's miss, the exact search and the fine room search ran 375 ms
-            // (9 ticks) first and then came to the same answer (acstall-1201n, Diagonal: hop 3 held 13 ticks).
+            // A held hop planned again in the room he stands in: the room's own exact search answers in about a
+            // millisecond, where the graph's miss, the exact search and the fine room search ran 375 ms first.
             int sr = layout.roomAtWorld(from.x, from.z);
             if (sr >= 0 && sr == layout.roomAtWorld(to.getX(), to.getZ())) {
                 List<Node> quick = avoidRefused(from, null, a -> sameRoomPath(grid, new EtherSearch(grid), level, from, to,
@@ -557,8 +470,7 @@ public final class EtherwarpPathfinder {
             goal.region = (x, y, z) -> tiles.tileOf(x, y, z) == t && wayOut.computeIfAbsent(EtherSearch.pack(x, y, z),
                     k -> TeleportUtils.hasWayOut(new BlockPos(x, y, z)));
             goal.tile = t;
-            // Of the landings the fewest warps reach, the one nearest the middle of the clicked tile, not just past
-            // its doorway - never a warp more for it.
+            // Of the landings the fewest warps reach, the one nearest the middle of the clicked tile, never a warp more for it.
             goal.preferX = tiles.x0 + 32 * (t % 6) + 0.5;
             goal.preferZ = tiles.z0 + 32 * (t / 6) + 0.5;
             kind = "tile";
@@ -580,8 +492,7 @@ public final class EtherwarpPathfinder {
                     && Math.abs(y - ty) <= NEAR_RADIUS && layout.roomAtWorld(x, z) == room;
             kind = "exact";
         }
-        // FloorGraphs.plan: the full graph once it is warm (finishing a re-warm after a block change first); before
-        // that, the quick graph, which warms first and in about half a second.
+        // FloorGraphs.plan: the full graph once warm (finishing a re-warm first); before that, the quick graph.
         graphs.noColdTry = precomputing();
         List<EtherSearch.Hop> path;
         try {
@@ -596,22 +507,19 @@ public final class EtherwarpPathfinder {
         WarpGraph graph = graphs.used;
         boolean warm = graph.warmDone() || graph.warmedOnce();
         if (precomputing()) {
-            // TripCache: the graph's plan or nothing. No exact refinement (a press has none either: MAP_EXACT_NANOS), and
-            // none of the fallbacks below - a goal the graph cannot plan is left for the press to plan for itself.
+            // TripCache: the graph's plan or nothing. No exact refinement and none of the fallbacks below: a goal the graph cannot plan is left for the press.
             lastPlanOnFull = graph == graphs.full && graph.warmDone();
             lastPlanNear = path != null && (graph.endedNear || graphs.usedExact);
             lastNoWay = path == null && graphs.provedNoWay;
             return airy || path == null ? null : toNodes(path);
         }
         if (airy && path != null && !path.isEmpty() && !landsOn(view, path, to, dist)) {
-            // Planned in the world WITH the picked blocks: with them gone a hop can fly past its landing. Not a plan
-            // here (the exact search below plans in the right world, unbounded).
+            // Planned in the world WITH the picked blocks: with them gone a hop can fly past its landing.
             LOGGER.info("[Path] the floor graph's {} warp(s) do not land with Breaker Aura's {} pick(s) gone -"
                     + " searching without them", path.size(), air.size());
             path = null;
         }
         // The graph's plan is an upper bound, not the answer: prove it the fewest, or find the route with fewer warps.
-        // killer560 (2026-10-09): "I will line up where it is only 1 etherwarp and it will take 2".
         // A path node wants the block itself: the graph's "already there" (within five blocks of it) is not.
         boolean onIt = BlockPos.containing(from.x, from.y - 0.5, from.z).equals(to);
         boolean graphOff = path != null && (graph.endedNear || graphs.usedExact || (onBlock && path.isEmpty() && !onIt));
@@ -623,10 +531,8 @@ public final class EtherwarpPathfinder {
             return toNodes(fewer);
         }
         if (path == null) {
-            // The floor graph keeps one landing per 2x2 bucket, and its "no way" is a proof about THAT graph only: from
-            // a nook on Atlas's ledge (testkit 404-sim-planner-gaps) every chain of real warps to the room's center passes
-            // a landing no bucket kept, so the graph proved no way and nothing else was asked. Ask every landing of the
-            // rooms he and the goal are in before giving up.
+            // The floor graph keeps one landing per 2x2 bucket, so its "no way" is a proof about THAT graph only: ask
+            // every landing of the rooms he and the goal are in before giving up.
             List<EtherSearch.Hop> fine = finePlan(level, view, layout, from, to, start, goal, t0);
             if (fine != null) {
                 return toNodes(fine);
@@ -639,17 +545,15 @@ public final class EtherwarpPathfinder {
         }
         long end = System.nanoTime();
         if (exactWanted && tile6 < 0 && path != null && graph.endedNear && !airy) {
-            // The graph only lands NEAR the block (its 2x2 buckets can miss a ledge's own landings), or calls him
-            // "already there" for standing within five blocks of it. The room-by-room planner aims at the block itself
-            // first; take its plan when it has one, the graph's otherwise.
+            // The graph only lands NEAR the block, or calls him "already there" within five blocks of it. The room-by-room
+            // planner aims at the block itself first; take its plan when it has one, the graph's otherwise.
             List<Node> legacy = legacyDungeonPath(from, to, cfg, dist, layout);
             LOGGER.info("[Path] the floor graph only lands near {} - room by room: {}", to,
                     legacy == null ? "nothing, keeping the graph's plan" : legacy.size() + " warp(s)");
             if (legacy != null) {
                 return legacy;
             }
-            // Near is not there (banners-pocket-1202: "already there" from a closed pocket three blocks off his start node
-            // ended the trip short, and every trip after it failed from that pocket): a near end nothing leaves is no plan.
+            // Near is not there: a near end nothing leaves is no plan.
             EtherSearch.Hop last = path.isEmpty() ? null : path.get(path.size() - 1);
             BlockPos nearBlock = last == null ? BlockPos.containing(from.x, from.y - 0.5, from.z)
                     : new BlockPos(last.bx, last.by, last.bz);
@@ -663,12 +567,10 @@ public final class EtherwarpPathfinder {
             LOGGER.info("[Path] already there ({}), {} ms", kind, ms(end - t0));
             return new ArrayList<>();
         }
-        // Not for an exact request: the graph's 2x2 buckets miss ledge landings, and "no way" from a ledge chest down
-        // to the spot Auto Blaze shot from was wrong - the room-by-room planner had just walked him up it.
+        // Not for an exact request: the graph's 2x2 buckets miss ledge landings, so its "no way" can be wrong.
         if (path == null && graphs.provedNoWay && !exactWanted) {
-            // The warm graph proves nothing reaches it from here (a closed door, a sealed room) - on ITS landings and
-            // aims; the fine room search above has already asked every landing of his and the goal's rooms. The
-            // room-by-room planner would only spend its 670 ms failing too.
+            // The warm graph proves nothing reaches it (a closed door, a sealed room) on ITS landings and aims; the fine
+            // room search above already asked every landing of his and the goal's rooms.
             LOGGER.info("[Path] no way to {} {} from here on the floor graph ({} ms) - not trying room by room", kind,
                     to, ms(end - t0));
             lastRefusal = "no chain of warps from where you stand reaches it";
@@ -681,8 +583,7 @@ public final class EtherwarpPathfinder {
                     graph.warmDone() ? "done" : "still running");
             LOGGER.info("[Path] not a proof of no way because: {}", graph.noWayWhy);
             if (airy) {
-                // The room-by-room planner reads the world with the picks in it; the exact search above already
-                // searched the one without them.
+                // The room-by-room planner reads the world with the picks in it; the exact search above searched the one without.
                 return null;
             }
             return legacyDungeonPath(from, to, cfg, dist, layout);
@@ -693,8 +594,7 @@ public final class EtherwarpPathfinder {
         if (tile6 >= 0 && !graphs.usedExact && graph.lastDepth >= 0) {
             landing += "; landing " + graph.lastDepth + " block(s) from the tile center";
             if (Boolean.getBoolean(CHECK_FEWEST)) {
-                // The testkit's check that the center preference never costs a warp: the same click on the same
-                // graph with the preference off, which lands where the search first reaches the tile.
+                // The testkit's check that the center preference never costs a warp: the same click with the preference off.
                 WarpGraph.Goal plain = new WarpGraph.Goal();
                 plain.x = goal.x;
                 plain.y = goal.y;
@@ -709,7 +609,7 @@ public final class EtherwarpPathfinder {
                         Math.abs(graph.lastLandX + 0.5 - goal.preferX), Math.abs(graph.lastLandZ + 0.5 - goal.preferZ))));
             }
         }
-        // One line a click, so the cost can be read off his log rather than guessed at.
+        // One line a click, so the cost can be read off the log.
         LOGGER.info("[Path] {} warp(s) ({}{}), total {} ms on the {} graph: start {} ms, aim set {} ms ({} node(s)),"
                         + " backward labels {} ms ({} node(s)); {} node(s) worked out now, {} known, {} edge(s), {}"
                         + " ray(s); exact heuristic {}; graph {} node(s), warm-up {}; {} section(s) filled{}; before the"
@@ -723,9 +623,9 @@ public final class EtherwarpPathfinder {
     }
 
     /**
-     * Planner thread. The fewest warps there are, by {@link ExactWarpSearch}, bounded by the graph's plan: null when
-     * the graph's plan already has the fewest (proved), when nothing shorter is found in time (logged as NOT proved),
-     * or when nothing reaches the goal at all; otherwise the shorter route. Sets {@link #lastExact}.
+     * Planner thread. The fewest warps there are, by {@link ExactWarpSearch}, bounded by the graph's plan: null when the
+     * graph's plan already has the fewest (proved), when nothing shorter is found in time (logged as NOT proved), or when
+     * nothing reaches the goal at all. Sets {@link #lastExact}.
      *
      * @param graphPath the floor graph's plan, or null
      * @param graphOff  the graph's plan does not end on the goal itself (a near landing, a tile's fallback block)
@@ -832,10 +732,7 @@ public final class EtherwarpPathfinder {
         return eg;
     }
 
-    /**
-     * A proof with no deadline: the fewest warps from {@code start} to the goal with at most {@code max}. Its own grid
-     * on whatever thread runs it (never the floor graph), the workers for its rays.
-     */
+    /** A proof with no deadline: the fewest warps from {@code start} to the goal with at most {@code max}, on its own grid on whatever thread runs it, the workers for its rays. */
     private static Prover prover(EtherSearch.Grid ownerGridIgnored, java.util.function.Supplier<EtherSearch.Grid> grids,
                                  EtherSearch.CellTest deadEnd, EtherSearch.Hop start, ExactWarpSearch.Goal eg, int max) {
         ExactWarpSearch[] holder = new ExactWarpSearch[1];
@@ -884,11 +781,7 @@ public final class EtherwarpPathfinder {
         };
     }
 
-    /**
-     * For the Interactive Map: the rest of a trip, from the stand {@code from} (where one of its warps starts) to its
-     * goal, in fewer than {@code warpsLeft} warps if that can be done - null when the floor graph has never been made.
-     * Any thread; reads its own grid.
-     */
+    /** For the Interactive Map: the rest of a trip, from the stand {@code from} to its goal, in fewer than {@code warpsLeft} warps if possible; null when the floor graph has never been made. Any thread; own grid. */
     public static Prover remainderProver(Vec3 from, BlockPos to, int tileIdx, int warpsLeft, DungeonLayout layout) {
         Level level = Minecraft.getInstance().level;
         if (level == null || graphRule == null || warpsLeft < 2) {
@@ -919,12 +812,7 @@ public final class EtherwarpPathfinder {
     /** The fine room search never plans more warps than this (it is for a nook in a room, not a floor). */
     private static final int FINE_MAX_WARPS = 8;
 
-    /**
-     * Planner thread. When the floor graph finds nothing: the same search over EVERY landing (bucket 1, every aim
-     * point for a partly hidden line, his own position included) of only the room he stands in and the goal's room, in
-     * a graph made for this one call - so it reads the world as it is now and holds nothing past it. Null when that
-     * finds nothing either (a sealed pocket, a crack between two rooms' walls) or runs out of its budget.
-     */
+    /** Planner thread. When the floor graph finds nothing: the same search over EVERY landing (bucket 1, every aim point, his own position) of only his room and the goal's room, in a graph made for this call. Null when that finds nothing either or runs out of budget. */
     private static List<EtherSearch.Hop> finePlan(Level level, EtherSearch.Grid grid, DungeonLayout layout, Vec3 from,
                                                   BlockPos to, EtherSearch.Hop start, WarpGraph.Goal goal, long t0) {
         WarpGraph.LandingRule base = graphRule;
@@ -935,8 +823,7 @@ public final class EtherwarpPathfinder {
         int startRoom = layout.roomAtWorld(from.x, from.z);
         int goalRoom = layout.roomAtWorld(to.getX() + 0.5, to.getZ() + 0.5);
         if (startRoom < 0 || goalRoom < 0 || (startRoom != goalRoom && !openNeighbours(layout, startRoom, goalRoom))) {
-            // Two rooms with no open door between them: every landing of the pair cannot join them, and the search
-            // would only spend its whole budget saying so (testkit 95: a click into a room behind a locked door).
+            // Two rooms with no open door between them cannot be joined; the search would only spend its whole budget saying so.
             return null;
         }
         WarpGraph.LandingRule rule = (g, x, y, z) -> {
@@ -962,13 +849,7 @@ public final class EtherwarpPathfinder {
         return path;
     }
 
-    /**
-     * Planner thread. When the warm floor graph finds nothing because every landing his first warp reaches joins nothing
-     * else of it (a nook its 2x2 buckets cut off: his Pirate mast top at y 84, imap-nopath-1127, where every press out
-     * of the room failed in 3-15 ms while a press inside it flew 6 warps): every landing of his room, as finePlan
-     * searches them, onto the nearest landing the graph knows outside that nook, then the graph from there. Null when
-     * the nook is not the reason (nothing of his room lies outside it), or either leg finds nothing.
-     */
+    /** Planner thread. When the warm floor graph finds nothing because every landing his first warp reaches joins nothing else of it (a nook its 2x2 buckets cut off): every landing of his room onto the nearest landing the graph knows outside that nook, then the graph from there. Null when the nook is not the reason or either leg finds nothing. */
     private static List<EtherSearch.Hop> escapePlan(Level level, EtherSearch.Grid grid, DungeonLayout layout, Vec3 from,
                                                     EtherSearch.Hop start, WarpGraph.Goal goal,
                                                     WarpGraph.Goal exactFallback, FloorGraphs graphs, long t0,
@@ -1002,8 +883,7 @@ public final class EtherwarpPathfinder {
             int u = graph.edgedNode(x, y, z);
             return u >= 0 && !reach.get(u) && inRoom.test(x, y, z);
         };
-        // Twice the fine search's budget: about 90 landings off his mast top took 120-200 ms on a fully loaded test PC
-        // (first press 202 ms, out of time at 200), where his own PC works out 760 in 113 ms.
+        // Twice the fine search's budget: a few hundred landings took 120-200 ms on a fully loaded PC.
         List<EtherSearch.Hop> first = fine.plan(grid, start, out, e0 + 2 * FINE_NANOS, FINE_MAX_WARPS);
         if (first == null || first.isEmpty() || fine.lastLandY == Integer.MIN_VALUE) {
             LOGGER.info("[Path] no way out of the {} node(s) the floor graph reaches from here: the room search found"
@@ -1059,11 +939,7 @@ public final class EtherwarpPathfinder {
         return false;
     }
 
-    /**
-     * Rooms an etherwarp cannot be used FROM: the rooms {@link AutoClearUtils#canPath} refuses to start in (the
-     * rule: a maze, Boulder, a trap), which the sim enforces too (SimAbilities: traps, Teleport Maze, Boulder). A
-     * path may land in one - the goal can be there - but never warp on from it.
-     */
+    /** Rooms an etherwarp cannot be used FROM ({@link AutoClearUtils#canPath} refuses to start in them: a maze, Boulder, a trap; the sim enforces it too). A path may land in one but never warp on from it. */
     private static EtherSearch.CellTest deadEnds(DungeonLayout layout) {
         boolean[] dead = new boolean[layout.roomCount()];
         boolean any = false;
@@ -1078,9 +954,8 @@ public final class EtherwarpPathfinder {
         if (!any) {
             return null;
         }
-        // He stands in the middle of the block, and the server's room edge lies half a block past the map's (AutoTrap's
-        // LEAVE_MARGIN note): a doorway block counted to the north room from its corner was the trap's to the server,
-        // and the warp fired from it was refused (newtrap-1121, New Trap at rotation 180).
+        // He stands in the middle of the block and the server's room edge lies half a block past the map's, so a
+        // doorway block counted to the north room from its corner was the trap's to the server.
         return (x, y, z) -> {
             for (int i = 0; i < 5; i++) {
                 double px = x + 0.5 + (i == 1 ? 0.5 : i == 2 ? -0.5 : 0);
@@ -1094,12 +969,10 @@ public final class EtherwarpPathfinder {
         };
     }
 
-    // The graph lives as long as its floor: same level, same hop range, same sim state and altitude. Only the
-    // planner thread ever touches it.
+    // The graph lives as long as its floor: same level, hop range, sim state and altitude. Only the planner thread touches it.
     private static volatile FloorGraphs graph;
 
-    /** Whether this world's floor graph is warm ({@link #tickWarm} has given every landing its edges): a search is then
-     *  milliseconds, where on a cold graph one can take a second. Any thread. */
+    /** Whether this world's floor graph is warm ({@link #tickWarm} has given every landing its edges): a search is then milliseconds, not up to a second. Any thread. */
     public static boolean graphWarm() {
         FloorGraphs g = graph;
         return g != null && graphLevel == Minecraft.getInstance().level && g.warmDone();
@@ -1114,17 +987,9 @@ public final class EtherwarpPathfinder {
     private static int graphFloor;
     private static int graphMinY;
     private static int graphMaxY;
-    /**
-     * The graph's height band: from Hypixel's y 0 (the bottom of the dungeon world) to 71 over the floor (y 140), as the sim
-     * shifts them. Rooms reach well under the floor - Altar's lower level stands 26 below it - and the old floor - 20
-     * left every landing there out, so a path node on one was "no route (proved)" from anywhere above (killer560's
-     * Altar #9 -> #10, 2026-10-12, testkit 941).
-     */
+    /** The graph's height band: from Hypixel's y 0 to 71 over the floor (y 140), as the sim shifts them. Rooms reach well under the floor (Altar's lower level is 26 below it) and Higher Blaze's reward chest is 47 over it, so a narrower band left nodes out. */
     private static final int BAND_BELOW_FLOOR = 69;
-    // Up to Hypixel's y 140, the top the live map scans rooms from (floor 69 + 71). At 45 the top of Higher Blaze, where
-    // Auto Blaze takes the reward chest 47 over the floor, held no node, and a search from there started with no landing
-    // in reach ("start 0 landing(s)"); at the end of fullclear-1016 run 004 every trip out failed and Auto Secret skipped
-    // the floor's last three puzzles. With the band to 140 the same trip plans 7 warps (testkit 1016-sim-highblaze-out).
+    // Up to Hypixel's y 140, the top the live map scans rooms from; a lower top left Higher Blaze's reward chest without a node.
     private static final int BAND_ABOVE_FLOOR = 71;
     private static int graphMinX;
     private static int graphMaxX;
@@ -1172,12 +1037,10 @@ public final class EtherwarpPathfinder {
     }
 
     /**
-     * The one thread allowed to touch {@link #graph}: the Interactive Map's planner ({@code ClearExecutor}), which
-     * hands it over on creation. WarpGraph is not thread-safe - two threads in {@code WarpGraph.node} at once can push
-     * its node count past its arrays without growing them, and from then on every new node throws
-     * ArrayIndexOutOfBounds one index higher and nothing plans for the rest of the floor (2026-10-06, 96-ar: Auto
-     * Routes' path planner ran its search on its own thread while the warm-up ran on this one). Anything else that
-     * wants a floor-graph plan submits it through {@code ClearExecutor.onPlanner}.
+     * The one thread allowed to touch {@link #graph}: the Interactive Map's planner ({@code ClearExecutor}), which hands it
+     * over on creation. WarpGraph is not thread-safe: two threads in {@code WarpGraph.node} at once can push its node
+     * count past its arrays and nothing plans for the rest of the floor. Anything else that wants a floor-graph plan
+     * submits it through {@code ClearExecutor.onPlanner}.
      */
     private static volatile Thread plannerThread;
 
@@ -1220,15 +1083,13 @@ public final class EtherwarpPathfinder {
             made.setTiles(tiles);
             made.setFine(EtherwarpPathfinder::doorwayColumn);
             made.partialFrom = PARTIAL_FROM;
-            // The quick graph a click uses until the full one is warm (FloorGraphs): same landing rule and tiles,
-            // coarser, only the doorways' own center lines kept whole, cheap aims.
+            // The quick graph a click uses until the full one is warm (FloorGraphs): same landing rule and tiles, coarser, cheap aims.
             WarpGraph quick = new WarpGraph(range, STAND_OFFSET, FloorGraphs.QUICK_BUCKET, rule, minY, maxY);
             quick.setTiles(tiles);
             quick.setFine(EtherwarpPathfinder::doorLineColumn);
             quick.partialFrom = FloorGraphs.QUICK_PARTIAL_FROM;
-            // Where a door can stand (the 11 x 11 grid's cells between two rooms): the doorway's two ends, three blocks
-            // either side of the seam. The ahead pass starts from their landings, so a closed door's far side is worked
-            // out before it opens.
+            // Where a door can stand: the doorway's two ends, three blocks either side of the seam. The ahead pass
+            // starts from their landings, so a closed door's far side is worked out before it opens.
             int[] seeds = new int[2 * 2 * DungeonLayout.GRID * (DungeonLayout.GRID / 2 + 1)];
             int n = 0;
             for (int gz = 0; gz < DungeonLayout.GRID; gz++) {
@@ -1256,12 +1117,10 @@ public final class EtherwarpPathfinder {
     }
 
     /**
-     * Where the graph keeps every landing as its own node rather than one per 3x3: the doorway boxes between
-     * neighboring tiles (3 wide along the seam, 7 deep across it - SimDoors' carve and the real doorways) and
-     * the tile center lines every doorway's axis runs along. Every Catacombs door sits on a seam at a tile's center
-     * line, so the long sights from one room into the next pass through a doorway along that line, and whether
-     * one passes is decided by a block either way. On tools/bench/FloorBench (small floors, against every
-     * landing with the full aim) this took the extra warps over the reference from 12% to under 5%.
+     * Where the graph keeps every landing as its own node rather than one per bucket: the doorway boxes between
+     * neighboring tiles (3 wide along the seam, 7 deep across it) and the tile center lines every doorway's axis runs
+     * along. The long sights from one room into the next pass through a doorway along that line, and whether one passes
+     * is decided by a block either way.
      */
     private static boolean doorwayColumn(int x, int z) {
         BlockPos first = DungeonLayout.cellCenter(0);
@@ -1275,10 +1134,7 @@ public final class EtherwarpPathfinder {
                 || (Math.abs(seamZ) <= 3 && Math.abs(offX) <= 1);
     }
 
-    /**
-     * The quick graph's whole columns ({@link FloorGraphs}): only the line through the middle of each doorway, seven
-     * columns deep across the seam, which every door's long sights pass along.
-     */
+    /** The quick graph's whole columns ({@link FloorGraphs}): only the line through the middle of each doorway, seven columns deep across the seam. */
     private static boolean doorLineColumn(int x, int z) {
         BlockPos first = DungeonLayout.cellCenter(0);
         int wx = x - first.getX();
@@ -1324,16 +1180,15 @@ public final class EtherwarpPathfinder {
         return workers;
     }
 
-    /** One warm-up slice: a waiting click gets the planner thread after at most one of these (a batch and the field
-     *  build stop at its end too, WarpGraph.warm). */
+    /** One warm-up slice: a waiting click gets the planner thread after at most one of these. */
     private static final long WARM_SLICE_NANOS = 10_000_000L;
     /** A warm-up task gives the planner thread back after this long even with no click waiting. */
     private static final long WARM_TASK_NANOS = 250_000_000L;
 
     /**
-     * Client thread, every tick: while he is in a dungeon with the Interactive Map on, keeps one warm-up slice
-     * queued on the planner thread until every landing he can reach has its edges - so the click itself only has
-     * to search. Stops on its own when the graph is warm; a block change that drops nodes starts it again.
+     * Client thread, every tick: while he is in a dungeon with the Interactive Map on, keeps one warm-up slice queued on
+     * the planner thread until every landing he can reach has its edges. Stops when the graph is warm; a block change that
+     * drops nodes starts it again.
      *
      * @param planner      the Interactive Map's planner thread
      * @param clickWaiting true while a click is waiting for or using the planner thread
@@ -1393,7 +1248,7 @@ public final class EtherwarpPathfinder {
                 }
                 warmFailureTraced = false;
             } catch (RuntimeException e) {
-                // A retry follows every 50 ms, so the stack trace goes out once per run of failures, not 20 a second.
+                // A retry follows every 50 ms, so the stack trace goes out once per run of failures.
                 if (!warmFailureTraced) {
                     warmFailureTraced = true;
                     LOGGER.warn("[Path] warm-up failed", e);
@@ -1412,23 +1267,15 @@ public final class EtherwarpPathfinder {
 
     /**
      * The planner before the floor graph, kept as its fallback: the reference {@code findDungeonPath}, room-by-room legs
-     * via {@link DungeonMapPathfinder}.
-     *
-     * <p><b>Every refusal says which one it is.</b> killer560 (2026-10-01): "interactive map fails anytime I
-     * try to use it on sim", and all the feature printed was "Failed after 671ms" - which is the same message
-     * for an unetherwarpable target, a room graph with no route, and a leg search that ran out of time. One
-     * line per refusal settles it in a single run instead of a round of guesses.
+     * via {@link DungeonMapPathfinder}. Every refusal logs which one it is (unetherwarpable target, no room route, or a
+     * leg that ran out of time).
      */
     private static List<Node> legacyDungeonPath(Vec3 from, BlockPos to, PathConfig cfg, double dist,
                                                 DungeonLayout layout) {
         return legacyDungeonPath(from, to, cfg, dist, layout, null);
     }
 
-    /**
-     * {@link #legacyDungeonPath} reading {@code air} (packed blocks, or null) as not there. A plan whose first warp lands
-     * where a warp from this spot never landed (TripCache's refused hops) is planned once more with that landing taken
-     * out, and dropped if it still starts there (acwaits4-1122: the fallbacks picked the lost warp again).
-     */
+    /** {@link #legacyDungeonPath} reading {@code air} (packed blocks, or null) as not there. A plan whose first warp lands where a warp from this spot never landed (TripCache's refused hops) is planned once more with that landing taken out, and dropped if it still starts there. */
     private static List<Node> legacyDungeonPath(Vec3 from, BlockPos to, PathConfig cfg, double dist,
                                                 DungeonLayout layout, java.util.Set<Long> air) {
         return avoidRefused(from, air, a -> legacyLegs(from, to, cfg, dist, layout, a));
@@ -1453,8 +1300,7 @@ public final class EtherwarpPathfinder {
         return ok ? again : null;
     }
 
-    /** Room by room first is tried this long for a trip through a shut gate (acplay2-1201: his 12-01 Entrance to Atlas trip
-     *  spent 670 ms failing it before the 1.2 s exact search that found the way; a success took 10 ms, testkit 1101-prerun-trip). */
+    /** Room by room first is tried this long for a trip through a shut gate (a failure cost 670 ms before the 1.2 s exact search found the way; a success takes 10 ms). */
     public static final long GATE_LEGACY_NANOS = 150_000_000L;
 
     /** The room-by-room planner's time budget: the config's, or {@link #GATE_LEGACY_NANOS} at most when a gate is read as air. */
@@ -1502,12 +1348,11 @@ public final class EtherwarpPathfinder {
         }
         List<DungeonMapPathfinder.RoomStep> roomPath = DungeonMapPathfinder.findPath(layout, startRoom, goalRoom, false);
         if (roomPath == null) {
-            // The usual cause is every door between here and there reading as LOCKED. DungeonLayout decides
-            // that by testing whether the block at doorBlock(idx) is air, so a sim whose doorways are carved
-            // at a different height than the one it checks locks the whole floor at once.
+            // The usual cause is every door between here and there reading as LOCKED: DungeonLayout tests whether the block
+            // at doorBlock(idx) is air, so a sim whose doorways are carved at a different height locks the whole floor.
             int locked = lockedDoorCount(layout);
             long state = ((long) startRoom << 40) ^ ((long) goalRoom << 20) ^ locked;
-            if (state != lastNoRoomRoute) {   // once per (rooms, locked doors): a retried trip logged it 7 times a second
+            if (state != lastNoRoomRoute) {   // once per (rooms, locked doors)
                 lastNoRoomRoute = state;
                 LOGGER.info("[Path] No ROOM route from room {} to room {}: every door between them reads as"
                         + " locked or missing. {} door(s) on the grid are currently locked.", startRoom, goalRoom, locked);
@@ -1556,15 +1401,12 @@ public final class EtherwarpPathfinder {
                 leg.directRadiusSq = 0;
                 leg.isGoal = (x, y, z) -> x == to.getX() && y == to.getY() && z == to.getZ();
             }
-            // BOUNDED TO THE ROOMS THIS LEG JOINS. A leg from one room into the next has no business landing in
-            // a third, and without the bound a leg whose door is hard to see wanders the whole floor before it
-            // gives up. If the bounded leg fails it is run once more unbounded, so the bound can only ever make
-            // a search faster, never make one fail that used to work.
+            // BOUNDED TO THE ROOMS THIS LEG JOINS: a leg has no business landing in a third room and would wander the
+            // whole floor before giving up. If the bounded leg fails it is run once more unbounded.
             int boundA = room;
             int boundB = nextRoom;
-            // NO STOP IN A DEAD-END ROOM but the trip's own last landing (newtrap-1121): no ability works inside a
-            // trap room, so a door leg that ended inside New Trap left the final warp to go from in there and Hypixel
-            // refused it ("You cannot use abilities in this room!"). Only the floor graph honored this before.
+            // NO STOP IN A DEAD-END ROOM but the trip's own last landing: no ability works inside a trap room, so Hypixel
+            // refuses a final warp from there.
             if (dead != null && step.door() >= 0) {
                 EtherSearch.CellTest doorGoal = leg.isGoal;
                 leg.isGoal = (x, y, z) -> !dead.test(x, y, z) && doorGoal.test(x, y, z);
@@ -1585,8 +1427,7 @@ public final class EtherwarpPathfinder {
                 widenedLegs++;
             }
             if (seg == null && step.door() < 0 && System.nanoTime() < deadline) {
-                // The last leg aims at one block. If that block cannot be reached at all (a chest in a sealed
-                // alcove - see sameRoomPath), land as near it as the room allows rather than fail the click.
+                // The last leg aims at one block. If it cannot be reached at all (a chest in a sealed alcove), land as near as the room allows rather than fail the click.
                 int tx = to.getX();
                 int ty = to.getY();
                 int tz = to.getZ();
@@ -1625,7 +1466,7 @@ public final class EtherwarpPathfinder {
         long smoothStart = System.nanoTime();
         List<EtherSearch.Hop> smoothed = search.smooth(path, dist, false);
         long end = System.nanoTime();
-        // One line a search, so the cost can be read off his log rather than guessed at.
+        // One line a search, so the cost can be read off the log.
         LOGGER.info("[Path] room by room: {} leg(s): {} direct, {} searched ({} widened, {} node(s) expanded, {} ray(s));"
                         + " {} section(s) filled; legs {} ms, smoothing {} ms, total {} ms, {} warp(s)",
                 roomPath.size(), directLegs, searchedLegs, widenedLegs, expanded, search.rays, grid.filled,
@@ -1637,18 +1478,12 @@ public final class EtherwarpPathfinder {
     private static final int NEAR_RADIUS = 5;
 
     /**
-     * A target in the room he is standing in: first exactly, kept inside the room; then, if the exact block
-     * cannot be reached, the nearest landing within {@link #NEAR_RADIUS} of it, still inside the room.
+     * A target in the room he is standing in: first exactly, kept inside the room; then, if the exact block cannot be
+     * reached, the nearest landing within {@link #NEAR_RADIUS} of it, still inside the room. Bounded to the room it
+     * fails in milliseconds, where an unbounded search for an unreachable block (a chest in a walled-off alcove) expands
+     * the whole floor until the deadline.
      *
-     * <p>killer560's log (2026-10-04): ten "No single-room path ... the warp search found nothing within 57.0
-     * blocks a hop" lines at 670 ms each, for a target 14 blocks away. The target was Tic Tac Toe's chest, which
-     * in that capture sits in a walled-off alcove: it is "etherwarpable" (solid, two air above) and no ray from
-     * anywhere reaches it, so the unbounded search expanded the whole floor until the deadline - rebuilt from
-     * the capture in {@code tools/bench} ({@code -Dttt=}), where the room alone is exhausted after 295 nodes.
-     * Bounded to the room it fails in a few milliseconds, and the near search then puts him at the alcove wall.
-     *
-     * <p>Returns null when neither finds anything, and the caller then runs the old unbounded exact search, so a
-     * target that could only be reached by leaving the room and coming back still works as it did.
+     * <p>Returns null when neither finds anything, and the caller then runs the old unbounded exact search.
      */
     private static List<Node> sameRoomPath(LevelEtherGrid grid, EtherSearch search, Level level, Vec3 from,
                                            BlockPos to, PathConfig cfg, double dist,
@@ -1701,9 +1536,7 @@ public final class EtherwarpPathfinder {
         EtherSearch.Leg leg = new EtherSearch.Leg();
         leg.fan = EtherSearch.fan(dist, cfg.yawStep(), cfg.pitchStep());
         leg.hWeight = cfg.hWeight();
-        // Block top + 1.05: the figure for where Hypixel's etherwarp lands the feet, and the dungeon sim's
-        // server lands there too (SimAbilities.ETHERWARP_LANDING_OFFSET). The sim used to land at + 1.0 and
-        // planned with that; one value now.
+        // Block top + 1.05: where Hypixel's etherwarp lands the feet, and the sim's server lands there too (SimAbilities.ETHERWARP_LANDING_OFFSET).
         leg.standOffset = STAND_OFFSET;
         leg.deadlineNanos = deadline;
         return leg;
@@ -1726,10 +1559,7 @@ public final class EtherwarpPathfinder {
     private static final int COVER_SCAN = 64;
     private static final int COVER_FLOOR_SLACK = 6;
 
-    /**
-     * {@link TeleportUtils#underCover} read through the grid: a landing well above floor height must have something
-     * other than air above it, or it is on the roof of the dungeon - in the sim and on Hypixel alike.
-     */
+    /** {@link TeleportUtils#underCover} read through the grid: a landing well above floor height must have something above it, or it is on the roof of the dungeon. */
     private static EtherSearch.CellTest coverTest(EtherSearch.Grid grid, Level level) {
         int floor = 69 + DungeonLayout.simYOffset();
         int maxY = level.getMaxY();
@@ -1747,8 +1577,7 @@ public final class EtherwarpPathfinder {
         };
     }
 
-    /** How many of the grid's doors currently read as locked - the number that makes a "no room route"
-     *  line mean something. */
+    /** How many of the grid's doors currently read as locked: what makes a "no room route" line mean something. */
     private static long lastNoRoomRoute = -1L;
 
     private static int lockedDoorCount(DungeonLayout layout) {

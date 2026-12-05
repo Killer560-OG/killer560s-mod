@@ -11,24 +11,20 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Draws Predictive Rooms ({@link RoomPredictor}) and the Special Room Guess ({@link SpecialRoomGuess}) onto the dungeon
- * map, over whatever the map would otherwise show for those tiles - and only where the map does not already name the
- * room (a room the held map shows opened, or anything on the cheat build's full map, is drawn by {@link MapPainter} as
- * before and left alone here).
+ * Draws Predictive Rooms ({@link RoomPredictor}) and the Special Room Guess ({@link SpecialRoomGuess}) onto the dungeon map,
+ * only where the map does not already name the room (a room the held map shows opened, or anything on the cheat build's
+ * full map, is drawn by {@link MapPainter}).
  *
- * <p>A predicted room: its certain tiles in its type's color, joined where they touch, with its name. The tiles it may
- * or may not cover are not drawn (killer560, 2026-11-05: "dont show those question mark rooms"; they were gray with a
- * "?"). No doors - the map's doors come from the held map only. A guessed one-tile room: split into vertical strips of
- * the special rooms it can still be (darkened, as the guess they are), with a "?".
+ * <p>A predicted room: its certain tiles in its type's color, joined where they touch, with its name; tiles it may or may
+ * not cover are not drawn. No doors (the map's doors come from the held map only). A guessed one-tile room is split into
+ * vertical strips of the special rooms it can still be (darkened), with a "?".
  */
 public final class PredictedRoomsPainter {
 
     static final float GUESS_DARKEN = 0.6f;
     /**
-     * The name (and secrets line) of a room he has seen into but not entered. killer560 (to-do Doc, 2026-11-01): "If i
-     * have seen into a room to know it is there but not entered it then the name should be a bit more grey than it is
-     * now. The actual color is ok just make the name more grey." It was #E0E0E0, lighter than the #AAAAAA a room he has
-     * entered gets ({@link MapPainter#stateColor}); now it reads grayer than both. The room's fill is unchanged.
+     * The name (and secrets line) of a room he has seen into but not entered: grayer than both the #AAAAAA of an entered room
+     * ({@link MapPainter#stateColor}) and the old #E0E0E0. The room's fill is unchanged.
      */
     static final int PREDICTED_NAME_COLOR = 0xFF8A8A8A;
 
@@ -36,11 +32,8 @@ public final class PredictedRoomsPainter {
     }
 
     /**
-     * Whether this map draws predictions at all. Not the Dungeon Map on Funny Map (killer560, 2026-11-02: "if i have funny
-     * map on then it doesnt need to show stuff like predictive rooms and other such things that funny map already covers.
-     * so have those hidden if it is toggled."): Funny Map draws the scanned floor itself, and the tab hides Predictive
-     * Rooms and Special Room Guess while it is on, so they must change nothing there. The Interactive Map (a full scan
-     * too, with no Funny Map of its own) keeps drawing them as before.
+     * Whether this map draws predictions at all. Not the Dungeon Map on Funny Map, which draws the scanned floor itself (the
+     * tab hides Predictive Rooms and Special Room Guess while it is on). The Interactive Map keeps drawing them.
      */
     static boolean shown() {
         return MapPainter.fullScanActive() || !LiveMapConfig.getInstance().isFunnyMap();
@@ -127,8 +120,7 @@ public final class PredictedRoomsPainter {
         return java.util.Arrays.stream(tiles).anyMatch(NAMED_TILES::contains);
     }
 
-    /** Whether the map already names the room on any of these tiles, a tile Map Inference completed its room onto
-     *  included (map-names-1129: such a tile is drawn as the room and its name is centered on the whole of it). */
+    /** Whether the map already names the room on any of these tiles, a tile Map Inference completed its room onto included (such a tile is drawn as the room and its name is centered on the whole of it). */
     public static boolean alreadyNamed(int[] tiles) {
         List<LiveMapFeature.RoomGroup> groups = LiveMapFeature.groupsView();
         for (int t : tiles) {
@@ -163,8 +155,7 @@ public final class PredictedRoomsPainter {
                 fill(graphics, ox, oy, ppu, gx, gz + 1, color);
             }
         }
-        // On the room's own tiles, not the center of its bounding box: an L's box center is its empty corner (killer560,
-        // 2026-10-19 23:15:17, "Chambers 0/5" half outside the room). MapPainter.labelBox is the one rule for both.
+        // On the room's own tiles, not the center of its bounding box (an L's box center is its empty corner). MapPainter.labelBox is the one rule for both.
         float[] box = labelBox(p);
         String[] lines = predictionLines(p, cfg.getRoomLabels());
         MapPainter.drawFittedLines(graphics, font, lines, ox + box[0] * ppu, oy + box[1] * ppu, box[2] * ppu, box[3] * ppu,
@@ -175,11 +166,9 @@ public final class PredictedRoomsPainter {
     private static int boxesVersion = -1;
 
     /**
-     * Where a prediction's text goes: the center of the room's whole known shape, not of the certain tiles alone
-     * (killer560, 2026-11-06, "look at cathedral. that text should become recentered": Cathedral's 2x2 was labeled on its
-     * left column while the map already showed all four tiles as one room). The tiles of the map's own room around a
-     * certain tile join in, unless the room would then exceed the predicted room's shape. Cached per prediction until
-     * the map's grouping changes; a changed prediction is a new object.
+     * Where a prediction's text goes: the center of the room's whole known shape, not of the certain tiles alone. The tiles of
+     * the map's own room around a certain tile join in, unless the room would then exceed the predicted room's shape. Cached
+     * per prediction until the map's grouping changes; a changed prediction is a new object.
      */
     static float[] labelBox(RoomPredictor.Prediction p) {
         int version = LiveMapFeature.mapVersion();
@@ -195,7 +184,7 @@ public final class PredictedRoomsPainter {
         return box;
     }
 
-    /** Test hooks (testkit 1106-maplabel-*): a prediction of {@code name} certain on these tiles, and where its text goes. */
+    /** Test hooks: a prediction of {@code name} certain on these tiles, and where its text goes. */
     public static Object testPrediction(String name, int[] certain) {
         return new RoomPredictor.Prediction(certain[0], name, "NORMAL", certain, new int[0], true, 1, 0);
     }
@@ -205,9 +194,8 @@ public final class PredictedRoomsPainter {
     }
 
     /**
-     * A predicted room's text for a Room Labels style, the way {@link MapPainter} writes an opened room's: Name + Secrets
-     * adds the secrets line ("0/4"; killer560, 2026-10-19: Stairs showed only its name beside "Wizard 0/4"), Secrets is the
-     * secrets line alone. Off and Checkmarks keep the name, as before - the name is what Predictive Rooms is for.
+     * A predicted room's text for a Room Labels style, the way {@link MapPainter} writes an opened room's: Name + Secrets adds
+     * the secrets line ("0/4"), Secrets is that line alone. Off and Checkmarks keep the name, which Predictive Rooms is for.
      */
     static String[] predictionLines(RoomPredictor.Prediction p, int style) {
         String[] name = p.name().split(" ");
@@ -233,12 +221,10 @@ public final class PredictedRoomsPainter {
         int y1 = Math.round(oy + (MapPainter.cellPos(gz) + MapPainter.ROOM_UNITS) * ppu);
         int n = types.size();
         if (n == 1) {
-            // Only one thing it can be (the Blood Room behind its blood door, or the miniboss room once the trap and every
-            // puzzle are accounted for): filled in that room's own color like any named room.
-            // killer560, 2026-10-19: "it still isnt auto filling yellow room ever", and the blood-door room stayed a "?".
+            // Only one thing it can be (the Blood Room behind its blood door, or the miniboss room once the trap and every puzzle are accounted for): filled in that room's own color.
             graphics.fill(x0, y0, x1, y1, MapPainter.typeColor(types.get(0), cfg));
             if ("BLOOD".equals(types.get(0)) && cfg.getRoomLabels() >= 3) {
-                // Labeled like MapPainter labels it (killer560, 2026-10-19: "the map is not labeling blood").
+                // Labeled like MapPainter labels it.
                 MapPainter.drawFittedLines(graphics, font, new String[]{"Blood"},
                         ox + (MapPainter.cellPos(gx) + MapPainter.ROOM_UNITS / 2f) * ppu,
                         oy + (MapPainter.cellPos(gz) + MapPainter.ROOM_UNITS / 2f) * ppu,

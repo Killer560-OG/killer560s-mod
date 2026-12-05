@@ -9,14 +9,11 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * The player's own inventory while the sorter works in it (killer560, 2026-11-01: "Make it so it blocks all clicks while
- * the thing is happening and you cannot override it as a setting"). Every mouse press, release, drag and scroll is
- * swallowed, and so is every key but Escape and the inventory key, which close it (and so stop the sort). There is no
- * setting for it.
+ * The player's own inventory while the sorter works in it: every mouse press, release, drag and scroll is swallowed, and
+ * every key but Escape and the inventory key (which close it and stop the sort). No setting.
  * <p>
- * The block is registered from {@link #init()}, so it is this screen's FIRST Fabric allow-listener: Fabric stops at the
- * first listener that says no, so no other feature's click handler (Slot Binds, Item Protect, Auto Sell's key...) sees
- * the click either, and the screen's own handlers below never pass it to the vanilla inventory.
+ * The block is registered from {@link #init()} as this screen's FIRST Fabric allow-listener, so no other feature's click
+ * handler sees the click either.
  */
 public class SortingInventoryScreen extends InventoryScreen
         implements com.killer560.hub.containercover.ContainerCover.FullyCovered {

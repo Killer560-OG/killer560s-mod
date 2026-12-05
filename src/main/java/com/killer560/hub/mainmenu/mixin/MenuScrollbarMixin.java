@@ -14,14 +14,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Scrollbars of every AbstractScrollArea (selection lists, ScrollableLayout containers, multi-line text
- * areas). 26.1.2 {@code AbstractScrollArea.extractScrollbar(G, int mouseX, int mouseY)} (javap) blits
- * scrollbarSettings.backgroundSprite + scrollerSprite (widget/scroller_background, widget/scroller), or the
- * disabled sprite when not scrollable and one is set, then requests a cursor when over the bar. This replaces
- * it 1:1 - same geometry (scrollBarX/scrollBarY/scrollbarWidth/scrollerHeight, all virtual so subclass
- * overrides still apply) and the same cursor requests - with a dark track and an orange thumb (light while
- * hovered / dragged). Only for the default sprites: a scroll area built with custom ScrollbarSettings sprites
- * keeps them.
+ * Scrollbars of every AbstractScrollArea (selection lists, ScrollableLayout containers, multi-line text areas).
+ * Replaces {@code AbstractScrollArea.extractScrollbar(G, int mouseX, int mouseY)} 1:1 (same geometry and cursor
+ * requests) with a dark track and an orange thumb (light while hovered / dragged). Only for the default sprites: a
+ * scroll area with custom ScrollbarSettings sprites keeps them.
  */
 @Mixin(AbstractScrollArea.class)
 public abstract class MenuScrollbarMixin {

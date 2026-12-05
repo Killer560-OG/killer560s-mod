@@ -15,17 +15,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 /**
- * Sliders (FOV, volumes, render distance, GUI scale, mouse sensitivity, other mods' option sliders): themed track
- * box with a warm filled strip up to the handle, an orange knob (light orange while hovered/focused), and the
- * label recolored like buttons.
- * <p>
- * 26.1.2 (javap): {@code AbstractSliderButton.extractWidgetRenderState(GuiGraphicsExtractor,int,int,float)} makes
- * exactly two {@code GuiGraphicsExtractor.blitSprite(RenderPipeline,Identifier,int,int,int,int,int)} calls - ordinal 0
- * the track (x, y, width, height, ARGB.white(alpha)), ordinal 1 the handle (x + value*(width-8), y, 8, height, ...) -
- * then {@code this.extractScrollingStringOverContents(ActiveTextCollector,Component,int)} (owner AbstractSliderButton
- * in the constant pool) for the label. OptionInstance sliders (via AbstractOptionSliderButton) inherit it unchanged.
- * The mod's own {@code gui.ThemedSliderButton} overrides extractWidgetRenderState without calling super, so none of
- * these injections run for it (no double theming).
+ * Sliders (FOV, volumes, render distance, other mods' option sliders): themed track box with a warm filled strip up to
+ * the handle, an orange knob (light orange while hovered/focused) and a recolored label. {@code AbstractSliderButton.extractWidgetRenderState}
+ * makes two {@code blitSprite} calls (ordinal 0 the track, ordinal 1 the handle) then {@code extractScrollingStringOverContents}
+ * for the label. The mod's own {@code gui.ThemedSliderButton} overrides it without super, so none of these run for it.
  */
 @Mixin(AbstractSliderButton.class)
 public abstract class MenuSliderMixin {

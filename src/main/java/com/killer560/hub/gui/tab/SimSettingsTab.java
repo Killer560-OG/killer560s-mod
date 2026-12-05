@@ -13,12 +13,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Dungeon Sim settings. For now one: how many Dungeon Breaker charges each secret gives back, which is the Wither
- * Essence Shop perk "Echoes of the Lost" (levels 1 to 5 give 1 to 5 charges; 0 here is the perk not bought).
- * killer560 (2026-10-06): "the regaining charges should be an optional slider or setting somewhere."
- * The route-practice keys (Next Room, Previous Room, the same as {@code /next} and {@code /back}; one store,
- * {@link SimRoomCycle}) are a section below, merged in from the old Sim Keybinds card (killer560, 2026-11-04: "move sim
- * keybinds and sim settings into one block").
+ * Dungeon Sim settings: how many Dungeon Breaker charges each secret gives back (the Wither Essence Shop perk "Echoes
+ * of the Lost", levels 1 to 5 give 1 to 5 charges; 0 is the perk not bought). The route-practice keys (Next Room,
+ * Previous Room, the same as {@code /next} and {@code /back}; one store, {@link SimRoomCycle}) are a section below.
  */
 public class SimSettingsTab extends BaseTab implements KeyCaptureTab {
 
@@ -78,9 +75,8 @@ public class SimSettingsTab extends BaseTab implements KeyCaptureTab {
                 SimBreakerState.setSecretCharges((int) Math.round(this.value * SimBreakerState.MAX_SECRET_CHARGES));
             }
         });
-        // Spawn Starred Mobs (killer560, 2026-11-03: "Someone should be able to choose whether the mobs spawn or not for the
-        // sim"): the Map Designer's Mobs choice, the same saved setting - a floor with starred mobs (on their learned
-        // spawn spots where Blood Rush Helper knows them), Fels, wither doors and keys. Off by default, as it was.
+        // Spawn Starred Mobs: the Map Designer's Mobs choice, the same saved setting: a floor with starred mobs (on learned
+        // spawn spots where Blood Rush Helper knows them), Fels, wither doors and keys. Off by default.
         w.add(onOffButton("Spawn Starred Mobs", () -> com.killer560.hub.roomsim.SimMenuPrefs.load().mobs, on -> {
             com.killer560.hub.roomsim.SimMenuPrefs prefs = com.killer560.hub.roomsim.SimMenuPrefs.load();
             prefs.mobs = on;
@@ -88,8 +84,7 @@ public class SimSettingsTab extends BaseTab implements KeyCaptureTab {
             com.killer560.hub.roomsim.SimMobFloor.setEnabled(on);
         }, () -> { }, requestRebuild, contentX, contentY + 22, contentWidth, 18));
         int y = contentY + 44;
-        // Real Mob Looks (simblood-1110): the starred mobs as Blood Rush Helper's learning saw them on Hypixel (type, gear,
-        // skin, facing); a spot with no recorded look keeps the dummy. Only with the mobs on.
+        // Real Mob Looks: the starred mobs as Blood Rush Helper's learning saw them on Hypixel (type, gear, skin, facing); a spot with no recorded look keeps the dummy. Only with the mobs on.
         com.killer560.hub.roomsim.SimMenuPrefs shown = com.killer560.hub.roomsim.SimMenuPrefs.cached();
         if (shown.mobs || isSearchScan()) {
             w.add(onOffButton("Real Mob Looks", () -> com.killer560.hub.roomsim.SimMenuPrefs.cached().realMobs, on -> {
@@ -99,20 +94,19 @@ public class SimSettingsTab extends BaseTab implements KeyCaptureTab {
             }, () -> { }, null, contentX, y, contentWidth, 18));
             y += 22;
         }
-        // Watcher Blood Camp (simblood-1110, killer560 2026-11-10: "fully recreate the blood camp"): the Watcher, his lines
-        // and his waves in the Blood room; OFF keeps the five seconds in Blood that open the portal.
+        // Watcher Blood Camp: the Watcher, his lines and his waves in the Blood room; OFF keeps the five seconds in Blood that open the portal.
         w.add(onOffButton("Watcher Blood Camp", () -> com.killer560.hub.roomsim.SimMenuPrefs.cached().bloodCamp, on -> {
             com.killer560.hub.roomsim.SimMenuPrefs prefs = com.killer560.hub.roomsim.SimMenuPrefs.load();
             prefs.bloodCamp = on;
             prefs.save();
         }, () -> { }, null, contentX, y, contentWidth, 18));
         y += 22;
-        // Sim Armor (simarmor-1115): the set the sim player wears, four pieces, bonuses always at max.
+        // Sim Armor: the set the sim player wears, four pieces, bonuses always at max.
         w.add(SettingsButtonWidget.cycleEnum(() -> Component.literal("Sim Armor: " + com.killer560.hub.roomsim.SimLoadout.armor().label),
                 com.killer560.hub.roomsim.SimLoadout::armor, com.killer560.hub.roomsim.SimLoadout::setArmor, () -> { })
                 .bounds(contentX, y, contentWidth, 18).build());
         y += 22;
-        // Where each set sits in /loadouts (simmenus-1118): two sets never share a spot, picking a taken one swaps them.
+        // Where each set sits in /loadouts: two sets never share a spot, picking a taken one swaps them.
         for (com.killer560.hub.roomsim.SimArmor set : new com.killer560.hub.roomsim.SimArmor[]{
                 com.killer560.hub.roomsim.SimArmor.TERROR, com.killer560.hub.roomsim.SimArmor.THERMODYNAMIC}) {
             w.add(SettingsButtonWidget.cycling(spotText(set), (btn, dir) -> {
@@ -122,7 +116,7 @@ public class SimSettingsTab extends BaseTab implements KeyCaptureTab {
             }).bounds(contentX, y, contentWidth, 18).build());
             y += 22;
         }
-        // Sim Teammates (siminfleap-1116): standing teammates to leap to and to fill the tab's party, 0-4.
+        // Sim Teammates: standing teammates to leap to and to fill the tab's party, 0-4.
         w.add(SettingsButtonWidget.cycling(teammatesText(), (btn, dir) -> {
             com.killer560.hub.roomsim.SimMenuPrefs prefs = com.killer560.hub.roomsim.SimMenuPrefs.load();
             prefs.teammates = SettingsButtonWidget.step(prefs.teammates, dir, com.killer560.hub.roomsim.SimTeammates.MAX + 1);
@@ -130,7 +124,7 @@ public class SimSettingsTab extends BaseTab implements KeyCaptureTab {
             btn.setMessage(teammatesText());
         }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
-        // Sim Class and level (simclasses-1116): the class Drop / Drop Stack use, shown in the tab and sidebar.
+        // Sim Class and level: the class Drop / Drop Stack use, shown in the tab and sidebar.
         w.add(SettingsButtonWidget.cycling(classText(), (btn, dir) -> {
             com.killer560.hub.dungeonclass.DungeonClass[] all = com.killer560.hub.dungeonclass.DungeonClass.values();
             com.killer560.hub.roomsim.SimClasses.pick(all[SettingsButtonWidget.step(
@@ -146,7 +140,7 @@ public class SimSettingsTab extends BaseTab implements KeyCaptureTab {
             btn.setMessage(classLevelText());
         }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
-        // Co-op Leaps (simleapspots-1117): a co-op boss leap goes to the class's spot (Default) or to the player (Player).
+        // Co-op Leaps: a co-op boss leap goes to the class's spot (Default) or to the player (Player).
         w.add(SettingsButtonWidget.cycling(coopLeapsText(), (btn, dir) -> {
             com.killer560.hub.roomsim.SimMenuPrefs prefs = com.killer560.hub.roomsim.SimMenuPrefs.load();
             prefs.playerLeaps = !prefs.playerLeaps;
@@ -159,8 +153,8 @@ public class SimSettingsTab extends BaseTab implements KeyCaptureTab {
         w.add(onOffButton("Receive Sim Invites", coop::receiveInvites, coop::setReceiveInvites, () -> { }, null,
                 contentX, y, contentWidth, 18));
         y += 22;
-        // Share My IP (coopproxy-1120, default OFF): the relay proxy keeps every address private; this lets friends connect
-        // straight to the host when the relay is full or down, after each of them confirms it.
+        // Share My IP (default OFF): the relay proxy keeps every address private; this lets friends connect straight to
+        // the host when the relay is full or down, after each of them confirms it.
         w.add(onOffButton("Share My IP (direct connection)", coop::shareIp, coop::setShareIp, () -> { }, null,
                 contentX, y, contentWidth, 18));
         y += 22;

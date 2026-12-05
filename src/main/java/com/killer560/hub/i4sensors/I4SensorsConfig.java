@@ -13,16 +13,13 @@ import java.util.List;
 
 /** Persisted "Sharp Shooter (i4)" settings - the i4 solver ({@link I4SolverFeature}), the always-on i4 sensors
  *  ({@link I4SensorsFeature}) and Auto i4 ({@link AutoI4Feature}, {@link I4AutoMask}). Every setting loads and
- *  saves. Automation defaults OFF; only harmless sub-options (mode, weapon, order, rotation time) have
- *  non-off defaults. The old "enabled" key (Verbose Sensor Logging, removed 2026-09-14) is still read and
- *  written back unchanged so an existing config round-trips, but nothing uses it any more. */
+ *  saves. Automation defaults OFF. The old "enabled" key is still read and written back unchanged but unused. */
 public final class I4SensorsConfig {
 
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-i4sensors.json");
 
-    // killer560 (2026-09-14): "Add a slider to adjust how fast it rotates" - 0-400ms, used in Rotate mode even
-    // with Predictions on (the reference forces 170ms there; that override is gone).
+    // Rotate-mode turn time, 0-400 ms, used even with Predictions on.
     public static final int MAX_ROTATION_TIME_MS = 400;
     /** Prefire Lead slider range: how long before P3's expected start Auto i4 begins prefiring. */
     public static final int MAX_PREFIRE_LEAD_MS = 3000;
@@ -57,17 +54,14 @@ public final class I4SensorsConfig {
     }
 
     /**
-     * The orderings the tab's Order button cycles through. killer560 (2026-09-21): "the mask swap also will
-     * always prioritize the phoenix first then going to the other mask" - so Phoenix is fixed at the front and
-     * the only choice left is which mask follows it. {@link I4AutoMask#swapOrder} re-pins Phoenix anyway, so a
-     * hand-edited config cannot demote it.
+     * The orderings the tab's Order button cycles through. Phoenix is always first; the choice is which mask
+     * follows. {@link I4AutoMask#swapOrder} re-pins Phoenix, so a hand-edited config cannot demote it.
      */
     public static final List<List<DeathItem>> ORDERS = List.of(
             List.of(DeathItem.PHOENIX, DeathItem.SPIRIT, DeathItem.BONZO),
             List.of(DeathItem.PHOENIX, DeathItem.BONZO, DeathItem.SPIRIT));
 
-    /** The 6-entry table this setting used before Phoenix was pinned first, kept only so an existing saved
-     *  {@code maskOrderIndex} keeps his Spirit-vs-Bonzo preference instead of silently resetting. */
+    /** The older 6-entry table, kept so a saved {@code maskOrderIndex} keeps its Spirit-vs-Bonzo choice. */
     private static final List<List<DeathItem>> LEGACY_ORDERS = List.of(
             List.of(DeathItem.BONZO, DeathItem.SPIRIT, DeathItem.PHOENIX),
             List.of(DeathItem.BONZO, DeathItem.PHOENIX, DeathItem.SPIRIT),
@@ -83,10 +77,7 @@ public final class I4SensorsConfig {
 
     private boolean legacyVerboseEnabled = false;
     private boolean solverEnabled = false;
-    // Aim marker color (2026-09-14, killer560: the aim squares were "almost impossible to see") - user-pickable;
-    // bright cyan contrasts with the purple glass and gray wall. Hit targets stay orange.
-    // Neon yellow (2026-09-14, killer560: "super bright color and really noticeable") - yellow is purple's
-    // complement, so it pops hardest against the i4 wall's purple glass. Cyan was the previous default.
+    // Aim marker color, user-pickable. Neon yellow is purple's complement, so it pops against the i4 wall's glass.
     public static final int DEFAULT_SOLVER_COLOR = 0xFFFFFF00;
     private static final int PREVIOUS_DEFAULT_SOLVER_COLOR = 0xFF00FFFF;
     private int solverColor = DEFAULT_SOLVER_COLOR;
@@ -95,30 +86,25 @@ public final class I4SensorsConfig {
     private int solverHitColor = DEFAULT_HIT_COLOR;
     private boolean solverShowPredictions = false;
     private boolean autoI4Enabled = false;
-    // Same Rotate / No Rotate split as Simon Says (killer560's own request, 2026-09-14): Rotate turns the
+    // Same Rotate / No Rotate split as Simon Says: Rotate turns the
     // real camera to each target before shooting; No Rotate aims server-side only for the shot.
     private boolean autoI4Rotate = true;
     // Defaults ("Rotation Time" 170ms, "Predictions" on).
     private int autoI4RotationTimeMs = 170;
-    // How long before P3's expected start (Goldor's line, 64 ticks = 3.2 s after Storm's death since SkyBlock 0.27.2,
-    // TickTimersFeature.GOLDOR_START_TICKS; the default opens the window about 2.2 s after Storm's death) the
-    // Terminator starts prefiring the device (killer560, 2026-10-06: "a little bit before it starts").
+    // How long before P3's expected start (Goldor's line, TickTimersFeature.GOLDOR_START_TICKS after Storm's death)
+    // the Terminator starts prefiring the device.
     private int autoI4PrefireLeadMs = 1000;
     private boolean autoI4Predictions = true;
     private Weapon autoI4Weapon = Weapon.TERMINATOR;
-    // Terror Aim (i4terror-1116): ON by default because it acts only while Terror at 10 Hydra Strike stacks is detected;
-    // without that the aim is the same as with it off.
+    // Terror Aim is ON by default: it acts only with Terror at 10 Hydra Strike stacks, else aim is unchanged.
     private boolean autoI4TerrorAim = true;
     private boolean autoSwapToBow = false;
     private boolean autoMask = false;
     private int maskOrderIndex = 0;
-    // killer560 (2026-09-14): "add a shot accuracy percentage. This is the chance that it aims a little too low or
-    // high missing the shot." 100 = every shot aimed exactly.
+    // Shot accuracy percent: the chance a shot is aimed a little too low or high and misses. 100 = exact.
     private int shotAccuracyPercent = 100;
-    // CPS range (2026-09-14, killer560: "a cps range between 1-15 that has both ends of a slider. Whenever i4 starts
-    // itll pick a number from that and go +-1 or 2 each way... somewhat evenly balanced"). Default 4-6: the
-    // Terminator's own cooldown swallowed shots closer than ~180ms in a real p3sim log.
-    // sliderunits-1118: now a delay range in ms (the old 15 CPS top is 67 ms); old cpsMin/cpsMax keys convert on load.
+    // Shot delay range in ms picked per i4 start; the Terminator's cooldown swallows shots closer than ~180 ms.
+    // Old cpsMin/cpsMax keys convert on load.
     public static final int MIN_DELAY = 67;
     public static final int MAX_DELAY = RateMs.MAX;
     private int delayMin = 167;

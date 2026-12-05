@@ -84,8 +84,7 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
                     if (!cfg.isEnabledRaw()) {
                         BazaarFlipFeature.requestStop();
                     } else {
-                        // Every time it turns on, the advisor's answers are asked again, with Use last at the bottom
-                        // (killer560, 2026-10-19).
+                        // Every time it turns on, the advisor's answers are asked again, with Use last at the bottom.
                         com.killer560.hub.compat.McCompat.setScreen(Minecraft.getInstance(),
                                 new com.killer560.hub.bazaaradvisor.BazaarAdvisorSetupScreen());
                         return;
@@ -102,9 +101,7 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
             return widgets;
         }
 
-        // The start key is offered whatever the state - he binds it before he uses it. The running/not-running row and
-        // the "Any key stops it" line beside and under it were removed on 2026-10-16 (killer560: "remove the not
-        // running thing", "remove the any key stops it"); the start key's tooltip says how it stops.
+        // The start key is offered whatever the state; its tooltip says how it stops.
         widgets.add(SettingsButtonWidget.builder(
                 capturing == 1 ? Component.literal("Press any key...")
                         : Component.literal("Start Key: " + KeyUtil.bindDisplayName(cfg.getStartKeyCode())),
@@ -114,9 +111,7 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
 
-        // The autopilot is always on (killer560, 2026-10-19: "remove auto pilot as it should always be in autopilot mode").
-        // Its answers come from /bzflip: this button opens the same setup screen the bare command opens, so it runs the
-        // command for him, and he can still type /bzflip himself.
+        // The autopilot is always on. Its answers come from /bzflip: this button opens the same setup screen.
         widgets.add(SettingsButtonWidget.builder(Component.literal("Configure /bzflip"), btn ->
                         com.killer560.hub.compat.McCompat.setScreen(Minecraft.getInstance(),
                                 new com.killer560.hub.bazaaradvisor.BazaarAdvisorSetupScreen()))
@@ -139,8 +134,7 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
         });
         y += 22;
 
-        // Min Profit Per Cycle (killer560, 2026-11-01: "add a slider for minimum profit per cycle"): Off (0) takes any flip
-        // that pays after fees, as since 2026-10-16.
+        // Min Profit Per Cycle: Off (0) takes any flip that pays after fees.
         widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, minProfitText(cfg), cfg.minProfitSliderValue()) {
             @Override
             protected void updateMessage() {
@@ -167,13 +161,11 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
             }).bounds(contentX, y, contentWidth, 18).build());
             y += 22;
         }
-        // Stop At Max Orders (killer560, 2026-11-01: "an option to not have the bazaar flipper stop at max new orders").
         widgets.add(onOffButton("Stop At Max Orders", cfg::isStopAtMaxOrders, cfg::setStopAtMaxOrders,
                 cfg::save, requestRebuild, contentX, y, contentWidth, 18));
         y += 22;
 
-        // What the NPCs have paid today against Hypixel's daily cap (killer560, 2026-11-01: "have it track how much it has
-        // sold to the npc during the timeframe of that npc reset").
+        // What the NPCs have paid today against Hypixel's daily cap.
         widgets.add(inertLabel(contentX, y, contentWidth, String.format(Locale.US,
                 "NPC Sales Today: §6%,.0f§7 of %,.0f, resets in %s",
                 com.killer560.hub.bazaarflip.BazaarFlipNpcLimit.soldToday(),
@@ -181,13 +173,10 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
                 com.killer560.hub.bazaarflip.BazaarFlipNpcLimit.resetsIn())));
         y += 20;
 
-        // Min Profit Per Run was removed on 2026-10-16 (killer560: "I want it to always choose the best"): the best
-        // flip by Rank By is taken whenever its profit after fees is above 0.
+        // The best flip by Rank By is taken whenever its profit after fees is above 0.
 
-        // Target Purse is typed (killer560, 2026-10-16: "have Target Purse be a box they type in"): digits with or
-        // without commas, or 750k / 5m / 2.5m / 1b (BazaarFlipConfig.parseCoins). It applies as he types, like the
-        // Titanic price box in Auto Experiments; text that is not a number is ignored and the label says so. Empty or 0
-        // is no target. The box opens showing the saved value with commas.
+        // Target Purse is typed: digits with or without commas, or 750k / 5m / 2.5m / 1b (BazaarFlipConfig.parseCoins).
+        // It applies as typed; text that is not a number is ignored and the label says so. Empty or 0 is no target.
         SettingsButtonWidget purseLabel = SettingsButtonWidget.builder(targetPurseText(cfg.getTargetPurse()), btn -> {
         }).bounds(contentX, y, col2W, 18).build();
         purseLabel.active = false;
@@ -247,9 +236,7 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
         y += 22;
 
         widgets.add(inertLabel(contentX, y, contentWidth, "/bzscan - price the market now, no clicks"));
-        // The "Last scan" / "Best" lines under this were removed on 2026-10-16 (killer560: "remove those lines at the
-        // bottom about last s... and best"); /bazaarflip scan still prints its result in chat, and /profit bazaarflip
-        // has every finished cycle.
+        // /bazaarflip scan prints its result in chat, and /profit bazaarflip has every finished cycle.
 
         return widgets;
     }

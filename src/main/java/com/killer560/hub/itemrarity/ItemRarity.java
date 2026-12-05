@@ -1,9 +1,7 @@
 package com.killer560.hub.itemrarity;
 
-/** Hypixel Skyblock item rarities with their standard chat colors (RGB, no alpha). Order and colors match
- *  the {@code SkyblockItemRarity} (upstream master) and the {@code ItemRarity}
- *  (origin/26.1.2). {@code SUPREME} (the old name, still seen on some legacy/the reference data) is folded into
- *  {@link #ULTIMATE} the same way the {@code toNeuRarity} maps ULTIMATE&lt;-&gt;SUPREME. */
+/** Hypixel Skyblock item rarities with their standard chat colors (RGB, no alpha). {@code SUPREME} (the old name, still
+ *  seen in some reference data) is folded into {@link #ULTIMATE}. */
 public enum ItemRarity {
     COMMON("COMMON", 0xFFFFFF),
     UNCOMMON("UNCOMMON", 0x55FF55),

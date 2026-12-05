@@ -10,9 +10,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Home's Mod & HUD section: Notify Me Of Updates, Skyblock Only, the Edit HUD key, HUD Scale, Auto Scale and the HUD
- *  editor's options. Check for Updates, Join Discord, Edit HUD Positions and Edit Bars left it on 2026-10-13 (killer560:
- *  they live elsewhere - the header's round buttons and Home's quick buttons). */
+/** Home's Mod & HUD section: Notify Me Of Updates, Skyblock Only, the Edit HUD key, HUD Scale, Auto Scale and the HUD editor's options. */
 public class HomeMainTab extends BaseTab implements KeyCaptureTab {
 
     /** Which key is being captured: 0 none, 1 Edit HUD, 2 Open Menu, 3 Emergency Cancel. */
@@ -54,11 +52,11 @@ public class HomeMainTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 26;
 
-        // Themed Main Menu switch (killer560, 2026-11-04: "put into the home tab under mod"; also Menu Theme's Main Menu section).
+        // Themed Main Menu switch (also Menu Theme's Main Menu section).
         widgets.add(com.killer560.hub.mainmenu.MainMenuSettings.themedSwitch(contentX, y, contentWidth, () -> { }));
         y += 26;
 
-        // Open Menu key (killer560, 2026-10-26): backslash by default; click, then press a key (Esc unbinds).
+        // Open Menu key: backslash by default; click, then press a key (Esc unbinds).
         widgets.add(SettingsButtonWidget.builder(listening == 2 ? Component.literal("Press any key...") : openMenuText(),
                 btn -> {
                     listening = 2;
@@ -66,8 +64,8 @@ public class HomeMainTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 26;
 
-        // The Emergency Cancel Key (killer560, 2026-11-01): one key that stops every macro, beside Escape
-        // (macrostop/MacroStop). Unset by default; a key or a mouse button; Esc unbinds.
+        // The Emergency Cancel Key: one key that stops every macro, beside Escape (macrostop/MacroStop). Unset by default; a key or a
+        // mouse button; Esc unbinds.
         widgets.add(SettingsButtonWidget.builder(listening == 3 ? Component.literal("Press any key...") : emergencyCancelText(),
                 btn -> {
                     listening = 3;
@@ -75,7 +73,7 @@ public class HomeMainTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 26;
 
-        // The first-launch tour again (killer560, 2026-11-01: "a way to replay it from the mod menu").
+        // The first-launch tour again.
         widgets.add(SettingsButtonWidget.builder(Component.literal("Replay Intro"), btn ->
                         com.killer560.hub.intro.IntroLauncher.replay(com.killer560.hub.compat.McCompat.screen(
                                 net.minecraft.client.Minecraft.getInstance())))
@@ -90,7 +88,7 @@ public class HomeMainTab extends BaseTab implements KeyCaptureTab {
                 .bounds(contentX, y, contentWidth, 20).build());
         y += 26;
 
-        // Sweat Mode is the button at the top of Home only (killer560, 2026-10-18), not a row in Mod or HUD.
+        // Sweat Mode is the button at the top of Home only, not a row in Mod or HUD.
         y += 4;
 
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "HUD", false));
@@ -105,8 +103,8 @@ public class HomeMainTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 26;
 
-        // Global HUD scale (killer560, 2026-10-04, "just like the reference"): 5%..300% in 5% steps, multiplied onto every
-        // element's own scale - see HudConfig#globalScale. Saved in killer560smod-hud.json, so profiles carry it.
+        // Global HUD scale: 5%..300% in 5% steps, multiplied onto every element's own scale - see HudConfig#globalScale.
+        // Saved in killer560smod-hud.json, so profiles carry it.
         float span = HudConfig.MAX_GLOBAL_SCALE - HudConfig.MIN_GLOBAL_SCALE;
         double normalized = (HudConfig.getInstance().getGlobalScale() - HudConfig.MIN_GLOBAL_SCALE) / span;
         widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 20, globalScaleText(), normalized) {
@@ -126,9 +124,8 @@ public class HomeMainTab extends BaseTab implements KeyCaptureTab {
         });
         y += 26;
 
-        // Auto Scale (monitor), killer560 2026-10-05: ON by default. Sizes the HUD AND the mod's menus to the window
-        // relative to his 2560x1440 / GUI 3 monitor (see hud/AutoScale); the HUD Scale slider above multiplies on
-        // top. The factor in use is shown so a "why is it smaller here" has its answer on the button. Toggling it
+        // Auto Scale (monitor): ON by default. Sizes the HUD AND the mod's menus to the window relative to a 2560x1440 / GUI 3 monitor
+        // (see hud/AutoScale); the HUD Scale slider above multiplies on top. The factor in use is shown on the button. Toggling it
         // re-lays this very menu out on its next frame (AutoScaleScreenMixin), which rebuilds this widget too.
         widgets.add(SettingsButtonWidget.builder(autoScaleText(), btn -> {
                     HudConfig cfg = HudConfig.getInstance();
@@ -138,9 +135,7 @@ public class HomeMainTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 26;
 
-        // The HUD editor's own options (2026-10-08, killer560: "the snapping stuff and all that isn't there but instead
-        // in the actual mod"). They used to be buttons on the editor screen; the same HudConfig fields, so nothing
-        // saved before is lost and the editor reads them on every drag.
+        // The HUD editor's own options (the same HudConfig fields; the editor reads them on every drag).
         y += 4;
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "HUD Editor", false));
         y += 16;
@@ -157,12 +152,11 @@ public class HomeMainTab extends BaseTab implements KeyCaptureTab {
         widgets.add(toggle("Screen Center", hc::isSnapScreenCentre, hc::setSnapScreenCentre, contentX + half + gap, y,
                 rightW, true, null));
         y += 24;
-        // Alone on its line, so full width: its switch lines up with the others on the right (at half width it sat in
-        // the middle of the row, killer560 2026-10-13).
+        // Alone on its line, so full width: its switch lines up with the others on the right.
         widgets.add(toggle("Equal Spacing", hc::isSnapEqualSpacing, hc::setSnapEqualSpacing, contentX, y, contentWidth, true,
                 null));
         y += 24;
-        // The HUD editor's own Theme (screen sweep, 2026-10-13): Theme Default follows the menu.
+        // The HUD editor's own Theme: Theme Default follows the menu.
         com.killer560.hub.gui.ScreenThemes.append(widgets, com.killer560.hub.hud.HudEditorScreen.THEME_ID, contentX, contentWidth, y);
 
         return widgets;
@@ -227,7 +221,7 @@ public class HomeMainTab extends BaseTab implements KeyCaptureTab {
             listening = 0;
             return;
         }
-        // Escape unbinds (-1), same convention as every other KeyCaptureTab - it used to bind Escape itself.
+        // Escape unbinds (-1), same convention as every other KeyCaptureTab.
         if (listening == 2) {
             HudConfig.getInstance().setOpenMenuKeyCode(code);
         } else {

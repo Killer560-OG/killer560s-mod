@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** The reference ClearExecutor {@code KeyEvent.Input}: holds sneak while an etherwarp hop is current or next. */
+/** Holds sneak while an etherwarp hop is current or next. */
 @Mixin(KeyboardInput.class)
 public abstract class LiveMapKeyboardInputMixin {
 

@@ -18,18 +18,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Interactive Map screen - the reference {@code InteractiveMap.map} / {@code MapRenderer.renderMap(autoClear = true)}:
- * The room layout (16-unit rooms, 4-unit gaps, merged multi-tile rooms, door blocks, names centered on
- * {@code textPlacement}, name color by clear state, no names on Entrance/Fairy/Blood), current-room highlight color,
- * hover brighten + white outline, and clicks that teleport-path (cheat builds). On top of player heads/arrows
- * with names and class colors (the commented-out icon config / the reference), hover tooltips (type, secrets, crypts,
- * puzzle, clear state, who cleared), scroll zoom (the map never pans: no drag moves it) and a legend.
- * No world dim/blur.
+ * The Interactive Map screen: the room layout (16-unit rooms, 4-unit gaps, merged multi-tile rooms, door blocks, names
+ * centered by clear state, none on Entrance/Fairy/Blood), current-room highlight, hover brighten + white outline, and
+ * clicks that teleport-path (cheat builds). On top: player heads/arrows with names and class colors, hover tooltips,
+ * scroll zoom (the map never pans) and a legend. No world dim/blur.
  */
 public class InteractiveMapScreen extends Screen implements com.killer560.hub.gui.MenuThemedScreen {
 
-    /** The Theme setting this screen's chrome follows (ScreenThemes; "Theme Default" = the menu's theme). The map
-     *  itself keeps the live map's own palette. */
+    /** The Theme setting this screen's chrome follows (ScreenThemes; "Theme Default" = the menu's theme). The map itself keeps the live map's own palette. */
     public static final String THEME_ID = "interactivemap";
 
     @Override
@@ -47,8 +43,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
 
     /** Wide enough that the longest swatch label ("Entrance") fits its half-width column whole. */
     private static final int LEGEND_W = 120;
-    // The chrome's colors (screen sweep, 2026-10-13): the theme's, read each frame from MenuStyle after
-    // MenuStyle.use(). The hover tooltips keep these fixed ones - vanilla draws their dark box.
+    // The chrome's colors: the theme's, read each frame from MenuStyle after MenuStyle.use(). Hover tooltips keep fixed ones.
     private static final int LIGHT_ORANGE = 0xFFFFA040;
     /** The map's canvas, the same on every theme (the room palette is drawn for it). */
     private static final int MAP_CANVAS = 0xD00D0D0D;
@@ -71,19 +66,14 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         return MenuStyle.DIM;
     }
 
-    // Room/door colors, the 16/4 layout, checkmarks and player markers all live in MapPainter now - the HUD map
-    // shares exactly the same painter (killer560, 2026-09-17: "the live map hud does not look like the real
-    // dungeon map"). The palette itself is configurable, defaulting to the real map's own colors.
+    // Room/door colors, the 16/4 layout, checkmarks and player markers live in MapPainter, shared with the HUD map.
 
     private final boolean openedByKey;
     private float zoom = 1f;
     private float panX = 0f;
     private float panY = 0f;
     private int pressButton = -1;
-    /** Last cursor position this screen was rendered with. killer560, 2026-09-29: "Remember this isn't a left or
-     *  right click but based off of my key binds" - a bound KEY press carries no coordinates, so the thing it
-     *  acts on is whatever the cursor is over. No mouse hook is needed to know that: a Screen is handed the
-     *  cursor every frame, so caching it here is the whole mechanism. -1 until the first frame. */
+    /** Last cursor position this screen was rendered with: a bound KEY press carries no coordinates, so it acts on whatever the cursor is over. -1 until the first frame. */
     private int cursorX = -1;
     private int cursorY = -1;
 
@@ -125,12 +115,9 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
     }
 
     /**
-     * Pixels per map unit. The panel is sized for {@link MapPainter#MAP_UNITS} (F7's 6x6) and the floor being
-     * played is blown up to fill it - the same {@link MapPainter#floorFit} the HUD map uses, so both maps show
-     * the same fixed grid for the floor and never re-fit to the rooms revealed so far.
-     *
-     * <p>Every screen-to-cell conversion ({@link #cellAt}, the scroll zoom) goes through this and the two origins
-     * below, so clicks keep landing on the room drawn under the cursor.
+     * Pixels per map unit. The panel is sized for {@link MapPainter#MAP_UNITS} (F7's 6x6) and the floor being played is
+     * blown up to fill it ({@link MapPainter#floorFit}, as the HUD map), never re-fit to the rooms revealed so far. Every
+     * screen-to-cell conversion goes through this and the two origins below.
      */
     private float ppu() {
         int[] p = panel();
@@ -139,9 +126,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         return Math.min(basePpu(), fit) * fitScale * zoom;
     }
 
-    /** The grid extent and the floor-fit scale, recomputed once a client tick instead of on every ppu()/origin call
-     *  (each walked all 121 scanned cells, a dozen times a frame). The rooms only change on a tick, and the hover,
-     *  the click and the drawing all read this one copy, so they cannot disagree. */
+    /** The grid extent and the floor-fit scale, recomputed once a client tick (each walks all 121 cells); hover, click and drawing all read this one copy. */
     private int fitTick = Integer.MIN_VALUE;
     private int[] fitExtent = {0, 0, MapPainter.MAP_UNITS, MapPainter.MAP_UNITS};
     private float fitScale = 1f;
@@ -156,9 +141,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         }
     }
 
-    /** The shown part of the grid ({@link MapPainter#gridExtent}) is centered in the panel, so a 4x5 or 6x5 floor
-     *  sits in the middle of the square, and a sim floor that does not start at slot 0 is shifted back into it. This
-     *  is the origin of grid unit 0, which is what {@link #cellAt} and every drawing call measure from. */
+    /** The shown part of the grid ({@link MapPainter#gridExtent}) is centered in the panel (a sim floor not starting at slot 0 is shifted back). This is the origin of grid unit 0, which {@link #cellAt} and every drawing call measure from. */
     private float originX() {
         int[] p = panel();
         float ppu = ppu();
@@ -175,8 +158,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
 
     /** @return grid index of the cell under a screen point, or -1. */
     private int cellAt(double mouseX, double mouseY) {
-        // The strip between two tiles of one room is that room's nearest tile (LiveMapFeature.mapCellAt), for the
-        // hover and the press alike - they read this one function.
+        // The strip between two tiles of one room is that room's nearest tile (LiveMapFeature.mapCellAt), for hover and press alike.
         return LiveMapFeature.mapCellAt((mouseX - originX()) / ppu(), (mouseY - originY()) / ppu());
     }
 
@@ -188,14 +170,12 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         return new double[]{(cursorX - originX()) / ppu(), (cursorY - originY()) / ppu()};
     }
 
-    /** The grid cell the cursor is over right now, or -1 when it is off the panel or nothing has rendered
-     *  yet. See {@link #cursorX}. */
+    /** The grid cell the cursor is over right now, or -1 when off the panel or nothing has rendered yet. See {@link #cursorX}. */
     int cellUnderCursor() {
         return cursorX < 0 || !inside(panel(), cursorX, cursorY) ? -1 : cellAt(cursorX, cursorY);
     }
 
-    /** The Interactive Map (cheat) always paints the whole scanned floor: Funny Map is the Dungeon Map HUD's setting.
-     *  Its pathing needs every room, and a click on a room it does not draw could not be aimed. */
+    /** The Interactive Map (cheat) always paints the whole scanned floor (Funny Map is the HUD's setting): its pathing needs every room, and a click on an undrawn room could not be aimed. */
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         boolean before = MapPainter.beginFullScan();
@@ -212,8 +192,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         cursorX = mouseX;
         cursorY = mouseY;
         int[] p = panel();
-        // The map's frame in the theme: the menu frame's ring and a recessed edge. The canvas inside stays the map's own
-        // dark on every theme - the room colors and labels are drawn for it, and a Light canvas washed them out.
+        // The map's frame in the theme: the menu frame's ring and a recessed edge. The canvas stays the map's own dark on every theme (a Light one washed out the colors).
         MenuStyle.use();
         com.killer560.hub.hud.GuiRects frame = com.killer560.hub.hud.GuiRects.begin(graphics);
         frame.outline(p[0] - 2, p[1] - 2, p[2] - p[0] + 4, p[3] - p[1] + 4, MenuStyle.FRAME_RING);
@@ -228,8 +207,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         int hoveredCell = inside(p, mouseX, mouseY) ? cellAt(mouseX, mouseY) : -1;
         int hoveredGroup = hoveredCell >= 0 ? LiveMapFeature.groupIdAt(hoveredCell) : -1;
         int hoveredDoor = hoveredCell >= 0 && hoveredGroup < 0 && MapPainter.isDoorCell(hoveredCell) ? hoveredCell : -1;
-        // killer560s-mod-relay task (2026-09-21): a reported room only ever occupies a cell local scanning
-        // has no claim on yet, so it can never disagree with hoveredGroup/hoveredDoor above.
+        // A reported room only occupies a cell local scanning has no claim on, so it never disagrees with hoveredGroup/hoveredDoor.
         PartyMapIntel.ReportedRoom hoveredReported = hoveredCell >= 0 && hoveredGroup < 0 && hoveredDoor < 0
                 ? PartyMapIntel.reportedRoomAt(hoveredCell) : null;
         DungeonLayout layout = DungeonLayout.current();
@@ -238,8 +216,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         try {
             MapPainter.drawDoors(graphics, layout, cfg, ox, oy, ppu, hoveredDoor);
             MapPainter.drawReportedDoors(graphics, cfg, ox, oy, ppu);
-            // Every room into ONE render-state element, as the HUD map does (hud/GuiRects: rooms never overlap one
-            // another, so the pixels are the same); each room was its own element, placement-tested against the rest.
+            // Every room into ONE render-state element, as the HUD map does (hud/GuiRects: rooms never overlap).
             com.killer560.hub.hud.GuiRects roomRects = com.killer560.hub.hud.GuiRects.begin(graphics);
             for (int gid = 0; gid < groups.size(); gid++) {
                 MapPainter.drawRoom(roomRects, groups.get(gid), gid, MapPainter.roomColor(groups.get(gid), cfg),
@@ -250,9 +227,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
             if (hoveredGroup >= 0) {
                 drawHoveredTile(graphics, groups.get(hoveredGroup), hoveredCell, cfg, ox, oy, ppu);
             }
-            // killer560s-mod-relay task (2026-09-21): teammate-reported rooms this client has not scanned
-            // itself yet. Display only - not part of the click/teleport/hover-route targets below, since a
-            // reported cell is not verified by this client's own scan.
+            // Teammate-reported rooms this client has not scanned: display only, not a click/teleport/hover-route target (unverified).
             for (PartyMapIntel.ReportedRoom rr : PartyMapIntel.reportedRoomsView()) {
                 MapPainter.drawReportedRoom(graphics, rr, cfg, ox, oy, ppu);
             }
@@ -299,13 +274,9 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
     }
 
     /**
-     * Lights up only the QUARTER of the room under the cursor - the one tile a click there will path into.
-     *
-     * <p>killer560 (2026-10-01): "instead of kind of lighting up the whole room i am hovering have it light up the
-     * quadrent of the room", and then "if the room is a 2x2 and i am hovering the top left it would highlight the
-     * top left quarter of that room". The tile is chosen exactly as {@code InteractiveMapFeature}'s click chooses
-     * it - the room tile under the cursor, or the room's main tile when the cursor is on a connector strip - so
-     * what lights up is where the press goes. A 1x1 room is its own only tile, so it lights up whole as before.
+     * Lights up only the QUARTER of the room under the cursor, the one tile a click there will path into. The tile is chosen
+     * as {@code InteractiveMapFeature}'s click chooses it (the room tile under the cursor, or the main tile on a connector
+     * strip); a 1x1 room lights up whole.
      */
     private void drawHoveredTile(GuiGraphicsExtractor graphics, LiveMapFeature.RoomGroup group, int cell,
                                  LiveMapConfig cfg, float ox, float oy, float ppu) {
@@ -316,11 +287,9 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         int tx = tile % g;
         int tz = tile / g;
         int gid = LiveMapFeature.groupIdAt(tile);
-        // killer560 (2026-10-12): "since there is a room there that is actual tangible space that should also be
-        // highlighted" - the strip joining this tile to the room's next one is real floor, so the hovered tile takes
-        // the half of each such strip on its side (and the quarter of a 2x2's middle when both its strips are the
-        // room's), and the next tile's hover takes the other half: neighboring highlights meet, nothing in the room is
-        // left unlit between them. The white edge goes only along the room's outside, never across its floor.
+        // The strip joining this tile to the room's next one is real floor, so the hovered tile takes the half of each such
+        // strip on its side (and the quarter of a 2x2's middle when both its strips are the room's); the next tile's hover
+        // takes the other half. The white edge goes only along the room's outside, never across its floor.
         boolean west = tx > 0 && LiveMapFeature.groupIdAt(tile - 1) == gid;
         boolean east = tx < g - 1 && LiveMapFeature.groupIdAt(tile + 1) == gid;
         boolean north = tz > 0 && LiveMapFeature.groupIdAt(tile - g) == gid;
@@ -360,10 +329,8 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         for (float[] r : parts) {
             fillUnits(graphics, r[0], r[1], r[2], r[3], colour, ox, oy, ppu);
         }
-        // The white edge: every side of the lit region whose outside is NOT the room - its walls, and the inner corner of
-        // an L, where the notch left by the room's missing quarter is a wall too (killer560, 2026-10-12: "those inner
-        // corners of the room would be nice if those also have that white outline"). A side that meets more of the room
-        // (the far half of a strip, the next tile) gets none: nothing is drawn across the room's floor.
+        // The white edge: every side of the lit region whose outside is NOT the room: its walls and the inner corner of an L.
+        // A side that meets more of the room (the far half of a strip, the next tile) gets none.
         int edge = 0xB4FFFFFF;
         float eps = 0.01f;
         for (float[] r : parts) {
@@ -433,10 +400,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         return lines;
     }
 
-    /** killer560s-mod-relay task (2026-09-21): hover text for a cell nobody on this client has scanned yet,
-     *  but a teammate has - deliberately thin (name, type if resolved, who reported it), since none of the
-     *  local room's richer facts (state, crypts, waypoints, cleared-by) exist for a cell this client has not
-     *  actually seen. */
+    /** Hover text for a cell nobody on this client has scanned but a teammate has: thin (name, type if resolved, who reported it), as the local facts do not exist. */
     private List<Component> reportedRoomTooltip(PartyMapIntel.ReportedRoom room) {
         List<Component> lines = new ArrayList<>();
         RoomEntry entry = room.entry();
@@ -487,15 +451,9 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         };
     }
 
-    //
-    // killer560 (2026-10-05, screenshot): "See how cluttered that right side is, clean it up a bit." The panel was
-    // a single column of seventeen swatch/control rows, its height a hand-written constant, and the S+ row drew its
-    // label and its value over each other once the value outgrew the column ("S+ Secrets" under "52 more (3/55)").
-    // Now: the room swatches sit two to a row, Controls collapses to two rows behind a [+]/[-] header (the choice
-    // is saved), the height is MEASURED by laying the panel out once without drawing, a row whose label and value
-    // do not both fit puts the value on its own row, and anything still too tall is clipped to the panel rather
-    // than drawn over the world. Every text and swatch box drawn is recorded (legendTextBoxes) so the testkit can
-    // check that no two overlap at any window size or Auto Scale factor.
+    // The legend panel: swatches sit two to a row, Controls collapses behind a [+]/[-] header (saved), the height is
+    // MEASURED by laying the panel out once without drawing, a row whose label and value do not both fit puts the value on
+    // its own row, and anything too tall is clipped. Every text and swatch box is recorded (legendTextBoxes) for the overlap check.
 
     private static final int ROW = 10;
     private static final int PAD = 4;
@@ -506,8 +464,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
     }
 
     private final List<LegendBox> legendBoxes = new ArrayList<>();
-    /** {x0, y0, x1, y1} of the legend panel, the Controls header and the Reset view row as last drawn; null when
-     *  not drawn. A left click inside the legend acts on these and never reaches the map. */
+    /** {x0, y0, x1, y1} of the legend panel, the Controls header and the Reset view row as last drawn; null when not drawn. A left click inside the legend acts on these and never reaches the map. */
     private int[] legendRect;
     private int[] controlsToggleRect;
     private int[] resetViewRect;
@@ -559,10 +516,8 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         if (g != null) {
             controlsToggleRect = new int[]{x, headerY - 1, x + LEGEND_W, ty - 1};
         }
-        // killer560: "the entire portion of interactive map is the teleport pathing" - this screen only ever
-        // exists while Interactive Map (and therefore pathing) is on, so the Start bind always teleports here.
-        // The bind's own name is printed rather than "LMB", since it is his to change (2026-09-29: "Remember
-        // this isn't a left or right click but based off of my key binds").
+        // This screen only exists while Interactive Map (and so pathing) is on, so the Start bind always teleports here.
+        // The bind's own name is printed rather than "LMB", since it is his to change.
         String startName = cfg.getStartKeyCode() == KeyUtil.NONE ? "LMB" : KeyUtil.bindShortName(cfg.getStartKeyCode());
         if (expanded) {
             ty = control(g, x, ty, startName, "Go / retarget");
@@ -589,10 +544,8 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
                 resetViewRect = new int[]{x, rowY - 1, x + LEGEND_W, ty - 1};
             }
         }
-        // killer560, 2026-09-27: "the extra info ... s+ secrets". Since 2026-10-07 the estimate is tracked whenever
-        // this toggle is on (ScoreCalculatorFeature.estimateWanted), Score Calculator or not - it used to draw only
-        // with Score Calculator on, so the toggle alone showed nothing. Before the run's first estimate the section
-        // says so in one dim line instead of vanishing.
+        // The estimate is tracked whenever this toggle is on (ScoreCalculatorFeature.estimateWanted), Score Calculator or not.
+        // Before the run's first estimate the section says so in one dim line.
         if (cfg.isShowExtraInfo() && ScoreCalculatorFeature.currentResult() == null) {
             ty = legendHeader(g, "Extra Info", null, x, ty + SECTION_GAP);
             ty = text(g, fit("Waiting for the run's tab list", LEGEND_W - 2 * PAD), x + PAD, ty, dim());
@@ -602,10 +555,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
             ty = flagsRow(g, x, ty, new String[]{"Bat", "Mimic", "Prince"}, new boolean[]{
                     ScoreCalculatorFeature.isBatKilled(), ScoreCalculatorFeature.isMimicKilled(),
                     ScoreCalculatorFeature.isPrinceKilled()});
-            // killer560, 2026-09-27: "s+ secrets assuming the current amount of crypts/status of the other
-            // things, not that they are done but as is. Then it needs to assume all rooms are cleared." -
-            // exactly what ScoreCalculator.calculate()'s own secretsNeeded already computes (see its doc);
-            // this reuses that one live number instead of a second copy of the formula.
+            // S+ secrets as is, assuming all rooms cleared: ScoreCalculator.calculate()'s own secretsNeeded, not a second copy of the formula.
             ty = infoRow(g, x, ty, "S+ Secrets", ScoreCalculatorFeature.secretsNeededSummary(), accentSoft());
         }
         return ty + PAD - 2;
@@ -663,8 +613,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
     }
 
     private int control(GuiGraphicsExtractor g, int x, int y, String key, String action) {
-        // Key left, action right-aligned; a long bind name ("Left Shift") is shortened rather than run into the
-        // action, so the pair always stays inside the panel and never overlaps.
+        // Key left, action right-aligned; a long bind name is shortened so the pair stays inside the panel.
         int inner = LEGEND_W - 2 * PAD;
         int actionW = font.width(action);
         String k = fit(key, inner - actionW - 4);
@@ -722,8 +671,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         return t + "..";
     }
 
-    /** Test hook (testkit, no-overlap check): every legend text/swatch box from the last frame, one
-     *  {@code "text|x0|y0|x1|y1"} string each, in this screen's own (Auto Scaled) coordinates. */
+    /** Test hook (no-overlap check): every legend text/swatch box from the last frame, one {@code "text|x0|y0|x1|y1"} string each, in this screen's Auto Scaled coordinates. */
     public List<String> legendTextBoxes() {
         List<String> out = new ArrayList<>(legendBoxes.size() + 1);
         for (LegendBox b : legendBoxes) {
@@ -742,12 +690,8 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         return new float[]{zoom, panX, panY};
     }
 
-    //
-    // killer560 (2026-10-05): "in interactive map if i hold left click and drag around it moves the map and it
-    // shouldnt", and (2026-10-14) "I should never be able to drag the map around inside of interactive map it should
-    // be fixed." No drag with any button moves the map: a press of any button acts on its release, however far the
-    // cursor moved (Go / retarget, Locked door, Go + secret, Reset view), and the map stays where it is drawn. Scroll
-    // zoom is the only thing that changes the view, and the legend's Reset view puts it back.
+    // No drag with any button moves the map: a press of any button acts on its release, however far the cursor moved
+    // (Go / retarget, Locked door, Go + secret, Reset view). Scroll zoom is the only thing that changes the view; the legend's Reset view restores it.
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
@@ -780,8 +724,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         return super.mouseReleased(event);
     }
 
-    /** A left click on the legend: the Controls header toggles the list, Reset view resets. Any other spot on the
-     *  legend does nothing - it is not the map, so it must not start the current room's route either. */
+    /** A left click on the legend: the Controls header toggles the list, Reset view resets; any other spot does nothing (it is not the map). */
     private boolean legendClick(double mx, double my) {
         if (legendRect == null || !inside(legendRect, mx, my)) {
             return false;
@@ -813,14 +756,9 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
 
     private void onClick(int button, double mouseX, double mouseY) {
         LiveMapConfig cfg = LiveMapConfig.getInstance();
-        // killer560, 2026-09-29: "Remember this isn't a left or right click but based off of my key binds."
-        // A mouse button acts here when it IS one of his binds (KeyUtil stores a mouse button in the same int
-        // as a key), or when it is the left button, which is what this screen has always answered to and what
-        // the legend still documents. While the map is open InteractiveMapFeature deliberately stops polling a
-        // mouse-bound key, so a bound button arrives exactly once, through here.
-        //
-        // Tested BEFORE the middle-button reset below: a bind set to the middle button would otherwise only
-        // ever reset the view, and silently, since the reset owns that button unconditionally.
+        // A mouse button acts here when it IS one of his binds (KeyUtil stores a button in the same int as a key), or the
+        // left button, which the legend documents. While the map is open InteractiveMapFeature stops polling a mouse-bound
+        // key, so a bound button arrives once, through here. Tested BEFORE the middle-button reset, which owns that button.
         if (isBind(cfg.getLockedDoorKeyCode(), button)) {
             InteractiveMapFeature.pathToLockedDoor();
             return;
@@ -836,9 +774,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         boolean startButton = isBind(cfg.getStartKeyCode(), button)
                 || (button == 0 && !KeyUtil.isMouseCode(cfg.getStartKeyCode()));
         if (startButton) {
-            // One dispatcher for both inputs, so a click and a key press cannot drift apart - including the
-            // double-press rule, which is counted per ROOM and not per input device. Off the panel it gets -1,
-            // exactly what the key poll passes when the cursor is off the map.
+            // One dispatcher for both inputs, so a click and a key press cannot drift apart (the double-press rule is counted per ROOM). Off the panel it gets -1, as the key poll does.
             if (inside(panel(), mouseX, mouseY)) {
                 InteractiveMapFeature.onMapPressAt((mouseX - originX()) / ppu(), (mouseY - originY()) / ppu(), false);
             } else {
@@ -849,10 +785,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         if (button == 2) {
             resetView();
         }
-        // Anything else does nothing. The right-click "toggle this room's waypoints" is gone - killer560
-        // (2026-09-27): "Remove the hardcoded. The toggle waypoint shouldn't exist." Secret waypoints are their
-        // own feature with their own settings; having the map silently flip them per room was a second, hidden
-        // way to control something that already has an obvious one.
+        // Anything else does nothing (secret waypoints have their own feature and settings).
     }
 
     private static boolean isBind(int code, int button) {

@@ -9,8 +9,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Mask Keybinds (legit, killer560 2026-11-01): in the /stats menu, a key equips Spirit or Bonzo's Mask, whichever is
- *  first in the order and off cooldown. See {@link com.killer560.hub.maskinvincibility.MaskKeybind}. */
+/** Mask Keybinds (legit): in the /stats menu, a key equips Spirit or Bonzo's Mask, whichever is first in the order and off cooldown.
+ *  See {@link com.killer560.hub.maskinvincibility.MaskKeybind}. */
 public class MaskKeybindsTab extends BaseTab implements KeyCaptureTab {
 
     private boolean capturing = false;

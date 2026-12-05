@@ -4,12 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Snapping for the HUD editor (2026-10-07, killer560: "Those should kind of do a snapping style where they snap to align
- * with things. You can choose what all they will align with.").
- *
- * <p>Everything here is in the editor's screen coordinates (GUI pixels - the editor is not auto-scaled, so they are
- * the in-game HUD's own), on the element's drawn box without the editor's padding. A dragged box snaps, per axis, the
- * nearest of these within {@link #DISTANCE} pixels, each switchable in {@link HudConfig}:
+ * Snapping for the HUD editor, in the editor's screen coordinates (GUI pixels; the editor is not auto-scaled) on the
+ * element's drawn box without the editor's padding. A dragged box snaps, per axis, the nearest of these within
+ * {@link #DISTANCE} pixels, each switchable in {@link HudConfig}:
  * <ul>
  *   <li>element edges: its left/right (top/bottom) edge onto any other listed element's left or right edge;</li>
  *   <li>element centers: its center line onto another element's center line;</li>
@@ -17,8 +14,7 @@ import java.util.List;
  *   <li>equal spacing: in a row (column) of elements it overlaps, the gap two neighbors already have, either
  *       continuing it past the end of the row or centering the box between two of them.</li>
  * </ul>
- * A resized edge snaps the same way, to edges, centers and the screen. Each snap leaves a {@link Guide} for the editor
- * to draw. Holding Alt turns it off for that drag (the editor decides that).
+ * A resized edge snaps to edges, centers and the screen. Each snap leaves a {@link Guide}; Alt turns snapping off for the drag.
  */
 public final class HudSnap {
 

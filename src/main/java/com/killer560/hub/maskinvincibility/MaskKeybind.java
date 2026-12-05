@@ -25,26 +25,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Mask Keybinds (legit; killer560, 2026-11-01: "if you are in /stats menu you can set a keybind to equip a mask. Itll
- * choose spirit first if spirit is on cooldown itll go to bonzo ... It should be for legit. Make an option for dungeons
- * only toggle and one for boss only toggle as well. For which it goes for just have it be spirit first or bonzo first").
- * <p>
- * Only while YOU have the {@code /stats} menu ("Your Equipment and Stats") open: one press of the bound key is one click
- * on a mask in your inventory half of that menu, which is how that menu equips a helmet (the same single click Auto
- * Mask's {@code MaskSwapper} sends; the worn helmet goes back into the inventory). It never sends a command, never
- * opens or closes a menu and never clicks twice for a press. The click goes through {@link ActionGate} like every menu
- * click the mod sends: a press the gate cannot take this tick waits for the next one (up to {@link #PENDING_TICKS}).
- * <p>
- * Every press reads the menu afresh. The mask is the first of Spirit/Bonzo (or Bonzo/Spirit) that is in the inventory
- * half of the menu right now and not on its proc cooldown ({@link MaskInvincibilityFeature#onCooldown}). A mask that is
- * there but on cooldown is the ONLY refusal, said once in chat ("Spirit Mask on cooldown: 12s"); killer560, 2026-11-02:
- * "it should only prevent that swap if it is on cooldown".
- * <p>
- * The worn helmet is deliberately NOT read ({@code player.getItemBySlot(HEAD)}). Until 2026-11-02 a mask counted as
- * "worn already" from that read, and his report was that alternating presses worked with both masks in the inventory
- * but stopped once one was on his head: the inventory half of the open menu is refreshed after each swap (that is what
- * makes the both-in-inventory case alternate), the helmet read evidently is not while /stats is open, so a stale helmet
- * hid the mask that had just come off. A mask in the inventory half is by definition not the one worn.
+ * Mask Keybinds (legit): while the {@code /stats} menu is open, one press of the bound key is one click on a mask in its
+ * inventory half, through {@link ActionGate} (a refused press waits up to {@link #PENDING_TICKS}). Never sends a command
+ * or clicks twice. Each press reads the menu afresh: the first of Spirit/Bonzo (or Bonzo/Spirit) present and off
+ * {@link MaskInvincibilityFeature#onCooldown}; cooldown is the only refusal. The worn helmet is not read (stale while
+ * /stats is open).
  */
 public final class MaskKeybind {
 
@@ -67,7 +52,7 @@ public final class MaskKeybind {
             if (screen instanceof AbstractContainerScreen<?>) {
                 ScreenKeyboardEvents.allowKeyPress(screen).register(
                         (s, event) -> !onKey(s, com.killer560.hub.compat.McInput.key(event)));
-                // A mouse-button Mask Keybind (2026-11-02): only a click whose button IS the bind is taken.
+                // A mouse-button Mask Keybind: only a click whose button IS the bind is taken.
                 ScreenMouseEvents.allowMouseClick(screen).register((s, event) ->
                         !onKey(s, KeyUtil.codeForMouseButton(com.killer560.hub.compat.McInput.button(event))));
             }

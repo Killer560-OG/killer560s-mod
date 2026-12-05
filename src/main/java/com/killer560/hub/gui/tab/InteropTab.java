@@ -8,8 +8,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Party Interop settings - see {@link com.killer560.hub.interop.InteropFeature}. Each source of party
- *  knowledge is switchable on its own. (The live status block was removed 2026-10-18.) */
+/** Party Interop settings - see {@link com.killer560.hub.interop.InteropFeature}. Each source of party knowledge is switchable on its own. */
 public class InteropTab extends BaseTab {
 
     public InteropTab() {
@@ -51,8 +50,7 @@ public class InteropTab extends BaseTab {
         // Cross-Mod Bridge (other implementations party sockets) - its own block, see BridgeSettingsBlock.
         y = com.killer560.hub.bridge.BridgeSettingsBlock.addWidgets(widgets, contentX, y, contentWidth, requestRebuild);
 
-        // The live status lines (other mods here, flags, counters, recent events) are no longer drawn on this tab
-        // (killer560, 2026-10-18: "hide all that extra info at the bottom of party interop").
+        // The live status lines (other mods here, flags, counters, recent events) are not drawn on this tab.
 
         return widgets;
     }

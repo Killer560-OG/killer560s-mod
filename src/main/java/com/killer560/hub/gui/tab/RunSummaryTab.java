@@ -17,17 +17,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Dungeon Run Summary settings + the history browser.
- * <p>
- * Same two-views-one-tab shape {@link FastLeapTab} uses (2026-09-15, killer560's "left half is the title,
- * right half is an edit button... pressing it opens all the settings for that one"): the LIST view is the
- * settings plus one row per stored run (floor/time/score/date on the left, a "View" button on the right),
- * and the DETAIL view is "&lt; Back" plus that one run's full summary. Which one is showing is plain tab
- * state ({@link #viewing}) plus {@code requestRebuild}, deliberately NOT a separate {@code Screen}, so the
- * mod menu's search box, scrolling and tab chrome all keep working.
- * <p>
- * Legit feature - orange headers ({@link SectionHeaders#header(String, boolean)} with {@code false}).
- * Read-only: nothing here clicks, moves or sends anything.
+ * Dungeon Run Summary settings plus the history browser. Two views in one tab, as {@link FastLeapTab} does: the LIST (settings plus a row
+ * per stored run with a "View" button) and the DETAIL ("&lt; Back" plus one run's full summary). Which shows is tab state
+ * ({@link #viewing}) plus {@code requestRebuild}, not a separate {@code Screen}, so the menu's search, scrolling and chrome keep working.
+ * Legit and read-only.
  */
 public class RunSummaryTab extends BaseTab {
 

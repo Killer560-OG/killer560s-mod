@@ -11,13 +11,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Leap Counter settings - {@code killer560smod-leapcounter.json}. Master ships OFF. The feature getters
- * AND {@link SkyblockGate#allows()}; the tab reads {@code getEnabledRaw()} so the menu keeps showing the saved value.
- * Saved on every GUI change, reloaded by {@code ProfileManager.reloadAllConfigs()}.
- * <p>
- * Expected-leap defaults are killer560's own numbers (2026-09-16: "For S2 it should be 4, S3 it should only be 3,
- * and S4 it should be 4 again"). He gave none for S1, so S1 defaults to the Simon Says entry (3); Core and
- * Relic default to the CORE_BOX / RELIC_BOX entries (4). A count of 0 turns that section off.
+ * Persisted Leap Counter settings ({@code killer560smod-leapcounter.json}). Master ships OFF. The feature getters AND
+ * {@link SkyblockGate#allows()}; the tab reads {@code getEnabledRaw()} so the menu keeps showing the saved value.
+ * Expected-leap defaults: S2 4, S3 3, S4 4; S1 uses the Simon Says entry (3), Core and Relic 4. 0 turns a section off.
  */
 public final class LeapCounterConfig {
 
@@ -34,7 +30,6 @@ public final class LeapCounterConfig {
 
     private boolean enabled = false;
 
-    // ---- expected leaps per section (0 = don't count there) ----
     private int countS1 = 3;
     private int countS2 = 4;
     private int countS3 = 3;

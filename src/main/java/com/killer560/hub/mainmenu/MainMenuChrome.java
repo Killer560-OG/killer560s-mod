@@ -14,10 +14,9 @@ import net.minecraft.util.FormattedCharSequence;
 import java.lang.ref.WeakReference;
 
 /**
- * The redesigned title screen's own pieces (killer560, 2026-10-15: "Just make it look more professional in every
- * aspect just like how you redid our mod menu"), drawn in the main menu's theme ({@link MainMenuLook}) through the mod
- * menu's palette ({@link MenuStyle#use(int[])}): the frosted panel behind the button column, the buttons themselves, the
- * "Playing as" chip and the footer band. The layout ({@link MainMenuTitleLayout}) says where the panel goes.
+ * The redesigned title screen's own pieces, drawn in the main menu's theme ({@link MainMenuLook}) through the mod
+ * menu's palette ({@link MenuStyle#use(int[])}): the frosted panel behind the button column, the buttons, the
+ * "Playing as" chip and the footer band. {@link MainMenuTitleLayout} says where the panel goes.
  */
 public final class MainMenuChrome {
 
@@ -69,8 +68,7 @@ public final class MainMenuChrome {
         MainMenuLook look = usePalette();
         float a = fade();
         GuiRects r = GuiRects.begin(g);
-        // The thin accent line along the very bottom edge (killer560, 2026-10-15: "I would like that moved all the way to
-        // the bottom"); the version, mod name and copyright texts that sat on the old footer band are gone.
+        // The thin accent line along the very bottom edge.
         accentLine(r, 0, screen.width, screen.height - 1, a * 0.6f);
 
         if (look.panel() && cardScreen.get() == screen && cardW > 0) {
@@ -84,8 +82,7 @@ public final class MainMenuChrome {
                 r.fill(x + 2 + i, y + h + i, x + w + 2 + i, y + h + i + 1, c);
                 r.fill(x + w + i, y + 2 + i, x + w + i + 1, y + h + i, c);
             }
-            // Fully opaque (killer560, 2026-10-15: "do not make that dark portion surrounding the settings translucent, it
-            // makes it hard to look at"): nothing of the animated background shows behind the buttons.
+            // Fully opaque: nothing of the animated background shows behind the buttons.
             int fill = 0xFF;
             r.gradient(x + 1, y + 1, x + w - 1, y + h - 1, f(MenuStyle.alpha(MenuStyle.PANEL_TOP, fill), a),
                     f(MenuStyle.alpha(MenuStyle.PANEL_BOTTOM, fill), a));
@@ -93,9 +90,7 @@ public final class MainMenuChrome {
             r.fill(x + 1, y + 1, x + w - 1, y + 2, f(MenuStyle.HILITE, a));
             r.fill(x + 1, y + 2, x + 2, y + h - 1, f(MenuStyle.HILITE_SOFT, a));
             r.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, f(MenuStyle.SHADE, a));
-            // Accent hairline across the top, brightest in the middle.
             accentLine(r, x + 1, x + w - 1, y + 1, a);
-            // Thin rules between the column's sections and above the Options/Quit row.
             rule(r, x, y, w, h, MainMenuTitleLayout.sectionRuleY(screen), a);
             rule(r, x, y, w, h, MainMenuTitleLayout.ruleY(screen), a);
         }
@@ -131,9 +126,8 @@ public final class MainMenuChrome {
     }
 
     /**
-     * {@code faceLift} (0..1) mixes the face toward the theme's text color: an icon-only button whose sprite has dark
-     * outlines (the pause menu's bug, friends and player-reporting icons) lost them on the near-black face, so it draws
-     * with a lighter face, the way vanilla draws those icons on mid-gray. Frame, highlight, shade and hover are unchanged.
+     * {@code faceLift} (0..1) mixes the face toward the theme's text color, so an icon-only button whose sprite has dark
+     * outlines does not lose them on the near-black face. Frame, highlight, shade and hover are unchanged.
      */
     public static void drawButton(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean active, boolean hover,
                                   float alpha, float faceLift) {
@@ -178,10 +172,7 @@ public final class MainMenuChrome {
         return (hover ? (MenuStyle.LIGHT ? MenuStyle.OR_DARK : MenuStyle.OR_HOVER) : MenuStyle.TXT) & 0xFFFFFF;
     }
 
-    /**
-     * "● Playing as Name" as a chip centered under the menu. The name is the account's REAL name, wrapped so Name Changer
-     * leaves it alone (killer560, 2026-10-15: "Do not have the custom ign color work on this page").
-     */
+    /** "● Playing as Name" as a chip centered under the menu; the name is wrapped so Name Changer leaves it alone. */
     public static void drawPlayingAs(GuiGraphicsExtractor g, int cx, int y, String name, float alpha) {
         usePalette();
         Font font = Minecraft.getInstance().font;

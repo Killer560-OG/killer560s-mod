@@ -9,11 +9,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Nickhider (killer560, 2026-10-04: "Make a Nickhider section its own tab and that should be where the randomize
- *  names lives"). Randomize Others gives every other player a stable fake name for the session; it runs on its own,
- *  without the Cosmetics tab's Name Changer toggle (see {@link NameChangerConfig#isActive}). Randomized Name swaps the
- *  made-up names for a typed base name plus a per-player number (2026-10-08). No explanatory text on the tab itself
- *  (killer560, 2026-10-08: "remove the text"); the hover tooltips say it. Purely visual. */
+/** Nickhider: Randomize Others gives every other player a stable fake name for the session; it runs without the Name Changer toggle
+ *  (see {@link NameChangerConfig#isActive}). Randomized Name uses a typed base name plus a per-player number. Purely visual. */
 public class NickhiderTab extends BaseTab {
 
     public NickhiderTab() {
@@ -31,8 +28,7 @@ public class NickhiderTab extends BaseTab {
             return widgets;
         }
         y += 26;
-        // A style of Randomize Others, so it only shows while that is on (and pressing Randomize Others twice
-        // leaves every other setting as it was).
+        // A style of Randomize Others, so it shows only while that is on.
         widgets.add(onOffButton("Randomized Name", cfg::isRandomizedName, cfg::setRandomizedName, cfg::save,
                 requestRebuild, contentX, y, contentWidth, 20));
         y += 24;

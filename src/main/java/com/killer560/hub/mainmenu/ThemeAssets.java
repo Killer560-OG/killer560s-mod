@@ -29,17 +29,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 
 /**
- * The main menu's big theme files on demand (themedl-1104, killer560 2026-11-04): the jar holds only a small preview of
- * each painted picture (Amber's, the first-boot default, at medium quality), and the full WebP and every theme's music are
- * GitHub release assets, downloaded the first time the main menu shows that theme and kept ONCE per PC in the shared folder
- * ({@code %USERPROFILE%\.killer560smod\shared\theme-assets\}, never %APPDATA%). The jar's {@code theme-assets.json}
- * (written by tools/theme-assets.py) names each file's sha256 and size; a download that does not match is thrown away.
- * A cached file is named by its hash, so it is only ever written once, checked, and is trusted afterwards.
+ * The main menu's big theme files on demand: the jar holds only a small preview of each painted picture, and the full
+ * WebP and every theme's music are GitHub release assets, downloaded the first time the main menu shows that theme and
+ * kept ONCE per PC in the shared folder ({@code %USERPROFILE%\.killer560smod\shared\theme-assets\}, never %APPDATA%).
+ * The jar's {@code theme-assets.json} (written by tools/theme-assets.py) names each file's sha256 and size; a download
+ * that does not match is thrown away. A cached file is named by its hash, so it is written once and trusted afterwards.
  *
- * <p>With no custom title screen (the themed main menu off) nothing is ever downloaded. Downloaded files are never deleted
- * by the mod on its own; Menu Theme's Delete Unused Downloads removes the ones not in use, and those come back if picked.
- * Everything here that touches the disk or the network runs on one background thread; {@link #ready} and {@link #request}
- * are map lookups, safe every frame.
+ * <p>With no custom title screen nothing is ever downloaded. The mod never deletes downloads on its own; Menu Theme's
+ * Delete Unused Downloads removes the ones not in use. Everything that touches the disk or the network runs on one
+ * background thread; {@link #ready} and {@link #request} are map lookups, safe every frame.
  */
 public final class ThemeAssets {
 
@@ -50,8 +48,8 @@ public final class ThemeAssets {
     private static final long RETRY_NANOS = 120_000_000_000L;
 
     /** {@code folder} null = a theme file (top of the cache, the manifest's own release, downloads only with the custom
-     *  title screen on); else an "extra" group (pv-panorama-1124k: the NEU Classic Profile Viewer panoramas), kept in that
-     *  folder of the cache, from its own release, and downloaded only once that release is {@code published}. */
+     *  title screen on); else an "extra" group (the Profile Viewer panoramas), kept in that folder of the cache, from its
+     *  own release, and downloaded only once that release is {@code published}. */
     public record Asset(String name, String sha256, long size, String release, String folder, boolean published) {
         boolean theme() { return folder == null; }
     }
@@ -320,7 +318,7 @@ public final class ThemeAssets {
         }, executor());
     }
 
-    // ---- test hooks (killer560s-mod-testkit 1104-logic-themedl-*)
+    // Test hooks.
 
     /** Network downloads started since start-up (or the last reset). */
     public static int downloadsForTest() { return DOWNLOADS.get(); }

@@ -24,7 +24,7 @@ public class CringeTab extends BaseTab {
         int y = contentY;
         com.killer560.hub.cringe.CringeConfig cfg = com.killer560.hub.cringe.CringeConfig.getInstance();
 
-        // Cringe as a whole (killer560, 2026-10-13): first, so it is the card's switch. Off, /cringe and Leap Message's
+        // Cringe as a whole: first, so it is the card's switch. Off, /cringe and Leap Message's
         // cringe line send nothing (CringeFeature#sendRandom) and the buttons below are hidden.
         widgets.add(SettingsButtonWidget.builder(Component.literal("Cringe: " + (cfg.isEnabled() ? "§aON" : "§cOFF")), btn -> {
                     cfg.setEnabled(!cfg.isEnabled());

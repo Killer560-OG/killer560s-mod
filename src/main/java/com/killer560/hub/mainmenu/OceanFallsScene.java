@@ -19,33 +19,18 @@ import org.joml.Matrix3x2fStack;
 import org.slf4j.Logger;
 
 /**
- * Ocean's main menu after killer560's waterfall picture (2026-10-16: "can you do a similar thing with this new waterfall
- * one"): a dark teal Minecraft cavern, glowing water falling like rain curtains from above, blocky cliffs either side with
- * small glowing falls, mist where it all lands on a dark lake, glowing specks, a character standing on the rocks at the
- * lower left.
+ * Ocean's main menu: a dark teal Minecraft cavern with glowing water falling in curtains, blocky cliffs with small
+ * falls, mist on a dark lake, glowing specks and a character on the rocks at the lower left.
  * <p>
- * The base is {@code textures/gui/ocean_falls.webp}, 2560x2880 (two 2560x1440 halves, high res; killer560 2026-10-16): on top the picture with its baked-in menu removed
- * ({@code killer560s-mod-logs/waterfall-picture/make_waterfall.py}) and most of its streak lines lifted out where water
- * falls; below, maps of where water falls, its streaks, where it lands and the lake ({@code make_waterfall_maps.py}). One
- * full-screen quad draws it through the {@code killer560smod:pipeline/ocean_falls} shader
- * ({@code shaders/core/ocean_falls.fsh}, sampled LINEAR, so smooth at full resolution): the whole mass of the falls rolls
- * down in turbulent sheets and surges, every streak of the picture is lit by dashes pouring down its own column at a
- * heavy-water speed, fine threads rush down in front, spray churns up where it lands and the lake glints (killer560,
- * 2026-10-16, after the first clip: "the water in that looks still"). The cliffs, the character and the land stay still.
- * If the pipeline is unavailable (VulkanMod, a failure) the plate is drawn still under the overlays.
+ * The base is {@code textures/gui/ocean_falls.webp}, 2560x2880: the picture (menu baked-in removed, most streak lines
+ * lifted out) on top, below it maps of where water falls, its streaks, where it lands and the lake. One full-screen quad
+ * draws it through the {@code killer560smod:pipeline/ocean_falls} shader (sampled LINEAR): the falls roll down in
+ * sheets, every streak is lit by dashes pouring down its column, spray churns where it lands and the lake glints. The
+ * cliffs, the character and the land stay still. Without the pipeline (VulkanMod, a failure) the plate is drawn still.
  * <p>
- * On top, in the picture's 1920x1080 space at sub-pixel positions (the pose carries the fraction):
- * <ul>
- *   <li>bright soft streaks in front at many speeds, each ending in the mist (or on the cliff top, or above the
- *       character's head) by fading away;</li>
- *   <li>the four small cliff-side falls running, a little foam pulsing at each foot;</li>
- *   <li>mist billowing up and drifting where the falls land, over a broad band of haze that breathes;</li>
- *   <li>ripples spreading on the lake and glints coming and going on it, most of them in the reflections;</li>
- *   <li>the glowing specks on the cliffs twinkling and a few motes of spray drifting up through the air;</li>
- *   <li>a slow glow pulse at the bright feet of the falls.</li>
- * </ul>
- * The view itself never moves (no sway). Per-streak numbers are worked out once into arrays, so a frame allocates nothing
- * beyond the batch's own parts. Built on {@link PictureScene}.
+ * Over it, in the picture's 1920x1080 space at sub-pixel positions: front streaks, the four cliff-side falls with foam,
+ * mist and haze, lake ripples and glints, twinkling specks, spray motes and a glow pulse at the feet of the falls. The
+ * view never moves, and per-streak numbers are built once into arrays. Built on {@link PictureScene}.
  */
 final class OceanFallsScene {
 
@@ -167,9 +152,8 @@ final class OceanFallsScene {
 
     /**
      * A soft falling streak from {@code yTail} (clear) to {@code yHead} (brightest) centered on x, {@code w} wide: a faint
-     * glow three and a half times as wide, a core of three columns (the outer two at 45%), and a short fade below the head
-     * so the head has no hard edge. One pose for the whole streak (a pose change costs the batch a matrix copy), placed so
-     * x and both ends are sub-pixel: across, a unit is w/12; down, len/256.
+     * glow, a three-column core and a short fade below the head. One pose for the whole streak (a pose change costs the
+     * batch a matrix copy), so x and both ends are sub-pixel: across, a unit is w/12; down, len/256.
      */
     static void fall(GuiRects r, double x, double yTail, double yHead, double w, int rgb, int head, double a) {
         double len = yHead - yTail;

@@ -6,8 +6,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Terminal Timers settings - see {@link com.killer560.hub.splittimers.TerminalTimersFeature}. Lives with Tick
- *  Timers and Split Timers (killer560's "add this into the timer section"). */
+/** Terminal Timers settings, see {@link com.killer560.hub.splittimers.TerminalTimersFeature}. Lives with Tick Timers and Split Timers. */
 public class TerminalTimersTab extends BaseTab {
 
     public TerminalTimersTab() {

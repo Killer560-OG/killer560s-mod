@@ -25,7 +25,7 @@ public class MiningTitaniumTab extends BaseTab {
             return w;
         }
 
-        // Owner 2026-11-03: a toggle, not a "Show" cycle: ON = only the commission's area, OFF = everywhere.
+        // A toggle, not a "Show" cycle: ON = only the commission's area, OFF = everywhere.
         MiningQolRows.toggle(w, contentX, y, contentWidth, "Commission Area Only",
                 () -> cfg.getTitaniumMode() == MiningQolConfig.TitaniumMode.COMMISSION,
                 on -> cfg.setTitaniumMode(on ? MiningQolConfig.TitaniumMode.COMMISSION : MiningQolConfig.TitaniumMode.ALWAYS),

@@ -23,7 +23,7 @@ public final class InventoryWalkConfig {
         }
     }
 
-    /** How the Look Key works (invlook-1110). */
+    /** How the Look Key works. */
     public enum LookMode {
         /** Look while the key is held. */
         HOLD("Hold"),
@@ -55,12 +55,12 @@ public final class InventoryWalkConfig {
     private boolean stopToClick = true;
     /** While held with a menu open, the mouse turns his view instead of moving the cursor (KeyUtil code, NONE = off). */
     private int lookKeyCode = com.killer560.hub.util.KeyUtil.NONE;
-    /** With Stop To Click: a storage menu's pick-up stays unsent while he walks carrying it (iwbypass-1108). */
+    /** With Stop To Click: a storage menu's pick-up stays unsent while he walks carrying it. */
     private boolean carryInChests = false;
     private LookMode lookMode = LookMode.HOLD;
-    /** Menu Walk: in a Hypixel menu that closes on movement the server keeps the keys he walked in with (invwalkmenu-1111). */
+    /** Menu Walk: in a Hypixel menu that closes on movement the server keeps the keys he walked in with. */
     private boolean menuWalk = false;
-    /** Arrow Keys Turn (invwalk-main-1201): with a menu open the arrow keys turn his view, at this many degrees a second. */
+    /** Arrow Keys Turn: with a menu open the arrow keys turn his view, at this many degrees a second. */
     private boolean arrowTurn = false;
     private int arrowTurnSpeed = 180;
 

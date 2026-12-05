@@ -7,8 +7,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 
 /**
- * Opens the first-launch tour over the title screen once the game has loaded (killer560, 2026-11-01: on the main title
- * screen as soon as the game loads, not on joining a server), at most once a session and never again once done.
+ * Opens the first-launch tour over the title screen once the game has loaded, at most once a session and never
+ * again once done.
  *
  * <p>A client gametest run (the testkit: {@code fabric.client.gametest} is set) never gets it on its own, so the
  * hundreds of cases that start from the title screen are not interrupted; {@code -Dkiller560.test.intro=show} lets the
@@ -62,8 +62,7 @@ public final class IntroLauncher {
             return;
         }
         autoShown++;
-        // Once and only once (killer560, 2026-11-01): seen from the moment it opens, so quitting mid-tour does not
-        // bring it back.
+        // Seen from the moment it opens, so quitting mid-tour does not bring it back.
         IntroConfig cfg = IntroConfig.getInstance();
         cfg.setDone(true);
         cfg.save();

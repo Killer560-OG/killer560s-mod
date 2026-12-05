@@ -15,10 +15,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  */
 public final class MenuWidgets {
 
-    // The palette (killer560, 2026-10-15: vanilla menus "fit the new themes"; the pause menu kept a fixed dark-and-orange
-    // look whatever the theme). Derived by sync() from the main menu's theme (MainMenuLook: Match Menu Theme follows the
-    // mod menu's), or, inside one of the mod's own screens, from that screen's palette - re-read every draw, so a theme
-    // change shows on the next frame on every open screen.
+    // The palette, derived by sync() from the main menu's theme (MainMenuLook), or inside one of the mod's own screens
+    // from that screen's palette. Re-read every draw, so a theme change shows on the next frame on every open screen.
     public static int BG = 0xFF1A1A1A;
     public static int BG_HOVER = 0xFF262626;
     public static int BG_WARM = 0xFF1A1108;

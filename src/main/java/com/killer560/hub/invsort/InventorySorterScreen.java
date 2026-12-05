@@ -31,19 +31,12 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * The Inventory Sorter's layouts menu (killer560, 2026-10-08): "a button to open a menu that has the inventories you
- * saved shown. You should create inventory loadouts through that same menu; it should be accessible by /invsort. It
- * opens a menu showing your items in your inventory, you move them, then save it as something ... You delete through
- * that menu as well."
- * <p>
- * The grid on the left is a COPY of the inventory - moving items here never clicks anything. Click an item to pick it
- * up and click another slot to swap (or drag it there). RIGHT-click a slot (or press Delete over it) to make it Free:
- * left out of the layout, so whatever is in it is never claimed or moved (killer560, 2026-11-02). Type a name and press
- * Save. On the right, the saved layouts (killer560, 2026-11-01): LEFT-click one to swap to it (the menu closes and the
- * sorter runs - there is no Apply button), RIGHT-click one to load it into the grid to edit, rename, delete or set its
- * storage mode, drag one up or down to reorder them, and click the key cell at the right of a row to set that layout's
- * key. Each row shows the layout's hotbar as items (killer560, 2026-11-03: "make the saved loadouts portion bigger so
- * it is easier for me to see what i have"); the list takes the window's height. The menu sizes itself to the window.
+ * The Inventory Sorter's layouts menu, also {@code /invsort}. The grid on the left is a COPY of the inventory, so moving
+ * items there never clicks anything: click to pick up and click another slot to swap (or drag). RIGHT-click a slot (or
+ * Delete) makes it Free: left out of the layout. Type a name and press Save. On the right are the saved layouts: LEFT-click
+ * swaps to one (the menu closes and the sorter runs), RIGHT-click loads it into the grid to edit, rename, delete or set its
+ * storage mode, drag to reorder, and the key cell sets its key. Each row shows the layout's hotbar as items. The menu sizes
+ * itself to the window.
  */
 public class InventorySorterScreen extends Screen implements MenuThemedScreen {
 
@@ -103,7 +96,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
     private int listW;
     private int statusY;
 
-    /** Slot Binds editor (slotbinds-multi-1128): grid clicks edit {@code SlotBindsConfig}'s binds, not the layout. */
+    /** Slot Binds editor: grid clicks edit {@code SlotBindsConfig}'s binds, not the layout. */
     private boolean bindMode;
     /** The container slot (5-44) selected in the Slot Binds editor, or -1. */
     private int bindSel = -1;
@@ -139,10 +132,9 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
         resetToInventory();
     }
 
-    /** Turns the Slot Binds editor on or off: in it a left click on a grid slot selects it and every further click
-     *  links or unlinks a slot with the selected one ({@code SlotBindsConfig.setupClick}, the same rule as the
-     *  inventory's held bind key), a right click removes every bind of that slot. The binds are Slot Binds' own
-     *  (saved to its file at each click), never a copy. Public for tests and {@code /invsort binds}. */
+    /** Turns the Slot Binds editor on or off: a left click on a grid slot selects it and further clicks link or unlink a
+     *  slot with it ({@code SlotBindsConfig.setupClick}), a right click removes every bind of that slot. The binds are
+     *  Slot Binds' own, saved at each click. Public for tests and {@code /invsort binds}. */
     public InventorySorterScreen editSlotBinds(boolean on) {
         bindMode = on;
         bindSel = -1;
@@ -222,8 +214,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
     }
 
     /** Loads a saved layout into the grid: each slot gets THAT item from the inventory (its exact key, or any copy of
-     *  its id for an older slot) if there is one, else a placeholder drawn from the saved icon. A Free slot shows what
-     *  is in it now. Public for tests. */
+     *  its id for an older slot) if there is one, else a placeholder from the saved icon. Public for tests. */
     public void loadLayout(InventoryLayout layout) {
         Minecraft mc = Minecraft.getInstance();
         Inventory inv = mc.player == null ? null : mc.player.getInventory();
@@ -292,12 +283,9 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
         return stack;
     }
 
-    // ------------------------------------------------------------------ the pool: real items not in the grid
 
-    /** The real inventory's items that no grid slot shows right now (killer560, 2026-11-03: "it doesnt let me move stuff
-     *  around that is in my inventory but not already in a saved loadout" - a loaded layout only draws ITS items, so
-     *  anything else had nowhere to be picked up from). Copies, matched by exact key; recomputed when the grid changes.
-     *  Draw-only: nothing here touches the real inventory. Public for tests. */
+    /** The real inventory's items that no grid slot shows right now (a loaded layout only draws ITS items), copies matched
+     *  by exact key, recomputed when the grid changes. Draw-only. Public for tests. */
     public List<ItemStack> pool() {
         if (poolRev == gridRev && poolCache != null) {
             return poolCache;
@@ -529,8 +517,8 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
         return new int[]{listX, listY, listW, LIST_ROW, LIST_ROWS, PREVIEW};
     }
 
-    /** Saves the grid under the typed name. A new layout starts with Fetch From Storage ON (killer560, 2026-11-03: "by
-     *  default have fetch from storage on"); saving over one keeps its storage mode. Public for tests. */
+    /** Saves the grid under the typed name. A new layout starts with Fetch From Storage ON; saving over one keeps its
+     *  storage mode. Public for tests. */
     public void saveTyped() {
         String name = nameBox == null ? "" : nameBox.getValue().trim();
         String error = InventoryLayoutStore.validateName(name);
@@ -574,8 +562,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
         say("Loaded " + layout.name() + ".", false);
     }
 
-    /** Swaps to a saved layout: the menu closes and the sorter runs (killer560, 2026-11-01: "click on a loadout to swap
-     *  to it not that you have to click apply"). Public for tests. */
+    /** Swaps to a saved layout: the menu closes and the sorter runs. Public for tests. */
     public void applyLayout(String name) {
         InventoryLayout layout = InventoryLayoutStore.getInstance().get(name);
         if (layout == null) {
@@ -650,9 +637,8 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
         say("Fetch From Storage " + (!layout.fetchFromStorage() ? "on" : "off") + " for " + layout.name() + ".", false);
     }
 
-    /** Put Others In (killer560, 2026-11-02: "should open the storage and let him pick the page"): closes this menu and
-     *  opens /storage; the Ender Chest page or backpack he opens from there becomes the layout's page, and this menu
-     *  comes back. Public for tests. */
+    /** Put Others In: closes this menu and opens /storage; the Ender Chest page or backpack opened from there becomes the
+     *  layout's page, and this menu comes back. Public for tests. */
     public void pickDumpPage() {
         InventoryLayout layout = selected == null ? null : InventoryLayoutStore.getInstance().get(selected);
         if (layout == null) {
@@ -790,15 +776,12 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
     @Override
     protected void init() {
         previews.clear();
-        // Bigger on a real screen (killer560, 2026-11-01: "Make the menu a bit larger it is really small"): slots up to
-        // 26 px, shrinking to the old 18 in a small window.
+        // Slots up to 26 px, shrinking to 18 in a small window.
         SLOT = Math.max(18, Math.min(26, Math.min((this.height - 200) / 4, (this.width - LIST_W - 40) / 9)));
         int leftW = 9 * SLOT;
         int baseLeftH = 22 + (4 * SLOT + 4) + 6 + 16 + 4 + 18 + 6 + 10 + 6 + 14 + 4;
         poolCell = Math.max(10, Math.min(Math.min(SLOT, 20), (this.height - 8 - baseLeftH) / 4));
-        // The saved layouts take every pixel left over (killer560, 2026-11-03: "make the saved loadouts portion bigger
-        // so it is easier for me to see what i have"): the list is as wide as the window allows (up to 420) and as
-        // tall as the window, and each row shows the layout's items.
+        // The saved layouts take every pixel left over: up to 420 wide and as tall as the window.
         int room = this.width - 8 - (leftW + 12 + 16);
         // Never narrower than 196 where the window has room; a tiny window gets what is left (at least 120) so it fits.
         int listWant = Math.max(Math.min(LIST_W, Math.max(120, room)), Math.min(LIST_W_MAX, room));
@@ -846,8 +829,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
         bx += bw + 4;
         addRenderableWidget(SettingsButtonWidget.builder(Component.literal("§cDelete"), b -> deleteSelected())
                 .bounds(bx, below + 20, gridX + leftW - bx, 18).build());
-        // The status line sits under the buttons, in the left column (nothing is drawn under a button any more:
-        // killer560, 2026-11-02, the gray hint line used to show through behind Rename).
+        // The status line sits under the buttons, in the left column.
         statusY = below + 20 + 18 + 6;
         poolY = statusY + 22;
 
@@ -908,7 +890,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         lastMouseX = mouseX;
         lastMouseY = mouseY;
-        // In the menu's theme (sweep-b, 2026-10-13); slots, list rows and buttons keep their places.
+        // In the menu's theme; slots, list rows and buttons keep their places.
         ScreenChrome.backdrop(graphics, this.width, this.height);
         ScreenChrome.frame(graphics, panelX, panelY, PANEL_W, PANEL_H);
         ScreenChrome.headerBar(graphics, panelX + 3, panelY + 2, PANEL_W - 6, 18, "Inventory Sorter");
@@ -926,7 +908,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
             ItemStack stack = grid[i];
             boolean over = mouseX >= p[0] && mouseX < p[0] + SLOT && mouseY >= p[1] && mouseY < p[1] + SLOT;
             if (i != held && stack != null && !stack.isEmpty()) {
-                // Fitted to the cell, rarity box behind it (killer560, 2026-11-02: "in /invsort the items dont fit").
+                // Fitted to the cell, rarity box behind it.
                 drawnItem[i] = com.killer560.hub.gui.ItemCell.draw(graphics, this.font, stack, p[0] + 1, p[1] + 1, SLOT - 2);
                 if (missing[i]) {
                     graphics.fill(p[0] + 1, p[1] + 1, p[0] + SLOT - 1, p[1] + SLOT - 1, 0x55FF3333);
@@ -1016,8 +998,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
                     && mouseY < ry + LIST_ROW;
             ScreenChrome.row(graphics, listX + 1, ry, nameW, LIST_ROW, overName, sel || dragged, row % 2 == 1);
             Preview pv = preview(name);
-            // The Edit button sits where the "N slots, fetch" text was (killer560, 2026-11-03): it loads the layout into
-            // the editor on the left.
+            // The Edit button sits where the "N slots, fetch" text was: it loads the layout into the editor on the left.
             int[] eb = editRect(ry, nameW);
             int infoW = eb[2];
             boolean overEdit = !draggingRow && mouseX >= eb[0] && mouseX < eb[0] + eb[2] && mouseY >= eb[1]
@@ -1049,7 +1030,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
                     hover = st;
                 }
             }
-            // The key cell, to the right of the layout (killer560, 2026-11-01).
+            // The key cell, to the right of the layout.
             int kx = listX + 1 + nameW + 2;
             boolean overKey = !draggingRow && mouseX >= kx && mouseX < kx + KEY_W && mouseY >= ry && mouseY < ry + LIST_ROW;
             ScreenChrome.row(graphics, kx, ry, KEY_W, LIST_ROW, overKey, capturingKey && sel, row % 2 == 1);
@@ -1293,9 +1274,8 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (capturingKey) {
-            // Configs keep GLFW numbers: McInput.key, never the raw event key (an SDL scancode on 26.3, which
-            // setLayoutKey's range check turned into "none" - UI suite 584, 2026-11-01).
-            // Escape, Backspace and Delete clear the bind, anything else binds - the rule of every key row.
+            // Configs keep GLFW numbers: McInput.key, never the raw event key (an SDL scancode on 26.3 that
+            // setLayoutKey's range check turned into "none"). Escape, Backspace and Delete clear the bind.
             bind(KeyUtil.captured(com.killer560.hub.compat.McInput.key(event)));
             return true;
         }

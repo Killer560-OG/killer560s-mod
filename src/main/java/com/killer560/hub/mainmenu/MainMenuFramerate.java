@@ -1,11 +1,9 @@
 package com.killer560.hub.mainmenu;
 
 /**
- * The frame rate out-of-world menus run at while the themed main menu draws its animated scene (killer560, 2026-10-16:
- * "120fps"). Vanilla holds every out-of-world menu to 60 fps ({@code FramerateLimitTracker.OUT_OF_LEVEL_MENU_LIMIT}); a scene
- * whose lights drift a few pixels a second visibly steps at 60, so while the theme's scene is on screen the cap becomes the
- * player's own Max Framerate (260, unlimited, stays unlimited). A Max Framerate below 120 is respected as set, even under 60
- * (killer560, 2026-10-16: "if below 120 is set then have it restrict to whatever they have it set at"). Applied by
+ * The frame rate out-of-world menus run at while the themed main menu draws its animated scene. Vanilla holds them to
+ * 60 fps ({@code FramerateLimitTracker.OUT_OF_LEVEL_MENU_LIMIT}), which visibly steps slow drifting lights, so the cap
+ * becomes the player's own Max Framerate (260 = unlimited); one below 120 is respected as set. Applied by
  * {@code mixin/MainMenuFramerateMixin}; vsync is untouched.
  */
 public final class MainMenuFramerate {

@@ -14,7 +14,7 @@ public final class InstaClearWarningConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-instaclearwarning.json");
 
-    /** The owner's default line (to-do Doc 2026-11-01). */
+    /** The default party line. */
     public static final String DEFAULT_MESSAGE = "Blood rush room was instacleared we must restart";
     /** Hypixel caps a chat line at 256 characters; "/pc " and some room are left. */
     public static final int MAX_MESSAGE = 200;

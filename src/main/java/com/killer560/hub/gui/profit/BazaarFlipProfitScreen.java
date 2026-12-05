@@ -7,9 +7,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * {@code /profit bazaarflip}: the Bazaar Flipper's cycles (CHEAT BUILD ONLY - {@link ProfitTracker#available()} leaves
- * the card and the command out of a legit jar). Net, Spent, Received and Tax across the cycles the switches select,
- * recent cycles on the left, net per cycle on the right. Every number is Hypixel's own (see {@link BazaarFlipProfitLog}).
+ * {@code /profit bazaarflip}: the Bazaar Flipper's cycles (cheat build only; {@link ProfitTracker#available()} leaves it out
+ * of a legit jar). Net, Spent, Received and Tax across the selected cycles, recent cycles left, net per cycle right. Every
+ * number is Hypixel's own (see {@link BazaarFlipProfitLog}).
  */
 public class BazaarFlipProfitScreen extends ProfitTrackerScreen {
 

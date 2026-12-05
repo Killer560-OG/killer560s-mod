@@ -14,11 +14,8 @@ import java.util.List;
 import java.util.Locale;
 import com.killer560.hub.compat.McCompat;
 
-/** Custom Mage Beam - see {@link com.killer560.hub.dungeonextras.MageBeamFeature}. Both builds (no cheat
- *  gating). Split out of the old "Dungeon Extras" tab 2026-09-20 per killer560: "For the dungeon extras,
- *  remove that tab. Make a breaker aura tab itself. make auto dialoug its own category as well, and make
- *  custom mage beam its own category as well." - shares {@link DungeonExtrasConfig} with
- *  {@link AutoDialogueTab} and {@link BreakerAuraTab}; the config file itself was not split. */
+/** Custom Mage Beam - see {@link com.killer560.hub.dungeonextras.MageBeamFeature}. Both builds. Shares
+ *  {@link DungeonExtrasConfig} with {@link AutoDialogueTab} and {@link BreakerAuraTab}. */
 public class CustomMageBeamTab extends BaseTab {
 
     public CustomMageBeamTab() {
@@ -77,7 +74,7 @@ public class CustomMageBeamTab extends BaseTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 20;
 
-        // Color Mode (killer560, 2026-11-01): Solid, Fade (start to end) or Rotating (a rainbow along the beam).
+        // Color Mode: Solid, Fade (start to end) or Rotating (a rainbow along the beam).
         widgets.add(SettingsButtonWidget.cycling(colorModeText(cfg), (btn, dir) -> {
                     cfg.setMageBeamColorMode(SettingsButtonWidget.step(cfg.getMageBeamColorMode(), dir,
                             DungeonExtrasConfig.BEAM_COLOR_MODE_NAMES.length));

@@ -16,10 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
-/** Breaker Aura - see {@link com.killer560.hub.dungeonextras.BreakerAuraFeature}. Cheat build only; split
- *  out of the old "Dungeon Extras" tab 2026-09-20 per killer560: "Make a breaker aura tab itself" - shares
- *  {@link DungeonExtrasConfig} with {@link CustomMageBeamTab} and {@link AutoDialogueTab}; the config file
- *  itself was not split. */
+/** Breaker Aura (cheat only); shares {@link DungeonExtrasConfig} with {@link CustomMageBeamTab} and {@link AutoDialogueTab}. */
 public class BreakerAuraTab extends BaseTab implements KeyCaptureTab {
 
     /** Non-zero while the Pick Block key is being captured - same pattern as AbilityKeybindsTab. */
@@ -84,10 +81,8 @@ public class BreakerAuraTab extends BaseTab implements KeyCaptureTab {
                 requestRebuild, contentX, y, contentWidth, 20));
         y += 24;
 
-        // Swappable configs (killer560: "breaker aura also needs an option to swap between breaker auras just
-        // like the auto routes can swap. with the same easy copy and whatnot") - same row order as AP3's
-        // "Choose AP3 Config" / "Open AP3 Folder" / "Reload AP3 Chains". Offered even with the aura OFF, same
-        // reasoning as the pick key below: he picks the wall (and which saved wall-set) before switching it on.
+        // Swappable configs, same row order as AP3's; offered even with the aura OFF, since the wall and its saved set are
+        // picked before switching it on.
         widgets.add(SettingsButtonWidget.builder(Component.literal("Choose Breaker Aura Config: §6"
                         + cfg.getBreakerAuraConfigFile()), btn -> {
                     Minecraft client = Minecraft.getInstance();
@@ -113,8 +108,7 @@ public class BreakerAuraTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, col2W, 18)
                 .build());
         int picked = BreakerAuraStore.getInstance().pickedKeys().size();
-        // A second screen asks first (killer560, 2026-10-26: "make sure the clear picked if clicked opens a second menu
-        // that makes you confirm you want to clear all"); one stray click used to wipe a whole wall of picks.
+        // A second screen asks first: one stray click used to wipe a whole wall of picks.
         widgets.add(SettingsButtonWidget.builder(
                 Component.literal("Clear Picked: " + picked), btn -> {
                     Minecraft client = Minecraft.getInstance();
@@ -131,8 +125,7 @@ public class BreakerAuraTab extends BaseTab implements KeyCaptureTab {
                 .build());
         y += 22;
 
-        // Edit Mode right after the pick key (killer560, 2026-10-26): picking and editing go together, so it is offered
-        // with the aura off too, like the key above.
+        // Edit Mode follows the pick key and is offered with the aura off too.
         widgets.add(SettingsButtonWidget.builder(onOff("Edit Mode", cfg.isBreakerAuraEditMode()),
                 btn -> {
                     cfg.setBreakerAuraEditMode(!cfg.isBreakerAuraEditMode());
@@ -148,8 +141,7 @@ public class BreakerAuraTab extends BaseTab implements KeyCaptureTab {
             return widgets;
         }
 
-        // The slider spans 1.0 to the MEASURED limit, not to 5.5. It ran to 5.5, so the top of its travel
-        // asked the server for a break it refuses outright - a setting that cannot work is not a setting.
+        // The slider spans 1.0 to the measured limit: above it the server refuses the break.
         final double reachMin = 1.0;
         final double reachSpan = com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH - reachMin;
         widgets.add(new ThemedSliderButton(contentX, y, col2W, 18, reachText(cfg),
@@ -165,16 +157,9 @@ public class BreakerAuraTab extends BaseTab implements KeyCaptureTab {
                 saveOnRelease(() -> cfg.save());
             }
         });
-        // Cooldown beside Reach, then the switches two to a row. Every row steps down by exactly one row height and
-        // nothing ever steps back up: the old y += 20 ... y -= 20 side-steps left two pairs of controls on one
-        // rectangle, where the pane draws the later one but hands every press to the earlier one (2026-10-05,
-        // testkit 386-ui-sliders).
-        //
-        // 0..20, not 1..20. setBreakerAuraCooldownTicks was widened to accept the field's own default of 0
-        // (no cooldown) but this slider was left mapping onto 1..20, so the GUI half of that bug survived it:
-        // 0 was unreachable, and on a fresh config the start position was (0 - 1) / 19 = -0.05, off the
-        // widget's own scale, so the knob sat pinned left reading "0 ticks" and the first drag silently threw
-        // the shipped default away for good.
+        // Cooldown beside Reach, then the switches two to a row. Every row steps down by one row height and never back up:
+        // side-steps left two controls on one rectangle, where the pane draws the later one but gives the press to the earlier.
+        // Cooldown is 0..20: 0 (no cooldown) is the field's default and must be reachable.
         widgets.add(new ThemedSliderButton(col2bX, y, col2W, 18, cooldownText(cfg),
                 cfg.getBreakerAuraCooldownTicks() / 20.0) {
             @Override
@@ -190,9 +175,8 @@ public class BreakerAuraTab extends BaseTab implements KeyCaptureTab {
         });
         y += 20;
 
-        // Three rows (breaker3-1110, killer560 2026-11-10). Legit Multi Break (multibreak-1102): every block in reach back to
-        // back, one a tick, flags no GrimAC check. Burst (owner exception 2026-11-02): the old one-tick burst, labeled as
-        // flagging. The two are one or the other (each setter turns the other off), so both rebuild the tab.
+        // Legit Multi Break: every block in reach back to back, one a tick, flags no GrimAC check. Burst: the old one-tick
+        // burst, labeled as flagging. Each setter turns the other off, so both rebuild the tab.
         widgets.add(onOffButton("Zero Ping", cfg::isBreakerAuraZeroPingRaw, cfg::setBreakerAuraZeroPing, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 20;
@@ -203,8 +187,7 @@ public class BreakerAuraTab extends BaseTab implements KeyCaptureTab {
                 cfg::setBreakerAuraBurstMultiBreak, cfg::save, requestRebuild, contentX, y, contentWidth, 18));
         y += 20;
 
-        // How the picks are drawn (2026-10-06): Highlight (the original, depth-tested) or Waypoint (through walls,
-        // out to the render distance), each as Outline / Fill / Filled Outline.
+        // How the picks are drawn: Highlight (depth-tested) or Waypoint (through walls, out to render distance), each as Outline / Fill / Filled Outline.
         widgets.add(SettingsButtonWidget.cycleEnum(() -> displayText(cfg), cfg::getBreakerAuraDisplay, cfg::setBreakerAuraDisplay, cfg::save).bounds(contentX, y, col2W, 18).build());
         widgets.add(SettingsButtonWidget.cycleEnum(() -> styleText(cfg), cfg::getBreakerAuraStyle, cfg::setBreakerAuraStyle, cfg::save).bounds(col2bX, y, col2W, 18).build());
         y += 20;
@@ -248,7 +231,7 @@ public class BreakerAuraTab extends BaseTab implements KeyCaptureTab {
                 y += 20;
             }
         }
-        // The config picker's Theme (Choose Breaker Aura Config; screen sweep 2026-10-13).
+        // The config picker's Theme.
         com.killer560.hub.gui.ScreenThemes.append(widgets, BreakerAuraConfigScreen.THEME_ID, contentX, contentWidth, y);
 
         return widgets;
@@ -278,8 +261,7 @@ public class BreakerAuraTab extends BaseTab implements KeyCaptureTab {
         return Component.literal("Box Style: §6" + cfg.getBreakerAuraStyle().label);
     }
 
-    /** Mirrors {@code Ap3Tab#openFolder} - a fresh install has no folder yet, and opening a missing directory
-     *  does nothing at all, silently, so it is created first. */
+    /** Mirrors {@code Ap3Tab#openFolder}: creates the folder first, since opening a missing directory silently does nothing. */
     private static void openFolder() {
         try {
             Path dir = BreakerAuraStore.directory();

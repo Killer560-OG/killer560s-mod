@@ -14,10 +14,9 @@ import java.util.Date;
 import java.util.List;
 
 /**
- * "Auto Trap" - CHEAT BUILD ONLY (killer560, 2026-10-06). The switch, then per trap room: what each of its two route slots
- * (Just Cleared, and Full Trap only once he captured his own) holds - captured or bundled, node count, when saved - the
- * selected mode (only with his own Full Trap; else a Capture Full Trap button in its place), Capture (copies his
- * Auto Routes route for that room into the selected mode's slot) and Clear (that slot). See {@link AutoTrap}.
+ * "Auto Trap", cheat build only: the switch, then per trap room what each of its two route slots (Just Cleared, and Full
+ * Trap only once he captured his own) holds, the selected mode, Capture (copies his Auto Routes route for that room into
+ * the selected slot) and Clear. See {@link AutoTrap}.
  */
 public class AutoTrapTab extends BaseTab {
 
@@ -60,7 +59,7 @@ public class AutoTrapTab extends BaseTab {
             y += 6;
             w.add(new StringWidget(contentX, y, contentWidth, 12, Component.literal("§f" + trap), font));
             y += 14;
-            // Full Trap exists only once he captured his own (newtrap-1121): no row, no mode, no Clear for it until then.
+            // Full Trap exists only once he captured his own: no row, no mode, no Clear for it until then.
             boolean ownFull = AutoTrap.hasOwnFull(trap);
             for (AutoTrap.Mode mode : AutoTrap.Mode.values()) {
                 if (mode == AutoTrap.Mode.FULL && !ownFull) {

@@ -25,19 +25,11 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /**
- * Theme Background (killer560, 2026-10-21: "Make sure there is a way for people to easily import their own videos or gifs
- * as main backgrounds"): the files a theme's main menu background can be, and their import.
- * <p>Imported backgrounds live in the shared store's {@code backgrounds/} folder (every instance on the PC) (Open Backgrounds
- * Folder). Two kinds:
- * <ul>
- *   <li>a GIF, copied as it is and decoded by GIF Player's own {@code GifDecoder} (id {@code gif:<file name>});</li>
- *   <li>a video (or a GIF too big to hold decoded), turned by ffmpeg - the same tool Click Sounds imports video with - into
- *       a folder of JPEG frames at {@link #FPS} fps, at most {@link #MAX_SECONDS} s and {@link #MAX_W}x{@link #MAX_H}
- *       (id {@code video:<folder name>}). Nothing in the mod decodes video itself (Video Browser drives a browser
- *       window), so the frames are read back one at a time with ImageIO by {@link ThemeBackgroundPlayer}.</li>
- * </ul>
- * Import is "Copy as path" on the file and Import From Clipboard, as Click Sounds does. It runs on its own thread
- * (ffmpeg can take a while on a long video), never on the render thread.
+ * Theme Background: the files a theme's main menu background can be, and their import (shared store {@code backgrounds/}
+ * folder). A GIF is copied and decoded by GIF Player's {@code GifDecoder} (id {@code gif:<file name>}); a video (or a
+ * too-big GIF) is turned by ffmpeg into JPEG frames at {@link #FPS} fps, at most {@link #MAX_SECONDS} s and
+ * {@link #MAX_W}x{@link #MAX_H} (id {@code video:<folder name>}), read back by {@link ThemeBackgroundPlayer}. Import is
+ * "Copy as path" plus Import From Clipboard, on its own thread.
  */
 public final class ThemeBackgrounds {
 

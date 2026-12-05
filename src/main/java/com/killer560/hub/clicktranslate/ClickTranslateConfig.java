@@ -9,8 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Click Translate settings: on/off, and which language to translate clicked messages
- *  into (defaults to English for anyone who's never changed it). */
+/** Click Translate settings: on/off and the target language (English by default). */
 public final class ClickTranslateConfig {
 
     private static final Path CONFIG_PATH =

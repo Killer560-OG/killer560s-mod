@@ -9,10 +9,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Left Click Etherwarp's and Left Click Opens Secrets' hooks in {@code Minecraft} (javap 26.1.2 and 26.2: {@code private boolean startAttack()},
- * {@code private void continueAttack(boolean)}, {@code private void handleKeybinds()}). handleKeybinds reads the attack
- * clicks ({@code startAttack}), then the use clicks, then {@code continueAttack} for a held button - all before the
- * player's tick sends this tick's input and movement packets.
+ * Left Click Etherwarp's and Left Click Opens Secrets' hooks in {@code Minecraft}: handleKeybinds reads the attack clicks
+ * ({@code startAttack}), then the use clicks, then {@code continueAttack} for a held button, all before the player's tick
+ * sends this tick's input and movement packets.
  */
 @Mixin(Minecraft.class)
 public abstract class LeftClickEtherwarpMinecraftMixin {
@@ -54,7 +53,7 @@ public abstract class LeftClickEtherwarpMinecraftMixin {
         }
     }
 
-    /** His held or clicked right click waits while AP3's held-back act has this tick (ap3holddig-1110). */
+    /** His held or clicked right click waits while AP3's held-back act has this tick. */
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void killer560smod$ap3HoldsUse(CallbackInfo ci) {
         if (com.killer560.hub.ap3.Ap3Executor.holdsHisHand()) {
