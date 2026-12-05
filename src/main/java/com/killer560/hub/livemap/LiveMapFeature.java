@@ -97,6 +97,8 @@ public final class LiveMapFeature {
     private static boolean anyArrived;
     /** Per-tile core-hash match (even cells only). Room-level identity lives on {@link RoomGroup#entry}. */
     private static final RoomEntry[] roomEntryGrid = new RoomEntry[GRID * GRID];
+    /** The core a tile was identified by, 0 when its name came another way (the sim). */
+    private static final int[] coreGrid = new int[GRID * GRID];
     /** Rotation/corner, stored on the tile whose corner (or, for bounding-box hits, the group's main tile)
      *  carried the marker; resolved per room by {@link #rotationSourceIdx(RoomGroup)}. */
     private static final int[] rotationGrid = new int[GRID * GRID];
@@ -283,6 +285,7 @@ public final class LiveMapFeature {
         java.util.Arrays.fill(arrivedCell, false);
         anyArrived = false;
         java.util.Arrays.fill(roomEntryGrid, null);
+        java.util.Arrays.fill(coreGrid, 0);
         java.util.Arrays.fill(rotationGrid, -1);
         java.util.Arrays.fill(loggedNoRotation, false);
         java.util.Arrays.fill(loggedUnmatchedCore, 0);
@@ -666,6 +669,7 @@ public final class LiveMapFeature {
             }
         }
         roomEntryGrid[idx] = entry;
+        coreGrid[idx] = core;
         groupsDirty = true;
         LOGGER.info("[MapScan] tile {},{} identified:{} {} (core {} at {},{}, type={} shape={})", idx % GRID, idx / GRID, how,
                 entry.name, core, wx, wz, entry.type, entry.shape);
@@ -1582,8 +1586,17 @@ public final class LiveMapFeature {
         return groupIdAt(idx) >= 0 ? Tile.ROOM : DungeonMapScanner.doorTileAt(idx);
     }
 
-    static boolean isWorldScanned(int idx) {
+    public static boolean isWorldScanned(int idx) {
         return grid[idx] != Tile.UNKNOWN;
+    }
+
+    /** The room the scan itself named tile {@code idx}, or null; {@link #scannedCore} is what it read there. */
+    static RoomEntry scannedEntry(int idx) {
+        return roomEntryGrid[idx];
+    }
+
+    static int scannedCore(int idx) {
+        return coreGrid[idx];
     }
 
     /** Whether the world scan read cell {@code idx} in a loaded chunk and found nothing there (see {@link #seenEmpty}). */

@@ -12,6 +12,7 @@ import com.killer560.hub.autoroutes.RouteNode;
 import com.killer560.hub.autoroutes.RouteStore;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.dungeoninfo.DungeonInfoFeature;
+import com.killer560.hub.livemap.DoorPredictor;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.livemap.RoomStatus;
@@ -158,6 +159,9 @@ public final class AutoSecretFeature {
     private static final Set<Integer> doorSealed = new HashSet<>();
     /** Times this run's finish took given-up wither doors back because rooms were still behind them. */
     private static int doorRevives;
+    /** Predict Doors: gaps it already went to look at this run, and the one this trip is for (-1 none). */
+    private static final Set<Integer> predictedTried = new HashSet<>();
+    private static int predictedGap = -1;
     private static final int MAX_DOOR_REVIVES = 2;
     private static boolean iceFillTried;
     /** Ice Fill stopped between sections for a Quiz that showed on the map (autopilot-quiz-after-icefill-section-1126). */
@@ -378,6 +382,8 @@ public final class AutoSecretFeature {
         PocketBreakOut.reset();
         shutInOver();
         doorRevives = 0;
+        predictedTried.clear();
+        predictedGap = -1;
         noPathFrom = null;
         noWayOver();
         lastArrival = null;
@@ -565,7 +571,9 @@ public final class AutoSecretFeature {
             case QUIZ -> tickQuiz();
             case SETTLE -> {
                 if (!gateHold(client)
-                        && (phaseTicks >= SETTLE_TICKS || Autopilot.finishHoldOver(client) || wayMayHaveOpened(client))) {
+                        && (phaseTicks >= SETTLE_TICKS || Autopilot.finishHoldOver(client) || wayMayHaveOpened(client)
+                        || predictedGapRead())) {
+                    predictedGap = -1;
                     setPhase(Phase.DECIDE);
                 }
             }
@@ -3548,13 +3556,16 @@ public final class AutoSecretFeature {
             if (decideWitherDoor(layout, rooms, dist, 0)) {
                 return;
             }
+            if (goPredictedDoor(layout, dist, s)) {
+                return;
+            }
             if (witherKeyGone != null) {
                 // The only way on is a wither door no key can open any more: stop now, not after a stand at it.
                 stop(o.why() + " - no wither key left to get for the wither door, over to you", false);
                 return;
             }
         }
-        if (o.tryWither() && reviveDoors(layout)) {
+        if (o.tryWither() && reviveDoors(layout) || goPredictedDoor(layout, dist, s)) {
             return;
         }
         int blood = layout.bloodDoor();
@@ -3569,6 +3580,55 @@ public final class AutoSecretFeature {
                 : " - over to you");
         logLeft(rooms);
         stop(why, false);
+    }
+
+    /**
+     * Predict Doors (ac-doorpredict-1202): nothing is left and 300 is not reached, but the rooms seen so far prove a door
+     * whose chunk never came. It stands on the near side so the chunk comes, once a door a run, then decides on what is
+     * really there. A wrong call costs that one trip.
+     */
+    private static boolean goPredictedDoor(DungeonLayout layout, Map<Integer, Integer> dist, AutopilotScore.State s) {
+        if (!AutoSecretConfig.getInstance().isPredictDoors() || AutopilotScore.reached300(s)) {
+            return false;
+        }
+        BlockPos goal = null;
+        int best = Integer.MAX_VALUE;
+        for (int gap : DoorPredictor.sure(layout)) {
+            int step = (gap % DungeonLayout.GRID) % 2 != 0 ? 1 : DungeonLayout.GRID;
+            for (int tile : new int[]{gap - step, gap + step}) {
+                Integer d = predictedTried.contains(gap) ? null : dist.get(layout.roomOfCell(tile));
+                if (d == null || d >= best) {
+                    continue;
+                }
+                // 9 blocks short of the gap: its chunk starts 8 short, and the near side is what is loaded.
+                int back = tile < gap ? -9 : 9;
+                BlockPos door = DungeonLayout.doorBlock(gap);
+                BlockPos stand = com.killer560.hub.livemap.autoclear.TeleportUtils.nearestEtherwarpable(
+                        door.offset(step == 1 ? back : 0, -1, step == 1 ? 0 : back), door);
+                if (stand != null) {
+                    goal = stand;
+                    best = d;
+                    predictedGap = gap;
+                }
+            }
+        }
+        if (goal == null) {
+            return false;
+        }
+        predictedTried.add(predictedGap);
+        target = "the predicted door at cell " + predictedGap;
+        targetRoomId = -1;
+        status = "Looking for a predicted door";
+        LOGGER.info("[AutoSecret] autopilot: nothing left it can reach, but a door must be at cell {} - going to look from {}",
+                predictedGap, goal.toShortString());
+        return etherPathTo(goal, Trip.EXPLORE);
+    }
+
+    /** Standing at a predicted door: it is a wall, or it and both its sides have been read - nothing more to wait for. */
+    private static boolean predictedGapRead() {
+        int step = (predictedGap % DungeonLayout.GRID) % 2 != 0 ? 1 : DungeonLayout.GRID;
+        return predictedGap >= 0 && (LiveMapFeature.seenEmpty(predictedGap) || LiveMapFeature.isWorldScanned(predictedGap)
+                && LiveMapFeature.isWorldScanned(predictedGap - step) && LiveMapFeature.isWorldScanned(predictedGap + step));
     }
 
     /**
@@ -4958,6 +5018,13 @@ public final class AutoSecretFeature {
      * ended, once per block, and everything is planned again from there.
      */
     private static void tripFailed(String why) {
+        if (predictedGap >= 0) {
+            // Only a look: no failure is counted and nothing is recovered, the next decision goes on without it.
+            LOGGER.info("[AutoSecret] {} not reached ({}) - going on without it", target, why);
+            predictedGap = -1;
+            setPhase(Phase.DECIDE);
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         boolean noWay = NO_PATH.equals(why) && !goalSealed(why) && mc.player != null;
         // A secret in reach is still being taken (the last-node wait): his Dome lever, 11-27, drops the only door out of

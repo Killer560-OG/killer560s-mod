@@ -38,6 +38,7 @@ public final class AutoSecretConfig {
      * after each of his squares on Hypixel), go and do a nearby room's clear and route, then come back for the next square.
      */
     private boolean ticTacToeGaps = false;
+    private boolean predictDoors = false;
     /** Go to Ice Fill early and let Auto Ice Fill do it (only when Auto Ice Fill is on). */
     private boolean iceFillFirst = true;
     /** Start the Quiz first and answer each question the moment it opens, doing other work in between (Auto Quiz on). */
@@ -224,6 +225,7 @@ public final class AutoSecretConfig {
             cfg.instaClear = ConfigJson.getBool(o, "instaClear", cfg.instaClear);
             cfg.badRoomsInsta = ConfigJson.getBool(o, "badRoomsInsta", cfg.badRoomsInsta);
             cfg.ticTacToeGaps = ConfigJson.getBool(o, "ticTacToeGaps", cfg.ticTacToeGaps);
+            cfg.predictDoors = ConfigJson.getBool(o, "predictDoors", cfg.predictDoors);
             cfg.iceFillFirst = ConfigJson.getBool(o, "iceFillFirst", cfg.iceFillFirst);
             cfg.quizFirst = ConfigJson.getBool(o, "quizFirst", cfg.quizFirst);
             cfg.autoClearRooms = ConfigJson.getBool(o, "autoClearRooms", cfg.autoClearRooms);
@@ -310,6 +312,7 @@ public final class AutoSecretConfig {
         o.addProperty("instaClear", instaClear);
         o.addProperty("badRoomsInsta", badRoomsInsta);
         o.addProperty("ticTacToeGaps", ticTacToeGaps);
+        o.addProperty("predictDoors", predictDoors);
         o.addProperty("iceFillFirst", iceFillFirst);
         o.addProperty("quizFirst", quizFirst);
         o.addProperty("autoClearRooms", autoClearRooms);
@@ -350,6 +353,10 @@ public final class AutoSecretConfig {
     public void setBadRoomsInsta(boolean v) { badRoomsInsta = v; }
     public boolean isTicTacToeGaps() { return ticTacToeGaps; }
     public void setTicTacToeGaps(boolean v) { ticTacToeGaps = v; }
+
+    /** Before ending with nothing left: look behind a door the rooms seen so far prove (livemap/DoorPredictor). */
+    public boolean isPredictDoors() { return predictDoors; }
+    public void setPredictDoors(boolean v) { predictDoors = v; }
 
     public boolean isIceFillFirst() { return iceFillFirst; }
     public void setIceFillFirst(boolean v) { iceFillFirst = v; }

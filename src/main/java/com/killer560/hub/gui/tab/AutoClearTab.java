@@ -79,6 +79,8 @@ public class AutoClearTab extends BaseTab {
         toggle(w, contentX, y[0], half, "Face Door on Arrival", cfg::isFaceDoorOnArrival, cfg::setFaceDoorOnArrival, save);
         toggle(w, colB, y[0], right, "Tic Tac Toe Gaps", cfg::isTicTacToeGaps, cfg::setTicTacToeGaps, save);
         y[0] += ROW;
+        toggle(w, contentX, y[0], half, "Predict Doors", cfg::isPredictDoors, cfg::setPredictDoors, save);
+        y[0] += ROW;
         toggle(w, contentX, y[0], contentWidth, "Intentionally Insta Clear Bad Rooms", cfg::isBadRoomsInsta, cfg::setBadRoomsInsta, save);
         y[0] += ROW;
         w.add(SettingsButtonWidget.cycleEnum(() -> value("Secret Room Before Blood", cfg.getRoomBeforeBlood().label()),
