@@ -7,10 +7,8 @@ import org.slf4j.Logger;
 import java.util.Locale;
 
 /**
- * A tick timer's start (its chat line): the server-tick clock, the wall clock and the raw ping count at that moment, so each
- * proc can log one line saying how far each of them moved (killer560, 2026-11-04: "the timers are still going off wrong
- * for tick timers ... i mainly notice it during goldor", and his log had no line about any timer). A proc whose server
- * ticks and wall time disagree is lag; one whose ticks and pings disagree is the clock running off the pings.
+ * A tick timer's start: the server-tick clock, wall clock and raw ping count then, so each proc logs how far each moved.
+ * Ticks vs wall time disagreeing is lag; ticks vs pings disagreeing is the clock running off the pings.
  */
 record TimerMark(long tick, long wallMs, long pings) {
 

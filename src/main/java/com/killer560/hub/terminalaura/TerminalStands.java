@@ -8,17 +8,12 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-/** Finding P3's "Inactive Terminal" marker entities, shared by {@link TerminalAuraFeature} (anything in
- *  range) and {@code TerminalTriggerbotFeature} (only what the crosshair is actually on).
- *  <p>
- *  These armor stands are what a real right-click interacts with, but they don't reliably show up in
- *  {@code Minecraft#hitResult} - a marker stand has no pickable hitbox - so the triggerbot ray-traces
- *  against their bounding boxes here rather than reading the client's own crosshair target. */
+/** Finds P3's "Inactive Terminal" armor stands, for {@link TerminalAuraFeature} and {@code TerminalTriggerbotFeature}.
+ *  A marker stand has no pickable hitbox, so {@code Minecraft#hitResult} misses them and the ray is traced against their boxes here. */
 public final class TerminalStands {
 
-    /** Hypixel's nametag for a terminal that hasn't been opened yet. */
     public static final String INACTIVE_TERMINAL = "Inactive Terminal";
-    /** How much the stands' boxes are grown before testing own interact inflation. */
+    /** How much the stands' boxes are grown before testing. */
     public static final double INFLATE = 0.1;
 
     private TerminalStands() {
@@ -34,7 +29,6 @@ public final class TerminalStands {
                 TerminalStands::isInactiveTerminal);
     }
 
-    /** Hypixel's nametag for a terminal that is done. */
     private static final String ACTIVE_TERMINAL = "Terminal Active";
 
     /** True when the terminal nearest {@code at} (within {@code range}) is a solved one; false when none is loaded there. */

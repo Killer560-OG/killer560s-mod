@@ -10,32 +10,17 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Stream Safe's human cursor (killer560, 2026-10-19, 2026-10-26, rebuilt 2026-10-27: "make the auto terminals mouse look as
- * human as possible. So some misses and things and stuff like that and fully human pathfinding").
+ * Stream Safe's human cursor. Shown only with Auto Terminals' Stream Safe on, and then it is the clock: a click goes out
+ * only once the cursor has arrived on its slot and "pressed" ({@link #ready}). With Stream Safe off the Min/Max delays rule.
  * <p>
- * Shown only with Auto Terminals' Stream Safe on, and then it is the clock: a click goes out only once the cursor has
- * arrived on its slot and "pressed" ({@link #ready}). With Stream Safe off nothing is drawn and the Min/Max delays rule.
- * <ul>
- *   <li><b>Where:</b> targets are the slot AS DRAWN ({@link TerminalSolverFeature#slotCenterGui}: the Custom GUI panel's
- *       layout, or the vanilla slot), and the landing point is spread a little round the center like a hand's.</li>
- *   <li><b>Look:</b> the classic Windows arrow at the real pointer's size (window pixels times the monitor's content
- *       scale); the real pointer is hidden while it shows. No click feedback of its own: a real click draws none.</li>
- *   <li><b>Each move</b> is a plan of short segments, rebuilt from wherever the cursor is when the target changes, so it
- *       never jumps: a reaction pause (log-normal round Reaction Time), sometimes a hesitation, then a curved move
- *       (cubic Bezier with curvature that varies move to move and leans one way per terminal) at minimum-jerk speed for a
- *       Fitts-law duration with per-move variance. Sometimes the move overshoots past the slot and comes back; sometimes
- *       it misses (lands at the slot's edge or on a neighbor), pauses and corrects; on a long move it sometimes stops
- *       part way for a second look. Every plan ends ON the slot. Since 2026-11-01 a new target bends the motion
- *       already under way (velocity carries over), an approach lands still gliding, the press goes out a moment after
- *       the cursor is on the slot for good, and the hand settles inside the slot after it; no tremor (it read as jitter).</li>
- *   <li><b>The same slot again</b> (a Rubix pane needing 2) is known before the first click, so the cursor stays and
- *       clicks again after a double-click-like gap; it never leaves and comes back.</li>
- *   <li>Per-terminal randomness (speed, reaction, curvature lean) so two terminals never look the same, all bounded.</li>
- * </ul>
- * No allocation per frame: the plan is a fixed set of arrays.
+ * Targets are the slot as drawn ({@link TerminalSolverFeature#slotCenterGui}), landed on a little off center. Each move is a
+ * plan of short segments rebuilt from where the cursor is, so it never jumps: a reaction pause, sometimes a hesitation, a
+ * curved Bezier at minimum-jerk speed for a Fitts-law duration, sometimes an overshoot, a miss and correction, or a stop
+ * part way. A new target bends the motion under way, the press goes out just after the cursor is on the slot for good, and
+ * the hand settles inside it. A repeat click on the same slot (a Rubix pane needing 2) keeps the cursor there.
+ * Per-terminal randomness (speed, reaction, lean) is bounded. No allocation per frame: the plan is fixed arrays.
  * <p>
- * It works on a container terminal and on any {@link Host} screen (Termism's practice board, through
- * {@link PracticeCursor}, since 2026-11-02), which aims through its own {@link SlotLocator}.
+ * Works on a container terminal and on any {@link Host} screen (Termism's practice board, via {@link PracticeCursor}).
  */
 public final class FakeCursor {
 
@@ -43,7 +28,7 @@ public final class FakeCursor {
     private static final float FITTS_A_MS = 50f;
     private static final float FITTS_B_MS = 90f;
     private static final float MIN_MOVE_MS = 55f;
-    /** No two presses on new slots closer than this (two server ticks); his own were never under 464 ms. */
+    /** No two presses on new slots closer than this (two server ticks). */
     private static final float MIN_GAP_MS = 100f;
 
     /** The classic Windows arrow, 12x19: B black edge, W white fill, . clear. */
@@ -113,14 +98,10 @@ public final class FakeCursor {
     private static boolean repeatNext;
     /** The aimed slot is Melody's row button (aimQuick): Melody keeps its own timing, the human pace below never holds it. */
     private static boolean aimedQuick;
-    /** Human pace (streamsafe-terms-human-1126): no press on a new slot before this. 0 until the board may first be
-     *  clicked, when it is drawn as his first look at it (his first clicks: 642-1827 ms after the open); after a click,
-     *  about one reaction, never under {@link #MIN_GAP_MS}. Before it the hand's own plan ruled alone: first clicks all within 2 ms of the First Click
-     *  Delay, and gaps down to 48 ms (11-25 logs). */
+    /** No press on a new slot before this. 0 until the board may first be clicked, then drawn as a first look at it; after
+     *  a click, about one reaction, never under {@link #MIN_GAP_MS}. */
     private static long paceAtMs;
-    /** No new move before this after a click: the look for the next slot. A hand still gliding from the press glides on
-     *  meanwhile; one at rest sets off when it ends, with no second reaction. His own gaps bunch just above a floor
-     *  (464-773 ms, p50 533: the shortest was 0.87 of the typical), where the hand's moves alone ran 48-500 ms. */
+    /** No new move before this after a click (the look for the next slot); a hand still gliding glides on meanwhile. */
     private static long moveAtMs;
 
     private static float sessionSpeed = 1f;
@@ -174,8 +155,7 @@ public final class FakeCursor {
         boolean locate(int slot, float[] out);
     }
 
-    /** A screen that is not a container but hosts a terminal the cursor works on (Termism's practice board, 2026-11-02:
-     *  "auto terms stream safe doesnt show in termism"). It gets the same drawing and pointer hiding a container gets. */
+    /** A screen that is not a container but hosts a terminal the cursor works on (Termism's practice board). */
     public interface Host {
     }
 
@@ -260,9 +240,7 @@ public final class FakeCursor {
     /** Heads for {@code slot}; a no-op while already headed there. */
     static void aim(AbstractContainerScreen<?> screen, int slot) { aim(screen, slot, false); }
 
-    /** Melody's row button (killer560, 2026-11-01: "for melody have it insta go to the right side on the nodes to click.
-     *  Wether it is time or not"): straight there, no reaction pause, no miss or overshoot, quicker than a normal move, so
-     *  the hand is already resting on the button when the row comes due. */
+    /** Melody's row button: straight there, no reaction pause, miss or overshoot, so the hand rests on it when the row is due. */
     static void aimQuick(AbstractContainerScreen<?> screen, int slot) { aim(screen, slot, true); }
 
     private static void aim(AbstractContainerScreen<?> screen, int slot, boolean quick) {
@@ -282,8 +260,7 @@ public final class FakeCursor {
         if (!locator.locate(slot, SCRATCH)) return;
         ensurePlaced();
         long now = System.currentTimeMillis();
-        // Where the hand is and how fast it is going right now: a new target bends the motion already under way into an
-        // arc toward it instead of stopping and starting again.
+        // Current velocity: a new target bends the motion under way instead of stopping.
         float vx = 0f;
         float vy = 0f;
         if (segCount > 0 && now < planEndMs) {
@@ -307,12 +284,9 @@ public final class FakeCursor {
     }
 
     /**
-     * One move, rebuilt from where the hand is (and how it is moving) whenever the target changes (killer560, 2026-11-01:
-     * "When a human clicks they may click it the first pixel they are on but their mouse will keep moving for a fraction of
-     * a second and make more of an arcing motion. It should click things close together faster and things far away
-     * longer"). Fitts-law duration (near is quick, far is longer), a curved path that leaves in the direction the hand was
-     * already going, an arrival that is still gliding, and a short follow-through that settles inside the slot. The press
-     * comes a moment after the cursor is on the slot for good, not after it has stopped.
+     * One move, rebuilt from where the hand is and how it moves whenever the target changes: Fitts-law duration, a curve
+     * leaving in the current direction, a gliding arrival and a follow-through inside the slot. The press comes a moment
+     * after the cursor is on the slot for good, not after it has stopped.
      */
     private static void plan(long now, float vx, float vy, boolean quick) {
         ThreadLocalRandom r = ThreadLocalRandom.current();
@@ -335,7 +309,7 @@ public final class FakeCursor {
                 // The first look at a fresh board: the terminal's opening settle already covers most of it.
                 reaction *= 0.6f;
             } else if (clickCount > 1 && r.nextFloat() < 0.06f) {
-                // (never on the move after the FIRST click: a pre-aimed first click followed by a long pause read as a stall)
+                // Never after the first click: a long pause there reads as a stall.
                 reaction += 150f + 230f * r.nextFloat();
                 hesitations++;
             }
@@ -443,7 +417,7 @@ public final class FakeCursor {
     /** Another click on the slot the cursor is already on: a double-click-like gap, the hand still on it. */
     private static void planRepeat(long now) {
         ThreadLocalRandom r = ThreadLocalRandom.current();
-        // (never under 100 ms: 75 ms read as two clicks in one press and can share a server tick)
+        // Never under 100 ms: closer can share a server tick.
         clickAtMs = now + (long) logNormal(r, 125f, 0.25f, 0.8f, 1.9f);
         inRepeat = true;
         repeats++;
@@ -476,8 +450,7 @@ public final class FakeCursor {
         float a = 0f;
         float v0 = (float) Math.hypot(bvx, bvy);
         if (v0 > 0.01f) {
-            // Leave the way the hand is already going: the first control point along the current velocity, with the time
-            // map's start speed set so the velocity carries over exactly. Kept within half the move.
+            // Leave the way the hand is going: first control point along the velocity, start speed carrying it over; within half the move.
             float lead = v0 * dur / 3f;
             float cap = 0.5f * dist;
             float scale = lead > cap ? cap / lead : 1f;
@@ -530,8 +503,7 @@ public final class FakeCursor {
         }
         if (arrived && !aimedQuick) {
             if (paceAtMs == 0) {
-                // The first moment the board may be clicked: his first look at it before the first press (his own first
-                // clicks were spread 642-1827 ms after the open). Melody (aimQuick) never waits here.
+                // The first look at the board before the first press. Melody (aimQuick) never waits here.
                 paceAtMs = now + (long) logNormal(ThreadLocalRandom.current(), 0.8f * pace(), 0.5f, 0.25f, 3.5f);
             }
             arrived = now >= paceAtMs;
@@ -566,9 +538,7 @@ public final class FakeCursor {
         }
         lastClickMs = now;
         CLICK_MS[i] = now;
-        // The look for the next slot before the hand sets off (a short floor with a tail, scaled by Reaction Time), and no
-        // press on a new slot sooner than about one reaction (a near slot reached quickly read as a flick: 130 ms against a
-        // typical 270), never under 100 ms. A Rubix repeat keeps its own press gap.
+        // The look before the hand sets off, and no press on a new slot sooner than about one reaction. A Rubix repeat keeps its own gap.
         ThreadLocalRandom r = ThreadLocalRandom.current();
         float tail = clamp((float) Math.exp(0.9 * r.nextGaussian()), 0.2f, 5f);
         paceAtMs = repeatNext ? now : now + (long) Math.max(MIN_GAP_MS, 1.1f * pace());
@@ -577,7 +547,7 @@ public final class FakeCursor {
             if (repeatNext) {
                 planRepeat(now);
             } else {
-                // Not this slot again before a fresh press, should anything ask (a retry of an unanswered click).
+                // Not this slot again before a fresh press (a retry of an unanswered click).
                 clickAtMs = now + 120;
             }
         }
@@ -633,19 +603,17 @@ public final class FakeCursor {
         if (showing && (!inTerminal || now - lastShownMs > 250)) {
             showing = false;
         }
-        // The real pointer is hidden while the human cursor shows (one arrow on screen), and with Stream Safe off and
-        // Hide Mouse Cursor on, while auto clicks are landing.
+        // The real pointer is hidden while the human cursor shows, and with Hide Mouse Cursor on while auto clicks land.
         boolean wantHidden = inTerminal && (showing || (cfg.isHideMouseCursor() && cfg.isAutoTerminalsEnabled()
                 && TerminalSolverFeature.autoClickedRecently(now)));
         if (client.getWindow() == null) return;
         com.mojang.blaze3d.platform.Window window = client.getWindow();
         if (wantHidden) {
-            // Re-asserted every tick: the game sets its own cursor mode when a screen opens or closes.
+            // Every tick: the game resets the cursor mode when a screen opens or closes.
             com.killer560.hub.compat.McWindow.setCursorHidden(window, true, false);
             hidden = true;
         } else if (hidden) {
-            // Not always NORMAL: closing the terminal to no screen makes the game grab the mouse (cursor DISABLED) before this
-            // tick ends, and writing NORMAL over that left the pointer free in the world until the next screen opened and closed.
+            // Not always NORMAL: closing to no screen grabs the mouse (DISABLED) before this tick ends.
             boolean grabbed = client.mouseHandler.isMouseGrabbed() && McCompat.screen(client) == null;
             com.killer560.hub.compat.McWindow.setCursorHidden(window, false, grabbed);
             hidden = false;
@@ -681,9 +649,7 @@ public final class FakeCursor {
         float content = contentScale(client);
         g.nextStratum();
         g.pose().pushMatrix();
-        // Window pixels from here on: the arrow's tip at the pointer, one mask pixel = content-scale screen pixels.
-        // From identity, not from the pose the screen left: one of the mod's own screens (Termism) is drawn under Auto
-        // Scale's factor, which would otherwise scale the pointer's window position too and put it off the board.
+        // Window pixels from here on, from identity: Termism is drawn under Auto Scale, which would offset the pointer.
         g.pose().identity();
         g.pose().scale(1f / gui, 1f / gui);
         g.pose().translate(curX, curY);

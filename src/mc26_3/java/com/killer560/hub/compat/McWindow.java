@@ -18,25 +18,18 @@ import java.nio.IntBuffer;
 /**
  * Window, display and cursor management across Minecraft versions (26.3 copy: SDL3).
  *
- * <p>26.3's {@code Window.handle()} is the {@code SDL_Window*}; Minecraft's own Window code drives it with
- * {@code SDLVideo} (javap 26.3: {@code SDL_GetWindowFlags}, {@code SDL_SetWindowPosition/Size}...), and so does this
- * class. Coordinates are SDL's screen coordinates; a window's position and size are its CONTENT (client) area, as
- * with GLFW. A display is an SDL display id (Minecraft's {@code Monitor.id()}). Public signatures must match the
- * 26.2 copy exactly.
+ * <p>{@code Window.handle()} is the {@code SDL_Window*}. Position and size are the CONTENT area in screen coordinates;
+ * a display is an SDL display id ({@code Monitor.id()}). Public signatures must match the 26.2 copy.
  */
 public final class McWindow {
 
     private McWindow() {
     }
 
-    // ------------------------------------------------------------------------------------------------ window
-
     private static Field fullscreenField;
     private static boolean fullscreenFieldTried;
 
-    /** Whether vanilla (F11 / Video Settings) fullscreen is on. 26.3's Window keeps it in a private
-     *  {@code fullscreen} field with no getter (javap 26.3; the game is not obfuscated, so the name holds at
-     *  runtime); the fullscreen option is the fallback. */
+    /** Whether vanilla fullscreen is on: reads Window's private {@code fullscreen} field (no getter), else the option. */
     public static boolean isFullscreen(Window window) {
         if (!fullscreenFieldTried) {
             fullscreenFieldTried = true;
@@ -58,8 +51,7 @@ public final class McWindow {
         return client != null && client.options != null && client.options.fullscreen().get();
     }
 
-    /** Turns vanilla fullscreen on and records it in options (the caller saves options). On 26.3 the option's own
-     *  listener calls {@code Window.setFullscreen}, and {@code updateFullscreenIfChanged} applies it. */
+    /** Turns vanilla fullscreen on and records it in options (the caller saves options). */
     public static void enterFullscreen(Minecraft client, Window window) {
         window.setFullscreen(true);
         client.options.fullscreen().set(true);
@@ -112,7 +104,7 @@ public final class McWindow {
             IntBuffer l = stack.callocInt(1);
             IntBuffer b = stack.callocInt(1);
             IntBuffer r = stack.callocInt(1);
-            // SDL's order is top, left, bottom, right.
+            // SDL's argument order is top, left, bottom, right.
             if (!SDLVideo.SDL_GetWindowBordersSize(window.handle(), t, l, b, r)) {
                 return new int[]{0, 0, 0, 0};
             }
@@ -157,11 +149,8 @@ public final class McWindow {
         }
     }
 
-    // ------------------------------------------------------------------------------------------------ cursor
-
-    /** Hides the real pointer, or puts back what the game wants: captured (in-world) or a normal arrow. SDL hides
-     *  the pointer itself in relative (grabbed) mode, so un-hiding a grabbed window re-asserts relative mode the way
-     *  {@code InputConstants.grabMouse} does. */
+    /** Hides the real pointer, or restores what the game wants (captured in-world, else an arrow); un-hiding a grabbed
+     *  window re-asserts relative mode, which SDL hides the pointer in. */
     public static void setCursorHidden(Window window, boolean hidden, boolean grabbed) {
         if (hidden) {
             SDLMouse.SDL_HideCursor();
@@ -191,8 +180,6 @@ public final class McWindow {
     public static int resizeNeswCursorId() {
         return SDLMouse.SDL_SYSTEM_CURSOR_NESW_RESIZE;
     }
-
-    // ------------------------------------------------------------------------------------------------ displays
 
     /** Every connected display, in the windowing system's order. */
     public static long[] displays() {
@@ -249,15 +236,12 @@ public final class McWindow {
         return SDLVideo.SDL_GetDisplayName((int) display);
     }
 
-    /** The Win32 display device name (e.g. {@code \\.\DISPLAY1}), or "" when unavailable. SDL3 does not expose it,
-     *  so 26.3 always answers "" and saved monitors are found by name and index instead. */
+    /** The Win32 display device name, or "" when unavailable: SDL3 does not expose it, so monitors are matched by name and index. */
     public static String displayWin32Device(long display) {
         return "";
     }
 
-    // ------------------------------------------------------------------------------------------------ OS opens
-
-    /** Opens a link in the default browser (26.2: {@code Util.getPlatform().openUri}; 26.3: {@code Blaze3D.openUri}). */
+    /** Opens a link in the default browser. */
     public static void openUri(String uri) {
         try {
             com.mojang.blaze3d.Blaze3D.openUri(new java.net.URI(uri));
@@ -266,7 +250,7 @@ public final class McWindow {
         }
     }
 
-    /** Opens a file or folder with the OS (26.2: {@code Util.getPlatform().openPath}; 26.3: {@code Blaze3D.openPath}). */
+    /** Opens a file or folder with the OS. */
     public static void openPath(java.nio.file.Path path) {
         com.mojang.blaze3d.Blaze3D.openPath(path);
     }

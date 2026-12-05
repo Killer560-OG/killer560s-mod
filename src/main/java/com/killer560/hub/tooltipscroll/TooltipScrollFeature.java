@@ -16,132 +16,56 @@ import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * "Scrollable Tooltips" - killer560, 2026-09-16: "make sure it has scrollable tool tips as well."
- * <p>
- * A maxed Hyperion or a fully-enchanted chestplate has more lore lines than the window is tall, and vanilla
- * simply draws the whole thing anyway - whatever falls off the top or bottom of the screen is rendered but
- * invisible, and permanently unreachable. This <b>moves the whole rendered tooltip</b> up and down with the
- * mouse wheel - the background box and every line inside it translate together as one rigid block, sliding
- * previously-hidden lines into view exactly the way a window pans over a taller document.
- * <p>
- * <b>2026-09-20 rewrite, killer560</b> (after trying the first version): "There is a chance it is actually
- * scrolling the tooltip instead of just moving the tooltip itself. It should just move not actually scroll a
- * really long one." The original design deliberately sliced the component list down to only the lines that
- * fit (see git history / old {@code windowFor}), resizing the background box every scroll step, specifically
- * to avoid ever touching the render matrix stack - a pushed matrix that a thrown exception prevented from
- * being popped would corrupt every later draw call in the frame. That concern is still real and is why the
- * new {@link com.killer560.hub.tooltipscroll.mixin.TooltipScrollGraphicsMixin} pushes/translates/pops inside
- * a {@code try/finally}, following the same pattern already used throughout this repo for GUI-space
- * transforms (e.g. {@code F7SpotsFeature}, {@code HudInGameRenderer}) - see that mixin's own doc.
- * <p>
- * Hooks, both re-verified with javap against minecraft-merged-043a8b3edf-26.1.2.jar as part of the 2026-09-20
- * investigation below:
+ * "Scrollable Tooltips": the mouse wheel moves the whole rendered tooltip (box and lines together) so lines that fall
+ * off the screen can be reached. A tooltip taller than the screen is scrolled ({@link #scrollPx}); one that fits is
+ * nudged ({@link #nudgeOffset}). The mixin pushes, translates and pops inside a try/finally so a thrown exception
+ * cannot corrupt later draws. Not behind {@code SkyblockGate}, see {@link TooltipScrollConfig}.
  * <ul>
- *   <li>{@code GuiGraphicsExtractor#tooltip(Font, List&lt;ClientTooltipComponent&gt;, int, int,
- *       ClientTooltipPositioner, Identifier)} - the single place every tooltip is actually drawn (the
- *       {@code setTooltipForNextFrame} overloads all funnel into a deferred call to it). {@link
- *       #pixelOffsetFor} measures the tooltip here and records whether it overflowed at all; the mixin wraps
- *       the whole call in a translate built from that measurement.</li>
- *   <li>{@code AbstractContainerScreen#extractTooltip(GuiGraphicsExtractor, int, int)} and
- *       {@code AbstractContainerScreen#mouseScrolled(double, double, double, double)} - hover tracking and
- *       the wheel itself. Every Skyblock menu is a container screen, so this covers all real item lore.</li>
+ *   <li>{@code GuiGraphicsExtractor#tooltip} is the single place every tooltip is drawn; {@link #pixelOffsetFor}
+ *       measures it there.</li>
+ *   <li>{@code AbstractContainerScreen#extractTooltip} and {@code mouseScrolled} give hover tracking and the wheel.</li>
  * </ul>
- * Nothing here is Skyblock-specific, so it is deliberately NOT behind {@code SkyblockGate} - see
- * {@link TooltipScrollConfig}'s class doc.
- * <p>
- * <b>2026-09-20, killer560: "scrollable tooltips does not work"</b> - re-tested by killer560 in
- * "26.1.2 (Mod Only Test)" (mods: fabric-api, fabric-language-kotlin, this jar, modmenu, packdisabler only -
- * no third-party tooltip mod present), and it still did nothing there, ruling out the tooltip-scroll-mod
- * collision theory from the first pass as the (sole) explanation. Both mixin targets were re-verified with
- * javap against the exact 26.1.2 jar and are correct (identical signatures; confirmed
- * {@code AbstractContainerScreen#getTooltipFromContainerItem} really does delegate to
- * {@code Screen#getTooltipFromItem}; confirmed {@code MouseHandler#onScroll} passes the raw wheel delta
- * straight to {@code Screen#mouseScrolled} whenever a screen is open, so the new {@code ScrollWheelHandler}
- * class in this version only affects hotbar/spectator scrolling with NO screen open and is not a factor
- * here). The feature's own gating/offset math was hand-traced and found sound. No further static bug was
- * found - the leading remaining theory, straight from killer560's own report ("chance it is actually
- * scrolling... instead of just moving"), is that the OLD line-slicing design was technically working but
- * visually indistinguishable from "nothing happening": swapping which lines are drawn inside a box that also
- * changes height every notch reads as noise, not motion. Moving the whole box (this rewrite) is unambiguous
- * either way. {@link #renderHookSeen()} and {@link #scrollHookSeen()} are exposed separately (rather than
- * one merged flag) so the tab can say exactly which half of the pipeline - render or input - has or hasn't
- * fired, in case the mixins themselves are still the problem after this change.
- * <p>
- * <b>2026-09-27 rework, killer560:</b> "if it cannot be scrolled because everything is already on screen,
- * then just move the position of the actual tooltip itself up or down" and "remove hold a key to scroll."
- * Two changes:
- * <ul>
- *   <li>{@link #onMouseScrolled} no longer gives up when {@link #scrollable} is false. A tooltip that
- *       already fits has nothing to line-scroll, but the wheel now moves the WHOLE tooltip's screen position
- *       instead via {@link #nudgeOffset} - the same translate-the-whole-box mechanism {@link #pixelOffsetFor}
- *       already uses for overflow, just driven directly by the wheel rather than by how much content is
- *       hidden. Resets with the hovered item, same as {@link #scrollPx}.</li>
- *   <li>The modifier-key gate ({@code TooltipScrollConfig.requireModifier}/{@code modifierKey}) is gone -
- *       see that class's own doc. The wheel now always acts on a hovered tooltip.</li>
- * </ul>
+ * {@link #renderHookSeen()} and {@link #scrollHookSeen()} are separate so the tab can say which half of the pipeline fired.
  */
 public final class TooltipScrollFeature {
 
-    /** Vertical space the tooltip chrome needs outside the component list: the background's own top/bottom
-     *  padding plus the screen-edge margin both tooltip positioners keep (MenuTooltipPositioner MARGIN = 5,
-     *  private, so it is repeated here rather than referenced). Read off the 26.1.2 jar with javap. */
+    /** Space the tooltip chrome needs outside the component list: background padding plus the positioners'
+     *  screen-edge margin (MenuTooltipPositioner MARGIN = 5, private, so repeated here). */
     private static final int VERTICAL_CHROME = TooltipRenderUtil.PADDING_TOP + TooltipRenderUtil.PADDING_BOTTOM + 5 + 5;
     /** Gap kept between a scrolled tooltip's text and the screen edge: the background padding plus its 1 px border. */
     private static final int EDGE = TooltipRenderUtil.PADDING_TOP + 1;
 
-    /** Pixels a tooltip taller than the screen has been moved UP from its start, where its first line sits at the top
-     *  of the screen (tipscroll3-1114). Vanilla's DefaultTooltipPositioner puts such a tooltip with its BOTTOM at the screen
-     *  bottom, so the old line offset (0 = vanilla's place, only ever moving further up) started with the top cut off and
-     *  could never bring it down. 0..{@link #maxScroll}, exactly the content's overflow. */
+    /** Pixels a too-tall tooltip has been moved UP from its start, where its first line sits at the top of the screen
+     *  (vanilla puts such a tooltip's BOTTOM at the screen bottom). 0..{@link #maxScroll}. */
     private static int scrollPx;
     /** Overflow of the tooltip drawn last: at {@code maxScroll} its last line sits at the bottom of the screen. */
     private static int maxScroll;
-    /** Whether the tooltip drawn last frame was taller than the screen - i.e. whether the wheel should
-     *  line-scroll it ({@link #scrollPx}) or nudge its position instead ({@link #nudgeOffset}, 2026-09-27). The
-     *  wheel is consumed either way; this only picks which of the two it drives. */
+    /** Whether the tooltip drawn last frame was taller than the screen: the wheel then line-scrolls it ({@link #scrollPx}),
+     *  else nudges its position ({@link #nudgeOffset}). The wheel is consumed either way. */
     private static boolean scrollable;
     /** Tooltip drawn last frame was wider than the screen (Shift + wheel slides it sideways). */
     private static boolean wide;
-    /** nanoTime of the last tooltip draw, and a cheap signature (line count + height) of it: a tooltip that was not drawn
-     *  for {@link #LIVE_NANOS}, or changed shape, is a new tooltip and starts un-scrolled. This is what makes every
-     *  surface work (container, inventory, mod menus, Profile Viewer): none of them needs a hover hook. */
+    /** nanoTime of the last tooltip draw and a cheap signature of it: a tooltip not drawn for {@link #LIVE_NANOS}, or
+     *  changed in shape, is new and starts un-scrolled, so no surface needs a hover hook. */
     private static long lastDrawn;
     private static int lastSig;
     private static final long LIVE_NANOS = 300_000_000L;
-    /** The hovered stack the current {@link #scrollPx} belongs to; weak so a cached stack can never pin an
-     *  item (or its whole container) in memory. */
+    /** The hovered stack the current {@link #scrollPx} belongs to; weak so it never pins an item in memory. */
     private static WeakReference<ItemStack> hovered = new WeakReference<>(null);
 
-    /** killer560, 2026-09-27: "if it cannot be scrolled because everything is already on screen, then just
-     *  move the position of the actual tooltip itself up or down." Pixels the whole tooltip is nudged by
-     *  when it does NOT overflow - independent of {@link #scrollPx}, which only ever moves while {@link
-     *  #scrollable} is true. Positive nudges the tooltip UP the screen (see {@link #onMouseScrolled}), same
-     *  sign convention {@link #pixelOffsetFor} already uses for the translate. Reset to 0 whenever the
-     *  hovered item changes, same as {@link #scrollPx}. */
+    /** Pixels the whole tooltip is nudged by when it does NOT overflow. Positive moves it UP the screen, the same sign
+     *  as {@link #pixelOffsetFor}. Reset when the hovered item changes. */
     private static int nudgeOffset;
-    /** How far {@link #nudgeOffset} is allowed to push the tooltip in either direction, recomputed every
-     *  render from the actual available space so a nudge can never be clamped so far it leaves nothing of
-     *  the tooltip on screen. Starts at a sane fallback for the (rare) case a scroll arrives before the first
-     *  render has measured anything. */
+    /** Bound for {@link #nudgeOffset}, recomputed every render; the fallback covers a scroll before the first render. */
     private static int maxNudge = 200;
-    /** Pixels one wheel notch nudges the tooltip by, per {@link TooltipScrollConfig#getLinesPerScroll()} -
-     *  reusing that setting rather than adding a second one, since it already means "how far one notch
-     *  moves" for the line-scroll case. 10px is roughly one vanilla tooltip text line. */
+    /** Pixels one wheel notch moves the tooltip per {@link TooltipScrollConfig#getLinesPerScroll()}; about one text line. */
     private static final int NUDGE_PX_PER_LINE = 10;
 
-    /** Set the first time {@link #pixelOffsetFor} is actually called by the render mixin, regardless of
-     *  whether the feature is enabled - i.e. "is {@code TooltipScrollGraphicsMixin} applying at all". The
-     *  mixin config is {@code required:false} so a signature change after a Minecraft update can never stop
-     *  the game booting - but that also means it could silently do nothing, which is exactly how killer560
-     *  found this feature completely dead in-game (2026-09-20). Copied from {@code ArmourDye.renderHookSeen}
-     *  so the tab can say so out loud instead of leaving him to wonder. Deliberately separate from {@link
-     *  #scrollHookSeen} - this fires on ANY tooltip anywhere (buttons, widgets, not just items), so it is by
-     *  far the easier of the two to trigger, and a tab that only checked one merged flag could tell him
-     *  everything looks alive when only half the pipeline actually is. */
+    /** Set the first time the render mixin calls {@link #pixelOffsetFor}, even with the feature off. The mixin config is
+     *  {@code required:false}, so a changed signature could silently disable it; the tab reads this to say so. Fires on
+     *  ANY tooltip, hence separate from {@link #scrollHookSeen}. */
     private static volatile boolean renderHookSeen;
-    /** Set the first time {@link #onMouseScrolled} is actually called by the container-screen mixin,
-     *  regardless of whether the feature is enabled - i.e. "is {@code TooltipScrollContainerMixin} applying
-     *  and is a real scroll event reaching it at all". */
+    /** Set the first time the container-screen mixin calls {@link #onMouseScrolled}, even with the feature off. */
     private static volatile boolean scrollHookSeen;
 
     public static boolean renderHookSeen() { return renderHookSeen; }
@@ -153,9 +77,7 @@ public final class TooltipScrollFeature {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("TooltipScrollFeature", client -> {
-            // Hover tracking only runs inside container screens; without this, closing one would leave a
-            // stale offset that the next unrelated (e.g. widget) tooltip would silently inherit. Also covers
-            // "reset when the screen closes" - the very next tick after a container screen closes runs this.
+            // Hover tracking only runs in container screens; clear it on close so no stale offset leaks to the next tooltip.
             if (!(McCompat.screen(client) instanceof AbstractContainerScreen<?>)) {
                 setHovered(null);
             }
@@ -163,12 +85,7 @@ public final class TooltipScrollFeature {
     }
 
 
-    /** Called every frame from the container-screen mixin with whatever stack is under the cursor (null when
-     *  nothing is). Changing item resets the scroll - killer560: "scroll resets when you hover a different
-     *  item". Compared by identity, like {@code ItemRarityFeature}'s cache, because {@link ItemStack} has no
-     *  value equality. */
-    /** The container screen the last tooltip was drawn on. A different one (the inventory was closed and opened again) resets
-     *  every scroll and nudge, so a reopened inventory starts with its tooltips where they belong (killer560, 2026-10-18). */
+    /** The container screen the last tooltip was drawn on; a different one resets every scroll and nudge. */
     private static WeakReference<Object> lastScreen = new WeakReference<>(null);
 
     public static void onScreen(Object screen) {
@@ -181,9 +98,8 @@ public final class TooltipScrollFeature {
         nudgeX = 0;
     }
 
-    /** The container hover, by SLOT: Hypixel resends a menu's slots all the time (new ItemStack objects, same item), and
-     *  the identity compare below reset the scroll every time, so a long tooltip snapped back to the top (tipscroll-1113).
-     *  The same slot keeps its scroll; a changed tooltip is caught by the signature in {@link #pixelOffsetFor}. */
+    /** The container hover, by SLOT: Hypixel resends slots as new ItemStack objects, which would reset the scroll by
+     *  identity. The same slot keeps its scroll; a changed tooltip is caught by the signature in {@link #pixelOffsetFor}. */
     public static void setHovered(Object slot, ItemStack stack) {
         if (slot != null && slot == hoveredSlot && stack != null) {
             hovered = new WeakReference<>(stack);
@@ -195,6 +111,7 @@ public final class TooltipScrollFeature {
 
     private static Object hoveredSlot;
 
+    /** Called every frame with the stack under the cursor (null for none); a different stack resets the scroll. */
     public static void setHovered(ItemStack stack) {
         ItemStack previous = hovered.get();
         if (previous == stack) return;
@@ -221,8 +138,7 @@ public final class TooltipScrollFeature {
     private static boolean scroll(double scrollY, boolean nudgeAllowed) {
         scrollHookSeen = true;
         TooltipScrollConfig cfg = TooltipScrollConfig.getInstance();
-        // killer560, 2026-10-18: "if I am holding shift and scroll it will go left and right". Shift turns the wheel into a
-        // sideways move of the whole tooltip (wheel up = left, the same sign as the nudge above), and never scrolls the lines.
+        // Shift turns the wheel into a sideways move of the whole tooltip (wheel up = left) and never scrolls the lines.
         boolean live = System.nanoTime() - lastDrawn < LIVE_NANOS;
         boolean container = nudgeAllowed && hovered.get() != null;
         if (cfg.isEnabled() && live && (container || wide || scrollable) && scrollY != 0.0 && shiftHeld()) {
@@ -233,27 +149,21 @@ public final class TooltipScrollFeature {
             nudgeX = clamp(nudgeX + direction * cfg.getLinesPerScroll() * NUDGE_PX_PER_LINE, -maxNudgeX, maxNudgeX);
             return true;
         }
-        // Not enabled or nothing hovered: hand the wheel straight back so it keeps doing whatever it
-        // normally does (hotbar slot, another mod's scrollable list, bundles). Unlike before 2026-09-27 this
-        // no longer bails out just because the tooltip fits - see the nudge branch below.
+        // Not enabled or nothing hovered: hand the wheel back (hotbar, other scrollable lists, bundles).
         if (!cfg.isEnabled() || !live || scrollY == 0.0 || !(container || scrollable)) return false;
 
-        // Wheel up moves the tooltip UP the screen, a tall one and one that fits alike (killer560, 2026-11-14: the tall
-        // case ran the other way, "it also inverts the scrolling direction in that case"); Invert flips both.
+        // Wheel up moves the tooltip UP, tall or fitting alike; Invert flips both.
         int step = (scrollY > 0 ? 1 : -1) * (cfg.isInvert() ? -1 : 1) * cfg.getLinesPerScroll() * NUDGE_PX_PER_LINE;
         if (scrollable) {
             scrollPx = clamp(scrollPx + step, 0, maxScroll);
         } else {
-            // killer560, 2026-09-27: "if it cannot be scrolled because everything is already on screen, then
-            // just move the position of the actual tooltip itself up or down."
             nudgeOffset = clamp(nudgeOffset + step, -maxNudge, maxNudge);
         }
-        // Consumed even when already clamped at an end, so the wheel can't "fall through" to the container
-        // the moment you hit the top/bottom of a long tooltip or the limit of a nudge.
+        // Consumed even when clamped at an end, so the wheel cannot fall through to the container.
         return true;
     }
 
-    /** Pixels the tooltip is moved sideways by Shift + wheel (killer560, 2026-10-18). Clamped to the GUI width each render. */
+    /** Pixels the tooltip is moved sideways by Shift + wheel; clamped to the GUI width each render. */
     private static int nudgeX;
     private static int maxNudgeX = 40;
 
@@ -263,29 +173,21 @@ public final class TooltipScrollFeature {
                 || com.killer560.hub.util.KeyUtil.isKeyDown(window, com.killer560.hub.util.Keys.RIGHT_SHIFT);
     }
 
-    /** The sideways move the tooltip should be drawn with this frame (0 = none). Used by the render mixin. */
+    /** The sideways move for this frame (0 = none), used by the render mixin. */
     public static int horizontalOffset() {
-        // Only while the feature is on and a container slot is hovered: nudgeX otherwise lingered after closing the
-        // inventory (or turning the feature off) and shifted every later tooltip, widgets on other screens included.
+        // Only while the feature is on and a container slot is hovered, or nudgeX would shift every later tooltip.
         return nudgeX == 0 || (hovered.get() == null && !wide) || !TooltipScrollConfig.getInstance().isEnabled() ? 0 : nudgeX;
     }
 
 
     /**
-     * How many pixels {@link com.killer560.hub.tooltipscroll.mixin.TooltipScrollGraphicsMixin} should
-     * translate the ENTIRE tooltip render up by (0 = don't touch it - feature off or nothing hovered, in
-     * which case the mixin must not push/pop at all). When the tooltip is taller than the screen this comes from
-     * {@link #scrollPx}, measured from where the tooltip's own positioner puts it; when it fits, it's the manual
-     * {@link #nudgeOffset} instead - see that field's doc. {@code x}, {@code y} and {@code positioner} are the
-     * arguments vanilla's {@code tooltip} call got.
+     * Pixels {@link com.killer560.hub.tooltipscroll.mixin.TooltipScrollGraphicsMixin} should translate the whole tooltip
+     * up by (0 = leave it alone, no push/pop). {@code x}, {@code y} and {@code positioner} are vanilla's own arguments.
      */
     public static int pixelOffsetFor(GuiGraphicsExtractor graphics, Font font, List<ClientTooltipComponent> components,
                                      int x, int y, ClientTooltipPositioner positioner) {
         renderHookSeen = true;
         TooltipScrollConfig cfg = TooltipScrollConfig.getInstance();
-        // Unlike before 2026-09-27 a single-component tooltip is no longer skipped here - it can never
-        // overflow, but killer560 asked for even a fitting tooltip to be nudgeable, and a one-line tooltip is
-        // exactly that case.
         if (!cfg.isEnabled() || font == null || components == null || components.isEmpty()) {
             scrollable = false;
             maxScroll = 0;
@@ -312,32 +214,24 @@ public final class TooltipScrollFeature {
         int guiW = graphics.guiWidth();
         int guiH = graphics.guiHeight();
         wide = w + 24 > guiW;
-        // Recomputed every render so a nudge picked up on one screen (e.g. a tiny GUI scale) can never clamp
-        // to a bound that was actually measured somewhere else. Floored rather than left at 0 so a scroll
-        // that arrives between renders (there always was at least one by the time a scroll can fire) still
-        // has some room to work with.
+        // Recomputed every render so a bound never comes from another screen's measurement.
         maxNudge = Math.max(40, guiH - VERTICAL_CHROME);
         maxNudgeX = Math.max(40, guiW);
-        // Read off GuiGraphicsExtractor#tooltip with javap (26.3): the box height handed to the positioner is the sum of
-        // the heights (-2 for a lone line), and the text runs 2 px further (the gap under the title).
+        // Vanilla's tooltip(): the box height handed to the positioner is the sum of the heights (-2 for a lone line),
+        // and the text runs 2 px further (the gap under the title).
         int boxH = n == 1 ? sum - 2 : sum;
         int drawnH = n == 1 ? sum : sum + 2;
         if (drawnH + 2 * EDGE <= guiH) {
             scrollable = false;
             maxScroll = 0;
             scrollPx = 0;
-            // killer560, 2026-09-27: "if it cannot be scrolled because everything is already on screen, then
-            // just move the position of the actual tooltip itself up or down." Nothing to scroll, so the
-            // wheel-driven nudge (see onMouseScrolled) is what gets rendered instead of a flat "don't touch it".
             nudgeOffset = clamp(nudgeOffset, -maxNudge, maxNudge);
             return nudgeOffset;
         }
         scrollable = true;
-        // Can't both overflow and be manually nudged - once a tooltip overflows it goes back to a clean scroll position.
         nudgeOffset = 0;
-        // Where vanilla draws the first line: DefaultTooltipPositioner puts a too-tall tooltip's BOTTOM at the screen
-        // bottom (top = guiH - boxH - 3, above the screen). Only a tooltip taller than the screen gets here, so asking the
-        // positioner (which allocates its answer, as vanilla's own call does) costs nothing for ordinary tooltips.
+        // Vanilla puts a too-tall tooltip's BOTTOM at the screen bottom. Only an overflowing tooltip gets here, so
+        // asking the positioner (it allocates) costs nothing for ordinary ones.
         int top = positioner == null ? guiH - boxH - 3 : positioner.positionTooltip(guiW, guiH, x, y, w, boxH).y();
         int down = EDGE - top;                         // moves the first line to the top of the screen
         maxScroll = down - (guiH - EDGE - top - drawnH); // from there up until the last line sits at the bottom

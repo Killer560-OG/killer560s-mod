@@ -9,10 +9,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
 /**
- * The player list (Tab) draws above every mod HUD layer and overlay (killer560, 2026-11-06: "tab should always go over any
- * other thing on screen"). Vanilla's layer is swapped for a no-op and run again as the LAST Fabric layer, registered at
- * CLIENT_STARTED so it lands after every other entrypoint's addLast (the Dark Mode precedent). The same layer lets
- * {@link AbilityKeybindsFeature#hidesPlayerList} keep the list down for a tap that casts an ability on the same key.
+ * The player list (Tab) draws above every mod HUD layer: vanilla's layer is swapped for a no-op and rerun as the LAST
+ * layer, registered at CLIENT_STARTED so it lands after every other addLast. The same layer lets
+ * {@link AbilityKeybindsFeature#hidesPlayerList} keep the list down for an ability tap on the same key.
  */
 public final class TabOnTop {
 

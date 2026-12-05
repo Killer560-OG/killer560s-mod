@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** While Zoom is held, the wheel changes the zoom and not the hotbar. {@code MouseHandler.onScroll(long, double, double)} is private, the same on 26.1.2 and 26.2. */
+/** While Zoom is held, the wheel changes the zoom and not the hotbar. {@code MouseHandler.onScroll(long, double, double)} is private. */
 @Mixin(MouseHandler.class)
 public abstract class ZoomScrollMixin {
 

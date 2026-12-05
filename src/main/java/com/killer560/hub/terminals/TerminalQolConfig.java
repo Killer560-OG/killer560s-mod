@@ -9,26 +9,16 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Terminal QoL settings - see {@link TerminalQolFeature}. Ported from the
- *  {@code features/dungeons/f7/{TerminalProtection, TerminalDropKey, MelodyKeys, CustomTerminalScale,
- *  TerminalHideCompletion}.kt} (source read 2026-09-16 at a local the reference checkout).
- *  <p>
- *  Deliberately a SEPARATE file from {@link TerminalSolverConfig} ({@code killer560smod-terminalsolver.json})
- *  rather than more keys inside it: none of these five settings touch the solver's own highlighting at all -
- *  they work whether the solver is on or off - and the solver config had just been reworked for custom overlay
- *  colors, so folding an unrelated feature pack into it would have made that diff unreadable. Same
- *  per-key {@code ConfigJson} read + {@code save()}-on-every-change pattern, so every setting here survives
- *  a Minecraft restart like every other setting in this mod.
- *  <p>
- *  Everything ships OFF, per killer560's standing "all default OFF" rule for new features. */
+/** Persisted Terminal QoL settings, see {@link TerminalQolFeature}. A separate file from {@link TerminalSolverConfig}:
+ *  none of these touch the solver's highlighting, and they work with the solver on or off. Everything ships OFF. */
 public final class TerminalQolConfig {
 
-    /** The slider bounds for its {@code terminalProtection.threshold} (100-700, default 400). */
+    /** The Protection threshold slider bounds. */
     public static final int MIN_PROTECTION_MS = 100;
     public static final int MAX_PROTECTION_MS = 700;
     public static final int DEFAULT_PROTECTION_MS = 400;
 
-    /** 0 = "auto" (leave Minecraft's own GUI scale alone) sliders. */
+    /** 0 = auto: leave Minecraft's own GUI scale alone. */
     public static final int MIN_GUI_SCALE = 0;
     public static final int MAX_GUI_SCALE = 5;
 
@@ -39,19 +29,13 @@ public final class TerminalQolConfig {
 
     private boolean protectionEnabled = false;
     private int protectionThresholdMs = DEFAULT_PROTECTION_MS;
-    /** The slider tooltip is literally "lowest current safe value is 400 - ping" - LegendaryJG, i.e. the
-     *  real threshold people use is the slider MINUS their ping. Doing that subtraction here instead of making
-     *  the player re-tune the slider every time their ping changes. */
+    /** The effective threshold is the slider minus the ping, so the player need not re-tune it. */
     private boolean protectionSubtractPing = true;
 
     private boolean dropKeyEnabled = false;
-    /** GLFW key code the vanilla Drop key is temporarily re-bound to while a terminal is open.
-     *  -1 ({@code GLFW_KEY_UNKNOWN}) = unbound, i.e. nothing can drop an item while a terminal is open, which is
-     *  the whole point of the feature (the default is {@code GLFW_KEY_UNKNOWN} too). */
+    /** GLFW key code the vanilla Drop key is re-bound to while a terminal is open; -1 = unbound, so nothing drops. */
     private int dropKeyCode = -1;
-    /** Crash recovery, see {@link TerminalQolFeature#restoreDropKeyAfterCrash()}. Non-empty ONLY while the
-     *  vanilla Drop key is currently swapped out; holds the real key's {@code InputConstants.Key#getName()}
-     *  so a crash (or an /exit) with a terminal open can't leave the player permanently unable to drop items. */
+    /** Crash recovery, see {@link TerminalQolFeature#restoreDropKeyAfterCrash()}: non-empty only while the Drop key is swapped out. */
     private String savedDropKeyName = "";
 
     private boolean melodyKeysEnabled = false;
@@ -59,8 +43,7 @@ public final class TerminalQolConfig {
     private int terminalGuiScale = 0;
     private int melodyGuiScale = 0;
 
-    /** Terminal Sounds (featsweep-1108): a chosen sound (clicksound/ClickSounds ids) for each correct click you make and
-     *  for each terminal you finish; "default" adds nothing. Volume is a percent. */
+    /** Terminal Sounds: a sound (clicksound/ClickSounds id) per correct click and per finished terminal; "default" adds none. Volume is a percent. */
     private boolean terminalSounds = false;
     private String clickSound = "tick";
     private String completeSound = "chime";
@@ -70,8 +53,7 @@ public final class TerminalQolConfig {
 
     private boolean hideCompletionTitles = false;
     private boolean hideCompletionChat = false;
-    /** The {@code onlyShowOwn} (default true): your OWN "activated a terminal! (n/m)" still shows,
-     *  everyone else's is hidden. */
+    /** Your own "activated a terminal! (n/m)" still shows, everyone else's is hidden. */
     private boolean hideCompletionOnlyOthers = true;
 
     private TerminalQolConfig() {

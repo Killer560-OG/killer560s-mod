@@ -32,7 +32,6 @@ public final class BoxVerts {
                                float width) {
         float x0 = (float) b.minX, y0 = (float) b.minY, z0 = (float) b.minZ;
         float x1 = (float) b.maxX, y1 = (float) b.maxY, z1 = (float) b.maxZ;
-        // Render thread only: one reused array instead of a new one per box per frame.
         float[] corners = CORNERS;
         corners[0] = x0; corners[1] = y0; corners[2] = z0;
         corners[3] = x1; corners[4] = y0; corners[5] = z0;

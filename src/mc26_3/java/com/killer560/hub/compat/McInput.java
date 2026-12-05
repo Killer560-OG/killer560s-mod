@@ -14,15 +14,10 @@ import java.util.Arrays;
 /**
  * Keyboard and mouse codes across Minecraft versions (26.3 copy: SDL3).
  *
- * <p>The mod STORES GLFW numbering everywhere ({@code util/Keys}: GLFW key tokens, GLFW mouse buttons 0 left,
- * 1 right, 2 middle), because every config file, profile and shared setting written before 26.3 holds those numbers
- * and must keep meaning the same physical key. 26.3 replaced GLFW with SDL3: {@code KeyEvent.key()} (= {@code input()}),
- * {@code KeyMapping} keyboard values and {@code InputConstants.KEY_*} are SDL SCANCODES (A=4, Escape=41, Return=40,
- * LShift=225; {@code KeyEvent.keycode()} is the layout-dependent SDL keycode and is only used for Ctrl+C/V/X/A), and
- * mouse buttons are SDL's 1-based numbers (left 1, middle 2, right 3, X1 4, X2 5). GLFW key tokens are named after
- * the US-layout physical key, the same thing an SDL scancode identifies, so the table below pairs them by name.
- * Built from LWJGL's own {@link SDLScancode} constants (javap lwjgl-sdl 3.4.3, 2026-11-01). Public signatures must
- * match the 26.2 copy exactly.
+ * <p>The mod STORES GLFW numbering ({@code util/Keys}; mouse 0 left, 1 right, 2 middle) so saved settings keep their
+ * meaning. 26.3 natives are SDL scancodes (A=4, Escape=41; {@code KeyEvent.keycode()} is the layout-dependent keycode,
+ * used only for Ctrl+C/V/X/A) and 1-based mouse buttons (left 1, middle 2, right 3, X1 4, X2 5). GLFW tokens name the
+ * US-layout physical key, as scancodes do, so the table pairs them by name. Public signatures must match the 26.2 copy.
  */
 public final class McInput {
 
@@ -80,7 +75,7 @@ public final class McInput {
         map(Keys.BACKSLASH, SDLScancode.SDL_SCANCODE_BACKSLASH);
         map(Keys.RIGHT_BRACKET, SDLScancode.SDL_SCANCODE_RIGHTBRACKET);
         map(Keys.GRAVE_ACCENT, SDLScancode.SDL_SCANCODE_GRAVE);
-        // GLFW's WORLD_1 is the extra ISO key beside left shift (Windows scancode 0x56), SDL's NONUSBACKSLASH.
+        // WORLD_1 is the extra ISO key beside left shift.
         map(Keys.WORLD_1, SDLScancode.SDL_SCANCODE_NONUSBACKSLASH);
         map(Keys.ESCAPE, SDLScancode.SDL_SCANCODE_ESCAPE);
         map(Keys.ENTER, SDLScancode.SDL_SCANCODE_RETURN);
@@ -135,7 +130,7 @@ public final class McInput {
         map(Keys.KP_7, SDLScancode.SDL_SCANCODE_KP_7);
         map(Keys.KP_8, SDLScancode.SDL_SCANCODE_KP_8);
         map(Keys.KP_9, SDLScancode.SDL_SCANCODE_KP_9);
-        // The numpad '.' key reports SDL KP_PERIOD on Windows; KP_DECIMAL (which 26.3 names KEY_NUMPADCOMMA) maps back too.
+        // The numpad '.' key reports KP_PERIOD on Windows; KP_DECIMAL maps back too.
         map(Keys.KP_DECIMAL, SDLScancode.SDL_SCANCODE_KP_PERIOD);
         SDL_TO_GLFW[SDLScancode.SDL_SCANCODE_KP_DECIMAL] = Keys.KP_DECIMAL;
         map(Keys.KP_DIVIDE, SDLScancode.SDL_SCANCODE_KP_DIVIDE);
@@ -152,9 +147,8 @@ public final class McInput {
         map(Keys.RIGHT_CONTROL, SDLScancode.SDL_SCANCODE_RCTRL);
         map(Keys.RIGHT_ALT, SDLScancode.SDL_SCANCODE_RALT);
         map(Keys.RIGHT_SUPER, SDLScancode.SDL_SCANCODE_RGUI);
-        // The Windows context-menu key arrives as SDL APPLICATION.
         map(Keys.MENU, SDLScancode.SDL_SCANCODE_APPLICATION);
-        // No SDL scancode for GLFW WORLD_2 or F25: those stored codes poll as never-down on 26.3.
+        // WORLD_2 and F25 have no scancode: they poll as never-down.
     }
 
     private static void map(int glfw, int sdl) {
@@ -175,8 +169,7 @@ public final class McInput {
         return storedKey >= 0 && storedKey < GLFW_TO_SDL.length ? GLFW_TO_SDL[storedKey] : -1;
     }
 
-    /** Stored (GLFW, 0-based) mouse button for a native SDL button: 1 left -> 0, 3 right -> 1, 2 middle -> 2,
-     *  X1 4 -> 3, X2 5 -> 4 (vanilla's own {@code AbstractContainerScreen.getContainerClickButton} swaps 1 and 3 the same way). */
+    /** Stored (GLFW, 0-based) mouse button for a native SDL button: 1 left -> 0, 3 right -> 1, 2 middle -> 2, X1 4 -> 3, X2 5 -> 4. */
     public static int toStoredButton(int nativeButton) {
         return switch (nativeButton) {
             case 1 -> 0;
@@ -211,15 +204,14 @@ public final class McInput {
         return toStoredButton(info.button());
     }
 
-    /** Starts or stops SDL text input for {@code owner}, a typing target that is not an EditBox: 26.3 sends typed
-     *  characters (charTyped) only while it is started, which vanilla does only for a focused EditBox. Stopping
-     *  leaves text input alone when another owner (a focused EditBox) has it since. */
+    /** Starts or stops SDL text input for a non-EditBox typing target (charTyped arrives only while it is started).
+     *  Stopping leaves it alone when another owner has it since. */
     public static void textInput(Object owner, boolean on) {
         net.minecraft.client.Minecraft.getInstance().textInputManager().onTextInputFocusChange(owner, on);
     }
 
-    /** {@link #textInput} on for a "type anywhere to search" screen until it closes. Call from its init(). An EditBox
-     *  that loses focus stops text input when it owns it, so the screen takes it back after every click and key. */
+    /** {@link #textInput} on for a "type anywhere" screen until it closes; call from init(). Retaken after every click and key,
+     *  because an EditBox losing focus stops it. */
     public static void textInputWhileOpen(net.minecraft.client.gui.screens.Screen screen) {
         textInput(screen, true);
         net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.afterMouseClick(screen).register((s, e, consumed) -> {
@@ -246,8 +238,7 @@ public final class McInput {
         return isNativeButtonDown(window, toNativeButton(storedButton));
     }
 
-    /** Polls a native SDL mouse button (a mouse {@code KeyMapping} value). SDL keeps one mouse state for the
-     *  focused window, so {@code window} only guards against a missing window. */
+    /** Polls a native SDL mouse button (a mouse {@code KeyMapping} value); {@code window} only guards against null. */
     public static boolean isNativeButtonDown(Window window, int nativeButton) {
         if (window == null || nativeButton < 1 || nativeButton > 32) {
             return false;

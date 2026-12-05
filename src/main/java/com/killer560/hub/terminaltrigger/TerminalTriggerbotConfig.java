@@ -11,9 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Terminal Triggerbot settings - see {@link TerminalTriggerbotFeature}. Same shape as
- *  {@code SecretTriggerbotConfig} (enabled / delay / cooldown), minus its hotbar-swap options, which have
- *  no meaning here: opening a terminal doesn't use the held item. Cheat build only; ships disabled. */
+/** Persisted Terminal Triggerbot settings (enabled / delay / cooldown), see {@link TerminalTriggerbotFeature}. Cheat build only. */
 public final class TerminalTriggerbotConfig {
 
     private static final Path CONFIG_PATH =
@@ -21,13 +19,7 @@ public final class TerminalTriggerbotConfig {
 
     public static final int MAX_DELAY_MS = 1000;
     public static final int MAX_COOLDOWN_MS = 2000;
-    /**
-     * Measured ENTITY reach.
-     *
-     * <p>Was 4.0. A terminal is clicked through its armor stand, which makes this an entity interaction, and
-     * the anticheat names the distance past 3.0 to the entity's box - so this allowed a full block past the
-     * limit while looking like a conservative number.
-     */
+    /** Measured ENTITY reach: a terminal is clicked through its armor stand, and the anticheat limits the distance to 3.0. */
     public static final double MAX_RANGE = com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH;
 
     private static TerminalTriggerbotConfig instance;

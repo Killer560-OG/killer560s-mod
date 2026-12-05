@@ -18,16 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Last-good {@code GET /supporters} response, persisted to {@code killer560smod-supporters-cache.json} so a
- * relay outage "changes nothing" ({@code SUPPORTERS-CONTRACT.md}) - the mod keeps showing whatever it last
- * fetched, across restarts, until a fresh fetch actually succeeds.
- * <p>
- * NOTE for the main session: this is a network cache, not a user setting (same category as
- * {@code killer560smod-playernames.json}) - it should be added to {@code ProfileManager.EXCLUDED_FILES} so
- * switching profiles doesn't churn it. Left undone here because this agent's brief says never edit
- * {@code ProfileManager} - see this feature's staging notes.
- */
+/** Last-good {@code GET /supporters} response, so a relay outage changes nothing across restarts. A network cache, not a setting. */
 final class SupportersCache {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-supporters");
@@ -61,7 +52,7 @@ final class SupportersCache {
                                 com.killer560.hub.trail.TrailSpec.fromJson(o.get("trail")),
                                 SupporterEntry.mobFrom(o.get("mob"))));
                     } catch (Exception badEntry) {
-                        // one malformed row must not lose the rest of the cached list
+                        // one bad row must not lose the rest
                     }
                 }
             }

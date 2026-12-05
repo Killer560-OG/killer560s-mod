@@ -11,21 +11,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Terminal QoL's two input hooks (see {@link TerminalQolFeature}):
  *  <ul>
- *  <li><b>Terminal Protection</b> - swallows the first click that lands within the configured threshold of a
- *  terminal opening. Deliberately a separate mixin class from
- *  {@link TerminalAutoClickInputBlockMixin} (which blocks ALL input while Auto Terminals is mid-click, a
- *  cheat-build-only feature) - these two are unrelated features with unrelated gates, and two
- *  {@code @Inject}s at the same HEAD compose fine: whichever runs first and cancels wins, and either
- *  outcome (blocked by the bot, blocked by protection) is "this click does not reach the terminal".
- *  <li><b>Melody Keys</b> - 1-4 click Melody's four row buttons. Canceling is mandatory, not cosmetic:
- *  {@code AbstractContainerScreen.keyPressed} feeds 1-9 to {@code checkHotbarKeyPressed}, so an uncanceled
- *  keypress would send a real SWAP click trying to move a hotbar item into the terminal.
- *  </ul>
- *  Targets verified with javap against the real 26.1.2 jar:
- *  {@code public boolean mouseClicked(MouseButtonEvent, boolean)} and
- *  {@code public boolean keyPressed(KeyEvent)} on {@code AbstractContainerScreen}, and
- *  {@code protected void slotClicked(Slot, int, int, ContainerInput)} (reached through the existing
- *  {@code SlotClickInvoker}). */
+ *  <li><b>Terminal Protection</b>: swallows the first click within the threshold of a terminal opening. Separate from
+ *  {@link TerminalAutoClickInputBlockMixin} (different gates); two HEAD injects compose, either cancel keeps the click away.
+ *  <li><b>Melody Keys</b>: 1-4 click Melody's row buttons. Canceling is mandatory: {@code AbstractContainerScreen.keyPressed}
+ *  feeds 1-9 to {@code checkHotbarKeyPressed}, which would send a SWAP click.
+ *  </ul> */
 @Mixin(AbstractContainerScreen.class)
 public abstract class TerminalQolInputMixin {
 
@@ -43,8 +33,7 @@ public abstract class TerminalQolInputMixin {
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void killer560smod$melodyKeys(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
-        // Escape is never intercepted, same rule TerminalAutoClickInputBlockMixin already follows - closing the
-        // menu must never be trapped behind one of this mod's features.
+        // Escape is never intercepted: closing the menu is never trapped behind a feature.
         if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) return;
         AbstractContainerScreen<?> self = (AbstractContainerScreen<?>) (Object) this;
         if (TerminalQolFeature.handleMelodyKey(self, com.killer560.hub.compat.McInput.key(event))) {

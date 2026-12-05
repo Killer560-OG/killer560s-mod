@@ -24,22 +24,13 @@ import java.util.regex.Pattern;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Floor 4 / Master Mode 4 (Thorn) boss helpers - entry point. Three parts, all default OFF ({@link ThornConfig}):
- * <ul>
- * <li>{@link SpiritBearTracker} - Spirit Bear kill counter / spawn timer plus
- * this mod's own overkill counter, drawn by {@link #HUD}.
- * <li>{@link ThornEspFeature} - Spirit Bear / spirit mob / Spirit Bow highlights (Dungeon Mob Highlight's styles and legit rules).
- * <li>{@link StunSpotWaypoints} - world waypoints from the config's stun-spot list (empty until coordinates are added).
- * </ul>
- * <b>"In the Thorn fight"</b> reuses the mod's own detection: {@link DungeonState#getFloor()} is "F4"/"M4" AND either
- * {@link LiveMapFeature#isInBoss} (the floor-4 boss-room bounds, latched) or a {@code [BOSS] Thorn:} chat
- * line was seen this run (same kind of boss-dialogue trigger {@code DungeonState} uses for Maxor). p3sim.net only
- * simulates F7, so none of this can trigger there (the /killer560 sim override forces "F7", never F4).
+ * Floor 4 / Master Mode 4 (Thorn) boss helpers, entry point: {@link SpiritBearTracker} (counter, drawn by {@link #HUD}),
+ * {@link ThornEspFeature} and {@link StunSpotWaypoints}. "In the Thorn fight" is floor F4/M4 plus either
+ * {@link LiveMapFeature#isInBoss} or a {@code [BOSS] Thorn:} chat line seen this run.
  */
 public final class ThornFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-thorn");
-    /** Every Thorn dialogue line starts with this (e.g. his opening "[BOSS] Thorn: Welcome Adventurers! ..."). */
     private static final Pattern THORN_BOSS_LINE = Pattern.compile("^\\[BOSS] Thorn: ");
 
     private static boolean thornChatSeen = false;
@@ -54,8 +45,7 @@ public final class ThornFeature {
     public static void register() {
         ThornConfig.getInstance();
         ThornEspRenderer.init();
-        // ChatObserver (not Fabric CHAT/GAME) so a line other implementations canceled and re-added still arrives.
-        // Anchored server-format "[BOSS] Thorn: " prefix, so this mod's own client messages can't match.
+        // ChatObserver, not Fabric CHAT/GAME, so a line another mod canceled and re-added still arrives.
         ChatObserver.subscribe(ThornFeature::onChat);
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("ThornFeature.tick", ThornFeature::tick));
         LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
@@ -77,7 +67,7 @@ public final class ThornFeature {
 
     public static boolean isMasterMode() { return "M4".equals(thornFloor()); }
 
-    /** True while in the F4/M4 boss room (see class doc). */
+    /** True while in the F4/M4 boss room. */
     public static boolean inThornBoss() {
         return DungeonState.isInDungeon() && thornFloor() != null && (thornChatSeen || LiveMapFeature.isInBoss());
     }
@@ -110,8 +100,7 @@ public final class ThornFeature {
         ThornTriggerbot.tick(client, active);
         if (!active) return;
         ThornConfig cfg = ThornConfig.getInstance();
-        // Only runs while something reads it (HUD / chat). Turning both off resets it; turning one back on mid-fight
-        // re-reads the ring's current state on the first tick (the tracker's baseline), so kills are still right.
+        // Runs only while the HUD or chat reads it; turning one back on mid-fight re-baselines on the first tick.
         if (cfg.isBearHudEnabled() || cfg.isOverkillChatEnabled()) {
             SpiritBearTracker.tick(client);
         } else {
@@ -122,23 +111,21 @@ public final class ThornFeature {
 
     private static void drawHudInGame(GuiGraphicsExtractor graphics) {
         Minecraft client = Minecraft.getInstance();
-        // menuOpen(), not "screen != null": chat must not hide this (killer560), the HUD editor still does.
+        // menuOpen(), not "screen != null": chat must not hide this, the HUD editor still does.
         if (client.player == null || HudVisibility.menuOpen() || McCompat.hudHidden(client) || !SkyblockGate.allows()
                 || !HUD.isEnabledInSettings()) {
-            // Off: its render draws nothing, so do not resolve its position and pose every frame either (95-perf, 2026-10-15).
             return;
         }
         HudElementRegistry.drawAt(graphics, HUD);
     }
 
-    /** "Bear: 17/25" / "Bear: 3.40s" / "Bear: Alive!" + optional overkill line. Movable/scalable in the HUD editor. */
+    /** Bear counter line plus an optional overkill line. */
     private static final class SpiritBearHud extends BasicHud {
         SpiritBearHud() {
             super("thorn_spirit_bear", "Spirit Bear Counter", 10, 140);
         }
 
-        /** The lines drawn right now ({line1, line2-or-null}), or null when nothing is; render() and the box both
-         *  read this, so the HUD editor's box is the drawn text (it was a fixed 110x22). */
+        /** The lines drawn right now ({line1, line2-or-null}), or null; render() and the box both read this. */
         private static String[] lines() {
             Minecraft client = Minecraft.getInstance();
             ThornConfig cfg = ThornConfig.getInstance();
@@ -162,7 +149,6 @@ public final class ThornFeature {
 
         @Override
         public boolean isEnabledInSettings() {
-            // Setting only. Thorn is the F4/M4 boss, but that floor test is the draw stamp's half now.
             return ThornConfig.getInstance().isBearHudEnabled();
         }
 

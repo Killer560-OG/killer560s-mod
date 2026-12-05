@@ -10,9 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Wither Doors settings. killer560: "Also add wither door highlight. Legit should only
- * highlight the closest wither door, cheat should have an option to show every wither door/blood door.
- * Make them red and the closest one green once you get a key and a different color than the other ones."
+ * Persisted Wither Doors settings.
  * <p>
  * Everything works in both builds except "Show All Doors" (every locked Wither/Blood door in the loaded world,
  * known before the map shows it, drawn through walls; without it only what the held map shows is drawn), cheat-only,
@@ -27,8 +25,8 @@ public final class WitherDoorsConfig {
     public static final int MIN_RENDER_DISTANCE = 32;
     public static final int MAX_RENDER_DISTANCE = 256;
 
-    public static final int DEFAULT_LOCKED_COLOR = 0xFFFF0000; // red - killer560: "make them red"
-    public static final int DEFAULT_READY_COLOR = 0xFF00FF00;  // green - "the closest one green once you get a key"
+    public static final int DEFAULT_LOCKED_COLOR = 0xFFFF0000; // red
+    public static final int DEFAULT_READY_COLOR = 0xFF00FF00;  // green: the closest door once you have a key
 
     public static final int MIN_FILL_OPACITY = 5;
     public static final int MAX_FILL_OPACITY = 100;
@@ -37,8 +35,7 @@ public final class WitherDoorsConfig {
     /** Pink, the Fairy room's own color on the map - an open door to walk through, not a locked one to key. */
     public static final int DEFAULT_FAIRY_DOOR_COLOR = 0xFFFF55FF;
 
-    /** Outline (the original look), Fill, or both - killer560, 2026-10-07: "make it so wither doors also have a fill
-     *  color option". Same three choices as Breaker Aura's Box Style. */
+    /** Outline, Fill, or both. Same three choices as Breaker Aura's Box Style. */
     public enum Style {
         OUTLINE("Outline"), FILL("Fill"), FILLED_OUTLINE("Filled Outline");
 
@@ -73,13 +70,12 @@ public final class WitherDoorsConfig {
      *  door. Ships OFF - the legit jar can never set this true regardless of a hand-edited config file. */
     private boolean showAllDoors = false;
     /** Highlight the door into the Fairy room. With Show All Doors (cheat): the one on the blood-rush path, from the
-     *  start, until anyone enters Fairy ({@link FairyDoor}). Without it (both builds, since 2026-10-15): only once the
-     *  held map and his own eyes say it is the Fairy door ({@link MapDoors}). Ships ON - killer560 asked for it as part
-     *  of Wither Doors (2026-10-07). */
+     *  start, until anyone enters Fairy ({@link FairyDoor}). Without it (both builds): only once the held map and his
+     *  own eyes say it is the Fairy door ({@link MapDoors}). Ships ON. */
     private boolean fairyDoor = true;
     private int fairyDoorColor = DEFAULT_FAIRY_DOOR_COLOR;
     /** Waypoint labels ("Wither Door", "Blood Door", "Fairy Door") over the doors the held map shows, readable through
-     *  walls like a waypoint's. killer560, 2026-10-15: "it would be waypoint style". Ships ON. */
+     *  walls like a waypoint's. Ships ON. */
     private boolean doorLabels = true;
 
     private WitherDoorsConfig() {
@@ -199,13 +195,11 @@ public final class WitherDoorsConfig {
 
     public void setShowAllDoors(boolean showAllDoors) { this.showAllDoors = showAllDoors; }
 
-    /** Cheat-gated: the legit jar can never draw through walls, whatever the saved value says. There is no
-     *  separate Through Walls toggle since 2026-10-14 (killer560: it was "the exact same thing" as Show All
-     *  Doors) - Show All Doors draws every highlight through walls. */
+    /** Cheat-gated: the legit jar can never draw through walls. Show All Doors draws every highlight through walls. */
     public boolean isThroughWalls() { return isShowAllDoors(); }
 
-    /** Both builds since 2026-10-15. The legit build only ever gets the held-map inference ({@link MapDoors}): the
-     *  path-to-Blood version needs Show All Doors, which is cheat-gated. */
+    /** Both builds. The legit build only gets the held-map inference ({@link MapDoors}); the path-to-Blood version
+     *  needs Show All Doors. */
     public boolean isFairyDoor() { return fairyDoor; }
 
     public boolean isFairyDoorRaw() { return fairyDoor; }

@@ -20,13 +20,9 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 
 /**
  * "Check for Updates" - on click, and once per launch if the notice is on. Hits GitHub's
- * {@code /releases/latest} endpoint, which naturally excludes pre-releases and drafts, so this can never point
- * anyone at anything but a real full release, matching killer560's explicit requirement.
- *
- * <p>This was click-only, on his instruction that there be no background polling. The startup notice added
- * 2026-09-28 is ONE check on the first world join of a session and never again, which is not polling - and it
- * exists because the mod is going out beyond his friends, where the expensive failure is a stranger silently
- * running a months-old jar and reporting something already fixed. {@link UpdateCheckConfig} turns it off.
+ * {@code /releases/latest} endpoint, which excludes pre-releases and drafts, so only a full release is ever offered.
+ * The startup notice is ONE check on the first world join of a session, never polling.
+ * {@link UpdateCheckConfig} turns it off.
  */
 public final class UpdateCheckFeature {
 
@@ -40,16 +36,12 @@ public final class UpdateCheckFeature {
     private UpdateCheckFeature() {
     }
 
-    /** One notice per launch, not per world join - he reconnects a lot and a repeat would be nagging. */
+    /** One notice per launch, not per world join. */
     private static boolean noticeShown;
 
     /**
-     * Says once, on the first world join of the session, that a newer release exists.
-     *
-     * <p>On JOIN rather than at init because the message goes to chat, and at init there is no player to send it
-     * to; a notice that fires into nothing is the same as no notice. Failures are swallowed on purpose - someone
-     * playing offline, behind a filter, or while GitHub is down should get silence, not an error they cannot act
-     * on and did not ask for.
+     * Says once, on the first world join of the session, that a newer release exists. On JOIN because init has no
+     * player to message. Failures are swallowed on purpose: offline or GitHub down gets silence, not an error.
      */
     public static void registerStartupNotice() {
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
@@ -100,8 +92,7 @@ public final class UpdateCheckFeature {
             JsonObject obj = JsonParser.parseString(response.body()).getAsJsonObject();
             if ((obj.has("draft") && obj.get("draft").getAsBoolean())
                     || (obj.has("prerelease") && obj.get("prerelease").getAsBoolean())) {
-                // /releases/latest already excludes these, but this is a cheap belt-and-suspenders
-                // check given killer560's explicit requirement to only ever offer full releases.
+                // /releases/latest already excludes these; cheap belt-and-suspenders.
                 return new Result(false, currentVersionString, null, null, null);
             }
 

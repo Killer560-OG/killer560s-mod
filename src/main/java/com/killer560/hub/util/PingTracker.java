@@ -11,19 +11,15 @@ import net.minecraft.util.Util;
 import java.util.function.BooleanSupplier;
 
 /**
- * Real round-trip ping, measured the way other implementations do it: send vanilla's own
- * {@link ServerboundPingRequestPacket} carrying {@code Util.getMillis()}, and on the matching
- * {@code ClientboundPongResponsePacket} take {@code now - time}. It is the packet pair vanilla's F3 ping chart
- * ({@code PingDebugMonitor}) sends every tick while that chart is open, so one a second is ordinary traffic.
+ * Real round-trip ping: send vanilla's own {@link ServerboundPingRequestPacket} carrying {@code Util.getMillis()}, and on
+ * the matching {@code ClientboundPongResponsePacket} take {@code now - time}. Vanilla's F3 ping chart sends the same pair
+ * every tick, so one a second is ordinary traffic.
  *
- * <p>Why not the tab list: Hypixel never fills in a player's own {@code PlayerInfo.getLatency()} with a real value,
- * so the Performance HUD read "Ping: 1ms" all the time (killer560, 2026-10-11: "The performance hud still says i have
- * one ping whne I know it is more than that"). The tab value is only used here when no pong has arrived yet.
+ * <p>Not the tab list: Hypixel never fills in a player's own {@code PlayerInfo.getLatency()} with a real value. The tab
+ * value is only used when no pong has arrived yet.
  *
- * <p>The pong is received on the Netty thread ({@code ClientPacketListener.handlePongResponse} has no thread hop,
- * javap 26.1.2 and 26.2), hence the volatile fields. Pings are only sent while something wants them
- * ({@link #addDemand}), so a player with the HUD's ping line off sends nothing extra. However many features want it,
- * it is still one request a second: the demand only decides whether the one request goes out.
+ * <p>The pong arrives on the Netty thread (no thread hop), hence the volatile fields. Pings are only sent while something
+ * wants them ({@link #addDemand}); however many features want it, it is still one request a second.
  */
 public final class PingTracker {
 
@@ -123,15 +119,11 @@ public final class PingTracker {
     }
 
     /**
-     * The round trip every automation times itself by (Blood Camp, Auto Routes, AP3, Terminal Protection, Auto Debuff;
-     * killer560 chose the measured ping for all of them, 2026-10-11): the MEDIAN of the last {@link #WINDOW} pongs. One
-     * late pong - a GC pause, a server hiccup - leaves a median where it was, where it drags a five-sample mean up by a
-     * fifth of the spike and shifts a click by a tick for five seconds. A real change of ping is followed within three
-     * pongs (three seconds).
+     * The round trip every automation times itself by: the MEDIAN of the last {@link #WINDOW} pongs. One late pong (a GC
+     * pause, a server hiccup) leaves a median where it was, where it would drag a mean up and shift a click by a tick. A
+     * real change of ping is followed within three pongs.
      *
-     * <p>Before the first pong of a connection it is the tab-list latency, which is what every one of them read before
-     * this (about 1 ms on Hypixel), never below 0 - so the first second of a session behaves exactly as they always did.
-     * The feature that wants it keeps requests going ({@link #addDemand}), so that first second is the only gap.
+     * <p>Before the first pong of a connection it is the tab-list latency, never below 0.
      */
     public static int automationMs() {
         synchronized (samples) {
@@ -148,10 +140,8 @@ public final class PingTracker {
 
     /**
      * {@link #automationMs} with every server stall taken out of each sample: the time the server spent frozen while a
-     * request was out ({@link PerTickServerClock}: client ticks the per-tick-pinging server did not tick). killer560, 2026-11-01: Blood Camp's Trigger Bot
-     * "comes out really late likely due to auto detect lag finding something wrong" - his 2026-10-29 log had a 1170 ms
-     * median across a 20-tick stall. A stall is time, not distance: a countdown that already leaves the stall out
-     * (Blood Camp's) must not ALSO lead by it. With the server keeping time this is exactly {@link #automationMs}.
+     * request was out ({@link PerTickServerClock}). A countdown that already leaves the stall out (Blood Camp's) must not
+     * ALSO lead by it. With the server keeping time this is exactly {@link #automationMs}.
      */
     public static int automationMsLagFree() {
         synchronized (samples) {

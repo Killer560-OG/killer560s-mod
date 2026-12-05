@@ -16,68 +16,26 @@ import java.util.Map;
  * Goldor's damage tick in F7/M7 Phase 3 (the "Tick:" line of Tick Timers): every {@link #PERIOD} server ticks Goldor hits
  * every player, and that hit is what pops a Spirit/Bonzo mask or a Phoenix.
  * <p>
- * <b>2026-11-02 (killer560: "it procced my mask at like 1.5s instead of at 0").</b> The old line was a counter set to 60 on
- * Goldor's line and decremented once per {@code ServerTickClock} event. That event counts CLIENT ticks in any second the
- * server sent fewer than 15 pings (a server under 15 TPS, or pings bunched by the network), and the decrement was skipped
- * whenever the sidebar did not read F7 for a tick, so the counter drifted off the server's real 60-tick cycle and nothing
- * ever pulled it back. Now:
- * <ul>
- *   <li>the line is worked out from one remembered server tick of a Goldor hit ({@link #anchor}) and the server-tick clock
- *       ({@link PerTickServerClock}: Hypixel's per-tick pings when it pings every tick, else the client's game time with the
- *       server's own time corrections), so a missed callback cannot move it and lag cannot run it ahead;</li>
- *   <li>it starts at Goldor's line + {@link #FIRST_HIT} ticks, and the FIRST hit seen after it snaps the phase at once
- *       (see below). <b>2026-11-03 (killer560: "i will enter and it procs a mask at like 1s instead of at 0").</b> The
- *       line + 60 start left the line 18 ticks late on his real run (26.3 log, jar fa0bb087b):
- *       the mod re-locked "-18 ticks off the old phase" at the first confirmed pair of hits, 27 s in, and his mask had
- *       popped at about 1.0 s on the old line each time before that. So the line now starts 18 ticks earlier, and one
- *       hit of his own health (or a mask proc) at least {@link #MIN_FIRST_HIT} ticks after the line is enough to snap
- *       it, wherever it lands; the two-hit and two-player protections below apply from the second hit on;</li>
- *   <li>every observed hit resyncs it: a drop in your own health, a mask/Phoenix proc line, or two or more players hurt in
- *       the same tick. A hit within {@link #SNAP} ticks of the predicted one moves the phase onto it; a hit that does not
- *       fit is remembered, and a second one a whole number of periods after it (within six ticks) re-locks the phase there,
- *       as does a hit that lands on two or more players at once. A stray hit (a mob, a fall) moves nothing.</li>
- * </ul>
- * The line reads 0 at the hit's tick and 59 ticks (2.95 s) the tick after.
- * <p>
- * <b>2026-11-04 (killer560: "the timers are still going off wrong for tick timers ... i mainly notice it during goldor").</b>
- * On Hypixel (a trusted per-tick clock: one tick per ping count) the period is exact in clock
- * ticks, so once the phase is locked an observed hit has nothing to correct: the 8-tick snap above (sized for the testkit's
- * GrimAC server, whose clock wobbles) instead let every stray hit near the prediction walk the phase. His 2026-11-03 log
- * (23:55:05-11) shows it: Spirit Mask, Phoenix and Bonzo procs exactly 3 s apart, the first locked the phase, and the third
- * read 16 ticks off it. Other implementations never resync at all. So, while trusted: a hit within {@link #TRUSTED_FIT}
- * ticks confirms and moves nothing, a hit outside it moves nothing by itself (two players hurt at once included), and only
- * hits a whole number of periods apart within {@link #TRUSTED_PAIR} ticks re-lock: a pair if one of them is a mask proc or
- * a multi-player hit, three in a row if they are all your own health. Untrusted (no per-tick pings) keeps the old rules.
- * Every hit and every predicted hit is logged ({@code [TickTimers] Goldor ...}) with the ticks since Storm's death and
- * Goldor's line, the wall time and the pings, so the next real run shows which of the clock, the start phase or a hit
- * is off: his four 2026-11-03/04 runs locked their first mask proc 9, 2, 21 and 25 ticks (mod 60) after Goldor's line,
- * not at one fixed place.
- * <p>
- * <b>2026-11-05 (masktimer-1105, killer560: "one proc went to 0 back to 3 down to about 2.8 before proccing the other
- * procced at .6 or so left").</b> With the clock on Hypixel's real ticks (goldor2-1104) his mask procs land on Goldor's line
- * + 60 k, the rule: 2026-11-05 at line+360 and +479 (360.0 and 480.0 ticks of wall time), and the 11-04
- * 20:54 run at 299.3, 420.3, 600.4, 1260.2 and 2040.4 wall ticks after the line. The line+42 start (read off the old,
- * 13%-fast clock) and the first-hit snap put the 11-05 line on a health drop at line+71 that was not Goldor's (health drops
- * there came at +11, +71, +149, +160, +192, +238), 11 ticks off: his Spirit Mask then popped with 0.55 s left, and after a
- * 1.6 s stall the count ran 12 ahead of the server (PerTickServerClock now holds it to the server's game time) and the next
- * proc came 0.6 s after 0. So on hypixel.net the line's phase stands from the line ({@link #FIRST_HIT} = {@link #PERIOD}),
- * your own health never moves it, and only two mask procs or multi-player hits a whole number of periods apart re-lock it.
- * The line and a proc are read when their chat line is handled: a trusted clock moves on its pings, in packet order.
+ * The line is worked out from one remembered server tick of a Goldor hit ({@link #anchor}) and {@link PerTickServerClock}.
+ * It starts at Goldor's line + {@link #FIRST_HIT}; observed hits (own health drop, a mask/Phoenix proc line, two or more
+ * players hurt in one tick) resync it. On a trusted clock (Hypixel's per-tick pings) the period is exact, so a hit within
+ * {@link #TRUSTED_FIT} confirms and moves nothing, and only hits a whole number of periods apart within
+ * {@link #TRUSTED_PAIR} re-lock (on hypixel.net only procs and multi-player hits count, never your own health alone).
+ * Untrusted clocks use the looser {@link #SNAP} rules. The line reads 0 on the hit's tick and 59 the tick after.
  */
 public final class GoldorTick {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-ticktimers");
 
     public static final int PERIOD = 60;
-    /** A hit this close to the predicted tick is the tick: the phase moves onto it. 8, not less: off Hypixel (no per-tick
-     *  pings) the clock follows the client's game time and the server's once-a-second time packets, and wobbles by up to
-     *  that much on a loaded server (1102-hx-goldor-tick with GrimAC: hits read 4, 8, -5); a tighter snap lost the lock. */
+    /** A hit this close to the predicted tick is the tick: the phase moves onto it. Off Hypixel the clock wobbles by up
+     *  to this much on a loaded server, and a tighter snap lost the lock. */
     static final int SNAP = 8;
     /** Hits this soon after an accepted one are the same hit (a second health packet, the proc line). */
     static final int DEBOUNCE = 5;
     /** A hit this close to the prediction, once the phase is locked, moves nothing (observation noise). */
     static final int NOISE = 1;
-    /** Ticks from Goldor's line to his first hit: a full period (his 2026-11-04/05 procs; see above). */
+    /** Ticks from Goldor's line to his first hit: a full period. */
     static final int FIRST_HIT = PERIOD;
     /** Before the phase has been locked, a hit sooner than this after the line is not Goldor's first (fall damage, a mob). */
     static final int MIN_FIRST_HIT = 20;
@@ -110,7 +68,7 @@ public final class GoldorTick {
     private static float lastHealth = Float.NaN;
     private static final Map<Integer, Integer> HURT = new HashMap<>();
 
-    // Test hooks: what the line read (signed ticks past the predicted tick) at each observed hit, and resync counts.
+    // Test hooks: signed ticks past the predicted tick at each observed hit, and the re-lock count.
     private static final List<Integer> OFFSETS_AT_HITS = new ArrayList<>();
     private static int relocks;
 
@@ -119,10 +77,8 @@ public final class GoldorTick {
 
     static long now() { return PerTickServerClock.now(); }
 
-    /** Clock read when a chat line was handled this client tick (MIN = none): chat arrives while the client tick runs its
-     *  packets, before the clock's own end-of-tick step, while a health drop is seen at the end of the tick. Everything is
-     *  put on the end-of-tick reading ({@link #endOfTick}), or a line and a hit in the same server tick read one apart
-     *  (1102-hx-goldor-tick's first run: the first hit read 2). */
+    /** Clock read when a chat line was handled this client tick (MIN = none). Chat arrives before the clock's end-of-tick
+     *  step and a health drop after it, so everything is put on the end-of-tick reading ({@link #endOfTick}). */
     private static long startReadAt = Long.MIN_VALUE;
     private static boolean procPending;
 
@@ -130,8 +86,7 @@ public final class GoldorTick {
     static synchronized void start() {
         active = true;
         long t = now();
-        // A trusted clock moves on its pings in packet order, so the line's own reading is exact; only the client-tick clock
-        // steps at the tick's end (endOfTick).
+        // A trusted clock moves on its pings in packet order, so its reading is exact.
         startReadAt = PerTickServerClock.trusted() ? Long.MIN_VALUE : t;
         procPending = false;
         startTick = t;
@@ -152,7 +107,7 @@ public final class GoldorTick {
                 PerTickServerClock.trusted() ? "trusted" : "untrusted");
     }
 
-    /** Storm's death line: remembered only for the log (is Goldor's phase tied to it rather than to his own line?). */
+    /** Storm's death line: remembered only for the log. */
     static synchronized void stormDeath() { stormDeathTick = now(); }
 
     /** Once per clock tick: one log line on every tick the line reads 0 (the predicted hit). */
@@ -217,7 +172,7 @@ public final class GoldorTick {
                 lineMark == null ? "" : lineMark.since());
     }
 
-    /** Trusted clock, phase locked: confirm, or remember; re-lock only on hits in phase with each other (see class doc). */
+    /** Trusted clock, phase locked: confirm, or remember; re-lock only on hits in phase with each other. */
     private static String trustedLockedHit(long t, Kind kind, int off) {
         if (Math.abs(off) <= TRUSTED_FIT) {
             lastAccepted = t;
@@ -232,8 +187,7 @@ public final class GoldorTick {
             }
         }
         boolean reliable = kind != Kind.SELF || inPhase.stream().anyMatch(u -> u.kind() != Kind.SELF);
-        // hypixel.net: your own health drops in P3 from more than Goldor (a run of them 11 ticks off his phase, 2026-11-05),
-        // so only procs and multi-player hits, two of them, re-lock there.
+        // hypixel.net: your health drops in P3 from more than Goldor, so only procs and multi-player hits re-lock.
         boolean relock = PerTickServerClock.onHypixel()
                 ? kind != Kind.SELF && inPhase.stream().anyMatch(u -> u.kind() != Kind.SELF)
                 : !inPhase.isEmpty() && (reliable || inPhase.size() >= 2);
@@ -256,15 +210,15 @@ public final class GoldorTick {
         return Math.floorMod(gap + TRUSTED_PAIR, (long) PERIOD) <= 2L * TRUSTED_PAIR;
     }
 
-    /** The rules before the phase is locked, and every rule off a trusted clock (unchanged since 2026-11-03). */
+    /** The rules before the phase is locked, and every rule off a trusted clock. */
     private static String untrustedOrFirstHit(long t, boolean strong, int off, String why) {
         boolean fits = Math.abs(off) <= SNAP;
-        // The first hit after the line: Goldor's, wherever it lands (the start phase is only a prediction).
+        // The first hit after the line is Goldor's wherever it lands; the start phase is only a prediction.
         boolean first = !locked && t - startTick >= MIN_FIRST_HIT;
         boolean pair = false;
         if (unexplained != Long.MIN_VALUE) {
             long gap = t - unexplained;
-            // Within 6: off Hypixel the clock can also RUN at the wrong rate between time packets (26.2 Hx: hits 64 apart).
+            // Within 6: off Hypixel the clock can run at the wrong rate between time packets.
             long rem = Math.floorMod(gap + 6, (long) PERIOD);
             pair = gap >= PERIOD - 6 && gap <= 3L * PERIOD + 6 && rem <= 12;
         }
@@ -276,9 +230,8 @@ public final class GoldorTick {
                 LOGGER.info("[TickTimers] Goldor tick re-locked by {} ({} ticks off the old phase{})", why, off,
                         first ? ", the first hit" : pair ? ", a period after an earlier hit" : "");
             }
-            // Once locked, a hit within NOISE ticks of the prediction is the same phase seen a tick late (a health drop is
-            // read at the end of the client tick, after that tick's pings): the anchor stays, so the line never steps
-            // back up on an ordinary hit. Only a real discrepancy moves it (2026-11-03, timers2: the line "jumps back up").
+            // Once locked, a hit within NOISE ticks is the same phase seen a tick late (health is read at the end of the
+            // client tick): the anchor stays, so the line never steps back up on an ordinary hit.
             boolean wasLocked = wasLockedBefore && !first;
             if (!(wasLocked && fits && Math.abs(off) <= NOISE)) {
                 anchor = t;
@@ -317,9 +270,7 @@ public final class GoldorTick {
         }
     }
 
-    /** A mask or Phoenix proc line: you were just hit for lethal damage, in P3 that is Goldor's tick. On a trusted clock it is
-     *  read now (the pings before it are counted, the ones after it not yet); otherwise at the end of this client tick,
-     *  with the health drops. */
+    /** A mask or Phoenix proc line, in P3 Goldor's tick. A trusted clock reads it now; otherwise at the end of this client tick. */
     static synchronized void onProc() {
         if (active && PerTickServerClock.trusted()) {
             onHit(now(), Kind.PROC, "a mask proc");
@@ -332,8 +283,7 @@ public final class GoldorTick {
     public static synchronized void endOfTick() {
         if (startReadAt != Long.MIN_VALUE) {
             long shift = now() - startReadAt;
-            // Read and moved within one client tick, so a few ticks at most (pings handled after the line); anything
-            // else is not a same-tick read and moves nothing.
+            // Anything over a few ticks is not a same-tick read and moves nothing.
             if (shift >= 0 && shift <= 3) {
                 anchor += shift;
                 startTick += shift;

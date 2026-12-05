@@ -21,14 +21,12 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Tick Timer Audit (ticklog-1105, killer560 2026-11-05: "add a logger for all tick related timers for just my instance ...
- * go off of stuff like mask procs to tell when one actually goes off"). On only in a game folder holding the marker file
+ * Tick Timer Audit: a log of every tick-related timer against the event it predicts. On only in a game folder holding the marker file
  * {@link #MARKER} (read once per world join; no menu row, so it is off everywhere else and costs one boolean read when off).
  * Every server-tick timer calls {@link #predict} when it starts (the moment it predicts) and when it reaches 0, and
  * {@link #truth} when the real event it predicts arrives; each call is one line with the server tick, the wall clock, the
  * client tick and the level's game time (the server's set-time clock, a second clock), the offset of a true event from its
- * prediction in all four, the gap since the timer's previous true event (his mask procs fell on exact 60-tick multiples of
- * WALL time) and {@link PerTickServerClock#auditState()}. One summary line per world: mean and max offset per timer. Lines
+ * prediction in all four, the gap since the timer's previous true event and {@link PerTickServerClock#auditState()}. One summary line per world: mean and max offset per timer. Lines
  * go to logger {@code killer560smod-ticklog} (kept in a release) and to {@link #FOLDER} in the game folder (one file per
  * launch, the newest {@link #KEEP_FILES} kept), written on {@link SharedWriter}'s thread.
  */
@@ -98,7 +96,7 @@ public final class TickAudit {
                 endWorld();
             }
         });
-        // off the render thread: this Files.exists stalled his game 1.2 s on a join while the disk was busy (gamefreeze-1121)
+        // Off the render thread: Files.exists can stall a join while the disk is busy.
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> SharedWriter.submit(TickAudit::refresh));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> endWorld());
     }

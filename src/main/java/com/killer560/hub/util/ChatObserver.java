@@ -12,24 +12,15 @@ import java.util.function.Consumer;
 /**
  * Sees every chat line that actually lands in chat, once.
  * <p>
- * Real bug found and fixed (2026-09-14, real Hypixel F7 log): the displayed line "Killer560 completed a
- * device! (1/7) (14.436s | 14.436s)" - the suffix being the "Terminal Splits" rewrite - was never seen
- * by ANY of this mod's Fabric {@code ClientReceiveMessageEvents} CHAT/GAME listeners, while other lines
- * were. Another installed mod (Odin/NoammAddons/Skyblocker) cancels the original via {@code ALLOW_GAME}
- * (which also skips {@code MODIFY_GAME}/{@code GAME} for everyone else) and adds its own copy straight to
- * {@code ChatComponent}, bypassing Fabric's events entirely. So Device Times, Auto Leap's i4 trigger and
- * Auto i4's completion-by-chat silently never worked with Odin installed.
+ * Another installed mod can cancel a line via {@code ALLOW_GAME} (skipping {@code MODIFY_GAME}/{@code GAME} for
+ * everyone else) and add its own copy straight to {@code ChatComponent}, so Fabric's events never see it. Two sources
+ * therefore feed one de-duplicated dispatch: Fabric's CHAT/GAME (non-overlay) events, and {@code ChatComponentMixin}'s
+ * hook on {@code ChatComponent}'s private {@code addMessage} (every public add path goes through it). A normal line
+ * fires Fabric first, then reaches ChatComponent and is dropped as a duplicate; a canceled-and-re-added line arrives
+ * only via ChatComponent. De-dup: identical stripped text (or a prefix of the other, covering suffix rewrites) within
+ * {@link #DEDUPE_WINDOW_MS}.
  * <p>
- * Fix: two sources feed one de-duplicated dispatch - Fabric's CHAT/GAME (non-overlay) events, and
- * {@code ChatComponentMixin}'s hook on {@code ChatComponent}'s private {@code addMessage} funnel (every
- * public add path - player/client-system/server-system - goes through it, confirmed with javap on the
- * real 26.1.2 jar). A normal line fires Fabric first, then reaches ChatComponent with the same text and is
- * dropped as a duplicate; a line another mod canceled-and-re-added only arrives via ChatComponent.
- * De-dup: identical stripped text (or one being a prefix of the other, which covers suffix rewrites like
- * The splits or this mod's own Device Times annotation) within {@link #DEDUPE_WINDOW_MS}.
- * <p>
- * Note: this mod's own client-side messages (e.g. "[Simon Says] Whole device solved...") also reach
- * subscribers through the ChatComponent path, unlike with Fabric events - subscribers must match on
+ * The mod's own client-side messages also reach subscribers through the ChatComponent path, so subscribers must match
  * anchored, server-format-specific patterns.
  */
 public final class ChatObserver {
@@ -46,8 +37,7 @@ public final class ChatObserver {
         Component rewrite(Component message, String plain);
     }
 
-    // Copy-on-write: written under the class lock (rare, at start-up), read lock-free per line. Before 2026-10-15
-    // every line copied the ~55-entry listener list (List.copyOf) under the lock, twice (Fabric, then ChatComponent).
+    // Copy-on-write: written under the class lock (rare, at start-up), read lock-free per line.
     @SuppressWarnings("unchecked")
     private static volatile Consumer<Component>[] listeners = new Consumer[0];
     private static volatile Rewriter[] rewriters = new Rewriter[0];
@@ -55,15 +45,11 @@ public final class ChatObserver {
     private static boolean fabricSourcesRegistered = false;
 
     /**
-     * The line being delivered right now, and its text, computed at most once (fps-idle-1015, 2026-10-15).
-     *
-     * <p>Every subscriber and most raw chat listeners start with {@code message.getString()} (a full walk of the
-     * component tree into a new String) and usually a strip of the color codes; with ~55 subscribers that was ~55
-     * walks of the same line. While a line is being delivered - one {@link #dispatch}, or one of Fabric's CHAT /
-     * GAME / MODIFY_GAME events between the two phases {@link #registerScopes} adds around them - {@link #raw} and
-     * {@link #strip(Component)} hand back the text already made for that very object. Identity only, and only for
-     * the duration of that one delivery on that thread, so a component built and changed elsewhere is never served a
-     * stale string.
+     * The line being delivered right now, and its text, computed at most once: every subscriber starts with
+     * {@code message.getString()} (a full component-tree walk) and usually a strip. While a line is being delivered
+     * (one {@link #dispatch}, or one of Fabric's CHAT / GAME / MODIFY_GAME events between the phases
+     * {@link #registerScopes} adds) {@link #raw} and {@link #strip(Component)} hand back the text already made for that
+     * very object. Identity only, for that one delivery on that thread, so a changed component is never served stale.
      */
     private static Component scopeMsg;
     private static Thread scopeThread;
@@ -113,9 +99,8 @@ public final class ChatObserver {
 
     /**
      * Opens the text scope (see {@link #scopeMsg}) at the start of Fabric's CHAT, GAME and MODIFY_GAME events and
-     * closes it at their end, so every listener of one event shares one {@code getString()}. Their invokers are plain
-     * loops over every listener (no early exit), so the closing phase always runs. ALLOW_* events can stop early and
-     * are left alone. Idempotent; called from {@link #subscribe}, which every client start reaches.
+     * closes it at their end, so every listener of one event shares one {@code getString()}. Their invokers have no
+     * early exit, so the closing phase always runs; ALLOW_* events can stop early and are left alone. Idempotent.
      */
     public static synchronized void registerScopes() {
         if (scopesRegistered) return;
@@ -302,9 +287,8 @@ public final class ChatObserver {
 
     /**
      * Exactly {@link ChatFormatting#stripFormatting} (null in, null out), without its regex when the string holds no
-     * section sign - which is nearly always: tab-list and scoreboard Components carry their color in Style, so
-     * {@code getString()} has no codes in it. Several tick handlers strip every tab entry every tick; the regex's
-     * Matcher and replaceAll were most of that (95-fps-bench JFR, 2026-10-05).
+     * section sign, which is nearly always (tab-list and scoreboard Components carry color in Style). Tick handlers
+     * strip every tab entry every tick, and the regex was most of that cost.
      */
     public static String stripCodes(String raw) {
         return raw == null || raw.indexOf('§') < 0 ? raw : ChatFormatting.stripFormatting(raw);
@@ -327,8 +311,7 @@ public final class ChatObserver {
         return plain == null ? raw : plain;
     }
 
-    /** The same stripping for a raw string that is not a chat line - item/entity names, container titles - trimmed
-     *  (the {@code stripName} the puzzle solvers use, shared so name comparisons all normalize the same way). */
+    /** The same stripping, trimmed, for a raw string that is not a chat line (item/entity names, container titles). */
     public static String strip(String raw) {
         if (raw == null) return "";
         String plain = stripCodes(raw);

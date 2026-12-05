@@ -6,26 +6,21 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * The one place the mod's animated "chroma" color is worked out (killer560, 2026-10-13: "for chroma for things like
- * the enchant colors make it so it waterfalls the color from top left to bottom right in a wavy manner").
+ * The one place the mod's animated "chroma" color is worked out, waterfalling from top left to bottom right in a wave.
  *
- * <p>The color at a point depends on where the point is on screen and on the time: the cycle position is
- * {@code (x + y + wobble) / span - t / period}, so a line of equal color is a diagonal ({@code x + y} constant) that
- * slides toward the bottom right as time passes, and the {@code wobble} - a small sine of the position ACROSS the
- * band, {@code x - y}, which itself drifts with time - bends that straight stripe into a wave. Every chroma user
- * passes its real screen position, so a multi-line text block (a whole tooltip) or a border is one continuous
- * waterfall rather than a stripe restarting on each line.
+ * <p>The cycle position is {@code (x + y + wobble) / span - t / period}: a line of equal color is a diagonal that
+ * slides toward the bottom right, and the {@code wobble} (a small sine of {@code x - y}, drifting with time) bends it
+ * into a wave. Every user passes its real screen position, so a multi-line text block or a border is one continuous
+ * waterfall.
  *
  * <p>Two ways in:
  * <ul>
  *   <li>Shapes (the scoreboard border, the crosshair) call {@link #rainbow}/{@link #gradient} with their own
  *       position, speed and size.</li>
- *   <li>Text gets a {@link Spec}: {@link Spec#textColor()} is a {@link TextColor} put on a {@code Style} like any
- *       other color, and {@code chroma/mixin/ChromaGlyphColorMixin} recolors every glyph drawn in it from the
- *       glyph's own position as the font lays the text out (GUI text is prepared every frame at its GUI
- *       coordinates, so this animates and needs no rebuilt components). Its RGB value is the static color shown
- *       if that hook is ever missing. A spec is either the rainbow or a looping gradient between color stops, which
- *       is what an animated fade name (supporters' "Wave" mode) needs: make ONE spec per gradient and keep it.</li>
+ *   <li>Text gets a {@link Spec}: {@link Spec#textColor()} is a {@link TextColor} put on a {@code Style}, and
+ *       {@code chroma/mixin/ChromaGlyphColorMixin} recolors every glyph drawn in it from its own position (its RGB is
+ *       the static fallback if the hook is missing). A spec is the rainbow or a looping gradient between stops: make
+ *       ONE spec per gradient and keep it.</li>
  * </ul>
  *
  * <p>Nothing here allocates per call: the glyph path looks the color up in a 256-step table per spec.
@@ -34,7 +29,7 @@ public final class ChromaWave {
 
     /** GUI units along {@code x + y} for one whole cycle at Size 1. A tooltip is about 150 x 100, so 1.5 rainbows. */
     public static final float BASE_SPAN = 160f;
-    /** Milliseconds for one whole cycle to pass a point at Speed 1 (the old Enchant Colors / crosshair period). */
+    /** Milliseconds for one whole cycle to pass a point at Speed 1. */
     public static final float BASE_PERIOD_MS = 3000f;
     /** How far (GUI units, along the diagonal) the wave bends the band, at Size 1. */
     public static final float WOBBLE_AMPLITUDE = 6f;
@@ -49,10 +44,9 @@ public final class ChromaWave {
     /** Registered text specs by their sentinel {@link TextColor} INSTANCE (copy on write; read on the render thread). */
     private static volatile Map<TextColor, Spec> specs = new IdentityHashMap<>();
     /**
-     * The same specs as a plain array while there are few ({@link #LINEAR_MAX} or fewer; null past that). The glyph
-     * hook asks for every glyph the game draws, and the Enchant Colors spec is registered as soon as that class loads,
-     * so the map was never empty: a reference compare or two is cheaper than an identity-hash lookup per glyph
-     * (mixin FPS pass, 2026-10-15). Both are replaced together, under the same lock, on every register.
+     * The same specs as a plain array while there are few ({@link #LINEAR_MAX} or fewer; null past that): the glyph hook
+     * asks for every glyph drawn, and a reference compare or two beats an identity-hash lookup per glyph. Both are
+     * replaced together, under the same lock, on every register.
      */
     private static volatile Spec[] few = new Spec[0];
     private static final int LINEAR_MAX = 8;
@@ -174,8 +168,8 @@ public final class ChromaWave {
         private volatile float size = 1f;
 
         private Spec(int[] stops, int fallbackRgb) {
-            // A fresh instance (fromRgb never interns, javap 26.1.2 and 26.2): the font hook matches it by identity,
-            // so a real color that happens to share the RGB value is never mistaken for it.
+            // A fresh instance (fromRgb never interns): the font hook matches it by identity, so a real color with the
+            // same RGB is never mistaken for it.
             this.textColor = TextColor.fromRgb(fallbackRgb & 0xFFFFFF);
             for (int i = 0; i < TABLE; i++) {
                 float ph = i / (float) TABLE;

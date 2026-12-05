@@ -9,22 +9,18 @@ import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import org.slf4j.Logger;
 
 /**
- * The one dig a server tick that GrimAC allows (multibreak-1102), mirrored from the packets as they leave this client.
+ * The one dig a server tick that GrimAC allows, mirrored from the packets as they leave this client.
  *
- * <p>GrimAC 2.3.74's experimental MultiBreak ({@code checks/impl/breaking/MultiBreak.java}, tag v2.3.74) keeps the
- * position and face of the last dig and flags any START_DESTROY_BLOCK or STOP_DESTROY_BLOCK on another block or face
- * before its {@code hasBroken} is cleared (lines 41-58; an ABORT is ignored, line 37). Only a TICK packet clears it (line
- * 63): a movement packet, or {@code client_tick_end} when no movement packet went before it in that tick
- * ({@code GrimProcessor.isTickPacket}, lines 76-96; {@code CheckManagerListener} 599-609 and 781). A vanilla client sends
- * exactly one of those per client tick, so at most ONE block (and face) can be dug per client tick, whoever digs it, and
- * nothing faster is clean: an extra movement packet is Timer, and a dig sent after the tick's movement packet (from
- * END_CLIENT_TICK or a frame) is GrimAC Post once a transaction answer follows it ({@code Post.java} 77-102).
+ * <p>GrimAC 2.3.74's experimental MultiBreak keeps the position and face of the last dig and flags any
+ * START_DESTROY_BLOCK or STOP_DESTROY_BLOCK on another block or face before its {@code hasBroken} is cleared (an ABORT
+ * is ignored). Only a TICK packet clears it: a movement packet, or {@code client_tick_end} when no movement packet went
+ * before it. A vanilla client sends exactly one per client tick, so at most ONE block (and face) can be dug per tick,
+ * whoever digs it, and nothing faster is clean: an extra movement packet is Timer, and a dig sent after the tick's
+ * movement packet (END_CLIENT_TICK or a frame) is GrimAC Post once a transaction answer follows it.
  *
- * <p>So every automated dig asks {@link #mayDig} first: Breaker Aura, Auto Routes' breaker node, its linger and re-dig,
- * and the boom tap. Before 2026-11-02 Breaker Aura's Multi Break sent every block in reach on one tick (31 MultiBreak*
- * in 62-argrim with experimental checks on); now Multi Break sends them back to back, one a tick, and this window also
- * keeps two features (the linger and a node that fires, Breaker Aura and a route) from sharing one. A dig queued for the
- * head of the movement packet ({@link BeforeMove}) {@link #reserve reserves} the window until it goes.
+ * <p>So every automated dig asks {@link #mayDig} first (Breaker Aura, Auto Routes' breaker node, its linger and re-dig,
+ * the boom tap); this also keeps two features from sharing one tick. A dig queued for the head of the movement packet
+ * ({@link BeforeMove}) {@link #reserve reserves} the window until it goes.
  *
  * <p>Render thread only. A teleport's echo goes out past the send tap (on the Connection), so it never clears the window
  * here: the conservative side of GrimAC, which may treat it as a tick packet.
@@ -34,7 +30,7 @@ public final class DigWindow {
     private static final Logger LOGGER = ModLog.get("killer560smod-digwindow");
 
     private static boolean dug;
-    /** A Burst Multi Break dig went in this server tick (the owner's accepted MultiBreak, la-digwindow-1126). */
+    /** A Burst Multi Break dig went in this server tick (an accepted MultiBreak). */
     private static boolean burstTick;
     private static BlockPos lastPos;
     private static Direction lastFace;
@@ -68,8 +64,7 @@ public final class DigWindow {
             BlockPos pos = a.getPos();
             Direction face = a.getDirection();
             if (dug && (!pos.equals(lastPos) || face != lastFace) && burstTick) {
-                // Burst Multi Break dug in this tick: the owner's accepted MultiBreak (its label says so), not a fault.
-                // All 379 WARNs in his 11-24..26 logs were this (la-digwindow-1126), so it is counted, not logged.
+                // Burst Multi Break dug in this tick: an accepted MultiBreak, so counted, not logged.
                 burstConflicts++;
             } else if (dug && (!pos.equals(lastPos) || face != lastFace)) {
                 conflicts++;
@@ -103,11 +98,11 @@ public final class DigWindow {
     }
 
     /**
-     * True when HIS held left click will dig this tick (grimgapB-1105). Vanilla's {@code continueAttack} runs in
+     * True when the player's held left click will dig this tick. Vanilla's {@code continueAttack} runs in
      * {@code handleKeybinds}, after every START_CLIENT_TICK actor: with the attack key held on a block it sends a
-     * START_DESTROY_BLOCK on a new target, or the STOP that finishes the current one ({@code continueDestroyBlock}, javap
-     * 26.3). The send tap sees it only after an automated START dig went, so the two are GrimAC MultiBreak on two blocks.
-     * Asked at START; his queued click ({@code startAttack}) is ActionGate's rule. Free while the key is up.
+     * START_DESTROY_BLOCK on a new target, or the STOP that finishes the current one. The send tap sees it only after an
+     * automated START dig went, so the two are GrimAC MultiBreak on two blocks. Asked at START; a queued click
+     * ({@code startAttack}) is ActionGate's rule. Free while the key is up.
      */
     public static boolean handDigsThisTick(net.minecraft.client.Minecraft mc) {
         if (!mc.options.keyAttack.isDown() || mc.player == null || mc.level == null

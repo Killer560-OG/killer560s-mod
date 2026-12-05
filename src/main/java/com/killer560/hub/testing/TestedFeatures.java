@@ -42,8 +42,7 @@ public final class TestedFeatures {
     private static Set<String> repo;
     private static final Set<String> markedTested = new TreeSet<>();
     private static final Set<String> markedUntested = new TreeSet<>();
-    /** Tabs he tested and found broken (killer560, 2026-11-01: "make a new section besides just tested and untested.
-     *  This button puts it into the bugged category"). A bugged tab is neither tested nor untested. */
+    /** Tabs tested and found broken. A bugged tab is neither tested nor untested. */
     private static final Set<String> markedBugged = new TreeSet<>();
     private static boolean marksLoaded;
 

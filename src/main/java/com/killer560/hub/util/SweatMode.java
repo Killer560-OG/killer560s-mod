@@ -8,9 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Sweat Mode (killer560, 2026-10-14): "add a new setting called sweat mode and have it open google chrome with this
- * link if you click on it. Make the setting description click to enter sweat mode. Have it as a toggle that turns on
- * then opens the web page then will turn back off."
+ * Sweat Mode: a toggle that turns on, opens a web page, then turns itself back off.
  *
  * <p>{@link #enter} turns it on, opens {@link #URL} in Google Chrome (the default browser when Chrome is not
  * installed), and {@link #ON_TICKS} client ticks later it is off again. Nothing is saved: it is never on at start.

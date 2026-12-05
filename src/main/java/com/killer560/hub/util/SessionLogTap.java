@@ -9,8 +9,7 @@ import java.util.Set;
 /**
  * The session's mod log kept in memory: the INFO, WARN and ERROR lines of the mod's own loggers since the game started, the
  * newest {@value #MAX_LINES} of them and at most {@value #MAX_CHARS} characters. {@link ModLog} tees every logger here, always
- * (bugreportmenu-1122: a release jar drops INFO and WARN from latest.log, so a bug report had almost nothing from the mod).
- * Nothing is written to disk or sent anywhere from here: only a bug report the player makes ({@code bugreport/}, its
+ * (a release jar drops INFO and WARN from latest.log). Nothing is written to disk or sent anywhere from here: only a bug report the player makes ({@code bugreport/}, its
  * mod-log.txt) or a ban report while Auto Report Bans is ON ({@code banreport/BanReportFeature}) reads it.
  *
  * <p>Pure Java, no Minecraft class, because ModLog is loaded long before the game.

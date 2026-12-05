@@ -56,12 +56,10 @@ public final class WindowLayoutFeature {
         int verifyRounds;
 
         /** Set in PREPARE when borderless had to be switched off for a Full Monitor (count == 1) placement, so
-         *  it can be switched back on once the window is sitting on the right monitor (killer560, 2026-09-15:
-         *  "if i make it do full monitor can you make it reingauge the borderless fullscreen"). */
+         *  it can be switched back on once the window is sitting on the right monitor. */
         boolean restoreBorderless;
 
-        /** Same idea for vanilla (F11) fullscreen: a Full Monitor placement that started in real fullscreen
-         *  goes back into real fullscreen once the window is on the requested monitor. */
+        /** Same for vanilla (F11) fullscreen. */
         boolean restoreFullscreen;
 
         Request(int monitorIndex, String monitorDevice, String monitorName, int count, int cellIndex, int waitTicks) {
@@ -148,24 +146,20 @@ public final class WindowLayoutFeature {
                     return;
                 }
                 if (com.killer560.hub.compat.McWindow.isFullscreen(window)) {
-                    // Full Monitor asked for the whole screen, so end up back in the same kind of fullscreen the
-                    // user was already in instead of a plain window (killer560, 2026-09-15: "it still doesnt
-                    // reingauge fullscreen... I have to press f11 to refullscreen it").
+                    // Full Monitor ends back in the same kind of fullscreen the user was already in.
                     if (req.count == 1) {
                         req.restoreBorderless = wantsBorderlessFullMonitor();
                         req.restoreFullscreen = !req.restoreBorderless;
                     }
                     window.setWindowed(Math.max(MIN_CONTENT_SIZE, cell[2]), Math.max(MIN_CONTENT_SIZE, cell[3]));
-                    // Callback is a no-op now that isFullscreen() already matches; keeps options.txt from
-                    // re-entering fullscreen next launch.
+                    // Keeps options.txt from re-entering fullscreen next launch.
                     client.options.fullscreen().set(false);
                     client.options.save();
                     req.waitTicks = 3;
                     return;
                 }
                 if (WindowModeConfig.getInstance().isBorderlessFullscreenEnabled()) {
-                    // Full Monitor is exactly what borderless already does, so put it back at the end instead of
-                    // leaving the window merely windowed-at-monitor-size (which keeps the title bar/borders).
+                    // Full Monitor is what borderless already does: put it back at the end.
                     req.restoreBorderless = req.count == 1 && wantsBorderlessFullMonitor();
                     WindowModeFeature.toggle();
                     req.waitTicks = 3;
@@ -203,8 +197,7 @@ public final class WindowLayoutFeature {
                     return;
                 }
                 if (req.count == 1 && !req.restoreBorderless && !req.restoreFullscreen && wantsBorderlessFullMonitor()) {
-                    // Borderless may already have been off when this placement started (e.g. a tiled layout was
-                    // picked first, which turns it off) - Full Monitor still means "cover the screen".
+                    // Borderless may already have been off when this placement started; Full Monitor still covers the screen.
                     req.restoreBorderless = true;
                 }
                 if (req.restoreBorderless) {
@@ -218,9 +211,7 @@ public final class WindowLayoutFeature {
                     if (!com.killer560.hub.compat.McWindow.isFullscreen(window)) {
                         com.killer560.hub.compat.McWindow.enterFullscreen(client, window);
                         client.options.save();
-                        // 26.1.2 defers the real switch to updateFullscreenIfChanged (called once per frame from
-                        // Minecraft.runTick), and it no-ops when its actuallyFullscreen flag already matches - so
-                        // apply it here rather than trusting the next frame to do it.
+                        // The real switch is deferred to updateFullscreenIfChanged; apply it here.
                         window.updateFullscreenIfChanged();
                     }
                 }

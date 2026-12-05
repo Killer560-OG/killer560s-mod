@@ -6,13 +6,11 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Every place the mod hands something to the operating system to open - a folder in Explorer, a link in the
- * default browser, a browser window it launches itself - goes through here, so a test harness can stop a test
- * run from popping windows on the desktop.
+ * Every place the mod hands something to the operating system to open (a folder, a link, a browser it launches) goes
+ * through here, so a test harness can stop a run from popping windows on the desktop.
  *
  * <p>With {@code -Dkiller560.test.noExternalOpen=true} nothing is opened and {@code [TestHook] would open
- * <target>} is logged instead (at WARN, so it survives the root INFO level). Without the property every method
- * does exactly what its call site did before.
+ * <target>} is logged instead (at WARN, so it survives the root INFO level).
  */
 public final class ExternalOpen {
 
@@ -34,8 +32,7 @@ public final class ExternalOpen {
 
     /** {@code McWindow.openPath(path)}, or a log line under the test property. */
     public static void path(Path path) {
-        // Every caller opens a folder, and a feature's folder is only made by its first save (2026-10-26): make it
-        // here so "Open Folder" never opens nothing.
+        // A feature's folder is only made by its first save: make it here so "Open Folder" never opens nothing.
         try {
             if (path != null && !java.nio.file.Files.exists(path)) {
                 java.nio.file.Files.createDirectories(path);

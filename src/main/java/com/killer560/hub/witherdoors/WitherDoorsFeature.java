@@ -17,39 +17,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Wither Doors highlight. killer560: "Also add wither door highlight. Legit should only highlight the
- * closest wither door, cheat should have an option to show every wither door/blood door. Make them red
- * and the closest one green once you get a key and a different color than the other ones."
- * <ul>
- * <li><b>Wither vs Blood:</b> distinguished the same way {@code doorhelpers.DoorScanner} already does it -
- * they are different {@link WitherDoorScanner.DoorType} values, read from the block sitting at the door's
- * anchor position (COAL_BLOCK = Wither, RED_TERRACOTTA = Blood) the first time each door cell is scanned.
- * The legit "closest door" search only ever looks at {@code DoorType.WITHER} cells - a locked Blood door is
- * never considered a candidate for it, so a run with the Blood door closer than every Wither door still
- * highlights the nearest Wither door, not the Blood door.
- * <li><b>Key state:</b> ported from the same three chat lines {@code doorhelpers.LookAtDoorFeature.onChat}
- * already trusts ("has obtained Wither/Blood Key", "Wither/Blood Key was picked up", the "RIGHT CLICK on a
- * WITHER door"/"RIGHT CLICK on the BLOOD DOOR" prompts), independently tracked here since that class's
- * state is private and its listener only fires useful renders while Door Helpers' own cheat-only toggles
- * are on. Like that class, this does not filter by which player's name is in the message - any party
- * member obtaining the key marks it held, same as the existing behavior it mirrors.
- * <li><b>Legit honesty:</b> the closest-door box is always drawn with {@code WorldRenderUtils.renderOutlineBox}
- * (depth-tested, so it disappears behind geometry) - "Show All Doors" (which also draws through walls) only
- * exists as a {@link WitherDoorsConfig} getter gated on {@link BuildVariant#CHEAT_FEATURES_ENABLED}, so the legit
- * jar cannot compile a path that sets it true regardless of a hand-edited config file.
- * <li><b>p3sim:</b> gated on {@code CheatUtils.isOnDungeonServer}, same as Door Helpers.
- * <li><b>Render cost:</b> the door grid scan ({@link WitherDoorScanner}) only touches unscanned cells and
- * re-checks every {@code RESCAN_TICKS} (10) ticks, same as the doorhelpers original. The highlight list
- * itself is rebuilt on the client tick, not the render frame, at most every {@link #CACHE_TTL_MS}; the
- * frame path only walks that cached, already distance-culled list. Everything above (scan, cache rebuild,
- * even the chat listener's early-out) short-circuits the moment {@link WitherDoorsConfig#isEnabled()} is
- * false, so an off Wither Doors costs one boolean check per tick and nothing per frame.
- * </ul>
+ * Wither Doors highlight. Wither and Blood doors are told apart by their anchor block ({@link WitherDoorScanner.DoorType}).
+ * Key state comes from the key chat lines (any party member's key counts). "Show All Doors" (which also draws through
+ * walls) is gated on {@link BuildVariant#CHEAT_FEATURES_ENABLED}. The highlight list is rebuilt on the client tick at
+ * most every {@link #CACHE_TTL_MS}; the frame path only walks the cached list, and everything short-circuits while the
+ * feature is off.
  */
 public final class WitherDoorsFeature {
 
-    /** One ready-to-draw box. Built on the tick, consumed by {@link WitherDoorsRenderer} on the frame. {@code fr/fg/fb}
-     *  is the fill color: the outline's own (the door's state color) unless a custom Fill Color is set. */
+    /** One ready-to-draw box. {@code fr/fg/fb} is the fill color: the outline's own unless a custom Fill Color is set. */
     record DoorBox(AABB box, float r, float g, float b, float fr, float fg, float fb) {
     }
 
@@ -76,22 +52,11 @@ public final class WitherDoorsFeature {
     private static final List<DoorBox> CACHED = new ArrayList<>();
     private static final List<DoorLabel> LABELS = new ArrayList<>();
     private static long cacheStampMs = 0L;
-    /** Matches the scanner's own 10-tick (~500ms) rescan cadence - rebuilding the highlight list any
-     *  faster than the data underneath it can change would just be wasted work. */
+    /** Matches the scanner's 10-tick (~500ms) rescan cadence. */
     private static final long CACHE_TTL_MS = 500L;
 
-    /** Half-width of the highlighted opening, and half-thickness of the wall it sits in - the real door
-     *  frame's exact footprint was not confirmed against a live client, so this is an approximation sized
-     *  like a normal dungeon corridor opening (same category of approximation as the aim point
-     *  {@code doorhelpers.LookAtDoorFeature.aimPoint} already uses for this same anchor). See staging notes.
-     *  <p>
-     *  killer560: "there is a 3 thick layer of door, and it only highlights the middle most portion not the
-     *  outermost as a whole box. It needs to be pushed back and brought forward one." A wither/blood door
-     *  is 3 blocks thick along the axis you walk through it (its anchor block at y=69 is the middle of
-     *  those 3), but the box only ever spanned {@code +-0.55} either side of that anchor - just the middle
-     *  layer. {@code HALF_THIN} now reaches one full block past the anchor in both directions
-     *  ({@code 0.55 + 1.0}), covering all 3 layers, while {@link #HALF_OPEN} (the door's width) and
-     *  {@link #DOOR_Y_MIN}/{@link #DOOR_Y_MAX} (its height) are untouched, per the request. */
+    /** Half-width of the highlighted opening and half-thickness of the wall (an approximation). A door is 3 blocks thick
+     *  around its anchor block, so {@code HALF_THIN} reaches one block past the anchor each way. */
     private static final double HALF_OPEN = 1.5;
     private static final double HALF_THIN = 1.55;
     private static final double DOOR_Y_MIN = 69.0;
@@ -104,8 +69,7 @@ public final class WitherDoorsFeature {
     public static void register() {
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             WitherDoorsRenderer.init();
-            // The Fill style's through-walls pass is WorldRenderUtils' shared no-depth FILLED pipeline; like every
-            // pipeline it must exist before the level renderer precompiles the list, so touch its holder now.
+            // The through-walls fill pipeline must exist before the level renderer precompiles the list.
             com.killer560.hub.util.WorldRenderUtils.initThroughWalls();
         }
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("WitherDoorsFeature.tick", WitherDoorsFeature::tick));
@@ -125,11 +89,11 @@ public final class WitherDoorsFeature {
     private static final java.util.regex.Pattern KEY_OBTAINED_WITHER =
             java.util.regex.Pattern.compile("^[A-Za-z0-9_]{1,16} has obtained Wither Key!?$");
 
-    /** With or without the leading "A " - AutoDoorOpenerFeature had anchored the other form. */
+    /** With or without the leading "A ". */
     private static final java.util.regex.Pattern WITHER_KEY_PICKED_UP =
             java.util.regex.Pattern.compile("^(?:A )?Wither Key was picked up!?$");
 
-    /** "<Name> has obtained Blood Key!" - the Blood half of the pair above, same shape for the same reason. */
+    /** "<Name> has obtained Blood Key!" */
     private static final java.util.regex.Pattern KEY_OBTAINED_BLOOD =
             java.util.regex.Pattern.compile("^[A-Za-z0-9_]{1,16} has obtained Blood Key!?$");
 
@@ -153,22 +117,15 @@ public final class WitherDoorsFeature {
             return;
         }
         if (!com.killer560.hub.doorkeys.DungeonKeys.mayBeKeyOrDoorLine(msg)) {
-            return; // none of the key / door lines below (fps-idle-1015)
+            return;
         }
-        // ANCHORED, mirroring AutoDoorOpenerFeature - which this class's own doc says it mirrors, and
-        // which was anchored on 2026-09-29 while this copy was left on contains(). Display only here (it
-        // recolors the nearest door's highlight), so this was never the ban-shaped version of the bug - but
-        // a stranger typing "has obtained Wither Key" turning his door green reads as the mod being wrong
-        // about a key he does not have.
+        // Anchored patterns, so a player typing a key line cannot recolor a door.
         if (KEY_OBTAINED_WITHER.matcher(msg).matches() || WITHER_KEY_PICKED_UP.matcher(msg).matches()
                 || msg.startsWith("RIGHT CLICK on a WITHER door")) {
             if (!witherKeyHeld) {
                 witherKeyHeld = true;
                 invalidateCache();
             }
-        // The Blood half was left on contains() when the Wither half above was anchored, so the fix only ever
-        // covered one of the two keys: a stranger typing "has obtained Blood Key" anywhere still turned his
-        // blood door green. Same shape, same reason.
         } else if (KEY_OBTAINED_BLOOD.matcher(msg).matches() || BLOOD_KEY_PICKED_UP.matcher(msg).matches()
                 || msg.startsWith("RIGHT CLICK on the BLOOD DOOR")) {
             if (!bloodKeyHeld) {
@@ -220,7 +177,7 @@ public final class WitherDoorsFeature {
             }
         } else {
             WitherDoorScanner.tick(client);
-            // Every tick, not on the cache's 500 ms: "till I enter Fairy" should clear on the step in.
+            // Every tick, not on the cache's 500 ms, so it clears on the step in.
             if (cfg.isFairyDoor()) {
                 FairyDoor.tick(client);
             }
@@ -231,11 +188,11 @@ public final class WitherDoorsFeature {
         rebuild(client, cfg);
     }
 
-    /** @return null while Wither Doors may render, else the reason (mirrors doorhelpers' own gate shape). */
+    /** @return null while Wither Doors may render, else the reason. */
     private static String gate(Minecraft client, WitherDoorsConfig cfg) {
         if (!cfg.isEnabled()) return "disabled";
         if (client.level == null || client.player == null) return "no-player";
-        // Or the dungeon sim, a singleplayer world with no server address (the same allowance Secret Aura makes).
+        // Or the dungeon sim, a singleplayer world with no server address.
         if (!CheatUtils.isOnDungeonServer(client) && !com.killer560.hub.roomsim.SimState.isActive()) {
             return "not on hypixel/p3sim/sim";
         }
@@ -308,10 +265,9 @@ public final class WitherDoorsFeature {
     }
 
     /**
-     * Without Show All Doors, both builds: the doors the held map shows ({@link MapDoors}) - every wither door on it,
-     * the nearest in the key color once a Wither Key is held, the Blood door in its own colors (it used to need Show
-     * All Doors: killer560, 2026-10-15, "For some reason blood door isnt highlighting unless I have all doors on"), and
-     * the Fairy door once it is known. Depth-tested boxes, each with a waypoint label that reads through walls.
+     * Without Show All Doors, both builds: the doors the held map shows ({@link MapDoors}) - every wither door, the
+     * nearest in the key color once a Wither Key is held, the Blood door, and the Fairy door once known. Depth-tested
+     * boxes, each with a waypoint label that reads through walls.
      */
     private static void rebuildFromMap(Minecraft client, WitherDoorsConfig cfg) {
         List<MapDoors.Door> doors = MapDoors.doors(client);
@@ -319,9 +275,8 @@ public final class WitherDoorsFeature {
         Vec3 eye = client.player.getEyePosition();
         double maxSq = (double) cfg.getRenderDistance() * cfg.getRenderDistance();
         MapDoors.Door nearest = null;
-        // The door to open (killer560, 2026-11-03: "goes off of closest door to me by distance not the actual door i need
-        // to open"): the first locked door on the map's room path toward Blood, else the nearest by walking path
-        // (BloodRush.nextDoor); straight-line distance only when the map has no answer.
+        // The door to open: the first locked door on the map's room path toward Blood (BloodRush.nextDoor); straight-line
+        // distance only when the map has no answer.
         int next = -1;
         try {
             com.killer560.hub.livemap.DungeonLayout layout = com.killer560.hub.livemap.DungeonLayout.current();
@@ -377,16 +332,12 @@ public final class WitherDoorsFeature {
     /** "[NPC] Mort: ..." - the run's first line, sent when his countdown ends (Split Timers' RUN_START, anchored). */
     private static final java.util.regex.Pattern MORT_START = java.util.regex.Pattern.compile(
             "^\\[NPC\\] Mort: (?:Here, I found this map when I first entered the dungeon\\.|Right-click the Orb for spells, and Left-click \\(or Drop\\) to use your Ultimate!)$");
-    /** The world Mort's opening line came in: a new world is a new run whichever tick reads it first; a sim rebuild in
-     *  the same world keeps it. */
+    /** The world Mort's opening line came in; a sim rebuild in the same world keeps it. */
     private static Object mortLevel;
 
     /**
-     * Whether the run has started, so there is a map he could be looking at. killer560, 2026-10-15: "the mod should not
-     * show wither doors before mort finishes his countdown and the run actually starts since there is no map the player
-     * can actually see yet". On Hypixel: Mort's opening line was seen in this world, or the held map is already read
-     * (Mort hands it over at that moment), or this world is a rejoin of a run that was already live (Mort does not speak
-     * again, and Auto Clear started there must start, not arm, before the map is read). In the sim: its own countdown said GO.
+     * Whether the run has started, so there is a map to look at. On Hypixel: Mort's opening line was seen in this world,
+     * or the held map is already read, or this world is a rejoin of a live run. In the sim: its own countdown said GO.
      */
     public static boolean runStarted() {
         if (com.killer560.hub.roomsim.SimState.isActive()) {
@@ -435,12 +386,10 @@ public final class WitherDoorsFeature {
     }
 
     private static void addBox(WitherDoorScanner.Door door, int argb) {
-        // From the door's own anchor height (69 on Hypixel, shifted in the sim), not a literal.
         addBox(door.x(), door.z(), door.y(), door.wallAlongZ(), argb);
     }
 
-    /** The Fairy Door ({@link FairyDoor}): the same box, style and fill settings as a wither door, in its own color.
-     *  Its height comes from {@link com.killer560.hub.livemap.DungeonLayout#doorBlock}, which follows the sim's shift. */
+    /** The Fairy Door ({@link FairyDoor}): a wither door's box, style and fill, in its own color. */
     private static void addFairyDoor(Minecraft client, WitherDoorsConfig cfg) {
         int cell = cfg.isFairyDoor() ? FairyDoor.door() : -1;
         if (cell < 0) return;
@@ -466,8 +415,7 @@ public final class WitherDoorsFeature {
         CACHED.add(new DoorBox(box, rgba[0], rgba[1], rgba[2], fill[0], fill[1], fill[2]));
     }
 
-    /** The boxes the last rebuild produced, for tests: {minX, minY, minZ, maxX, maxY, maxZ, r, g, b} each (the outline
-     *  color as 0..1, appended 2026-11-01 so a test can tell a Fairy-colored box from a wither one). */
+    /** The boxes the last rebuild produced, for tests: {minX, minY, minZ, maxX, maxY, maxZ, r, g, b} each (color 0..1). */
     public static List<double[]> cachedBoxes() {
         List<double[]> out = new ArrayList<>();
         for (DoorBox b : CACHED) {
@@ -478,8 +426,7 @@ public final class WitherDoorsFeature {
     }
 
     private static void onWorldRender(LevelRenderContext context) {
-        // The tick decides what is in here; an empty snapshot means "off, not in a dungeon clear, or
-        // nothing near" - no per-frame config or gate re-check needed on top of that.
+        // The tick decides what is in here, so no per-frame gate re-check.
         if (CACHED.isEmpty() && LABELS.isEmpty()) return;
         WitherDoorsConfig cfg = WitherDoorsConfig.getInstance();
         WitherDoorsRenderer.draw(context, CACHED, cfg.isThroughWalls(), cfg.getStyle(), cfg.getFillOpacity() / 100f);

@@ -14,28 +14,20 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
- * The Ribbon Trail (killer560, 2026-10-13, a Roblox "Using Trails" picture: "can you make trails have an option to do
- * something like this as well?"): one continuous band streaming behind the player, the head color at the body running
- * to the tail color at the end, fading to nothing there.
+ * The Ribbon Trail: one continuous band streaming behind the player, head color at the body to tail color at the end,
+ * fading to nothing there.
  *
- * <p>The band is a WORLD-FIXED vertical strip like a Roblox Trail (killer560, 2026-10-14: "it looks to be horizontal and
- * depending on how i move my mouse sometimes it is vertical" / "I want the ribbon to be vertical behind them, not
- * horizontal or any angle"): each point of the path gets two vertices with the SAME x and z, one at the band's bottom
- * and one at its top ({@link #bandBottom}), so nothing about it depends on the camera, pitch, velocity or lean. The
- * old camera-facing billboard flipped between flat and upright as the view swung.
+ * <p>The band is a WORLD-FIXED vertical strip: each point gets two vertices with the SAME x and z, at the band's bottom
+ * and top ({@link #bandBottom}), so nothing depends on the camera, pitch or velocity.
  *
- * <p>Points are taken from the player's INTERPOLATED position every frame, but only every {@link #SPACING} blocks, so
- * the band does not jitter with frame rate or idle wobble; each point remembers when it was laid and expires after
- * Ribbon Length seconds, so standing still lets the band shrink back into the player over that time. At draw time the
- * points (oldest first, then the live anchor) are smoothed with two [1 2 1] passes; the points sit at the feet and
- * the band stands Ribbon Height tall above them.
+ * <p>Points come from the player's INTERPOLATED position every frame but only every {@link #SPACING} blocks, and expire
+ * after Ribbon Length seconds. At draw time the points (oldest first, then the live anchor) get two [1 2 1] smoothing passes.
  *
- * <p>Everything lives in preallocated arrays capped at {@link #MAX_POINTS}: no allocation per frame, one draw call.
- * The finished vertices are written into {@link #verts} before submitting, because on 26.2 the geometry callback runs
- * later in the frame ({@link McRender#inCameraSpace}).
+ * <p>Preallocated arrays capped at {@link #MAX_POINTS}: no allocation per frame, one draw call. The finished vertices are
+ * written into {@link #verts} before submitting, because on 26.2 the geometry callback runs later in the frame
+ * ({@link McRender#inCameraSpace}).
  *
- * <p>One instance per player: {@link #LOCAL} is your own ribbon, and {@link RemoteTrails} keeps one for each player
- * whose shared trail is drawn (2026-10-13). The static test hooks read {@link #LOCAL}.
+ * <p>One instance per player: {@link #LOCAL} is yours, {@link RemoteTrails} keeps the others. The static test hooks read {@link #LOCAL}.
  */
 public final class RibbonTrail {
 
@@ -46,13 +38,13 @@ public final class RibbonTrail {
     public static final int MAX_POINTS = 256;
     /** Blocks between two laid points. */
     public static final double SPACING = 0.2;
-    /** The band's middle as a share of eye height (1.62 standing gives 0.75, so a 1-block band runs 0.25 to 1.25). */
+    /** The band's middle as a share of eye height. */
     private static final double MIDDLE = 0.463;
     /** The band's bottom never goes below this, however tall it is. */
     private static final double MIN_BOTTOM = 0.05;
-    /** Blocks behind him (against his movement, or his facing when still) where the band starts. */
+    /** Blocks behind the player (against movement, or facing when still) where the band starts. */
     private static final double BACK_OFFSET = 0.3;
-    /** Length of the leash that finds "behind him"; longer turns the start of the band round more slowly. */
+    /** Length of the leash that finds "behind"; longer turns the start of the band round more slowly. */
     private static final double LEASH = 0.5;
 
     // Ring buffer of laid points, oldest at (head - count).
@@ -60,12 +52,12 @@ public final class RibbonTrail {
     private final double[] ry = new double[MAX_POINTS];
     private final double[] rz = new double[MAX_POINTS];
     private final long[] rt = new long[MAX_POINTS];
-    /** True for the first point of a piece that starts after a teleport in Break mode (no band joins it to the one before). */
+    /** True for the first point after a Break-mode teleport (no band joins it to the one before). */
     private final boolean[] rbreak = new boolean[MAX_POINTS];
     private int head = 0;
     private int count = 0;
     private ClientLevel lastLevel;
-    // The leash point dragged after his feet, and the unit "behind him" direction it gives.
+    // The leash point dragged after the feet, and the unit "behind" direction it gives.
     private double leashX;
     private double leashZ;
     private double backX;
@@ -176,16 +168,14 @@ public final class RibbonTrail {
     private int idx(int fromOldest) { return Math.floorMod(head - count + fromOldest, MAX_POINTS); }
 
     /**
-     * Lays new points behind {@code player} and draws; called every frame while this ribbon is shown. {@code spec} is
-     * the look ({@code length} is the seconds a point lasts), {@code fadeEnds} the head/tail colors Name Fade uses (null
-     * falls back to the spec's colors), and {@code hidden} lays points but draws nothing (your own ribbon in first
-     * person with Show In First Person off).
+     * Lays new points behind {@code player} and draws, every frame while shown. {@code fadeEnds} are Name Fade's
+     * head/tail colors (null = the spec's colors); {@code hidden} lays points but draws nothing.
      */
     void draw(LevelRenderContext context, Player player, TrailSpec spec, int[] fadeEnds, boolean hidden) {
         draw(context, player, spec, fadeEnds, hidden, RibbonTrailConfig.getInstance().getTeleportMode());
     }
 
-    /** As above, with {@code onTeleport} deciding what the ribbon does across a teleport (see {@link TeleportMode}). */
+    /** As above; {@code onTeleport} decides what the ribbon does across a teleport. */
     void draw(LevelRenderContext context, Player player, TrailSpec spec, int[] fadeEnds, boolean hidden,
               TeleportMode onTeleport) {
         Minecraft client = Minecraft.getInstance();
@@ -203,8 +193,7 @@ public final class RibbonTrail {
 
         float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         Vec3 feet = player.getPosition(partial);
-        // A teleport moves him a long way in one frame. The leash goes with him, so "behind" keeps its direction and the
-        // anchor moves by exactly the jump.
+        // The leash goes with a teleport, so "behind" keeps its direction and the anchor moves by exactly the jump.
         boolean teleported = hasLastFeet
                 && TeleportMode.isTeleport(dist(lastFeetX, lastFeetY, lastFeetZ, feet.x, feet.y, feet.z));
         if (teleported && hasBack) {
@@ -216,10 +205,8 @@ public final class RibbonTrail {
         lastFeetY = feet.y;
         lastFeetZ = feet.z;
         hasLastFeet = true;
-        // Behind him, not inside his body (killer560, 2026-10-13: from the side the red end showed in front of his
-        // legs). "Behind" comes from a point on a short leash dragged after his feet: it always lies back along the way
-        // he came, swings round smoothly as he turns (so the points laid on the way keep the band continuous), and
-        // stays put while he stands still. Before he has moved at all it starts behind his back.
+        // "Behind" comes from a point on a short leash dragged after the feet: it lies back along the way he came,
+        // swings round smoothly on turns and stays put when he stands still. Before any movement it starts behind his back.
         if (!hasBack) {
             double bodyYaw = Math.toRadians(Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot));
             leashX = feet.x + Math.sin(bodyYaw) * LEASH;
@@ -240,7 +227,6 @@ public final class RibbonTrail {
         double az = feet.z + backZ * BACK_OFFSET;
         double ay = feet.y;
 
-        // Lay points every SPACING blocks along the way from the newest point to the anchor.
         if (count == 0) {
             push(ax, ay, az, now, false);
         } else {
@@ -251,7 +237,7 @@ public final class RibbonTrail {
             if (teleported && onTeleport == TeleportMode.BREAK) {
                 push(ax, ay, az, now, true);
             } else if (teleported) {
-                // Connect and Arc: a bridge of points from where he left to where he landed, ending on the anchor.
+                // Connect and Arc: a bridge of points from the takeoff to the landing.
                 int steps = TeleportMode.bridgeSteps(d, SPACING);
                 for (int i = 1; i <= steps; i++) {
                     double t = i / (double) steps;
@@ -265,7 +251,6 @@ public final class RibbonTrail {
                 }
             }
         }
-        // Expire from the tail.
         while (count > 0 && now - rt[idx(0)] > lifeMs) {
             count--;
         }
@@ -276,7 +261,6 @@ public final class RibbonTrail {
             return;
         }
 
-        // Oldest first, then the live anchor (skipped if it sits on the newest point).
         int n = 0;
         for (int i = 0; i < count; i++) {
             int k = idx(i);
@@ -303,11 +287,11 @@ public final class RibbonTrail {
         smooth(px, py, pz, n, brk);
         smooth(px, py, pz, n, brk);
 
-        // Arc length from the tail, normalized: 0 at the tail, 1 at the anchor.
+        // Normalized arc length: 0 at the tail, 1 at the anchor.
         double total = 0;
         along[0] = 0f;
         for (int i = 1; i < n; i++) {
-            // A gap (Break mode) adds no length: the colors run on across it as if the pieces were one band.
+            // A gap adds no length: the colors run on across it.
             if (!brk[i]) {
                 total += dist(px[i - 1], py[i - 1], pz[i - 1], px[i], py[i], pz[i]);
             }
@@ -322,11 +306,10 @@ public final class RibbonTrail {
             along[i] /= (float) total;
         }
 
-        // Strictly vertical: bottom and top share the point's x and z.
         double bottom = bandBottom(player.getEyeHeight(), spec.width());
         double top = bottom + spec.width();
         float baseAlpha = spec.opacity() / 100f;
-        // The chroma phase is the same for every point of a frame: read the clock once, not once per point.
+        // One chroma phase per frame.
         float chromaT = 0f;
         if (spec.mode() == RibbonTrailConfig.ColorMode.CHROMA) {
             long period = (long) ChromaWave.BASE_PERIOD_MS;
@@ -369,7 +352,7 @@ public final class RibbonTrail {
         return o + 7;
     }
 
-    /** One quad per segment, in both windings so it reads the same from either side whatever the culling (double-sided). */
+    /** One quad per segment, in both windings so it is double-sided whatever the culling. */
     private void emit(PoseStack.Pose pose, VertexConsumer buffer) {
         Matrix4f m = pose.pose();
         for (int i = 0; i + 1 < vertPoints; i++) {
@@ -391,12 +374,10 @@ public final class RibbonTrail {
                 .setColor(verts[o + 3], verts[o + 4], verts[o + 5], verts[o + 6]);
     }
 
-    /** Color at {@code u} along the band (1 = at the player, 0 = the tail end). 0xRRGGBB. {@code fadeEnds}: Name Fade's
-     *  head and tail colors, or null to fall back to the spec's own colors. {@code chromaT} is Chroma's 0..1 phase. */
+    /** 0xRRGGBB at {@code u} along the band (1 = at the player, 0 = the tail end); {@code chromaT} is Chroma's 0..1 phase. */
     static int colorAt(TrailSpec spec, int[] fadeEnds, float u, float chromaT) {
         switch (spec.mode()) {
             case CHROMA: {
-                // The colors flow from the player toward the tail as time passes.
                 return ChromaWave.hsv((1f - u) * 0.6f - chromaT, 1f, 1f);
             }
             case NAME_FADE: {

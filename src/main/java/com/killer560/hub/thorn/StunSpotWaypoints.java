@@ -12,11 +12,9 @@ import java.util.List;
 import com.killer560.hub.compat.McRender;
 
 /**
- * Stun-spot waypoints for the Thorn fight - the extension point for killer560's coordinates (none are built in; the
- * list lives in {@code killer560smod-thorn.json} under {@code "stunSpotList"}, see {@link ThornConfig}). Each spot whose
- * {@code floor} matches the current floor ("F4" / "M4" / "ANY") gets a depth-tested block box (legit - same as Secret
- * Waypoints / Waypoint Routes boxes) and, if Stun Spot Labels is on and the spot has a label, a billboard label drawn
- * see-through like Waypoint Routes' numbers.
+ * Stun-spot waypoints for the Thorn fight (none built in; the list lives in {@code killer560smod-thorn.json} under
+ * {@code "stunSpotList"}, see {@link ThornConfig}). Each spot whose {@code floor} matches the current floor ("F4" / "M4" /
+ * "ANY") gets a depth-tested block box (legit) and, if Stun Spot Labels is on and it has a label, a see-through billboard label.
  */
 public final class StunSpotWaypoints {
 

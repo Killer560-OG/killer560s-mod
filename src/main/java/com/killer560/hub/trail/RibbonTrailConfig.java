@@ -9,13 +9,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Settings for the Ribbon Trail cosmetic (killer560, 2026-10-14: "make a trail setting under cosmetics now instead of its
- * own toggle for the ribbon ... The trail though for ribbon can be shared"). Until then the ribbon was a Style of the
- * Trail tab; it is now its own Cosmetics tab and its own file, and the squares {@link TrailConfig} is local only.
- * <p>
- * A vertical band behind the player like a Roblox trail: {@link #getRibbonHeight()} is how tall it stands (the old
- * Ribbon Width, the relay's {@code width}), {@link #getRibbonSeconds()} how long a point lasts. Old saved configs are
- * carried over by {@link TrailConfig#load} ({@link #migrateFrom}).
+ * Settings for the Ribbon Trail cosmetic, which is shareable; the squares {@link TrailConfig} is local only.
+ * {@link #getRibbonHeight()} is how tall the band stands (the old Ribbon Width, the relay's {@code width}),
+ * {@link #getRibbonSeconds()} how long a point lasts. Old saved configs are carried over by {@link #migrateFrom}.
  */
 public final class RibbonTrailConfig {
 
@@ -73,7 +69,7 @@ public final class RibbonTrailConfig {
         return instance;
     }
 
-    /** Gated by Skyblock Only like every other master toggle ({@link SkyblockGate}). */
+    /** Gated by {@link SkyblockGate}. */
     public boolean isEnabled() { return enabled && SkyblockGate.allows(); }
 
     /** The raw saved toggle, ignoring {@link SkyblockGate}. */
@@ -92,7 +88,7 @@ public final class RibbonTrailConfig {
 
     public void setRibbonHeight(float v) { ribbonHeight = clampF(v, MIN_RIBBON_HEIGHT, MAX_RIBBON_HEIGHT); }
 
-    /** How long (seconds) a point of the ribbon lasts - so also how long it takes to shrink away when standing still. */
+    /** Seconds a point lasts, so also how long the band takes to shrink away when standing still. */
     public float getRibbonSeconds() { return ribbonSeconds; }
 
     public void setRibbonSeconds(float v) { ribbonSeconds = clampF(v, MIN_RIBBON_SECONDS, MAX_RIBBON_SECONDS); }
@@ -158,7 +154,7 @@ public final class RibbonTrailConfig {
     }
 
     private static void load0() {
-        // An old Trail file (one with a Style) is split before this file is read.
+        // Splits an old Trail file (one with a Style) before this file is read.
         TrailConfig.getInstance();
         RibbonTrailConfig cfg = new RibbonTrailConfig();
         JsonObject obj = ConfigJson.read(CONFIG_PATH);
@@ -170,9 +166,8 @@ public final class RibbonTrailConfig {
     }
 
     /**
-     * Carries an old Trail file's ribbon settings over (TrailConfig saw a {@code style} key). Style Ribbon turns the
-     * Ribbon Trail on when the Trail was on, with the saved ribbon settings; Style Squares copies the settings only when
-     * this file does not exist yet, and leaves the Ribbon Trail off - nothing visible changes.
+     * Carries an old Trail file's ribbon settings over. Style Ribbon turns the Ribbon Trail on if the Trail was on;
+     * Style Squares copies the settings only when this file does not exist yet and leaves it off.
      */
     static void migrateFrom(JsonObject old, boolean wasRibbon, boolean trailWasOn) {
         if (!wasRibbon && Files.exists(CONFIG_PATH)) return;

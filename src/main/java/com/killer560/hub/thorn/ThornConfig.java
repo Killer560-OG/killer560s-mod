@@ -17,13 +17,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Persisted Thorn (F4/M4 boss) settings - {@code killer560smod-thorn.json}. Everything ships OFF. Every feature getter
- * ANDs {@link SkyblockGate#allows()}; the tab reads the {@code *Raw} getters.
- * <p>
- * <b>Stun spots</b> ({@link #getStunSpots()}) are the extension point for killer560's stun-spot coordinates: a JSON
- * array {@code "stunSpotList": [{"x": 0.0, "y": 0.0, "z": 0.0, "label": "Spot 1", "floor": "ANY"}]} in this file, his three built-in spots by
- * default. {@code floor} is "F4", "M4" or "ANY" (missing = ANY). Coordinates are block coordinates (a waypoint box is
- * drawn on the block at floor(x), floor(y), floor(z)). Hand-edited files load on the next restart or profile apply.
+ * Thorn (F4/M4 boss) settings. Every feature getter ANDs {@link SkyblockGate#allows()}; the tab reads the {@code *Raw}
+ * getters. Stun spots are a hand-editable {@code "stunSpotList"} array of block coordinates with a floor of
+ * "F4", "M4" or "ANY".
  */
 public final class ThornConfig {
 
@@ -47,7 +43,6 @@ public final class ThornConfig {
         }
     }
 
-    // Defaults: Spirit Bear magenta + Spirit Bow cyan are the reference F4Features' own defaults.
     public static final int DEFAULT_BEAR_COLOR = 0xFFFF55FF;
     public static final int DEFAULT_THORN_COLOR = 0xFFFF5555;
     public static final int DEFAULT_MOB_COLOR = 0xFFFFAA00;
@@ -61,12 +56,10 @@ public final class ThornConfig {
     private boolean bearHud = false;
     private boolean showOverkill = false;
     private boolean overkillChat = false;
-    /** killer560: "For overkill chat make an option to send it to party chat as well." Off by default -
-     *  unlike Overkill Chat (client-side only), this is a real message in Party Chat everyone can see. */
+    /** A real message in Party Chat, unlike client-side Overkill Chat. */
     private boolean overkillToParty = false;
 
     private boolean bearEsp = false;
-    /** Highlight on Thorn himself (the ghast boss) - added 2026-09-21 after killer560 looked for one there. */
     private boolean thornEsp = false;
     private int thornColor = DEFAULT_THORN_COLOR;
     private boolean mobEsp = false;
@@ -78,23 +71,21 @@ public final class ThornConfig {
     private float lineWidth = 2.0f;
     /** Cheat build only - see {@link #isThroughWalls()}. */
     private boolean throughWalls = false;
-    /** Cheat build only: every non-bat mob in the Thorn fight, through walls (killer560, 2026-10-15). */
+    /** Cheat build only: every non-bat mob in the Thorn fight, through walls. */
     private boolean allMobsThroughWalls = false;
-    /** Cheat build only: the bats of the Thorn fight, through walls (killer560, 2026-10-15). */
+    /** Cheat build only: the bats of the Thorn fight, through walls. */
     private boolean batsThroughWalls = false;
 
     private boolean stunSpots = false;
     private boolean stunSpotLabels = true;
 
-    // ---- Thorn Triggerbot (cheat build, killer560 2026-11-01) ----
     private boolean triggerbot = false;
     private boolean triggerbotAimed = true;
     private int stunSpotColor = DEFAULT_STUN_SPOT_COLOR;
     private final List<StunSpot> stunSpotList = new ArrayList<>(DEFAULT_STUN_SPOTS);
 
-    /** killer560's own three F4/M4 stun spots (recorded 2026-09-21 in his test instance), each shifted one block down
-     *  as he asked, so the box sits on the block you stand on. The Thorn room is the same on M4, hence ANY. Used
-     *  whenever a config has no saved list of its own; a saved list (even an empty one) always wins. */
+    /** Built-in stun spots, one block down so the box sits on the block you stand on; used when no list is saved
+     *  (a saved empty list wins). The room is the same on M4, hence ANY. */
     public static final List<StunSpot> DEFAULT_STUN_SPOTS = List.of(
             new StunSpot(-5.0, 83.0, 27.0, "Stun 1", "ANY"),
             new StunSpot(27.0, 81.0, 18.0, "Stun 2", "ANY"),
@@ -139,9 +130,7 @@ public final class ThornConfig {
             }
         }
         if (obj != null) {
-            // A "Thorn as a whole" switch (2026-10-13) sat over the counter, the highlights and the stun spots and is gone
-            // (2026-10-15): they are independent. A file saved with it OFF had them all standing down, so they load OFF
-            // (see below); the key is not written back.
+            // Old "Thorn as a whole" switch: a file saved with it OFF loads every feature OFF; the key is not written back.
             boolean legacyWholeOff = obj.has("thornEnabled") && !ConfigJson.getBool(obj, "thornEnabled", true);
             BOOLS.load(cfg, obj);
             cfg.thornColor = ConfigJson.getInt(obj, "thornColor", DEFAULT_THORN_COLOR);
@@ -166,7 +155,6 @@ public final class ThornConfig {
             if (spots != null) {
                 cfg.stunSpotList.clear();
                 for (JsonElement el : spots) {
-                    // One malformed entry is skipped on its own; the rest still load.
                     if (el == null || !el.isJsonObject()) continue;
                     JsonObject o = el.getAsJsonObject();
                     double x = ConfigJson.getDouble(o, "x", Double.NaN);
@@ -207,7 +195,6 @@ public final class ThornConfig {
 
     private static boolean cheat() { return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED; }
 
-    /** The Skyblock gate, which every effective getter below ANDs in. */
     private boolean live() { return SkyblockGate.allows(); }
 
     public boolean isBearHudEnabled() { return bearHud && live(); }
@@ -268,17 +255,16 @@ public final class ThornConfig {
         lineWidth = Math.max(MIN_LINE_WIDTH, Math.min(MAX_LINE_WIDTH, Math.round(v * 2.0f) / 2.0f));
     }
 
-    /** Same rule as Dungeon Mob Highlight: the legit jar can never report true, even from a copied cheat-build config. */
+    /** The legit jar never reports true, even from a copied cheat-build config. */
     public boolean isThroughWalls() { return cheat() && throughWalls; }
     public boolean getThroughWallsRaw() { return throughWalls; }
     public void setThroughWalls(boolean v) { throughWalls = v; }
 
-    /** Every non-bat mob drawn through walls: its own switch, independent of the highlights above. Never true in the legit jar. */
+    /** Independent of the highlights; never true in the legit jar. */
     public boolean isAllMobsThroughWalls() { return cheat() && allMobsThroughWalls && live(); }
     public boolean getAllMobsThroughWallsRaw() { return allMobsThroughWalls; }
     public void setAllMobsThroughWalls(boolean v) { allMobsThroughWalls = v; }
 
-    /** The bats drawn through walls. Never true in the legit jar. */
     public boolean isBatsThroughWalls() { return cheat() && batsThroughWalls && live(); }
     public boolean getBatsThroughWallsRaw() { return batsThroughWalls; }
     public void setBatsThroughWalls(boolean v) { batsThroughWalls = v; }

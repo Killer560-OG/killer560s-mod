@@ -9,9 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** "Confine Mouse In Menus" (killer560, 2026-10-24). OFF by default since 2026-11-04 (killer560: "by default confine mouse in menus should be off").
- *  Before that an unsaved value followed borderless fullscreen.
- *  The key is only written once it has been set. */
+/** "Confine Mouse In Menus", OFF by default. The key is only written once it has been set. */
 public final class ConfineMouseConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-window-confinemouse.json");
@@ -67,7 +65,7 @@ public final class ConfineMouseConfig {
 
     public void setEnabled(boolean v) { enabled = v; }
 
-    /** Only In Dungeons (killer560, 2026-11-01): confine only while in a Catacombs run. */
+    /** Only In Dungeons: confine only while in a Catacombs run. */
     public boolean isOnlyInDungeons() { return onlyInDungeons; }
 
     public void setOnlyInDungeons(boolean v) { onlyInDungeons = v; }

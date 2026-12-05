@@ -5,12 +5,10 @@ import org.slf4j.Logger;
 import java.util.function.BooleanSupplier;
 
 /**
- * One boolean per switched feature, read by {@link FeatureGuard}'s gated wrappers instead of calling into the feature
- * (fps-idle-2-1016, 2026-10-16).
+ * One boolean per switched feature, read by {@link FeatureGuard}'s gated wrappers instead of calling into the feature.
  *
- * <p>A tick or render listener that returns at once still costs 1-2 us, nearly all of it cache misses on its own code,
- * its config class and its config object (testkit {@code EventSpan} and a no-probe JFR, every switch off). A gated
- * listener is skipped with one read of {@link #ON}, an array every gated listener shares, so it stays in cache.
+ * <p>A tick or render listener that returns at once still costs 1-2 us, nearly all cache misses on its own code and
+ * config. A gated listener is skipped with one read of {@link #ON}, an array every gated listener shares.
  *
  * <p>Each bit is a CONSERVATIVE "might do something": its gate reads only the stored setting fields (never
  * {@code SkyblockGate.allows()}, the dungeon state or anything else that changes without a setter), so a false bit means

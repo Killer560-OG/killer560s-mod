@@ -8,38 +8,25 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
  * A server-tick clock driven by the server's pings where they are one a tick. Every server-tick countdown (Tick Timers,
  * mask cooldowns, Blood Camp, ...) and Split Timers' lag run on it, so a server stall pauses them as it pauses the server.
  * <p>
- * <b>hypixel.net (tickfix3-1104).</b> Hypixel sends one ping a tick whose id steps by one (-642, -643, -644, ...) and,
- * between them, pings with random ids (his 2026-11-04 log, "first ping ids": [-642, -643, -26967, -380, -9038, -644]):
- * about 1.13 non-zero pings per 50 ms of wall time over a 48 s Goldor phase. Other implementations count every non-zero ping;
- * here only the CHAIN counts ({@link #chain}), from the first ping after a join, with no trust to earn: the clock is trusted
- * at once. The chain is not one a tick either (goldor2-1104): his census lines read 0.99 to 1.18 CHAIN pings per 50 ms (the
- * extra transactions step the same counter), and his mask procs fell on exact 60-tick multiples of WALL time while the chain
- * ran 5% ahead (Goldor's line drifted 6, 10, 12, -13 ticks off them). So a chain ping counts only while the count stays within
+ * <b>hypixel.net.</b> Hypixel sends one ping a tick whose id steps by one (-642, -643, -644, ...) plus pings with random
+ * ids between them, so only the CHAIN counts ({@link #chain}) and the clock is trusted at once. The chain runs up to ~5%
+ * ahead of wall time (extra transactions step the same counter), so a chain ping counts only while the count stays within
  * {@link #HYPIXEL_SLACK} of the wall clock ({@link #withinWall}); a stall banks credit for its catch-up burst, at most
- * {@link #HYPIXEL_CREDIT} ticks (a server more than 2 s behind skips the rest, it does not catch them up). The wall clock
- * is not the server's clock, though (masktimer-1105, his 2026-11-05 run): after a 1.6 s stall that the server did not catch
- * up, the extras filled the banked credit and the count ran 12 ticks ahead of the server, so Goldor's line read 12 off his
- * next mask proc, and Storm's Purple counted its 62 ticks in 59.3 ticks of wall time after a 3.5 s stall. So the server's
- * own tick count, the game time of its time packet (once a second), holds the count ({@link #onServerTime}): a count
- * behind it by more than {@link #TIME_SLACK} moves up to it at once (ticks the cap or a frozen client held back), a count
- * ahead of it counts no chain ping until the wall clock has paid the lead back (never down). goldfix-1104's pace rule (pings ahead of the wall clock end the trust) read the random ids as a server pinging
- * faster than it ticks and untrusted real Hypixel, so Split Timers hid every lag figure and every timer ran on client ticks.
- * "Real" hypixel.net is the address AND a non-local remote: the testkit labels its loopback GrimAC server mc.hypixel.net,
- * and Grim's transaction ids form a chain too (-(counter &amp; 0x7FFF), a hit adds several), so they must never count.
+ * {@link #HYPIXEL_CREDIT} ticks. The wall clock is not the server's, so the game time of its time packet (once a second)
+ * holds the count ({@link #onServerTime}): a count behind it moves up at once, one ahead counts no chain ping until the
+ * wall clock pays the lead back (never down). "Real" hypixel.net is the address AND a non-local remote: the testkit's
+ * loopback Grim server is labeled mc.hypixel.net and its transaction ids form a chain too, so they must never count.
  * <p>
  * <b>Any other server</b> is trusted only after two 20-client-tick windows in a row in which at least
- * {@link #TRUST_TICKS_WITH_PING} ticks saw a ping and no more than {@link #MAX_WINDOW_PINGS} came in all (GrimAC's ~15
- * transactions a second fail it; testkit 177, 792), loses it after two failing windows, and loses it for the rest of the
- * world once its pings run more than {@link #MAX_EXCESS} ahead of the wall clock (goldfix-1104: a quiet Grim server pings
- * about once a tick, then every hit adds transactions; 1102-hx-goldor-tick read the hits 5, 3, 7, 11 ticks late). A loaded
- * one banks lag below the wall clock and so never trips that rule: while trusted its pings count only within
- * {@link #HYPIXEL_SLACK} of the wall clock too ({@link #withinWall}, gold-flake-1105).
+ * {@link #TRUST_TICKS_WITH_PING} ticks saw a ping and no more than {@link #MAX_WINDOW_PINGS} came in all (Grim's ~15
+ * transactions a second fail it), loses it after two failing windows, and for the rest of the world once its pings run
+ * more than {@link #MAX_EXCESS} ahead of the wall clock. While trusted its pings count only within
+ * {@link #HYPIXEL_SLACK} of the wall clock too ({@link #withinWall}).
  * <p>
- * The clock is one count: each counted ping advances it while trusted; while not, it follows the client's game time (a
- * tick a tick, plus forward set-time corrections; never down), so it is continuous across a change of source.
- * {@link #deficitTicksSince} is how far it is behind the client's ticks (a catch-up burst pays it back);
- * {@link #stallTicksSince} is {@link StallLag}'s lag in ticks (stalls the server did not catch up with a burst, and a slow server). Once per world, 60 s after its first ping, one INFO line
- * gives the ping census (ids 0 and non-zero, chain and off-chain, per 50 ms of wall time, chain direction).
+ * The clock is one count: each counted ping advances it while trusted; while not, it follows the client's game time
+ * (never down), so it is continuous across a change of source. {@link #deficitTicksSince} is how far it is behind the
+ * client's ticks; {@link #stallTicksSince} is {@link StallLag}'s lag in ticks. Once per world, 60 s after its first ping,
+ * one INFO line gives the ping census.
  */
 public final class PerTickServerClock {
 
@@ -57,8 +44,7 @@ public final class PerTickServerClock {
     /** hypixel.net: credit a stall banks for its catch-up burst (vanilla catches up at most 2 s of ticks, then skips). */
     static final double HYPIXEL_CREDIT = 40.0;
     private static final long CENSUS_NANOS = 60_000_000_000L;
-    /** hypixel.net: the count may differ from the server's game time by this much (whether a tick's ping or its time packet
-     *  comes first) before {@link #onServerTime} moves it. */
+    /** hypixel.net: the count may differ from the server's game time by this much before {@link #onServerTime} moves it. */
     static final long TIME_SLACK = 1L;
     /** A game time this far past the last one is not the next second of the same world: map the count to it afresh. */
     private static final long TIME_GAP = 400L;
@@ -134,7 +120,7 @@ public final class PerTickServerClock {
                 delta = 1L; // a new world's game time says nothing about the old one's
             }
             lastGameTime = gameTime;
-            // A wild jump (a /time command) counts as one tick, a correction BACKWARDS as none (2026-11-03, timers2).
+            // A wild jump (a /time command) counts as one tick, a correction BACKWARDS as none.
             onClientTick(Math.abs(delta) > 100L ? 1L : Math.max(0L, delta));
         }));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
@@ -162,9 +148,8 @@ public final class PerTickServerClock {
         hypixel = on;
     }
 
-    /** Testkit (logic suite): act as if connected to the real hypixel.net (true), not (false), or by the connection (null).
-     *  While true every ping is timed on the test's own wall clock ({@link #tickForTest} moves it 50 ms), so hand-driven
-     *  ticks run at 20 a second and the wall cap ({@link #withinWall}) judges them as it would a real stream. */
+    /** Testkit: act as the real hypixel.net (true), not (false), or by the connection (null). While true every ping is
+     *  timed on the test's own wall clock ({@link #tickForTest} moves it 50 ms). */
     public static synchronized void hypixelForTest(Boolean on) {
         forcedHypixel = on;
         hypixel = on != null && on;
@@ -298,9 +283,7 @@ public final class PerTickServerClock {
         return since;
     }
 
-    /** A ping the clock would count: whether it does, i.e. the count stays within {@link #HYPIXEL_SLACK} of the wall
-     *  clock. Every server, not only hypixel.net (gold-flake-1105): a loaded GrimAC server earns the trust (a slow client
-     *  sees a ping every tick) and its per-hit transactions then ran Goldor's line 4 ticks ahead a cycle. */
+    /** Whether a ping counts, i.e. the count stays within {@link #HYPIXEL_SLACK} of the wall clock. Every server. */
     private static boolean withinWall(double since) {
         if (since >= 0.0) {
             wallExcess = Math.max(-HYPIXEL_CREDIT, wallExcess - since);
@@ -423,8 +406,7 @@ public final class PerTickServerClock {
             return (int) Math.max(0L, Math.min(100L, delta));
         }
 
-        /** Ticks the next {@link #take} will return so far: a timer set now adds them, so the ticks before it are not
-         *  taken from it (a mask proc set mid-tick read 1 tick short, masktimer-1105). */
+        /** Ticks the next {@link #take} will return so far: a timer set now adds them, so earlier ticks are not taken from it. */
         public int pending() {
             return last == Long.MIN_VALUE ? 0 : (int) Math.max(0L, Math.min(100L, clock - last));
         }
@@ -471,8 +453,7 @@ public final class PerTickServerClock {
                 trusted = true;
             }
         } else if (windowGaps == 1 && windowTicksWithPing >= WINDOW_TICKS / 2) {
-            // One stall (a 359 ms one split by the window boundary failed two windows and ended the trust, so the clock ran on
-            // client ticks while the server's catch-up ticks came in: oldflakes-1121): neither a good window nor a failing one.
+            // One stall: neither a good window nor a failing one.
         } else {
             goodWindows = 0;
             if (trusted && ++shortWindows >= 2) {
@@ -487,8 +468,7 @@ public final class PerTickServerClock {
         }
     }
 
-    /** The clock's state in words, for the Tick Timer Audit ({@link TickAudit}): trusted or not, hypixel.net's chain or
-     *  the pace rule, the wall credit (ticks the count may still gain on the wall clock) and the raw pings. */
+    /** The clock's state in words, for the Tick Timer Audit ({@link TickAudit}). */
     public static synchronized String auditState() {
         return String.format(java.util.Locale.ROOT, "%s, %s, wall credit %.1f, %d pings", trusted ? "trusted" : "untrusted",
                 hypixel ? (offChain ? "hypixel.net chain (last ping off it)" : "hypixel.net chain")
@@ -507,8 +487,8 @@ public final class PerTickServerClock {
         }
     }
 
-    /** The server's lag since {@code mark}, in 50 ms ticks ({@link StallLag}: 0 while it is not trusted, a stall counts in
-     *  full unless a catch-up burst pays it back (splitlag-1116), network jitter counts nothing; bcstall-1105). For a lag READING. */
+    /** The server's lag since {@code mark}, in 50 ms ticks ({@link StallLag}: 0 while untrusted; a catch-up burst pays a
+     *  stall back, jitter counts nothing). For a lag READING. */
     public static long stallTicksSince(long[] mark) {
         if (mark == null || mark.length < 3) {
             return 0L;
@@ -539,8 +519,7 @@ public final class PerTickServerClock {
         return hypixel;
     }
 
-    /** Whether the ping being handled now is one of hypixel.net's random-id pings, not a tick (for ServerTickClock's raw
-     *  ping listeners, which run right after {@link #onPingId}: ServerLag skips it, or it would split a stall's gap). */
+    /** Whether the ping being handled now is one of hypixel.net's random-id pings, not a tick (ServerLag skips it). */
     public static boolean offChain() {
         return offChain;
     }
@@ -557,8 +536,7 @@ public final class PerTickServerClock {
         onPing(id, Long.MIN_VALUE);
     }
 
-    /** Testkit: a per-tick ping timed on the test's own wall clock ({@link #tickForTest} moves it 50 ms), so the pace check
-     *  sees it. {@link #pingForTest} is not paced: cases push the clock ahead with hundreds of pings at once. */
+    /** Testkit: a per-tick ping timed on the test's own wall clock, so the pace check sees it ({@link #pingForTest} is unpaced). */
     public static void pingForTestTimed() {
         onPing(testChainId--, testNanos);
     }
@@ -568,8 +546,7 @@ public final class PerTickServerClock {
         onServerTime(gameTime, testNanos);
     }
 
-    /** Testkit: set the test's wall clock to {@code ms} (pings and time packets are timed on it, and Split Timers' lag
-     *  reads it too, until the next {@link #hypixelForTest}), so a case can place a ping at any millisecond. */
+    /** Testkit: set the test's wall clock to {@code ms} (pings, time packets and Split Timers' lag read it until the next {@link #hypixelForTest}). */
     public static void wallForTest(long ms) {
         testNanos = ms * 1_000_000L;
         testWallMs = ms;
@@ -595,8 +572,7 @@ public final class PerTickServerClock {
 
     private static int holdLeft;
 
-    /** Testkit: a server stall of {@code ticks} server ticks (the clock skips that many pings, or client ticks while
-     *  untrusted), as Hypixel's 1.85 s one on 11-29 did, inside a client that runs in lockstep with its server. */
+    /** Testkit: a server stall of {@code ticks} server ticks (the clock skips that many pings, or client ticks while untrusted). */
     public static synchronized void holdForTest(int ticks) {
         holdLeft = ticks;
     }

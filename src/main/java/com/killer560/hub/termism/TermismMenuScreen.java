@@ -12,15 +12,9 @@ import java.util.List;
 import java.util.Random;
 import com.killer560.hub.compat.McCompat;
 
-/** Entry menu for Termism, killer560's own practice-mode request (2026-09-09): open via {@code /termism}
- *  or a settings button, "a button for random and then a button for each of the other actual terminals...
- *  if I press random, it will never be able to select the Melody option." Round 18 (2026-09-09) added
- *  Melody its own dedicated button per killer560's follow-up "add melody [but] make it so the random
- *  button will never select melody" - Melody still has no real "correct slot" solving logic (see
- *  {@code TerminalSolverFeature}'s own doc on why it's the one type with no solver), but its real
- *  mechanic is a genuine timing puzzle (decompiled as
- *  reference) that IS practicable on its own terms - it's just excluded from {@link #PRACTICE_TYPES} so
- *  Random/New Puzzle can never land on it by chance. */
+/** Entry menu for Termism (practice mode), opened via {@code /termism} or a settings button: a Random button and one
+ *  per terminal type. Melody has its own button (a timing puzzle, no solver) but is excluded from
+ *  {@link #PRACTICE_TYPES} so Random/New Puzzle never picks it. */
 public class TermismMenuScreen extends Screen implements com.killer560.hub.gui.MenuThemedScreen {
 
     /** The Theme setting this screen follows (ScreenThemes; "Theme Default" = the menu's theme). */
@@ -35,9 +29,7 @@ public class TermismMenuScreen extends Screen implements com.killer560.hub.gui.M
     @Override
     public int[] themedPanelBounds() { return themedBounds.clone(); }
 
-    // Package-visible (not private) so TermismPracticeScreen's own "New Puzzle" reroll (killer560's
-    // "make it completely random from all puzzles besides melody" request, 2026-09-09) can reuse the
-    // exact same never-Melody type pool this menu's own Random button already draws from.
+    // Package-visible so TermismPracticeScreen's New Puzzle reroll reuses the same never-Melody pool.
     static final List<TerminalType> PRACTICE_TYPES = List.of(
             TerminalType.PANES, TerminalType.RUBIX, TerminalType.NUMBERS,
             TerminalType.STARTS_WITH, TerminalType.SELECT
@@ -60,7 +52,6 @@ public class TermismMenuScreen extends Screen implements com.killer560.hub.gui.M
         this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("§6Random"), btn ->
                         open(PRACTICE_TYPES.get(random.nextInt(PRACTICE_TYPES.size()))))
                 .bounds(x, y, width, 20).build());
-        // More room between Random and the terminal buttons (killer560, 2026-10-18).
         y += 34;
 
         for (TerminalType type : PRACTICE_TYPES) {
@@ -68,8 +59,7 @@ public class TermismMenuScreen extends Screen implements com.killer560.hub.gui.M
                     .bounds(x, y, width, 20).build());
             y += 24;
         }
-        // Deliberately outside PRACTICE_TYPES/the loop above - present as its own option, but never
-        // reachable via Random or New Puzzle's reroll (both only ever draw from PRACTICE_TYPES).
+        // Outside PRACTICE_TYPES on purpose: never reachable via Random or New Puzzle.
         this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal(TerminalType.MELODY.displayName()), btn -> open(TerminalType.MELODY))
                 .bounds(x, y, width, 20).build());
         y += 38;
@@ -82,7 +72,7 @@ public class TermismMenuScreen extends Screen implements com.killer560.hub.gui.M
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        // The menu theme (screen sweep, 2026-10-13): a panel round the list with the title in its header bar.
+        // The menu theme: a panel round the list with the title in its header bar.
         ScreenChrome.backdrop(graphics, this.width, this.height);
         int px = this.width / 2 - 130;
         int py = this.height / 2 - 152;

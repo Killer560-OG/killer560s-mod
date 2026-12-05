@@ -10,11 +10,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * The Object Hider pack's single entity cancel point, 26.3 copy; the 26.2 copy (src/mc26_2) explains the hook. 26.3's
- * {@code shouldRender} gained a trailing {@code float} (javap, 26.3:
- * {@code <E extends Entity> boolean shouldRender(E, Frustum, double, double, double, float)}, called from
- * {@code LevelExtractor}), so the handler's arguments differ and a single shared file would fail Mixin's descriptor
- * check at load on one version.
+ * The Object Hider pack's single entity cancel point, 26.3 copy: {@code shouldRender} has a trailing {@code float}, so
+ * the handler differs from 26.2's and one shared file would fail Mixin's descriptor check on one version.
  */
 @Mixin(EntityRenderDispatcher.class)
 public abstract class ObjectHiderRenderMixin {

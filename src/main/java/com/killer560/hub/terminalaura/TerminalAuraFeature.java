@@ -23,19 +23,10 @@ import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Terminal Aura - opens P3 terminals by itself when you walk past one, cheat build only, default OFF.
- * A port of the {@code TerminalAura} (credited there to Kyleen), asked for by killer560 2026-09-16:
- * "it should be just like every other aura that you have implemented just for terminals".
+ * Terminal Aura (cheat only): right-clicks the "Inactive Terminal" armor stand in range to open it; solving is Auto Terminals' job.
  * <p>
- * This only <i>opens</i> a terminal - it right-clicks the "Inactive Terminal" armor stand. Solving what
- * is inside is Auto Terminals' job, and the two are independent: with Auto Terminals off, this just saves
- * the click that opens the GUI.
- * <p>
- * The CAMERA never moves. A terminal your look already hits is clicked as it is. One your look misses - behind you
- * at Aura FOV Any - drew GrimAC's {@code Hitboxes} flag (testkit 414, 2026-10-07), because the interact named an
- * entity the reported rotation does not point at. With Turn To Terminal on (the default) the aura turns your BODY to
- * it with {@link BodyAim} on one tick, so that tick's movement packet reports a look that hits the stand, clicks on
- * the next, and gives the body back to your view the tick after; the camera is held still throughout.
+ * The CAMERA never moves. A terminal the look misses draws GrimAC {@code Hitboxes}, so with Turn To Terminal on the
+ * aura turns the BODY to it with {@link BodyAim} on one tick, clicks on the next, and gives the body back the tick after.
  */
 public final class TerminalAuraFeature {
 
@@ -71,19 +62,8 @@ public final class TerminalAuraFeature {
     }
 
     /**
-     * Whether a movement key is being HELD, which is not the same question as whether the player is moving.
-     *
-     * <p>killer560 (2026-10-01): "holding any movement key at all whatsoever, not necessarily having velocity."
-     * So this reads the key states and never the velocity. The two genuinely differ, and in both directions:
-     * walking into a wall holds a key with no velocity at all, and being knocked across the platform by Goldor
-     * gives plenty of velocity with no key down. He asked for the key.
-     *
-     * <p>The four directions and jump. SNEAK is deliberately NOT one of them: it does not move you, and it is
-     * held down for the whole of an etherwarp, so counting it would switch the aura off every time he warped
-     * between terminals - which is the opposite of useful. Say the word and it goes in.
-     *
-     * <p>Same idiom as {@code BloodRush.userInput}, including the open-screen test: a key cannot be "held" for
-     * movement while a GUI has the keyboard.
+     * Whether a movement key is HELD (the key states, never the velocity). The four directions and jump; sneak is not
+     * counted, it is held through every etherwarp. No key counts while a screen is open.
      */
     private static boolean movementKeyHeld(Minecraft client) {
         var o = client.options;
@@ -94,8 +74,7 @@ public final class TerminalAuraFeature {
 
     private static void tick(Minecraft client) {
         LocalPlayer player = client.player;
-        // Before every other check, so a body turned for a terminal is always given back - even if the aura was
-        // switched off or a screen opened in between.
+        // First, so a turned body is always given back.
         AIM.tick(player, pendingStand != null);
         TerminalAuraConfig cfg = TerminalAuraConfig.getInstance();
         if (!cfg.isEnabled() || player == null || client.level == null || client.gameMode == null) {
@@ -110,8 +89,7 @@ public final class TerminalAuraFeature {
             clickPending(client, player);
             return;
         }
-        // Any open screen means a terminal (or anything else) is already up - clicking another one
-        // underneath it would queue a second GUI on top of the one being solved.
+        // An open screen: a second click would queue another GUI over the one being solved.
         if (com.killer560.hub.util.ModScreens.blocksAutomation(client) || player.isDeadOrDying()) {
             unanswered = 0;
             logGate(player.isDeadOrDying() ? "dead" : "a screen is open");
@@ -136,8 +114,7 @@ public final class TerminalAuraFeature {
         }
         if (cfg.isLeapDelayEnabled()
                 && now - LeapManager.lastLeapMs() < (long) (cfg.getLeapDelaySeconds() * 1000.0)) {
-            // Just landed from a leap: the terminals around the landing spot usually belong to whoever
-            // you leapt to, so hold off rather than stealing the one they were walking into.
+            // Just leapt: the terminals here usually belong to whoever you leapt to.
             logGate("leap delay");
             return;
         }
@@ -156,9 +133,8 @@ public final class TerminalAuraFeature {
         boolean keys = com.killer560.hub.util.PacketLook.keysHeld(player);
         String how = t.lookHits() ? "its own look" : "a one-packet look";
         if (!t.lookHits() && (keys || com.killer560.hub.ap3.Ap3Executor.isRunning())) {
-            // An AP3 route walks by this body, or he does: no turn (ap3auralook-1116; owner 11-16 "My auras can never
-            // affect my movement"). The aim rides one movement packet (util/PacketLook) and the click goes the tick after;
-            // a full aim must be grounded (airborne drew Hitboxes, 1116-movingclick-probe), a pitch-only one need not be.
+            // An AP3 route or the player walks by this body: no turn. The aim rides one movement packet
+            // (util/PacketLook) and the click goes the tick after; a full aim must be grounded (airborne drew Hitboxes).
             net.minecraft.world.phys.AABB box = t.stand().getBoundingBox();
             java.util.function.BiPredicate<net.minecraft.world.phys.Vec3, net.minecraft.world.phys.Vec3> ray =
                     (a, b) -> box.contains(a) || box.clip(a, b).isPresent();
@@ -170,7 +146,7 @@ public final class TerminalAuraFeature {
                     logGate("AP3 route runs: no turn, look misses " + TerminalStands.describe(t.stand()));
                     return;
                 }
-                // Keys held: a pitch-only look, else the click goes with no look (Hitboxes, his accepted exception).
+                // Keys held: a pitch-only look, else the click goes with no look (accepted Hitboxes exception).
                 com.killer560.hub.util.PacketLook.Moving m = com.killer560.hub.util.PacketLook.whileMoving(player, t.hit(), ray,
                         cfg.getRange() + 1.0);
                 if (m == com.killer560.hub.util.PacketLook.Moving.WAIT) {
@@ -178,8 +154,7 @@ public final class TerminalAuraFeature {
                     return;
                 }
                 if (m == com.killer560.hub.util.PacketLook.Moving.NO_LOOK && !com.killer560.hub.util.GrimHitBuffer.clear()) {
-                    // A missed entity click in the last few makes the server cancel any click whose look misses
-                    // (GrimAC Reach cancelBuffer): wait for a look that meets the stand instead of clicking into nothing.
+                    // After a missed entity click the server cancels any click whose look misses (GrimAC Reach cancelBuffer).
                     logGate("keys held: no-look click would be canceled (missed-hit buffer "
                             + com.killer560.hub.util.GrimHitBuffer.value() + ") at " + TerminalStands.describe(t.stand()));
                     return;
@@ -188,7 +163,7 @@ public final class TerminalAuraFeature {
             }
         }
         if (!t.lookHits() && cfg.isTurnToTerminal() && !keys && !com.killer560.hub.ap3.Ap3Executor.isRunning()) {
-            // Turn this tick, click next tick, once this tick's movement packet has reported the turned look.
+            // Turn now, click next tick, after this tick's movement packet reports the turned look.
             float[] aim = aimAt(player, t.stand());
             AIM.turnTo(player, aim[0], aim[1]);
             pendingStand = t.stand();
@@ -261,11 +236,9 @@ public final class TerminalAuraFeature {
     }
 
     /**
-     * The nearest terminal within {@code range} in any direction, or null - for AP3's Term Aura node. killer560
-     * (2026-09-22): "once I step onto it if there is a term in my range it will click it to open it once... It should
-     * effectively toggle term aura for a packet if that makes sense. But not actually turn the setting on or off" - so
-     * this deliberately does NOT read {@link TerminalAuraConfig#isEnabled()}. The node owns the timing, the body turn
-     * ({@link #aimAt}) and the retry, and sends with {@link #clickNow}.
+     * The nearest terminal within {@code range} in any direction, or null, for AP3's Term Aura node. Deliberately does
+     * NOT read {@link TerminalAuraConfig#isEnabled()}: the node owns the timing, the turn ({@link #aimAt}) and the retry,
+     * and sends with {@link #clickNow}.
      */
     public static Target nearest(Minecraft client, Player player, double range) {
         return pick(client, player, range, TerminalAuraConfig.MAX_FOV);
@@ -328,34 +301,25 @@ public final class TerminalAuraFeature {
         Vec3 look = player.getViewVector(1f).normalize();
         boolean fullCircle = fovDegrees >= TerminalAuraConfig.MAX_FOV;
         double minFovDot = Math.cos(Math.toRadians(fovDegrees / 2.0));
-        // Sorted by distance, so "the nearest terminal" is what actually happens.
-        //
-        // This walked getEntitiesOfClass order and took the first one in range, which is chunk and spawn
-        // order - not distance. With two terminals close together it could reach past the one he is standing
-        // at for the one behind it. The class doc already claimed nearest; now it is true.
+        // Sorted by distance; the entity list order is chunk and spawn order.
         List<ArmorStand> stands = new java.util.ArrayList<>(
                 TerminalStands.near(client.level, player, range));
         stands.sort(java.util.Comparator.comparingDouble(
                 st -> eyes.distanceToSqr(TerminalStands.center(st))));
         for (ArmorStand stand : stands) {
             Vec3 center = TerminalStands.center(stand);
-            // Since Hypixel's 2026 terminal update a terminal does not open from below: the reference (another mod's fork,
-            // 077adbe/44eac98, 2026-10-07) skips any stand whose feet are above your EYES, not your feet.
+            // A terminal does not open from below: skip any stand whose feet are above your eyes.
             if (eyes.y < stand.getY()) continue;
             if (!fullCircle && center.subtract(eyes).normalize().dot(look) < minFovDot) continue;
-            // To the BOX. The center reads further than the server measures, so a terminal at the edge of
-            // the 3.0 entity limit was refused when it was really in range.
+            // To the BOX: the center reads further than the server measures.
             if (com.killer560.hub.util.BlockHits.boxDistanceSq(eyes,
                     stand.getBoundingBox()) > rangeSqr) {
                 continue;
             }
-            // Aim the interact at where the line from your eyes actually meets the stand's box, the same
-            // point a real right-click would report - not at the entity's origin.
+            // Aim at where the eye line meets the box, as a real right-click reports, not the origin.
             AABB box = stand.getBoundingBox().inflate(TerminalStands.INFLATE);
             Vec3 hit = boxHit(box, eyes, center);
             if (hit == null) continue;
-            // One per pass, so the delay actually paces them. The ActionGate is asked after the target is chosen
-            // but before anything is sent or lastClickMs moves, so a denied tick costs nothing.
             boolean lookHits = boxHit(box, eyes, eyes.add(look.scale(range + 1.0))) != null;
             return new Target(stand, hit, lookHits);
         }

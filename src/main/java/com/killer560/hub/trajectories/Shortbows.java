@@ -13,19 +13,15 @@ import java.util.regex.Pattern;
 /**
  * Which held item is a Skyblock shortbow, and how many arrows one shot fires - for {@link TrajectoriesFeature}.
  *
- * <p>A shortbow is an item whose lore carries Hypixel's "Shortbow: Instantly shoots!" line (the one test the auto
- * puzzles already use, {@link AutoPuzzleUtil#isShortbow}; case-insensitive, since the wiki prints it "Instantly
- * Shoots!"), or whose Skyblock id is {@code TERMINATOR} or ends in {@code SHORTBOW} (Artisanal, Juju, Mosquito, Spider,
- * Dragon, Machine Gun...). The display name is never read: reforges, stars and renames all change it.
+ * <p>A shortbow has the "Shortbow: Instantly shoots!" lore line ({@link AutoPuzzleUtil#isShortbow}) or a Skyblock id of
+ * {@code TERMINATOR} or ending in {@code SHORTBOW}. The display name is never read: reforges, stars and renames change it.
  *
- * <p>Arrow count: the Terminator fires three (hypixelskyblock.minecraft.wiki: "Shoots 3 arrows at once", one straight
- * and one to each side). Its id alone is enough; any other item whose lore has the same anchored "Shoots N arrows at
- * once" line gets N (bounded to a single digit, 2-9). Everything else fires one.
+ * <p>Arrow count: the Terminator fires three (by id); any other item whose lore has an anchored "Shoots N arrows at
+ * once" line gets N (2-9). Everything else fires one.
  */
 public final class Shortbows {
 
-    /** Yaw between neighboring arrows of a multi-arrow shot, in degrees - the Terminator side arrows (AutoBlaze
-     *  shoots them at {@code yaw +- 5}), the same pitch as the center one. */
+    /** Yaw in degrees between neighboring arrows of a multi-arrow shot; same pitch as the center one. */
     public static final float SPREAD_DEGREES = 5f;
 
     private static final Pattern ARROW_COUNT = Pattern.compile("^Shoots ([2-9]) arrows at once\\.?$");
@@ -40,8 +36,7 @@ public final class Shortbows {
         return id != null && (id.equals("TERMINATOR") || id.endsWith("SHORTBOW"));
     }
 
-    /** Id-only test (no lore scan, safe per arm render): the Terminator (its id has no "SHORTBOW") and every id ending in
-     *  SHORTBOW (Juju). The Object Hider's No Shortbow Swing missed the Terminator with a contains("SHORTBOW") test. */
+    /** Id-only test (no lore scan, safe per arm render): the Terminator (its id has no "SHORTBOW") and ids ending in SHORTBOW. */
     public static boolean isShortbowId(ItemStack stack) {
         String id = stack == null || stack.isEmpty() ? null : AutoPuzzleUtil.skyblockId(stack);
         return id != null && (id.equals("TERMINATOR") || id.endsWith("SHORTBOW"));

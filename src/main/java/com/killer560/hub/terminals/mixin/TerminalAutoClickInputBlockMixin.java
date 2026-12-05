@@ -9,14 +9,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Swallows killer560's own mouse/keyboard input to a terminal screen while
- *  {@link TerminalSolverFeature#shouldBlockInput()} says so - per killer560's explicit "add a toggle
- *  on by default" request (2026-09-09), same real protection {@code ExperimentsInputBlockMixin} already
- *  gives Auto ETable (a stray manual click/keypress mid-auto-click could otherwise fight the bot - a
- *  manual Rubix click in the wrong direction, for instance, would actively undo an auto-click's own
- *  progress). Only ever intercepts REAL input events; Auto Terminals' own synthetic clicks go through
- *  {@code SlotClickInvoker}/{@code MultiPlayerGameMode.handleContainerInput} directly and never pass
- *  through these methods. */
+/** Swallows the player's own mouse/keyboard input to a terminal screen while {@link TerminalSolverFeature#shouldBlockInput()}
+ *  says so (a stray manual click mid-auto-click, such as a wrong-direction Rubix click, would undo its progress). Only real
+ *  input events: Auto Terminals' synthetic clicks go through {@code SlotClickInvoker} and never pass through these methods. */
 @Mixin(AbstractContainerScreen.class)
 public abstract class TerminalAutoClickInputBlockMixin {
 
@@ -50,11 +45,7 @@ public abstract class TerminalAutoClickInputBlockMixin {
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void killer560smod$blockKeyPressed(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
-        // Per killer560's explicit "I should still be able to press escape while in terminals even if
-        // it blocks my other keys" (2026-09-09) - matches the real precedent too (its
-        // AutoTerminal exempts both Escape and the player's own Inventory keybind from this exact same
-        // kind of input block), so closing/backing out of the menu is never trapped behind Auto
-        // Terminals' input block.
+        // Escape and the Inventory key stay free, so the menu is never trapped behind the input block.
         if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) return;
         if (TerminalSolverFeature.shouldBlockInput()) {
             cir.setReturnValue(true);

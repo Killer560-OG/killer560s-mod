@@ -16,8 +16,7 @@ import java.util.concurrent.CompletableFuture;
 /**
  * The one place every external service's address is resolved, so a test harness can point the mod at local
  * fakes or cut it off from the internet. With none of the properties below set, {@link #url} returns its
- * default argument unchanged and the send helpers just call through, so normal play is byte-for-byte what it
- * was before this class existed.
+ * default argument unchanged and the send helpers just call through.
  *
  * <h2>Properties</h2>
  * <ul>
@@ -80,14 +79,11 @@ import java.util.concurrent.CompletableFuture;
  *
  * <h2>Never contacted</h2>
  * NoammAddons' party socket ({@code ws.noamm.org}) and its sign-in endpoint ({@code api.noamm.org/hypixel/auth})
- * are for NoammAddons' own users; its owner asked us on 2026-11-01 to stop authenticating into them. Nothing in
- * the mod builds those URLs any more, and every helper here refuses them anyway ({@link #forbidden}), offline
- * or not, so a future change cannot quietly bring the connection back.
+ * are never contacted: every helper here refuses them ({@link #forbidden}), offline or not.
  *
  * <h2>Test hook</h2>
- * {@link #attemptsForTest()} lists the last {@value #ATTEMPT_LOG} targets any helper here was asked to reach
- * (scheme, host and path only: no query string, which can carry a token), recorded before the network or any
- * refusal, so a harness can prove a host was never tried. Memory only, never logged.
+ * {@link #attemptsForTest()} lists the last {@value #ATTEMPT_LOG} targets any helper was asked to reach (scheme, host
+ * and path only, no query string), recorded before the network or any refusal. Memory only, never logged.
  *
  * <p>Not covered, deliberately: the Shorts player's DevTools client talks to 127.0.0.1 (a browser this mod
  * launched), Discord RPC is a local pipe, and the Proxy Client carries the game connection itself.

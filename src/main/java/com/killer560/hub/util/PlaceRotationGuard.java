@@ -6,15 +6,13 @@ import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 
 /**
- * GrimAC 2.3.74's experimental DuplicateRotPlace (gridexp-1102): a block click ({@code use_item_on}) flags when the yaw
- * turn the server last heard before it is over 2 degrees and equal, to 0.0001, to the turn heard before the previous block
- * click. A mouse never repeats a turn to four decimals; automation that snaps to recorded angles does (62-argrim-1017-
- * breakerwarp: two 45.0 turns, one before each click; 62-argrim-1020-acbat: two turns 0.000004 apart).
+ * GrimAC's experimental DuplicateRotPlace: a block click ({@code use_item_on}) flags when the yaw turn the server last
+ * heard before it is over 2 degrees and equal, to 0.0001, to the turn heard before the previous block click. A mouse
+ * never repeats a turn to four decimals; automation snapping to recorded angles does.
  *
- * <p>So the last movement packet's yaw turn and the turn that preceded the last block click are tracked from the send tap,
- * and right before {@code LocalPlayer.sendPosition} builds a packet whose yaw turn would repeat that one, the yaw moves
- * by {@link #NUDGE} degrees (a hundredth of a degree: nothing any aim can see, a hundred times Grim's tolerance). Every
- * feature's turns go through here, and his own mouse never needs it.
+ * <p>So the last yaw turn and the turn before each block click are tracked from the send tap, and right before
+ * {@code LocalPlayer.sendPosition} builds a packet whose yaw turn would repeat one, the yaw moves by {@link #NUDGE}
+ * degrees. Every feature's turns go through here, and his own mouse never needs it.
  */
 public final class PlaceRotationGuard {
 
@@ -32,18 +30,15 @@ public final class PlaceRotationGuard {
     private static float lastTurn;
     /**
      * The turn the server last heard before each recent block click, newest at {@code clicks - 1}. GrimAC judges a click
-     * against the last one it did NOT drop, and it drops a click that arrives while a teleport of its own is unanswered
-     * (shouldBlockMovement) or one a place check cancelled (leverfreeze-tp-1117: a lever flick sent just before a teleport
-     * accept was dropped, the guard steered the next turn off its 180.00 back onto the 180.01 of the click before, and
-     * DuplicateRotPlace flagged). So a turn must miss every click that may still be the last one judged.
+     * against the last one it did NOT drop (it drops one that arrives while a teleport of its own is unanswered, or one a
+     * place check cancelled), so a turn must miss every click that may still be the last one judged.
      */
     private static final float[] CLICK_TURN = new float[8];
     private static final long[] CLICK_AT = new long[8];
     private static final boolean[] CLICK_DROPPABLE = new boolean[8];
     /**
-     * The turn of the movement packet that followed the click within {@link #LEND_NS}: GrimAC lends the click that packet's
-     * look, so the click may be judged by this turn instead of {@link #CLICK_TURN} (62-argrim-1127-same-decide-use: two
-     * clicks in a row both judged 180.01, the second nudged off the first's stale 180.00 onto it). NaN when none followed.
+     * The turn of the movement packet that followed the click within {@link #LEND_NS}: GrimAC lends the click that
+     * packet's look, so the click may be judged by this turn instead of {@link #CLICK_TURN}. NaN when none followed.
      */
     private static final float[] CLICK_ALT = new float[8];
     /** GrimAC lends a click the next movement packet's look within 15 ms; a margin on top for client versus server timing. */
@@ -68,13 +63,13 @@ public final class PlaceRotationGuard {
         }
         if (p instanceof ServerboundMovePlayerPacket move && move.hasRotation()) {
             heard(move.getYRot(sentYaw));
-            // Every click just before this packet (his click is followed by an off-hand one, and GrimAC may judge either).
+            // Every click just before this packet (his click is followed by an off-hand one; Grim may judge either).
             long now = System.nanoTime();
             for (int c = clicks - 1; c >= Math.max(0, clicks - CLICK_AT.length) && now - CLICK_AT[c % CLICK_AT.length] < LEND_NS; c--) {
                 CLICK_ALT[c % CLICK_AT.length] = lastTurn;
             }
         } else if (p instanceof ServerboundUseItemOnPacket || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket) {
-            // GrimAC judges an item use as a place too (decide-use: two uses in a row, both turned 180.03, flagged x=0.0)
+            // GrimAC judges an item use as a place too.
             int i = clicks++ % CLICK_TURN.length;
             CLICK_TURN[i] = lastTurn; // a click with no turn since the last one leaves GrimAC's count where it was: the same turn
             CLICK_AT[i] = System.nanoTime();
@@ -84,9 +79,8 @@ public final class PlaceRotationGuard {
     }
 
     /**
-     * From {@code RightClick.onTeleportAnswered}: the teleport answer (26.3's accept, 26.2's movement packet behind it) told the
-     * server this yaw. Vanilla sends it on the Connection itself, so the send tap never sees it: until hopclick-flags-1203 a turn
-     * after a nudged look and a teleport was counted from the nudged yaw (guard 179.99, GrimAC 180.00, DuplicateRotPlace).
+     * From {@code RightClick.onTeleportAnswered}: the teleport answer told the server this yaw. Vanilla sends it on the
+     * Connection itself, so the send tap never sees it.
      */
     static void onTeleportAnswered(float yaw) {
         long now = System.nanoTime();
@@ -126,14 +120,13 @@ public final class PlaceRotationGuard {
      */
     public static float beforeSend(LocalPlayer self, float yRotLast) {
         if (!Float.isNaN(useUnNudged)) {
-            // beforeUse already moved this tick's yaw ahead of an item use: the packet reports that look, put back after.
+            // beforeUse already moved this tick's yaw ahead of an item use: put it back after.
             float yaw = useUnNudged;
             useUnNudged = Float.NaN;
             return yaw;
         }
         if (clicks == 0 || useSinceMove) {
-            // An item use went out since the last tick packet: it carries this tick's look, and GrimAC BadPacketsJ wants
-            // the movement packet to report exactly that look - nothing may move it (62-argrim-1020-acbat, gridexp-1102).
+            // An item use carries this tick's look and BadPacketsJ wants the movement packet to report exactly it.
             return Float.NaN;
         }
         return nudge(self, yRotLast);
@@ -143,10 +136,9 @@ public final class PlaceRotationGuard {
     private static float useUnNudged = Float.NaN;
 
     /**
-     * From the head of {@code MultiPlayerGameMode.useItem} (his right click or a feature's): the {@code use_item} carries
-     * this tick's look and the movement packet after it must report the same (BadPacketsJ), so a turn that would repeat
-     * the one before the last block click is moved here, before the use, and kept through this tick's sendPosition
-     * (grimsame-1105: the Lights Aura's turn plus his right click in one tick drew DuplicateRotPlace, 1105-same-lights-use).
+     * From the head of {@code MultiPlayerGameMode.useItem}: the {@code use_item} carries this tick's look and the movement
+     * packet after it must report the same (BadPacketsJ), so a repeating turn is moved here, before the use, and kept
+     * through this tick's sendPosition.
      */
     public static void beforeUse(LocalPlayer self) {
         if (useSinceMove || !Float.isNaN(useUnNudged) || clicks == 0
@@ -176,9 +168,8 @@ public final class PlaceRotationGuard {
 
     /**
      * The yaw to aim at instead of {@code yaw} when the turn to it would repeat a click turn, else {@code yaw}. For a
-     * feature that sends its own {@code use_item} with an aim (the Interactive Map's hop): that use is judged by its own
-     * turn, nothing can move it afterwards (BadPacketsJ), and when GrimAC drops the clicks between two hops unjudged
-     * (a click over 15 ms before its movement packet) the two hops' equal aim turns flag (flake-hopclick-use1-exp-1204).
+     * feature that sends its own {@code use_item} with an aim (the Interactive Map's hop): nothing can move it afterwards
+     * (BadPacketsJ), and equal aim turns of two hops flag when Grim drops the clicks between them.
      */
     public static float steer(float yaw, float from) {
         float turn = Math.abs(yaw - from);

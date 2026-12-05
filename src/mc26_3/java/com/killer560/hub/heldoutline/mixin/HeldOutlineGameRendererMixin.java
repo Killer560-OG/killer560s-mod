@@ -11,15 +11,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Held Item Outline hooks on {@code GameRenderer}, 26.3 copy (javap, 26.3):
+ * Held Item Outline hooks on {@code GameRenderer}, 26.3 copy:
  * <ul>
- * <li>{@code renderItemInHand(CameraRenderState, PlayerRenderState, GpuTextureView depth)} HEAD. 26.3 builds the hand
- * pose from {@code inverse(camera.viewRotationMatrix)} and multiplies {@code camera.viewRotationMatrix} onto the
- * model-view stack around the hands, so that matrix is the hand view (26.2 passed it in as the third argument).</li>
- * <li>{@code render3dHud(CameraRenderState, PlayerRenderState, OptionsRenderState, boolean)} just before
- * {@code ScreenEffectRenderer.submit(float, SubmitNodeCollector, PlayerRenderState, CameraRenderState, boolean)}: 26.3
- * moved the hands out of {@code renderLevel} into {@code render3dHud}, which calls {@code renderItemInHand} (whose
- * prepared frame is closed by then) and then that submit. The hud projection is set at that point, as on 26.2.</li>
+ * <li>{@code renderItemInHand} HEAD; {@code camera.viewRotationMatrix} is the hand view.</li>
+ * <li>{@code render3dHud} just before {@code ScreenEffectRenderer.submit}, which follows {@code renderItemInHand}; the
+ * hud projection is set by then.</li>
  * </ul>
  */
 @Mixin(GameRenderer.class)

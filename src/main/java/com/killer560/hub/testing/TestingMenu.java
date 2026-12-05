@@ -14,14 +14,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The testing build's menu (killer560, 2026-10-07): an "Untested" category at the top holding every feature tab that
+ * The testing build's menu: an "Untested" category at the top holding every feature tab that
  * is not marked tested, each one taken out of its normal category; a tab marked tested appears in its final category
  * instead. Home (which holds the HUD editor) is never touched. Only compiled into testing jars.
  */
 public final class TestingMenu {
 
     public static final String UNTESTED = "Untested";
-    /** The category of tabs he marked bugged (killer560, 2026-11-01), right under Untested. */
+    /** The category of tabs marked bugged, right under Untested. */
     public static final String BUGGED = "Bugged";
     public static final int MARK_ROW_HEIGHT = 18;
 
@@ -54,7 +54,7 @@ public final class TestingMenu {
             }
             record(top, top.name);
             if (NEVER_UNTESTED.contains(top.name)) {
-                // killer560, 2026-11-08: mining cards never go to Untested or Bugged.
+                // Mining cards never go to Untested or Bugged.
                 out.add(top);
             } else if (top instanceof FolderTab folder) {
                 if (prune(folder, untested, bugged)) {
@@ -146,8 +146,7 @@ public final class TestingMenu {
         }).bounds(x, y, Math.min(width, 110), MARK_ROW_HEIGHT - 4).build();
     }
 
-    /** The Mark bugged / Unmark bugged button beside Mark tested (killer560, 2026-11-01): a tab he tested and found
-     *  broken goes to the Bugged category; unmarked, it goes back to Untested. */
+    /** The Mark bugged / Unmark bugged button beside Mark tested: a bugged tab goes to Bugged; unmarked, back to Untested. */
     public static AbstractWidget buggedButton(BaseTab tab, int x, int y, int width) {
         boolean bugged = TestedFeatures.isBugged(tab);
         Component label = Component.literal(bugged ? "§eUnmark bugged" : "§cMark bugged");

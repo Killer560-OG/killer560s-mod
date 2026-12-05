@@ -18,10 +18,9 @@ import java.util.Map;
  * written to it, and the 20 MB cap. Pure Java with no Minecraft class, because {@link ModLog} calls it from every
  * recorded logger and ModLog is loaded long before the game is.
  *
- * <p>killer560 (2026-10-19) wanted a way to record what the features do while he plays, so he can send the data back.
- * Nothing here acts on the game: lines come from the INFO/WARN/ERROR calls the features already make (ModLog tees
- * the loggers in {@link #SOURCES}), so a recorded line is word for word the log line, plus the time, the client tick
- * and the gap in ticks since that feature's previous line.
+ * <p>Nothing here acts on the game: lines come from the INFO/WARN/ERROR calls the features already make (ModLog tees
+ * the loggers in {@link #SOURCES}), word for word, plus the time, the client tick and the ticks since that feature's
+ * previous line.
  *
  * <p>Line shape (space separated, one event per line, grep-able):
  * <pre>14:03:22.418 t=48211 +3 autoroutes AutoRoutes Landed in node #4 (WARP) from #3 - firing it</pre>
@@ -32,15 +31,14 @@ import java.util.Map;
  */
 public final class SessionRecorderSink {
 
-    /** killer560's rule: a session file never grows past 20 MB; one last line says it was cut. */
+    /** A session file never grows past 20 MB; one last line says it was cut. */
     public static final long MAX_BYTES = 20L * 1024 * 1024;
     /** Room kept under {@link #MAX_BYTES} for the cut line itself. */
     private static final long CUT_RESERVE = 512;
 
     /**
-     * Logger name -> feature label. Only these loggers are recorded: the automations and helpers he asked about (Auto
-     * Routes, Auto Puzzles, Breaker and Breaker Aura, the auras and Arrow Align, Blood Camp, the map) plus the few
-     * they report through (corrections, ModChat.log's progress lines, the warp helpers).
+     * Logger name -> feature label. Only these loggers are recorded: the automations and helpers (routes, puzzles,
+     * breakers, auras, Blood Camp, the map) plus the few they report through (corrections, ModChat.log, warp helpers).
      */
     static final Map<String, String> SOURCES = Map.ofEntries(
             Map.entry("killer560smod-autoroutes", "autoroutes"),

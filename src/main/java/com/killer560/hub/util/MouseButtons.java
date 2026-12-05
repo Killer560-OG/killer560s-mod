@@ -5,8 +5,7 @@ import net.minecraft.client.Minecraft;
 /**
  * Which mouse buttons the game has seen go down and not yet come up, from {@code MouseHandler.onButton}
  * ({@code macrostop/mixin/MacroStopMouseMixin} reports every press and release here). {@link KeyUtil#isKeyDown} reads
- * this beside the platform's own mouse state (SDL on 26.3, GLFW on 26.2), so a mouse bind sees every button event the
- * game itself sees - the same press a Controls binding would get - and the testkit's real input reaches it too.
+ * this beside the platform's own mouse state, so a mouse bind sees every button event the game itself sees.
  *
  * <p>Stored (GLFW, 0-based) button numbers. Everything is forgotten while the window is not focused, so a release the
  * window never got (alt-tab with a button held) cannot leave a button "held" forever.

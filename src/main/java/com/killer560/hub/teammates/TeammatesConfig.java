@@ -9,20 +9,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/**
- * Persisted Teammate Highlight settings - see {@link TeammatesFeature}. Ships disabled by default, and every
- * sub-toggle off/neutral, so nothing changes until killer560 turns it on.
- * <p>
- * Layout copied from {@code mobesp.MobEspConfig} (same style enum shape, same line-width/range sliders, same
- * {@code ...Raw()} getters for tab labels so a cheat-only setting still shows its stored value on the legit jar).
- */
+/** Persisted Teammate Highlight settings, see {@link TeammatesFeature}; same layout as {@code mobesp.MobEspConfig}. */
 public final class TeammatesConfig {
 
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-teammates.json");
 
-    /** No Glow option: vanilla's entity outline is driven by the {@code cheatutils} WitherGlow mixins, which only ask
-     *  {@code MobEspFeature}. Adding Glow here needs a one-line hook in those mixins - see this feature's report. */
+    /** No Glow: the entity outline comes from the {@code cheatutils} WitherGlow mixins, which only ask {@code MobEspFeature}. */
     public enum Style {
         OUTLINE("Outline Box"), FILLED("Filled Box");
 
@@ -45,16 +38,14 @@ public final class TeammatesConfig {
     private Style style = Style.OUTLINE;
     private float lineWidth = 2.0f;
     private double range = 64.0;
-    /** The reference HighlightTeammates SETTING_SELF ("None"/"Glow"/"Box") - kept as a plain on/off here since there is
-     *  no Glow style; off by default own default of not boxing yourself. */
     private boolean highlightSelf = false;
     private boolean showName = false;
     private boolean showDistance = false;
-    /** Color used for a teammate whose dungeon class isn't known yet (tab list not parsed, or outside a dungeon). */
+    /** For a teammate whose class is not known yet. */
     private int unknownColor = DEFAULT_UNKNOWN_COLOR;
-    /** Tab list shows them as "(DEAD)" - {@code PartyTracker.isDead}. On by default: a dead teammate is a ghost. */
+    /** Skip teammates the tab list shows as "(DEAD)" ({@code PartyTracker.isDead}). */
     private boolean skipDead = true;
-    /** Cheat build only - see {@link #isThroughWalls()}. */
+    /** Cheat build only, see {@link #isThroughWalls()}. */
     private boolean throughWalls = false;
 
     private TeammatesConfig() {
@@ -115,7 +106,7 @@ public final class TeammatesConfig {
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
-    /** Gated on Skyblock like every other feature ({@code SkyblockGate.allows()}). */
+    /** Gated on Skyblock ({@code SkyblockGate.allows()}). */
     public boolean isEnabled() { return enabled && com.killer560.hub.util.SkyblockGate.allows(); }
 
     /** The stored value, ungated - for the settings tab label. */
@@ -162,9 +153,7 @@ public final class TeammatesConfig {
 
     public void setSkipDead(boolean skipDead) { this.skipDead = skipDead; }
 
-    /** Legit (false / legit jar): a teammate is only highlighted while there is a clear line of sight to them right
-     *  now and boxes are depth-tested. True: no line-of-sight check, boxes drawn without depth test. Cheat build
-     *  only, exactly like {@code MobEspConfig.isThroughWalls()}. */
+    /** False (and always on the legit jar): line of sight required, depth-tested boxes. True: neither. */
     public boolean isThroughWalls() { return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && throughWalls; }
 
     public boolean getThroughWallsRaw() { return throughWalls; }

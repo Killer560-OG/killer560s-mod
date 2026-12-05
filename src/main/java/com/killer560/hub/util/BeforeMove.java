@@ -10,15 +10,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Packets that must go right ahead of this tick's movement packet, as vanilla sends a dig or a click it aims with a look
- * turned in the same tick (gridexp-1102). Vanilla's order inside one tick is {@code handleKeybinds} (the dig) and then
- * {@code sendPosition} (the movement packet carrying the look that aimed it), nothing between; GrimAC's RotationBreak
- * (experimental) and RotationPlace lend a dig or place the next movement packet's look only when that packet arrives within
- * 15 ms of it. Automation acting at START_CLIENT_TICK leaves the whole tick between the two - a slow tick opened the gap
- * (AP3's places, 2026-10-18; Auto Routes' breaker digs, 62-argrim with experimental checks on). So a dig whose look is
- * turned in the same tick is queued here and sent at the head of {@code LocalPlayer.sendPosition}
- * ({@code Ap3RotationSendMixin}); one still queued when the next tick starts (no sendPosition ran) goes at that tick's
- * start, when the server has heard its look. Render thread only.
+ * Packets that must go right ahead of this tick's movement packet, as vanilla sends a dig or a click aimed with a look
+ * turned in the same tick. Vanilla's order is {@code handleKeybinds} (the dig) then {@code sendPosition} (the movement
+ * packet carrying the look), nothing between; GrimAC's RotationBreak (experimental) and RotationPlace lend a dig or
+ * place the next movement packet's look only when it arrives within 15 ms. Automation at START_CLIENT_TICK leaves the
+ * whole tick between the two, so a dig whose look is turned in the same tick is queued here and sent at the head of
+ * {@code LocalPlayer.sendPosition} ({@code Ap3RotationSendMixin}); one still queued when the next tick starts goes at
+ * that tick's start, when the server has heard its look. Render thread only.
  */
 public final class BeforeMove {
 
@@ -72,11 +70,9 @@ public final class BeforeMove {
 
     /**
      * From {@code Ap3RotationSendMixin} at the head of {@code sendPosition}. The queued packets are WRITTEN, not flushed
-     * ({@code Ap3SendTogetherMixin} reads {@link #holdFlush}): the movement packet sendPosition sends next flushes them
-     * with it in one write, so the server reads the dig and the packet carrying its look together (rbcause-1102). Sent
-     * as two flushes they were two reads on the server, and under load GrimAC's 15 ms lending window
-     * ({@code CheckManagerListener.handleQueuedBreaks}, server {@code currentTimeMillis} at each read) was missed though
-     * the client wrote them 0.1-1.3 ms apart: RotationBreak post-flying, then pre-flying on every later dig.
+     * ({@code Ap3SendTogetherMixin} reads {@link #holdFlush}): the next movement packet flushes them in one write, so the
+     * server reads the dig and its look together. Two flushes were two server reads, and under load GrimAC's 15 ms
+     * lending window was missed (RotationBreak) though the client wrote them 0.1-1.3 ms apart.
      */
     public static void beforeSendPosition() {
         if (!QUEUE.isEmpty()) {
@@ -102,11 +98,10 @@ public final class BeforeMove {
     private static boolean hisUseHeld;
 
     /**
-     * HEAD of his own right click on a block (hopclick-1202): a hop turns the body for its use and gives it back the next
-     * tick, so the look the server last heard is the hop's while his click lands the tick after; when that tick's movement
-     * packet (the look that aims the click) was read over GrimAC's 15 ms lend later, RotationPlace judged the click by the
-     * hop's look. Written without a flush, the click leaves in one write with the movement packet behind it, as vanilla's
-     * order (handleKeybinds, then sendPosition) means. Nothing is delayed, queued or dropped; cheat builds only.
+     * HEAD of the player's own right click on a block: a hop turns the body for its use and gives it back the next tick,
+     * so the look the server last heard is the hop's; if the movement packet carrying the click's look is read over
+     * GrimAC's 15 ms lend later, RotationPlace judges the click by the hop's look. Written without a flush, the click
+     * leaves in one write with the movement packet behind it. Nothing is delayed, queued or dropped; cheat builds only.
      */
     public static void holdHisUse(Minecraft mc) {
         var p = mc.player;
@@ -132,10 +127,9 @@ public final class BeforeMove {
     public static boolean holdFlush() { return holdFlush && Minecraft.getInstance().isSameThread(); }
 
     /**
-     * Hold this send's flush too: it goes behind a held write and ahead of the movement packet that carries its look (a
-     * player_input, say), and one flush there would send the held write early, out of that packet's write. From any thread:
-     * the network thread answers a keep-alive itself, in the middle of a slow tick (hopclick-flags-1203); that answer goes
-     * with the same tick's movement packet.
+     * Hold this send's flush too: it goes behind a held write and ahead of the movement packet that carries its look, and
+     * one flush there would send the held write early. From any thread: the network thread answers a keep-alive itself
+     * mid-tick; that answer goes with the same tick's movement packet.
      */
     public static boolean holdFlush(net.minecraft.network.protocol.Packet<?> packet) {
         return holdFlush() || flushOwed && !(packet instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket);
@@ -158,9 +152,9 @@ public final class BeforeMove {
 
     /**
      * {@code send} at the head of this tick's {@code LocalPlayer.tick}: behind his own clicks ({@code handleKeybinds}) and
-     * ahead of this tick's travel, where a vanilla dig goes. For a block that breaks in one hit, aimed by a look the server
-     * already heard: sent after travel, the move that follows was made with the block still standing and can claim ground
-     * on it, while GrimAC took it out with the dig (GroundSpoof, Simulation; digspeed-1201).
+     * ahead of this tick's travel, where a vanilla dig goes. For a one-hit block aimed by a look the server already heard:
+     * sent after travel, the move was made with the block still standing and can claim ground on it, while GrimAC took it
+     * out with the dig (GroundSpoof, Simulation).
      */
     public static void beforeTravel(Runnable send) {
         if (flushing) {

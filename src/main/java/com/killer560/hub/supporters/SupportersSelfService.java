@@ -20,30 +20,18 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The player's own half of SUPPORTERS-CONTRACT-V2.md's "Supporter self-service" section - {@code GET}/
- * {@code POST}/{@code DELETE /supporters/me}, authenticated exactly the way {@link
- * com.killer560.hub.relay.RelayClient} already authenticates Mod Chat: {@link RelayAuth#authenticate}
- * (Mojang profile keypair signing a relay-issued challenge - no password, API key or Hypixel key). Used by
- * {@code com.killer560.hub.gui.tab.CosmeticsTab} (its own name/scale editor) and {@code SupportersAutoShare} (the automatic "Share if supporter" push).
+ * {@code GET}/{@code POST}/{@code DELETE /supporters/me}, authenticated by {@link RelayAuth#authenticate} as Mod Chat is.
  * <p>
- * <b>Own {@link HttpClient} and own daemon pool</b>, entirely separate from {@link SupportersFetcher}'s
- * client. {@code SupportersFetcher} deliberately builds its client with NO executor because it calls the
- * blocking {@code HttpClient.send()} - handing that same pool to a client here that also called blocking
- * {@code send()} would be exactly the "executor thread stuck waiting inside its own client's blocking call"
- * deadlock that has already hit this codebase twice. This class avoids the whole class of bug the other way
- * around instead: it has its own pool AND only ever calls {@code sendAsync}, never the blocking overload -
- * same shape as {@code RelayClient}'s own {@code HTTP} field.
+ * Own {@link HttpClient} and daemon pool, and only {@code sendAsync}: a blocking send on the client's own executor
+ * thread deadlocks (it has hit this codebase twice).
  * <p>
- * Every public method returns a {@link CompletableFuture} that never completes exceptionally: any failure
- * (timeout, DNS, a relay error, unparsable JSON) is turned into a result record with {@code ok=false} and a
- * short human-readable reason, so callers never need a {@code catch} of their own. Nothing here
- * ever runs on the render thread.
+ * Every method returns a future that never completes exceptionally; a failure is a result with {@code ok=false}
+ * and a short reason. Nothing runs on the render thread.
  */
 public final class SupportersSelfService {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-supporters");
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
-    /** Same reuse margin {@code RelayClient} uses before it bothers re-authenticating a still-valid token. */
     private static final long TOKEN_REUSE_MARGIN_MS = 5 * 60_000L;
 
     private static final ExecutorService IO = Executors.newCachedThreadPool(runnable -> {
@@ -57,22 +45,19 @@ public final class SupportersSelfService {
             .executor(IO)
             .build();
 
-    // Read/written from whichever IO thread a request happens to land on; a redundant re-auth in the rare
-    // race is harmless (just an extra handshake), so plain volatiles are enough here.
+    // Plain volatiles: a redundant re-auth in a race is harmless.
     private static volatile RelayAuth.Token cachedToken;
     private static volatile String cachedTokenBaseUrl = "";
 
     private SupportersSelfService() {
     }
 
-    /** {@code GET /supporters/me} response. {@code name} is {@code null} when the account is whitelisted but
-     *  has no custom name set. */
+    /** {@code name} is {@code null} when whitelisted with no custom name. */
     public record MeResult(boolean ok, boolean whitelisted, String name, double scale, String error) {
         static MeResult failure(String error) { return new MeResult(false, false, null, 1.0, error); }
     }
 
-    /** {@code POST}/{@code DELETE /supporters/me} response. {@code httpStatus} is {@code -1} when the request
-     *  never got an HTTP response at all (network/auth failure rather than a relay-issued error). */
+    /** {@code httpStatus} is {@code -1} when no HTTP response came (network/auth failure). */
     public record SaveResult(boolean ok, String name, double scale, String error, int httpStatus) {
         static SaveResult failure(String error, int httpStatus) { return new SaveResult(false, null, 1.0, error, httpStatus); }
     }
@@ -91,12 +76,8 @@ public final class SupportersSelfService {
                 .exceptionally(e -> MeResult.failure(reason(e)));
     }
 
-    /** {@code colors}: one 0xRRGGBB per visible letter of {@code rawName} (fade / letter colors), or null for none.
-     *  {@code animation}: their Wave/Pulse, sent only alongside {@code colors} (the relay refuses it alone).
-     *  {@code trail}: the shared movement trail, or null for none. With a trail, {@code rawName} may be empty (a
-     *  supporter sharing a trail but no custom name; the relay accepts that only beside a trail).
-     *  {@code mob}: the mob you play as ({@code MobSkins} id), or null for none. Like a trail, it may go up with an
-     *  empty name (the relay accepts that only beside a trail or a mob). */
+    /** {@code colors}: one 0xRRGGBB per visible letter, or null. {@code animation}: only alongside {@code colors}. An empty
+     *  {@code rawName} is accepted only beside a {@code trail} or {@code mob}. */
     public static CompletableFuture<SaveResult> save(String rawName, double scale, int[] colors,
                                                      com.killer560.hub.namechanger.NameAnimation.Spec animation,
                                                      com.killer560.hub.trail.TrailSpec trail, String mob) {
@@ -106,7 +87,6 @@ public final class SupportersSelfService {
         return request("POST", HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8));
     }
 
-    /** The {@code POST /supporters/me} body, with {@code mob} last when set. */
     static String body(String rawName, double scale, int[] colors,
                        com.killer560.hub.namechanger.NameAnimation.Spec animation,
                        com.killer560.hub.trail.TrailSpec trail, String mob) {
@@ -134,11 +114,11 @@ public final class SupportersSelfService {
         return request("DELETE", HttpRequest.BodyPublishers.noBody());
     }
 
-    // Test hooks (read by the testkit): what the last push tried to send, and how many pushes were attempted.
+    // Testkit hooks: the last push attempted and the attempt count.
     private static volatile String lastAttempt = null;
     private static volatile int attempts = 0;
 
-    /** "POST {body}" or "DELETE" for the last push attempted (whatever the network then did), or null. */
+    /** "POST {body}" or "DELETE" for the last attempt, or null. */
     public static String lastAttempt() { return lastAttempt; }
 
     public static int attempts() { return attempts; }
@@ -175,8 +155,7 @@ public final class SupportersSelfService {
         }
     }
 
-    /** 429/403 are given fixed, friendlier wording per SUPPORTERS-CONTRACT-V2.md's own phrasing ("wait a few
-     *  seconds", "not whitelisted") rather than whatever the relay's JSON body happens to say. */
+    /** 429 and 403 get fixed wording instead of the relay's body. */
     private static SaveResult parseSave(HttpResponse<String> response) {
         int code = response.statusCode();
         if (code == 429) return SaveResult.failure("You changed this too recently - wait a few seconds and try again.", code);
@@ -197,14 +176,12 @@ public final class SupportersSelfService {
             JsonObject obj = JsonParser.parseString(response.body()).getAsJsonObject();
             if (obj.has("error") && obj.get("error").isJsonPrimitive()) return obj.get("error").getAsString();
         } catch (Exception ignored) {
-            // fall through to the fallback below
         }
         return fallback;
     }
 
     private static CompletableFuture<RelayAuth.Token> token(String base) {
-        // Keyed by account too (songfix-1106): after an in-game account swap the old account's token was reused, so
-        // the new account's empty cosmetics were pushed AS the old account and wiped his supporter entry.
+        // Keyed by account too: after an account swap the old token would push the new account's cosmetics as the old one.
         net.minecraft.client.User user = net.minecraft.client.Minecraft.getInstance().getUser();
         String key = base + "|" + (user == null ? "" : user.getProfileId());
         RelayAuth.Token cached = cachedToken;
@@ -219,7 +196,7 @@ public final class SupportersSelfService {
         });
     }
 
-    /** One short phrase a player can act on, same idea as {@code RelayClient}'s own {@code reason(Throwable)}. */
+    /** One short phrase a player can act on. */
     private static String reason(Throwable error) {
         Throwable cause = error;
         while ((cause instanceof CompletionException || cause instanceof java.util.concurrent.ExecutionException)

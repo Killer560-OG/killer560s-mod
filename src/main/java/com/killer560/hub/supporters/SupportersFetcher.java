@@ -22,16 +22,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 
 /**
- * Fetches {@code GET /supporters} - see {@code SUPPORTERS-CONTRACT.md}. Public and unauthenticated, so this
- * never touches {@code com.killer560.hub.relay.RelayAuth}'s handshake; it only reuses {@link
- * RelayEndpoint#DEFAULT_BASE_URL} (the same deployed Worker Mod Chat talks to) and the same "one daemon
- * executor, never the client thread" HTTP style {@code com.killer560.hub.players.PlayerNames} and {@code
- * RelayClient} already use.
- * <p>
- * Runs once immediately, then every {@link #REFRESH_MS} (the contract's "at most every 5 minutes"). A failed
- * fetch (relay down, DNS, timeout, bad JSON) is logged once and otherwise silent - the caller ({@link
- * SupportersFeature}) simply keeps whatever it already had, in memory and on disk, per the contract's "if
- * the request fails, keep the last list".
+ * Fetches the public {@code GET /supporters} off the client thread: once at start, then every {@link #REFRESH_MS}.
+ * A failed fetch is logged and the caller ({@link SupportersFeature}) keeps its last list.
  */
 final class SupportersFetcher {
 
@@ -47,8 +39,7 @@ final class SupportersFetcher {
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NORMAL)
-            // No .executor(EXECUTOR): fetchOnce blocks EXECUTOR's only thread in send(), so handing the client that
-            // same thread for its own connection work meant the connect could never finish - every fetch timed out.
+            // No .executor(EXECUTOR): fetchOnce blocks its only thread in send(), so the connect could never finish.
             .build();
     private static final long RETRY_AFTER_FAILURE_MS = 30_000L;
     /** Bounds on what the relay may hand back: a real list is a few hundred short rows. */
@@ -63,15 +54,10 @@ final class SupportersFetcher {
         EXECUTOR.execute(() -> runAndReschedule(onFetched));
     }
 
-    /** One-off fetch outside the normal 5-minute cadence - used by {@link SupportersFeature#refreshNow()} so
-     *  a player's own self-service save/clear (SUPPORTERS-CONTRACT-V2.md) shows up on this client right away
-     *  instead of waiting for the next scheduled poll. Does not touch the schedule {@link #start} already set
-     *  up - {@code runAndReschedule}'s own next {@code EXECUTOR.schedule} call is untouched, so this can only
-     *  ever add one extra fetch, never duplicate or drop the recurring one. */
+    /** One extra fetch outside the schedule ({@link SupportersFeature#refreshNow()}); the recurring one is untouched. */
     static void fetchNow(BiConsumer<Integer, List<SupporterEntry>> onFetched) { EXECUTOR.execute(() -> fetchOnce(onFetched)); }
 
-    /** Every 5 minutes after a good fetch, but after 30 seconds when one fails, so a startup hiccup does not leave
-     *  everyone without names for five minutes. */
+    /** Every 5 minutes after a good fetch, 30 seconds after a failed one. */
     private static void runAndReschedule(BiConsumer<Integer, List<SupporterEntry>> onFetched) {
         boolean ok = fetchOnce(onFetched);
         EXECUTOR.schedule(() -> runAndReschedule(onFetched), ok ? REFRESH_MS : RETRY_AFTER_FAILURE_MS, TimeUnit.MILLISECONDS);
@@ -120,7 +106,7 @@ final class SupportersFetcher {
                         com.killer560.hub.trail.TrailSpec.fromJson(o.get("trail")),
                         SupporterEntry.mobFrom(o.get("mob"))));
             } catch (Exception badEntry) {
-                // one malformed entry from the relay must not drop the rest of the list
+                // one bad entry must not drop the rest
             }
         }
         return out;

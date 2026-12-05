@@ -8,8 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Two hook points inside {@code GameRenderer.render(DeltaTracker, boolean)} (javap-verified 26.1.2, each
- *  target invoked exactly once in that method):
+/** Two hook points inside {@code GameRenderer.render(DeltaTracker, boolean)}, each invoked exactly once:
  *  <ul>
  *  <li>before {@code FogRenderer.endFrame()} - the world, hand, entity outlines and vanilla post effect are
  *      done, the GUI has not been drawn yet (Blur GUI off);</li>

@@ -10,17 +10,14 @@ import java.util.Set;
 
 /**
  * Every chat command this mod sends on its own (party callouts, keybind replies, auto messages) goes through
- * {@link #command}, and it leaves the moment it is requested: no queue, no gap between lines, no waiting for an echo
- * (killer560, 2026-11-12: "do away with the timing stuff. just have it all send when i should send it").
+ * {@link #command}, and it leaves the moment it is requested: no queue, no gap between lines, no waiting for an echo.
  * <p>
  * Two rules remain. Nothing is sent while not connected. And nothing mod-originated goes out while a terminal GUI is
- * open ("nothing goes off in a terminal", killer560, 2026-11-12): Hypixel closes his terminal when a line goes out then
- * (his 11-11 logs: every terminal closed unsolved had one of our party lines in flight). Such a line is held and goes out
- * on the first tick no terminal is open, or is dropped if it is then older than {@link #STALE_MS}. Only a line asked for
- * during a terminal is held; nothing else waits behind it, and his own commands never wait.
+ * open, because Hypixel closes the terminal when a line goes out. Such a line is held and goes out on the first tick no
+ * terminal is open, or is dropped if it is then older than {@link #STALE_MS}; his own commands never wait.
  * <p>
- * One exception (killer560, 2026-11-23): {@link #commandNow} sends at once even with a terminal open. Only Send Melody
- * Progress uses it: held, its "Melody 1/3 - 33%" lines went out 5-6 s late, after Melody was done, and were useless.
+ * One exception: {@link #commandNow} sends at once even with a terminal open. Only Send Melody Progress uses it, since
+ * its lines are useless late.
  */
 public final class OutgoingChat {
 
@@ -88,7 +85,7 @@ public final class OutgoingChat {
         return true;
     }
 
-    /** No movement key held, not sprinting: a command sent mid-walk draws experimental Grim's ChatC (Inventory Walk gate, 2026-11-06). */
+    /** No movement key held, not sprinting: a command sent mid-walk draws experimental Grim's ChatC. */
     public static boolean standingStill() {
         net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
         if (p == null) return false;

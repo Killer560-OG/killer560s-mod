@@ -13,18 +13,16 @@ import org.slf4j.Logger;
 import java.util.List;
 
 /**
- * Wither Doors' Fairy Door (cheat build). killer560, 2026-10-07: "For wither doors it should also show the door between
- * my room and Fairy on the blood rush path as a highlight till I enter Fairy" - then "or till anyone enters fairy".
+ * Wither Doors' Fairy Door (cheat build): highlights the door into the Fairy room on the blood-rush path until anyone
+ * enters Fairy.
  *
  * <p><b>Which door.</b> The blood-rush path is the one Auto Blood Rush walks ({@code BloodRush.nextDoor}): the room path
  * {@link DungeonMapPathfinder#findPath} gives from the room he is in to the Blood room, locked doors counted as passable.
- * If the Fairy room is on it, the door taken INTO the Fairy room is the one highlighted. Before the Blood door is on the
- * map the path is taken to the Fairy room itself, because the Fairy always generates on the Entrance-to-Blood path (wiki,
- * The Catacombs). Nothing more general than that: the "next non-wither door on the path" would be the same door on
- * Hypixel, where the Fairy's are the path's only ordinary doors, but in the sim (which builds no wither doors) it would be
- * every door. The door's position comes from the map grid, never from a block: on Hypixel the map shows the Fairy door
- * as a wither door while the world has no coal in it (2026-10-09). Only a blood door, or a wither door the scan really
- * found shut (coal), is left to the normal highlight.
+ * If the Fairy room is on it, the door taken INTO the Fairy room is highlighted. Before the Blood door is on the map the
+ * path goes to the Fairy room itself, since the Fairy always generates on the Entrance-to-Blood path. The door's position
+ * comes from the map grid, never from a block: on Hypixel the map shows the Fairy door as a wither door while the world
+ * has no coal in it. Only a blood door, or a wither door the scan really found shut (coal), is left to the normal
+ * highlight.
  *
  * <p><b>Until when.</b> The first of: he stands inside the Fairy room; any teammate the live map places (a loaded player
  * entity, else the map item's marker for him) stands inside it; the map item turns the Fairy room from unopened to opened
@@ -46,9 +44,8 @@ public final class FairyDoor {
     private static int door = -1;
     /** The Fairy door when it is a shut wither door (coal): the normal highlight draws it, in the Fairy color. */
     private static int shutDoor = -1;
-    /** Cells (a tile of each room), never room indices: a new layout snapshot numbers its rooms afresh (the grouping
-     *  is a HashMap walk), so a kept index named another room - his Entrance - and "you entered Fairy" cleared the
-     *  Fairy door for the whole run at its start (his logs 2026-11-04 00:01:52, 00:05:34; fairydoor-1104). */
+    /** Cells (a tile of each room), never room indices: a new layout snapshot numbers its rooms afresh, so a kept
+     *  index could name another room. */
     private static int fairyCell = -1;
     private static int lastCell = -1;
     private static boolean entered = false;
@@ -65,8 +62,7 @@ public final class FairyDoor {
     /** The door cell (11x11 index) to highlight, or -1. */
     public static int door() { return entered ? -1 : door; }
 
-    /** The Fairy door cell while it is still a shut wither door, or -1: the normal highlight draws that door, and draws it
-     *  in the Fairy Door color (killer560, 2026-11-01: "Wither door esp just missed a fairy door"). */
+    /** The Fairy door cell while it is still a shut wither door, or -1: the normal highlight draws it in the Fairy Door color. */
     public static int shutDoor() { return entered ? -1 : shutDoor; }
 
     /** What the Fairy Door is doing, for logs and tests: "door N (...)", "cleared: ...", or why there is none. */
@@ -164,10 +160,8 @@ public final class FairyDoor {
         }
         List<DungeonMapPathfinder.RoomStep> path = DungeonMapPathfinder.findPath(layout, lastRoom, goal, true);
         if (path == null && toBlood) {
-            // The map between here and blood is not all known yet (right at the run's start, or a room the map has not
-            // placed): the Fairy always generates on the Entrance-to-Blood path, so the way to the Fairy room itself is
-            // the same door. Until 2026-11-01 this case drew nothing for up to a minute (logs 2026-10-18 22:56:03 to
-            // 22:57:02: "no path from Entrance" then "no path from Tomioka", the door finally drawn when it opened).
+            // The map to blood is not all known yet: the Fairy always generates on the Entrance-to-Blood path, so the
+            // way to the Fairy room itself is the same door.
             path = DungeonMapPathfinder.findPath(layout, lastRoom, fairy, true);
         }
         if (path == null) {
@@ -189,11 +183,8 @@ public final class FairyDoor {
                     shutDoor = -1;
                     return -1;
                 }
-                // killer560, 2026-10-09 (screenshot 2026-10-08_15.48.34): on Hypixel the map draws the door into Fairy
-                // as a WITHER door (black), but in the world there is no coal there - so the normal highlight, which
-                // finds wither doors by their coal, never saw it, and this used to hand it to that highlight and draw
-                // nothing. It is now taken from the map grid and drawn here, unless the scan really found a shut
-                // wither door on that cell (then the normal highlight draws it, once).
+                // The map draws the Fairy door as a wither door but the world has no coal there, so the normal
+                // highlight never sees it: draw it here unless the scan really found a shut wither door on that cell.
                 if (type == DungeonLayout.DOOR_WITHER && WitherDoorScanner.lockedAt(Minecraft.getInstance(), d)) {
                     setStatus("fairy door " + d + " is a shut wither door (normal highlight, Fairy color)");
                     if (shutDoor != d) {

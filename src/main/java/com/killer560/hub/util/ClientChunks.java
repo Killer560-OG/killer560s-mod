@@ -7,18 +7,15 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 /**
  * "Does the client actually have this chunk?" - the one place the mod asks it.
  *
- * <p>{@code ClientLevel.hasChunk(x, z)} is hard-wired to {@code true} (javap, 26.1.2 and 26.2: {@code iconst_1;
- * ireturn}), and so is everything built on it: {@code LevelReader.hasChunkAt(x, z)} and {@code hasChunkAt(BlockPos)}
- * call it. Meanwhile a chunk the client does not have reads as the shared empty chunk - all air - so a scanner gated
- * on {@code level.hasChunk} reads a missing chunk as "no door / no secret / no crypt / no wall". (Found by {@code /mage},
- * 2026-10-15, which captured a forgotten chunk as a hole.) {@code Level.isLoaded(BlockPos)} is NOT affected: it asks
- * the chunk source.
+ * <p>{@code ClientLevel.hasChunk(x, z)} is hard-wired to {@code true}, and so is everything built on it
+ * ({@code LevelReader.hasChunkAt}). A chunk the client does not have reads as the shared empty chunk (all air), so a
+ * scanner gated on it reads a missing chunk as "no door / no secret / no wall". {@code Level.isLoaded(BlockPos)} is NOT
+ * affected: it asks the chunk source.
  *
- * <p>This asks the chunk source for the FULL chunk without loading it - one ring-buffer index on
- * {@code ClientChunkCache}, plus, with the mod's Chunk Cache on, one hash lookup in its store. So "loaded" here means
- * exactly "a block read here returns real blocks": a live chunk, or one the Chunk Cache still holds (whose blocks
- * {@code getBlockState} serves as well, see {@code ChunkCacheManager}). It costs one call per CHUNK; never call it per
- * block. On a server level it is that level's own {@code hasChunk}, which is real there.
+ * <p>This asks the chunk source for the FULL chunk without loading it (one ring-buffer index on
+ * {@code ClientChunkCache}, plus one hash lookup with the Chunk Cache on). "Loaded" means "a block read here returns
+ * real blocks": a live chunk, or one the Chunk Cache still holds. One call per CHUNK, never per block. On a server
+ * level it is that level's own {@code hasChunk}, which is real there.
  */
 public final class ClientChunks {
 

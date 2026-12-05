@@ -13,28 +13,15 @@ import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.TeamColor;
 
 /**
- * Everything that moved between Minecraft versions, for 26.2.
- *
- * <p>See the 26.1 copy in {@code src/mc26_1/java} for what this class is for and the rule that governs it.
- * Keep the two method-for-method identical in signature: a method in one and not the other turns a clean
- * compile on one Minecraft version into a break on the other.
+ * Everything that moved between Minecraft versions. Keep the two copies identical in signature: a method in one and
+ * not the other breaks the compile on the other version.
  */
 public final class McCompat {
 
     private McCompat() {
     }
 
-    // ------------------------------------------------------------------------------------------------ screens
-    //
-    // 26.2 takes the screen off Minecraft entirely and gives it to Minecraft.gui: the field and setScreen are
-    // gone, and nothing on Minecraft returns a Screen any more. Found by disassembling the one survivor,
-    // Minecraft.setScreenAndShow, which turns out to be a Gui.setScreen call followed by a frame render - so
-    // it is NOT the equivalent of the old setScreen and must not be used as one here, or every screen change
-    // would force a render.
-    //
-    // Gui.screen() is the reader and Gui.setScreen(Screen) the writer. On 26.1.2 both were on Minecraft.
-    // This is the single largest difference between the two versions: 396 of the 706 errors a straight 26.2
-    // compile produced, across 173 files.
+    // The screen lives on Minecraft.gui. Minecraft.setScreenAndShow also forces a frame render: never use it as setScreen.
 
     /** The screen that is open, or null for none. */
     public static Screen screen(Minecraft client) {
@@ -46,17 +33,12 @@ public final class McCompat {
         client.gui.setScreen(screen);
     }
 
-    /** Whether a screen is open at all - the commonest of the 350 reads, and clearer than a null test. */
+    /** Whether a screen is open at all. */
     public static boolean hasScreen(Minecraft client) {
         return client.gui.screen() != null;
     }
 
-    // -------------------------------------------------------------------------------------- the in-game overlay
-    //
-    // 26.2 splits Gui in two. The new net.minecraft.client.gui.Hud owns the in-game overlay and Gui keeps the
-    // screen stack, so setTitle, setSubtitle, setTimes, getChat, getTabList and extractDeferredSubtitles are all
-    // Hud's now. Hud is reached as Minecraft.gui.hud, a public final field on Gui - there is NO Minecraft.hud,
-    // which javap on both classes settled.
+    // The in-game overlay is Minecraft.gui.hud (there is no Minecraft.hud); Gui keeps only the screen stack.
 
     /** Sets the big title line. */
     public static void setTitle(Minecraft client, Component title) {
@@ -78,7 +60,7 @@ public final class McCompat {
         return client.gui.hud.getChat();
     }
 
-    /** The boss-bar overlay (Boss Health reads its live bars; javap 26.1.2 Gui.getBossOverlay, 26.2 Hud.getBossOverlay). */
+    /** The boss-bar overlay. */
     public static net.minecraft.client.gui.components.BossHealthOverlay bossOverlay(Minecraft client) {
         return client.gui.hud.getBossOverlay();
     }
@@ -93,49 +75,22 @@ public final class McCompat {
         client.gui.hud.extractDeferredSubtitles();
     }
 
-    /**
-     * Whether the player has hidden the HUD (F1).
-     *
-     * <p>26.2 takes {@code hideGui} off {@code Options} and makes it {@code Hud}'s own private {@code isHidden},
-     * read through {@code isHidden()} and flipped by {@code toggle()}. The mod only reads it, so only the read
-     * is here.
-     */
+    /** Whether the player has hidden the HUD (F1). */
     public static boolean hudHidden(Minecraft client) {
         return client.gui.hud.isHidden();
     }
 
-    /**
-     * The sidebar slot a team's color maps to, or null when the team has no color.
-     *
-     * <p>26.2 reshapes this twice over: {@code PlayerTeam.getColor()} is now an {@code Optional<TeamColor>}
-     * rather than a {@code ChatFormatting}, and the static {@code DisplaySlot.teamColorToSlot} is gone because
-     * each {@code TeamColor} carries its own {@code displaySlot()}. Read off the two classes with javap; the
-     * empty Optional is the case 26.1.2 expressed as a null return, so it stays a null return here.
-     */
+    /** The sidebar slot a team's color maps to, or null when the team has no color. */
     public static DisplaySlot teamDisplaySlot(PlayerTeam team) {
         return team.getColor().map(TeamColor::displaySlot).orElse(null);
     }
 
-    // ------------------------------------------------------------------------------ the ChatFormatting table
-    //
-    // See util/ChatColors. 26.2 is the version that no longer has getColor(), so there is nothing here to check
-    // the table against - the check is real only on 26.1.2 and this copy exists to keep the signatures matched.
-
-    /**
-     * Always empty on 26.2: {@code ChatFormatting.getColor()} is exactly what this version removed, so the
-     * table has nothing to be compared with. Reporting "no problems" from a check that cannot run would be a
-     * lie, so the 26.1.2 copy is the one that means anything and the caller says so in its log line.
-     */
+    /** Always empty: there is no {@code ChatFormatting.getColor()} to check the table against. */
     public static List<String> verifyChatColors() {
         return List.of();
     }
 
-    // ------------------------------------------------------------------------------------------------ monitors
-    //
-    // 26.2 makes com.mojang.blaze3d.platform.Monitor a record, so the four getters became record components:
-    // getCurrentMode/getX/getY/getMonitor are currentMode/x/y/monitor. Window is NOT affected - Window.getX()
-    // and getY() still exist in 26.2 (javap), so the borderless code's window reads stay where they are and
-    // only these four come through the facade.
+    // Monitor is a record here; Window.getX()/getY() are unchanged.
 
     /** The monitor's current video mode. */
     public static VideoMode currentMode(Monitor monitor) {
@@ -152,42 +107,31 @@ public final class McCompat {
         return monitor.y();
     }
 
-    // ------------------------------------------------------------------------------------------------ accounts
-
-    /** A UserApiService for an access token, built the way Minecraft's own constructor builds its one. 26.2:
-     *  {@code new YggdrasilAuthenticationService(proxy).createUserApiService(token)}. */
+    /** A UserApiService for an access token, built as Minecraft's constructor builds its own. */
     public static com.mojang.authlib.minecraft.UserApiService createUserApiService(Minecraft client, String accessToken)
             throws Exception {
         return new com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService(client.getProxy())
                 .createUserApiService(accessToken);
     }
 
-    // ------------------------------------------------------------------------------------------------ arm swings
-
-    /** The swing that goes with a LEFT click the mod sends (a dig START/ABORT, an attack, a click at the air). 26.2:
-     *  {@code swing(hand)}, which animates and sends ServerboundSwingPacket, as vanilla's startAttack does. */
+    /** The swing for a LEFT click the mod sends (dig START/ABORT, attack, air click): {@code swing(hand)} animates and sends the swing packet. */
     public static void swingAttack(net.minecraft.world.entity.player.Player player) {
         player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
     }
 
-    /** The swing that goes with a RIGHT click the mod sends (useItemOn, useItem, interact). 26.2: the same
-     *  {@code swing(hand)} with its swing packet, which is what 26.2's vanilla startUseItem sends for a success. */
+    /** The swing for a RIGHT click the mod sends: the same {@code swing(hand)}, as vanilla's startUseItem sends on success. */
     public static void swingUse(net.minecraft.world.entity.player.Player player) {
         player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
     }
 
-    // ------------------------------------------------------------------------------------------------ title screen
-
-    /** True for the title screen's Friends icon button. 26.2 added it (TitleScreen.init calls
-     *  CommonButtons.friends, a FriendsButton with message key "gui.friends.open"; javap 26.2). */
+    /** True for the title screen's Friends icon button. */
     public static boolean isFriendsButton(net.minecraft.client.gui.components.AbstractWidget w) {
         return w instanceof net.minecraft.client.gui.components.FriendsButton;
     }
 
     /**
-     * Sends what the local player's tick would send after his movement (input, sprint, position). On 26.2 LocalPlayer.tick
-     * sends it itself (sendIsSprintingIfNeeded, sendPosition - javap 26.2), so this does nothing; a caller running his tick by
-     * hand calls it right after player.tick() on every version.
+     * Sends what the local player's tick would send after movement. On 26.2 LocalPlayer.tick sends it itself, so this does
+     * nothing; a caller running the tick by hand calls it right after player.tick().
      */
     public static void sendPlayerChanges(net.minecraft.client.player.LocalPlayer player) {
     }

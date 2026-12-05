@@ -7,8 +7,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The one way an automation reacts to a server position correction (killer560, 2026-10-06: "Nothing in this mod should
- * stop from server corrections ever - just have it send a chat message and make noises"). A feature that sees the server
+ * The one way an automation reacts to a server position correction. A feature that sees the server
  * put him somewhere it did not plan calls {@link #report}, then CARRIES ON from where the server put him - replanning if
  * it plans paths. Nothing here stops, pauses or disables anything, and nothing ever moves the player back: the corrected
  * position is honored.
@@ -46,8 +45,8 @@ public final class ServerCorrections {
     }
 
     /**
-     * A correction he asked not to be alerted to (killer560, 2026-11-27, Auto Routes' breaker fall: "Just don't have it
-     * alert me of a flag"): honored and carried on from as every other, logged and counted, but no chat line and no alarm.
+     * A correction he asked not to be alerted to (Auto Routes' breaker fall): honored and carried on from as every other,
+     * logged and counted, but no chat line and no alarm.
      */
     public static void reportQuiet(String feature, String what, double distance) {
         synchronized (ServerCorrections.class) {

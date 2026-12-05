@@ -11,16 +11,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Nametag half of killer560's item 8.5 ("supporter custom IGNs") - routed through {@link PlayerNameDisplay},
- * the shared render-site helper, so a local Name Changer rename for this same player still wins (see that
- * class's doc). {@code getNameTag(Entity)} is the single
- * chokepoint every entity renderer calls to get the Component painted above its head - verified with javap
- * against the 26.1.2 merged jar: declared once on the {@code EntityRenderer} base
- * ({@code (Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/network/chat/Component;}) and NOT overridden by
- * {@code AvatarRenderer} (26.1.2's player renderer), so one hook here covers every player entity without
- * needing a player-specific mixin. Keyed on the entity's own account UUID (never on the name text it would
- * otherwise show), so a renamed or impersonating account can never pick up someone else's supporter cosmetic.
- * {@code require = 0}: a wrong target here only leaves nametags showing real IGNs, never a crash.
+ * Nametag half of supporter names, via {@link PlayerNameDisplay} so a local Name Changer rename still wins.
+ * {@code getNameTag(Entity)} is declared once on {@code EntityRenderer} and not overridden by {@code AvatarRenderer}.
+ * Keyed on the entity's account UUID, never the shown text. {@code require = 0}.
  */
 @Mixin(EntityRenderer.class)
 public abstract class SupportersNameTagMixin {

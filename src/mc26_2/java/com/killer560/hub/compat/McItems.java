@@ -5,16 +5,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
 /**
- * Colored items and dyes that moved between Minecraft versions.
- *
- * <p>GENERATED SHAPE, hand-maintained: every version's copy is produced from the same list so the two cannot
- * drift, which is the one failure mode a facade like this has. Add a constant to one and you must add it to
- * all, or a clean compile on one Minecraft version becomes a break on another.
- *
- * <p>26.2 collapsed the sixteen colored variants of each family into a {@code ColorCollection} - so
- * {@code Items.RED_DYE} became {@code Items.DYE.pick(DyeColor.RED)}, and the class went from 1147 static fields to 881.
- * The registry ids are untouched (a {@code ColorCollection}'s ids are still {@code <colour>_<base>}), which
- * matters because room captures store block states as strings and are shared between versions over the relay.
+ * Colored items and dyes that moved between Minecraft versions. Add a constant to every version's copy or the other
+ * version stops compiling. The colored families are {@code ColorCollection}s ({@code Items.DYE.pick(DyeColor.RED)});
+ * registry ids are unchanged.
  */
 public final class McItems {
 
@@ -147,16 +140,9 @@ public final class McItems {
     public static final Item RED_WOOL = Items.WOOL.pick(DyeColor.RED);
     public static final Item BLACK_WOOL = Items.WOOL.pick(DyeColor.BLACK);
 
-    // Lightning rod. Not a color family: 26.2 gave the rod copper weathering, so Items.LIGHTNING_ROD is now a
-    // WeatheringCopperCollection<Item> with eight members. weathering().unaffected() is the one registered as
-    // plain minecraft:lightning_rod - checked against the 26.2 lang file, which prefixes every other variant
-    // (exposed_, weathered_, oxidized_, waxed_*) and leaves only that one bare.
+    // Items.LIGHTNING_ROD is a weathering collection; unaffected() is the plain minecraft:lightning_rod.
     public static final Item LIGHTNING_ROD = Items.LIGHTNING_ROD.weathering().unaffected();
 
-    /**
-     * Whether this version draws maps as folded maps rather than the old flat paper sheet.
-     * 26.2 still draws the empty and the filled map as the old flat sheet.
-     * Pack Disabler draws Hypixel's map menu buttons as paper only when it does.
-     */
+    /** Whether this version draws maps as folded maps rather than a flat paper sheet (Pack Disabler's map menu buttons). */
     public static final boolean MAPS_DRAWN_AS_MAPS = false;
 }

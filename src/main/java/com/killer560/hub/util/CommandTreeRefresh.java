@@ -14,11 +14,9 @@ import net.minecraft.client.Minecraft;
 /**
  * Re-adds the mod's client commands to the tab-completion tree when a setting that gates them turns on.
  * <p>
- * killer560 (2026-10-05): "the /ap3 commands are not auto filling." Fabric copies client commands into the
- * client's command tree once, when the server's command list arrives, and only those whose {@code requires()}
- * passes at that moment (ClientCommandInternals.addCommands, checked in fabric-command-api-v2 3.0.5). So /ap3
- * and /ar, gated on their feature being on, never auto-filled when the feature was switched on after joining -
- * they still ran, because execution re-checks against Fabric's own dispatcher. Turning one off leaves its
+ * Fabric copies client commands into the client's command tree once, when the server's command list arrives, and only
+ * those whose {@code requires()} passes then. So /ap3 and /ar, gated on their feature, never auto-filled when switched
+ * on after joining (they still ran: execution re-checks against Fabric's own dispatcher). Turning one off leaves its
  * completions until the next join; running it is still refused.
  */
 public final class CommandTreeRefresh {

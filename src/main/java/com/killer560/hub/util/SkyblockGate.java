@@ -18,9 +18,7 @@ import java.util.Locale;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * "Skyblock Only" (2026-09-15, killer560: a toggle so "none of the mods work outside of sky block or P3 Sim ... it
- * wouldn't actually turn the mods off ... I would be able to rejoin sky block, and all of the mods would immediately
- * be right back on").
+ * "Skyblock Only": a toggle that stops the mod working outside Skyblock or P3 Sim without turning anything off.
  * <p>
  * Features AND their master "enabled" getters with {@link #allows()}; their saved settings are never touched. While
  * the toggle is on, {@link #allows()} is false anywhere that isn't Hypixel Skyblock (sidebar title contains
@@ -65,9 +63,8 @@ public final class SkyblockGate {
     public static boolean allows() {
         if (!isEnabled() || onSkyblock) return true;
         Minecraft client = Minecraft.getInstance();
-        // The mod's own screens (settings menu, HUD editor, pickers) show the real saved values.
-        // Read once: some gated getters run off the render thread (e.g. block-shape mixins on the integrated
-        // server thread), where McCompat.screen(client) can go null between two reads.
+        // The mod's own screens show the real saved values. Read once: some gated getters run off the render thread,
+        // where the screen can go null between two reads.
         net.minecraft.client.gui.screens.Screen screen = client == null ? null : McCompat.screen(client);
         return screen != null && screen.getClass().getName().startsWith("com.killer560.hub.");
     }
@@ -127,10 +124,8 @@ public final class SkyblockGate {
 
     private static synchronized void load() {
         if (loaded) return;
-        // "loaded" is only published after "enabled" holds the file's value, so an unsynchronized isEnabled()
-        // on another thread either blocks here (loaded still false) or sees the finished value.
-        // Starts from the default (off) every time, so a reload of a missing or unreadable file (a profile without it)
-        // goes back to the default instead of keeping the previous value.
+        // "loaded" is only published after "enabled" holds the file's value. Starts from the default (off) every time,
+        // so a reload of a missing or unreadable file goes back to the default.
         boolean value = false;
         try {
             if (Files.exists(CONFIG_PATH)) {

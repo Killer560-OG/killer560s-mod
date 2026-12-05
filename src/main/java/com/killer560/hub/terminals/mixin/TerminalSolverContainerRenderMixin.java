@@ -12,12 +12,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Draws the Terminal Solver's highlight overlay (vanilla-overlay mode or Custom GUI mode, see
- *  {@link TerminalSolverFeature#renderOverlay}) AFTER the container screen has rendered itself, same
- *  z-order fix as {@code ExperimentsContainerRenderMixin} - drawing from the earlier HUD render pass
- *  would get covered by the container's own darkened background. Also intercepts clicks/drags while
- *  Custom GUI mode is showing, the same "hide the real slots, redirect clicks to them by index" trick
- *  {@code StorageOverlayContainerMixin} already uses. */
+/** Draws the Terminal Solver's overlay ({@link TerminalSolverFeature#renderOverlay}) AFTER the container screen has rendered,
+ *  or its darkened background would cover it. Also intercepts clicks/drags while Custom GUI mode shows, redirecting them to
+ *  the hidden real slots by index like {@code StorageOverlayContainerMixin}. */
 @Mixin(AbstractContainerScreen.class)
 public abstract class TerminalSolverContainerRenderMixin extends Screen {
 
@@ -25,8 +22,7 @@ public abstract class TerminalSolverContainerRenderMixin extends Screen {
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void killer560smod$drawTerminalHighlights(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
-        // State itself is refreshed earlier, from TerminalSolverBackgroundMixin - see that class's own
-        // doc for why THIS method is already too late in the frame for that.
+        // State is refreshed earlier (TerminalSolverStateRefreshMixin); this method is too late in the frame.
         TerminalSolverFeature.renderOverlay(graphics);
     }
 
@@ -38,9 +34,7 @@ public abstract class TerminalSolverContainerRenderMixin extends Screen {
             cir.setReturnValue(true);
             return;
         }
-        // A mouse-button terminal drop key first (TerminalQolInputMixin asks the same; whichever HEAD handler runs first
-        // takes it), so a side button bound as the drop key clicks Rubix as a left click instead of being swallowed as
-        // the wrong direction.
+        // A mouse-button drop key first (TerminalQolInputMixin asks the same), so a side button clicks Rubix as a left click.
         if (com.killer560.hub.terminals.TerminalQolFeature.handleMouseDrop(self, com.killer560.hub.compat.McInput.button(event), event.x(), event.y())) {
             cir.setReturnValue(true);
             return;
@@ -50,9 +44,7 @@ public abstract class TerminalSolverContainerRenderMixin extends Screen {
         }
     }
 
-    // Same real bug category StorageOverlay already hit and fixed (2026-09-08): a real click's
-    // continuation (drag/release) must be blocked too, not just the initial press, or an item picked
-    // up via the redirect above can still get dropped by vanilla's own unblocked drag/release handling.
+    // The click's drag/release must be blocked too, or an item picked up via the redirect can be dropped by vanilla.
     @Inject(method = "mouseDragged", at = @At("HEAD"), cancellable = true)
     private void killer560smod$blockTerminalCustomGuiDrag(MouseButtonEvent event, double dragX, double dragY, CallbackInfoReturnable<Boolean> cir) {
         if (TerminalSolverFeature.isCustomGuiActive()) {

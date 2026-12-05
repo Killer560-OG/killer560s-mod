@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * What's New (killer560, 2026-11-11; restyled 2026-11-13: "a more distinct box ... more our style"): the mod menu's frame,
+ * What's New: the mod menu's frame,
  * a row of date chips across the top (newest first, the open one lit like a selected menu card), and under it one
  * accent-ringed box holding the open update: its summary in a header strip, then every section with the mod menu's
  * section label, its blurb and its lines, scrolled with the wheel. Newer / Back / Older along the bottom. Reached from the

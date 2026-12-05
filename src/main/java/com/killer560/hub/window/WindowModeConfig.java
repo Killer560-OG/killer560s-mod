@@ -9,10 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted borderless-fullscreen toggle, plus the last known normal windowed bounds so they can
- *  be restored when the mod switches back out of borderless (Minecraft's own {@code Window} class
- *  only tracks its "windowed" bounds internally for its own real-fullscreen toggle - it has no
- *  getters for them, so this mod keeps its own copy). */
+/** Persisted borderless-fullscreen toggle, plus the last known windowed bounds to restore when leaving borderless
+ *  ({@code Window} has no getters for its own). */
 public final class WindowModeConfig {
 
     private static final Path CONFIG_PATH =

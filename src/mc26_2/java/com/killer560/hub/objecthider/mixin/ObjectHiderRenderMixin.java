@@ -10,20 +10,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * The Object Hider pack's single entity cancel point. javap-verified against the 26.1.2 merged jar:
- * <pre>
- * public &lt;E extends Entity&gt; boolean shouldRender(E, Frustum, double, double, double);
- * </pre>
- * and {@code LevelRenderer}'s entity loop reads
- * {@code if (!entityRenderDispatcher.shouldRender(entity, frustum, camX, camY, camZ)
- *        && !entity.hasIndirectPassenger(minecraft.player)) continue;} - so returning false here skips
- * {@code extractEntity} and {@code submit} for that entity this frame and nothing else changes. The entity
- * stays in the world, keeps ticking, keeps its hitbox and stays visible to raycasts, this mod's own ESP/solver
- * entity scans and Hypixel's hit registration - which is exactly why this is used
- * {@code level.removeEntity(id, DISCARDED)}.
- * <p>
- * An entity carrying the local player is still rendered by vanilla regardless of this hook (the
- * {@code hasIndirectPassenger} clause above), which is the desired behavior anyway.
+ * The Object Hider pack's single entity cancel point. Returning false from {@code shouldRender} skips extract and submit
+ * for that entity this frame and nothing else: it keeps ticking, keeps its hitbox and stays visible to raycasts, this
+ * mod's own scans and Hypixel's hit registration, which {@code level.removeEntity} would not. An entity carrying the
+ * local player is still rendered by vanilla ({@code hasIndirectPassenger}).
  */
 @Mixin(EntityRenderDispatcher.class)
 public abstract class ObjectHiderRenderMixin {

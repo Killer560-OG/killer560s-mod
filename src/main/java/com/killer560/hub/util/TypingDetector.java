@@ -16,14 +16,12 @@ import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import java.util.List;
 
 /**
- * "Is he typing right now?" (killer560, 2026-10-12: the Edit HUD key "should work in menus but not if typing ... regular
- * chat, renaming menus, using search bars"). A raw-polled key must not act while a key press is going into text.
+ * "Is he typing right now?" A raw-polled key must not act while a key press is going into text.
  * <p>
  * Typing is any focused text input, found generically: the screen's focus chain ending in an {@link EditBox} or a
- * multi-line box ({@link AbstractTextAreaWidget}), or any focused, visible one among its widgets (that covers chat,
- * the anvil's rename box, command blocks, the creative and recipe-book searches, the mod menu's search and every other
- * vanilla-widget field). Screens that take text without such a widget are named: chat, sign and book editing. The mod's
- * own hand-drawn search boxes report themselves: the Bazaar view, the AH browser, the inventory search bar (Ctrl+F).
+ * multi-line box ({@link AbstractTextAreaWidget}), or any focused, visible one among its widgets. Screens that take
+ * text without such a widget are named: chat, sign and book editing. The mod's own hand-drawn search boxes report
+ * themselves: the Bazaar view, the AH browser, the inventory search bar.
  * A "Press any key..." keybind capture in the mod menu counts too: that key is being bound, not pressed.
  */
 public final class TypingDetector {
@@ -80,7 +78,7 @@ public final class TypingDetector {
 
     private static boolean takesText(GuiEventListener l) {
         if (l instanceof EditBox box) {
-            return box.canConsumeInput(); // visible, focused and editable (javap, both versions)
+            return box.canConsumeInput(); // visible, focused and editable
         }
         if (l instanceof AbstractTextAreaWidget area) return area.isFocused() && area.visible;
         return false;

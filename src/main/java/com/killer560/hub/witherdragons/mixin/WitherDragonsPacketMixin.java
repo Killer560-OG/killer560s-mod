@@ -14,11 +14,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Read-only packet observation for M7 Phase 5 (Wither Dragons / King Relics). Every target was checked with javap
- *  against the 26.1.2 merged jar: each handler starts with {@code PacketUtils.ensureRunningOnSameThread}, which
- *  throws on the netty thread, so hooks placed after it (or at RETURN) only ever run on the client thread - same
- *  reasoning as DungeonAlertsPacketMixin. Add-entity / entity-data hooks sit at RETURN so the entity exists and its
- *  synched health is already applied. Never cancels. {@code require = 0}. */
+/** Read-only packet observation for M7 Phase 5 (Wither Dragons / King Relics). Each handler starts with
+ *  {@code PacketUtils.ensureRunningOnSameThread}, which throws on the netty thread, so hooks after it (or at RETURN)
+ *  only run on the client thread. Add-entity / entity-data hooks sit at RETURN so the entity exists and its synched
+ *  health is already applied. Never cancels. {@code require = 0}. */
 @Mixin(ClientPacketListener.class)
 public abstract class WitherDragonsPacketMixin {
 
@@ -40,7 +39,7 @@ public abstract class WitherDragonsPacketMixin {
         WitherDragonsPackets.onSound(packet);
     }
 
-    /** The server's own tick count, once a second: {@code util.PerTickServerClock} holds hypixel.net's clock to it (masktimer-1105). */
+    /** The server's own tick count, once a second: {@code util.PerTickServerClock} holds hypixel.net's clock to it. */
     @Inject(method = "handleSetTime", at = @At(value = "INVOKE", target = ENSURE_SAME_THREAD, shift = At.Shift.AFTER), require = 0)
     private void killer560smod$witherDragons$onSetTime(ClientboundSetTimePacket packet, CallbackInfo ci) {
         com.killer560.hub.util.PerTickServerClock.onServerTime(packet.gameTime());

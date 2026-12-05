@@ -10,6 +10,6 @@ public final class UntestedTab extends FolderTab {
 
     public UntestedTab(List<BaseTab> untested) { this(TestingMenu.UNTESTED, untested); }
 
-    /** Also the "Bugged" category (killer560, 2026-11-01): the tabs he marked bugged. */
+    /** Also the "Bugged" category: the tabs marked bugged. */
     public UntestedTab(String name, List<BaseTab> tabs) { super(name, tabs); }
 }

@@ -4,15 +4,8 @@ import java.io.ByteArrayOutputStream;
 import java.util.ArrayDeque;
 
 /**
- * Open Mic's end-of-speech detector (killer560, 2026-10-08: "If my mic is on open mic for voice to text then no message
- * will ever come through. It needs to detect whenever I stop talking and send the message").
- * <p>
- * What was wrong: the old cut was "RMS over a FIXED 500 means voice", and an open mic's room noise (fan, PC, keyboard,
- * a gain set for talking) sits above 500 on many headsets. Every chunk then counted as voice, the 1.2 s of silence never
- * came, the utterance never ended and nothing was ever sent; the buffer just grew. Push To Talk never asked the
- * question, so it kept working.
- * <p>
- * Now the threshold follows the room: the noise floor is the QUIETEST chunk of the last ~3 s (speech has gaps between
+ * Open Mic's end-of-speech detector. A fixed RMS threshold fails on headsets whose room noise sits above it (every chunk
+ * counts as voice and the utterance never ends), so the threshold follows the room: the noise floor is the QUIETEST chunk of the last ~3 s (speech has gaps between
  * words, so the minimum is room noise even mid-sentence), and a chunk is voice when it is clearly louder than that floor
  * ({@link #VOICE_OVER_FLOOR} times, and at least {@link #MIN_VOICE_RMS}). An utterance starts on the first voice chunk
  * (with a short pre-roll so the first syllable is not clipped), and ends after {@code silenceMs} without voice; it is

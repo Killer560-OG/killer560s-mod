@@ -7,12 +7,9 @@ import com.google.gson.JsonObject;
 import java.util.Locale;
 
 /**
- * Per-key, never-throwing readers for the mod's {@code killer560smod-*.json} config files (2026-09-15
- * persistence audit). Every {@code XyzConfig.load()} used to read all its keys inside ONE try/catch, so a
- * single malformed or null value (hand-edit, a type changed between versions, a profile from an older
- * build) threw, reset EVERY setting in that file to its default, and the next {@code save()} then wrote
- * those defaults back over the user's real settings. Each getter here falls back to {@code def} for just
- * the one bad/missing key instead, so the rest of the file still loads.
+ * Per-key, never-throwing readers for the mod's {@code killer560smod-*.json} config files. One malformed value read
+ * inside a shared try/catch would reset EVERY setting to its default and the next {@code save()} would write those
+ * over the user's real settings; each getter here falls back to {@code def} for just the bad or missing key.
  */
 public final class ConfigJson {
 
@@ -111,8 +108,8 @@ public final class ConfigJson {
     /**
      * Copies a config file that failed to parse aside, before anything saves over it: {@code killer560smod-x.json}
      * goes to {@code killer560smod-x.broken.json}, and when that backup already holds a DIFFERENT corruption, to
-     * {@code killer560smod-x.broken-<millis>.json} beside it, so a second break never loses the first or itself
-     * (RouteStore's rule from 2026-09-16). The same broken file read again is not copied twice. Never throws.
+     * {@code killer560smod-x.broken-<millis>.json} beside it, so a second break never loses the first or itself.
+     * The same broken file read again is not copied twice. Never throws.
      * Profiles and the share list leave {@code .broken} names out ({@code ProfileData}).
      *
      * @return the backup the file now has, or {@code null} when there was nothing to copy or the copy failed.

@@ -16,11 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Wither Doors without Show All Doors: only the doors the dungeon map in his hotbar shows. killer560, 2026-10-15: "it
- * will only show the door it can see from the normal map if that makes sense not all doors but it would be waypoint
- * style", "the mod should not show wither doors before mort finishes his countdown", "highlight fairy door should only
- * happen without the cheat see all doors option once you know fairy door is there", "if you dont have see all doors on
- * you cannot see the door after fairy either until fairy is opened and the door is loaded".
+ * Wither Doors without Show All Doors: only the doors the dungeon map in his hotbar shows.
  *
  * <p><b>Which doors.</b> Every door cell the map ({@link HeldMap}) colors WITHER or BLOOD with at least one of its two
  * rooms opened - the map shows no door that no opened room reaches, so the door after an unopened Fairy is never one.

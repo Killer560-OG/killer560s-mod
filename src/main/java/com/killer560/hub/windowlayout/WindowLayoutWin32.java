@@ -4,9 +4,8 @@ import com.sun.jna.Native;
 import com.sun.jna.win32.StdCallLibrary;
 import net.minecraft.util.Util;
 
-/** Hand-declared user32/dwmapi bindings for Window Layout, same style as {@code shorts.Win32}: JNA core only
- *  (no jna-platform), HWND/HMONITOR as {@code long}, RECT as {@code int[4]}, MONITORINFO as {@code int[10]}.
- *  Every call is optional - callers fall back to plain GLFW values when a binding is unavailable. */
+/** Hand-declared user32/dwmapi bindings for Window Layout: JNA core only, HWND/HMONITOR as {@code long}, RECT as
+ *  {@code int[4]}, MONITORINFO as {@code int[10]}. Every call is optional; callers fall back to windowing-system values. */
 final class WindowLayoutWin32 {
 
     private static final int MONITOR_DEFAULTTONULL = 0;

@@ -16,8 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
-/** The search screen for {@link StorageSearchFeature}, drawn in the mod menu's active theme ({@link ScreenChrome}: beveled
- *  frame, header bar, recessed search field and results well, themed rows). Every control keeps its place. */
+/** The search screen for {@link StorageSearchFeature}, drawn in the active menu theme via {@link ScreenChrome}. */
 public class StorageSearchScreen extends Screen implements MenuThemedScreen {
 
     private static final int ROW_H = 22;
@@ -34,7 +33,7 @@ public class StorageSearchScreen extends Screen implements MenuThemedScreen {
     private SettingsButtonWidget sourceButton;
 
     private int panelX, panelY, panelW, panelH;
-    /** The search field's outer box (a {@link ThemedEditBox}: the well it draws and takes clicks on). */
+    /** The search field's outer box. */
     private int boxX, boxY, boxW, boxH;
     private int listX, listY, listW, listH;
     private int scroll = 0;
@@ -63,10 +62,7 @@ public class StorageSearchScreen extends Screen implements MenuThemedScreen {
         StorageSearchConfig cfg = StorageSearchConfig.getInstance();
 
         String current = searchBox != null ? searchBox.getValue() : initialQuery;
-        // Sort/source sit on the search row rather than the header strip - four buttons crammed next to the
-        // title stopped fitting once killer560 asked for sorting (2026-09-21).
-        // Wide enough for the longest "Sort: ..." label (killer560, 2026-09-21: "make the sort button a little bit
-        // bigger to fully encompass the text").
+        // Sort/source sit on the search row (the header has no room); sort is as wide as its longest label.
         int sortW = 16;
         for (StorageSearchConfig.SortMode m : StorageSearchConfig.SortMode.values()) {
             sortW = Math.max(sortW, this.font.width("Sort: " + m.label()) + 12);
@@ -126,7 +122,6 @@ public class StorageSearchScreen extends Screen implements MenuThemedScreen {
         refilter();
     }
 
-    /** The search field's hint. */
     private static String hint() {
         return "Name, Skyblock id" + (StorageSearchConfig.getInstance().isSearchLore() ? " or lore" : "") + "...";
     }
@@ -179,8 +174,6 @@ public class StorageSearchScreen extends Screen implements MenuThemedScreen {
         ScreenChrome.frame(graphics, panelX, panelY, panelW, panelH);
         ScreenChrome.header(graphics, panelX, panelY, panelW, "Storage Search");
 
-
-        // Summary line.
         int cached = 0;
         int unopened = 0;
         StorageSearchIndex.StorageInfo oldest = null;
@@ -208,7 +201,6 @@ public class StorageSearchScreen extends Screen implements MenuThemedScreen {
             MenuStyle.text(graphics, warn, panelX + panelW - 8 - this.font.width(warn), panelY + 59, ScreenChrome.bad());
         }
 
-        // Results list.
         ScreenChrome.well(graphics, listX - 1, listY - 1, listW + 2, listH + 2);
         StorageSearchIndex.Entry hovered = entryAt(mouseX, mouseY);
         if (minecraft.level == null) {
@@ -234,8 +226,7 @@ public class StorageSearchScreen extends Screen implements MenuThemedScreen {
             ScreenChrome.scrollbar(graphics, listX + listW - 4, listY, listH, scroll, maxScroll(), listH);
         }
 
-        // Footer: the chunk-cache warning first (it changes what island-chest search can even see), else the
-        // stalest cached storage.
+        // Footer: the chunk-cache warning (it limits what chest search sees), else the stalest cache.
         if (StorageSearchConfig.getInstance().isSearchChests() && !index.chunkCacheActive()) {
             String footer = "Chunk Cache is off - chests only count while their chunk is loaded.";
             MenuStyle.text(graphics, this.font.plainSubstrByWidth(footer, panelW - 16), panelX + 8, panelY + panelH - 13,
@@ -296,7 +287,7 @@ public class StorageSearchScreen extends Screen implements MenuThemedScreen {
         return upperBound ? "updated before " + StorageSearchTimestamps.ago(updatedMs) : "updated " + StorageSearchTimestamps.ago(updatedMs);
     }
 
-    /** The accent under an hour, dim under a day, red beyond - stale data should look stale. */
+    /** Accent under an hour, dim under a day, red beyond. */
     private static int ageColor(long updatedMs) {
         if (updatedMs < 0) return ScreenChrome.bad();
         long age = System.currentTimeMillis() - updatedMs;

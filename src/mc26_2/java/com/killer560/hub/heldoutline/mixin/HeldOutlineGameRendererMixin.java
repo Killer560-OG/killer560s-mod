@@ -11,14 +11,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Held Item Outline hooks on {@code GameRenderer}, 26.2 copy (javap, 26.2):
+ * Held Item Outline hooks on {@code GameRenderer}, 26.2 copy:
  * <ul>
- * <li>{@code renderItemInHand(CameraRenderState, float, Matrix4fc)} HEAD; the {@code Matrix4fc} is what it multiplies
- * onto the model-view stack around the hands.</li>
- * <li>{@code renderLevel(DeltaTracker)} just before {@code ScreenEffectRenderer.submit}, which follows
- * {@code renderItemInHand} directly.</li>
+ * <li>{@code renderItemInHand} HEAD; the {@code Matrix4fc} is the hand view.</li>
+ * <li>{@code renderLevel} just before {@code ScreenEffectRenderer.submit}, which follows {@code renderItemInHand}.</li>
  * </ul>
- * 26.3 changed both descriptors and moved the hands into {@code render3dHud}; see that copy.
  */
 @Mixin(GameRenderer.class)
 public abstract class HeldOutlineGameRendererMixin {

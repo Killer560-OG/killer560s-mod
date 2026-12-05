@@ -11,14 +11,10 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- *  "No eat animation" and "No shortbow swing" (both OFF by default,
- * {@link ObjectHiderConfig}). 26.3 copy; the 26.2 copy (src/mc26_2) explains the two hooks.
+ * "No eat animation" and "No shortbow swing" (both OFF by default, {@link ObjectHiderConfig}). 26.3 copy.
  *
- * <p>26.3 removed {@code ItemInHandRenderer}; both hooks are on {@code FirstPersonHandsAndItemsRenderer} (javap, 26.3):
- * {@code applyEatTransform(PoseStack, float, HumanoidArm, float, int)} (the stack and player became render-state
- * numbers, so the handler takes only the callback info, which Mixin accepts for any descriptor), and
- * {@code submitArmWithItem}, whose swing-progress {@code attack} is still the third float parameter
- * ({@code ordinal = 2}; it is what the method passes to {@code renderPlayerArm} as the swing).
+ * <p>The eat handler takes only the callback info, which Mixin accepts for any descriptor; the swing progress
+ * {@code attack} of {@code submitArmWithItem} is the third float ({@code ordinal = 2}).
  */
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
 public abstract class ObjectHiderItemAnimMixin {

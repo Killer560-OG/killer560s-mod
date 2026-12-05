@@ -25,18 +25,14 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Other players' shared trails (killer560, 2026-10-13): a supporter's relay entry may carry a {@link TrailSpec}
- * ({@link SupportersFeature#trailFor}); this draws it behind that player with the same renderer as your own Ribbon Trail
- * ({@link RibbonTrail}, laid from their interpolated position each frame exactly as yours is), one ring buffer per
- * player. Only ribbons: a squares trail an older client shares never gets this far ({@link TrailSpec#fromJson}, 2026-10-14).
+ * Other players' shared trails: a supporter's relay entry may carry a {@link TrailSpec} ({@link SupportersFeature#trailFor});
+ * this draws it behind that player with {@link RibbonTrail}, one fixed-size ring per player. Ribbons only.
  * <p>
- * Bounded: at most {@link #MAX_PLAYERS} trails, the nearest ones within {@link #MAX_DISTANCE} blocks; each ring is
- * fixed-size (256 ribbon points). A player who leaves, goes out of range, stops sharing, turns invisible
- * or becomes a spectator loses their slot on the next tick; a world change, disconnect or "Show Others' Trails" OFF
- * drops them all. The local player is never drawn here - their own trail is {@link TrailFeature}'s.
+ * Bounded: at most {@link #MAX_PLAYERS} nearest trails within {@link #MAX_DISTANCE} blocks. A slot is dropped when its
+ * player leaves, goes out of range, stops sharing, turns invisible or spectates; a world change, disconnect or
+ * "Show Others' Trails" OFF drops them all. The local player's trail is {@link TrailFeature}'s.
  * <p>
- * Also nudges {@link SupportersAutoShare#shareCurrent} every {@link #SHARE_RETRY_TICKS} ticks, so a trail changed while
- * a push was throttled (or rejected for coming too soon) still reaches the relay without reopening the menu.
+ * Also calls {@link SupportersAutoShare#shareCurrent} every {@link #SHARE_RETRY_TICKS} ticks so a throttled push still arrives.
  */
 public final class RemoteTrails {
 
@@ -67,7 +63,7 @@ public final class RemoteTrails {
     static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("RemoteTrails", client -> tick()));
         LevelRenderEvents.COLLECT_SUBMITS.register(RemoteTrails::onWorldRender);
-        // DISCONNECT runs on the Netty thread (CLAUDE.md): leave a flag the next tick drains.
+        // DISCONNECT runs on the Netty thread: leave a flag the next tick drains.
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> clearRequested = true);
     }
 
@@ -91,9 +87,7 @@ public final class RemoteTrails {
             SLOTS.clear();
             return;
         }
-        // Who shares a trail and is drawable, nearest first.
-        // The cheap map lookup goes first: on a lobby full of players almost none share a trail, so nothing else is
-        // read for them, and the list is only built once someone does.
+        // The cheap map lookup goes first: in a full lobby almost nobody shares a trail.
         List<AbstractClientPlayer> sharing = null;
         double maxSq = MAX_DISTANCE * MAX_DISTANCE;
         for (AbstractClientPlayer p : level.players()) {

@@ -14,9 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.List;
 
 /** While Held Item Outline draws a face mask, item submits keep only the near or the far face
- *  ({@link HeldOutlineRenderer#filterSubmit}). 26.2 copy: {@code submitItem(PoseStack, ItemDisplayContext, int, int, int,
- *  int[], List<BakedQuad>, FoilType)} (javap); 26.3 takes an {@code ItemQuads} there instead. One static int read when
- *  the outline is not drawing. */
+ *  ({@link HeldOutlineRenderer#filterSubmit}). 26.2 copy: {@code submitItem} takes a {@code List<BakedQuad>}. One static
+ *  int read when the outline is not drawing. */
 @Mixin(SubmitNodeStorage.class)
 public abstract class HeldOutlineFaceFilterMixin {
 

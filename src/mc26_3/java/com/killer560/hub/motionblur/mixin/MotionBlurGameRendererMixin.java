@@ -7,9 +7,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** 26.3 copy. 26.3's {@code GameRenderer.render()} takes no arguments (26.2: {@code render(DeltaTracker, boolean
- *  renderLevel)}); the flag it used to be passed is {@code gameRenderState().shouldRenderLevel}, which {@code render()}
- *  reads itself (javap, 26.3). The two hook points are the same, each invoked exactly once in {@code render()}:
+/** 26.3 copy: {@code render()} takes no arguments, so the level flag is {@code gameRenderState().shouldRenderLevel}.
+ *  Two hook points, each invoked exactly once in {@code render()}:
  *  <ul>
  *  <li>before {@code FogRenderer.endFrame()} - the world, hand, entity outlines and vanilla post effect are
  *      done, the GUI has not been drawn yet (Blur GUI off);</li>

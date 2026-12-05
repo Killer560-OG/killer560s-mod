@@ -10,21 +10,19 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * His own dig while the camera is held off the body (ap3digrot-1109): an AP3 walk freezes his view at one yaw and walks the
- * body at another, so his crosshair picks a block the look on the wire never strikes, and experimental GrimAC RotationBreak
- * flagged his digs ("post-flying", then "pre-flying" on every later one; 17 a run in 1109-boss-ee3route-same-dig). At the
- * head of {@code Minecraft.startAttack} / a sending {@code continueAttack} the body is turned to a look that strikes his
- * block - a walk-keyed yaw (the walk's path unchanged; no walk: his view) - and the dig's
- * flush is held to this tick's movement packet, which carries that look: GrimAC lends a dig the next movement packet's look
- * when both arrive within 15 ms, judged from the position it last heard (the eye now, before this tick's move). The next
- * tick gives the body back if nothing else wrote it. Cheat build only (only automation holds the camera off the body).
+ * The player's own dig while the camera is held off the body: an AP3 walk freezes the view at one yaw and walks the
+ * body at another, so the crosshair picks a block the look on the wire never strikes, and experimental GrimAC
+ * RotationBreak flags the dig. At the head of {@code Minecraft.startAttack} / a sending {@code continueAttack} the body
+ * is turned to a look that strikes the block (a walk-keyed yaw, the walk's path unchanged; no walk: the view) and the
+ * dig's flush is held to this tick's movement packet, which carries that look: GrimAC lends a dig the next movement
+ * packet's look when both arrive within 15 ms, judged from the position it last heard. The next tick gives the body
+ * back if nothing else wrote it. Cheat build only (only automation holds the camera off the body).
  * <p>
- * Under a held walk with no walk-keyed yaw on his block the dig waits for a tick that has one (ap3holddig-1110): the
- * least-bending yaw it used to take bent the walk up to 11 degrees, 0.15 blocks in one tick, and steering that back out
- * left him 0.17 blocks behind, which put the fall after AP3's boom #26 past the corner the route slides on, into the lava.
+ * Under a held walk with no walk-keyed yaw on the block the dig waits for a tick that has one: the least-bending yaw
+ * bent the walk up to 11 degrees, and steering back left the player 0.17 blocks behind.
  * <p>
- * His right click on a block ({@link #beforeUse}, heldclick-1202) is turned the same way: it drew RotationPlace for every click
- * made while a hop, a walk or a route held the body. His click never waits for it.
+ * A right click on a block ({@link #beforeUse}) is turned the same way (RotationPlace flagged clicks made while a hop, a
+ * walk or a route held the body), but never waits for it.
  */
 public final class HandDigAim {
 
@@ -71,8 +69,7 @@ public final class HandDigAim {
         double reach = p.blockInteractionRange();
         Vec3 eye = p.getEyePosition();
         if (ray.test(eye, eye.add(TurnFirst.look(p).scale(reach)))) return true;
-        // The body may not turn for it: a use_item this tick carries the look (BadPacketsJ), an AP3 align owns the body. The
-        // dig went with that look until ap3holddig-1110 and drew experimental RotationBreak on every one during align #32.
+        // The body may not turn for it: a use_item this tick carries the look (BadPacketsJ), an AP3 align owns the body.
         boolean pinned = ActionGate.hisUseGoesThisTick(mc) || TurnFirst.bodyOwnedAgainstHand();
         float[] allowed = pinned ? null : TurnFirst.yawConstraint();
         float[] found = allowed == null ? null : TurnFirst.walkKeyedLook(allowed, eye, p.getViewXRot(1f), ray, reach, 720);

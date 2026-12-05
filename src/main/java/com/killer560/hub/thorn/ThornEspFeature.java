@@ -25,20 +25,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Thorn ESP - highlights, only during the F4/M4 boss fight:
- * <ul>
- * <li><b>Spirit Bear</b>: a Player entity named "Spirit Bear..." (the reference 26.1.2 {@code F4Features}
- * {@code gameProfile.name.lowercase().startsWith("spirit bear")}).
- * <li><b>Spirit mobs</b>: the wiki's six spirit animals (hypixelskyblock.minecraft.wiki/w/Thorn: Spirit Bull, Wolf, Bat,
- * Rabbit, Chicken, Sheep) matched by vanilla entity class - Wolf / cow (AbstractCow, covers a mooshroom too) / Bat /
- * Rabbit / Chicken / Sheep. The entity types Hypixel uses for them are not verified in a live run yet.
- * <li><b>Spirit Bow</b>: the dropped bow is an armor stand, matched by the stand's name
- * "Spirit Bow", the reference matches a stand whose main-hand item is named "Bow"; either counts here. The stand is tiny,
- * so the box is the player-sized 0.5 x 1.975 box on the ground under it.
- * </ul>
- * Styles and rules are Dungeon Mob Highlight's ({@code mobesp.MobEspFeature}): Outline / Filled (depth-tested unless Through
- * Walls) or Glow (vanilla outline via {@code ThornGlow*Mixin}). Legit: only targets with a clear line of sight right now.
- * Through Walls is cheat build only ({@link ThornConfig#isThroughWalls()}).
+ * Thorn ESP during the F4/M4 boss fight: the Spirit Bear (a Player named "Spirit Bear..."), the six spirit animals
+ * (matched by vanilla class) and the Spirit Bow (an armor stand, drawn as a player-sized box on the ground under it).
+ * Legit: only targets in line of sight. Through Walls is cheat only ({@link ThornConfig#isThroughWalls()}).
  */
 public final class ThornEspFeature {
 
@@ -93,8 +82,7 @@ public final class ThornEspFeature {
 
         for (Entity entity : client.level.entitiesForRendering()) {
             if (entity == client.player || entity.isRemoved()) continue;
-            // Cheat build, killer560 2026-10-15: "show all mobs through walls (non bat) and one for bats". Each is its own
-            // switch and does not depend on the highlights below; it never waits for a line of sight.
+            // Cheat: each force switch is independent of the highlights below and never waits for a line of sight.
             if (entity instanceof Bat) {
                 if (forceBats && entity.isAlive() && !entity.isInvisible()) {
                     found.put(entity.getId(), cfg.getMobColor());
@@ -117,7 +105,6 @@ public final class ThornEspFeature {
                     bows.add(stand.getId());
                 }
             } else if (entity instanceof Ghast) {
-                // Thorn himself: the only ghast in the F4/M4 boss room.
                 if (wantThorn && entity.isAlive() && visible(client, eye, entity, throughWalls)) {
                     found.put(entity.getId(), cfg.getThornColor());
                 }
@@ -141,7 +128,7 @@ public final class ThornEspFeature {
                 && entity.isAlive() && !entity.isInvisible();
     }
 
-    /** The wiki's six spirit animals by vanilla class (see class doc). */
+    /** The six spirit animals by vanilla class. */
     static boolean isKnownSpiritAnimal(Entity entity) {
         return entity instanceof Wolf || entity instanceof AbstractCow || entity instanceof Bat
                 || entity instanceof Rabbit || entity instanceof Chicken || entity instanceof Sheep;
@@ -195,8 +182,7 @@ public final class ThornEspFeature {
         }
     }
 
-    /** Spirit Bow box: ground under the stand (up to 4 blocks down), then a 0.5 x 1.975 x 0.5 box
-     *  standing on it. */
+    /** A 0.5 x 1.975 x 0.5 box on the ground under the stand (up to 4 blocks down). */
     private static AABB bowBox(Minecraft client, Entity stand) {
         BlockPos pos = stand.blockPosition();
         BlockPos ground = pos;

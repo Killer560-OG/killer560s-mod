@@ -5,9 +5,7 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
-/** Attaches {@link CosmeticsStateMarker} to every {@code AvatarRenderState} - see that interface's doc for
- *  why. Purely an extra boolean field via {@code @Unique}, so this cannot collide with anything vanilla
- *  already declares on the class regardless of its exact real shape. */
+/** Attaches {@link CosmeticsStateMarker} to every {@code AvatarRenderState} as a {@code @Unique} boolean. */
 @Mixin(AvatarRenderState.class)
 public abstract class AvatarRenderStateMarkerMixin implements CosmeticsStateMarker {
 

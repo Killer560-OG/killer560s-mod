@@ -18,22 +18,13 @@ import java.util.Set;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Terminal Triggerbot - the same shape as {@code SecretTriggerbotFeature}, for P3 terminals (killer560,
- * 2026-09-16: "a terminal trigger bot that will work the exact same as secret trigger bot, but just for
- * terminals"). Cheat build only, default OFF.
+ * Terminal Triggerbot (cheat only), like {@code SecretTriggerbotFeature} for P3 terminals: look at an unopened
+ * terminal, wait the delay, click it once. Unlike {@code TerminalAuraFeature} it only acts on what the crosshair is
+ * on and never moves the camera. If the crosshair leaves by the time the delay ends the click is dropped. Each
+ * terminal is clicked at most once per world (a reopened one is a new entity).
  * <p>
- * Look at an unopened terminal, wait the delay, click it once. The difference from
- * {@code TerminalAuraFeature} is the whole point: the aura opens anything that comes within range whether
- * you were looking at it or not, while this only ever acts on the one thing your crosshair is already on,
- * and never moves your camera to find it.
- * <p>
- * Like Secret Triggerbot, if the crosshair has left the terminal by the time the delay ends, the click is
- * dropped rather than sent late at whatever you are looking at now. Each terminal is clicked at most once
- * per world; the marker entity disappears when a terminal activates, so a reopened one is a new entity.
- * <p>
- * Terminals are marker armor stands and don't reliably appear in {@code Minecraft#hitResult}, so
- * "looking at" is resolved by {@link TerminalStands#raycast} against their own bounding boxes rather than
- * by reading the client's crosshair target.
+ * Terminals are marker armor stands and do not reliably appear in {@code Minecraft#hitResult}, so "looking at" is
+ * {@link TerminalStands#raycast} against their bounding boxes.
  */
 public final class TerminalTriggerbotFeature {
 
@@ -72,8 +63,7 @@ public final class TerminalTriggerbotFeature {
         if (player == null || client.level == null || client.gameMode == null) return;
         if (com.killer560.hub.util.ModScreens.blocksAutomation(client) || player.isDeadOrDying()
                 || !Floor7Tracker.inF7Boss() || !Floor7Tracker.inPhase(Floor7Tracker.Phase.P3)) {
-            // A screen being open is the normal case right after a successful click - drop the pending
-            // trigger rather than firing it at whatever is behind the terminal you just opened.
+            // A screen is open right after a successful click: drop the pending trigger.
             pendingEntityId = -1;
             return;
         }
@@ -94,9 +84,7 @@ public final class TerminalTriggerbotFeature {
             triggerAtTick = now + ActionGate.delayTicks(cfg.getDelayMs());
         }
         if (now < triggerAtTick) return;
-        // Mod-wide one-interaction-per-tick gate, checked after the delay has elapsed but before anything is
-        // sent and before `clicked`/lastClickMs move: a denied tick leaves pendingEntityId armed and the
-        // trigger simply fires on the next tick the gate lets it through.
+        // Tick gate, checked before `clicked`/lastClickMs move: a denied tick leaves pendingEntityId armed for the next.
         if (!ActionGate.tryAct(ActionGate.Actor.TERMINAL_AURA)) return;
         client.gameMode.interact(player, hit.stand(), new EntityHitResult(hit.stand(), hit.point()),
                 InteractionHand.MAIN_HAND);

@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Counts container clicks that reach the vanilla send path, so Auto Terminals can tell a click another mod's terminal
- *  solver swallowed at slotClicked from one that went to the server (zeeks-simterm-1120). */
+ *  solver swallowed at slotClicked from one that went to the server. */
 @Mixin(MultiPlayerGameMode.class)
 public abstract class TerminalClickSentMixin {
 

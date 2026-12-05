@@ -12,12 +12,10 @@ import java.util.List;
 /**
  * The tab list's entries in the order the tab list DRAWS them.
  *
- * <p>{@code ClientPacketListener.getListedOnlinePlayers()} is a {@code ReferenceOpenHashSet} (javap, 26.1.2 and 26.2):
- * its iteration order is identity-hash order, different every run and unrelated to the slots Hypixel puts players in.
- * Anything that pairs the tab list with something else Hypixel sends in party order - the dungeon map's player markers
- * above all - must read the tab list sorted the way {@code PlayerTabOverlay} sorts it: list order (highest first),
- * spectators last, team name, then profile name ignoring case (the overlay's {@code PLAYER_COMPARATOR}, read with javap
- * on 26.1.2). Hypixel orders its dungeon party lines through those profile names.
+ * <p>{@code ClientPacketListener.getListedOnlinePlayers()} is a {@code ReferenceOpenHashSet}: its iteration order is
+ * identity-hash order, different every run. Anything that pairs the tab list with something else Hypixel sends in party
+ * order (the dungeon map's player markers) must sort it the way {@code PlayerTabOverlay} does: list order (highest
+ * first), spectators last, team name, then profile name ignoring case.
  */
 public final class TabOrder {
 

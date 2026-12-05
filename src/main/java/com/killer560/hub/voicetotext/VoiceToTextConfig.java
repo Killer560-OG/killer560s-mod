@@ -16,9 +16,7 @@ public final class VoiceToTextConfig {
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-voicetotext.json");
 
-    /** How the mic is listened to (killer560, 2026-09-27: "add an option for open mic or push to talk").
-     *  PUSH_TO_TALK is the default - it's what this feature already did before this option existed, so
-     *  nobody's setup changes silently just from updating. */
+    /** How the mic is listened to; PUSH_TO_TALK is the default. */
     public enum Mode {
         OPEN_MIC("Open Mic"), PUSH_TO_TALK("Push To Talk");
 
@@ -39,21 +37,17 @@ public final class VoiceToTextConfig {
     private boolean enabled = false;
     private Mode mode = Mode.PUSH_TO_TALK;
     private int pushToTalkKeyCode = -1;
-    /** Where a transcription is sent. Was a plain {@code sendToPartyChat} boolean (Party or Guild) until
-     *  2026-09-30, when killer560 asked for "push to talk have an option to go to allchat as well" - rather
-     *  than bolt a third state onto a boolean, this reuses {@link ChatDestination}, the enum the Spotify
-     *  lyrics feature already uses for exactly this job, so both features cycle the same destinations in
-     *  the same order with the same display names. Its own {@code chatDestination} JSON key, with the old
-     *  boolean migrated on read - see {@link #load()}. */
+    /** Where a transcription is sent: the same {@link ChatDestination} the Spotify lyrics feature cycles. The old
+     *  {@code sendToPartyChat} boolean is migrated on read, see {@link #load()}. */
     private ChatDestination chatDestination = ChatDestination.PARTY;
-    /** Java Sound mixer name of the microphone to record from; empty = the system default (2026-09-21). */
+    /** Java Sound mixer name of the microphone to record from; empty = the system default. */
     private String microphone = "";
-    /** Open Mic: how long a pause ends what you said and sends it (killer560, 2026-10-08). */
+    /** Open Mic: how long a pause ends what you said and sends it. */
     public static final int MIN_OPEN_MIC_SILENCE_MS = 300;
     public static final int MAX_OPEN_MIC_SILENCE_MS = 3000;
     private int openMicSilenceMs = 1000;
-    /** Show Status On HUD (killer560, 2026-10-18): the "Listening...", "Transcribing...", download-percent and result
-     *  lines above the hotbar. Off hides them all except a failure. */
+    /** Show Status On HUD: the "Listening...", "Transcribing...", download-percent and result lines above the hotbar.
+     *  Off hides them all except a failure. */
     private boolean showStatusHud = true;
 
     private VoiceToTextConfig() {
@@ -78,10 +72,8 @@ public final class VoiceToTextConfig {
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
             cfg.mode = ConfigJson.getEnum(obj, "mode", Mode.class, Mode.PUSH_TO_TALK);
             cfg.pushToTalkKeyCode = com.killer560.hub.util.KeyUtil.sanitize(ConfigJson.getInt(obj, "pushToTalkKeyCode", -1));
-            // 2026-09-30 migration, explicit so nobody's destination silently reverts: a file written
-            // before All Chat existed has only the old boolean, which meant Party when true and Guild when
-            // false. Read it whenever the new key is absent; once anything is saved the new key is there
-            // and the old one is never consulted again.
+            // Migration: a file from before All Chat has only the old boolean (Party when true, Guild when false).
+            // Read it whenever the new key is absent.
             ChatDestination legacy = ConfigJson.getBool(obj, "sendToPartyChat", true)
                     ? ChatDestination.PARTY : ChatDestination.GUILD;
             cfg.chatDestination = ConfigJson.getEnum(obj, "chatDestination", ChatDestination.class, legacy);
@@ -100,9 +92,7 @@ public final class VoiceToTextConfig {
         obj.addProperty("mode", mode.name());
         obj.addProperty("pushToTalkKeyCode", pushToTalkKeyCode);
         obj.addProperty("chatDestination", chatDestination.name());
-        // Still written so downgrading to a jar from before 2026-09-30 keeps Party/Guild rather than
-        // resetting to Party. All Chat and Co-op have no boolean equivalent, so they read back as Guild
-        // on such a jar - the closest "not Party" it has.
+        // Still written so an older jar keeps Party/Guild; All Chat and Co-op read back as Guild there.
         obj.addProperty("sendToPartyChat", chatDestination == ChatDestination.PARTY);
         obj.addProperty("microphone", microphone);
         obj.addProperty("openMicSilenceMs", openMicSilenceMs);

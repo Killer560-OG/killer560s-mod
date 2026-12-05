@@ -9,28 +9,21 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The two F7/M7 terminal and device layouts, old and new (Hypixel's 2026-10-06 Skyblock update, killer560: Melody has
- * 3 rows instead of 4, "Click in order!" has 10 numbers instead of 14, and the P3 Simon Says device has 4 rounds
- * instead of 5).
+ * The old and new F7/M7 terminal and device layouts: Melody 4 or 3 rows, "Click in order!" 14 or 10 numbers, Simon Says
+ * 5 or 4 rounds.
  *
- * <p>Everything that READS a live board or device works out which layout it is from what is actually on screen or in
- * the world - Melody's button rows from the terracotta buttons present ({@link #melodyButtonSlots}), Numbers from the
- * numbered panes present, Simon Says from the steps it reveals and the device's own completion line - never from a
- * date or a switch. What those readers saw last is remembered here, so code that has to answer before a board is
- * open (party percentages, Termism's practice boards) follows the layout that is actually live.
+ * <p>Readers of a live board work out the layout from what is on screen or in the world (terracotta buttons, numbered
+ * panes, steps revealed), never from a date or a switch. What they saw last is remembered here, so code that must answer
+ * before a board is open (party percentages, Termism) follows the live layout.
  *
- * <p>{@link #ASSUME_NEW_LAYOUT} is the ONE place that picks a layout when nothing has been seen yet this session. It
- * only affects that fallback and the boards this mod BUILDS (Termism); no live reader consults it. Flip it to
- * {@code true} once the new layout is confirmed live on Hypixel.
+ * <p>{@link #ASSUME_NEW_LAYOUT} picks the layout only when nothing has been seen yet and for the boards this mod builds.
  */
 public final class TerminalLayouts {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-autoterminal");
 
-    /** THE layout switch for anything that has seen no live board yet. false = old (4-row Melody, 14 numbers,
-     *  5-round Simon Says); true = new (3 / 10 / 4). True since the official SkyBlock 0.27.2 patch notes confirmed
-     *  all three ("Reduced the amount of rows on the Melody Terminal from 4 -> 3", Numbers 14 -> 10, "Removed one set
-     *  of lights from the Simon Says terminal"). */
+    /** The layout for anything that has seen no live board yet: false = old (4-row Melody, 14 numbers, 5-round Simon Says),
+     *  true = new (3 / 10 / 4). */
     public static final boolean ASSUME_NEW_LAYOUT = true;
 
     public static final int OLD_MELODY_ROWS = 4;
@@ -40,13 +33,10 @@ public final class TerminalLayouts {
     public static final int OLD_SIMON_ROUNDS = 5;
     public static final int NEW_SIMON_ROUNDS = 4;
 
-    /** Melody's button column. Unchanged by the update as far as is known; buttons are FOUND by item, this only
-     *  picks which column to look in and where Termism draws them. */
+    /** Melody's button column: where to look for the buttons (found by item) and where Termism draws them. */
     public static final int MELODY_BUTTON_COLUMN = 7;
 
-    /** The button slots used only when a Melody board shows no terracotta button at all (a board that has not
-     *  populated yet): the assumed layout's. 16/25/34 for the new board is the reference 1.2.9 MelodyTerminal's
-     *  {@code claySlots} (its "remove 43" todo applied for 0.27.2). */
+    /** The assumed layout's button slots, used only when a Melody board shows no terracotta yet. */
     private static final int[] LEGACY_MELODY_BUTTONS = ASSUME_NEW_LAYOUT ? new int[]{16, 25, 34} : new int[]{16, 25, 34, 43};
 
     private static int seenMelodyRows = -1;
@@ -113,14 +103,10 @@ public final class TerminalLayouts {
     }
 
 
-    // The Simon Says round count is remembered PER SERVER (2026-10-27): p3sim.net still runs the old 5-round device
-    // while Hypixel runs the 4-round one, and one session-wide value let a p3sim device teach "5" to the Hypixel devices
-    // after it (whose round 4 then never counted as the end) and started every p3sim session planning 4.
+    // Remembered PER SERVER: p3sim.net runs the old 5-round device and Hypixel the 4-round one.
     private static final java.util.Map<String, Integer> seenSimonRoundsByServer = new java.util.HashMap<>();
 
-    /** Servers known to run the OLD device, used before a device there has shown its count. p3sim.net: every device
-     *  in killer560's Mod Only Test logs of 2026-10-22 and 2026-10-27 revealed a fifth round. A device that shows
-     *  otherwise overrides this at once (noteSimonRounds). */
+    /** Servers known to run the OLD device, used before a device there has shown its count (noteSimonRounds overrides it). */
     private static int knownSimonRounds(String server) { return server.contains("p3sim") ? OLD_SIMON_ROUNDS : -1; }
 
     private static String serverKey() {

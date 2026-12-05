@@ -4,19 +4,13 @@ import com.killer560.hub.util.PerTickServerClock;
 import com.killer560.hub.util.TickAudit;
 
 /**
- * Storm's one Tick Timers line in F7/M7 Phase 2 (killer560, 2026-11-02: "for lightning and pad have lightning as the tick
- * timer countdown. once it goes off then count off the pad timer for purple, then keep it going for each second for
- * yellow but it should only be 1 line"). It replaces the old Pad, Lightning, PY, Storm and Crush lines.
+ * Storm's one Tick Timers line in F7/M7 Phase 2.
  * <ol>
- *   <li><b>Lightning</b>: from Storm's opening line ("Pathetic Maxor, just like expected.") it counts down
- *       {@link #LIGHTNING_TICKS} server ticks to his Giga Lightning, and holds at 0 until the lightning really goes off.
- *       555: six of killer560's 2026-11-04 Hypixel runs put the lightning line 549-559 wall ticks after the opening line
- *       (median 555; a seventh lagged, 607), and Hypixel ticks at 20/s (goldor2-1104); 560 was read off whole seconds of a 2026-10-30 log.</li>
- *   <li><b>Purple</b>: Storm's lightning line ("ENERGY HEED MY CALL!" / "THUNDER LET ME BE YOUR CATALYST!") switches the
- *       same line to ONE countdown of {@link #PURPLE_TICKS} server ticks to 0 (the reference 1.2.9 TickTimers.kt "PY": 62 ticks
- *       from that line, read 2026-11-03), then the line goes away ({@link #PURPLE_HOLD} ticks after 0). killer560, 2026-11-03:
- *       "for purple pad timer it should be 1 countdown after lightning not a constant 1s during storm".</li>
- *   <li><b>Yellow</b>: Storm's first crush line ("Oof" / "Ouch, that hurt!") keeps the same cycle going for the yellow pad.</li>
+ *   <li><b>Lightning</b>: from Storm's opening line it counts down {@link #LIGHTNING_TICKS} server ticks to his Giga
+ *       Lightning and holds at 0 until the lightning goes off.</li>
+ *   <li><b>Purple</b>: his lightning line switches it to one countdown of {@link #PURPLE_TICKS} ticks, then the line
+ *       goes away {@link #PURPLE_HOLD} ticks after 0.</li>
+ *   <li><b>Yellow</b>: his first crush line keeps the cycle going for the yellow pad.</li>
  * </ol>
  * Storm's death line ends it. Everything is counted on {@link PerTickServerClock} from the remembered server tick of the
  * opening line, so a lag second neither runs it ahead nor drops a tick.
@@ -58,7 +52,7 @@ public final class StormLine {
     private static boolean lightningLogged;
     private static boolean purpleLogged;
 
-    /** Once per server tick: one log line when the lightning countdown and the purple countdown each reach 0. */
+    /** Once per server tick: logs when the lightning and purple countdowns each reach 0. */
     static void serverTick() {
         if (phase == Phase.LIGHTNING && !lightningLogged && remaining() == 0) {
             lightningLogged = true;
@@ -78,7 +72,7 @@ public final class StormLine {
         if (startReadAt != Long.MIN_VALUE) {
             long shift = PerTickServerClock.now() - startReadAt;
             if (shift < 0 || shift > 3) {
-                shift = 0; // not a same-tick read (see GoldorTick.endOfTick)
+                shift = 0;
             }
             startTick += shift;
             lightningAt += shift;
@@ -91,7 +85,7 @@ public final class StormLine {
         }
     }
 
-    /** Storm's Giga Lightning went off (his lightning line). */
+    /** His lightning line. */
     static void onLightning() {
         if (phase == Phase.LIGHTNING) {
             TimerMark.proc("Storm lightning line (" + remaining() + " ticks left on Lightning)", startMark);

@@ -9,13 +9,10 @@ import org.slf4j.Logger;
 /**
  * The mod's own sounds, from {@code assets/killer560smod/sounds.json}.
  *
- * <p>{@code killer560smod:correction_alarm} is an original synthesized siren wail (2.6 s, mono Ogg Vorbis, generated with
- * numpy - no sampled audio) that plays when the server corrects his position under an automation (killer560,
- * 2026-10-06: "like a scary alarm"). The event is created with {@link SoundEvent#createVariableRangeEvent} and NOT added
- * to {@code BuiltInRegistries.SOUND_EVENT}: a client-side play needs only the sounds.json entry (the sound manager
- * resolves the event by its location), and a client-only entry in a registry the server syncs is a mismatch waiting to
- * happen. Same API on 26.1.2 and 26.2 (javap: {@code createVariableRangeEvent(Identifier)} and
- * {@code SimpleSoundInstance.forUI(SoundEvent, pitch, volume)}, category UI).
+ * <p>{@code killer560smod:correction_alarm} is a synthesized siren wail (2.6 s, mono Ogg Vorbis) that plays when the
+ * server corrects his position under an automation. The event is created with
+ * {@link SoundEvent#createVariableRangeEvent} and NOT added to {@code BuiltInRegistries.SOUND_EVENT}: a client-side play
+ * needs only the sounds.json entry, and a client-only entry in a synced registry is a mismatch waiting to happen.
  */
 public final class ModSounds {
 

@@ -17,9 +17,7 @@ import org.slf4j.Logger;
 import java.util.Arrays;
 
 /**
- * Confine Mouse In Menus (killer560, 2026-10-24): "for borderless fullscreen add an option for the mouse to not go
- * outside of the window in a menu unless you alt tab or have chat open. But like in a chest for instance your mouse
- * must stay within the window."
+ * Confine Mouse In Menus: in borderless fullscreen the mouse stays inside the window in a menu (not chat).
  *
  * <p>Each client tick, while the setting is on, the window is in this mod's borderless fullscreen (and not Minecraft's
  * exclusive fullscreen), the game window has focus and a screen other than chat is open, the cursor is held to the
@@ -67,9 +65,8 @@ public final class ConfineMouseFeature {
         return WindowModeConfig.getInstance().isBorderlessFullscreenEnabled() && !com.killer560.hub.compat.McWindow.isFullscreen(client.getWindow());
     }
 
-    /** The confinement rule: setting on, borderless, window focused, in a world (killer560, 2026-11-01: never on the
-     *  title screen or any other menu outside the game), in a dungeon when Only In Dungeons is on, and a screen other
-     *  than chat open. */
+    /** The confinement rule: setting on, borderless, window focused, in a world (never on the title screen), in a
+     *  dungeon when Only In Dungeons is on, and a screen other than chat open. */
     static boolean shouldConfine(Minecraft client) {
         ConfineMouseConfig cfg = ConfineMouseConfig.getInstance();
         Screen screen = McCompat.screen(client);

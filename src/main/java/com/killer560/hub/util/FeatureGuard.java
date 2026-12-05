@@ -10,26 +10,18 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Stops one broken feature from taking the whole game down.
  *
- * <p>An exception thrown out of a tick handler reaches Minecraft's game loop and crashes the client. That is
- * survivable while the only users are killer560 and friends, who can describe what they were doing. It is not
- * survivable once the mod is public: a stranger gets a crash screen naming this mod, and neither they nor he can
- * tell which of a hundred features threw.
+ * <p>An exception thrown out of a tick handler reaches Minecraft's game loop and crashes the client, and a stranger
+ * cannot tell which of a hundred features threw. A guarded handler catches, logs with the feature's name, and after
+ * {@link #MAX_FAILURES} failures stops calling that handler and says so in chat.
  *
- * <p>So a guarded handler catches, logs loudly with the feature's name, and after {@link #MAX_FAILURES}
- * consecutive-ish failures stops calling that handler at all and says so in chat. The rest of the mod keeps
- * running.
- *
- * <p><b>It deliberately does not fail quietly.</b> Every throw is logged at ERROR with a stack trace, and the
- * first one is announced in chat as well as the disable. A guard that hid failures would be worse than the
- * crash it prevents - a feature that silently stopped working, with nothing in the log to find later. The point
- * is to keep the game alive and to make the failure easy to report, not to pretend it did not happen.
+ * <p><b>It deliberately does not fail quietly.</b> Every throw is logged at ERROR with a stack trace, and the first
+ * one is announced in chat as well as the disable, so the failure is easy to report.
  */
 public final class FeatureGuard {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-guard");
 
-    /** Three, not one: a feature that throws once on a world boundary or a null player is common and recovers.
-     *  A feature that has thrown three times is broken and will keep throwing every tick. */
+    /** Three, not one: a throw on a world boundary or a null player recovers; three means it keeps throwing. */
     private static final int MAX_FAILURES = 3;
 
     private static final Map<String, Integer> FAILURES = new ConcurrentHashMap<>();
@@ -45,10 +37,8 @@ public final class FeatureGuard {
     public static ClientTickEvents.StartTick start(String name, ClientTickEvents.StartTick guarded) {
         // Debug-only: the probe (perfprobe/PerfProbe) times the feature's own handler, not this shared wrapper.
         ClientTickEvents.StartTick handler = com.killer560.hub.perfprobe.PerfProbe.wrapListener(ClientTickEvents.StartTick.class, guarded);
-        // The try is written out here rather than wrapping the handler in a Runnable for a shared run(): that
-        // allocated a capturing lambda per handler per tick and put a second megamorphic call in front of every
-        // one of the ~150 guarded handlers (95-fps-bench JFR, 2026-10-05: about 2% of render-thread samples sat
-        // in the wrapper itself).
+        // The try is written out here, not a shared run(Runnable): that allocated a lambda per handler per tick and
+        // added a megamorphic call in front of every guarded handler.
         int slot = com.killer560.hub.lagdisplay.ModCallbackTimes.slot(name);
         return client -> {
             if (anyDisabled && DISABLED.contains(name)) return;
@@ -183,7 +173,7 @@ public final class FeatureGuard {
 
     /**
      * {@link #afterFeatures} for a highlight that registers on COLLECT_SUBMITS (docs/LESSONS-GUI.md: geometry submitted from
-     * AFTER_TRANSLUCENT_FEATURES is dropped or drawn from another frame's camera on some frames; killer560, 2026-11-03).
+     * AFTER_TRANSLUCENT_FEATURES is dropped or drawn from another frame's camera on some frames).
      */
     public static net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.CollectSubmits collectFeatures(
             int bit, net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.AfterTranslucentFeatures listener) {
@@ -221,11 +211,9 @@ public final class FeatureGuard {
 
     /**
      * Several END_CLIENT_TICK handlers that are registered back to back, as ONE Fabric listener that runs them in the
-     * same order, each guarded under its own name exactly as {@link #end} would (fps-idle-1015, 2026-10-15). A tick
-     * handler that returns at once still costs about 1-2 us a tick, nearly all of it cache misses on its own lambda,
-     * code and data (JFR, every switch off); a shared listener saves the per-listener dispatch and wrapper for each one
-     * after the first. Only for handlers that would have been registered consecutively: the order relative to every
-     * other listener stays what it was.
+     * same order, each guarded under its own name exactly as {@link #end} would. A shared listener saves the
+     * per-listener dispatch and wrapper for each one after the first. Only for handlers that would have been registered
+     * consecutively, so the order relative to every other listener is unchanged.
      */
     public static ClientTickEvents.EndTick endAll(String[] names, ClientTickEvents.EndTick... guarded) {
         if (names.length != guarded.length) throw new IllegalArgumentException("one name per handler");
@@ -257,11 +245,9 @@ public final class FeatureGuard {
     /**
      * Guards a handler that must NEVER be switched off, however often it throws.
      *
-     * <p>For the {@link ActionGate}, and anything else where not running is more dangerous than crashing. The gate
-     * is what holds this mod to one automated interaction per tick; if it stopped being called, several features
-     * could each send an interaction on the same tick, which is exactly the traffic an anticheat is looking for.
-     * A crash is a bad afternoon, a silent flood of interactions is an account. So this one keeps being called and
-     * keeps catching, and only the log volume is held down.
+     * <p>For the {@link ActionGate}, and anything else where not running is more dangerous than crashing: the gate holds
+     * the mod to one automated interaction per tick, and without it several features could interact on the same tick.
+     * So this one keeps being called and keeps catching; only the log volume is held down.
      */
     public static ClientTickEvents.StartTick criticalStart(String name, ClientTickEvents.StartTick guarded) {
         ClientTickEvents.StartTick handler = com.killer560.hub.perfprobe.PerfProbe.wrapListener(ClientTickEvents.StartTick.class, guarded);
@@ -272,8 +258,7 @@ public final class FeatureGuard {
                 handler.onStartTick(client);
             } catch (Throwable t) {
                 int count = countFailure(name);
-                // Every throw for the first few, then powers of ten - a handler throwing every tick would
-                // otherwise write twenty log lines a second and bury whatever else went wrong.
+                // Every throw for the first few, then powers of ten: every-tick throws would bury the log.
                 if (count <= 3 || Integer.toString(count).matches("10*")) {
                     LOGGER.error("[{}] threw on tick (failure {}) - NOT disabled, it is load-bearing", name, count, t);
                 }
@@ -299,15 +284,8 @@ public final class FeatureGuard {
     }
 
     /**
-     * How long a failure counts against a feature.
-     *
-     * <p>The count never decayed, so three errors were three errors however far apart: a feature that threw
-     * once on a bad room early in a session, once an hour later on another, and once more near the end was
-     * switched off for the rest of the session as though it were broken. That is the opposite of the guard's
-     * job - it exists to stop a feature failing NOW from spamming, not to build a life sentence out of
-     * unrelated one-offs.
-     *
-     * <p>Five minutes: three failures inside that really is broken, three across an evening is noise.
+     * How long a failure counts against a feature: five minutes. Three failures inside that really is broken; three
+     * unrelated one-offs across an evening must not switch a feature off for the session.
      */
     private static final long FAILURE_WINDOW_MS = 5 * 60 * 1000L;
 
@@ -320,8 +298,7 @@ public final class FeatureGuard {
         long now = System.currentTimeMillis();
         Long last = LAST_FAILURE.put(name, now);
         if (last != null && now - last > FAILURE_WINDOW_MS) {
-            // Too long ago to be the same fault: start again from this one rather than adding to a tally
-            // left over from earlier in the session.
+            // Too long ago to be the same fault: start again from this one.
             FAILURES.remove(name);
         }
         return FAILURES.merge(name, 1, Integer::sum);
@@ -344,7 +321,7 @@ public final class FeatureGuard {
         }
     }
 
-    /** Best-effort chat notice. Never throws - a guard that throws while reporting a throw is worse than useless. */
+    /** Best-effort chat notice. Never throws. */
     private static void notifyUser(String message) {
         try {
             ModChat.send("Killer560's Mod", ModChat.text(message));

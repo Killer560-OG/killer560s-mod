@@ -8,14 +8,12 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import org.joml.Matrix4f;
 
 /**
- * A reusable list of world-space boxes drawn in ONE {@link McRender#inCameraSpace} call per render type (FPS pass,
- * 2026-10-15). Callers that used to draw each box with its own call - a fill and an outline per mob - allocated a color
- * array, a lambda, an AABB and a couple of Vec3 per box per frame; this keeps the boxes in one growing float array that
- * lives as long as its owner. Render thread only.
+ * A reusable list of world-space boxes drawn in ONE {@link McRender#inCameraSpace} call per render type, kept in one
+ * growing float array that lives as long as its owner, so a box costs no allocation per frame. Render thread only.
  *
- * <p>The vertices are exactly {@link WorldRenderUtils}' (and the ESP renderers' copies of them): the same six faces in
- * the same corner order for a fill, the same twelve edges for an outline. The callback runs later in the frame
- * ({@link McRender#CALLBACK_RUNS_LATER}), so the used part is copied into a pooled buffer (boxbatch-1105).
+ * <p>The vertices match {@link WorldRenderUtils}': the same six faces and corner order for a fill, the same twelve edges
+ * for an outline. The callback runs later in the frame ({@link McRender#CALLBACK_RUNS_LATER}), so the used part is
+ * copied into a pooled buffer.
  */
 public final class BoxBatch {
 
@@ -52,8 +50,8 @@ public final class BoxBatch {
     }
 
     /**
-     * The callback runs later in the frame (both 26.x), after this batch may be cleared and refilled, so it gets a copy of
-     * the used part. The copy lives in a pooled {@link Snap} that hands itself back once drawn: no allocation per draw.
+     * The callback runs later in the frame, after this batch may be cleared and refilled, so it gets a copy of the used
+     * part in a pooled {@link Snap} that hands itself back once drawn.
      */
     private static final java.util.ArrayDeque<Snap> POOL = new java.util.ArrayDeque<>();
     private static final int POOL_MAX = 8;

@@ -23,8 +23,8 @@ public final class QueueTermsFeature {
     private static final int MAX_QUEUE = 8;
     private static final int[] queue = new int[MAX_QUEUE];
     private static int size;
-    /** Clicks held and clicks sent from the queue since the game started (testkit). */
     private static boolean swallowRelease;
+    /** Clicks held and clicks sent from the queue since the game started (testkit). */
     static int held;
     static int sent;
 

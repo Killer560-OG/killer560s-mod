@@ -15,10 +15,8 @@ import net.minecraft.world.phys.Vec3;
 import it.unimi.dsi.fastutil.ints.IntList;
 
 /**
- * Packet field reads that differ between Minecraft versions; see the 26.3 copy for the why. Same public signatures in
- * every version's copy.
- *
- * <p>26.2 copy: plain getters.
+ * Packet field reads that differ between Minecraft versions (26.2 copy: plain getters). Every version's copy has the
+ * same public signatures.
  */
 public final class McPackets {
     private McPackets() {
@@ -112,8 +110,7 @@ public final class McPackets {
         return p.getZ();
     }
 
-    /** The absolute position an entity position-sync packet puts its entity at, or null when it carries none (26.3:
-     *  {@code position().endPosition()} behind {@code hasPosition()}; 26.2: {@code values().position()}). */
+    /** The absolute position an entity position-sync packet puts its entity at, or null when it carries none. */
     public static Vec3 positionSyncPos(ClientboundEntityPositionSyncPacket p) {
         return p.values() == null ? null : p.values().position();
     }

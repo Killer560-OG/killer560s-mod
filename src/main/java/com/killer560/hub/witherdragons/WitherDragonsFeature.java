@@ -50,8 +50,7 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.compat.McRender;
 
 /**
- * M7 Phase 5 Wither Dragons - port of the {@code WitherDragons} module,
- * with the additions (arrow-hit counter, packed-ice spray check). The original has no M7 dragon features (its dragon code is End dragons only).
+ * M7 Phase 5 Wither Dragons, with an arrow-hit counter and a packed-ice spray check.
  * <p>
  * Flow:
  * <ul>
@@ -68,7 +67,6 @@ public final class WitherDragonsFeature {
 
     static final Logger LOGGER = ModLog.get("killer560smod-witherdragons");
 
-    // The reference WitherDragons.witherKingRegex; Hypixel's boss update says "The Wither King" (Floor7Tracker, 8562102f).
     private static final Pattern WITHER_KING_REGEX =
             Pattern.compile("^\\[BOSS] (?:The )?Wither King: (Oh, this one hurts!|I have more of those\\.|My soul is disposable\\.)$");
 
@@ -106,7 +104,6 @@ public final class WitherDragonsFeature {
     private static void onClientTick() {
         Minecraft client = Minecraft.getInstance();
         if (client.level != lastLevel) {
-            // The reference LevelEvent.Load: dragonHealthMap.clear; WitherDragonsEnum.reset
             lastLevel = client.level;
             WitherDragon.resetAll();
             DRAGON_ENTITIES.clear();
@@ -114,8 +111,7 @@ public final class WitherDragonsFeature {
             priorityDragon = null;
             lastDragonDeath = null;
         }
-        // Outside the P5 gate: leaving P5 without changing level (dying, a /warp out) otherwise strands every
-        // dragon entity in the map until the next world change.
+        // Outside the P5 gate: leaving P5 without a level change would strand every dragon entity.
         if (!DRAGON_ENTITIES.isEmpty()) {
             DRAGON_ENTITIES.values().removeIf(e -> e.isRemoved());
         }
@@ -123,8 +119,7 @@ public final class WitherDragonsFeature {
         pollStatues(client.level);
     }
 
-    /** The reference BlockUpdateEvent: a statue block becoming air = that dragon died (not timed). Polled here as a
-     *  solid -&gt; air transition, which covers both single-block and section block-update packets. */
+    /** A statue block becoming air = that dragon died (not timed); polled so section block-update packets count too. */
     private static void pollStatues(ClientLevel level) {
         for (WitherDragon d : WitherDragon.values()) {
             if (!level.isLoaded(d.statuePos)) continue;
@@ -136,7 +131,6 @@ public final class WitherDragonsFeature {
         }
     }
 
-    /** The reference TickEvent.Server. */
     private static void onServerTick() {
         for (WitherDragon d : WitherDragon.values()) {
             if (d.timeToSpawn > 0) {
@@ -148,16 +142,12 @@ public final class WitherDragonsFeature {
         }
     }
 
-    // ------------------------------------------------------------------ state transitions (WitherDragonsEnum)
-
     private static void setAlive(WitherDragon d, UUID uuid) {
         if (uuid != null) {
             d.entityUUID = uuid;
         }
-        // The flame-particle burst puts a dragon into SPAWNING; normally the entity arrives after it. SkyBlock 0.27.2:
-        // "The next Dragon now spawns immediately if all are dead (M7)" - a spawn that may come with no burst, or
-        // before the 100-tick countdown runs out. The ENTITY is the fact, so an entity in the dragon's box makes it
-        // alive from any state but ALIVE, unless it is a dragon already seen dying (re-added on a chunk reload).
+        // A spawn may come with no burst or before the 100-tick countdown ends, so the ENTITY is the fact: one in the
+        // dragon's box makes it alive from any state but ALIVE, unless it is a dragon already seen dying (chunk reload).
         boolean entitySpawn = uuid != null && !DEAD_DRAGON_UUIDS.contains(uuid);
         if (d.state == WitherDragon.State.ALIVE || (d.state != WitherDragon.State.SPAWNING && !entitySpawn)) return;
         d.timeToSpawn = 0;
@@ -203,12 +193,8 @@ public final class WitherDragonsFeature {
         }
     }
 
-    // ------------------------------------------------------------------ packets (from WitherDragonsPackets)
-
-    /** The reference {@code handleSpawnPacket}. */
     static void onParticles(ClientboundLevelParticlesPacket p) {
-        // The packet's own fields first: almost every particle in every world fails them, and they cost nothing
-        // beside trackingActive()'s config reads and inP5()'s state lookups (FPS sweep, 2026-10-21).
+        // The packet's own fields first: almost every particle fails them, cheaper than the config and state lookups.
         if (McPackets.particleCount(p) != 20 || McPackets.particleY(p) != 19.0 || McPackets.particle(p).getType() != ParticleTypes.FLAME
                 || McPackets.particleXDist(p) != 2f || McPackets.particleYDist(p) != 3f || McPackets.particleZDist(p) != 2f || McPackets.particleMaxSpeed(p) != 0f
                 || McPackets.particleX(p) % 1 != 0.0 || McPackets.particleZ(p) % 1 != 0.0) {
@@ -234,11 +220,10 @@ public final class WitherDragonsFeature {
     }
 
     /**
-     * Today's rule in both references (the reference e00d160a/c57e51b6, 2026-10-06, which
-     * dropped the power/class split): the priority is the dragon that spawned or spawns FIRST. With Dragon Priority on, the
-     * Solo Priority class takes the LAST one instead, and with First Dragon Only only while fewer than two have spawned.
-     * Titles and tells him whenever the priority moves to a spawning dragon, and whenever a second dragon starts spawning
-     * (the pair's bursts are separate packets: the first alone has no list, so the unchanged pick still needs its line).
+     * The priority is the dragon that spawned or spawns FIRST. With Dragon Priority on, the Solo Priority class takes the
+     * LAST one instead (with First Dragon Only, only while fewer than two have spawned). Titles and tells him whenever the
+     * priority moves to a spawning dragon and whenever a second dragon starts spawning (the pair's bursts are separate
+     * packets, so an unchanged pick still needs its line).
      */
     private static void choosePriority() {
         WitherDragonsConfig cfg = WitherDragonsConfig.getInstance();
@@ -269,7 +254,6 @@ public final class WitherDragonsFeature {
         }
     }
 
-    /** The reference {@code DragonCheck.dragonSpawn} (EntityEvent.Add). */
     static void onAddEntity(Entity entity) {
         if (!(entity instanceof EnderDragon dragon) || !trackingActive() || !P5State.inP5()) return;
         DRAGON_ENTITIES.put(dragon.getUUID(), dragon);
@@ -282,11 +266,7 @@ public final class WitherDragonsFeature {
         }
     }
 
-    /**
-     * The health the server last SENT: a client EnderDragon's {@code aiStep} calls {@code setHealth(getHealth())} every
-     * tick, which clamps a 1,000,000,000 dragon to its max health one tick after the packet (necronpull-1111: the label
-     * read 200 while the packet said 933,333,312).
-     */
+    /** The health the server last SENT: a client EnderDragon's {@code aiStep} clamps it to max health a tick after the packet. */
     private static float packetHealth(EnderDragon e) {
         for (WitherDragon d : WitherDragon.values()) {
             if (e.getUUID().equals(d.entityUUID)) {
@@ -296,7 +276,7 @@ public final class WitherDragonsFeature {
         return e.getHealth();
     }
 
-    /** The reference {@code DragonCheck.dragonUpdate} (synched data id 9 = health), read after vanilla applied it. */
+    /** Synched data id 9 = health, read after vanilla applied it. */
     static void onEntityData(Entity entity) {
         if (!(entity instanceof EnderDragon dragon) || !trackingActive() || !P5State.inP5()) return;
         DRAGON_ENTITIES.put(dragon.getUUID(), dragon);
@@ -312,9 +292,7 @@ public final class WitherDragonsFeature {
         }
     }
 
-    /** Ice spray: an armor stand given packed ice within 8 blocks of a living, unsprayed dragon. The
-     *  check (packed ice REQUIRED); the current {@code DragonCheck.dragonSprayed} returns early ON packed ice,
-     *  which looks inverted, so the direction is used. Message wording is the. */
+    /** Ice spray: an armor stand given packed ice within 8 blocks of a living, unsprayed dragon. */
     static void onEquipment(ClientboundSetEquipmentPacket packet, ClientLevel level) {
         if (level == null || !trackingActive() || !P5State.inP5()) return;
         boolean ice = false;
@@ -338,8 +316,7 @@ public final class WitherDragonsFeature {
         }
     }
 
-    /** The reference {@code DragonCheck.trackArrows}: arrow-hit sounds while the priority dragon is inside its
-     *  skip-kill window. */
+    /** Arrow-hit sounds while the priority dragon is inside its skip-kill window. */
     static void onSound(ClientboundSoundPacket packet) {
         if (!trackingActive() || priorityDragon == null || packet.getSound().value() != SoundEvents.ARROW_HIT_PLAYER) return;
         WitherDragon d = priorityDragon;
@@ -375,7 +352,7 @@ public final class WitherDragonsFeature {
 
     private static void send(Component message) { ModChat.send("Wither Dragons", message); }
 
-    /** The reference {@code alert(..., playSound = true)}: title 0/20/5 ticks + NOTE_BLOCK_PLING. */
+    /** Title 0/20/5 ticks plus a note block pling. */
     private static void alert(WitherDragon d, String subtitle) {
         Minecraft client = Minecraft.getInstance();
         McCompat.setTimes(client, 0, 20, 5);
@@ -397,11 +374,9 @@ public final class WitherDragonsFeature {
         return sb.toString();
     }
 
-    /** The reference {@code getDragonTimer}. */
     static String formatTimer(int ticks) {
         WitherDragonsConfig cfg = WitherDragonsConfig.getInstance();
-        // Memoized (fps pass 2026-10-19): asked per dragon per frame by the world text and the HUD, and the Seconds style
-        // is a String.format. The text is a pure function of the ticks and the two style settings, which form the key.
+        // Memoized: asked per dragon per frame and the Seconds style is a String.format; the key is ticks plus style.
         int style = cfg.getTimerStyle().ordinal() * 2 + (cfg.isTimerSymbol() ? 1 : 0);
         int slot = ticks & (MEMO_SLOTS - 1);
         String known = TIMER_TEXT[slot];
@@ -429,10 +404,8 @@ public final class WitherDragonsFeature {
         };
     }
 
-    /** The reference {@code colorHealth}/{@code formatHealth}. */
     static String formatHealth(float health) {
-        // Memoized on the exact float (fps pass 2026-10-19): a dragon's health changes on a server update, not per
-        // frame, and this is a String.format per dragon per frame in P5. Pure function of its argument.
+        // Memoized on the exact float: health changes on a server update, not per frame.
         int bits = Float.floatToRawIntBits(health);
         int slot = (bits ^ (bits >>> 16)) & (MEMO_SLOTS - 1);
         String known = HEALTH_TEXT[slot];
@@ -459,8 +432,6 @@ public final class WitherDragonsFeature {
     }
 
     public static WitherDragon priorityDragon() { return priorityDragon; }
-
-    // ------------------------------------------------------------------ world render (the reference RenderEvent.Extract)
 
     private static void onWorldRender(LevelRenderContext context) {
         WitherDragonsConfig cfg = WitherDragonsConfig.getInstance();
@@ -496,8 +467,6 @@ public final class WitherDragonsFeature {
         if (cfg.isDragonTracer() && p != null && p.state == WitherDragon.State.SPAWNING) {
             float[] c = WorldRenderUtils.argbToFloats(p.argb);
             Vec3 target = new Vec3(p.spawnPos.getX() + 0.5, p.spawnPos.getY() + 0.5, p.spawnPos.getZ() + 0.5);
-            // WorldRenderUtils.tracerOrigin(context), not client.player.getEyePosition() - same head-instead-of-crosshair
-            // bug killer560 reported on doorkeys/wither ESP's tracers (2026-09-27); this one moves the same way.
             WorldRenderUtils.renderLineStrip(context, List.of(WorldRenderUtils.tracerOrigin(context), target), c[0], c[1], c[2], 1f, 2f);
             tracerFrames++;
         }
@@ -509,8 +478,7 @@ public final class WitherDragonsFeature {
 
     public static long[] drawnFrames() { return new long[]{boxFrames, tracerFrames}; }
 
-    // The spawn-timer label per dragon, rebuilt only when its timer text (the memoized String above) or its display name
-    // (one of the dragon's two final names, per the Name Style setting) is a different object.
+    // The spawn-timer label per dragon, rebuilt only when its timer text or display name is a different object.
     private static final String[] LABEL_TIMER = new String[WitherDragon.values().length];
     private static final String[] LABEL_NAME = new String[WitherDragon.values().length];
     private static final String[] LABEL_TEXT = new String[WitherDragon.values().length];
@@ -526,8 +494,7 @@ public final class WitherDragonsFeature {
         return LABEL_TEXT[i];
     }
 
-    /** Billboarded see-through world text - same transform as DungeonAlertsFeature.renderWorldText /
-     *  BloodCampFeature (proven on 26.1.2). */
+    /** Billboarded see-through world text. */
     static void renderWorldText(LevelRenderContext context, String text, double x, double y, double z, float scale) {
         Minecraft client = Minecraft.getInstance();
         Font font = client.font;
@@ -546,8 +513,7 @@ public final class WitherDragonsFeature {
     }
 
 
-    /** Dragon spawn timers list (the reference "Dragon Timer HUD", extended to every spawning dragon; the priority one
-     *  is marked with "»"). */
+    /** Dragon spawn timers list; the priority one is marked with "»". */
     public static final class DragonTimersHudElement extends BasicHud {
         public DragonTimersHudElement() {
             super("wither_dragon_timers", "Wither Dragon Timers", 200, 240);
@@ -555,7 +521,6 @@ public final class WitherDragonsFeature {
 
         @Override
         public int width() {
-            // The drawn lines (it was a fixed 110).
             return com.killer560.hub.hud.HudText.width(lines());
         }
 
@@ -572,8 +537,7 @@ public final class WitherDragonsFeature {
                 return List.of();
             }
             List<String> out = new ArrayList<>();
-            // The timers count server ticks, so the text changes 20 times a second at most; it was rebuilt (a
-            // String.format per dragon in Seconds style) for every frame and again for width()/height() (2026-10-15).
+            // The timers count server ticks, so the text changes 20 times a second at most: cached between changes.
             WitherDragon[] dragons = WitherDragon.values();
             WitherDragonsConfig cfg = WitherDragonsConfig.getInstance();
             boolean same = cachedLines != null && cachedPriority == priorityDragon && cachedStyle == cfg.getTimerStyle()

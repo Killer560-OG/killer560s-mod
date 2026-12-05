@@ -10,18 +10,13 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * One Ribbon Trail's look, as a supporter shares it through the relay (killer560, 2026-10-13: "it should be toggleable
- * to see in cosmetics for whether it is shared or not and it can only be shared by a supporter"). The relay field is
- * {@code trail: {style, mode, colors, width, length, opacity}} - see the relay's PROTOCOL.md.
+ * One Ribbon Trail's look as a supporter shares it through the relay: {@code trail: {style, mode, colors, width, length,
+ * opacity}} (the relay's PROTOCOL.md). Only the ribbon is shared: {@code style} always goes out as "ribbon" (older
+ * clients require the key) and any other style reads as no trail.
  * <p>
- * Only the ribbon is ever shared (killer560, 2026-10-14: "The other trail option should not be shared even for the
- * squares"): {@code style} always goes out as "ribbon" (older clients require the key), and an entry with any other
- * style - a squares trail an older client may still send - reads as no trail at all.
- * <p>
- * {@code colors} runs head (at the player) to tail, two or three 0xRRGGBB. {@code width} is the band's height in blocks
- * (the field kept its name when the band stood up, 2026-10-14); {@code length} is how long a point lasts in seconds;
- * {@code opacity} is a percentage. {@link #fromJson} applies the relay's own rules and returns null for anything else,
- * so a malformed or hostile entry draws nothing rather than something huge.
+ * {@code colors} runs head (at the player) to tail, two or three 0xRRGGBB. {@code width} is the band's height in blocks;
+ * {@code length} is seconds a point lasts; {@code opacity} a percentage. {@link #fromJson} returns null for anything
+ * outside the relay's rules, so a malformed or hostile entry draws nothing.
  */
 public record TrailSpec(RibbonTrailConfig.ColorMode mode, int[] colors, float width, float length, int opacity) {
 
@@ -73,7 +68,6 @@ public record TrailSpec(RibbonTrailConfig.ColorMode mode, int[] colors, float wi
             if (el == null || !el.isJsonObject()) return null;
             JsonObject o = el.getAsJsonObject();
             if (!o.keySet().equals(KEYS)) return null;
-            // Only a ribbon is drawn; a squares trail (older clients) is ignored.
             if (!"ribbon".equals(string(o.get("style")))) return null;
             RibbonTrailConfig.ColorMode mode = switch (string(o.get("mode"))) {
                 case "gradient" -> RibbonTrailConfig.ColorMode.GRADIENT;

@@ -29,35 +29,14 @@ import java.util.Locale;
  * Sends an item use the way a vanilla client's right click reaches Hypixel's 1.8 server, so that server never takes it
  * as the tail of an earlier right click on a block.
  * <p>
- * <b>What Hypixel does</b> (CraftBukkit 1.8 {@code PlayerConnection.a(PacketPlayInBlockPlace)}, the face-255 branch,
- * and {@code PlayerInteractManager.firedInteract/interactResult}): a 1.8 client's right click on a block is TWO packets,
- * the click on the block and then a use, and the server pairs them. A right click on a block stores its verdict
- * ({@code firedInteract = true}, {@code interactResult} = whether the item was denied). A bare use first traces 4.5 blocks
- * from the eye along the player's rotation <i>as the server last heard it</i> - the last movement packet's, since a 1.8
- * use carries none - and when that ray meets a block while a click's verdict is still stored, the use is taken as that
- * click's second packet: it fires no interact event (no ability), only replays the stored verdict, and the verdict is
- * cleared. A use whose ray meets nothing fires as a right click in the air and leaves the verdict where it is.
+ * A 1.8 right click on a block is two packets (the click, then a use) and the server pairs them: a bare use whose ray
+ * (4.5 blocks from the eye along the look the server last heard) meets a block while a click's verdict is stored is taken
+ * as that click's second packet and fires no ability. {@link #mustTurnFirst} is true while that would happen, so the
+ * caller turns first and sends next tick; {@link #beforeUse} sends the block half first when the use's own look meets a
+ * block within reach.
  * <p>
- * <b>Why the mod's etherwarps vanished</b> (killer560's Mod Only Test log of a real run, 2026-10-14 17:22-17:29): a modern
- * client's click on a chest, lever or skull is ONE packet (the block takes it), so its verdict - the Aspect of the Void
- * denied, it opened a chest - stays stored. Auto Routes then turned the body to the warp and sent the use in the same tick,
- * so the movement packet carrying the warp's look went AFTER the use, and the server's look for that use was still the one
- * Secret Aura (or he) had clicked the chest with: its 4.5-block ray met the chest, the use replayed "denied", and nothing
- * happened - "no landing after 61 ticks", no chat line, while every retry 3 s later landed (the verdict was gone). The six
- * that failed were all a tick after a chest or lever click with the AOTV in hand; along the warp's own look their rays
- * meet nothing within 4.5 (Red Blue #5 and #6, measured against the room capture), so it was the click's look the server
- * traced, not the warp's. A human looks at the warp's block before he clicks, so the server already has that look; and
- * when that block is within reach his client sends the click on it first, which pairs the use with a click of its own.
- * <p>
- * <b>What this does</b>, for every feature that sends an item use: {@link #mustTurnFirst} is true only while a block
- * click's verdict may be stored AND the server's last-heard look would meet a block - then the caller turns its body to the
- * use's look this tick (the movement packet reports it) and sends next tick; and {@link #beforeUse} sends the block half of
- * a vanilla right click first when the use's own look meets a block within reach. Nothing waits otherwise, and nothing
- * here keeps a timer: after a chest click the warp goes the next tick, as his own does.
- * <p>
- * Fed by {@code RightClickSendMixin} from the packets as they leave the client (vanilla's, every feature's, the sim's).
- * Client thread only. The client cannot see the verdict itself, so any unpaired block click made with an item in hand
- * counts (an empty hand cannot be denied an item).
+ * Fed by {@code RightClickSendMixin} from every packet leaving the client. Client thread only. Any unpaired block click
+ * made with an item in hand counts, since the client cannot see the verdict.
  */
 public final class RightClick {
 
@@ -128,16 +107,8 @@ public final class RightClick {
         }
     }
 
-    /**
-     * The server has just teleported him ({@code ClientPacketListener.handleMovePlayer}, after vanilla applied it). Vanilla
-     * answers with an accept and a position-and-look packet it sends on the {@code Connection} directly, past the send
-     * tap above - so until the next ordinary movement packet this class still traced the server's ray from where he stood
-     * BEFORE the warp. A path's next hop a tick after a landing was then judged from the old spot ("meets nothing"), went
-     * bare while a chest click was unpaired, and the server - tracing from the landing - took it as the click's second
-     * half and dropped it: "no landing after 62 ticks", the rest of the path flown from the wrong place (his Mod Only
-     * Test log, 2026-10-15 15:55, Flags #13, #15 and three more). The packet vanilla just sent is his position and look as
-     * the client now has them, so that is what the server has heard. Client thread.
-     */
+    /** The server just teleported him: vanilla's answer bypasses the send tap, so adopt the client's position and look as
+     *  what the server has heard. */
     public static void onTeleportAnswered(LocalPlayer player) {
         checkLevel(player);
         if (player == null || player.isPassenger()) {
@@ -152,16 +123,13 @@ public final class RightClick {
         sentKnown = true;
     }
 
-    /** Item uses and item-in-hand block clicks that have left this client, ever (only goes up) - whoever sent them. A
-     *  feature counts its own and reads the rest as another feature's (ClearExecutor: another feature's warp landing is
-     *  not a server correction of the map's trip). */
+    /** Item uses and item-in-hand block clicks that have left this client, ever (only goes up), whoever sent them. */
     public static int usesSent() { return usesSent; }
 
     private static int usesSent;
 
-    /** Bare item-use packets ({@code use_item}) that have left this client, ever (only goes up) - not block clicks. A
-     *  sender compares it with its own count from the start of the tick: GrimAC's BadPacketsJ flags a second use in one
-     *  tick whose look differs from the first's, since only one look reaches the server per tick. */
+    /** Bare item-use packets that have left this client, ever (only goes up), not block clicks. Senders compare it per
+     *  tick: BadPacketsJ flags a second use in one tick with a different look. */
     public static int itemUsesSent() { return itemUsesSent; }
 
     private static int itemUsesSent;
@@ -172,9 +140,7 @@ public final class RightClick {
         if (!player.getItemInHand(McPackets.useItemOnHand(p)).isEmpty()) {
             usesSent++;
         }
-        // A click with an empty hand stores a verdict too, but one that cannot deny an item - and it replaces whatever an
-        // earlier click stored. Only a click made with an item in hand can leave a use to be eaten (the one real warp a tick
-        // after a click with another item, the Dungeon Breaker, landed: Grand Library 2026-10-14 17:29:35).
+        // An empty-hand click stores a verdict that cannot deny an item and replaces an earlier one.
         unpaired = !player.getItemInHand(McPackets.useItemOnHand(p)).isEmpty();
         clickTick = ActionGate.currentTick();
         clickPos = McPackets.useItemOnHitResult(p).getBlockPos().immutable();
@@ -185,14 +151,12 @@ public final class RightClick {
                 player.getInventory().getSelectedSlot() + 1, sentLook(), player.getLastSentInput().shift(), screen());
     }
 
-    /** A use is leaving: the server traces it now, along the look it last heard. One line per use while a block click is
-     *  unpaired or was made in the last {@link #LOG_AFTER_CLICK_TICKS} ticks (and a WARN when the server pairs it). */
+    /** A use is leaving: the server traces it now, along the look it last heard. */
     public static void onUse(LocalPlayer player, ServerboundUseItemPacket p) {
         checkLevel(player);
         usesSent++;
         itemUsesSent++;
-        // A No Blink use carries its own look and Hypixel honors it (mwnoblink-1203): the ray is that look, not the last heard one,
-        // else a chained warp's turn met the wall beside the landing it was judged from and ended the burst at 7 of 10.
+        // A No Blink use carries its own look and Hypixel honors it: the ray is that look, not the last heard one.
         boolean ownLook = com.killer560.hub.blink.BlinkCharge.inNoBlink();
         BlockHitResult ray = ownLook ? serverRay(player, McPackets.useItemYRot(p), McPackets.useItemXRot(p))
                 : serverRay(player, sentYaw, sentPitch);
@@ -202,8 +166,7 @@ public final class RightClick {
         String clickText = !unpaired ? "no unpaired block click"
                 : "unpaired block click at " + (clickPos == null ? "?" : clickPos.toShortString()) + " with " + clickItem
                 + " " + (ActionGate.currentTick() - clickTick) + " tick(s) ago";
-        // Its own block half sent this same tick (vanilla's two-packet right click, or beforeUse's): the halves pair as
-        // they should. An older click: the use is eaten.
+        // A block half sent this same tick pairs as it should; an older click eats the use.
         boolean sameTick = unpaired && clickTick == ActionGate.currentTick();
         boolean pairs = unpaired && ray != null && !sameTick;
         boolean spent = pairs && spending;
@@ -224,12 +187,10 @@ public final class RightClick {
         } else if (unpaired || ActionGate.currentTick() - clickTick <= LOG_AFTER_CLICK_TICKS) {
             LOGGER.info(line);
         } else {
-            LOGGER.debug(line); // a use with no block click near it: nothing to pair, not worth a line in his log
+            LOGGER.debug(line);
         }
-        // Only when every look the server may trace meets a block: else the click may still wait. A spend is the one
-        // exception: it was offered as the click's second half on purpose, and spending again is the same packet - at a
-        // block corner one eye's ray met and the other's missed, so Auto Routes sent a breaker use every tick for up to
-        // 154 ticks and the warp never went (autoroutes-stuck-1126, his Banners #5, Mines #6, Cathedral #3).
+        // Cleared only when every look the server may trace meets a block; a spend was offered as the second half on
+        // purpose, so it always clears (else a corner where only one eye's ray met resent it every tick).
         if (spent || ray != null && serverRay(player, sentFeet(player), sentYaw, sentPitch, true) != null) {
             unpaired = false;
         }
@@ -237,33 +198,25 @@ public final class RightClick {
 
 
     /**
-     * True when a use sent now at {@code yaw}/{@code pitch} would be taken as the second half of an earlier block click:
-     * one may be unpaired, the look is not yet the one the server last heard, and the server's ray along its last-heard
-     * look meets a block. The caller then sends NOTHING this tick and turns its body to the look (so this tick's movement
-     * packet reports it), and asks again next tick - when this answers false. Logs one line per click and caller
-     * ({@code who} null: ask without logging).
+     * True when a use sent now at {@code yaw}/{@code pitch} would be taken as the second half of an earlier block click.
+     * The caller then sends nothing this tick, turns to the look, and asks again next tick. {@code who} null: no log line.
      */
     public static boolean mustTurnFirst(LocalPlayer player, float yaw, float pitch, String who) {
         return mustTurnFirst(player, null, yaw, pitch, who);
     }
 
     /**
-     * {@link #mustTurnFirst(LocalPlayer, float, float, String)} for a use the server resolves from {@code serverFeet} - where
-     * the server has him while the client has not seen the landing yet (the Interactive Map chains a hop off the last one
-     * in flight); null = where the last movement packet put him. Also true while the look is told and its own ray meets a
-     * block from there but the client is not standing there yet: the click on that block that pairs the use can only be
-     * sent once he has landed, so the hop waits for the landing.
+     * {@link #mustTurnFirst(LocalPlayer, float, float, String)} for a use the server resolves from {@code serverFeet}
+     * (null = the last movement packet's spot). Also true while the look is told, its ray meets a block from there and
+     * the client is not standing there yet: the pairing click can only go once he has landed.
      */
     public static boolean mustTurnFirst(LocalPlayer player, Vec3 serverFeet, float yaw, float pitch, String who) {
         return mustTurnFirst(player, serverFeet, yaw, pitch, who, false);
     }
 
     /**
-     * {@link #mustTurnFirst(LocalPlayer, Vec3, float, float, String)} asked while no use goes this tick (a sneak wait):
-     * with {@code early} the look judged is the one this tick's movement packet WILL report - the body's own, which
-     * another feature may have just turned back (Secret Aura's hand-back on the warp's firing tick) - not only the
-     * one the server last heard. When that look meets a block and is not the use's look, turn now: next tick the
-     * server has heard the use's look and the use needs no extra tick.
+     * Asked while no use goes this tick (a sneak wait): with {@code early} the look judged is the one this tick's
+     * movement packet will report (the body's own), so the turn happens now and the use needs no extra tick.
      */
     public static boolean mustTurnFirst(LocalPlayer player, Vec3 serverFeet, float yaw, float pitch, String who,
             boolean early) {
@@ -294,8 +247,7 @@ public final class RightClick {
             }
             return true;
         }
-        // No Blink (mwsplit-1203): the use carries its own look and Hypixel honors it, so that look is the ray, not the last heard
-        // one (his 12-03 log: 37 map-path hops and most Auto Routes chains split where the heard look met a wall beside a landing).
+        // No Blink: the use carries its own look and Hypixel honors it, so that look is the ray.
         boolean ownLook = com.killer560.hub.blink.BlinkCharge.inNoBlink();
         BlockHitResult ray = ownLook ? serverRay(player, feet, yaw, pitch) : serverRay(player, feet, sentYaw, sentPitch);
         if (ray == null) {
@@ -315,10 +267,8 @@ public final class RightClick {
     }
 
     /**
-     * Right before a use at {@code yaw}/{@code pitch} is sent: when a block click may be unpaired and the server's ray
-     * along the (already reported) look meets a block, sends the block half of a vanilla right click first - the click on
-     * the block the look meets within reach, with its own prediction sequence - so the use pairs with that click, as a
-     * vanilla client's does. Sends nothing in every other case (the use alone is what a vanilla client sends then).
+     * Right before a use: when a block click may be unpaired and the server's ray along the reported look meets a block,
+     * sends the block half of a vanilla right click first so the use pairs with it.
      *
      * @return true when a block half was sent
      */
@@ -335,9 +285,8 @@ public final class RightClick {
     }
 
     /**
-     * Right before a plain use at the CURRENT look (a leap, a rod, a pearl, a bow shot - nothing turned for it): what a
-     * vanilla client's right click sends, when a block click may be unpaired - the click on the block the crosshair meets
-     * within reach first, then the use. Vanilla never waits for the server to hear the look, so neither does this.
+     * {@link #beforeUse} for a plain use at the current look (a leap, a rod, a pearl): clicks the block the crosshair
+     * meets first. Does not wait for the server to hear the look.
      *
      * @return true when a block half was sent
      */
@@ -349,8 +298,7 @@ public final class RightClick {
                 serverRay(player, sentYaw, sentPitch));
     }
 
-    /** The block half: the client's own pick along the look, as vanilla's crosshair would have it. {@code srv} (may be null)
-     *  is what the server's ray meets, for the log when the client's look reaches nothing. */
+    /** The block half: the client's own pick along the look. {@code srv} (may be null) is what the server's ray meets. */
     private static boolean sendBlockHalf(Minecraft client, LocalPlayer player, float yaw, float pitch, String who,
                                          BlockHitResult srv) {
         Vec3 eye = player.getEyePosition();
@@ -359,9 +307,7 @@ public final class RightClick {
                 player));
         if (hit == null || hit.getType() != HitResult.Type.BLOCK) {
             if (srv == null) return false;
-            // The server's look model or eye meets a block this client's pick just misses (an edge or the reach limit): the
-            // use alone would be ignored as the click's second half, and again on every retry (acclick3-1125). The block
-            // half goes on the block the server's ray meets, which is the one it pairs.
+            // The server's ray meets a block this client's pick just misses: click the one the server's ray meets.
             hit = srv;
         }
         boolean sneaking = player.getLastSentInput().shift();
@@ -392,13 +338,10 @@ public final class RightClick {
     }
 
     /**
-     * True when a use at {@code yaw}/{@code pitch} could only go out to be dropped: a block click may be unpaired, the
-     * server will trace this look (it has heard it already, or the caller turns to it first because the heard look meets
-     * a block), the server's ray along it from {@code serverFeet} (null: the last movement packet's spot) meets a block
-     * within {@link #SERVER_TRACE} - so the use needs a block half to pair with - and this client's own look along it
-     * reaches no block it may click (nothing within reach, or one a right click would open while not sneaking). The 1.8
-     * eye the server traces from is 0.27 above the modern sneaking one, so the two rays can disagree; a click on a block
-     * this client cannot see is never sent (killer560, 2026-10-15), so the warp would be taken as the click's second half.
+     * True when a use at {@code yaw}/{@code pitch} could only go out to be dropped: the server's ray along it from
+     * {@code serverFeet} (null: the last movement packet's spot) meets a block within {@link #SERVER_TRACE}, so it needs a
+     * block half, but this client's own look reaches no block it may click. The 1.8 sneaking eye is 0.27 above the modern
+     * one, so the two rays can disagree.
      */
     public static boolean unpairable(Minecraft client, LocalPlayer player, Vec3 serverFeet, float yaw, float pitch) {
         if (!unpaired || player == null || client.level == null) return false;
@@ -415,13 +358,9 @@ public final class RightClick {
     }
 
     /**
-     * When {@link #unpairable} holds for the etherwarp look {@code yaw}/{@code pitch} onto {@code target}: another look
-     * from {@code eye} that the etherwarp lands on {@code target} with too (the same check as
-     * {@code TeleportUtils.getEtherwarpDirection}: the real ray, {@code dist} blocks) and that is not unpairable - its
-     * server ray meets nothing within reach, or this client can click what it meets. Nearest to the old look first.
-     * Null when the look is fine as it is, or when no other look works (the caller then sends the old one, as before).
-     * The caller turns to the new look; the server hears it on this tick's movement packet and the warp goes next tick -
-     * one tick, and only on a detected mismatch.
+     * When {@link #unpairable} holds for the etherwarp look onto {@code target}: another look from {@code eye} that lands
+     * on {@code target} too and is not unpairable, nearest to the old look first. Null when the look is fine or none
+     * works. The caller turns to it and the warp goes next tick.
      */
     public static float[] reaimIfUnpairable(Minecraft client, LocalPlayer player, Vec3 serverFeet, Vec3 eye, BlockPos target,
                                             double dist, float yaw, float pitch, String who) {
@@ -440,9 +379,7 @@ public final class RightClick {
             float ny = yaw + Mth.wrapDegrees(r.yaw() - yaw);
             float np = Mth.clamp(r.pitch(), -90f, 90f);
             if (unpairable(client, player, serverFeet, ny, np)) continue;
-            // A look that lands only for its exact float values can go into the neighboring block once the server reads
-            // the running yaw a few bits off (path-wrongblock-1015, his 22:47:07 sim run: re-aimed at -149, 261, -188,
-            // the server's cast went into -149, 262, -189). Any look that still lands within the planner's margin wins.
+            // A look that lands only for its exact floats can hit the neighbor once the server reads the yaw a few bits off.
             boolean firm = com.killer560.hub.livemap.autoclear.TeleportUtils.holdsOn(eye, r.yaw(), np, dist, target);
             double cost = Math.abs(ny - yaw) + Math.abs(np - pitch);
             if (firm && !bestFirm || firm == bestFirm && cost < bestCost) {
@@ -466,11 +403,9 @@ public final class RightClick {
     }
 
     /**
-     * The look to warp onto {@code target} while the sneak is fresh ({@code ZeroPingEtherwarp.sneakFresh}): Hypixel casts such
-     * a warp from the standing eye 1.62 or the crouched one, so the look must land on {@code target} from both. The planned
-     * look when it already does (the usual case, no cost), else the nearest look at a point of the block that does for both
-     * and is pairable; no tick is spent either way. Null when no look holds for both: the caller waits one tick for the
-     * sneak to age (zpew-standeye-senders, 2026-11-23; his logs: 13 of 60 such warps landed 1-3 blocks further).
+     * The look to warp onto {@code target} while the sneak is fresh: Hypixel casts from the standing or the crouched eye,
+     * so the look must land from both. The planned look when it does, else the nearest pairable one that does. Null when
+     * none holds for both: the caller waits one tick for the sneak to age.
      */
     public static float[] aimForBothEyes(Minecraft client, LocalPlayer player, Vec3 serverFeet, Vec3 feet, BlockPos target,
                                          double dist, float yaw, float pitch) {
@@ -518,8 +453,7 @@ public final class RightClick {
                 out.add(new double[]{a, y, 0.97});
             }
         }
-        // Off the tenths lattice: from a stand at a block's center the lines to the points above often run exactly through a
-        // block's edge, which is a fragile aim (see reaimIfUnpairable); these give a firm one a chance.
+        // Off the tenths lattice: lines from a block's center to the points above often run through an edge (fragile aim).
         double[][] off = {{0.37, 0.61}, {0.63, 0.39}, {0.41, 0.43}, {0.59, 0.57}, {0.23, 0.62}, {0.77, 0.38},
                 {0.62, 0.23}, {0.38, 0.77}};
         for (double[] p : off) {
@@ -537,19 +471,10 @@ public final class RightClick {
     public static boolean heard(LocalPlayer player, float yaw, float pitch) { return sameLook(player, yaw, pitch); }
 
     /**
-     * Pairs the stored block click with a harmless use BEFORE the real one goes, for the case {@link #reaimIfUnpairable}
-     * cannot cure: the server's ray along the look it has heard meets a block (from the 1.8 eye) while this client's own
-     * look reaches none, so the next use would be taken as the stored click's second half and dropped. Sent with the
-     * item the caller has just selected - one with no right-click ability (the Dungeon Breaker) - as a bare use at the
-     * heard look: a vanilla right click along a look that meets no block in reach is exactly that one packet. The server
-     * pairs it with the stored click (verdict replayed: nothing happens) and clears it, so the warp that follows a tick
-     * later is an ordinary right click and fires. Should the server not pair it after all, it is a right click in the air
-     * with a pickaxe: nothing either - unlike sending the warp itself to be eaten, which costs a round trip to find out
-     * and, were the judgment wrong, a second warp from the landing (killer560's Bridges, 2026-10-17).
-     *
-     * The packet carries {@code useYaw}/{@code usePitch}, the look the caller turns to next tick: GrimAC's BadPacketsJ
-     * compares a use's look with the NEXT tick packet's, and the heard look may sit up to 0.05 degrees off the warp's (his
-     * attack turned the body; 62-argrim-1126-spendsame-attack). Hypixel's 1.8 server traces the heard look either way.
+     * Pairs the stored block click with a harmless use (the caller's just-selected item has no right-click ability, e.g.
+     * the Dungeon Breaker) BEFORE the real one goes, for when {@link #reaimIfUnpairable} cannot cure it: the server's ray
+     * meets a block while this client's look reaches none. The packet carries {@code useYaw}/{@code usePitch}, the look
+     * the caller turns to next tick, so BadPacketsJ sees matching looks; Hypixel traces the heard look either way.
      *
      * @return true when the use was sent
      */
@@ -602,21 +527,12 @@ public final class RightClick {
     public static int barePairedUses() { return barePairedUses; }
 
     /**
-     * How long a sender waits for the landing of a use {@link #barePairedUses} judged eaten before it sends the use
-     * again: the measured round trip ({@link PingTracker#automationMs}) and half again, rounded up to ticks, plus 2 -
-     * 3 ticks on a local server. The eaten use cleared the server's stored verdict whatever happened to it (the server
-     * pairs a use with the click once), so the second one goes as an ordinary right click in the air and fires. If the
-     * judgment was wrong and the first use fired after all (Hypixel traced from an eye this class did not expect), its
-     * landing arrives inside the round trip and nothing is sent again. Callers add {@link ServerLag} on top.
-     * <p>
-     * Why it is needed at all (fullclear-1016, his sim run 2026-10-16 16:59:25 Cathedral #15 and 17:00:06 Crypt): the
-     * server's 1.8 ray (1.54 eye) can meet leaves this client's 1.27 look never reaches, {@link #reaimIfUnpairable}
-     * found no look that lands on the block with rays that agree, and the warp went out to be dropped. Auto Routes then
-     * waited its 61-tick landing timeout off every node's ring and stood until Route Stall stopped the route; the
-     * Interactive Map chained four hops from a landing that never happened, all refused.
+     * How long a sender waits for the landing of a use {@link #barePairedUses} judged eaten before sending it again: the
+     * measured round trip times 1.5 in ticks, plus 2 (min 3). The eaten use cleared the server's stored verdict, so the
+     * second goes as a right click in the air. Callers add {@link ServerLag} on top.
      */
     public static int eatenRetryTicks() {
-        // Before the first pong the tab-list latency stands in, about 1 ms on Hypixel: too short to bet a second warp on.
+        // Before the first pong the tab-list latency (about 1 ms on Hypixel) is too short to bet a second warp on.
         int ping = PingTracker.hasMeasurement() ? PingTracker.automationMs() : Math.max(PingTracker.tabListMs(), 300);
         return Math.max(3, (int) Math.ceil(ping * 1.5 / 50.0) + 2);
     }
@@ -642,8 +558,7 @@ public final class RightClick {
     /** Whether {@code yaw}/{@code pitch} (any wrapping) is the look the server last heard. */
     private static boolean sameLook(LocalPlayer player, float yaw, float pitch) {
         if (!sentKnown) return false;
-        // The look only: where he stands the server traces from its own copy of him (serverRay), whatever the client
-        // has done since - a landing still settling 0.05 down must not hold a use that has its look told.
+        // The look only: the server traces from its own copy of his position (serverRay).
         return Math.abs(Mth.wrapDegrees(yaw - sentYaw)) <= SAME_LOOK_DEGREES
                 && Math.abs(Mth.clamp(pitch, -90f, 90f) - sentPitch) <= SAME_LOOK_DEGREES;
     }
@@ -670,12 +585,8 @@ public final class RightClick {
     /** Where the server has him for the use being sent right now, warps still in flight; null = where he last reported. */
     private static Vec3 flightFeet;
 
-    /**
-     * Runs {@code send} with every judgment of this class made from {@code feet}, the landing of the warps still in flight
-     * (null: the last reported spot, as ever). Without it a chained hop was judged from the stand it left: a block beside
-     * that old spot got the hop's block half while the server had him 10-30 blocks on, and the hop never happened (his
-     * 2026-12-02 run, 13:33:57, 13:34:10, 13:38:14: "warp 2 put you 35.1 blocks from where it was aimed").
-     */
+    /** Runs {@code send} with every judgment made from {@code feet}, the landing of the warps still in flight (null: the
+     *  last reported spot). */
     public static void sendFrom(Vec3 feet, Runnable send) {
         flightFeet = feet;
         try {
@@ -691,11 +602,9 @@ public final class RightClick {
 
     /**
      * The trace from every eye height the server may use and along every look it may compute: 1.8's
-     * ({@link #look}, Math.sin) and the sine table's ({@code Vec3.directionFromRotation}, wrapped and running yaw). They
-     * differ by ~1e-4 rad, which decides a ray through a block's exact corner - a bat aimed from a block center at a mob
-     * on the diagonal met the corner of Cobblestone Stairs for the server's look and missed it for this one, so the use
-     * went unchecked and was dropped (clickgap-bat-1125). {@code every} false: the nearest block any of them meets (it
-     * MAY meet one). True: null unless every one of them meets a block (it surely does).
+     * ({@link #look}, Math.sin) and the sine table's ({@code Vec3.directionFromRotation}, wrapped and running yaw); they
+     * differ by ~1e-4 rad, which decides a ray through a block's exact corner. {@code every} false: the nearest block any
+     * of them meets. True: null unless every one of them meets a block.
      */
     private static BlockHitResult serverRay(LocalPlayer player, Vec3 feet, float yaw, float pitch, boolean every) {
         Level lvl = player.level();
@@ -719,10 +628,8 @@ public final class RightClick {
     }
 
     /**
-     * When the use at the body's look now could only be dropped ({@link #unpairable}: the server's ray may meet a block
-     * this client's pick cannot click): the nearest look a few hundredths of a degree off whose rays meet nothing, or that
-     * this client can click; null when the look is fine or none nearby works. For a use with no block to aim at (a bat, a
-     * Hyperion) - an etherwarp re-aims at its block with {@link #reaimIfUnpairable}.
+     * When the use at the body's look could only be dropped ({@link #unpairable}): the nearest look a few hundredths of a
+     * degree off that is fine; null when the look is fine or none works. For uses with no block to aim at.
      */
     public static float[] nudgeIfUnpairable(Minecraft client, LocalPlayer player, String who) {
         float yaw = player.getYRot();

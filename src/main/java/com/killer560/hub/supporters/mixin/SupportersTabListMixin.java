@@ -10,14 +10,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Tab-list half of item 8.5. {@code getNameForDisplay(PlayerInfo)} builds the name column shown for one
- * tab-list row - verified with javap:
- * {@code (Lnet/minecraft/client/multiplayer/PlayerInfo;)Lnet/minecraft/network/chat/Component;}.
- * {@code PlayerInfo.getProfile().id()} is the real account UUID from Hypixel's own login handshake, so this
- * matches the exact same way the nametag hook does - never by the text the tab list would otherwise show.
- * A row whose profile is not a supporter (on Skyblock: every row, since the visible ones are Hypixel's fake
- * {@code !A-a} entries) goes to {@code SupportersTabText}, which finds a supporter's IGN in the row's text.
- * {@code require = 0}: a wrong target here only leaves the tab list showing real IGNs, never a crash.
+ * Tab-list half of supporter names: {@code getNameForDisplay(PlayerInfo)} builds one row's name, matched by the
+ * profile UUID. A non-supporter row (on Skyblock, every row: Hypixel's fake entries) goes to
+ * {@code SupportersTabText}, which finds the IGN in the row's text. {@code require = 0}.
  */
 @Mixin(PlayerTabOverlay.class)
 public abstract class SupportersTabListMixin {
@@ -28,7 +23,6 @@ public abstract class SupportersTabListMixin {
         if (info == null || info.getProfile() == null) return;
         Component replaced = PlayerNameDisplay.displayNameFor(info.getProfile().id());
         if (replaced == null) {
-            // Hypixel's fake rows carry the player's name as TEXT under a fake profile (SupportersTabText).
             replaced = com.killer560.hub.supporters.SupportersTabText.replace(info, cir.getReturnValue());
         }
         if (replaced != null) {

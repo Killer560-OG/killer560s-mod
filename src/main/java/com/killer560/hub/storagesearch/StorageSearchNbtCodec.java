@@ -17,11 +17,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 
-/** Full-fidelity {@link ItemStack} list &lt;-&gt; Base64 string, so this feature's own caches (island chests,
- *  wardrobe/equipment/pets pages) persist exactly the way {@code StorageOverlayCache} already persists Ender Chest
- *  pages and backpacks - same codec, same compression, same "a Base64 string fits in the mod's plain JSON config
- *  style" reasoning. Split out here because two of this feature's caches need it and neither is allowed to reach
- *  into Storage Overlay's private copy. */
+/** {@link ItemStack} list &lt;-&gt; Base64 string, the same codec Storage Overlay's cache uses (its copy is private). */
 public final class StorageSearchNbtCodec {
 
     private StorageSearchNbtCodec() {
@@ -85,8 +81,7 @@ public final class StorageSearchNbtCodec {
         return result;
     }
 
-    /** Cheap "did anything actually change" test, same item-id + count comparison {@code captureIfChanged} uses -
-     *  keeps a per-tick re-capture from rewriting the cache file every tick once it has stabilized. */
+    /** Item id + count comparison, so a per-tick re-capture does not rewrite the file once stable. */
     static boolean sameContents(List<ItemStack> a, List<ItemStack> b) {
         if (a == null || b == null || a.size() != b.size()) return false;
         for (int i = 0; i < a.size(); i++) {

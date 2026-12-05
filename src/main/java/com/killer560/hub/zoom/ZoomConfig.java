@@ -10,7 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Zoom settings (killer560, 2026-10-19: "a Zoom module just like OptiFine Zoom"). Legit: it only narrows the view. */
+/** Persisted Zoom settings. Legit: it only narrows the view. */
 public final class ZoomConfig {
 
     public static final float MIN_LEVEL = 1.5f;
@@ -26,11 +26,11 @@ public final class ZoomConfig {
     private int keyCode = DEFAULT_KEY;
     private float zoomLevel = 4f;
     private boolean scrollWhileZoomed = true;
-    /** Smooth pans in and out over a fraction of a second; off snaps straight to the zoom level (killer560, 2026-10-19). */
+    /** Smooth pans in and out over a fraction of a second; off snaps straight to the zoom level. */
     private boolean smooth = true;
-    /** Smooth Glide (AGreenMan via killer560, 2026-11-26): while zoom is held the view keeps gliding after the mouse stops. Off by default. */
+    /** Smooth Glide: while zoom is held the view keeps gliding after the mouse stops. */
     private boolean smoothGlide = false;
-    /** How much one wheel notch changes the zoom, as a fraction (0.10 = 10% closer or further). killer560, 2026-10-19. */
+    /** How much one wheel notch changes the zoom, as a fraction (0.10 = 10% closer or further). */
     public static final float MIN_SCROLL_STEP = 0.02f;
     public static final float MAX_SCROLL_STEP = 0.50f;
     private float scrollStep = 0.10f;

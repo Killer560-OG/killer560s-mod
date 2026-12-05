@@ -5,26 +5,14 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Client-side half of killer560's slur filter for supporter display names (item 8.5). The relay already
- * rejects a bad name when staff try to set it (POST /discord/interactions), but per
- * {@code SUPPORTERS-CONTRACT.md} the mod checks again on display too, "so a bad entry can never render even
- * if one slips in" - a stale relay word list, a hand-edited KV entry, or this filter simply disagreeing with
- * that one. A hit falls back to the player's real IGN (see {@link SupportersFeature#displayNameFor}); it
- * never hides the player or drops their scale.
+ * Client-side recheck of supporter display names (the relay also rejects them). A hit falls back to the real IGN.
  * <p>
- * Normalization: lower-case, common leetspeak digits/symbols folded back to letters, everything that isn't
- * {@code a-z} stripped (spaces, punctuation, digits that weren't leetspeak; formatting codes are dropped
- * whole, code letter included, in the second pass of {@link #isBlocked}), then runs of the
- * same letter collapsed to one - so "n1gg3r", "n-i-g-g-e-r" and "niiiggeerrr" all normalize identically.
- * Matching is "contains" for anything that normalizes to 4+ letters (a slur can be buried inside an
- * otherwise ordinary-looking name), but WHOLE-TOKEN ONLY for anything shorter, so a short entry can't
- * condemn every name that merely contains those few letters in a row for an unrelated reason.
+ * Normalization: lower-case, leetspeak folded to letters, non-letters stripped, repeated letters collapsed. Matching
+ * is "contains" for 4+ letters, whole-token only for shorter entries.
  */
 public final class SlurFilter {
 
-    // Deliberately small: this exists to stop the obvious cases (killer560's spec), not to be a general
-    // profanity filter - and every entry here is normalized once at class-init via {@link #normalise}, so it
-    // is compared on equal footing with the name being checked.
+    // Deliberately small (obvious cases only); entries are normalized at class init to match the checked name.
     private static final Set<String> WORDS = normaliseAll(Set.of(
             "nigger", "nigga", "faggot", "fag", "retard", "retarded", "tranny", "chink", "spic", "kike",
             "wetback", "coon", "gook", "dyke", "beaner", "cracker", "paki", "cunt"
@@ -33,11 +21,7 @@ public final class SlurFilter {
     private SlurFilter() {
     }
 
-    /** @return true if {@code rawName} (as stored - {@code &} codes and all) trips the filter and must not
-     *  be shown as-is. Checked twice: on the raw text, and on the text the name actually paints - its
-     *  {@code &} codes turned into {@code §} the way {@link SupportersFeature#colorize} does and every
-     *  formatting code then dropped ({@code NameColor.plain}). Without the second check "nig&rger" passed:
-     *  the raw text normalizes to "nigrger", but {@code &r} is a reset code, so the visible text is the slur. */
+    /** Checks the raw text and the painted text (codes colorized then dropped): a reset code can hide a slur in the raw one. */
     public static boolean isBlocked(String rawName) {
         if (rawName == null || rawName.isEmpty()) return false;
         if (hits(normalise(rawName))) return true;

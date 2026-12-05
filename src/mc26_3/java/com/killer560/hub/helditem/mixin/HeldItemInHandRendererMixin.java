@@ -22,21 +22,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Held Item Transform hooks on the first-person hand renderer - see {@link HeldItemConfig}. 26.3 copy.
  *
- * <p>26.3 removed {@code ItemInHandRenderer}. Drawing moved to {@code FirstPersonHandsAndItemsRenderer} (reached as
- * {@code GameRenderer.firstPersonHandsAndItemsRenderer}) and works from render states; the equip state moved to
- * {@code FirstPersonHandsAndItems} ({@link HeldItemEquipMixin}). The hooks are the same ones, verified with javap on
- * the 26.3 merged jar:
- * <ul>
- * <li>{@code submitArmWithItem(PlayerRenderState, FirstPersonHandsAndItemsRenderState, float, float, InteractionHand,
- *     float attack, ItemStack, float inverseArmHeight, PoseStack, SubmitNodeCollector, int)} - offset right after its
- *     one {@code PoseStack.pushPose()}; rotation + scale right before each {@code ItemStackRenderState.submit(PoseStack,
- *     SubmitNodeCollector, int, int, int)} (two call sites, the charged crossbow and the general one, only one runs per
- *     call); swing progress via {@code attack}, still the third float parameter (local 6: the method passes it to
- *     {@code renderPlayerArm} as the swing).</li>
- * <li>{@code submitHandsWithItems} - the look-around sway is now {@code PoseStack.rotateDegrees(Axis, float)}, called
- *     exactly twice in that method, with (viewXRot - xBob) and (viewYRot - yBob); the angle is index 1.</li>
- * </ul>
- * The arm's side comes from {@code PlayerRenderState.avatarRenderState.mainArm} instead of the player entity.
+ * <p>{@code submitArmWithItem}: offset right after its one {@code pushPose()}; rotation + scale before each
+ * {@code ItemStackRenderState.submit} (two call sites, only one runs per call); swing progress is {@code attack}, the
+ * third float. {@code submitHandsWithItems}: the look-around sway is its two {@code rotateDegrees} calls (angle is index 1).
+ * The arm's side comes from {@code avatarRenderState.mainArm}.
  */
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
 public abstract class HeldItemInHandRendererMixin {
@@ -91,9 +80,7 @@ public abstract class HeldItemInHandRendererMixin {
         return HeldItemConfig.getInstance().isNoHandSway() ? 0f : degrees;
     }
 
-    /** Swing Range (killer560, 2026-11-01): {@code swingArm(float, PoseStack, int, HumanoidArm)} makes exactly one
-     *  {@code PoseStack.translate} (javap 26.2 and 26.3), the item's travel on a hit; it is scaled by the setting. A
-     *  WrapOperation, so another mod hooking the same call still gets it. */
+    /** Swing Range: {@code swingArm} makes exactly one {@code PoseStack.translate}, the item's travel on a hit; the setting scales it. */
     @WrapOperation(method = "swingArm",
             at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;translate(FFF)V"),
             require = 0)

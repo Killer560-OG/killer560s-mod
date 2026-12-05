@@ -6,9 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Startup timing (scanboot-1104). Dev builds only, and only with {@code -Dkiller560.boottime=true}: it records the
- * time between the mod's client entrypoint start and end, and (with {@code mark}) the time each step took. A release
- * jar has {@code DEV_TOOLS == false}, so every call folds away.
+ * Startup timing: dev builds only, with {@code -Dkiller560.boottime=true}. Records the client entrypoint's duration and
+ * (with {@code mark}) each step's. A release jar has {@code DEV_TOOLS == false}, so every call folds away.
  */
 public final class BootTimer {
 

@@ -13,15 +13,15 @@ import net.minecraft.world.phys.HitResult;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Shortbow Auto Clicker (cheat build, featH-1109, from the reference sweep; every shortbow since 2026-11-09, the Terminator included): while a shortbow is in the main hand and the
- * use key is held, a left click is sent at a clicks per second picked between the set min and max each click, each interval jittered by up to 30 ms. A left click
- * is what Hypixel's left-click weapons fire on, and what a vanilla miss sends: the arm swing alone (the same "ranged
- * swing" Goldor Triggerbot sends), so nothing is attacked or dug. Where vanilla's left click would start digging (a block
- * under the crosshair) nothing is sent.
+ * Shortbow Auto Clicker (cheat build; any shortbow, the Terminator included): while a shortbow is in the main hand and
+ * the use key is held, a left click is sent at a clicks per second picked between the set min and max each click, each
+ * interval jittered by up to 30 ms. A left click is what Hypixel's left-click weapons fire on and what a vanilla miss
+ * sends: the arm swing alone (as Goldor Triggerbot's "ranged swing"), so nothing is attacked or dug. Where vanilla's
+ * left click would start digging (a block under the crosshair) nothing is sent.
  * <p>
- * Through {@link ActionGate} (actor TERMINATOR_CLICK) at START_CLIENT_TICK, delays in whole ticks, each click scheduled from
- * the last one's due time so the average rate holds. His own right click goes after us in the tick, so a tick it goes in is
- * skipped (same rule as Goldor Triggerbot's attack: PacketOrderJ). Hold: nothing runs per tick while off or the key is up.
+ * Through {@link ActionGate} (actor TERMINATOR_CLICK) at START_CLIENT_TICK, delays in whole ticks, each click scheduled
+ * from the last one's due time so the average rate holds. The player's own right click goes after ours in the tick, so a
+ * tick it goes in is skipped (PacketOrderJ). Nothing runs per tick while off or the key is up.
  */
 public final class TerminatorClickerFeature {
 

@@ -13,38 +13,15 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- *  "Hide" dropdown (Health / Absorption / Mount health / Regeneration bounce /
- * Armor / Hunger), all six OFF by default - {@link ObjectHiderConfig}. The hooks target an older
- * {@code Gui.renderHearts}/{@code renderArmor}/{@code renderFood}/{@code renderVehicleHealth} render pass
- * (mixins/GuiMixin.java:29-99); javap-verified against THIS 26.1.2 merged jar, {@code Hud} no longer renders
- * directly - it only EXTRACTS a render state ({@code extractHearts}/{@code extractArmor}/{@code extractFood}/
- * {@code extractVehicleHealth}, all still present, all still {@code private}), which a separate submission
- * pass turns into draw calls later. Canceling the extract call is equivalent to the render-cancel: nothing
- * is added to the {@link GuiGraphicsExtractor} for that bar, so nothing is submitted or drawn - purely visual,
- * this never touches health/armor/food values or anything sent to the server.
- * <p>
- * Absorption and the regen "bounce" have no dedicated extract method to cancel (they're read inline inside
- * {@code extractPlayerHealth}, which also computes normal hearts, air and the heart-blink timer - canceling
- * it outright would be far too broad). javap-verified {@code extractPlayerHealth} calls
- * {@code Player.getAbsorptionAmount()} once and {@code Player.hasEffect(MobEffects.REGENERATION)} once, so
- * both are redirected instead - same technique the reference itself uses for Absorption
- * ({@code @Redirect Player.getAbsorptionAmount() -> 0.0F}, {@code mixins/GuiMixin.java:29-41}); the
- * Regeneration-bounce redirect is this port's equivalent of the {@code @ModifyExpressionValue} (this repo
- * now uses the same {@code @ModifyExpressionValue}: since 2026-11-01 no mixin here takes a call with
- * {@code @Redirect}, which breaks other mods hooking the same call).
+ * "Hide" dropdown (Health / Absorption / Mount health / Regeneration bounce / Armor / Hunger), all six OFF by default -
+ * {@link ObjectHiderConfig}. {@code Hud} only EXTRACTS a render state, so canceling the extract call draws nothing for
+ * that bar; purely visual, no values or packets change.
  *
- * <b>This mixin has one copy per Minecraft version</b>, in {@code src/mc26_1/java} and
- * {@code src/mc26_2/java}, because the class it targets is not the same class on both - and a
- * {@code @Mixin} target is an annotation constant, so it cannot come from the {@code compat} facade the
- * rest of the port uses. Only one is ever compiled. <b>A change to one belongs in the other</b>, exactly as
- * for {@code compat/McCompat}: the mixin configs use {@code defaultRequire: 0}, so a copy left behind fails
- * SILENTLY and the feature simply stops running with nothing in the log.
- * <p>26.2: all five targets moved from {@code Gui} to {@code Hud}, still private, still the same
- * descriptors. The two redirects were re-checked on the new class as well, not just the method names:
- * 26.2's {@code Hud.extractPlayerHealth} still contains exactly ONE
- * {@code Player.getAbsorptionAmount()} call and exactly ONE {@code Player.hasEffect(Holder)} call, which is
- * what makes a plain {@code @Redirect} unambiguous - a second call site would have silently taken the
- * wrong one.
+ * <p>Absorption and the regen bounce are read inline in {@code extractPlayerHealth} (too broad to cancel), which calls
+ * {@code getAbsorptionAmount()} and {@code hasEffect(Holder)} once each, so each is modified at its one call.
+ *
+ * <p>One copy per Minecraft version (a {@code @Mixin} target cannot come from the compat facade); a change to one
+ * belongs in the other, since {@code defaultRequire: 0} makes a stale copy fail silently.
  */
 @Mixin(Hud.class)
 public abstract class ObjectHiderGuiMixin {

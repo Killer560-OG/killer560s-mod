@@ -9,21 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted "Scrollable Tooltips" settings - see {@link TooltipScrollFeature}. Ships disabled by default.
- *  <p>
- *  Deliberately NOT gated on {@link com.killer560.hub.util.SkyblockGate}: a tooltip taller than the screen is
- *  a vanilla rendering limitation, not a Skyblock one (a shulker box full of named items, another mod's
- *  tooltip, a heavily-enchanted vanilla item all hit it too), and "Skyblock Only" exists to stop the mod
- *  ACTING outside Skyblock, not to un-fix a crop. Enchant Colors, which parses Hypixel lore text, IS gated.
- *  Raised as a judgment call for killer560 to confirm.
- *  <p>
- *  <b>2026-09-27 rework, killer560:</b> "remove hold a key to scroll." The modifier-key gate
- *  ({@code requireModifier}/{@code modifierKey}) is gone entirely - the wheel now always acts on a hovered
- *  tooltip, whether that means line-scrolling an overflowing one or nudging the position of one that already
- *  fits (see {@link TooltipScrollFeature}). An old config file's now-unused {@code requireModifier}/
- *  {@code modifierKey} keys are simply ignored by {@link ConfigJson}'s per-key reads - same precedent as
- *  {@code EnchantColorsConfig}'s 2026-09-20 tier rewrite - so nobody's file breaks and nothing needs a
- *  migration for a key that's being removed, not renamed. */
+/** Persisted "Scrollable Tooltips" settings - see {@link TooltipScrollFeature}. Ships disabled by default. Not gated
+ *  on {@link com.killer560.hub.util.SkyblockGate}: a too-tall tooltip is a vanilla limitation, not a Skyblock one. */
 public final class TooltipScrollConfig {
 
     public static final int MIN_LINES_PER_SCROLL = 1;
@@ -56,7 +43,6 @@ public final class TooltipScrollConfig {
         try {
             JsonObject obj = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
             TooltipScrollConfig cfg = new TooltipScrollConfig();
-            // Per-key reads (util/ConfigJson): one bad value must not reset the whole file to defaults.
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
             cfg.linesPerScroll = clampLines(ConfigJson.getInt(obj, "linesPerScroll", 3));
             cfg.invert = ConfigJson.getBool(obj, "invert", false);

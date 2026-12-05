@@ -12,13 +12,12 @@ import net.minecraft.resources.Identifier;
 import java.util.Optional;
 
 /**
- * The mod's world-space highlight render types, all of which WRITE depth (killer560, 2026-11-03: "make sure that blaze fix
- * applies to all things that could have a similar issue"; docs/LESSONS-GUI.md "A highlight box that writes no depth").
- * Water is drawn after the features pass on 26.3, so a box or line that left the depth buffer alone had water behind it
- * painted over it. {@link #FILLED} / {@link #LINES} are the depth-tested ones (vanilla's {@code debugFilledBox} and
- * {@code LINES_TRANSLUCENT} replaced), {@link #FILLED_THRU} / {@link #LINES_THRU} the through-walls ones (the depth test always
- * passes, depth is still written). Each has its Improved Transparency (OIT) pipelines, or 26.3 with that option on throws every frame.
- * Every feature that used its own no-depth copy now points at the THRU pair, so there is one construction to keep right.
+ * The mod's world-space highlight render types, all of which WRITE depth (docs/LESSONS-GUI.md "A highlight box that
+ * writes no depth"): water is drawn after the features pass on 26.3, so a box or line that left the depth buffer alone
+ * had water behind it painted over it. {@link #FILLED} / {@link #LINES} are the depth-tested ones (replacing vanilla's
+ * {@code debugFilledBox} and {@code LINES_TRANSLUCENT}), {@link #FILLED_THRU} / {@link #LINES_THRU} the through-walls ones
+ * (the depth test always passes, depth is still written). Each has its Improved Transparency (OIT) pipelines, or 26.3
+ * with that option on throws every frame.
  * <p>
  * {@link #init()} must run at client init, before the renderer precompiles its pipeline list (called from the client entrypoint).
  */
@@ -32,12 +31,11 @@ public final class EspTypes {
 
     /**
      * Depth bias (slope factor, constant) of the depth-tested types, the same pair vanilla's {@code pipeline/lines_depth_bias}
-     * (the block outline) uses. A highlight drawn on a block's bounds lies exactly on the block's own faces and z-fought them:
-     * stripes that moved with the view (killer560, 2026-11-04, "almost all waypoints and highlight things"). The bias moves
-     * every fragment a depth step toward the camera (26.x depth is reversed, test GREATER_THAN_OR_EQUAL), so the highlight
-     * wins on a face it shares and nothing changes where it does not; no geometry moves, so no gap opens at any range.
-     * Measured (testkit 1104-zfight-*, 26.3): the slope term does the work (constant alone left 42% of an angled face bare,
-     * slope alone 0%); the constant of 1 is vanilla's and covers faces seen head on.
+     * (the block outline) uses. A highlight on a block's bounds lies exactly on the block's own faces and z-fought them.
+     * The bias moves every fragment a depth step toward the camera (26.x depth is reversed, test GREATER_THAN_OR_EQUAL),
+     * so the highlight wins on a shared face and nothing changes elsewhere; no geometry moves, so no gap opens at range.
+     * The slope term does the work (constant alone left 42% of an angled face bare); the constant of 1 is vanilla's and
+     * covers faces seen head on.
      */
     static final float BIAS_SLOPE = 1f, BIAS_CONSTANT = 1f;
 
@@ -45,7 +43,7 @@ public final class EspTypes {
             BIAS_SLOPE, BIAS_CONSTANT);
 
     /**
-     * Nearest layer only (nucwall-1105): like {@link #FILLED} but a STRICT depth test and no sort on upload, so quads submitted
+     * Nearest layer only: like {@link #FILLED} but a STRICT depth test and no sort on upload, so quads submitted
      * nearest first leave the farther ones failing the test and a translucent wall reads the same in front of another wall
      * as in front of open cave. Same-plane quads (a wall's two faces) draw once.
      */
@@ -58,10 +56,9 @@ public final class EspTypes {
                     .createRenderSetup());
 
     /**
-     * One layer of a closed convex shell (keysphere-1121): back faces culled, depth tested with the bias but NO depth write,
-     * no sort. Every pixel of the shell is covered by exactly one front face, so its color cannot depend on draw order; the
-     * old {@link #FILLED} sphere (both windings, depth written, sorted per quad) rejected a random share of its far layers
-     * and read as a shifting patchwork. The caller emits the winding that faces the camera (outward, or inward when inside).
+     * One layer of a closed convex shell: back faces culled, depth tested with the bias but NO depth write, no sort. Every
+     * pixel is covered by exactly one front face, so its color cannot depend on draw order ({@link #FILLED} rejected a
+     * random share of far layers and read as a shifting patchwork). The caller emits the winding that faces the camera.
      */
     public static final RenderType FILLED_SHELL = RenderType.create("killer560smod_esp_filled_shell",
             McRender.withOitDepthBias(RenderSetup.builder(RenderPipelines.register(RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)

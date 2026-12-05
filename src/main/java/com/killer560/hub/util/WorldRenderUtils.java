@@ -13,18 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import com.killer560.hub.compat.McRender;
 
 
-/**
- * This mod's first world-space (3D) box renderer - killer560s-mod had none before (every prior HUD
- * element is 2D screen-space GuiGraphics). Needed for Simon Says' button highlights, and written
- * generically enough for any future feature that wants to draw a box in the world (secret waypoints,
- * a real dungeon minimap, etc).
- * <p>
- * The actual vertex layout (which corners, in which order, for {@code RenderTypes.debugFilledBox()}'s
- * QUADS format and a plain LINES wireframe) is own
- * {@code PrimitiveRenderer.addChainedFilledBoxVertices}/{@code renderLineBox} - real, proven-compiling
- * code confirmed against this exact Minecraft version (the {@code gradle.properties} pins
- * {@code minecraft_version=26.1.2}), not a guess at this version's newer RenderPipeline-based API.
- */
+/** World-space (3D) box, line, cylinder and sphere rendering for highlights. */
 public final class WorldRenderUtils {
 
     /** False for a removed or dying (health 0, death animation) entity: its outline must not be drawn, it flashes one frame at the corpse. */
@@ -36,8 +25,7 @@ public final class WorldRenderUtils {
     private WorldRenderUtils() {
     }
 
-    /** Draws a solid box, respecting depth (won't show through walls) - same choice the Simon Says
-     *  highlight uses by default, since this is meant to highlight a button you can already see. */
+    /** Draws a solid box, respecting depth (won't show through walls). */
     public static void renderFilledBox(LevelRenderContext context, AABB box, float r, float g, float b, float a) {
         McRender.inCameraSpace(context, com.killer560.hub.util.EspTypes.FILLED, (pose, buffer) -> {
 
@@ -47,11 +35,7 @@ public final class WorldRenderUtils {
         });
     }
 
-    /**
-     * One face of {@code box}, filled and depth-tested like {@link #renderFilledBox}, wound to face outward (the same
-     * corner order {@code addChainedFilledBoxVertices} uses for that face), so it is drawn whichever way the
-     * pipeline culls when seen from outside the box.
-     */
+    /** One face of {@code box}, filled and depth-tested like {@link #renderFilledBox}, wound to face outward. */
     public static void renderFilledFace(LevelRenderContext context, AABB box, net.minecraft.core.Direction face,
                                         float r, float g, float b, float a) {
         renderFilledFace(context, com.killer560.hub.util.EspTypes.FILLED, box, face, r, g, b, a);
@@ -86,10 +70,8 @@ public final class WorldRenderUtils {
     }
 
     /**
-     * Draws a solid upright cylinder (sides and both caps) around a vertical axis, depth-tested like
-     * {@link #renderFilledBox}. Every face is emitted in both windings so it reads the same from inside and outside
-     * whatever the pipeline's culling; a cap is a fan of quads whose last two corners coincide (one triangle each),
-     * which is how a disc is drawn in a QUADS format. Nothing is drawn outside the circle, unlike a box fill.
+     * Draws a solid upright cylinder (sides and both caps), depth-tested like {@link #renderFilledBox}. Every face is
+     * emitted in both windings; a cap is a fan of quads whose last two corners coincide (a disc in a QUADS format).
      */
     public static void renderFilledCylinder(LevelRenderContext context, Vec3 centre, double radius, double y0, double y1,
                                             int segments, float r, float g, float b, float a) {
@@ -103,9 +85,7 @@ public final class WorldRenderUtils {
                 double t1 = (Math.PI * 2 * (i + 1)) / n;
                 float x0 = (float) (centre.x + Math.cos(t0) * radius), z0 = (float) (centre.z + Math.sin(t0) * radius);
                 float x1 = (float) (centre.x + Math.cos(t1) * radius), z1 = (float) (centre.z + Math.sin(t1) * radius);
-                // side
                 twoSidedQuad(buffer, matrix, x0, bottom, z0, x1, bottom, z1, x1, top, z1, x0, top, z0, r, g, b, a);
-                // caps
                 twoSidedQuad(buffer, matrix, cx, top, cz, x0, top, z0, x1, top, z1, x1, top, z1, r, g, b, a);
                 if (top - bottom > 1.0e-4f) {
                     twoSidedQuad(buffer, matrix, cx, bottom, cz, x0, bottom, z0, x1, bottom, z1, x1, bottom, z1, r, g, b, a);
@@ -130,8 +110,7 @@ public final class WorldRenderUtils {
 
     /**
      * Draws a filled sphere (latitude/longitude quads), depth-tested like {@link #renderFilledBox}, as ONE layer
-     * ({@link EspTypes#FILLED_SHELL}: the winding that faces the camera, inside or out). One flat color: the bands were shaded darker toward
-     * the bottom until 2026-11-01, when killer560 asked for the Door Keys sphere to be all one color.
+     * ({@link EspTypes#FILLED_SHELL}: the winding that faces the camera, inside or out), in one flat color.
      */
     public static void renderFilledSphere(LevelRenderContext context, Vec3 centre, double radius, int stacks, int slices,
                                           float r, float g, float b, float a) {
@@ -145,14 +124,13 @@ public final class WorldRenderUtils {
         int nl = Math.max(6, slices);
         SphereTrig trig = sphereTrig(ns, nl);
         final double[] sinP = trig.sinP, cosP = trig.cosP, sinT = trig.sinT, cosT = trig.cosT;
-        // One layer (keysphere-1121): each quad once, back faces culled, no depth write. Inside the ball the winding flips.
+        // Each quad once, back faces culled, no depth write; inside the ball the winding flips.
         Vec3 cam = McRender.cameraPos(context);
         double dxc = cam.x - centre.x, dyc = cam.y - centre.y, dzc = cam.z - centre.z;
         boolean camInside = dxc * dxc + dyc * dyc + dzc * dzc < radius * radius;
         McRender.inCameraSpace(context, throughWalls ? com.killer560.hub.util.EspTypes.FILLED_THRU : com.killer560.hub.util.EspTypes.FILLED_SHELL, (pose, buffer) -> {
             var matrix = pose.pose();
             for (int i = 0; i < ns; i++) {
-                // One flat color, no per-band shading (killer560, 2026-11-01, Door Keys: "Make it all the same color").
                 float sr = r, sg = g, sb = b;
                 float y0 = (float) (centre.y + sinP[i] * radius);
                 float y1 = (float) (centre.y + sinP[i + 1] * radius);
@@ -180,12 +158,9 @@ public final class WorldRenderUtils {
     }
 
     /**
-     * The sines and cosines {@link #renderFilledSphere} reads, worked out once per (stacks, slices) instead of eight
-     * trig calls per quad per frame (2,300 a frame for Door Keys' 12 x 24 ball). Each entry is the very expression
-     * the loop used to evaluate - {@code Math.PI * i / ns - Math.PI / 2} for a stack edge, {@code Math.PI * 2 * j / nl}
-     * for a slice edge, with edge {@code i + 1} / {@code j + 1} being the next entry - so every vertex is the same
-     * double before its float cast. The arrays are never written after they are built (on 26.2 the draw callback
-     * reads them later in the frame), and a new size builds a new set. Render thread only.
+     * The sines and cosines {@link #renderFilledSphere} reads, worked out once per (stacks, slices) instead of per quad
+     * per frame. The arrays are never written after they are built (on 26.2 the draw callback reads them later in the
+     * frame), and a new size builds a new set. Render thread only.
      */
     private record SphereTrig(int ns, int nl, double[] sinP, double[] cosP, double[] sinT, double[] cosT) {
     }
@@ -224,21 +199,9 @@ public final class WorldRenderUtils {
     }
 
     /**
-     * Where a player-anchored tracer line should actually start so it reads as leaving the crosshair.
-     * <p>
-     * killer560, 2026-09-27: "Door keys tracer line is still jacked up" / "the wwither tracer ... looks like
-     * it is being drawn to my players head instead of their crosshair" - a line built from
-     * {@code Entity#getEyePosition()} anchors to the PLAYER, which is only repositioned once per game tick,
-     * while the camera itself moves every frame (interpolated, plus anything else that offsets it from the
-     * raw eye position). At any FPS above the tick rate that mismatch reads as the line lagging behind and
-     * swinging from the wrong spot - "attached to the head" - instead of tracking the crosshair.
-     * <p>
-     * Anchoring to the camera's own position fixes that, but a line that starts exactly AT the camera looks
-     * straight down its own length from the viewer's eye and can collapse to a dot at some angles - the same
-     * thing killer560 hit in {@code puzzlesolvers.TeleportMazeSolverFeature} (2026-09-21: "the line ... doesn't
-     * really show up"). So this nudges the origin half a block forward along the camera's own look vector
-     * first, exactly like that fix and {@code routes.WaypointRoutesFeature}'s "Line to Next" line already do -
-     * this is just the shared version of both, for every other tracer to call instead of re-deriving it.
+     * Where a player-anchored tracer line should start so it reads as leaving the crosshair: the camera's position
+     * (the player's eye is only updated per tick and lags the interpolated camera), nudged half a block along the
+     * camera's look so the line does not collapse to a dot.
      */
     public static Vec3 tracerOrigin(LevelRenderContext context) {
         return McRender.cameraPos(context).add(Vec3.directionFromRotation(
@@ -246,8 +209,7 @@ public final class WorldRenderUtils {
     }
 
     /** A flat closed ring of {@code segments} sides (segments + 1 points, the last repeating the first) around
-     *  {@code cx, cz} at height {@code y}, for {@link #renderLineStrip}: Door Keys, Gyro Overlay and Deployables draw it.
-     *  Callers cache the array and build it again only when the ring moves. */
+     *  {@code cx, cz} at height {@code y}, for {@link #renderLineStrip}. Callers cache it until the ring moves. */
     public static Vec3[] ringPoints(double cx, double y, double cz, double radius, int segments) {
         Vec3[] pts = new Vec3[segments + 1];
         for (int i = 0; i <= segments; i++) {
@@ -257,13 +219,11 @@ public final class WorldRenderUtils {
         return pts;
     }
 
-    /** Draws a connected line strip through a real sequence of world-space points (e.g. a real puzzle
-     *  solve path) - each consecutive pair of points gets one line segment, in order. */
+    /** Draws a connected line strip through world-space points, one segment per consecutive pair. */
     public static void renderLineStrip(LevelRenderContext context, java.util.List<Vec3> points,
                                         float r, float g, float b, float a, float thickness) {
         if (points.size() < 2) return;
-        // Copied now: on 26.2 the callback runs later in the frame, and callers pass live path lists the tick
-        // rewrites (Ice Fill's currentPath, the solvers' routes).
+        // Copied now: on 26.2 the callback runs later in the frame and callers pass live lists.
         renderLineStrip(context, points.toArray(new Vec3[0]), r, g, b, a, thickness);
     }
 
@@ -290,9 +250,8 @@ public final class WorldRenderUtils {
     }
 
     /**
-     * An outline of only the box's edges that bound a face turned toward {@code cam}. The back edges are left out, so
-     * where the block itself is not a full cube (a stair's open corner) they cannot show through it and make the box
-     * look as if it sat behind the block. killer560 (2026-10-13), the Etherwarp Overlay on a stair.
+     * An outline of only the box's edges that bound a face turned toward {@code cam}, so back edges do not show through
+     * a block that is not a full cube (a stair's open corner).
      */
     public static void renderFrontOutlineBox(LevelRenderContext context, AABB box, Vec3 cam, float r, float g, float b,
                                              float a, float thickness) {
@@ -361,8 +320,7 @@ public final class WorldRenderUtils {
         float x0 = (float) aabb.minX, y0 = (float) aabb.minY, z0 = (float) aabb.minZ;
         float x1 = (float) aabb.maxX, y1 = (float) aabb.maxY, z1 = (float) aabb.maxZ;
 
-        // Corners 0-7 in the order x0y0z0, x1y0z0, x1y1z0, x0y1z0, then the same four at z1 - read straight off
-        // the index rather than from a per-box float[24], so a batch of thousands of boxes allocates nothing.
+        // Corners 0-7: x0y0z0, x1y0z0, x1y1z0, x0y1z0, then the same four at z1, read off the index (no per-box allocation).
         for (int i = 0; i < EDGES.length; i += 2) {
             int k0 = EDGES[i];
             int k1 = EDGES[i + 1];
@@ -436,8 +394,7 @@ public final class WorldRenderUtils {
     /** The through-walls fill type the batched methods use, for a {@link BoxBatch} (needs {@link #initThroughWalls()}). */
     public static RenderType throughWallsFilled() { return ThroughWalls.FILLED; }
 
-    /** Holder idiom. Same no-depth construction as SecretWaypointsRenderer / EtherwarpWaypointsRenderer, with
-     *  its own pipeline ids so the registrations cannot collide. */
+    /** Holder idiom for the no-depth render types. */
     private static final class ThroughWalls {
         static final RenderType LINES = com.killer560.hub.util.EspTypes.LINES_THRU;
 
@@ -478,8 +435,7 @@ public final class WorldRenderUtils {
                 });
     }
 
-    /** Unpacks an ARGB int (as used by this mod's existing color-cycle settings) into 0-1 float
-     *  components for the render methods above. */
+    /** Unpacks an ARGB int into 0-1 float components (alpha 0 reads as 1). */
     public static float[] argbToFloats(int argb) {
         float a = ((argb >> 24) & 0xFF) / 255f;
         float r = ((argb >> 16) & 0xFF) / 255f;

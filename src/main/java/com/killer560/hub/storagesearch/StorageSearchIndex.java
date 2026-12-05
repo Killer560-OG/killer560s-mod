@@ -22,12 +22,8 @@ import java.util.List;
 import java.util.Locale;
 import com.killer560.hub.compat.McItems;
 
-/** A one-shot snapshot of every searchable item: each Storage Overlay cache entry for the CURRENT
- *  account/profile (read-only via {@link StorageOverlayCache}, decoded once per snapshot, not per
- *  keystroke), the wardrobe / equipment / pets pages this feature has cached ({@link StorageSearchExtraCache}),
- *  every island chest killer560 has opened ({@link IslandChestCache}) and - optionally - the player's live
- *  inventory, armor and offhand. Lower-cased name / Skyblock id / lore strings are precomputed so filtering on
- *  every keystroke is just substring checks. */
+/** A one-shot snapshot of every searchable item (storage caches, extras, island chests, optionally the live
+ *  inventory), decoded once per snapshot. Lower-cased strings are precomputed so a keystroke is substring checks. */
 public final class StorageSearchIndex {
 
     public enum SourceType {
@@ -38,9 +34,7 @@ public final class StorageSearchIndex {
         public boolean isExtra() { return this == WARDROBE || this == PETS || this == EQUIPMENT; }
     }
 
-    /** One searchable stack. {@code storageKey}/{@code storageNumber}/{@code contentIndex} are only
-     *  meaningful for storages and the extra menus; {@code inventorySlot} only for {@link SourceType#INVENTORY};
-     *  {@code chestPos} only for {@link SourceType#ISLAND_CHEST}. */
+    /** One searchable stack; storage fields only mean something for storages and extras, {@code chestPos} for island chests. */
     public record Entry(ItemStack stack, String name, String nameLower, String idLower, String loreLower,
                         int rarityRgb, SourceType type, String storageKey, int storageNumber, int contentIndex,
                         int inventorySlot, String location, long updatedMs, boolean updatedIsUpperBound,
@@ -133,10 +127,7 @@ public final class StorageSearchIndex {
         return index;
     }
 
-    /** Wardrobe / equipment / Equipment Wardrobe / pets pages - killer560 (2026-09-21): "make sure that it scans the wardrobe,
-     *  equipment wardrobe, and my pets for items". Hypixel pads those menus with glass panes and page arrows, so
-     *  the obvious chrome is skipped here rather than at capture time (capturing the raw page keeps the slot
-     *  indices honest, which is what the open-and-highlight jump needs). */
+    /** Menu chrome is skipped here, not at capture, so the captured slot indices stay honest. */
     private static void addExtras(StorageSearchIndex index, String prefix) {
         StorageSearchExtraCache extras = StorageSearchExtraCache.getInstance();
         for (String key : extras.keysFor(prefix + "|")) {
@@ -156,15 +147,14 @@ public final class StorageSearchIndex {
         }
     }
 
-    /** Island chests: contents from {@link IslandChestCache} (only a chest that has been opened has any), and a
-     *  chunk-cache-backed scan for the "you've never opened N of the chests around you" nudge. */
+    /** Island chests: contents only for opened chests, plus a scan counting the unopened ones nearby. */
     private static void addIslandChests(StorageSearchIndex index, String prefix, StorageSearchConfig cfg) {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return;
         String world = worldId();
         IslandChestCache chestCache = IslandChestCache.getInstance();
         List<IslandChestCache.ChestEntry> remembered = chestCache.entriesFor(prefix, world);
-        // A chest that has been broken since is a stale result that would ESP empty air - drop those first.
+        // Drop broken chests, or the ESP would mark empty air.
         List<String> missing = IslandChestScanner.scanForMissing(remembered);
         if (!missing.isEmpty()) {
             chestCache.forget(missing);
@@ -189,9 +179,7 @@ public final class StorageSearchIndex {
         }
     }
 
-    /** Case-insensitive substring match over display name, Skyblock id, and (optionally) lore, then the source
-     *  filter, then the sort order - killer560 (2026-09-21) asked to be able to "customize the viewer if you have
-     *  multiple items to sort by in chests or in storage". A blank query matches everything. */
+    /** Substring match over name, id and optionally lore, then the source filter and sort; blank matches everything. */
     public List<Entry> filter(String query, boolean searchLore, boolean includeInventory) {
         StorageSearchConfig cfg = StorageSearchConfig.getInstance();
         String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
@@ -231,7 +219,6 @@ public final class StorageSearchIndex {
     private static void sort(List<Entry> list, StorageSearchConfig.SortMode mode) {
         switch (mode) {
             case DEFAULT -> {
-                // Already in storage order (the build order above) - leave it alone.
             }
             case NAME -> list.sort(Comparator.comparing(Entry::nameLower));
             case COUNT -> list.sort(Comparator.comparingInt((Entry e) -> e.stack().getCount()).reversed());
@@ -239,8 +226,7 @@ public final class StorageSearchIndex {
             case DISTANCE -> {
                 var player = Minecraft.getInstance().player;
                 if (player == null) return;
-                // Chests sort by real distance; everything else keeps its order behind them, since "how far away"
-                // is meaningless for a backpack.
+                // Only chests have a distance; the rest keep their order behind them.
                 BlockPos here = player.blockPosition();
                 list.sort(Comparator.comparingDouble(e -> {
                     BlockPos pos = e.chestPos();
@@ -276,8 +262,7 @@ public final class StorageSearchIndex {
             }
         } catch (Exception ignored) {
         }
-        // Enchanted books by their enchant (killer560, 2026-09-21: "for enchanted books instead of labeling them
-        // enchanted book label them whatever the enchant is"): the first lore line is the enchant ("Sharpness VII").
+        // Enchanted books are named by their enchant, the first lore line.
         if (stack.getItem() == Items.ENCHANTED_BOOK && name.equalsIgnoreCase("Enchanted Book") && itemLore != null) {
             for (Component line : itemLore.lines()) {
                 String l = line.getString().trim();
@@ -292,8 +277,7 @@ public final class StorageSearchIndex {
                 location, updated, upperBound, chestPos);
     }
 
-    /** Hypixel's menu filler: the unnamed/decorative panes and the page arrows. Never hides a real item, since a
-     *  real Skyblock item is never a plain stained-glass pane. */
+    /** Hypixel's menu filler (panes, page arrows); a real item is never a plain pane. */
     static boolean isMenuChrome(ItemStack stack) {
         var item = stack.getItem();
         if (item == McItems.BLACK_STAINED_GLASS_PANE || item == McItems.GRAY_STAINED_GLASS_PANE

@@ -8,10 +8,8 @@ import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** The wheel for Scrollable Tooltips, taken BEFORE the open screen sees it (tipscroll-1113). The old hook sat in
- *  {@code AbstractContainerScreen.mouseScrolled}, which the creative inventory, the mod's own overlays and every other
- *  screen that overrides it never reach, and which only ran for container hovers. Verified with javap on 26.3:
- *  {@code MouseHandler.onScroll(JDD)V} calls {@code Screen.mouseScrolled(DDDD)Z} once. */
+/** The wheel for Scrollable Tooltips, taken BEFORE the open screen sees it, so screens that override
+ *  {@code mouseScrolled} (creative inventory, the mod's overlays) are covered too. */
 @Mixin(MouseHandler.class)
 public abstract class TooltipScrollMouseMixin {
 

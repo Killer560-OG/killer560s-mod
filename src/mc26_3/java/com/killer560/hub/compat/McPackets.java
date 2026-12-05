@@ -16,12 +16,8 @@ import net.minecraft.world.phys.Vec3;
 import it.unimi.dsi.fastutil.ints.IntList;
 
 /**
- * Packet field reads that differ between Minecraft versions. 26.3 turned most game packets into records (getX() became
- * x()), split the particle packet's one max speed into three, and replaced the move-entity packet's three short deltas
- * with a stepped {@code VecDelta} decoded against the entity's own position codec. Every version's copy of this class
- * has the same public signatures (CLAUDE.md, "Two Minecraft versions, one source tree").
- *
- * <p>26.3 copy.
+ * Packet field reads that differ between Minecraft versions (26.3 copy: records, a per-axis particle max speed, and a
+ * {@code VecDelta} move). Every version's copy has the same public signatures.
  */
 public final class McPackets {
     private McPackets() {
@@ -83,8 +79,7 @@ public final class McPackets {
         return p.zDist();
     }
 
-    /** 26.2's single max speed. 26.3 carries one per axis; its 11-argument constructor (the one the old wire format
-     *  maps onto) writes the same value into all three, so the x one is that value. */
+    /** The single max speed: 26.3 carries one per axis but writes the same value into all three, so x is it. */
     public static float particleMaxSpeed(ClientboundLevelParticlesPacket p) {
         return p.xMaxSpeed();
     }
@@ -97,16 +92,13 @@ public final class McPackets {
         return p.overrideLimiter();
     }
 
-    /** True when the packet moves the entity at all (26.2: any of the three deltas non-zero; 26.3: it carries a
-     *  position). Cheap and entity-free, for an early return before any lookup. */
+    /** True when the packet moves the entity at all; cheap and entity-free, for an early return. */
     public static boolean moveEntityMoves(ClientboundMoveEntityPacket p) {
         return p.hasPosition();
     }
 
-    /** The move in 26.2's wire units (1/4096 block per axis), or {0,0,0} when the packet carries no position. On 26.3
-     *  the delta is decoded exactly as ClientPacketListener.handleMoveEntity does (javap, 2026-11-01): against the
-     *  entity's position codec, whose base is still the entity's previous server position while the packet is being
-     *  looked at before it is handled. */
+    /** The move in 1/4096-block units per axis, or {0,0,0} without a position. Decoded as handleMoveEntity does, against
+     *  the entity's position codec (its base is still the previous server position before the packet is handled). */
     public static long[] moveEntityDelta(ClientboundMoveEntityPacket p, Entity entity) {
         if (!p.hasPosition() || entity == null) {
             return new long[] {0L, 0L, 0L};
@@ -130,8 +122,7 @@ public final class McPackets {
         return p.z();
     }
 
-    /** The absolute position an entity position-sync packet puts its entity at, or null when it carries none (26.3:
-     *  {@code position().endPosition()} behind {@code hasPosition()}; 26.2: {@code values().position()}). */
+    /** The absolute position an entity position-sync packet puts its entity at, or null when it carries none. */
     public static Vec3 positionSyncPos(ClientboundEntityPositionSyncPacket p) {
         return p.hasPosition() ? p.position().endPosition() : null;
     }

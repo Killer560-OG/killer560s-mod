@@ -10,28 +10,17 @@ import org.slf4j.helpers.LegacyAbstractLogger;
 import java.util.Arrays;
 
 /**
- * Every logger in this mod comes from here instead of straight from {@link LoggerFactory}, so that ONE switch
- * decides whether a build logs at all.
- *
- * <p>killer560 asked (2026-09-29) for a release jar that emits no mod logging: "I plan on removing any and all
- * loggers when I go to make the true release". Wrapping a thousand call sites in
- * {@code if (BuildVariant.DEV_TOOLS)} would have been a thousand chances to get one wrong, so the decision is
- * made once, here, at logger construction:
+ * Every logger in this mod comes from here instead of straight from {@link LoggerFactory}, so ONE switch decides
+ * whether a build logs at all.
  *
  * <ul>
- *   <li><b>dev and cheat builds</b> (the default, {@code DEV_TOOLS == true}) get the real SLF4J logger and log
- *       exactly as before - the diagnostic lines he uses to find real bugs are untouched;</li>
- *   <li><b>release builds</b> ({@code -Prelease=true}, {@code DEV_TOOLS == false}) get a logger that drops
- *       TRACE, DEBUG, INFO and WARN outright, and forward only ERROR.</li>
+ *   <li><b>dev and cheat builds</b> ({@code DEV_TOOLS == true}) get the real SLF4J logger;</li>
+ *   <li><b>release builds</b> ({@code -Prelease=true}) get a logger that drops TRACE, DEBUG, INFO and WARN and forwards
+ *       only ERROR.</li>
  * </ul>
  *
- * <p>ERROR survives deliberately. Everything at that level in this mod is a caught exception that has just
- * disabled a feature, failed a config write or failed a network call; silencing those would leave him with a
- * feature that does nothing and no way at all to find out why. If he wants a truly silent jar, changing
- * {@link #get} to return {@code org.slf4j.helpers.NOPLogger.NOP_LOGGER} is the one-line way to get it.
- *
- * <p>Because {@code isInfoEnabled()} is false in a release, an {@code if (LOGGER.isDebugEnabled())} guard
- * keeps working and the message arguments are never even formatted.
+ * <p>ERROR survives deliberately: each one is a caught exception that disabled a feature or failed a write or a call.
+ * Because {@code isInfoEnabled()} is false in a release, an {@code isDebugEnabled()} guard still skips formatting.
  */
 public final class ModLog {
 
@@ -42,16 +31,14 @@ public final class ModLog {
     public static Logger get(String name) {
         Logger real = LoggerFactory.getLogger(name);
         Logger base = BuildVariant.DEV_TOOLS ? real : new ReleaseLogger(real);
-        // The Session Recorder (2026-10-19) copies the INFO/WARN/ERROR lines of a few feature loggers into its own file
-        // while it is switched on, and Auto Report Bans (2026-11-01) keeps every logger's in memory while it is on
-        // (SessionLogTap). What reaches the game log is unchanged either way.
+        // The Session Recorder copies a few feature loggers' INFO+ lines into its own file while on, and Auto Report Bans
+        // keeps every logger's in memory (SessionLogTap). What reaches the game log is unchanged.
         return new RecordingLogger(base, SessionRecorderSink.featureFor(name));
     }
 
     /**
      * Like {@link #get}, but in a release its INFO and WARN lines still reach the log while {@code keep} says so (a
-     * feature's own "Debug Log" setting). For a cheat feature whose log is how he finds out what happened on Hypixel when
-     * a friend running the GitHub (release) jar sends one: Blink, 2026-10-26. Dev and cheat builds log as {@link #get}.
+     * feature's own "Debug Log" setting). Dev and cheat builds log as {@link #get}.
      */
     public static Logger keptWhen(String name, java.util.function.BooleanSupplier keep) {
         Logger real = LoggerFactory.getLogger(name);
@@ -189,9 +176,7 @@ public final class ModLog {
 
     /**
      * {@code logger}, with its TRACE/DEBUG/INFO lines dropped while {@code quiet} says so (WARN and ERROR always pass).
-     * For a class whose INFO lines describe one user action each, when it is also run many times over in the
-     * background - the Interactive Map's planner precomputing trips (livemap/autoclear/TripCache) would otherwise write
-     * hundreds of "[Path] N warp(s)" lines nobody asked for.
+     * For a class whose INFO lines describe one user action each but which also runs many times in the background.
      */
     public static Logger mutedWhen(Logger logger, java.util.function.BooleanSupplier quiet) {
         return new MutedLogger(logger, quiet);

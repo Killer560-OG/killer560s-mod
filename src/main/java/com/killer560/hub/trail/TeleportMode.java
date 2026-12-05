@@ -1,11 +1,6 @@
 package com.killer560.hub.trail;
 
-/**
- * What a trail does across a teleport (killer560, 2026-10-15: "Make the custom trail work with etherwarps or
- * teleports. It can have the trail break or draw a trail between the two points or toggles for which"): an etherwarp,
- * an AOTV or any server teleport moves the player a long way in one step, and the trail used to either streak or
- * vanish. Both the Ribbon Trail and the squares Trail have this setting.
- */
+/** What a trail does across a teleport (etherwarp, AOTV, any server teleport); both the Ribbon Trail and the squares have it. */
 public enum TeleportMode {
     /** A gap: the trail up to the teleport stays, a new piece starts where the player lands. */
     BREAK("Break"),
@@ -14,8 +9,7 @@ public enum TeleportMode {
     /** A curved segment that rises between the two points, like the flight of the warp. */
     ARC("Arc");
 
-    /** A step further than this (blocks, one frame for the ribbon and one tick for the squares) is a teleport. A fall
-     *  tops out near 3.9 blocks a tick and sprinting is well under 1, so ordinary movement never reaches it. */
+    /** A step further than this (one frame for the ribbon, one tick for the squares) is a teleport; a fall tops out near 3.9 a tick. */
     public static final double MIN_JUMP = 4.0;
     /** The most points a bridged jump lays, so a 60-block etherwarp stays inside the fixed rings. */
     public static final int MAX_BRIDGE_POINTS = 120;

@@ -9,9 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Trajectories settings - see {@link TrajectoriesFeature}'s class doc for the real
- *  projectile simulation this is built on. Ships disabled by default, same as every other
- *  new feature in this mod. */
+/** Persisted Trajectories settings, see {@link TrajectoriesFeature}. */
 public final class TrajectoriesConfig {
 
     private static final Path CONFIG_PATH =
@@ -51,7 +49,6 @@ public final class TrajectoriesConfig {
             cfg.showBows = ConfigJson.getBool(obj, "showBows", false);
             cfg.showPearls = ConfigJson.getBool(obj, "showPearls", true);
             cfg.showShortbows = ConfigJson.getBool(obj, "showShortbows", true);
-            // Same 5-120 clamp setRange() applies (was loaded unclamped).
             cfg.setRange(ConfigJson.getInt(obj, "range", 30));
             cfg.color = ConfigJson.getInt(obj, "color", 0);
             instance = cfg;
@@ -83,7 +80,7 @@ public final class TrajectoriesConfig {
 
     public void setShowPearls(boolean showPearls) { this.showPearls = showPearls; }
 
-    /** Skyblock shortbows (killer560, 2026-10-15): their full-power path while held, one arc per arrow. Default ON. */
+    /** Skyblock shortbows: their full-power path while held, one arc per arrow. */
     public boolean isShowShortbows() { return showShortbows; }
 
     public void setShowShortbows(boolean showShortbows) { this.showShortbows = showShortbows; }

@@ -13,53 +13,26 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
-/** Hover Terminals - per killer560's own request (2026-09-16): "make hover terms. It will go in the
- *  cheat version and if you hover a button that needs to be pressed it'll press it. Add a delay option
- *  as well in ms." While a Floor 7 terminal is open, simply resting the mouse over a slot the Terminal
- *  Solver already says is correct sends that slot's click for you (at most one click per Hover Delay), so a run
- *  becomes "sweep the mouse over the right slots" instead of clicking each one.
+/** Hover Terminals (cheat only, default OFF, gated by {@link TerminalSolverConfig#isHoverTerminalsEnabled()}): resting the
+ *  mouse over a slot the Terminal Solver says is correct sends its click, at most one per Hover Delay.
  *  <p>
- *  This is a REAL macro (it sends clicks you never made), so like Auto Terminals it is gated three ways:
- *  {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED} (checked inside
- *  {@link TerminalSolverConfig#isHoverTerminalsEnabled()}), {@link com.killer560.hub.util.SkyblockGate}
- *  and its own toggle, which ships OFF.
+ *  It owns no solving logic: it runs on the solver's highlights through {@link TerminalSolverFeature#pickAutoClickTarget}
+ *  (the same rule Auto Terminals uses), so the Terminal Solver has to be ON.
  *  <p>
- *  It deliberately owns NO solving logic of its own: it is driven entirely by the highlights
- *  {@link TerminalSolverFeature} already computes every frame, through the very same
- *  {@link TerminalSolverFeature#pickAutoClickTarget} decision Auto Terminals uses (so Numbers' strict
- *  click order and Rubix's left-vs-right click direction are honored here without a second copy of
- *  either rule), and sends its clicks through the same {@code SlotClickInvoker} path. The Terminal
- *  Solver itself therefore has to be ON for this to do anything - there are no highlights to hover
- *  otherwise.
- *  <p>
- *  <b>Precedence.</b> If Auto Terminals is enabled AND enabled for the terminal that is open, Hover
- *  Terminals stands completely down for that terminal ({@code autoClickingThisType} below): Auto
- *  Terminals is already clicking every slot this would, and a second click on the same slot is not a
- *  no-op - on Rubix it cycles the pane one step PAST the target color, and on Numbers it lands out of
- *  order. Auto wins because it is the strictly more complete automation and the user turned it on
- *  explicitly; hover adds nothing on top of it (its Block Input option, on by default, also swallows
- *  real mouse movement-driven input while it runs).
- *  <p>
- *  <b>Terminal Protection.</b> {@link TerminalQolFeature}'s opening window is honored through the
- *  non-consuming {@link TerminalQolFeature#withinProtectionWindow()} query - a hover click inside that
- *  window is simply not sent (and the dwell timer restarts), rather than being sent and then swallowed,
- *  which would waste Protection's one-shot on a click the player never made. */
+ *  Stands down for a terminal Auto Terminals is clicking: a second click on a slot cycles Rubix past the target and lands
+ *  Numbers out of order. A hover click inside {@link TerminalQolFeature#withinProtectionWindow()} is not sent, so
+ *  Protection's one-shot is not spent on a click the player never made. */
 public final class HoverTerminalFeature {
 
-    /** Melody only - the same 250ms same-row guard {@code TerminalSolverFeature}'s own Melody auto-click
-     *  uses (+ cooldown pair), since a real column match
-     *  stays true for several consecutive frames before the indicator moves on. */
+    /** Melody only: the same-row guard {@code TerminalSolverFeature}'s Melody auto-click uses; a column match stays true for several frames. */
     private static final long MELODY_SAME_ROW_GUARD_MS = 250;
     /** Melody's least rest on a row button before it may click, whatever the delay (0 included). */
     private static final long MELODY_MIN_REST_MS = 100;
     private static final Random RANDOM = new Random();
 
-    /** The hover pacing and the click decision, shared by the real terminal (the static {@link #REAL}) and each Termism
-     *  board (its own), so both read the same settings by the same rules. The Hover Delay is the least time between two
-     *  hover clicks, NOT a dwell (killer560, 2026-11-01: "It should be how long between clicks it should have to wait not
-     *  how long i have to be on the item for it to click"): a correct slot under the mouse clicks as soon as that much
-     *  time has passed since the previous hover click, the first one at once. Melody's once-per-row guard is shared with
-     *  Hold To Click: the same button is not clicked again while the pane has not moved off that slot or within 250 ms. */
+    /** The hover pacing and click decision, shared by the real terminal ({@link #REAL}) and each Termism board. The Hover
+     *  Delay is the least time between two hover clicks, not a dwell: the first goes at once. Melody's once-per-row guard is
+     *  shared with Hold To Click. */
     public static final class Session {
         private int hoveredSlot = -1;
         private long hoverStartedAtMs;
@@ -102,9 +75,7 @@ public final class HoverTerminalFeature {
             }
             if (slot < 0) return null;
             if (type == TerminalType.MELODY) {
-                // Melody keeps the rest on the button as its arming (the delay, then the click fires on the row's match): a
-                // click the instant the pointer reached the next row's button read a board the last click had not finished
-                // changing and was wrong (testkit 271 on 26.2, doc-terms-1101: row 3 judged wrong 2 ticks after the move).
+                // The rest on the button arms Melody: a click the instant the pointer arrives reads a board still changing.
                 if (now - hoverStartedAtMs < Math.max(MELODY_MIN_REST_MS, cfg.getHoverDelayMs())
                         || !cfg.isHoverMelodyEnabled() || melodyMatched != slot || melodyBlocks(slot, now, limeSlot)) return null;
                 return new TerminalSolverFeature.AutoClickTarget(slot, 0, ContainerInput.CLONE);
@@ -112,8 +83,7 @@ public final class HoverTerminalFeature {
             if (lastClickAtMs != 0 && now - lastClickAtMs < armedDelayMs) return null;
             TerminalSolverFeature.SlotHighlight highlight = highlights.get(slot);
             if (highlight == null) return null;
-            // Single-entry map on purpose: this asks "is THIS slot clickable right now?" rather than "what would you click
-            // next?". Numbers: a hovered slot that is not the next in order returns null; Rubix: the real signed direction.
+            // Single-entry map: asks whether THIS slot is clickable now (Numbers: null unless next in order).
             return TerminalSolverFeature.pickAutoClickTarget(type, Map.of(slot, highlight));
         }
 
@@ -130,9 +100,7 @@ public final class HoverTerminalFeature {
     private HoverTerminalFeature() {
     }
 
-    /** Called from {@code TerminalSolverFeature#resetAutoClickState()} - i.e. on every new terminal, every
-     *  quick reopen, and when tracking ends (screen closed). A dwell can never survive the terminal it
-     *  was started in. */
+    /** Called from {@code TerminalSolverFeature#resetAutoClickState()}: every new terminal, quick reopen and screen close. */
     static void reset() {
         REAL.reset();
     }
@@ -147,14 +115,11 @@ public final class HoverTerminalFeature {
         REAL.noteMelody(slot, now, TerminalSolverFeature.melodyLastLimeSlot);
     }
 
-    /** One frame of hover handling. Called from {@link TerminalSolverFeature#refreshState()} only after
-     *  that class's own content-stability + initial-settle gates have passed, so this can never click
-     *  into a terminal whose real items are still arriving (or into Hypixel's real double-open window).
+    /** One frame of hover handling, called from {@link TerminalSolverFeature#refreshState()} after its content-stability and
+     *  settle gates, so it never clicks into a terminal whose items are still arriving.
      *
-     *  @param highlights            the solver's live highlight map for this frame - the only source of
-     *                               "this slot needs pressing" this class has.
-     *  @param autoClickingThisType  true when Auto Terminals is running for this terminal; see the class
-     *                               doc's precedence note. */
+     *  @param highlights            the solver's live highlights, the only source of "this slot needs pressing"
+     *  @param autoClickingThisType  true when Auto Terminals is running for this terminal (see the class doc) */
     static void tick(ContainerScreen screen, TerminalType type, List<ItemStack> items,
                      Map<Integer, TerminalSolverFeature.SlotHighlight> highlights, boolean autoClickingThisType) {
         TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
@@ -163,8 +128,6 @@ public final class HoverTerminalFeature {
             return;
         }
         if (TerminalQolFeature.withinProtectionWindow()) {
-            // Still inside Terminal Protection's opening window - don't even start a dwell, so the first
-            // click can't land the instant the window closes off a hover that began before it.
             reset();
             return;
         }
@@ -175,13 +138,9 @@ public final class HoverTerminalFeature {
         TerminalSolverFeature.AutoClickTarget target = REAL.pick(type, slot, highlights, matched,
                 TerminalSolverFeature.melodyLastLimeSlot, now);
         if (target == null) return;
-        // Dedupe: one click per slot in flight, ever. A slot already sent and not yet confirmed by the server is never
-        // clicked again (Panes would toggle straight back to wrong). Rubix is the one type where the same slot needs
-        // several clicks; the pacing delay spaces those.
+        // One click per slot in flight (Panes would toggle back); Rubix needs several, spaced by the delay.
         if (type != TerminalType.MELODY && TerminalSolverFeature.isHoverClickBlocked(slot, now)) return;
-        // Mod-wide one-interaction-per-tick gate. This runs per RENDER FRAME, so the click can come due on several frames
-        // inside one client tick; a denied frame changes nothing and the same hover clicks on a later tick (for Melody
-        // it must not consume the row's one allowed click).
+        // Runs per render frame, so a click can come due on several frames of one tick; a denied frame changes nothing.
         if (TerminalSolverFeature.clickLimited() || !ActionGate.tryAct(ActionGate.Actor.TERMINAL_SOLVER, screen)) return;
         if (type != TerminalType.MELODY) {
             ItemStack snapshot = slot < items.size() ? items.get(slot).copy() : ItemStack.EMPTY;
@@ -197,19 +156,9 @@ public final class HoverTerminalFeature {
 
     /** @return the terminal-grid slot index under the mouse, or -1.
      *  <p>
-     *  Two real cases. With Custom GUI mode OFF the vanilla slots are the ones on screen, so this reads
-     *  {@code AbstractContainerScreen.hoveredSlot} through the existing {@code slotbinds}
-     *  {@link AbstractContainerScreenAccessor} (a read-only accessor mixin this mod already ships - no
-     *  second copy added). With Custom GUI mode ON the real slots are hidden and redrawn as a scaled
-     *  panel somewhere else entirely, so {@code hoveredSlot} points at where the invisible vanilla slot
-     *  is, not at the cell the player can actually see - the panel's own hit-test
-     *  ({@link TerminalSolverFeature#customGuiSlotAt}, the exact math its real click redirect uses) is
-     *  the only correct answer there.
-     *  <p>
-     *  Player-inventory slots are excluded by the {@code currentTerminalSlotCount} bound:
-     *  {@code Slot.index} is assigned by {@code AbstractContainerMenu.addSlot} as the slot's position in
-     *  {@code menu.slots} (verified via javap), so the terminal grid is exactly indices
-     *  {@code [0, terminalSlotCount)} and the player's own 36 slots are all above it. */
+     *  With Custom GUI off it reads {@code hoveredSlot} through {@link AbstractContainerScreenAccessor}; with it on the real
+     *  slots are redrawn as a scaled panel, so only that panel's hit-test ({@link TerminalSolverFeature#customGuiSlotAt}) is right.
+     *  Player-inventory slots are excluded: the terminal grid is exactly indices {@code [0, terminalSlotCount)}. */
     static int resolveHoveredSlot(AbstractContainerScreen<?> screen) {
         int terminalSlots = TerminalSolverFeature.getCurrentTerminalSlotCount();
         if (terminalSlots <= 0) return -1;
@@ -227,10 +176,7 @@ public final class HoverTerminalFeature {
         return index >= 0 && index < terminalSlots ? index : -1;
     }
 
-    /** @return the gap before the next hover click: the configured delay plus a fresh random 0..jitter ms. Jitter
-     *  defaults to 0 (pure, predictable delay); it exists because a perfectly constant hover-to-click gap
-     *  is a trivially detectable signature, and is cheap here since the dwell is already re-armed on
-     *  every hover change. */
+    /** @return the gap before the next hover click: the configured delay plus a random 0..jitter ms (default 0). */
     static int rollDelayMs(TerminalSolverConfig cfg) {
         int jitter = cfg.getHoverJitterMs();
         return cfg.getHoverDelayMs() + (jitter <= 0 ? 0 : RANDOM.nextInt(jitter + 1));

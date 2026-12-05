@@ -6,11 +6,9 @@ import net.minecraft.world.phys.AABB;
 import java.util.UUID;
 
 /**
- * The five M7 Phase 5 dragons. Coordinates
- * (spawnPos, statuePos, aabbDimensions, particle xRange/zRange;
- * two independent tables give identical spawn/box/range values, except Blue's box minY 16 vs 13 - 13 kept). Type names
- * (Power/Flame/Apex/Ice/Soul) and {@code skipKillTime} (ticks after spawn an arrow hit still counts toward the
- * "arrows hit" stat) are from the reference.
+ * The five M7 Phase 5 dragons: spawn and statue positions, bounding box, particle x/z ranges, type names
+ * (Power/Flame/Apex/Ice/Soul) and {@code skipKillTicks} (ticks after spawn an arrow hit still counts toward the
+ * "arrows hit" stat).
  */
 public enum WitherDragon {
     RED("Red", "Power", 'c', 0xFFFF5555, new BlockPos(27, 14, 59), new BlockPos(32, 22, 59),
@@ -41,7 +39,7 @@ public enum WitherDragon {
     final double maxZ;
     public final int skipKillTicks;
 
-    // runtime state (the reference WitherDragonsEnum vars + the reference arrowsHit)
+    // runtime state
     int timeToSpawn = 100;
     State state = State.DEAD;
     int timesSpawned = 0;
@@ -69,7 +67,7 @@ public enum WitherDragon {
         this.skipKillTicks = skipKillTicks;
     }
 
-    /** Kotlin {@code x in a..b} (inclusive) for the particle ranges. */
+    /** Inclusive particle range check. */
     boolean particleInRange(double x, double z) { return x >= minX && x <= maxX && z >= minZ && z <= maxZ; }
 
     public State state() { return state; }
@@ -87,7 +85,7 @@ public enum WitherDragon {
 
     public String colored() { return "§" + colorCode + displayName(); }
 
-    /** The reference {@code WitherDragonsEnum.reset} (hard). */
+    /** Hard reset of every dragon's runtime state. */
     static void resetAll() {
         for (WitherDragon d : values()) {
             d.timeToSpawn = 0;

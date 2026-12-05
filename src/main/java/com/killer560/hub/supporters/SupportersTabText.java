@@ -9,15 +9,12 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Supporter names in the tab list's TEXT rows (killer560, 2026-10-11: "the name of other people should show up in
- * tab"). On Skyblock every visible tab row is one of Hypixel's fake entries ({@code !A-a} profiles) whose display
- * name carries the real player's name as text - "[400] Name (Mage 50)" - so the UUID lookup in
- * {@code SupportersTabListMixin} never matches a real player there. This finds a supporter's exact current IGN as a
- * whole name-shaped word in the row and splices the display text in, the rest of the row's styling untouched.
+ * Supporter names in the tab list's text rows. Skyblock tab rows are Hypixel's fake entries whose text carries the
+ * real name ("[400] Name (Mage 50)"), so the UUID lookup in {@code SupportersTabListMixin} never matches; this splices
+ * the display text over a supporter's exact IGN found as a whole word.
  * <p>
- * Case-sensitive on purpose (tab rows always show a name in its real capitalization, and it keeps a supporter called
- * "Mage" off "(Mage 50)"). The row's display-name object is stable until Hypixel updates it, so the result is cached
- * per {@link PlayerInfo} against that object and the current index; the index itself is rebuilt at most once a second.
+ * Case-sensitive on purpose (keeps a supporter called "Mage" off "(Mage 50)"). Results are cached per
+ * {@link PlayerInfo} against the display-name object and index; the index rebuilds at most once a second.
  * Render thread only.
  */
 public final class SupportersTabText {
@@ -38,11 +35,11 @@ public final class SupportersTabText {
     /** {@code shown} with every supporter IGN in it replaced, or {@code null} to leave the row alone. */
     public static Component replace(PlayerInfo info, Component shown) {
         if (info == null || shown == null || !SupportersFeature.cosmeticsActive()) {
-            return null; // asked per tab row per frame: names off or no supporters is the common case
+            return null; // per row per frame: this is the common case
         }
         Component source = info.getTabListDisplayName();
         if (source == null) {
-            return null; // a plain profile-name row: the UUID path covers it
+            return null; // the UUID path covers it
         }
         Map<String, String> idx = index();
         if (idx.isEmpty()) return null;
@@ -52,7 +49,7 @@ public final class SupportersTabText {
         try {
             result = compute(shown, idx);
         } catch (RuntimeException e) {
-            result = null; // a cosmetic must never break the tab list
+            result = null;
         }
         ROWS.put(info, new Row(source, idx, result));
         return result;

@@ -6,7 +6,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 
 /**
- * Zoom (killer560, 2026-10-19). While the zoom key is held in the world, the view narrows to the zoom level; letting go eases
+ * Zoom. While the zoom key is held in the world, the view narrows to the zoom level; letting go eases
  * back to normal. While it is held, the mouse wheel changes the level (scroll up zooms in). Only the field of view changes:
  * the view is never moved, and nothing is clicked or sent.
  * <p>
@@ -110,7 +110,7 @@ public final class ZoomFeature {
         ZoomConfig cfg = ZoomConfig.getInstance();
         if (!held || !cfg.isScrollWhileZoomed() || yOffset == 0.0) return false;
         float level = wheelLevel > 0f ? wheelLevel : cfg.getZoomLevel();
-        // killer560, 2026-10-19: the Scroll Step slider sets how far one notch moves the zoom.
+        // Scroll Step sets how far one notch moves the zoom.
         level *= (float) Math.pow(1.0 + cfg.getScrollStep(), yOffset);
         wheelLevel = Math.max(ZoomConfig.MIN_LEVEL, Math.min(ZoomConfig.MAX_LEVEL, level));
         wheelMoved = true;

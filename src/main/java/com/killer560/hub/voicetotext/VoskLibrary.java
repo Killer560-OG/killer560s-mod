@@ -28,26 +28,18 @@ import java.util.function.Consumer;
 /**
  * The Vosk speech recognizer, fetched on first use instead of shipped inside the mod jar.
  * <p>
- * Vosk's own jar is 25.9 MB, almost all of it native libraries for three operating systems (libvosk.so,
- * libvosk.dll with its three MinGW runtime DLLs, libvosk.dylib), and until 2026-10-05 it was bundled Jar-in-Jar,
- * which made it 70% of this mod's distributed jar for a feature most players never turn on. It now follows the
- * speech model's pattern: the first time Voice To Text is really used, the exact {@code vosk-0.3.45.jar} is
- * downloaded from Maven Central into the voice config folder, checked against {@link #SHA256} (the hash of the
- * same artifact the build used to bundle), and loaded through a child {@link URLClassLoader}. A file that does not
- * match is never loaded: a bad download is deleted and the error reported; a cached copy that no longer matches is
+ * Vosk's own jar is 25.9 MB of native libraries, too big to bundle for a feature most players never turn on. The first
+ * time Voice To Text is really used, the exact {@code vosk-0.3.45.jar} is downloaded from Maven Central into the voice
+ * config folder, checked against {@link #SHA256}, and loaded through a child {@link URLClassLoader}. A file that does
+ * not match is never loaded: a bad download is deleted and the error reported; a cached copy that no longer matches is
  * deleted and fetched again.
  * <p>
- * Why reflection: classes defined by the child loader cannot be named from mod code, because Fabric's class
- * loader (which loads this class) would try to resolve {@code org.vosk.Model} itself and fail - Vosk is no longer
- * on its classpath. So the handful of Vosk calls the feature makes go through the {@link Method}s held here, and
- * {@code org.vosk} is deliberately NOT on the mod's compile classpath either, so a direct reference cannot creep
- * back in and compile only to throw {@code NoClassDefFoundError} in game.
+ * Why reflection: classes defined by the child loader cannot be named from mod code (Fabric's loader would try to
+ * resolve {@code org.vosk.Model} itself and fail). So the Vosk calls go through the {@link Method}s held here, and
+ * {@code org.vosk} is deliberately NOT on the compile classpath, so a direct reference cannot creep back in.
  * <p>
  * JNA stays bundled with the mod. The child loader's parent is this class's loader, so Vosk's {@code com.sun.jna}
- * references resolve to the bundled JNA; Vosk's own native loading ({@code LibVosk}'s static initializer calls
- * {@code Native.extractFromResourcePath(..., LibVosk.class.getClassLoader())} and {@code Native.register}) reads
- * the native libraries as resources of the loader that defined {@code LibVosk}, which is the child loader over the
- * downloaded jar - so they are found exactly as they were inside the bundled one.
+ * references resolve to the bundled JNA, and Vosk's native libraries are read as resources of the child loader.
  */
 public final class VoskLibrary {
 
@@ -55,7 +47,7 @@ public final class VoskLibrary {
 
     public static final String VERSION = "0.3.45";
     public static final String JAR_NAME = "vosk-" + VERSION + ".jar";
-    /** SHA-256 of {@code com.alphacephei:vosk:0.3.45}'s jar, from the copy Gradle resolved for the bundled build. */
+    /** SHA-256 of {@code com.alphacephei:vosk:0.3.45}'s jar. */
     public static final String SHA256 = "9e38e96e4448a41d889bb254b2f8424945554945c6e77e1cd97a3d8633fac2ba";
     public static final long SIZE_BYTES = 25_861_916L;
     public static final String DEFAULT_URL = "https://repo1.maven.org/maven2/com/alphacephei/vosk/" + VERSION + "/" + JAR_NAME;

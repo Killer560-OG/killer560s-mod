@@ -7,14 +7,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Copies a stream to disk with a hard byte cap, for the handful of features that download a zip from a
- * third-party host (the room database, the speech model). Added 2026-09-16 in the security pass, to give
- * these the same treatment {@code GraphRepository} already had: the caps are far above any legitimate
- * response, so a normal download never notices them, but a broken mirror, a hostile redirect or a zip
- * bomb can't quietly fill the user's disk while the game keeps running.
- * <p>
- * The extraction cap matters as much as the download cap: a 1 MB zip can expand to gigabytes, so
- * {@link #copyCapped} is used on each entry as well as on the download itself.
+ * Copies a stream to disk with a hard byte cap, for features that download a zip from a third-party host (the room
+ * database, the speech model). The caps are far above any legitimate response, but a broken mirror, a hostile redirect
+ * or a zip bomb cannot fill the disk. A 1 MB zip can expand to gigabytes, so {@link #copyCapped} is used on each entry
+ * as well as on the download.
  */
 public final class BoundedDownload {
 

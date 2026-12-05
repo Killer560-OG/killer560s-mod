@@ -12,17 +12,13 @@ import org.lwjgl.glfw.GLFWVidMode;
 /**
  * Window, display and cursor management across Minecraft versions (26.2 copy: GLFW).
  *
- * <p>Coordinates are the windowing system's screen coordinates; a window's position and size are its CONTENT
- * (client) area, which is what both GLFW and SDL3 position and size. A display is identified by an opaque long
- * (a GLFW monitor pointer here, an SDL display id on 26.3) that is only valid until the displays change. Public
- * signatures must match the 26.3 copy exactly.
+ * <p>Position and size are the CONTENT area in screen coordinates. A display is an opaque long (a GLFW monitor pointer
+ * here), valid only until the displays change. Public signatures must match the 26.3 copy.
  */
 public final class McWindow {
 
     private McWindow() {
     }
-
-    // ------------------------------------------------------------------------------------------------ window
 
     /** Whether vanilla (F11 / Video Settings) fullscreen is on. */
     public static boolean isFullscreen(Window window) {
@@ -113,8 +109,6 @@ public final class McWindow {
         }
     }
 
-    // ------------------------------------------------------------------------------------------------ cursor
-
     /** Hides the real pointer, or puts back what the game wants: captured (in-world) or a normal arrow. */
     public static void setCursorHidden(Window window, boolean hidden, boolean grabbed) {
         GLFW.glfwSetInputMode(window.handle(), GLFW.GLFW_CURSOR,
@@ -135,8 +129,6 @@ public final class McWindow {
     public static int resizeNeswCursorId() {
         return GLFW.GLFW_RESIZE_NESW_CURSOR;
     }
-
-    // ------------------------------------------------------------------------------------------------ displays
 
     /** Every connected display, in the windowing system's order. */
     public static long[] displays() {
@@ -198,14 +190,12 @@ public final class McWindow {
         }
     }
 
-    // ------------------------------------------------------------------------------------------------ OS opens
-
-    /** Opens a link in the default browser (26.2: {@code Util.getPlatform().openUri}; 26.3: {@code Blaze3D.openUri}). */
+    /** Opens a link in the default browser. */
     public static void openUri(String uri) {
         net.minecraft.util.Util.getPlatform().openUri(uri);
     }
 
-    /** Opens a file or folder with the OS (26.2: {@code Util.getPlatform().openPath}; 26.3: {@code Blaze3D.openPath}). */
+    /** Opens a file or folder with the OS. */
     public static void openPath(java.nio.file.Path path) {
         net.minecraft.util.Util.getPlatform().openPath(path);
     }

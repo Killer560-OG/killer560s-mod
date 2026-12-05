@@ -10,10 +10,8 @@ import net.minecraft.util.FormattedCharSink;
 import java.util.Arrays;
 
 /**
- * Replaces name-shaped spans of a {@link Component} with a supporter's display text, keeping every other glyph's exact
- * style - so click/hover events elsewhere on the line survive. Shared by the chat rewriter (the sender token) and the
- * tab list's text rows ({@link SupportersTabText}). Each replacement is laid down on top of the style of the first glyph
- * it replaces, the same convention Name Changer's replacer uses.
+ * Replaces name-shaped spans of a {@link Component} with a supporter's display text, keeping every other glyph's style
+ * (click/hover events survive). Each replacement takes the style of the first glyph it replaces, as Name Changer does.
  */
 final class NameSplice {
 
@@ -35,7 +33,7 @@ final class NameSplice {
             int start = starts[k];
             int end = ends[k];
             if (start < at || end > n || start > end) {
-                return null; // indices didn't line up with the visual-order text - leave the line alone
+                return null; // indices don't match the visual-order text
             }
             for (int i = at; i < start; i++) {
                 out.add(all.codepoints[i], all.styles[i]);
@@ -50,7 +48,7 @@ final class NameSplice {
         return out.toComponent();
     }
 
-    /** The visual-order text of {@code c} as a plain string, one char per BMP codepoint (what splice indexes). */
+    /** Visual-order text as a plain string, one char per BMP codepoint (what splice indexes). */
     static String plain(Component c, int[] lengthOut) {
         Collector all = new Collector();
         c.getVisualOrderText().accept(all);
@@ -65,8 +63,7 @@ final class NameSplice {
         return sb.toString();
     }
 
-    /** Flattens a {@link FormattedCharSequence} into parallel codepoint/style arrays, then rebuilds a {@link Component}
-     *  from consecutive equal-style runs. */
+    /** Flattens a {@link FormattedCharSequence} to codepoint/style arrays; rebuilds a Component from equal-style runs. */
     private static final class Collector implements FormattedCharSink {
         int[] codepoints = new int[64];
         Style[] styles = new Style[64];

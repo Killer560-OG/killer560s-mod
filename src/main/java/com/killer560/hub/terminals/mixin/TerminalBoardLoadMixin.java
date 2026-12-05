@@ -10,13 +10,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Tells the Terminal Solver which window slots the server has described (termplus-1112): a board counts as loaded only
- *  once every one has been. TAIL only: on the netty thread these handlers re-queue themselves to the render thread, so
- *  TAIL runs once, there, after the slots are set. */
+/** Tells the Terminal Solver which window slots the server has described: a board counts as loaded only once every one has
+ *  been. TAIL only: on the netty thread these handlers re-queue themselves to the render thread, so TAIL runs once, there. */
 @Mixin(ClientPacketListener.class)
 public abstract class TerminalBoardLoadMixin {
 
-    /** HEAD runs first on the netty thread, as the packet arrives (then again on the render thread): when the board came. */
+    /** HEAD also runs on the netty thread as the packet arrives: when the board came. */
     @Inject(method = "handleOpenScreen", at = @At("HEAD"))
     private void killer560smod$boardArrived(ClientboundOpenScreenPacket packet, CallbackInfo ci) {
         TerminalSolverFeature.onBoardArrived();

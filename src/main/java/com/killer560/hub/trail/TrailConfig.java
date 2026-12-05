@@ -11,17 +11,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted settings for the movement trail - killer560's item 8.4, verbatim: "Trail: one square per
- * tick, 1-100, orange while grounded, blue while airborne, nothing while standing still." Purely
- * cosmetic and client-side (no gameplay effect), so it ships in both the legit and cheat builds; per
- * the "new features default OFF and live in the New tab" rule, {@link #enabled} starts false.
- * <p>
- * {@code length}/{@code squareSize}/{@code opacity}/{@code fadeOut} are the small set of controls the
- * spec obviously needs to be usable (on/off, how long the trail is, how big each square is, how visible
- * it is, and whether it tapers toward the tail) - nothing beyond that was added.
- * <p>
- * Squares only, and never shared (killer560, 2026-10-14: "The other trail option should not be shared even for the
- * squares - that is for configging specifically"). The ribbon is its own cosmetic, {@link RibbonTrailConfig}.
+ * Persisted settings for the squares movement trail: purely cosmetic, in both builds, off by default. Squares only and
+ * never shared; the ribbon is its own cosmetic, {@link RibbonTrailConfig}.
  */
 public final class TrailConfig {
 
@@ -54,13 +45,10 @@ public final class TrailConfig {
         return instance;
     }
 
-    /** Same "Skyblock Only" gating every other feature's master toggle goes through - see
-     *  {@link SkyblockGate}. */
+    /** Gated by {@link SkyblockGate}. */
     public boolean isEnabled() { return enabled && SkyblockGate.allows(); }
 
-    /** The raw saved toggle, ignoring {@link SkyblockGate} - lets the tab's checkbox reflect what's
-     *  actually saved instead of flipping off just because Skyblock Only is hiding it right now (same
-     *  pattern as {@code AbilityCooldownConfig#isEnabledRaw}). */
+    /** The saved toggle ignoring {@link SkyblockGate}, so the tab does not flip off while Skyblock Only hides it. */
     public boolean isEnabledRaw() { return enabled; }
 
     public void setEnabled(boolean v) {
@@ -122,9 +110,8 @@ public final class TrailConfig {
             }
             instance = cfg;
             if (obj.has("style")) {
-                // A file from before 2026-10-14, when the ribbon was this tab's Style. Its ribbon settings move to the
-                // Ribbon Trail; with Style Ribbon that takes over the on/off (the squares were not showing), with Style
-                // Squares nothing visible changes. Saved without the style key, so this runs once.
+                // Old file where the ribbon was this tab's Style: its ribbon settings move to the Ribbon Trail
+                // (Style Ribbon takes over the on/off). Saved without the style key, so this runs once.
                 boolean wasRibbon = "RIBBON".equals(obj.get("style").getAsString());
                 RibbonTrailConfig.migrateFrom(obj, wasRibbon, cfg.enabled);
                 if (wasRibbon) {

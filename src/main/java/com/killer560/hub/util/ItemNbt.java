@@ -9,10 +9,9 @@ import net.minecraft.world.item.component.CustomData;
 /**
  * Read access to a stack's {@code CUSTOM_DATA} tag (Hypixel's ExtraAttributes) without the deep copy.
  *
- * <p>{@code CustomData#copyTag()} is the only public reader and copies the whole tree - enchantments, gems, runes and
- * all - and the Skyblock id reads that use it run for the held item every tick, for every slot of a menu every frame
- * (Item Protect) and for every arm render (no-shortbow-swing). They only ever read one or two keys, so they read the
- * live tag through Armor Recolor's accessor instead (FPS sweep, 2026-10-07).
+ * <p>{@code CustomData#copyTag()} is the only public reader and copies the whole tree, and Skyblock id reads run for the
+ * held item every tick, every menu slot every frame and every arm render. They read one or two keys, so they read the
+ * live tag through Armor Recolor's accessor instead.
  *
  * <p><b>The returned tag is the stack's own NBT. Never write to it.</b> A caller that needs to modify or keep the tag
  * must still use {@code copyTag()}.

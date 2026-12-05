@@ -13,14 +13,10 @@ import java.util.List;
 import com.killer560.hub.compat.McRender;
 
 /**
- * Box drawing for {@link WitherDoorsFeature}. Depth-tested path reuses the shared
- * {@link WorldRenderUtils#renderOutlineBox} - the same call {@code doorkeys.DoorKeysFeature} uses - since
- * this feature never draws more than a small handful of boxes at once (a legit run draws exactly one).
- * The no-depth "Through Walls" path (cheat build only) needs its own pipeline, copied the same way
- * {@code doorkeys.DoorKeysFeature.ThroughWalls} and {@code secretwaypoints.SecretWaypointsRenderer.ThroughWalls}
- * build theirs - a vanilla LINES snippet with its depth/stencil state stripped, under a
- * killer560smod-namespaced pipeline id so it can't collide with either of those. The Fill / Filled Outline styles
- * (2026-10-07) draw through {@link WorldRenderUtils#renderFilledBoxes}, whose no-depth FILLED type is the shared one.
+ * Box drawing for {@link WitherDoorsFeature}. The depth-tested path reuses the shared
+ * {@link WorldRenderUtils#renderOutlineBox}; the no-depth "Through Walls" path (cheat build only) uses the shared
+ * {@code EspTypes.LINES_THRU} pipeline. The Fill / Filled Outline styles draw through
+ * {@link WorldRenderUtils#renderFilledBoxes}.
  */
 final class WitherDoorsRenderer {
 
@@ -28,8 +24,7 @@ final class WitherDoorsRenderer {
     }
 
     /** Called from {@link WitherDoorsFeature#register()}, cheat build only, so the pipeline exists before
-     *  the renderer precompiles its pipeline list - same reason every other ESP-style feature in this
-     *  repo touches its holder at init instead of on first draw. */
+     *  the renderer precompiles its pipeline list. */
     static void init() { RenderType unused = ThroughWalls.LINES; }
 
     private static final class ThroughWalls {
@@ -43,10 +38,9 @@ final class WitherDoorsRenderer {
     };
 
     /**
-     * Fill first, then the outline - two flat passes, never interleaved per box (the same order and reason as
-     * {@code BreakerAuraFeature.drawPickBoxes}). The fill is {@link WorldRenderUtils#renderFilledBoxes}: depth-tested
-     * {@code debugFilledBox()} normally, its shared no-depth FILLED pipeline with Through Walls (registered at init by
-     * {@link WitherDoorsFeature#register()}). Each box's fill alpha is the Fill Opacity setting.
+     * Fill first, then the outline: two flat passes, never interleaved per box. The fill is
+     * {@link WorldRenderUtils#renderFilledBoxes} (shared no-depth pipeline with Through Walls); each box's fill alpha
+     * is the Fill Opacity setting.
      */
     static void draw(LevelRenderContext context, List<WitherDoorsFeature.DoorBox> boxes, boolean throughWalls,
                      WitherDoorsConfig.Style style, float fillAlpha) {
@@ -85,9 +79,7 @@ final class WitherDoorsRenderer {
     }
 
     /**
-     * The held-map doors' waypoint labels, camera-facing and readable through walls (the same SEE_THROUGH text the
-     * Posmsg and F7 Spots waypoints draw). Only ever doors the held map shows, so nothing here is more than the map
-     * already says - the label just says where on it you are looking.
+     * The held-map doors' waypoint labels, camera-facing and readable through walls. Only doors the held map shows.
      */
     static void drawLabels(LevelRenderContext context, List<WitherDoorsFeature.DoorLabel> labels) {
         PoseStack poseStack = context.poseStack();

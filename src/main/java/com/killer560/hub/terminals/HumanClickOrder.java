@@ -4,22 +4,13 @@ import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Stream Safe's choice of WHICH slot to go for next (killer560, 2026-10-27: "make it as human as possible for clicks
- * though it shouldn't always be left to right").
+ * Stream Safe's choice of WHICH slot to go for next. It only chooses among slots the Terminal Solver highlights now with no
+ * click waiting on the server, so every order is a valid solve: Panes, Select and Starts With take any order, Rubix panes
+ * cycle independently, Numbers has one fixed order (the cursor heads for the next number while the primary is unanswered).
+ * A slot that still needs clicks (a Rubix pane needing 2) stays the target.
  * <p>
- * It only ever chooses among slots the Terminal Solver highlights right now and that have no click waiting on the server,
- * so every order it produces is a valid solve: Panes, Select and Starts With accept their correct slots in any order,
- * Rubix panes cycle independently, and Numbers has one fixed order (only the primary slot is ever clicked; while its click
- * is unanswered the cursor heads for the next number, the way a person reads ahead). A slot that still needs clicks after
- * one (a Rubix pane needing 2) stays the target, so the cursor stays on it instead of leaving and coming back.
- * <p>
- * A person works a board in one of a few habits, and drifts between them: the nearest next slot (sometimes skipping to the
- * second nearest), a reading-order sweep whose direction flips row to row, or a column sweep. Which habit, how often it
- * skips and whether it starts top or bottom is rolled once per terminal, so two terminals never look the same.
- * <p>
- * SPOTTED (streamsafe-terms-human-1126): the order things are spotted in, near ones likelier but often a jump across the
- * board. His own Select boards went 20, 41, 30, 5, 14, 34 and 31, 49, 40, 29, 22, 13: jumps of 1 to 3.6 cells, neither
- * nearest-first nor reading order (only 5 boards of his own hand were recorded, all Select).
+ * The habit, rolled once per terminal and drifting: nearest next slot (sometimes the second nearest), a reading-order sweep
+ * flipping direction per row, a column sweep, or SPOTTED (the order things are noticed: near ones likelier, often a jump).
  */
 final class HumanClickOrder {
 
@@ -86,9 +77,7 @@ final class HumanClickOrder {
             }
             return primary >= 0 && waiting.test(primary) && following >= 0 ? following : primary;
         }
-        // Stay on a slot that still needs clicks. While its click is unanswered the slot can read empty (Rubix's click
-        // is a real PICKUP, which the client predicts by lifting the pane until the server answers), so an unanswered
-        // click keeps it too; leaving there was the "goes off it and comes back" the owner saw (2026-10-27).
+        // Stay on a slot that still needs clicks; unanswered, it can read empty (Rubix's PICKUP is predicted), so that keeps it too.
         if (committed >= 0 && (highlights.containsKey(committed) || waiting.test(committed))) return committed;
         committed = -1;
         ThreadLocalRandom r = ThreadLocalRandom.current();
@@ -171,7 +160,7 @@ final class HumanClickOrder {
             default -> {
                 float dc = col - fromCol;
                 float dr = row - fromRow;
-                // Rows are a little farther apart than columns feel, and a tiny bias keeps ties from always going left.
+                // Rows weigh a little more; the tiny bias breaks ties.
                 return dc * dc + 1.15f * dr * dr + (reverse ? -0.01f * col : 0.01f * col);
             }
         }

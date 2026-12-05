@@ -24,18 +24,11 @@ import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Real bow-arrow / Ender Pearl trajectory prediction
- * (simplified: no impact-face "plane" render, no in-flight entity-blocks-the-shot check, and the bow
- * charge isn't partial-tick-interpolated - all cosmetic refinements, not correctness). Real mechanic:
- * simulates the exact real vanilla projectile physics (drag 0.99/tick both axes, gravity -0.05/tick for
- * arrows and -0.03/tick for pearls - real, well-documented vanilla constants) step by step, raycasting
- * each simulated step with a real {@code Level#clip} call (the same real technique
- * {@code DungeonBreakerFeature} already uses) to find where it would actually land. Real Ender Pearl
- * velocity is a flat 1.5; real bow arrow velocity scales with how long you've been drawing the bow
- * (real {@code LivingEntity#getUseItemRemainingTicks()}, against the real 72000-tick max draw time).
- * Spirit Pearls are correctly excluded (they don't behave like a normal thrown pearl). Skyblock shortbows
- * ({@link Shortbows}) show their full-power path the whole time they are held, one arc per arrow (three for the
- * Terminator); a normal bow shows only while drawn. Purely visual - never fires anything.
+ * Bow-arrow / Ender Pearl trajectory prediction: steps vanilla projectile physics (drag 0.99/tick, gravity 0.05 for
+ * arrows and 0.03 for pearls) and raycasts each step with {@code Level#clip} to find the landing. Pearl velocity is a
+ * flat 1.5; arrow velocity scales with draw time. Spirit Pearls are excluded. Skyblock shortbows ({@link Shortbows})
+ * show their full-power path the whole time they are held, one arc per arrow; a normal bow shows only while drawn.
+ * Purely visual.
  */
 public final class TrajectoriesFeature {
 
@@ -51,9 +44,7 @@ public final class TrajectoriesFeature {
 
     public static void register() { LevelRenderEvents.COLLECT_SUBMITS.register(TrajectoriesFeature::onWorldRender); }
 
-    /** Test views (testkit 1080-1083): every render call, the frames that drew at least one arc, and what the last
-     *  call drew - how many arcs, of which kind, each arc's absolute yaw, the shared pitch, the launch speed and the
-     *  simulated points. Reset at the top of every call, so a frame that draws nothing reads 0 arcs. */
+    /** Test views: render calls, frames that drew an arc, and what the last call drew. Reset at the top of every call. */
     private static long renderCalls;
     private static long framesDrawn;
     private static int lastArcCount;
@@ -103,10 +94,8 @@ public final class TrajectoriesFeature {
         float pitch = player.getXRot();
         classifyHeld(heldItem);
         if (heldShortbow) {
-            // killer560 (2026-10-15): a shortbow fires the moment it is clicked, always at full power, so its path shows
-            // the whole time it is held - no draw. A Terminator's three arrows each get their own arc, the side ones at
-            // the same pitch and +-5 degrees of yaw. Its arrows leave from the eye (the arrowOrigin), the rest from
-            // the vanilla bow's hand offset.
+            // Fires on click at full power, so the path shows while held. Each arrow gets its own arc (side ones +-5
+            // degrees of yaw); shortbow arrows leave from the eye (arrowOrigin), a normal bow from the hand offset.
             if (!cfg.isShowShortbows()) return;
             boolean terminator = heldTerminator;
             Vec3 eye = player.getEyePosition();
@@ -121,8 +110,7 @@ public final class TrajectoriesFeature {
             return;
         }
         if (cfg.isShowBows() && item instanceof BowItem) {
-            // A normal bow shows only while it is being drawn (it used to read an idle bow as fully drawn: no use
-            // ticks left gave 72000 - 0), with vanilla's draw curve (BowItem.getPowerForTime) for the speed.
+            // Only while drawn (an idle bow has no use ticks left), with vanilla's draw curve (BowItem.getPowerForTime).
             if (!player.isUsingItem() || player.getUsedItemHand() != InteractionHand.MAIN_HAND) return;
             float t = (72000 - player.getUseItemRemainingTicks()) / 20f;
             float power = Math.min((t * t + t * 2f) / 3f, 1f);
@@ -144,8 +132,8 @@ public final class TrajectoriesFeature {
 
     private static final float[] NO_YAWS = new float[0];
 
-    // The pearl's name test, cached: it built the hover name, stripped and lower-cased it every frame a pearl was held.
-    // The name comes from the CUSTOM_NAME / ITEM_NAME components (replaced, never edited) and the Language.
+    // The pearl's name test, cached per frame. The name comes from the CUSTOM_NAME / ITEM_NAME components (replaced,
+    // never edited) and the Language.
     private static ItemStack pearlStack;
     private static Object pearlCustomName;
     private static Object pearlItemName;
@@ -167,10 +155,8 @@ public final class TrajectoriesFeature {
         return pearlSpirit;
     }
 
-    // Shortbows' answers for the held stack. Asked every frame whatever is held (a sword too), and each frame flattened,
-    // regex-stripped and lower-cased every lore line, twice more for a shortbow (fps pass 2026-10-19). They read only
-    // the stack's LORE and CUSTOM_DATA components (and the Language, through getString); components are replaced, never
-    // edited, so the same stack with the same two component objects gives the same answers.
+    // Cached shortbow answers for the held stack (asked every frame whatever is held). They read only LORE and
+    // CUSTOM_DATA (and the Language); components are replaced, never edited, so the same objects give the same answers.
     private static ItemStack heldStack;
     private static boolean heldEmpty;
     private static Object heldLore;
@@ -221,9 +207,7 @@ public final class TrajectoriesFeature {
         List<Vec3> points = new ArrayList<>(range + 2);
         AABB impactBox = null;
 
-        // One collision context for the whole arc: new ClipContext(.., player) builds CollisionContext.of(player) for
-        // every step (javap, both versions), and nothing about the player changes between the steps of one frame's
-        // arc, so every step's clip is the same with it built once (FPS pass, 2026-10-15).
+        // One collision context per arc: new ClipContext(.., player) would rebuild it every step.
         net.minecraft.world.phys.shapes.CollisionContext collision =
                 net.minecraft.world.phys.shapes.CollisionContext.of(player);
         for (int i = 0; i < range; i++) {

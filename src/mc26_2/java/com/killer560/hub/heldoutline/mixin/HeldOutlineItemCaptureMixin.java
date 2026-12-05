@@ -13,9 +13,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Records each first-person item the hand renderer draws ({@code ItemInHandRenderer.renderItem}, javap 26.2), with a
- *  redraw through the same {@code renderItem}. Read-only: the vanilla draw is untouched. 26.2 copy; 26.3 has no
- *  ItemInHandRenderer (see that copy and {@link HeldOutlineItemStateMixin}). */
+/** Records each first-person item the hand renderer draws ({@code ItemInHandRenderer.renderItem}), with a redraw
+ *  through the same {@code renderItem}. Read-only: the vanilla draw is untouched. 26.2 copy. */
 @Mixin(ItemInHandRenderer.class)
 public abstract class HeldOutlineItemCaptureMixin {
 

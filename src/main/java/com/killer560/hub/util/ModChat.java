@@ -8,9 +8,7 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 
 /**
- * Orange-themed client-side chat (2026-09-14, killer560's own rule: "all client side stuff should be that orange
- * theme unless it is a meaningful color like green or red"). Same accent as the mod menu ({@code 0xCC6600},
- * see MenuRowWidget.ACCENT). Use {@link #send} for every local-only message: an orange "[Feature]" prefix,
+ * Themed client-side chat, in the mod menu's accent ({@code 0xCC6600}). Use {@link #send} for every local-only message: an accent "[Feature]" prefix,
  * then body parts built with {@link #text} (neutral), {@link #value} (light orange - numbers, names, times),
  * {@link #good}/{@link #bad} (green/red, only where the color itself carries meaning), {@link #dim}.
  */
@@ -54,9 +52,7 @@ public final class ModChat {
     /**
      * Sends a local-only (client-side) message: "[feature] " + parts. No-op without a player.
      *
-     * <p>Callable from any thread. The chat window's lists are the render thread's, and the sim calls this from the
-     * integrated server thread (SimSurvival's death hook, puzzle judges, anything inside {@code server.execute}), which
-     * added lines to the chat while the render thread was drawing it. Off the render thread the line is handed to it.
+     * <p>Callable from any thread: the chat lists belong to the render thread, so off it the line is handed over.
      */
     public static void send(String feature, Component... parts) {
         Minecraft client = Minecraft.getInstance();
@@ -84,9 +80,7 @@ public final class ModChat {
     private static final org.slf4j.Logger QUIET = ModLog.get("killer560smod-chat");
 
     /**
-     * Logs "[feature] " + parts as plain text instead of showing it (any thread). For the automation's progress lines:
-     * killer560 (2026-10-16), "only have a message for started auto clear or stopped auto clear type things". The
-     * text stays word for word what the chat line said, so logs and testkit scenarios still find it.
+     * Logs "[feature] " + parts as plain text instead of showing it (any thread), for the automation's progress lines.
      */
     public static void log(String feature, Component... parts) { QUIET.info(line(feature, parts).getString()); }
 }

@@ -15,31 +15,12 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- *  "No eat animation" and "No shortbow swing" (both OFF by default,
- * {@link ObjectHiderConfig}). This mod already ports "No re-equip reset" / "No swing animation" /
- * "No hand sway" onto this exact class in {@code helditem.mixin.HeldItemInHandRendererMixin}; these two are
- * the remaining {@code ItemAnimations.kt} entries that file doesn't cover, added here instead of touching
- * that (differently-owned) file - Mixin allows multiple {@code @Mixin(ItemInHandRenderer.class)} classes to
- * coexist as long as they don't inject the same instruction twice, which these don't.
- * <p>
- * "No eat animation" cancels {@code applyEatTransform} outright ({@code ItemInHandRendererMixin.java:164}).
- * "No shortbow swing" is the swing suppression scoped specifically to the shortbow
- * ({@code ItemAnimations.kt:35}); reached here the same way {@code HeldItemInHandRendererMixin.killer560smod$
- * heldItemNoSwing} already reaches the same argument - a single-parameter {@code @ModifyVariable} on
- * {@code renderArmWithItem}'s {@code attack} (swing-progress) float, {@code ordinal = 2} among that method's
- * float parameters (frameInterp, xRot, attack). That form has no access to which hand/stack is being drawn,
- * so the check reads the local player's current hands directly instead - same {@code CUSTOM_DATA} "id" read
- * {@code ObjectHiderFeature.skyblockId} already uses for dungeon items - and forces {@code 0} whenever either
- * hand holds a Skyblock shortbow (renderArmWithItem runs once per hand per frame, so this over-suppresses the
- * off-hand's swing on the rare dual-wield case, an accepted approximation given no per-hand context is
- * available at this injection shape). "No term swing" ({@code ItemAnimations.kt:34}) is NOT implemented - this
- * codebase has no existing signal for "a Skyblock terminal screen is open" to scope it to, and guessing one
- * risks suppressing swing animation everywhere a container is open instead of just terminals; see staging
- * notes.
+ * "No eat animation" and "No shortbow swing" (both OFF by default, {@link ObjectHiderConfig}). 26.2 copy.
  *
- * <p><b>26.2 rename.</b> {@code renderArmWithItem} is {@code submitArmWithItem} on 26.2, with a byte-identical
- * parameter list (javap on both jars). 26.1.2 is dropped (2026-11-01), so only the 26.2 name is listed. This is the
- * 26.2 copy (src/mc26_2); 26.3 removed ItemInHandRenderer and has its own copy on FirstPersonHandsAndItemsRenderer.
+ * <p>Eat cancels {@code applyEatTransform}. The swing hook is a single-parameter {@code @ModifyVariable} on the swing
+ * progress {@code attack} of {@code submitArmWithItem} ({@code ordinal = 2}); it has no per-hand context, so it reads
+ * the player's hands and zeroes the swing when either holds a shortbow (over-suppressing the off-hand swing when
+ * dual-wielding is accepted).
  */
 @Mixin(ItemInHandRenderer.class)
 public abstract class ObjectHiderItemAnimMixin {

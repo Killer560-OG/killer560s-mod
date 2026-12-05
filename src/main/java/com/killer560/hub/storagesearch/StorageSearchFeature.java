@@ -37,21 +37,9 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.ThemeAccent;
 
 /**
- * Storage Item Search - a GLOBAL search across everything this mod has cached, as opposed to
- * {@link com.killer560.hub.inventorysearch.InventorySearchFeature} (Ctrl+F highlight inside the one
- * container that's open right now). Reads Storage Overlay's per-account/profile cache read-only (Ender
- * Chest pages + Backpacks), this feature's own island-chest and wardrobe/equipment/pets caches, plus the live
- * inventory/armor/offhand, and shows every match with where it is and how old that copy is.
- * <p>
- * Ships disabled. Opened by {@code /search [text]}, any of its open-binds (Ctrl+F by
- * default, see {@link StorageSearchBind}) or the Search button in the Storage Overlay grid. Clicking a storage
- * result sends the same real Hypixel command Storage Overlay / the {@code StoragePage.open} use
- * ({@code /enderchest N}, {@code /backpack N}) on the player's own click, then outlines the item's slot once that
- * page opens - in the Storage Overlay's own grid when that is on (scrolling the grid to it), or over the real
- * vanilla slot when it is not. Clicking an island-chest result draws a box round the chest in the world instead,
- * since a chest can only be opened by walking to it. Purely visual otherwise - never clicks or moves an item.
- * No mixins of its own; slot positions come from Inventory Search's existing read-only {@code leftPos/topPos}
- * accessor.
+ * Global search across everything cached (Storage Overlay pages, island chests, wardrobe/equipment/pets, live
+ * inventory). Clicking a result sends the real Hypixel command on the player's click and outlines the slot; never
+ * clicks or moves an item.
  */
 public final class StorageSearchFeature {
 
@@ -62,15 +50,11 @@ public final class StorageSearchFeature {
     /** How long after looking at a chest a container screen still counts as "that chest I just opened". */
     private static final long CHEST_LOOK_WINDOW_MS = 2_000L;
 
-    /** Hypixel menu titles for the three extra places killer560 asked to have searched (2026-09-21). Hypixel's
-     *  exact wording for these has NOT been confirmed against a live session - see the staging notes. The page
-     *  suffix is optional so a single-page menu still matches. */
+    /** Hypixel menu titles; the page suffix is optional so a single-page menu still matches. */
     private static final Pattern WARDROBE_TITLE = Pattern.compile("^Wardrobe(?: ✦)?(?: \\((\\d+)/(\\d+)\\))?$");
     private static final Pattern PETS_TITLE = Pattern.compile("^Pets(?: ✦)?(?: \\((\\d+)/(\\d+)\\))?$");
     private static final Pattern EQUIPMENT_TITLE = Pattern.compile("^(?:Your Equipment and Stats|Stats & Equipment|Equipment)$");
-    /** The Equipment Wardrobe (/equipment, /eq; Hypixel 2026-07-08) - killer560, 2026-10-11: "Storage search needs to
-     *  search through my equipment wardrobe as well". Title from hypixelskyblock.minecraft.wiki's
-     *  Equipment_Wardrobe/UI: "Equipment Sets (1/2)". */
+    /** The Equipment Wardrobe (/equipment): "Equipment Sets (1/2)". */
     private static final Pattern EQUIPMENT_SETS_TITLE = Pattern.compile("^Equipment Sets(?: ✦)?(?: \\((\\d{1,2})/(\\d{1,2})\\))?$");
     /** Local key prefix of an Equipment Wardrobe page in {@link StorageSearchExtraCache}. */
     static final String EQUIPMENT_WARDROBE_KEY = "eqwardrobe";
@@ -88,8 +72,7 @@ public final class StorageSearchFeature {
     private static BlockPos pendingChestPos = null;
     private static long pendingSetAt = 0L;
 
-    /** The chest block killer560 was looking at most recently, and when - how an opened chest screen is tied back
-     *  to a real world position (the server never tells the client which block a container belongs to). */
+    /** The chest last looked at: the server never says which block a container belongs to. */
     private static BlockPos lastLookedChest = null;
     private static long lastLookedChestAt = 0L;
 
@@ -100,15 +83,12 @@ public final class StorageSearchFeature {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("StorageSearchFeature.tick", com.killer560.hub.util.FeatureBits.register("Storage Search tick", () -> StorageSearchConfig.getInstance().isEnabledRaw()), StorageSearchFeature::tick));
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> onScreenInit(screen));
         StorageSearchEsp.register();
-        // The Storage Overlay grid's own Search button (killer560, 2026-09-21: "have a gui button for it in the
-        // storage overlay") - handed over as a callback so the overlay never has to know this feature exists.
+        // Callback so the overlay never has to know this feature exists.
         StorageOverlayFeature.setSearchOpener(() -> {
             Minecraft client = Minecraft.getInstance();
             McCompat.setScreen(client, new StorageSearchScreen(McCompat.screen(client), ""));
         });
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-            // killer560 (2026-09-21): "allow me to do /search to open it." /k560search was removed on 2026-11-01
-            // ("remove /k560search in favor of just /search").
             dispatcher.register(searchCommand("search"));
         });
     }
@@ -136,8 +116,7 @@ public final class StorageSearchFeature {
             ModChat.send(CHAT_PREFIX, ModChat.bad("Disabled"), ModChat.dim(" - turn it on in the mod menu."));
             return;
         }
-        // Deferred like /killer560 and /termism - the chat screen closing after the command would
-        // otherwise replace this screen on the same tick.
+        // Deferred: the chat screen closing after the command would replace this screen.
         client.execute(() -> client.setScreenAndShow(new StorageSearchScreen(null, query)));
     }
 
@@ -150,7 +129,6 @@ public final class StorageSearchFeature {
         Window window = client.getWindow();
         boolean down = false;
         if (window != null) {
-            // killer560 (2026-09-21) asked for several binds, "in the sense of ctrl + f" - any of them opens it.
             List<StorageSearchBind> binds = cfg.getBinds();
             for (int i = 0; i < binds.size(); i++) {
                 if (binds.get(i).isDown(window)) {
@@ -170,8 +148,7 @@ public final class StorageSearchFeature {
         }
     }
 
-    /** One hit-result read per tick while island-chest search is on: the server never says which block a container
-     *  screen belongs to, so the block killer560 was looking at when it opened is the only honest answer. */
+    /** The block looked at when a container opens is the only way to tie it to a position. */
     private static void trackLookedAtChest(Minecraft client) {
         HitResult hit = client.hitResult;
         if (!(hit instanceof BlockHitResult blockHit) || hit.getType() != HitResult.Type.BLOCK) return;
@@ -184,9 +161,7 @@ public final class StorageSearchFeature {
     }
 
 
-    /** Handles a result click. Always echoes the location to chat so it's still useful with "Open on Click" off.
-     *  {@code allResults} is the list currently on screen, used only for killer560's "if i search for an item and
-     *  it is in one backpack then only show that backpack" rule. */
+    /** Echoes the location to chat even with "Open on Click" off; {@code allResults} drives the single-backpack focus. */
     static void onResultClicked(StorageSearchIndex.Entry entry, List<StorageSearchIndex.Entry> allResults) {
         Minecraft client = Minecraft.getInstance();
         StorageSearchConfig cfg = StorageSearchConfig.getInstance();
@@ -207,8 +182,7 @@ public final class StorageSearchFeature {
         }
     }
 
-    /** A chest can't be opened remotely, so the "open" here is a world box round it plus an armed slot outline for
-     *  when he actually walks over and opens it. */
+    /** A chest can't be opened remotely: mark it in the world and arm the slot outline for when it is opened. */
     private static void openChestResult(Minecraft client, StorageSearchConfig cfg, StorageSearchIndex.Entry entry) {
         BlockPos pos = entry.chestPos();
         if (pos == null) return;
@@ -223,9 +197,7 @@ public final class StorageSearchFeature {
         McCompat.setScreen(client, null);
     }
 
-    /** "If something exists on my island as the exact same item in multiple areas, then highlight all chests it may
-     *  be in" (killer560, 2026-09-21): every other island-chest result for the same item (same Skyblock id, or the
-     *  same name when it has none) gets the same world box. */
+    /** Every other island-chest result for the same item (same Skyblock id, else same name) gets the same world box. */
     private static void markDuplicateChests(StorageSearchConfig cfg, StorageSearchIndex.Entry entry,
                                             List<StorageSearchIndex.Entry> allResults) {
         if (!cfg.isChestEsp() || allResults == null) return;
@@ -269,17 +241,10 @@ public final class StorageSearchFeature {
                                           List<StorageSearchIndex.Entry> allResults) {
         if (client.player.connection == null) return;
         setPending(PendingKind.STORAGE, entry.storageKey(), entry.contentIndex(), -1, null);
-        // Real bug found and fixed (2026-09-21), per killer560's "when it opens my storage overlay, have it
-        // properly scroll to the right height of the item for the custom gui, and still have it highlight the
-        // item like it does in my inventory. It doesn't right now": with the Storage Overlay on, every real slot
-        // on that screen is hidden and redrawn in the overlay's own grid, so the vanilla-position outline below
-        // pointed at nothing - this used to just print "look for slot N" to chat and give up. The overlay now
-        // does the highlight (and the scroll to it) itself.
+        // With the overlay on, the real slots are hidden, so the overlay does the highlight and scroll itself.
         if (StorageOverlayConfig.getInstance().isEnabled()) {
             StorageOverlayFeature.highlightItem(entry.storageKey(), entry.contentIndex(), HIGHLIGHT_DURATION_MS);
             if (cfg.isFocusSingleStorage() && isOnlyStorageHit(entry.storageKey(), allResults)) {
-                // killer560 (2026-09-21): "if i search for an item and it is in one backpack then only show that
-                // backpack on the menu. Add a back button to the left..."
                 StorageOverlayFeature.setFocus(entry.storageKey());
             }
         }
@@ -324,8 +289,7 @@ public final class StorageSearchFeature {
         String title = container.getTitle().getString();
         String storageKey = StorageOverlayFeature.storageKeyForTitle(title);
 
-        // "Cache last updated": Storage Overlay (re)captures a tracked page while it's open, so the
-        // moment it closes is the freshest its cached copy can be.
+        // The cached copy is freshest when the screen closes.
         if (storageKey != null) {
             ScreenEvents.remove(screen).register(s -> {
                 String closingKey = StorageOverlayFeature.storageKeyForTitle(title);
@@ -346,9 +310,7 @@ public final class StorageSearchFeature {
         armHighlight(screen, container, title, storageKey, extraKey);
     }
 
-    /** Captures a wardrobe / equipment / pets page when its screen closes. Deliberately on close rather than on a
-     *  timer: by then Hypixel's contents packet has certainly arrived, and it writes the cache file exactly once
-     *  per visit instead of once per tick. */
+    /** Captures on close, not on a timer: the contents have arrived and the cache is written once per visit. */
     private static void registerExtraCapture(Screen screen, AbstractContainerScreen<?> container, String extraKey) {
         if (!(container.getMenu() instanceof ChestMenu)) return;
         ScreenEvents.remove(screen).register(s -> {
@@ -358,12 +320,12 @@ public final class StorageSearchFeature {
                     StorageSearchExtraCache.getInstance().put(extraKey, contents);
                 }
             } catch (Exception ignored) {
-                // A cache write must never take a screen close down with it.
+                // A cache write must never break the screen close.
             }
         });
     }
 
-    /** Captures a real island chest on close, keyed to the block killer560 was looking at when it opened. */
+    /** Captures an island chest on close, keyed to the block looked at when it opened. */
     private static void registerChestCapture(Screen screen, AbstractContainerScreen<?> container, String title) {
         if (!(container.getMenu() instanceof ChestMenu) || title.equals(OVERVIEW_TITLE)) return;
         if (lastLookedChest == null || System.currentTimeMillis() - lastLookedChestAt > CHEST_LOOK_WINDOW_MS) return;
@@ -406,14 +368,12 @@ public final class StorageSearchFeature {
         switch (pendingKind) {
             case STORAGE -> {
                 if (!java.util.Objects.equals(pendingKey, storageKey)) return;
-                // With the overlay on, the outline is drawn (and scrolled to) inside its own grid instead - see
-                // openStorageResult. Nothing to do over the hidden vanilla slots.
+                // With the overlay on, its own grid draws the outline (see openStorageResult).
                 if (StorageOverlayConfig.getInstance().isEnabled()) {
                     clearPending();
                     return;
                 }
-                // Storage Overlay captures from real slot 9 onward (row 1 is Hypixel's menu chrome), so content
-                // index i is container slot 9 + i.
+                // Contents start at real slot 9 (row 1 is menu chrome).
                 target = findContainerSlot(container, 9 + pendingContentIndex);
             }
             case EXTRA -> {
@@ -470,7 +430,6 @@ public final class StorageSearchFeature {
             ContainerScreenPositionAccessor accessor = (ContainerScreenPositionAccessor) screen;
             int x = accessor.killer560smod$getLeftPos() + slot.x;
             int y = accessor.killer560smod$getTopPos() + slot.y;
-            // Gentle pulse so it's findable at a glance without being an eyesore.
             int alpha = 0x40 + (int) (0x40 * (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 180.0)));
             graphics.fill(x, y, x + 16, y + 16, (alpha << 24) | (ThemeAccent.accent(HIGHLIGHT_COLOR) & 0xFFFFFF));
             graphics.outline(x - 1, y - 1, 18, 18, ThemeAccent.accent(HIGHLIGHT_COLOR));

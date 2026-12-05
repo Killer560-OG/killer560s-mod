@@ -14,9 +14,8 @@ import java.util.function.Consumer;
 /** Public bridge from {@code WitherDragonsPacketMixin} (client thread) into the package. Every call is guarded so
  *  a feature bug can never break vanilla packet handling; Skyblock Only is honored through each feature's
  *  gated config getters.
- *  <p>The handlers are passed as non-capturing method references with their arguments, not as capturing lambdas: these
- *  run for every particle, sound, equipment and ping packet in every world, and a capturing lambda is an object per
- *  packet (mixin FPS pass, 2026-10-15). What runs, and inside which guard, is unchanged. */
+ *  <p>The handlers are passed as non-capturing method references with their arguments, not capturing lambdas: these
+ *  run for every particle, sound, equipment and ping packet in every world. */
 public final class WitherDragonsPackets {
 
     private WitherDragonsPackets() {
@@ -44,8 +43,7 @@ public final class WitherDragonsPackets {
             guard("maxorCrystal", (ClientboundAddEntityPacket p, ClientLevel l) ->
                     com.killer560.hub.maxor.MaxorCrystalsFeature.onEntityAdded(l.getEntity(p.getId())), packet, level);
         }
-        // Both handlers return at once unless dragon tracking is on; asking first spares every entity packet in every
-        // world an entity lookup (FPS sweep, 2026-10-07).
+        // Asking first spares every entity packet in every world an entity lookup.
         if (level == null || !WitherDragonsFeature.trackingActive()) return;
         guard("addEntity", WitherDragonsPackets::addEntity, packet, level);
     }

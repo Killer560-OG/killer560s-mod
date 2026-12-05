@@ -13,21 +13,13 @@ import com.killer560.hub.compat.McCompat;
 
 /** Borderless fullscreen: an undecorated window resized/positioned to cover the whole monitor,
  *  as opposed to Minecraft's own real-fullscreen (a dedicated exclusive video mode). Implemented
- *  with raw GLFW calls since {@link Window} has no borderless concept of its own - verified via
- *  javap against the real 26.1.2 jar (see project notes) rather than assumed.
+ *  with raw GLFW calls since {@link Window} has no borderless concept of its own.
  *  <p>
  *  <b>The one-pixel overhang.</b> A borderless window whose client area is <i>exactly</i> the monitor's
- *  video mode is what Windows' DWM looks for before it promotes the window to <i>direct flip /
- *  independent flip</i>: the app's swap-chain is scanned out straight to the display and DWM stops
- *  compositing that region. Two user-visible consequences, both reported by killer560 on 2026-09-15:
- *  the desktop-duplication screen recorder froze on a stale frame ("it doesn't show my mod menu open on
- *  the recording side... the entire game freezes on the video side"), and the mouse pointer stopped being
- *  drawn over the game at all - which only shows up as a bug when a screen is open, because that is the
- *  only time Minecraft asks for a visible cursor. Direct flip additionally requires the swap-chain to
- *  match the display mode exactly, so making the window one pixel taller (or wider) than the monitor -
- *  with the extra row hanging off the edge of the desktop where nothing can see it - disqualifies the
- *  promotion and keeps the window a normal composited DWM window. Nothing about the visible coverage
- *  changes: the monitor is still covered edge to edge with no border. */
+ *  video mode gets promoted by Windows' DWM to <i>direct flip</i>: the swap-chain is scanned out straight to the
+ *  display and DWM stops compositing that region, which froze desktop-duplication screen recorders and hid the mouse
+ *  pointer over the game. Making the window one pixel taller (or wider) than the monitor, with the extra row off the
+ *  edge of the desktop, disqualifies the promotion. The visible coverage does not change. */
 public final class WindowModeFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-window");
@@ -83,24 +75,18 @@ public final class WindowModeFeature {
     }
 
     /** @param fromStartup true when re-applying the saved state on the first tick after boot. The window
-     *  at that point is just Minecraft's default startup window, not a size the user chose, so it must not
-     *  replace already-saved windowed bounds (2026-09-15 persistence audit: it did, so leaving borderless
-     *  after every restart snapped back to the startup size instead of the user's real windowed bounds). */
+     *  at that point is just Minecraft's default startup window, so it must not replace already-saved windowed bounds. */
     private static void enable(Minecraft client, boolean fromStartup) {
         Window window = client.getWindow();
         WindowModeConfig cfg = WindowModeConfig.getInstance();
 
         if (com.killer560.hub.compat.McWindow.isFullscreen(window)) {
             window.setWindowed(cfg.getSavedWindowedWidth(), cfg.getSavedWindowedHeight());
-            // setWindowed clears Window.fullscreen and calls setMode() itself, but leaves the separate
-            // actuallyFullscreen flag stale - so Minecraft.runTick's next Window.updateFullscreenIfChanged()
-            // would notice the mismatch and run setMode() a SECOND time, throwing the window back to its
-            // stale windowed bounds and undoing the borderless geometry applied below. Flushing that
-            // deferred sync here (it is a no-op once the two flags agree) keeps it from clobbering us.
+            // setWindowed leaves the separate actuallyFullscreen flag stale, so the next updateFullscreenIfChanged()
+            // would run setMode() again and undo the borderless geometry applied below. Flush that sync here.
             window.updateFullscreenIfChanged();
         } else if ((!fromStartup || !cfg.hasSavedWindowedBounds()) && !coversMonitor(window, window.getWidth(), window.getHeight())) {
-            // A window that already fills the monitor (maximized, or the launcher's full-size window) is not a
-            // windowed size worth coming back to - leaving borderless would just give the same size again.
+            // A window that already fills the monitor is not a windowed size worth coming back to.
             cfg.saveWindowedBounds(window.getX(), window.getY(), window.getWidth(), window.getHeight());
             cfg.save();
         }
@@ -126,10 +112,8 @@ public final class WindowModeFeature {
         int y = cfg.hasSavedWindowedBounds() ? cfg.getSavedWindowedY() : 100;
         int width = cfg.hasSavedWindowedBounds() ? cfg.getSavedWindowedWidth() : 854;
         int height = cfg.hasSavedWindowedBounds() ? cfg.getSavedWindowedHeight() : 480;
-        // killer560 (2026-09-21): "the first time I press f11 to exit out of the borderless fullscreen, the window
-        // is still the same size just windowed. It would be nice if it was back to that original smaller size."
-        // Nothing smaller was ever saved (or an old build saved the full-monitor size): come back as a normal
-        // window - 60% of the monitor's width, 16:9, centered. Once he resizes it, that size is saved next time.
+        // Nothing smaller was saved (or the saved size is the full monitor): come back as a normal window, 60% of
+        // the monitor's width, 16:9, centered.
         Monitor monitor = window.findBestMonitor();
         if (monitor != null && (!cfg.hasSavedWindowedBounds() || coversMonitor(window, width, height))) {
             VideoMode mode = McCompat.currentMode(monitor);
@@ -192,11 +176,8 @@ public final class WindowModeFeature {
         return false;
     }
 
-    /** Re-applies the cursor mode after the window geometry changes. Minecraft only issues a GLFW cursor mode
-     *  when its own {@code mouseGrabbed} flag flips ({@code MouseHandler.grabMouse}/{@code releaseMouse} both
-     *  return early when the flag already matches), so a geometry change that happened to lose the mode would
-     *  never be corrected on its own. Cheap insurance; note that it is NOT what fixed the invisible cursor -
-     *  see the class javadoc, that was DWM dropping the window out of composition. */
+    /** Re-applies the cursor mode after the window geometry changes: Minecraft only issues a GLFW cursor mode when its
+     *  own {@code mouseGrabbed} flag flips, so a mode lost to a geometry change would never be corrected. */
     private static void reapplyCursorState(Minecraft client) {
         try {
             Window window = client.getWindow();

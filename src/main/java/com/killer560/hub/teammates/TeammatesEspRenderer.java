@@ -6,37 +6,24 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 
 import java.util.Optional;
 
-/**
- * Teammate Highlight box drawing - a copy of {@code thorn.ThornEspRenderer}, which is itself a copy of
- * {@code mobesp.EspRenderer} (both package-private, in packages that belong to other features), with its own
- * pipeline ids. If EspRenderer is ever made public, delete this and call it instead.
- * <p>
- * Original doc: Dungeon Mob Highlight box drawing. Depth-tested boxes use vanilla's own {@code RenderTypes.LINES_TRANSLUCENT} /
- * {@code debugFilledBox()} (same as {@code WorldRenderUtils}); through-walls boxes use copies of those two pipelines
- * with the depth/stencil state removed - exactly how the 26.1.2 through-walls pipeline set
- * ({@code lines_through_walls} / {@code filled_through_walls}) does it ({@code withDepthStencilState(Optional.empty())},
- * signature javap-verified on the 26.1.2 jar). Vertex layout is the same one {@code WorldRenderUtils} uses.
- */
+/** Teammate Highlight line and fill render types (depth-tested, or the no-depth copies through walls) from {@code EspTypes}. */
 final class TeammatesEspRenderer {
 
     private TeammatesEspRenderer() {
     }
 
-    /** Called from client init (like the reference registering its pipelines at init) so the two pipelines are in
-     *  {@code RenderPipelines}' static list before the renderer precompiles it. */
+    /** Called from client init so the pipelines are in {@code RenderPipelines}' list before it precompiles. */
     static void init() { RenderType unused = com.killer560.hub.util.EspTypes.LINES_THRU; }
 
-    /** The line type an outline uses: the no-depth copy through walls, vanilla's depth-tested one otherwise. */
     static RenderType lineType(boolean throughWalls) {
         return com.killer560.hub.util.EspTypes.lines(throughWalls);
     }
 
-    /** The fill type for the batched fill call. */
     static RenderType fillType(boolean throughWalls) {
         return com.killer560.hub.util.EspTypes.fill(throughWalls);
     }
 
-    /** The color's alpha as the box batch reads it (0 means opaque). */
+    /** Alpha as the box batch reads it (0 means opaque). */
     static float alpha(int argb) {
         float a = ((argb >>> 24) & 0xFF) / 255f;
         return a <= 0f ? 1f : a;

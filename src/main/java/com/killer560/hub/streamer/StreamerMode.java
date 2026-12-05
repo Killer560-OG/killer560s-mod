@@ -11,16 +11,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Streamer mode (killer560, 2026-10-19): on the cheat build, {@code /streamer} (or {@code /streamermode}) turns it on, and the
- * option picked in Home's Streamer Mode setting says what it does. Running the command again turns it off and restores
- * everything. Only the cheat build has it: every answer here is {@code false} on the legit build, and the command is not
- * registered there.
- * <ul>
- *   <li>{@link Option#DISABLE_CHEATS}: every automated action is refused (the action gate) and the cheat parts of the
- *       GUI are hidden.</li>
- *   <li>{@link Option#HIDE_CHEAT_UI}: the cheat parts of the GUI are hidden; the cheats keep running.</li>
- * </ul>
- * Either option hides the cheat tabs and the "cheat" word from the GUI, so nothing on screen says which build this is.
+ * Cheat build only (every answer is {@code false} on legit): {@code /streamer} toggles it. {@link Option#DISABLE_CHEATS}
+ * refuses every automated action; {@link Option#HIDE_CHEAT_UI} keeps cheats running. Both hide the cheat tabs and the
+ * word "cheat" from the GUI.
  */
 public final class StreamerMode {
 
@@ -46,7 +39,7 @@ public final class StreamerMode {
     private StreamerMode() {
     }
 
-    /** Called from the menu's per-frame loops and the action gate: a plain volatile read once loaded, no lock. */
+    /** Hot path (menu frames, action gate): a plain volatile read once loaded. */
     private static void ensureLoaded() {
         if (!loaded) {
             load();
@@ -62,11 +55,7 @@ public final class StreamerMode {
         }
     }
 
-    /**
-     * Reads the file again from scratch, defaults first, so a file a profile removed reads as off. Applying a profile
-     * calls it ({@code ProfileManager.reloadAllConfigs}): before 2026-11-02 the one-time {@link #load()} was the only
-     * read, so a profile's Streamer Mode stayed as it was until a restart, and the next toggle wrote the old state back.
-     */
+    /** Rereads from defaults, so a file a profile removed reads as off ({@code ProfileManager.reloadAllConfigs}). */
     public static synchronized void reload() {
         active = false;
         option = Option.HIDE_CHEAT_UI;
@@ -95,7 +84,6 @@ public final class StreamerMode {
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
-    /** Streamer mode is on (cheat build only). */
     public static boolean active() {
         if (!BuildVariant.CHEAT_FEATURES_ENABLED) return false;
         ensureLoaded();
@@ -119,7 +107,6 @@ public final class StreamerMode {
         save();
     }
 
-    /** Flips streamer mode; returns the new state. */
     public static boolean toggle() {
         if (!BuildVariant.CHEAT_FEATURES_ENABLED) return false;
         ensureLoaded();

@@ -5,23 +5,14 @@ package com.killer560.hub.util;
  * and PingTracker's clean round trips all read this one count ({@link PerTickServerClock#stallTicksSince}). The deficit
  * {@code wall - 50 ms * server ticks} counts in two parts that only ever add:
  * <ul>
- * <li><b>Stalls</b> (tickfix2-1104, killer560: "run splits never shows lag now"): one ping gap more than
- * {@link #STALL_MS} over its 50 ms counts in full and grows live while it lasts. The server ticks that then come in a
- * burst within {@link #PAYBACK_MS} (pings faster than one per 50 ms, and the clock moved up to the server's game time)
- * pay it back (splitlag-1116, killer560 2026-11-16: "it should only count lag as the server lag, not my client-side
- * lag"): the server ran those ticks on time and only their delivery waited, on a frozen client (the queued packets are
- * handled at once when it wakes) or a stalled connection. Hypixel does not catch up a real stall (its game time stays
- * behind, so no burst comes). His 11-14/15 logs: per 60 s census window the old count read 2-6 s (16 s in one) while the
- * server's game time fell 0.1-0.5 s behind the wall clock.</li>
- * <li><b>A slow server</b> (laglag-1105, killer560: "the lag timer is going up while the server isnt lagging"): the rest
- * of the deficit counts only where its LOW point rises, the lowest value in each {@link #BLOCK_MS} block. Network jitter
- * only ever makes a ping late, so a late ping and the quick one after it never move a block's low; a server at 19.8 TPS
- * moves every block's low up by 20 ms. Until laglag the deficit's rise over its all-time low counted at 150 ms and the low
- * then fell back with the jitter, so the jitter was counted again and again: his ship 8 Goldor phase read 6452 ms of
- * stalls while the server's own ticks said 1545 ms (2100 ticks in 106545 ms); a sim of 20 TPS with 7% in-chain extras and
- * one ping in 40 late 60-100 ms read 330-700 ms in 2 min (now 0-50), and 19.8 TPS read 2.3-2.6 s for 1.2 s (now 1.12-1.16 s).
- * Blood Camp's stall ticks had the same ratchet on client ticks until bcstall-1105. A drop of more than {@link #DROP_MS}
- * (a catch-up burst) lowers the reference, so a stall's burst never hides later lag.</li>
+ * <li><b>Stalls</b>: one ping gap more than {@link #STALL_MS} over its 50 ms counts in full and grows live while it
+ * lasts. The server ticks that then come in a burst within {@link #PAYBACK_MS} (pings faster than one per 50 ms, and the
+ * clock moved up to the server's game time) pay it back: the server ran those ticks on time and only their delivery
+ * waited, on a frozen client or a stalled connection. Hypixel does not catch up a real stall, so no burst comes.</li>
+ * <li><b>A slow server</b>: the rest of the deficit counts only where its LOW point rises, the lowest value in each
+ * {@link #BLOCK_MS} block. Network jitter only ever makes a ping late, so it never moves a block's low; a server at
+ * 19.8 TPS moves every block's low up by 20 ms. A drop of more than {@link #DROP_MS} (a catch-up burst) lowers the
+ * reference, so a stall's burst never hides later lag.</li>
  * </ul>
  * The total is shown so it never climbs faster than the wall clock, so a lagless time (real minus lag) only climbs too.
  * Counted only on trusted server ticks; a client-tick fallback fire is the mod ticking itself and clears the reference.

@@ -8,10 +8,9 @@ import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.compat.McWindow;
 
-/** Connected monitors straight from the windowing system through {@link McWindow} (GLFW on 26.2, SDL3 on 26.3;
- *  Mojang's monitor manager keeps its map private), with the Windows work area from user32 {@code GetMonitorInfoW}
- *  and the windowing system's own work area as the fallback. Must be called on the render thread. All values are in
- *  screen coordinates. {@code handle} is McWindow's display id, valid until the displays change. */
+/** Connected monitors straight from the windowing system through {@link McWindow}, with the Windows work area from
+ *  user32 {@code GetMonitorInfoW} and the windowing system's own work area as the fallback. Render thread only. All
+ *  values are in screen coordinates. {@code handle} is McWindow's display id, valid until the displays change. */
 public final class WindowMonitors {
 
     /** @param device Win32 display device name (e.g. {@code \\.\DISPLAY1}), empty elsewhere. */

@@ -26,9 +26,7 @@ public final class StreamerCommands {
         });
     }
 
-    /** Flips it without a word in chat (killer560, 2026-11-01: "do not have the chat line for turning it on or off show
-     *  up when i toggle it"): a chat line saying Streamer Mode is on is exactly what a stream must not show. The new
-     *  state goes to the log only. */
+    /** No chat line: it would show on stream. The new state goes to the log only. */
     private static void toggle() {
         boolean on = StreamerMode.toggle();
         LOGGER.info("[{}] {} by command", FEATURE, on ? "on" : "off");

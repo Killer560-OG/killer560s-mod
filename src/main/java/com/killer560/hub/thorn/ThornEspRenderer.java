@@ -13,23 +13,13 @@ import org.joml.Matrix4f;
 import java.util.Optional;
 import com.killer560.hub.compat.McRender;
 
-/**
- * Thorn ESP box drawing - a copy of {@code mobesp.EspRenderer} (package-private there, and that package belongs to
- * another feature) with its own pipeline ids. If EspRenderer is ever made public, delete this and call it instead.
- * <p>
- * Original doc: Dungeon Mob Highlight box drawing. Depth-tested boxes use vanilla's own {@code RenderTypes.LINES_TRANSLUCENT} /
- * {@code debugFilledBox()} (same as {@code WorldRenderUtils}); through-walls boxes use copies of those two pipelines
- * with the depth/stencil state removed - exactly how the 26.1.2 through-walls pipeline set
- * ({@code lines_through_walls} / {@code filled_through_walls}) does it ({@code withDepthStencilState(Optional.empty())},
- * signature javap-verified on the 26.1.2 jar). Vertex layout is the same one {@code WorldRenderUtils} uses.
- */
+/** Thorn ESP box drawing: depth-tested or through-walls boxes from {@code EspTypes}. */
 final class ThornEspRenderer {
 
     private ThornEspRenderer() {
     }
 
-    /** Called from client init (like the reference registering its pipelines at init) so the two pipelines are in
-     *  {@code RenderPipelines}' static list before the renderer precompiles it. */
+    /** Called from client init so the pipelines are registered before the renderer precompiles them. */
     static void init() { RenderType unused = com.killer560.hub.util.EspTypes.LINES_THRU; }
 
     static void outline(LevelRenderContext context, AABB box, int argb, float lineWidth, boolean throughWalls) {

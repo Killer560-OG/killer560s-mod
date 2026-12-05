@@ -11,22 +11,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Tick Timers settings - see {@link TickTimersFeature}. Ships disabled by default.
- *  <p>
- *  killer560, 2026-09-20: "fold Goldor Frenzy into Tick Timers" - the separate Goldor Frenzy Timer tab/config
- *  duplicated this file's own repeating 60-tick Goldor countdown. Its one genuinely new option ("Show Total")
- *  is folded in as {@link #goldorShowTotal}; its "Pre-Goldor" option is the same thing this file already calls
- *  {@link #goldorStartTimer} (just a different name/tick count for the same real gap), so it is migrated
- *  directly onto that field. {@link #migrateFromGoldorFrenzy} runs once (guarded by {@link #goldorFrenzyMigrated})
- *  so nothing killer560 had set on the old tab is lost; see that method for exactly what is and isn't copied.
- *  <p>
- *  killer560, 2026-09-21: "Move [the pad timer and the purple-pad crush timer] to Tick Timers. One home per
- *  timer." Both used to live on the F7 Spots tab ({@code f7spots.CrushTimer}, now {@link CrushTimer} in this
- *  package). {@link #migrateFromF7SpotsCrush} runs once (guarded by {@link #f7spotsCrushMigrated}).
- *  <p>
- *  killer560, 2026-11-02: Storm gets ONE line ({@link #stormLine}, {@link StormLine}); the Pad / Lightning / PY / Storm
- *  lines' "padCycleTimer" and "stormTimer" and every crush countdown setting are gone (read once for the migration,
- *  dropped by the next save). */
+/** Persisted Tick Timers settings - see {@link TickTimersFeature}. Ships disabled by default. Two one-off migrations
+ *  (the old Goldor Frenzy tab and the F7 Spots crush settings) run once each, guarded by their flags. */
 public final class TickTimersConfig {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-ticktimers");
@@ -37,8 +23,6 @@ public final class TickTimersConfig {
     private static final Path OLD_F7SPOTS_PATH =
             ModPaths.config("killer560smod-f7spots.json");
 
-    /** Storm's purple pad, matching the mod's existing P2 pad box (via FastLeapFeature) -
-     *  same default F7 Spots' {@code CrushTimer} shipped before the 2026-09-21 move. */
     public static final int DEFAULT_PAD_COLOR = 0xFFAA00AA;
 
     private static TickTimersConfig instance;
@@ -49,33 +33,22 @@ public final class TickTimersConfig {
     private boolean showPrefix = true;
     private boolean necronTimer = true;
     private boolean goldorTimer = true;
-    // 's own "Start timer" setting (default false): shows Goldor's "Start:" countdown after Storm
-    // dies (104 ticks before SkyBlock 0.27.2, 17 since - the reference 1.2.9). Off = the Goldor line only shows the repeating "Tick:" timer.
+    // Shows Goldor's "Start:" countdown after Storm dies; off = only the repeating "Tick:" line.
     private boolean goldorStartTimer = false;
-    // Storm's one line (2026-11-02, StormLine): lightning, then the purple pad, then the yellow pad. Replaces "stormTimer"
-    // (Lightning / PY / Storm counter) and "padCycleTimer" (Pad); an old file without this key is ON if either was.
+    // Storm's one line (StormLine). An old file without this key is ON if "stormTimer" or "padCycleTimer" was.
     private boolean stormLine = true;
-    // The reference GoldorFrenzyTimer's "showTotal" (2026-09-20 merge): replaces the repeating "Tick:" countdown
-    // with how long P3 has been running since Goldor's arrival line, once the Goldor Frenzy tab folded in here.
+    // Replaces the repeating "Tick:" countdown with how long P3 has run since Goldor's arrival line.
     private boolean goldorShowTotal = false;
-    // The reference 1.2.9 floor7/TickTimers.kt "Maxor Start" (default off there too): 83 ticks from Maxor's opening
-    // line. The 2026-09-20 clear "Death Tick" (clearDeathTick/deathTickStopsAtBoss) was removed 2026-10-06 - see
-    // TickTimersFeature's class doc; old files keep the two keys, which are no longer read.
+    // 83 ticks from Maxor's opening line.
     private boolean maxorStartTimer = false;
-    // One-off migration guard - see migrateFromGoldorFrenzy().
     private boolean goldorFrenzyMigrated = false;
-    // The HUD box is anchored on its CENTER (killer560, 2026-11-03), in baseline GUI pixels; -1 = never dragged since,
-    // so the old saved left edge is turned into a center on use.
+    // The HUD box is anchored on its CENTER in baseline GUI pixels; -1 = never dragged, so the old left edge is converted on use.
     private int hudCenterX = -1;
 
-    // ---- Storm pads (F7/M7 P2), moved from f7spots.F7SpotsConfig 2026-09-21 ----
-    // The crush countdown, its title and their settings (crushTimer, crushTitle, crushIntervalSeconds, crushWarnSeconds,
-    // crushExtraTrigger) were removed 2026-11-02; old files keep those keys until the next save drops them. Only the pad
-    // outlines are left (their keys keep their old "crush" names so saved values carry over).
+    // Pad outlines; the keys keep their old "crush" names so saved values carry over.
     private boolean crushPadHighlight = false;
     private boolean crushAllPads = false;
     private int crushPadColor = DEFAULT_PAD_COLOR;
-    // One-off migration guard - see migrateFromF7SpotsCrush().
     private boolean f7spotsCrushMigrated = false;
 
     private TickTimersConfig() {
@@ -124,8 +97,7 @@ public final class TickTimersConfig {
             boolean migrated = cfg.migrateFromGoldorFrenzy();
             cfg.goldorFrenzyMigrated = true;
             if (migrated) {
-                // Write straight away, so this really is a ONE-off - otherwise it would re-run every launch
-                // until the user happens to touch this tab (killer560's rag axe migration does the same).
+                // Save at once so it runs only once.
                 cfg.save();
             }
         }
@@ -139,30 +111,10 @@ public final class TickTimersConfig {
         instance = cfg;
     }
 
-    /** One-off: pulls the old Goldor Frenzy Timer tab's settings into this file, then the caller marks
-     *  {@link #goldorFrenzyMigrated} so this never runs again (the old file is left on disk, unread, same as
-     *  {@code RagAxeConfig}'s migration from Dungeon Alerts).
-     *  <p>
-     *  What's copied and why:
-     *  <ul>
-     *  <li>{@code enabled} (the old tab's own master switch) OR's into THIS file's {@link #enabled} and
-     *      {@link #goldorTimer} - never turned off, only on - so a killer560 who had the old Goldor Frenzy line
-     *      showing doesn't have it silently vanish just because he'd never touched the master Tick Timers
-     *      switch. It can't be a direct copy: the old "enabled" only ever meant "show the Goldor line", while
-     *      this file's "enabled" also gates Necron and Storm, and stomping it off would break started
-     *      Tick Timers.
-     *  <li>{@code showTotal} -&gt; {@link #goldorShowTotal} directly - brand new field here, no prior value to
-     *      preserve.
-     *  <li>{@code showPreGoldor} -&gt; {@link #goldorStartTimer} directly - same real ~5s Storm-death-to-Goldor
-     *      gap as this file's own Goldor Start option, just a different name and tick count (100 vs 104) on
-     *      the losing side. Copied as-is per "nothing he has set is lost", even though it means a killer560 who
-     *      ever opened the old tab (its default was ON) may see Goldor Start switch on that was previously OFF
-     *      here - flagged in the implementation notes for him to double check.
-     *  <li>{@code displayInTicks} / {@code showPrefix} deliberately NOT copied - those already exist here as
-     *      shared formatting for every line (Necron/Goldor/Storm), and the old tab's copies only ever applied
-     *      to its own single line. Importing them would silently change how the OTHER lines already display.
-     *  </ul>
-     *  @return true if the old file existed and was read (the caller then persists the result immediately). */
+    /** One-off: pulls the old Goldor Frenzy Timer tab's settings in. Its "enabled" is OR'd (never turned off) into
+     *  {@link #enabled} and {@link #goldorTimer}; displayInTicks and showPrefix are not copied, they would change the
+     *  other lines' format.
+     *  @return true if the old file existed and was read. */
     private boolean migrateFromGoldorFrenzy() {
         JsonObject o = read(OLD_GOLDOR_FRENZY_PATH);
         if (o == null) return false;
@@ -176,30 +128,11 @@ public final class TickTimersConfig {
         return true;
     }
 
-    /** One-off: pulls the old F7 Spots tab's crush-timer settings into this file (killer560, 2026-09-21:
-     *  "Move [the pad timer and the purple-pad crush timer] to Tick Timers"), then the caller marks
-     *  {@link #f7spotsCrushMigrated} so this never runs again. The old {@code killer560smod-f7spots.json} file
-     *  is left on disk, unread from here on - its walk-waypoint and aim-spot settings still live there and are
-     *  still read by {@code F7SpotsConfig} itself, only the crush-timer keys below are now dead weight in it.
-     *  <p>
-     *  What's copied and why:
-     *  <ul>
-     *  <li>{@code crushTimer}/{@code crushTitle}/{@code crushPadHighlight}/{@code crushAllPads}/
-     *      {@code crushPadColor}/{@code crushIntervalSeconds}/{@code crushWarnSeconds}/{@code crushExtraTrigger}
-     *      copied DIRECTLY - brand new fields here, nothing pre-existing to preserve, same as Goldor Frenzy's
-     *      {@code showTotal}.
-     *  <li>{@code padCycleTimer} -&gt; {@link #padCycleTimer} OR'd in (never turned off, only on): this file
-     *      already ran the exact same 20-tick pad cycle bundled under {@link #stormTimer} (default true), so a
-     *      killer560 who never touched the old F7 Spots toggle (it defaulted OFF there) must still see the pad
-     *      line he already had. One case this can't perfectly preserve, flagged for him: if he'd turned OFF the
-     *      "Storm" bundle here specifically to silence the pad line (its only OFF switch before this move), the
-     *      new independent Pad Cycle Timer toggle still starts ON and he'll need to flip it off once.
-     *  </ul>
-     *  @return true if the old file existed and was read (the caller then persists the result immediately). */
+    /** One-off: pulls the old F7 Spots tab's pad outline settings in; "padCycleTimer" is OR'd into the Storm line.
+     *  @return true if the old file existed and was read. */
     private boolean migrateFromF7SpotsCrush() {
         JsonObject o = read(OLD_F7SPOTS_PATH);
         if (o == null) return false;
-        // Since 2026-11-02 only the pad outlines and the pad line (now part of the Storm line) are carried over.
         crushPadHighlight = ConfigJson.getBool(o, "crushPadHighlight", crushPadHighlight);
         crushAllPads = ConfigJson.getBool(o, "crushAllPads", crushAllPads);
         crushPadColor = ConfigJson.getInt(o, "crushPadColor", crushPadColor);
@@ -288,7 +221,6 @@ public final class TickTimersConfig {
 
     public void setMaxorStartTimer(boolean maxorStartTimer) { this.maxorStartTimer = maxorStartTimer; }
 
-    // ---- Storm pads (F7/M7 P2) ----
     public boolean isCrushPadHighlightEnabled() { return crushPadHighlight; }
 
     public void setCrushPadHighlight(boolean crushPadHighlight) { this.crushPadHighlight = crushPadHighlight; }

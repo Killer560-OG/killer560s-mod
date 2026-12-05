@@ -3,11 +3,9 @@ package com.killer560.hub.terminals;
 import java.util.Map;
 
 /**
- * Stream Safe for a terminal that is not a Hypixel container: Termism's practice board (killer560, 2026-11-02: "auto terms
- * stream safe doesnt show in termism"). Termism ran its own auto-click loop on the Min/Max delays and never asked the
- * {@link FakeCursor}, which also drew and hid the pointer only over container screens. This is the door into the same
- * hand, click order, settle and Melody lookahead rule a real terminal uses, so practicing looks like the real thing.
- * Every call is a no-op for the cursor while it is not showing ({@link #setShowing}), and {@link #ready} is then true.
+ * Stream Safe for Termism's practice board, which is not a container: the door into the same hand, click order, settle and
+ * Melody lookahead rule a real terminal uses. Every call is a no-op for the cursor while it is not showing
+ * ({@link #setShowing}), and {@link #ready} is then true.
  * <p>
  * Slots are chest-style indices, nine to a row ({@code row * 9 + column}), because {@link HumanClickOrder} measures
  * distances on that grid.

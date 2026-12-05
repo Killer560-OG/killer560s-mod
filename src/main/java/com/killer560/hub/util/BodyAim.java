@@ -4,27 +4,24 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 
 /**
- * Aims an automated action the way a vanilla client's would be aimed: the player's BODY - the rotation every packet
- * reports - is turned to the action's look on the action's own tick, while the CAMERA is held still with
- * {@link ViewFreeze}; and the body is given back to the held view (his mouse movement included) a tick after the owner
- * stops acting.
+ * Aims an automated action the way a vanilla client's would be aimed: the player's BODY (the rotation every packet
+ * reports) is turned to the action's look on the action's own tick while the CAMERA is held still with
+ * {@link ViewFreeze}; the body is given back to the held view a tick after the owner stops acting.
  * <p>
- * Why: a use packet carrying a rotation the client never reports in a movement packet is not something a vanilla
- * client can send. GrimAC's BadPacketsJ flagged every such packet - Auto Puzzles on 2026-09-27, Auto Routes' etherwarps
- * on 2026-10-05 (62-argrim) - and the Interactive Map's warps sent exactly the same packet. With the body turned, the
- * tick's movement packet reports the rotation the use carried.
+ * Why: a use packet carrying a rotation no movement packet reports is not something a vanilla client sends, and
+ * GrimAC's BadPacketsJ flags it. With the body turned, the tick's movement packet reports the use's rotation.
  * <p>
- * One instance per owner (Auto Routes, the Interactive Map's executor), so one owner finishing never gives back a view
- * the other is still turning him under. Lifted out of {@code autoroutes/RouteExecutor} on 2026-10-05 unchanged.
+ * One instance per owner (Auto Routes, the Interactive Map's executor), so one finishing never gives back a view the
+ * other is still turning.
  */
 public final class BodyAim {
 
-    /** Run after every write to his rotation this class makes (Auto Routes rebases its camera-turn detector). */
+    /** Run after every rotation write this class makes (Auto Routes rebases its camera-turn detector). */
     private final Runnable onWrite;
     /** True while this owner has turned his body and holds the camera. */
     private boolean held;
-    /** Ticks of {@link #tick} since the body was last turned; the view is only given back once this is >= 1, so the
-     *  movement packet of the action's own tick has reported the rotation the action used. */
+    /** Ticks of {@link #tick} since the body was last turned; the view is given back at >= 1, once the action tick's
+     *  movement packet has reported its rotation. */
     private int ticksSinceTurn;
 
     public BodyAim(Runnable onWrite) { this.onWrite = onWrite; }

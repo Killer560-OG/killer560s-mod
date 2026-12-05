@@ -8,19 +8,17 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 /**
- * Whether a dig sent now is aimed as GrimAC judges it (gridexp-1102).
+ * Whether a dig sent now is aimed as GrimAC judges it.
  *
- * <p>GrimAC 2.3.74's experimental RotationBreak traces a START_DESTROY_BLOCK along the look it has for him: the NEXT
- * movement packet's look only when that packet arrives within 15 ms of the dig ({@code handleQueuedBreaks}), otherwise
- * the look of the movement packet BEFORE it; and once it has flagged one dig (its buffer is 1, decaying 0.1 per good
- * dig) every later dig is also judged on arrival by the look before ("pre-flying"). A dig sent in the same tick as the
- * body turn that aims it passes only while the server is fast: 62-argrim's breaker, breakerfall and boomsneak drew
- * RotationBreak pre-flying on every dig after the first slow one. So a dig goes out only once the look the server
- * already HEARD strikes the block's box from where the server has him - the turn goes a tick ahead, as a hand's does -
- * and then any look the next movement packet carries still passes, because Grim also tries the previous look.
+ * <p>GrimAC's experimental RotationBreak traces a START_DESTROY_BLOCK along the NEXT movement packet's look only when
+ * that packet arrives within 15 ms of the dig, otherwise along the look of the packet BEFORE it; once it has flagged a
+ * dig (buffer 1, decaying 0.1 per good dig) every later dig is judged by the look before ("pre-flying"). A dig sent in
+ * the same tick as the turn that aims it passes only while the server is fast. So a dig goes out only once the look the
+ * server already HEARD strikes the block's box from where the server has him (the turn goes a tick ahead); any look the
+ * next movement packet carries then still passes, because Grim also tries the previous look.
  *
  * <p>Grim's ray: from the position it has for him, at his eye height, along the heard look, the block's full cube,
- * {@code block_interaction_range} (4.5) long, and no occlusion; standing inside the block (eye box grown by 0.03) always
+ * {@code block_interaction_range} (4.5) long, no occlusion; standing inside the block (eye box grown by 0.03) always
  * passes.
  */
 public final class DigAim {
@@ -57,7 +55,7 @@ public final class DigAim {
     private static final double[] SPOTS = {0.5, 0.27, 0.73, 0.03, 0.97};
 
     /** {@link #heardLookStrikes}, or the heard look strikes {@code pos} from another eye height GrimAC tries: for a burst,
-     *  whose one look has to strike as many blocks as it can (breakerburst-1202). */
+     *  whose one look has to strike as many blocks as it can. */
     public static boolean heardLookStrikesAnyEye(LocalPlayer player, BlockPos pos) {
         float[] look = RightClick.heardLook();
         if (look == null || player == null) return false;
@@ -122,8 +120,7 @@ public final class DigAim {
     /**
      * Where the body turns for a dig on {@code pos}: the block's center, unless the ray to it enters the cube past
      * {@link #REACH} while the cube's nearest point is within it (a block 4.3 away by its box whose center ray enters at
-     * 4.6: the heard look never struck it and the node left it standing, ar-breaker-linger-stall-1129). Then the nearest
-     * point of the cube, pulled 0.02 inside it so the ray does not graze an edge.
+     * 4.6 is never struck). Then the nearest point of the cube, pulled 0.02 inside it so the ray does not graze an edge.
      */
     public static Vec3 aimPoint(Vec3 eye, BlockPos pos) {
         Vec3 centre = Vec3.atCenterOf(pos);

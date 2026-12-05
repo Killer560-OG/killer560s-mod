@@ -7,18 +7,15 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Server-tick clock - the {@code TickEvent.Server}. The {@code ConnectionMixin} posts one server tick per
- * {@code ClientboundPingPacket} whose id is non-zero (Hypixel sends one every server tick).
- * <p>
- * Here {@code WitherDragonsPingMixin} feeds {@link #onPing(int)} on the client thread (right after
- * {@code ensureRunningOnSameThread}, so listeners never run on the netty thread).
+ * Server-tick clock: one server tick per {@code ClientboundPingPacket} whose id is non-zero (Hypixel sends one every
+ * server tick). {@code WitherDragonsPingMixin} feeds {@link #onPing(int)} on the client thread, so listeners never run
+ * on the netty thread.
  * <p>
  * The two sources are EXCLUSIVE, never additive: every second the client tick closes a window and decides which
  * one drives the clock. Ping-driven only while the last window carried at least {@link #MIN_PINGS_PER_WINDOW}
- * pings (i.e. the server really does ping ~20x/s); anything slower - a server that pings once a second, or a
- * Hypixel lag spike - falls back to counting client ticks, so the clock keeps running at ~20/s and the existing
- * Simon Says / Goldor terminal timing can neither stall nor be double-counted when a backlog of pings lands at
- * once. Used by the Wither Dragons / King Relic countdowns and (since this batch) Tick Timers.
+ * pings; anything slower (a lag spike) falls back to counting client ticks, so the clock keeps running at ~20/s and
+ * can neither stall nor be double-counted when a backlog of pings lands at once. Used by the Wither Dragons / King
+ * Relic countdowns and Tick Timers.
  */
 public final class ServerTickClock {
 
@@ -88,9 +85,8 @@ public final class ServerTickClock {
     private static int idsLogged;
     private static Object idLevel;
 
-    /** The first few ping ids in each world, one INFO line (tickfix2-1104). GrimAC's transaction pings are
-     *  {@code -(counter & 0x7FFF)} (javap GrimPlayer.sendTransaction, 2.3.74): non-positive and stepping down by one. If
-     *  Hypixel's per-tick ids prove to look different, Grim's can be left out of every tick count; this line is the evidence. */
+    /** The first few ping ids in each world, one INFO line. GrimAC's transaction pings are
+     *  {@code -(counter & 0x7FFF)}: non-positive and stepping down by one, unlike Hypixel's per-tick ids. */
     private static void logId(int id) {
         if (idsLogged >= IDS_TO_LOG) {
             return;

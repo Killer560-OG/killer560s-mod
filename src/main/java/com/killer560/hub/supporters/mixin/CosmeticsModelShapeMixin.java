@@ -13,27 +13,12 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Width/Height/Thickness cosmetics (Cosmetics tab) - killer560: "allow me to change my players scale, width,
- * height, and thickness." {@code state.scale} (already multiplied by {@link SupportersScaleMixin} for the
- * relay-shared supporter scale) is a SINGLE float applied uniformly on every axis -
- * {@code AvatarRenderer.scale(AvatarRenderState, PoseStack)} is the pose-stack transform {@link
- * SupportersScaleMixin}'s own class doc already names as the method that reads {@code state.scale} back out
- * and calls vanilla's own {@code poseStack.scale(f, f, f)} - so an EXTRA, separate, non-uniform {@code
- * poseStack.scale(width, height, thickness)} right after that same TAIL is the only way to stretch one axis
- * without touching the others, since a single float can't express "wider but not taller."
+ * Width/Height/Thickness cosmetics. {@code state.scale} is one uniform float, so a separate non-uniform
+ * {@code poseStack.scale(w, h, t)} at the TAIL of {@code AvatarRenderer.scale} is the only way to stretch one axis.
  * <p>
- * Local player only. {@code scale(AvatarRenderState, PoseStack)} is never handed the entity itself (only the
- * per-frame render state), so {@link CosmeticsStateMarker} (attached by {@link AvatarRenderStateMarkerMixin})
- * tags each state object as "local player or not" earlier in the SAME render pass, at {@code
- * extractRenderState} - the exact spot {@code SupportersScaleMixin}/{@code Ap3ThirdPersonMixin} already hook
- * for an identical reason, with the same javap-verified descriptor those two classes' own docs cite.
- * <p>
- * These sliders have NO relay equivalent (the supporters contract only ever carries a single {@code scale}
- * float) so they are NEVER shared - only you ever see your own width/height/thickness stretch, on your own
- * F5 model. Pure {@code PoseStack} scale, exactly like {@code state.scale}'s own vanilla application above -
- * never the entity's hitbox/dimensions/collision/reach, so this cannot be seen by the server or change
- * combat. {@code require = 0} on both injects: a wrong target here only leaves the sliders doing nothing,
- * never a crash.
+ * Local player only: {@code scale(...)} gets no entity, so {@link CosmeticsStateMarker} tags the state at
+ * {@code extractRenderState}. Never shared and never touches hitbox or reach (a pose-stack scale only).
+ * {@code require = 0}: a wrong target leaves the sliders inert.
  */
 @Mixin(AvatarRenderer.class)
 public abstract class CosmeticsModelShapeMixin {

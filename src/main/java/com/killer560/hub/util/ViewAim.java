@@ -12,7 +12,6 @@ import org.slf4j.Logger;
  * through Auto Routes' {@link RouteRotation}: eased per frame, yaw a delta on the running value (never wrapped), pitch
  * within -90..+90, optionally behind {@link ViewFreeze} so the screen holds still while the body turns. It yields to a
  * running Auto Route or AP3 and to the Emergency Cancel Key. The per-frame step runs only while an owner aims.
- * Lifted out of {@code carnival/CarnivalInput} (witheraim-1111) unchanged.
  */
 public final class ViewAim {
 
@@ -96,7 +95,7 @@ public final class ViewAim {
         float[] r = lookAt(player, point);
         long now = ActionGate.currentTick();
         if (moving && flick) {
-            // Following from the first tick turned every acquisition into the same machine-smooth curve.
+            // Following from the first tick would make every acquisition the same machine-smooth curve.
             if (!RouteRotation.isActive() || error(player, point) > FLICK_DEGREES && now - flickTick > FLICK_TICKS) {
                 RouteRotation.beginApproach(r[0], r[1], false, 0f, 0f);
                 flickTick = now;

@@ -11,26 +11,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Terminal Aura settings - see {@link TerminalAuraFeature}. Cheat build only; ships disabled.
- *  {@link #isEnabled()} is gated on {@link BuildVariant#CHEAT_FEATURES_ENABLED} and
- *  {@link SkyblockGate#allows()}; {@link #isEnabledRaw()} is the un-gated value, for the tab's own label. */
+/** Persisted Terminal Aura settings, see {@link TerminalAuraFeature}. Cheat build only. */
 public final class TerminalAuraConfig {
 
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-terminalaura.json");
 
-    /**
-     * The slider's own bounds. killer560 (2026-10-01): "make the range a slider and have it go from half a
-     * block up to 4.5 blocks."
-     *
-     * <p><b>The top of this slider is past what was measured to be safe, and that is worth knowing before
-     * using it.</b> {@link #SAFE_RANGE} is 3.0, measured on his own harness against a live GrimAC on
-     * 2026-09-28: interacting with an armor stand at 3.26 blocks and beyond drew a {@code Reach} violation
-     * naming the distance, 2.18 and closer drew nothing. A terminal IS an armor stand, so that is the limit
-     * that applies here - the 4.5 figure is the BLOCK interaction limit, which is a different and looser one.
-     * The cap used to be 3.0 for exactly this reason. It is 4.5 now because he asked for it; the tab colors
-     * anything past 3.0 so the choice is visible where it is made rather than only in this comment.
-     */
+    /** The slider's bounds. The top is past {@link #SAFE_RANGE}: a terminal is an armor stand, and GrimAC drew Reach past about 3.26. */
     public static final double MIN_RANGE = 0.5;
     public static final double MAX_RANGE = 4.5;
 
@@ -47,7 +34,7 @@ public final class TerminalAuraConfig {
     private static TerminalAuraConfig instance;
 
     private boolean enabled = false;
-    /** Defaults to the measured-safe 3.0, not to the top of the slider - see {@link #MAX_RANGE}. */
+    /** Defaults to {@link #SAFE_RANGE}, not the slider top. */
     private double range = SAFE_RANGE;
     private int delayMs = 750;
     private boolean pauseOnMovementKeys = false;
@@ -74,8 +61,6 @@ public final class TerminalAuraConfig {
                 String json = Files.readString(CONFIG_PATH, StandardCharsets.UTF_8);
                 JsonObject root = JsonParser.parseString(json).getAsJsonObject();
                 cfg.enabled = ConfigJson.getBool(root, "enabled", false);
-                // 3.0, matching the field default. It read 4.0 here and SAFE_RANGE on the field, so the
-                // two disagreed and getRange() silently clamped the difference away.
                 cfg.range = ConfigJson.getDouble(root, "range", SAFE_RANGE);
                 cfg.delayMs = ConfigJson.getInt(root, "delayMs", 750);
                 cfg.groundOnly = ConfigJson.getBool(root, "groundOnly", false);
@@ -105,7 +90,7 @@ public final class TerminalAuraConfig {
         ConfigJson.write(CONFIG_PATH, root);
     }
 
-    /** The gate the feature itself checks - false on the legit jar and outside Skyblock, always. */
+    /** False on the legit jar and outside Skyblock. */
     public boolean isEnabled() { return enabled && BuildVariant.CHEAT_FEATURES_ENABLED && SkyblockGate.allows(); }
 
     /** The raw stored value, for drawing the toggle's own ON/OFF label. */
@@ -129,14 +114,7 @@ public final class TerminalAuraConfig {
 
     public void setLeapDelayEnabled(boolean leapDelayEnabled) { this.leapDelayEnabled = leapDelayEnabled; }
 
-    /**
-     * Whether holding a movement key stops the aura.
-     *
-     * <p>killer560 (2026-10-01): "add an option to not have term aura work whenever you are moving by moving,
-     * I mean, holding any movement key at all whatsoever, not necessarily having velocity." So the test is the
-     * KEY, not the velocity - see {@code TerminalAuraFeature.movementKeyHeld}. Ships off, so turning it on is
-     * his choice rather than a behavior change he did not ask for on the next build.
-     */
+    /** Whether holding a movement key stops the aura (the key, not the velocity: {@code TerminalAuraFeature.movementKeyHeld}). */
     public boolean isPauseOnMovementKeys() { return pauseOnMovementKeys; }
 
     public void setPauseOnMovementKeys(boolean pauseOnMovementKeys) { this.pauseOnMovementKeys = pauseOnMovementKeys; }
@@ -150,10 +128,7 @@ public final class TerminalAuraConfig {
 
     public void setFovDegrees(int fovDegrees) { this.fovDegrees = fovDegrees; }
 
-    /**
-     * Turn the body (never the camera) to a terminal the look misses, for the click - see TerminalAuraFeature. On by
-     * default: without it a terminal behind you draws GrimAC's Hitboxes flag (testkit 414, 2026-10-07).
-     */
+    /** Turn the body (never the camera) to a terminal the look misses; without it a terminal behind you draws GrimAC Hitboxes. */
     public boolean isTurnToTerminal() { return turnToTerminal; }
 
     public void setTurnToTerminal(boolean turnToTerminal) { this.turnToTerminal = turnToTerminal; }

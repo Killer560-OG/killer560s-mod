@@ -8,51 +8,22 @@ import net.minecraft.ChatFormatting;
 /**
  * The five {@link ChatFormatting} accessors Minecraft 26.2 deleted, rebuilt from what both versions still have.
  *
- * <p>26.2 strips {@code ChatFormatting} down to {@code code}, {@code toString()} and {@code getByCode(char)}.
- * Gone are {@code getChar()}, {@code isColor()}, {@code getColor()}, {@code getName()} and
- * {@code getByName(String)} - 29 of the errors a 26.2 compile produced.
+ * <p>26.2 strips {@code ChatFormatting} down to {@code code}, {@code toString()} and {@code getByCode(char)}; all five
+ * are derived here from what both versions share, not in the per-version compat layer (a second copy would drift).
+ * The 22 constants have the same order and codes: colors at ordinals 0-15, then the styles and {@code RESET}. So
+ * {@code toString().charAt(1)} is the old {@code getChar()}, {@code isColor()} is {@code ordinal() < 16}, and
+ * {@code getName()} is the lower-case {@code name()}. {@code getByName} stripped everything but a-z ({@code cleanName}),
+ * so "dark blue", "DARK_BLUE" and "darkblue" all resolve; {@link #byName} keeps that because its caller feeds it
+ * Hypixel API color names.
  *
- * <p><b>This is deliberately NOT in the per-version compat layer.</b> Four of the five are derivable from
- * {@code toString()}, {@code ordinal()} and {@code name()}, which 26.1.2 and 26.2 have identically, so a
- * per-version copy would be the same code twice and the second copy would be the one that drifts. Only
- * {@link #color} needs data the newer jar no longer carries, and that is a table of constants, not an API.
- *
- * <p><b>What was verified, and how.</b> Both jars' {@code ChatFormatting} were disassembled
- * ({@code javap -c -p} against {@code .gradle/loom-cache/.../26.1.2/} and the extracted 26.2 classes) and the
- * enum's static initializer read off directly rather than guessed:
- *
- * <ul>
- *   <li>The 22 constants sit in the same order with the same {@code code} characters in both versions -
- *       {@code BLACK}..{@code WHITE} at ordinals 0-15 taking '0'..'9','a'..'f', then {@code OBFUSCATED},
- *       {@code BOLD}, {@code STRIKETHROUGH}, {@code UNDERLINE}, {@code ITALIC} and {@code RESET}. Byte for
- *       byte the same; that is what makes {@link #isColor} and {@link #code} safe to derive.</li>
- *   <li>Both constructors end with {@code toString = "§" + code}, so {@code toString().charAt(1)} IS the
- *       old {@code getChar()}, on both versions.</li>
- *   <li>26.1.2's {@code isColor()} is {@code !isFormat && this != RESET}, and {@code isFormat} is true for
- *       exactly ordinals 16-20 with {@code RESET} at 21 - so {@code ordinal() < 16}.</li>
- *   <li>26.1.2's {@code getName()} is {@code name().toLowerCase(Locale.ROOT)}. Not the raw enum name: the
- *       one caller in this mod lowercases the result again, which would have hidden getting this backward.</li>
- *   <li>26.1.2's {@code getByName(String)} looks the name up after {@code cleanName}, which is
- *       {@code toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "")} - so it strips the underscore too and
- *       {@code "dark blue"}, {@code "DARK_BLUE"} and {@code "darkblue"} all resolve. {@link #byName} keeps
- *       that, because its caller feeds it color names out of Hypixel's API and a stricter match would
- *       silently fall back to a default instead.</li>
- * </ul>
- *
- * <p>The {@link #RGB} table is the one thing here that cannot be derived, so it is also the one thing checked
- * at runtime: {@code McCompat.verifyChatColors()} compares it against the real {@code getColor()} on 26.1.2,
- * where that method still exists, and {@code Killer560ModClient} runs that check once at start-up in a dev or
- * cheat build and logs an ERROR naming every mismatch. A wrong entry here would compile, draw a plausible
- * color and never be noticed otherwise.
+ * <p>The {@link #RGB} table cannot be derived, so {@code McCompat.verifyChatColors()} checks it against the real
+ * {@code getColor()} on 26.1.2 once at start-up in a dev or cheat build and logs an ERROR for any mismatch.
  */
 public final class ChatColors {
 
     /**
-     * RGB of the 16 color formats, indexed by {@link ChatFormatting#ordinal()}.
-     *
-     * <p>Read out of 26.1.2's {@code ChatFormatting.<clinit>} as decimal literals and converted:
-     * 170, 43520, 43690, 11141120, 11141290, 16755200, 11184810, 5592405, 5592575, 5635925, 5636095,
-     * 16733525, 16733695, 16777045, 16777215. Not copied from a wiki table.
+     * RGB of the 16 color formats, indexed by {@link ChatFormatting#ordinal()}; read out of 26.1.2's
+     * {@code ChatFormatting.<clinit>}.
      */
     public static final int[] RGB = {
             0x000000, // BLACK

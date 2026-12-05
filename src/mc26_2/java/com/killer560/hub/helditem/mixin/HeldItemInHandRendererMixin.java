@@ -18,26 +18,10 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Held Item Transform hooks on the first-person hand renderer - see {@link HeldItemConfig}. Hook points
- *  26.1.2 {@code MixinItemInHandRenderer} (Animations feature), verified against
- *  the 26.1.2 merged jar with javap:
- *  <ul>
- *  <li>{@code renderArmWithItem(AbstractClientPlayer, float, float, InteractionHand, float attack, ItemStack,
- *      float inverseArmHeight, PoseStack, SubmitNodeCollector, int)} - offset right after its
- *      {@code PoseStack.pushPose()}, rotation+scale right before each {@code renderItem(...)} submit
- *      (two call sites, only one runs per call), swing progress via the {@code attack} arg.</li>
- *  <li>Equip ({@code shouldInstantlyReplaceVisibleItem}, {@code tick}) is in {@link HeldItemEquipMixin}, because 26.3
- *      moved it to another class ({@code FirstPersonHandsAndItems}).</li>
- *  <li>{@code renderHandsWithItems} - the two {@code Axis.rotationDegrees(F)} view-bob sway rotations.</li>
- *  </ul>
- *  Every injector is {@code require = 0}; every one starts with a single static boolean read.
- *  <p>
- *  <p>26.2 copy (src/mc26_2); 26.3 has its own on {@code FirstPersonHandsAndItemsRenderer}, which replaced this class.
- *  <p><b>The two 26.2 renames.</b> This class survives the 26.2 render rework with the same members and the
- *  same parameter lists; only two of the names it injects into changed, {@code renderArmWithItem} to
- *  {@code submitArmWithItem} and {@code renderHandsWithItems} to {@code submitHandsWithItems} (javap on both
- *  jars: byte-identical descriptors, including the inner {@code renderItem} and {@code Axis.rotationDegrees}
- *  targets). 26.1.2 is dropped (2026-11-01), so only the 26.2 names are listed now.
+/** Held Item Transform hooks on the first-person hand renderer - see {@link HeldItemConfig}. 26.2 copy.
+ *  <p>{@code submitArmWithItem}: offset right after its {@code pushPose()}, rotation+scale before each {@code renderItem}
+ *  submit (two call sites, only one runs per call), swing progress via {@code attack}. {@code submitHandsWithItems}: the
+ *  two {@code Axis.rotationDegrees} view-bob sway rotations. Equip is in {@link HeldItemEquipMixin}.
  */
 @Mixin(ItemInHandRenderer.class)
 public abstract class HeldItemInHandRendererMixin {
@@ -82,8 +66,7 @@ public abstract class HeldItemInHandRendererMixin {
         return HeldItemConfig.getInstance().isNoSwing() ? 0f : attack;
     }
 
-    /** The two {@code Axis.rotationDegrees} calls in renderHandsWithItems are the look-around sway
-     *  ({@code (xRot - xBob) * 0.1F} and the yaw equivalent); zeroing their angle keeps the item still. */
+    /** The two {@code Axis.rotationDegrees} calls in submitHandsWithItems are the look-around sway; zeroing their angle keeps the item still. */
     @ModifyArg(method = "submitHandsWithItems",
             at = @At(value = "INVOKE", target = "Lcom/mojang/math/Axis;rotationDegrees(F)Lorg/joml/Quaternionf;"),
             index = 0, require = 0)
@@ -92,9 +75,7 @@ public abstract class HeldItemInHandRendererMixin {
         return HeldItemConfig.getInstance().isNoHandSway() ? 0f : degrees;
     }
 
-    /** Swing Range (killer560, 2026-11-01): {@code swingArm(float, PoseStack, int, HumanoidArm)} makes exactly one
-     *  {@code PoseStack.translate} (javap 26.2 and 26.3), the item's travel on a hit; it is scaled by the setting. A
-     *  WrapOperation, so another mod hooking the same call still gets it. */
+    /** Swing Range: {@code swingArm} makes exactly one {@code PoseStack.translate}, the item's travel on a hit; the setting scales it. */
     @WrapOperation(method = "swingArm",
             at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;translate(FFF)V"),
             require = 0)

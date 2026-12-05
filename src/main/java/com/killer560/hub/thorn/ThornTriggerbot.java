@@ -13,15 +13,9 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Thorn Triggerbot (killer560, 2026-11-01: "add a thorn triggerbot while holding tribal spear. This triggerbot should
- * just hold rightclick if i am holding the tribal spear. Make sure if something gets in between me and thorn that isnt
- * a block that itll still hold (like bats shouldnt stop it)"). Cheat build only, default OFF.
- * <p>
- * In the F4/M4 Thorn fight, with the Tribal Spear ({@code TRIBAL_SPEAR}, whose Thwack throw stunlocks Thorn) in hand, it
- * holds the use key down - the same thing as a held right click, so vanilla sends the throws at vanilla's own held-key
- * rate and nothing is sent by this class. With "Only When Aimed" on (the default), it holds only while the crosshair line
- * meets Thorn (the arena's Ghast) with no BLOCK in front of him: a bat or any other mob in the way is not a block, so it
- * keeps holding. It lets go only of a hold it made itself; a right click you are holding yourself is never touched.
+ * Thorn Triggerbot (cheat only): in the Thorn fight with the Tribal Spear in hand it holds the use key, so vanilla
+ * sends the throws and this class sends nothing. With "Only When Aimed" it holds only while the crosshair line meets
+ * Thorn with no BLOCK in front (mobs in the way do not count). It releases only a hold it made itself.
  */
 public final class ThornTriggerbot {
 
@@ -34,7 +28,7 @@ public final class ThornTriggerbot {
     private ThornTriggerbot() {
     }
 
-    /** Called every client tick from {@link ThornFeature}; {@code active} is "in the Thorn fight". */
+    /** {@code active} is "in the Thorn fight". */
     static void tick(Minecraft client, boolean active) {
         if (!BuildVariant.CHEAT_FEATURES_ENABLED) return;
         LocalPlayer player = client.player;
@@ -63,13 +57,12 @@ public final class ThornTriggerbot {
         }
     }
 
-    /** Whether this triggerbot is holding the use key right now, and for how many ticks in all - for the testkit. */
+    /** For the testkit: whether the use key is held now, and total ticks held. */
     public static boolean isHolding() { return holding; }
 
     public static int ticksHeld() { return ticksHeld; }
 
-    /** The crosshair line meets Thorn's box, and no block stands between the eyes and that point. Entities in between
-     *  are ignored on purpose. */
+    /** The crosshair line meets Thorn's box with no block in between; entities in between are ignored. */
     static boolean aimedAtThorn(Minecraft client, LocalPlayer player) {
         Vec3 eyes = player.getEyePosition(1.0f);
         Vec3 end = eyes.add(player.getViewVector(1.0f).scale(AIM_DISTANCE));

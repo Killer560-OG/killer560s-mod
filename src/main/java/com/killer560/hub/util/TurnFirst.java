@@ -9,25 +9,16 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * Turn-then-act for an aura whose target the reported look does not reach: Terminal Aura's Turn To Terminal
- * (2026-10-07), made shareable.
+ * Turn-then-act for an aura whose target the reported look does not reach: an interaction aimed away from the rotation
+ * in the movement packets draws GrimAC flags (RotationPlace, Hitboxes).
  * <p>
- * Why: an interaction aimed at something the rotation in the movement packets does not point at is not something a
- * vanilla client sends. Measured against GrimAC (testkit, 2026-10-07): Secret Aura clicking a lever directly behind the
- * player drew {@code RotationPlace post-flying} (419); a terminal stand behind drew {@code Hitboxes type=armor_stand}
- * (415, 418). With the body turned the same clicks are clean.
+ * {@link #readyBlock}/{@link #readyBox} answer whether the look the server was last told about (the body's, never the
+ * camera's) reaches the target. If not, the BODY is turned to it (camera held by {@link ViewFreeze}), the owner acts on a
+ * later tick once a movement packet has reported the turn, and the body is given back the tick after it acted.
  * <p>
- * How: {@link #readyBlock}/{@link #readyBox} answer whether the look the server was last told about (the body's, never
- * the camera's) already reaches the target. When it does, act now. When it does not, the BODY is turned to the target -
- * camera held by {@link ViewFreeze}, yaw a wrapped delta on the running value, pitch within +-90 - and the owner acts on
- * a later tick, once that tick's movement packet has reported the turn; the body is given back the tick after it acted.
- * <p>
- * Given back to WHAT depends on who held the camera. Nobody: this took the hold, so the body joins the held view (where
- * his mouse steered it) and the hold is released - {@link BodyAim}'s hand-back. Somebody else (an auto puzzle shooting,
- * Auto Boulder walking): their hold is left alone and the body goes back to the rotation it had before this turn, which
- * is theirs. Releasing a hold this did not take let the camera fall onto the body mid-puzzle (testkit 93-solve-
- * blazemiss-lower and -boulder-aura, 2026-10-07, on the first cut, which used BodyAim). One instance per owner. Nothing
- * here sends a packet or touches position or velocity.
+ * Hand-back: if this took the camera hold, the body joins the held view and the hold is released ({@link BodyAim}); if
+ * somebody else holds it (an auto puzzle, Auto Boulder), their hold is left alone and the body returns to its rotation
+ * from before the turn. One instance per owner. Sends no packet and touches no position or velocity.
  */
 public final class TurnFirst {
 
@@ -39,12 +30,8 @@ public final class TurnFirst {
     /** The one owner with a turn out, mod-wide: a second aura waits for it rather than turning the body under it. */
     private static TurnFirst current;
 
-    /**
-     * Something that is steering the body itself right now and must not have it turned under it: AP3 while an align
-     * plans its key presses against the body's yaw, and while a Boom / Use / Block is aimed (killer560, 2026-10-26: Lights
-     * Device's pre-flick turned him mid-align and walked him off the ledge; "if boom is actively looking dont let other
-     * nodes override it"). An aura asked to turn while any of these answers true waits (asks again next tick) instead.
-     */
+    /** Something steering the body itself right now (AP3 aligning or aiming a Boom / Use / Block): an aura asked to turn
+     *  while any answers true waits and asks again next tick. */
     private static final java.util.List<java.util.function.BooleanSupplier> BODY_OWNERS =
             new java.util.concurrent.CopyOnWriteArrayList<>();
 
@@ -67,12 +54,10 @@ public final class TurnFirst {
     }
 
     /**
-     * The yaws the body may be turned to right now without changing where he is being walked, or null for any yaw
-     * (killer560, 2026-10-27: "when it looks at stuff like levers and things it can mess with where my ap3 is going").
-     * An AP3 held walk (and Auto Routes walking) moves him along a fixed world direction with one of the eight key
-     * combinations, and each combination points exactly along that direction at one yaw - so a turn to one of those
-     * yaws, with the keys re-picked for it, leaves the path exactly as it was. Pitch never affects movement and is free.
-     * The provider returns them in preference order (the ones that keep sprint - W, W+A, W+D - first).
+     * The yaws the body may be turned to without changing where he is walked, or null for any. A held walk (AP3, Auto
+     * Routes) moves along a fixed world direction and each of the eight key combinations points along it at one yaw, so a
+     * turn to one of those with the keys re-picked leaves the path unchanged. Providers list them in preference order
+     * (sprint-keeping W, W+A, W+D first).
      */
     private static final java.util.List<java.util.function.Supplier<float[]>> YAW_CONSTRAINTS =
             new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -97,10 +82,7 @@ public final class TurnFirst {
 
     private boolean aura;
 
-    /**
-     * A clicking aura (levers, secret levers, Lights): on a tick he holds a movement key or jump it never turns the body
-     * and never waits for a key-free tick (owner 2026-11-16, {@link PacketLook#whileMoving}).
-     */
+    /** A clicking aura (levers, Lights): on a tick he holds a movement key or jump it never turns the body ({@link PacketLook#whileMoving}). */
     public TurnFirst aura() {
         aura = true;
         return this;
@@ -147,12 +129,7 @@ public final class TurnFirst {
     /** {@code onWrite}: run after every write to his rotation (an owner with a camera-turn detector rebases it). */
     public TurnFirst(Runnable onWrite) { this(onWrite, () -> false); }
 
-    /**
-     * {@code ownHold}: true while a held camera belongs to this owner's own run - an auto puzzle that holds its free camera
-     * for the whole room and asks for its clicks through this. Then the hold is not "somebody else turning him" and the
-     * turn goes at once: the {@link #FOREIGN_WAIT} that waited on it held every Auto Water lever 11 ticks late (killer560,
-     * 2026-10-15) and any other puzzle click made under the auto's own camera (a reward chest) the same.
-     */
+    /** {@code ownHold}: true while a held camera belongs to this owner's own run, so the turn skips {@link #FOREIGN_WAIT}. */
     public TurnFirst(Runnable onWrite, java.util.function.BooleanSupplier ownHold) {
         this.onWrite = onWrite;
         this.ownHold = ownHold;
@@ -168,9 +145,7 @@ public final class TurnFirst {
         }
         if (!turned) return;
         if (pending && !java.util.Arrays.equals(turnWalk, yawConstraint())) {
-            // The walk the turn was keyed to has changed (an AP3 node fired, a jump came due) while the click still waited:
-            // the turned yaw is not the new walk's, and keys re-picked there drop W and the sprint (ap3auralook-1116: Arrow
-            // Align held -202.5 for six ticks while the route ran -112.5 on D alone and left the line). Give the body back.
+            // The walk the turn was keyed to changed while the click waited: the turned yaw is not the new walk's. Give back.
             pending = false;
             LOGGER.info("[TurnFirst] the walk changed under the turn: given back before the click");
         }
@@ -183,8 +158,7 @@ public final class TurnFirst {
             return;
         }
         ticksSinceTurn++;
-        // His attack goes out this tick: the body is given back in this tick's movement packet, which GrimAC judges his
-        // hit by (Hitboxes on a turned body, testkit 62-argrim-1105-same-secretaura-attack); the turned click waits.
+        // His attack goes out this tick: the body is given back in this tick's packet, which Grim judges his hit by.
         boolean hisAttack = hisAttackThisTick();
         if (hisAttack) {
             pending = false;
@@ -197,26 +171,20 @@ public final class TurnFirst {
         turned = false;
         release();
         if (ViewFreeze.holdCount() != myLastHold) {
-            // Somebody else (an auto puzzle, Auto Boulder's walk) has held the camera since: they are driving the body
-            // now and their own hand-back puts it under the view. Releasing their hold, or writing the body under them,
-            // is what made the camera jump in 93-solve-boulder-aura on the first cut. Leave both alone.
+            // Somebody else has held the camera since: they drive the body and hand it back themselves. Leave both alone.
             return;
         }
         float toYaw = prevYaw;
         float toPitch = prevPitch;
         if (ownsHold || !ViewFreeze.isHeld()) {
-            // Our own hold: back under the view he steered. A hold we only joined that has ENDED since (Auto Routes or Auto
-            // Clear gave the body back under the view and let go): the body before our turn was that owner's turned aim,
-            // so it goes to the view the hold ended on, or the camera fell onto the stale aim (viewback-1201).
+            // Our own hold, or one we joined that has since ended: the body goes to the view the hold ended on, not the stale aim.
             float vy = ViewFreeze.lastViewYaw();
             if (!Float.isNaN(vy)) {
                 toYaw = vy;
                 toPitch = ViewFreeze.lastViewPitch();
             }
         }
-        // A held walk drives (AP3): the yaw from before the turn (or the view's) is the OLD walk's when a node changed
-        // the walk under the turn, and keys re-picked there drop W and the sprint, on a tick his use may share where the
-        // walk cannot re-face (ap3holddig-1110: boom #26 into the lava). Hand back to the yaw the walk faces now instead.
+        // A held walk drives (AP3): hand back to the yaw the walk faces now, not the old walk's.
         for (java.util.function.UnaryOperator<Float> h : HAND_BACK) {
             Float y = h.apply(toYaw);
             if (!y.isNaN()) {
@@ -247,7 +215,6 @@ public final class TurnFirst {
         }
     }
 
-    /** Whether a turn is still out (the body is turned away from where it was). */
     /** Whether any aura's turn is out (turned, not yet given back) - Kill Mimic waits for the hand-back. */
     public static boolean anyTurnOut() { return current != null; }
 
@@ -269,15 +236,11 @@ public final class TurnFirst {
         Vec3 end = eye.add(look(player).scale(reach));
         AABB cube = new AABB(pos);
         double range = player.blockInteractionRange();
-        // Every block click (readyBlock): the look must also meet the block's full cube within the interaction range, which is how GrimAC's
-        // RotationPlace judges a block click; a lever hit 4.85-5.0 away drew it (leverap3-1109).
+        // The look must also meet the block's full cube within the interaction range, as GrimAC's RotationPlace judges it.
         java.util.function.BiPredicate<Vec3, Vec3> ray = (a, b) -> (shape.isEmpty() ? cube.clip(a, b).isPresent()
                 : shape.clip(a, b, pos) != null)
                 && (cube.contains(a) || cube.clip(a, a.add(b.subtract(a).normalize().scale(range))).isPresent());
-        // With keys held only the pitch may move, so the look is judged as GrimAC RotationPlace judges it: the full cube
-        // within the interaction range, outline or not (the click's hit point is the outline's either way). A lever whose
-        // outline lies off the walk's plane but whose cube does not then gets a flag-free pitch-only click instead of a
-        // no-look one (leverplace0-1117: the no-look click arms Grim's place buffer and the next lever is then canceled).
+        // With keys held only the pitch may move, so the keys ray is the full cube within range, outline or not.
         return settle(player, ray.test(eye, end), aimPoint, ray, cubeRay(cube, range), cube, reach, pos.toShortString());
     }
 
@@ -298,10 +261,8 @@ public final class TurnFirst {
     }
 
     /**
-     * A block in reach only from next tick's eye while the walk owns the body (keys held or AP3 running): asks THIS tick's
-     * movement packet for the look (pitch-only with keys held), so the click goes at the start of the next tick. A lever
-     * a walk passes can be in reach for that one tick only; asked in it, the look came a tick late (leverplace0-1117, the
-     * EE3 high lever). Never turns the body.
+     * A block in reach only from next tick's eye while the walk owns the body: asks THIS tick's movement packet for the
+     * look (pitch-only with keys held), so the click goes at the start of the next tick. Never turns the body.
      */
     public void preLook(LocalPlayer player, BlockPos pos, Vec3 aimPoint, Vec3 eyeNext, double reach) {
         if ((current != null && current != this) || hisAttackThisTick()) {
@@ -340,15 +301,13 @@ public final class TurnFirst {
             return true;
         }
         if ((current != null && current != this) || hisAttackThisTick()) {
-            return false; // another aura's turn is out (wait for its hand-back), or his attack goes this tick (no turn under it)
+            return false; // another aura's turn is out, or his attack goes this tick
         }
         if (!turned && bodyOwned()) {
-            return false; // AP3 is aligning or aiming with this body: the turn waits for it to let go
+            return false;
         }
         if (!turned && ViewFreeze.isHeld() && !ownHold.getAsBoolean() && ++foreignWait <= FOREIGN_WAIT) {
-            // Somebody else holds the camera, so somebody else is turning his body - Auto Boulder walks him to the bars
-            // and turns him to the chest at a human pace for Secret Aura. A snap from here would cut across that turn
-            // (93-solve-boulder-aura's camera check, 2026-10-07). Give them half a second to bring the look round.
+            // Somebody else is turning his body (Auto Boulder): give them half a second instead of cutting across it.
             return false;
         }
         foreignWait = 0;
@@ -357,10 +316,8 @@ public final class TurnFirst {
         float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
         boolean keys = aura && PacketLook.keysHeld(player);
         if (keys || com.killer560.hub.ap3.Ap3Executor.isRunning()) {
-            // An AP3 route walks this body, or he does: never turn it (ap3auralook-1116, his "the look towards stuff for
-            // auras keeps messing things up" and "My auras can never affect my movement"). The look rides one movement
-            // packet (util/PacketLook) and the click goes the tick after; with keys held an aura uses a pitch-only look or
-            // clicks with no look at all.
+            // An AP3 route walks this body, or he does: never turn it. The look rides one movement packet
+            // (util/PacketLook); with keys held an aura uses a pitch-only look or no look.
             if (keys && keysRay != ray) {
                 float[] heard = RightClick.heardLook(); // the packet the server judges this click by
                 Vec3 eye = RightClick.heardFeet(player).add(0, player.getEyeHeight(), 0);
@@ -390,8 +347,7 @@ public final class TurnFirst {
                 return false;
             }
             if (m == PacketLook.Moving.NO_LOOK && !GrimHitBuffer.placeClear()) {
-                // GrimAC RotationPlace cancels a missing block click while its buffer is up (one no-look click sets it):
-                // never send a click the server throws away; wait for a pitch-only look or a key-free tick instead.
+                // RotationPlace cancels a no-look block click while its buffer is up: wait instead.
                 if (!placeHeld) {
                     LOGGER.info("[TurnFirst] no-look click on {} held: it would be canceled (place buffer {})", what,
                             GrimHitBuffer.placeValue());
@@ -410,17 +366,14 @@ public final class TurnFirst {
         }
         float[] allowed = yawConstraint();
         if (allowed != null) {
-            // A walk is steering him: only a yaw that some key combination walks exactly along the walk at, with a pitch
-            // whose ray meets the target from where the click will be judged - the eye after this tick's move (the
-            // click goes out at the next START, judged by the position and look of this tick's movement packet).
+            // A walk is steering him: only an allowed yaw, with a pitch whose ray meets the target from the eye after this
+            // tick's move (falling counts: the eye drops a block a tick late).
             Vec3 v = player.getDeltaMovement();
-            // Falling counts: the eye drops about a block a tick late in a fall, and a look aimed from the eye before the
-            // drop missed the low S2 lever every tick (leverap3-1109).
             Vec3 eyeNext = player.getEyePosition().add(v.x, player.onGround() ? 0.0 : v.y, v.z);
             float[] found = walkKeyedLook(allowed, eyeNext, pitch, ray, reach, 720);
             if (found == null) {
                 method = "deferred";
-                return false; // none this tick: no turn at all; the bearing moves as he walks, try again next tick
+                return false; // none this tick: try again next tick
             }
             yaw = found[0];
             pitch = found[1];
@@ -429,8 +382,7 @@ public final class TurnFirst {
         } else {
             Vec3 eye = player.getEyePosition();
             if (!ray.test(eye, eye.add(Vec3.directionFromRotation(pitch, yaw).scale(reach)))) {
-                // That look would not pass this very test either, so the turn would be held and renewed every tick with no
-                // click ever (ap-solo293-1122: a chest whose middle-aim entered its cube past 4.5 held him 166 ticks).
+                // That look would fail this test too: no turn, or it would be renewed every tick with no click.
                 pending = false;
                 method = "deferred";
                 return false;
@@ -444,8 +396,7 @@ public final class TurnFirst {
         }
         ViewFreeze.hold(player.getYRot(), player.getXRot());
         myLastHold = ViewFreeze.holdCount();
-        // From the yaw the server last HEARD: a hand-back and the next turn in one tick never reach it, and turning from the
-        // given-back yaw put a 327-degree step on the wire (GrimAC AimModulo360, testkit 422-boss-ss-autosolve-norotate-behind).
+        // From the yaw the server last HEARD, else a hand-back plus the next turn in one tick puts a huge step on the wire (AimModulo360).
         float heard = player instanceof com.killer560.hub.blink.mixin.BlinkReminderAccessor a ? a.killer560$yRotLast() : player.getYRot();
         float run = heard + Mth.wrapDegrees(yaw - heard);
         player.setYRot(run);

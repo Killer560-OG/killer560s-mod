@@ -12,18 +12,8 @@ import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
  * client-side is caught there and dispatched back into our own handler. When the handler that sent it IS that
  * handler, the result is unbounded recursion and a StackOverflowError.
  * <p>
- * That is not theoretical. killer560's {@code 26.1.2 (Dungeons)} instance crashed on it repeatedly - five reports
- * between 2026-09-25 and 2026-09-26, 156 frames of the same three lines:
- * <pre>
- *   AuctionHouseFeature.forwardToServer(AuctionHouseFeature.java:91)
- *     -> ClientPacketListener.sendCommand
- *       -> fabric-command-api-v2$onSendCommand -> ClientCommandInternals.executeCommand
- *         -> AuctionHouseFeature.lambda$register$1        (the same handler again)
- * </pre>
- * {@code FriendsListCommands} carried a class comment asserting the opposite - "it is NOT re-typed into the chat
- * box, so it can't loop back through this same client command". The reasoning was right about the chat box and
- * wrong about the interception point, which is the method itself. That is his "/fl crashes" report, and
- * {@code BazaarScreen}'s {@code /bz} had it too.
+ * That crashed real instances ({@code AuctionHouseFeature.forwardToServer} -> {@code sendCommand} -> Fabric's
+ * {@code onSendCommand} -> {@code executeCommand} -> the same handler again).
  * <p>
  * {@link ServerboundChatCommandPacket} is what vanilla itself puts on the wire for a command with nothing to sign,
  * so this is the same bytes Hypixel would have received - it simply leaves from below the client dispatcher, where
@@ -44,8 +34,8 @@ public final class ServerCommands {
      */
     public static boolean toServer(String command) {
         if (command == null || command.isBlank()) return false;
-        // Creation Cooldown's Block Instance Creation: the mod's own /joininstance sends (the /f7 shortcuts, Party
-        // Commands, Insta Clear Warning's requeue) leave here, below Fabric's ALLOW_COMMAND that catches typed ones.
+        // Creation Cooldown's Block Instance Creation: the mod's own /joininstance sends leave here, below Fabric's
+        // ALLOW_COMMAND that catches typed ones.
         if (com.killer560.hub.creationcooldown.CreationCooldownFeature.blocks(command)) return false;
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;

@@ -11,7 +11,7 @@ import java.util.ArrayDeque;
  * Holds a container CLOSE the mod sends while the server still has him moving, sprinting or sneaking, until its last input
  * and sprint are still ({@link InventoryWalkFeature#serverHasStillInput}); GrimAC's MultiActionsD (default config too) flags
  * a close sent that way, and Auto Close Chest sends one for a chest opened on the run with no screen to release the keys.
- * Chat and commands are NEVER held (chatnow-1112 / stillhold-1113: mod chat leaves the moment it is requested). The one
+ * Chat and commands are NEVER held. The one
  * choke point is the head of {@code Connection.send} ({@link com.killer560.hub.util.mixin.StillHoldMixin}). Order is kept,
  * one held close leaves per {@link #GAP_TICKS} client ticks, bounded by {@link #CAP}.
  */
@@ -39,9 +39,9 @@ public final class StillHold {
     }
 
     /**
-     * A server-opened window (render thread, HEAD of handleOpenScreen) makes every held close stale: the server already replaced
-     * the window it was for, and Hypixel closes whatever window is open on any close, so a late one shut the next terminal
-     * (termclose-1115: Fast Leap's hidden-menu close, held while he sprinted, went out the tick the terminal released his keys).
+     * A server-opened window (render thread, HEAD of handleOpenScreen) makes every held close stale: the server already
+     * replaced the window it was for, and Hypixel closes whatever window is open on any close, so a late one shut the
+     * next terminal.
      */
     public static void onServerOpen() {
         if (Minecraft.getInstance().isSameThread()) {
@@ -51,9 +51,7 @@ public final class StillHold {
 
     /**
      * A server close of window N (render thread, HEAD of handleContainerClose) makes a held close for N stale, and Hypixel
-     * answers a close of a window it already shut with a close of its own that vanilla applies to whatever is open now
-     * (termclose-1118: Fast Leap's held close went out 2-5 s after the leap window had shut, as he stopped at a terminal or
-     * pressed /stats, and the echo shut the terminal; 97 of 99 held closes that day were for windows already closed).
+     * answers a close of a window it already shut with a close of its own that vanilla applies to whatever is open now.
      */
     public static void onServerClose(int containerId) {
         if (!HELD.isEmpty() && Minecraft.getInstance().isSameThread()) {

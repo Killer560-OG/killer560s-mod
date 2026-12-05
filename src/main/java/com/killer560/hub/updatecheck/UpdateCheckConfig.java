@@ -12,15 +12,8 @@ import java.nio.file.Path;
 /**
  * Whether to say, once per launch, that a newer release exists - see {@link UpdateCheckFeature}.
  *
- * <p>On by default, which is the one place this departs from "new features ship disabled". killer560 is opening
- * the mod up beyond friends (2026-09-28), and the failure it prevents is the one that costs him the most: a
- * stranger running a months-old jar, hitting something already fixed, and reporting it. A notice nobody has
- * switched on cannot do that.
- *
- * <p>It is still ONE check, at startup, and never again that session. The class it lives beside was deliberately
- * written click-only with "no background polling, matching his explicit requirement" - that rule was about the
- * mod quietly talking to the network over and over, and a single check on launch is not that. The toggle is here
- * so anyone who disagrees can have the old behavior back.
+ * <p>On by default, so a stranger on a months-old jar is told. It is still ONE check per session, never polling;
+ * the toggle turns it off.
  */
 public final class UpdateCheckConfig {
 

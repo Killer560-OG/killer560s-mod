@@ -25,35 +25,11 @@ import java.util.Map;
 import com.killer560.hub.compat.McRender;
 
 /**
- * Teammate Highlight - boxes your dungeon party in the world, colored by their dungeon class, with optional name and
- * distance labels.
+ * Teammate Highlight: boxes your dungeon party, colored by class ({@link DungeonClass#color()}), with optional name and
+ * distance labels. Box styles only (the glow outline belongs to the {@code cheatutils} mixins). Teammates and classes
+ * come from {@link PartyTracker}; line of sight uses a {@code Level#clip} raycast, and Through Walls is cheat-only.
  * <p>
- * Ported from (box/outline switch, "Highlight Self" option,
- * teammate-role color, wire + fill box). The default style is vanilla's entity glow outline with a box as the
- * alternative; this port keeps only the box styles - the glow path in this mod is the {@code cheatutils} WitherGlow
- * mixins, which only ask {@code MobEspFeature}, and those mixins are not this feature's to edit.
- * <p>
- * Reused, not rebuilt:
- * <ul>
- * <li><b>Who is a teammate and what class they are</b>: {@link PartyTracker#teammates()} / {@link PartyTracker#classOf}
- * (tab-list "[lvl] Name (Class XL)" parse shared with Class Colors / Leap Menu), and {@link PartyTracker#isDead} for
- * the "(DEAD)" skip.
- * <li><b>Class colors</b>: {@link DungeonClass#color()} - the same shared palette Class Colors paints nametags and
- * the tab list with, and that Live Map paints its teammate dots with. No second set of colors.
- * <li><b>Line of sight / through walls</b>: the same {@code Level#clip} raycast and the same two no-depth pipelines
- * {@code mobesp.MobEspFeature} uses (via {@link TeammatesEspRenderer}). Line-of-sight only is legit and is the only
- * option on the legit jar; Through Walls is cheat-build only, same rule as Dungeon Mob Highlight / Wither ESP.
- * <li><b>Label billboard</b>: the 26.1.2 nametag transform used by {@code f7spots.F7SpotsRenderer.renderLabel} and
- * Thorn's stun spots.
- * </ul>
- * <p>
- * <b>Object Hider:</b> {@code objecthider.ObjectHiderFeature.shouldHideEntity} cancels an entity's rendering. Its one
- * predicate that can match a real teammate is <b>Clean End</b> ({@code cleanEndHides}), which hides everything once
- * the boss is dead and only stops hiding {@code RemotePlayer}s again after the reward chests spawn. A highlight drawn
- * on a hidden teammate would be a box floating around nothing, so every candidate here is passed through
- * {@code shouldHideEntity} first and skipped while Object Hider is hiding them - the hider wins. Every other Object
- * Hider predicate matches armor stands, particles, arrows, sheep, creepers or dying dragons, none of which this
- * feature ever looks at, so there is nothing else to reconcile.
+ * Object Hider wins: a teammate it hides (Clean End) is skipped, or the box would float around nothing.
  */
 public final class TeammatesFeature {
 
@@ -73,8 +49,6 @@ public final class TeammatesFeature {
     private static void tick() {
         TeammatesConfig cfg = TeammatesConfig.getInstance();
         Minecraft client = Minecraft.getInstance();
-        // Dungeon only (the reference gates on Dungeons.players) - and DungeonState.isInDungeon is true on p3sim.net
-        // while the /killer560 sim override is on, so the feature works there too.
         if (!cfg.isEnabled() || !DungeonState.isInDungeon() || client.level == null || client.player == null) {
             targets = Map.of();
             return;
@@ -95,14 +69,13 @@ public final class TeammatesFeature {
             String name = player.getGameProfile().name();
             if (cfg.isSkipDead() && PartyTracker.isDead(name)) continue;
             if (ObjectHiderFeature.shouldHideEntity(player)) {
-                // Clean End (and only Clean End) can hide a real teammate - don't leave an empty box behind.
                 continue;
             }
             if (player.isRemoved() || (!self && player.distanceToSqr(client.player) > rangeSq)) continue;
             if (!self && !throughWalls && !hasLineOfSight(client, eye, player)) continue;
             DungeonClass clazz = PartyTracker.classOf(name);
             if (found == null) {
-                found = new LinkedHashMap<>(); // never mutated after it is published below
+                found = new LinkedHashMap<>(); // never mutated once published
             }
             found.put(player.getId(), clazz != null ? clazz.color() : cfg.getUnknownColor());
         }
@@ -116,15 +89,13 @@ public final class TeammatesFeature {
         for (String member : party) {
             if (member.equalsIgnoreCase(name)) return true;
         }
-        // Inside a dungeon the tab list is authoritative and always carries a class; a player the class parse knows
-        // is a teammate even if the party-chat list hasn't caught up (rejoin, leader transfer).
+        // The tab list is authoritative in a dungeon, even if the party-chat list has not caught up.
         if (PartyTracker.classOf(name) != null) return true;
-        // Nothing known at all (p3sim.net's tab list has no class entries and there is no party) - in a real
-        // dungeon the only other real players present are your party, so fall back to "every real player".
+        // Nothing known (p3sim.net has no class entries and no party): every real player is on your team.
         return party.isEmpty();
     }
 
-    /** {@code MobEspFeature.hasLineOfSight} - a real block raycast from the camera to the target's eyes. */
+    /** A block raycast from the camera to the target's eyes. */
     private static boolean hasLineOfSight(Minecraft client, Vec3 eye, Entity target) {
         BlockHitResult result = client.level.clip(new ClipContext(
                 eye, target.getEyePosition(), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, target));
@@ -141,8 +112,7 @@ public final class TeammatesFeature {
         float lineWidth = cfg.getLineWidth();
         float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         Vec3 selfPos = client.player.getPosition(partialTick);
-        // Boxes into two reusable lists drawn with one call each, labels after them (FPS pass, 2026-10-15: a fill call,
-        // an outline call and a String.format per teammate per frame before). Same boxes, colors and text.
+        // Boxes go into two reusable lists drawn with one call each, labels after.
         FILLS.clear();
         LINES.clear();
         int labels = 0;
@@ -201,13 +171,12 @@ public final class TeammatesFeature {
     private record Label(String name, int mode, long metres, String text) {
     }
 
-    /** {@code F7SpotsRenderer.labelText}: name, name + distance, or distance alone; null when neither is on. */
+    /** Name, name + distance, or distance alone; null when neither is on. */
     private static String labelText(TeammatesConfig cfg, int id, String name, double distance) {
         boolean showName = cfg.isShowName();
         boolean showDistance = cfg.isShowDistance();
         if (!showName && !showDistance) return null;
         if (!showDistance) return name;
-        // Math.round is String.format("%.0f")'s HALF_UP for a distance (never negative), without the Formatter.
         long metres = Math.round(distance);
         int mode = showName ? 1 : 0;
         Label cached = LABELS.get(id);
@@ -215,7 +184,7 @@ public final class TeammatesFeature {
             return cached.text();
         }
         if (LABELS.size() > 64) {
-            LABELS.clear(); // ids of players long gone; the party is never this big
+            LABELS.clear(); // bound the cache
         }
         String d = metres + "m";
         String text = showName ? name + " §7(" + d + ")" : d;
@@ -223,7 +192,7 @@ public final class TeammatesFeature {
         return text;
     }
 
-    /** {@code F7SpotsRenderer.renderLabel} - the same billboard transform Thorn's stun spots use. */
+    /** The billboard transform Thorn's stun spots use. */
     private static void renderLabel(LevelRenderContext context, double x, double y, double z,
                                     String text, int color) {
         PoseStack poseStack = context.poseStack();

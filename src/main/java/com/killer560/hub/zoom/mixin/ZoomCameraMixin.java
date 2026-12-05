@@ -10,11 +10,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * Narrows the field of view Zoom asks for.
  *
- * <p>The hook is {@code Camera.calculateFov(F)F} (private, the same on 26.1.2 and 26.2, javap 2026-10-19). {@code Camera.update}
- * stores its result in the {@code fov} field and hands that field straight to {@code setupPerspective} (the level's projection)
- * and {@code createProjectionMatrixForCulling}. {@code Camera.getFov()} only reads the field back and is NOT on the render path,
- * which is why the first version (injecting into {@code getFov}) did nothing. Hooking only here also avoids a double zoom:
- * {@code getFov} now returns the already-zoomed value. {@code calculateHudFov} (the hand) is left alone on purpose.
+ * <p>The hook is {@code Camera.calculateFov(F)F} (private). {@code Camera.update} stores its result in the {@code fov}
+ * field and hands that field straight to {@code setupPerspective} and {@code createProjectionMatrixForCulling}.
+ * {@code Camera.getFov()} only reads the field back and is NOT on the render path (a hook there does nothing), and
+ * hooking only here avoids a double zoom. {@code calculateHudFov} (the hand) is left alone on purpose.
  */
 @Mixin(Camera.class)
 public abstract class ZoomCameraMixin {

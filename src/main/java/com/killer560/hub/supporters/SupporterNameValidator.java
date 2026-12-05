@@ -1,13 +1,8 @@
 package com.killer560.hub.supporters;
 
 /**
- * Client-side mirror of the relay's {@code POST /supporters/me} validation rules
- * (SUPPORTERS-CONTRACT-V2.md: "same rules as before" - max 32 visible characters after stripping {@code &}
- * codes, only {@code &0-9a-fk-or}, the slur filter). Checked by {@code SupportersAutoShare} before it ever
- * pushes your Cosmetics tab name to the relay, so a stray {@code &} code or an over-length name is caught
- * instantly instead of via a 400 a network hop away. The relay remains the real authority for all of this -
- * this only saves the common-case round trip; a name that somehow passes here but not the relay still comes
- * back as an inline 400 error same as always.
+ * Client mirror of the relay's {@code POST /supporters/me} rules (32 visible characters, only {@code &0-9a-fk-or},
+ * slur filter), so a bad name is caught before the round trip. The relay stays the authority.
  */
 public final class SupporterNameValidator {
 
@@ -17,8 +12,7 @@ public final class SupporterNameValidator {
     private SupporterNameValidator() {
     }
 
-    /** @return {@code null} if {@code rawName} (as typed - {@code &} codes and all) is valid to send to the
-     *  relay, or a short human-readable reason it isn't. */
+    /** @return {@code null} if valid to send, else a short reason. */
     public static String validate(String rawName) {
         String name = rawName == null ? "" : rawName;
         int visible = 0;
@@ -28,7 +22,7 @@ public final class SupporterNameValidator {
                 if (i + 1 >= name.length() || VALID_CODES.indexOf(name.charAt(i + 1)) < 0) {
                     return "Unknown color code - only &0-9, &a-f, &k-o and &r are allowed.";
                 }
-                i++; // the code letter itself isn't a visible character either
+                i++;
                 continue;
             }
             visible++;

@@ -8,12 +8,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Intercepts outgoing chat before vanilla sends it. {@code handleChatInput} normalizes the typed
- * text, adds it to chat history (if {@code addToHistory}), then either sends it as a command
- * (leading "/") or a plain chat message - see the real (decompiled) method body this mirrors.
- * When Chat Translate is on and the line isn't a command, {@link TranslateFeature#tryIntercept}
- * takes over: it still adds the original (untranslated) text to history so it matches what was
- * typed, but sends the translated text instead.
+ * Intercepts outgoing chat before vanilla sends it. When Chat Translate is on and the line isn't a command,
+ * {@link TranslateFeature#tryIntercept} adds the original text to history but sends the translation.
  */
 @Mixin(ChatScreen.class)
 public abstract class ChatScreenMixin {

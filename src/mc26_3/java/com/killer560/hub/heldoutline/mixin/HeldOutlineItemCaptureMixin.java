@@ -14,12 +14,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * 26.3 copy. 26.3 has no {@code ItemInHandRenderer.renderItem}: {@code FirstPersonHandsAndItemsRenderer.submitArmWithItem}
- * submits the hand's {@code ItemStackRenderState} (main or off hand, picked by the {@code InteractionHand} argument)
- * straight through {@code ItemStackRenderState.submit} (javap, 26.3). So this marks which hand is being drawn from
- * HEAD to every RETURN, and {@link HeldOutlineItemStateMixin} records the submit itself - at that method's HEAD, so it
- * sees the pose after every other mod's transforms (Held Item Transform injects just before the same submit call).
- * Read-only: the vanilla draw is untouched.
+ * 26.3 copy: marks which hand {@code submitArmWithItem} is drawing, from HEAD to every RETURN; {@link HeldOutlineItemStateMixin}
+ * records the submit itself at that method's HEAD, so it sees the pose after every other mod's transforms (Held Item
+ * Transform injects just before the same call). Read-only: the vanilla draw is untouched.
  */
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
 public abstract class HeldOutlineItemCaptureMixin {

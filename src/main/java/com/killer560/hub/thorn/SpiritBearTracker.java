@@ -25,21 +25,17 @@ import java.util.Set;
 /**
  * Spirit Bear kill counter + spawn timer + overkill counter for the Thorn fight.
  * <p>
- * <b>Kill counter / timer - a faithful port of the known signal</b>
- * (fetched 2026-09-15; other implementations use the identical signal and identical coordinates). The arena has a ring of blocks at y=77
- * that turns from {@code COAL_BLOCK} to {@code SEA_LANTERN} one block per spirit-animal kill; when the ring is full the
- * Spirit Bear spawns. The wiki (hypixelskyblock.minecraft.wiki/w/Thorn) and all the implementations agree on the thresholds:
+ * <b>Kill counter / timer</b>: the arena has a ring of blocks at y=77 that turns from {@code COAL_BLOCK} to
+ * {@code SEA_LANTERN} one block per spirit-animal kill; when the ring is full the Spirit Bear spawns. Thresholds:
  * <b>F4 = 25 kills (25 ring blocks), M4 = 30 kills (30 ring blocks)</b>. The last block to light is always
- * {@code (7, 77, 34)}; it lighting starts a 68-tick spawn timer (other implementations 68, 68, 69
- * "68-70"); it going back to coal means the bear cycle is over (timer back to "not spawned").
+ * {@code (7, 77, 34)}; it lighting starts a 68-tick spawn timer; it going back to coal means the bear cycle is over
+ * (timer back to "not spawned").
  * <p>
- * Differences from the reference, all behavior-preserving: the reference reacts to block-update packets through its own mixin event;
- * this polls the 25/30 fixed positions once per client tick (no mixin needed, and a mid-fight join/relog picks up the
- * ring's current state instead of starting at 0). Kills = number of lit ring blocks, which equals the clamped
- * +1/-1 transition count. The timer counts server ticks (ping-packet based); this counts client ticks, so it can
- * drift slightly under lag (same caveat as this mod's Tick Timers).
+ * This polls the 25/30 fixed positions once per client tick (no mixin, and a mid-fight join/relog picks up the ring's
+ * current state). Kills = number of lit ring blocks. The timer counts client ticks, so it can drift slightly under
+ * lag (as Tick Timers).
  * <p>
- * <b>Overkill - this mod's own addition</b> (no public mod has one; several were searched). Once the ring is full it can't show further kills, so overkill counts
+ * <b>Overkill</b>: once the ring is full it can't show further kills, so overkill counts
  * spirit-animal deaths directly: a non-player, non-armor-stand, non-Ghast living entity that goes into its death state
  * ({@link LivingEntity#isDeadOrDying()} - vanilla sets health 0 on the client when the server sends the death entity
  * event) while the fight is active. Each ring block that lights is paired with one observed death (either order, within
@@ -53,14 +49,14 @@ public final class SpiritBearTracker {
 
     public static final int F4_KILLS = 25;
     public static final int M4_KILLS = 30;
-    /** Other implementations {@code bearSpawnTime} = 68 ticks. */
+    /** Spawn time after the last ring block lights: 68 ticks. */
     public static final int BEAR_SPAWN_TICKS = 68;
     private static final int PAIR_WINDOW_TICKS = 40;
 
-    /** The reference {@code lastBlockLocation} - the final ring block to light in both F4 and M4. */
+    /** The final ring block to light in both F4 and M4. */
     private static final BlockPos LAST_BLOCK = new BlockPos(7, 77, 34);
 
-    /** Other implementations {@code f4BlockLocations} (25). */
+    /** The F4 ring block locations (25). */
     private static final BlockPos[] F4_RING = {
             new BlockPos(-3, 77, 33), new BlockPos(-9, 77, 31), new BlockPos(-16, 77, 26), new BlockPos(-20, 77, 20), new BlockPos(-23, 77, 13),
             new BlockPos(-24, 77, 6), new BlockPos(-24, 77, 0), new BlockPos(-22, 77, -7), new BlockPos(-18, 77, -13), new BlockPos(-12, 77, -19),
@@ -103,8 +99,7 @@ public final class SpiritBearTracker {
     }
 
     public static void reset(String reason) {
-        // Every state below changes only inside tick(), which counts a tick first; ThornFeature calls this each tick
-        // while the counter is off in the boss room, and a fresh ring array per tick was pure garbage.
+        // State changes only inside tick(); ThornFeature calls this each tick, so no fresh ring array per tick.
         if (tickCount == 0 && activeRing == null) return;
         ringState = new Boolean[M4_RING.length];
         activeRing = null;
@@ -137,7 +132,7 @@ public final class SpiritBearTracker {
         tickCount++;
         int step = STEP.take();
         if (timer > 0) {
-            timer = Math.max(0, timer - step); // server ticks (2026-11-03) ping-based timer
+            timer = Math.max(0, timer - step);
             if (timer == 0) {
                 com.killer560.hub.util.TickAudit.predict("Spirit Bear", 0);
             }
@@ -157,7 +152,7 @@ public final class SpiritBearTracker {
                 }
             }
             if (now == null) {
-                // Unknown this tick - keep the last known state so a chunk hiccup doesn't count as a change.
+                // Unknown this tick: keep the last state so a chunk hiccup is not a change.
                 if (Boolean.TRUE.equals(ringState[i])) {
                     lit++;
                 }
@@ -237,8 +232,7 @@ public final class SpiritBearTracker {
             }
         }
         if (fullNow && !pendingDeaths.isEmpty()) {
-            // A full ring can't light any more blocks, so deaths still waiting for one (several mobs dying together
-            // on the last kill) were beyond the threshold.
+            // A full ring lights no more blocks, so deaths still waiting for one were beyond the threshold.
             overkill += pendingDeaths.size();
             pendingDeaths.clear();
         }
@@ -267,13 +261,8 @@ public final class SpiritBearTracker {
         pendingDeaths.clear();
     }
 
-    /**
-     * killer560: "For overkill chat make an option to send it to party chat as well." One short, plain line
-     * per bear cycle - the same {@code /pc <text>} path {@code blessings.BlessingTracker#sendPartyMessage} /
-     * {@code posmsg.PosmsgFeature#dispatch} already use for a legit, once-per-event party announcement, so
-     * Translate/Auto Correct/Chat Emotes can't rewrite it mid-run. Never sent solo: {@link PartyTracker#teammates()}
-     * empty means Hypixel has no party to route "/pc" to (same "no party" check {@code bridge}'s adapters use).
-     */
+    /** One short party line per bear cycle, via {@code /pc <text>} like {@code BlessingTracker#sendPartyMessage}, so
+     *  Translate/Auto Correct can't rewrite it. Never sent solo: empty {@link PartyTracker#teammates()} means no party. */
     private static void sendOverkillToParty(int cycle, int overkillCount) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || !SkyblockGate.allows() || PartyTracker.teammates().isEmpty()) return;
@@ -288,7 +277,7 @@ public final class SpiritBearTracker {
         }
     }
 
-    /** The reference F4Features: a Player entity whose name starts with "spirit bear" (case-insensitive). */
+    /** A Player entity whose name starts with "spirit bear" (case-insensitive). */
     static boolean isSpiritBear(Entity entity) {
         return entity instanceof Player p && p.getName().getString().regionMatches(true, 0, "spirit bear", 0, 11);
     }
@@ -302,16 +291,9 @@ public final class SpiritBearTracker {
 
     /** HUD states: "§d17/25", "§e3.40s", "§eSpawning...", "§aAlive!" (+ "§7Killed" once a seen bear is gone).
      * <p>
-     * killer560 (2026-09-21 follow-up): "For spirit bear timer make it count down in .05 seconds as well
-     * (ticks but in seconds)." {@link #timer} already IS the tick count (see the "spawning in Nt" log
-     * above), and one server tick is 0.05s, so this just multiplies by 0.05 and prints two decimals - no
-     * separate rounding step to fall out of sync with it. This replaces the earlier "~Ns" ceiling-rounded
-     * display, which existed specifically to avoid claiming this precision; killer560 has now explicitly
-     * asked for it instead, so the "~" is gone and the number is exact per the tracked tick. The same
-     * client-tick-drifts-under-lag caveat as the rest of this tracker (see class doc) still applies to the
-     * SOURCE tick count, not to this formatting. "Alive!" still waits for {@link #bearAliveNow} - the real
-     * entity-spawn signal - rather than firing the instant this countdown hits zero; "Spawning..." covers
-     * the gap if the guess was a little early. */
+     * The countdown is {@link #timer} ticks times 0.05 s, two decimals; it drifts with client ticks under lag (see class
+     * doc). "Alive!" waits for {@link #bearAliveNow}, the real entity-spawn signal, not the countdown hitting zero;
+     * "Spawning..." covers the gap if the guess was early. */
     static String stateText() {
         if (timer < 0) return "§d" + kills + "/" + maxKills();
         if (timer > 0) return "§e" + String.format(Locale.US, "%.2f", timer * 0.05) + "s";

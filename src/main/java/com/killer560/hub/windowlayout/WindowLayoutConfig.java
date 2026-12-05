@@ -28,8 +28,7 @@ public final class WindowLayoutConfig {
     private boolean respectTaskbar = true;
     private int pickerKeyCode = -1;
     private boolean restoreOnLaunch = false;
-    /** Full Monitor (count == 1) ends in borderless fullscreen rather than a plain full-size window
-     *  (killer560, 2026-09-15). Default ON: picking Full Monitor is asking for the whole screen. */
+    /** Full Monitor (count == 1) ends in borderless fullscreen rather than a plain full-size window. Default ON. */
     private boolean fullMonitorBorderless = true;
 
     private boolean hasLastPlacement = false;

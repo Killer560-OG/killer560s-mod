@@ -9,8 +9,7 @@ package com.killer560.hub.util;
  * scancodes and whose mouse buttons are 1-based (left 1, middle 2, right 3). So a stored code is translated at
  * the boundary by {@code compat.McInput} (identity on 26.2) and never compared with a code that came from
  * Minecraft ({@code KeyEvent.key()}, {@code KeyMapping} values, {@code InputConstants.KEY_*}) without going
- * through it. GLFW itself is not on the 26.3 classpath, hence this copy of its numbers. Values are from
- * {@code javap -constants org.lwjgl.glfw.GLFW} (LWJGL 3.4.1), 2026-11-01.
+ * through it. GLFW itself is not on the 26.3 classpath, hence this copy of its numbers (LWJGL 3.4.1).
  */
 public final class Keys {
 

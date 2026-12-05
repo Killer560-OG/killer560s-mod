@@ -10,21 +10,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Hides the vanilla item/tooltip/label rendering for real slots while Custom GUI mode is showing -
- *  {@link TerminalSolverFeature#renderOverlay} draws its own replacement panel instead, so the real
- *  (still fully functional, just invisible) slots would otherwise be redundant clutter behind it. Same
- *  three injection points {@code StorageOverlaySlotMixin} already uses for the exact same reason.
- *  Applies to every type uniformly, Melody included since round 6 (2026-09-09) folded it into the same
- *  full hide-and-redraw treatment as everything else.
+/** Hides the vanilla item/tooltip/label rendering for real slots while Custom GUI mode shows ({@link TerminalSolverFeature#renderOverlay}
+ *  draws the replacement panel), the same three injection points as {@code StorageOverlaySlotMixin}. Every type, Melody included.
  *  <p>
- *  Hidden slots are not hoverable either (killer560, 2026-10-15: "if you can see my mouse it still lights up squares
- *  from the old gui. Those old squares should be unclickable and not show up when hovered"). Vanilla's private
- *  {@code getHoveredSlot(double, double)} is the one place {@code hoveredSlot} comes from ({@code extractContents}
- *  assigns it every frame; javap 26.1.2 and 26.2), and the slot highlight, the tooltip, the hotbar-number / drop /
- *  pick-block keys, the scroll actions and every other feature's hover read that field. Answering null there while the
- *  Custom GUI is up turns all of them off for the hidden slots at once; the panel's own squares do their own hit-test
- *  ({@code TerminalSolverFeature.customGuiSlotAt}) and are untouched. Since 2026-11-01 that null comes from the shared
- *  {@code containercover.ContainerCover} (registered in {@code Killer560ModClient}), which every GUI drawn over a menu uses. */
+ *  Hidden slots are not hoverable either: vanilla's private {@code getHoveredSlot(double, double)} is the one source of
+ *  {@code hoveredSlot}, which the highlight, tooltip, hotbar/drop/pick-block keys and every other feature's hover read, so
+ *  answering null there turns them all off at once. That null comes from the shared {@code containercover.ContainerCover}.
+ *  The panel's own squares hit-test with {@code TerminalSolverFeature.customGuiSlotAt}. */
 @Mixin(AbstractContainerScreen.class)
 public abstract class TerminalSolverSlotMixin {
 

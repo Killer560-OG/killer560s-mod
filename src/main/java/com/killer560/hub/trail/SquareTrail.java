@@ -4,20 +4,15 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.world.phys.AABB;
 
 /**
- * The Squares trail for one player (killer560's item 8.4: "one square per tick, 1-100, orange while grounded, blue
- * while airborne, nothing while standing still"): a fixed-capacity ring of the feet positions sampled each tick, drawn
- * as thin flat boxes. The local trail ({@link TrailFeature}) and each shared one ({@link RemoteTrails}) own one.
- * <p>
- * Parallel primitive arrays sized to {@link TrailConfig#MAX_LENGTH} instead of a List, so sampling and drawing never
- * allocate; the length setting only decides how much of the ring is drawn.
+ * The Squares trail: a fixed-capacity ring of the feet positions sampled each tick, drawn as thin flat boxes, one per
+ * player. Parallel primitive arrays sized to {@link TrailConfig#MAX_LENGTH} so sampling and drawing never allocate;
+ * the length setting only decides how much of the ring is drawn.
  */
 final class SquareTrail {
 
-    /** The airborne color - a bright blue that reads clearly against the grounded green. */
     private static final int AIRBORNE_BLUE = 0x2299FF;
-    /** Green while grounded (killer560, 2026-09-21: "make the on ground color green instead of orange"). */
     private static final int GROUNDED_GREEN = 0x55FF55;
-    /** How thick (in blocks) each flat square is drawn - just enough to not z-fight with the ground. */
+    /** Square thickness in blocks: just enough not to z-fight with the ground. */
     private static final float SQUARE_THICKNESS = 0.04f;
     /** Squared distance (blocks) below which the player is standing still - filters idle jitter. */
     private static final double STILL_EPSILON_SQ = 0.02 * 0.02;
@@ -73,9 +68,8 @@ final class SquareTrail {
         }
     }
 
-    /** One tick's feet position: lays a square when it moved since the last sample. A step past
-     *  {@link TeleportMode#MIN_JUMP} is a teleport: Break lays only the landing square (a gap before it), Connect and Arc
-     *  lay squares along the straight line or the arc from where he left to where he landed. */
+    /** One tick's feet position: lays a square when it moved. A step past {@link TeleportMode#MIN_JUMP} is a teleport:
+     *  Break lays only the landing square, Connect and Arc lay squares along the line or arc between the points. */
     void sample(double x, double y, double z, boolean onGround, TeleportMode onTeleport) {
         if (hasLast) {
             double dx = x - lastX;
@@ -103,8 +97,7 @@ final class SquareTrail {
         hasLast = true;
     }
 
-    /** Draws the newest {@code length} squares, {@code squareSize} blocks across, fading toward the tail when asked.
-     *  Returns how many were drawn. */
+    /** Draws the newest {@code length} squares, fading toward the tail when asked; returns how many were drawn. */
     int render(LevelRenderContext context, int length, float squareSize, int opacityPercent, boolean fade) {
         int visible = Math.min(size, length);
         if (visible <= 0) return 0;
@@ -123,8 +116,6 @@ final class SquareTrail {
             double x = xs[idx];
             double y = ys[idx];
             double z = zs[idx];
-            // The same box renderFilledBox drew per square, collected and drawn in one call (FPS pass, 2026-10-15: an
-            // AABB, a lambda and a camera-space push per square per frame before, up to 100 squares).
             BATCH.add(x - half, y, z - half, x + half, y + SQUARE_THICKNESS, z + half, rgb[0], rgb[1], rgb[2], alpha);
             drawn++;
         }

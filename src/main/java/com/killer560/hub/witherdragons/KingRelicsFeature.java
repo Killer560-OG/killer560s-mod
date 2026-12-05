@@ -47,28 +47,22 @@ import java.util.regex.Pattern;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * M7 Phase 5 relic helpers - port of the {@code KingRelics} module
- * plus:
+ * M7 Phase 5 relic helpers:
  * <ul>
- * <li>Relic spawn timer: Necron's "All this, for nothing..." line starts a {@code Relic Spawn Ticks} (the reference default
- * 38) server-tick countdown shown on the "King Relic Timer" HUD.
- * <li>Held relic (by Skyblock id, or the "Corrupted &lt;Colour&gt; Relic" name) highlights its own cauldron
- * (the reference relic beacon / the reference relic box), with an optional tracer.
- * <li>Your placement: the reference times a cauldron/anvil click while holding a relic from the Necron line. Here the click
- * only counts once the relic actually leaves your inventory within 1s, so a click on the wrong cauldron (which
- * Hypixel rejects) doesn't record a bogus time.
- * <li>Party placements: the check - an armor stand wearing a relic head standing on a relic's cauldron
- * x/z (&lt; 1.5 blocks) means that relic is placed; who picked it comes from "X picked the Corrupted Y Relic!".
- * Summary once all five are placed.
- * <li>Relic spawn: the first relic head equipped on an armor stand after the Necron line (the reference "relic spawned in").
- * The reference only checks this while you already hold a relic, which can't happen before they spawn - that gate is dropped.
+ * <li>Relic spawn timer: Necron's "All this, for nothing..." line starts a {@code Relic Spawn Ticks} server-tick
+ * countdown shown on the "King Relic Timer" HUD.
+ * <li>The held relic (by Skyblock id, or the "Corrupted &lt;Colour&gt; Relic" name) highlights its own cauldron, with an
+ * optional tracer.
+ * <li>Your placement: a cauldron/anvil click while holding a relic only counts once the relic leaves your inventory
+ * within 1s, so a click on the wrong cauldron (which Hypixel rejects) records no time.
+ * <li>Party placements: an armor stand wearing a relic head on a relic's cauldron x/z (&lt; 1.5 blocks) means that
+ * relic is placed; who picked it comes from "X picked the Corrupted Y Relic!". Summary once all five are placed.
+ * <li>Relic spawn: the first relic head equipped on an armor stand after the Necron line.
  * </ul>
  * Everything also feeds {@link P5Splits} for the Split Timers "Relic" lines. Info/render only (legit).
  */
 public final class KingRelicsFeature {
 
-    // The reference KingRelics.relicPickupRegex (the Necron line that starts P5)
-    // The reference M7Relics.relicPickUpRegex
     private static final Pattern PICKUP = Pattern.compile("^(\\w{3,16}) picked the Corrupted (\\w{3,6}) Relic!$");
 
     private static long p5StartTick = 0L;
@@ -95,8 +89,7 @@ public final class KingRelicsFeature {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("KingRelicsFeature", client -> onClientTick()));
         LevelRenderEvents.COLLECT_SUBMITS.register(com.killer560.hub.util.FeatureGuard.collectFeatures(
                 com.killer560.hub.util.FeatureBits.register("King Relics render", () -> WitherDragonsConfig.getInstance().isRelicsEnabledRaw() && WitherDragonsConfig.getInstance().isRelicHighlightRaw()), KingRelicsFeature::onWorldRender));
-        // FAIL from a client UseBlockCallback/AttackBlockCallback sends nothing (see AutoRoutesEditInput): Block Wrong Relic
-        // drops the click before onBlockClick could record it as a placement.
+        // FAIL from a client callback sends nothing: Block Wrong Relic drops the click before onBlockClick records it.
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             if (hit != null) {
                 if (shouldBlockRelicClick(player, level, hit.getBlockPos())) return InteractionResult.FAIL;
@@ -138,13 +131,11 @@ public final class KingRelicsFeature {
         String plain = com.killer560.hub.util.ChatObserver.strip(message);
         if (plain == null) return;
         Minecraft client = Minecraft.getInstance();
-        // The reference gates on "in boss + M7" rather than the y<=45 P5 check: players can still be above y 45
-        // when Necron's last line arrives.
-        // F7 has no Phase 5 (Necron's line ends the run there) - only M7, p3sim, or the manual sim override.
+        // In boss + M7 rather than the y<=45 P5 check: players can still be above y 45 when Necron's last line arrives.
+        // F7 has no Phase 5 (Necron's line ends the run there): only M7, p3sim, or the manual sim override.
         boolean inBoss = (DungeonState.isBossPhaseActive() && (DungeonState.isSimOverrideActive() || !"F7".equals(DungeonState.getFloor())))
                 || P5State.isP3Sim(client);
-        // Necron's line always (re)starts P5, as before; a Wither King line only when P5 has not started - he keeps
-        // talking through P5, and every one of his lines also matches.
+        // Necron's line always (re)starts P5; a Wither King line only when P5 has not started (every one of his lines matches).
         if (inBoss && com.killer560.hub.fastleap.Floor7Tracker.P5_START.matcher(plain).matches() && (p5StartTick == 0L || plain.startsWith("[BOSS] Necron"))) {
             reset();
             p5StartTick = PerTickServerClock.now();
@@ -222,7 +213,7 @@ public final class KingRelicsFeature {
         }
     }
 
-    /** The reference {@code EntityEvent.SetItemSlot}: a relic head on an armor stand = relics have spawned. */
+    /** A relic head on an armor stand = relics have spawned. */
     static void onEquipment(ClientboundSetEquipmentPacket packet) {
         if (!active() || p5StartTick == 0L || announcedSpawn) return;
         for (var pair : packet.getSlots()) {
@@ -311,7 +302,7 @@ public final class KingRelicsFeature {
         }
     }
 
-    /** {@code Relic.entries.find { inventory contains item with that id }}. */
+    /** The first relic found in the inventory, or null. */
     private static KingRelic heldRelic() {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return null;
@@ -338,19 +329,18 @@ public final class KingRelicsFeature {
         AABB block = new AABB(p);
         WorldRenderUtils.renderFilledBox(context, block, c[0], c[1], c[2], 0.35f);
         WorldRenderUtils.renderOutlineBox(context, block.inflate(0.002), c[0], c[1], c[2], 1f, 3f);
-        // The reference drawCustomBeacon: a tall beam over the cauldron so it's findable from across the room.
+        // A tall beam over the cauldron so it's findable from across the room.
         AABB beam = new AABB(p.getX() + 0.35, p.getY() + 1, p.getZ() + 0.35, p.getX() + 0.65, p.getY() + 40, p.getZ() + 0.65);
         WorldRenderUtils.renderFilledBox(context, beam, c[0], c[1], c[2], 0.25f);
         if (cfg.isRelicTracer()) {
-            // WorldRenderUtils.tracerOrigin(context), not client.player.getEyePosition() - see that method's doc for
-            // the head-instead-of-crosshair bug killer560 reported on doorkeys/wither ESP's tracers.
+            // tracerOrigin, not the eye position: the tracer starts at the crosshair, not the head.
             WorldRenderUtils.renderLineStrip(context, List.of(WorldRenderUtils.tracerOrigin(context),
                     new Vec3(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5)), c[0], c[1], c[2], 1f, 2f);
         }
     }
 
 
-    /** The reference "Relic Hud": "Relics: 1.85s" while the relic spawn countdown runs. */
+    /** "Relics: 1.85s" while the relic spawn countdown runs. */
     public static final class RelicTimerHudElement extends BasicHud {
         public RelicTimerHudElement() {
             super("king_relic_timer", "King Relic Timer", 10, 240);
@@ -358,7 +348,6 @@ public final class KingRelicsFeature {
 
         @Override
         public int width() {
-            // The drawn text (it was a fixed 90).
             String text = text();
             return com.killer560.hub.hud.HudText.width(text != null ? text : "§3Relics: 1.90s");
         }
@@ -373,7 +362,7 @@ public final class KingRelicsFeature {
             if (!cfg.isRelicsEnabled() || !cfg.isRelicSpawnTimer()) return null;
             if (McCompat.screen(client) instanceof HudEditorScreen) return "§3Relics: 1.90s";
             if (!HudVisibility.hidesHud() && relicTicksToSpawn > 0) {
-                // Changes once a server tick; it was a String.format every frame (and again for width()), 2026-10-15.
+                // Changes once a server tick: cached, not formatted every frame.
                 int ticks = relicTicksToSpawn;
                 if (ticks != cachedTicks || cachedText == null) {
                     String t = "§3Relics: " + String.format(Locale.US, "%.2f", ticks / 20f) + "s";
@@ -391,7 +380,7 @@ public final class KingRelicsFeature {
 
         @Override
         public boolean isEnabledInSettings() {
-            // Settings only - F7/M7 is the draw stamp's half of the answer.
+            // Settings only.
             WitherDragonsConfig cfg = WitherDragonsConfig.getInstance();
             return cfg.isRelicsEnabled() && cfg.isRelicSpawnTimer();
         }

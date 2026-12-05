@@ -11,13 +11,8 @@ import java.util.regex.Pattern;
 /**
  * The one place an automatic {@code /gfs} (get from sacks) is sent from: Auto GFS and Architect's First Draft's Auto Get.
  * <p>
- * killer560 (2026-10-15) sent a screenshot of an F7 run on p3sim.net with chat full of "Unknown or incomplete command.
- * See below for error / gfs ender_pearl 16&lt;--[HERE]", several a second. That spam was another mod's Auto GFS (his
- * killer560smod Auto GFS was off and the log has no "Auto GFS:" line), but ours had the same hole: it gated on
- * "Hypixel or p3sim", never read the reply, and asked again every check interval for as long as the pearls failed to
- * arrive. So every sender here: sends only on Hypixel Skyblock (p3sim has no sacks), one command at a time, waits for
- * the answer ({@link #awaiting}) before anything else may be sent, and on an unknown-command reply stops for the rest
- * of the connection and says so once.
+ * Every sender here sends only on Hypixel Skyblock, one command at a time, waits for the answer ({@link #awaiting})
+ * before anything else may be sent, and on an unknown-command reply stops for the rest of the connection and says so once.
  */
 public final class SackCommands {
 
@@ -28,8 +23,7 @@ public final class SackCommands {
 
     /**
      * Vanilla's unknown-command reply ({@code command.unknown.command}), with the "&lt;--[HERE]" context either in the same
-     * message (p3sim, 2026-10-15 log: one line joined by a newline) or as its own message (vanilla sends two). A system
-     * line with no prefix, so another player's chat ("[VIP] Name: Unknown ...") can never match it.
+     * message or as its own. A system line with no prefix, so another player's chat can never match it.
      */
     private static final Pattern UNKNOWN_COMMAND =
             Pattern.compile("^Unknown or incomplete command\\. See below for error(?:\\n[^\\n]{0,256})?$");
@@ -76,7 +70,7 @@ public final class SackCommands {
         return true;
     }
 
-    /** The Inventory Sorter's gap between two /gfs (0.25 s, owner 2026-11-19); a cooldown refusal is asked again by the sender. */
+    /** The gap between two /gfs; a cooldown refusal is asked again by the sender. */
     public static final long MIN_GAP_MS = 250;
 
     /** Hypixel's refusal of a /gfs sent too soon: nothing was moved and nothing was looked up. */

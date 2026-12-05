@@ -9,12 +9,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.Locale;
 
-/**
- * The five Corrupted King Relics. Skyblock item ids and cauldron positions from the {@code KingRelics.Relic} table;
- * item names ("Corrupted Red Relic") and the placed-relic armor-stand x/z ({@code coords}) from the
- * {@code WitherRelic} table. Both sources agree
- * on all five cauldron positions.
- */
+/** The five Corrupted King Relics: Skyblock item ids, cauldron positions and the placed-relic armor-stand x/z. */
 public enum KingRelic {
     GREEN("GREEN_KING_RELIC", "Green", 'a', 0xFF55FF55, new BlockPos(49, 7, 44), 50, 45),
     PURPLE("PURPLE_KING_RELIC", "Purple", '5', 0xFFAA00AA, new BlockPos(54, 7, 41), 55, 42),
@@ -42,7 +37,7 @@ public enum KingRelic {
 
     public String colored() { return "§" + colorCode + colourName; }
 
-    /** "Corrupted Red Relic" (the reference formalName). */
+    /** "Corrupted Red Relic". */
     public String itemName() { return "Corrupted " + colourName + " Relic"; }
 
     /** By Skyblock id first, then by item name color - e.g. on p3sim, where items may
@@ -59,7 +54,7 @@ public enum KingRelic {
         return name == null ? null : fromName(name);
     }
 
-    /** Hypixel Skyblock item id from CUSTOM_DATA "id" (same technique as CheatUtils/DungeonBreakerFeature). */
+    /** Hypixel Skyblock item id from CUSTOM_DATA "id". */
     static String skyblockId(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (data == null) {

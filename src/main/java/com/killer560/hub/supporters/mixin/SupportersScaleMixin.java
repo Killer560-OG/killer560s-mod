@@ -10,20 +10,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Scale half of item 8.5. {@code AvatarRenderer} is 26.1.2's player-model renderer - javap-confirmed
- * (against the real merged jar) to be the {@code LivingEntityRenderer<Avatar & ClientAvatarEntity,
- * AvatarRenderState, PlayerModel>} the game actually uses for player entities (the older
- * "PlayerRenderer" name is gone in this version). {@code extractRenderState(Avatar, AvatarRenderState,
- * float)} is where that per-frame render-state object's own {@code scale} field - declared on the shared
- * {@code LivingEntityRenderState} base, the SAME field vanilla's own baby/age scaling multiplies into - gets
- * populated; injecting at {@code TAIL} and multiplying it there is the least invasive scale hook available,
- * since the later {@code scale(AvatarRenderState, PoseStack)} pose-stack transform (never touched here) just
- * reads that field back out unchanged.
- * <p>
- * Purely a transient render-state number, rebuilt from scratch every frame from the live entity: the
- * entity's actual hitbox/dimensions/collision are never touched, so this cannot be seen by the server or
- * change combat - visual only, exactly as required. {@code require = 0}: a wrong target here only leaves
- * supporters at normal scale, never a crash.
+ * Scale half of supporter cosmetics: multiplies {@code state.scale} (the field vanilla's baby scaling uses) at the TAIL
+ * of {@code extractRenderState}. A per-frame render-state number only; hitbox and collision are untouched.
+ * {@code require = 0}.
  */
 @Mixin(AvatarRenderer.class)
 public abstract class SupportersScaleMixin {
@@ -38,15 +27,8 @@ public abstract class SupportersScaleMixin {
         if (factor != 1.0f) {
             state.scale *= factor;
         }
-        // The nametag follows the model (killer560, 2026-10-11: "if they are big right now it is in the middle of their
-        // body if they are small it is nowhere near their head"). nameTagAttachment comes from the entity's own
-        // dimensions in EntityRenderer.extractRenderState, which this TAIL runs after (javap, 26.1.2 and 26.2), and
-        // the model is scaled from the feet, so scaling the attachment by the same factor puts the tag over the head at
-        // any size. Your own Height stretch (CosmeticsModelShapeMixin) moves the head too. The tag's own 0.5-block lift
-        // (EntityRenderer's submit adds it, unscaled) is scaled as well by adding 0.25 per unit of size, so the gap
-        // above the head grows and shrinks with the player. Testkit 816 (screenshot, 5 blocks away, looking up) measures
-        // the sky gap at 0.11 / 0.19 / 0.11 blocks for 0.5x / 1x / 2x; with the attachment scaled alone the 2x tag sat
-        // on the head (0.01), and unscaled (the old code) it was inside the body at 2x.
+        // The nametag follows the model, which scales from the feet: scale the attachment by the same factor (and your
+        // own Height stretch). The tag's own unscaled 0.5-block lift is scaled by adding 0.25 per unit of size.
         float tagY = factor * (local ? com.killer560.hub.supporters.SupportersConfig.getInstance().getModelHeight() : 1.0f);
         net.minecraft.world.phys.Vec3 att = state.nameTagAttachment;
         if (att != null && (factor != 1.0f || tagY != 1.0f)) {
