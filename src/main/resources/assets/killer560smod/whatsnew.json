@@ -44,7 +44,8 @@
      "Quick Drop now uses the Auto Sell list itself (one list, one select key; the separate Quick Drop list and Also Drop Auto Sell Items are gone, an old Quick Drop list folds into the sell list), and an enchanted book is listed by its enchant and tier (Ultimate Wise 5) instead of every book as Enchanted Book.",
      "Auto Secret and Autopilot: a go-back or a walk gap whose warp can only land next to a route node now fires that node from there instead of giving the room up (his Pipes), a route wait is no longer given up in the tick it begins with a chest in reach (his Spider's last chest), and an item pickup the game cannot identify no longer counts as a secret (his Flags counted 7 of 7 with the map at 6 of 7).",
      "AP3: a Fast Align you are about to reach no longer fires early while another align is still putting you on its point, so on the Maxor crystal spot the crystal wait holds you there instead of the next align walking you off it the first time you land.",
-     "Dungeons Autopilot's Green Room Start and Interactive Map warps no longer draw an anticheat flag when two warps in a row turn the same amount and GrimAC left the clicks between them unjudged."
+     "Dungeons Autopilot's Green Room Start and Interactive Map warps no longer draw an anticheat flag when two warps in a row turn the same amount and GrimAC left the clicks between them unjudged.",
+     "Creeper Beams: after the last hit the run ends and the next etherwarp starts while still falling, not after landing (cheat build)."
     ]
    }
   ]

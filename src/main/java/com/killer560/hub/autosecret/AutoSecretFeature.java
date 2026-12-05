@@ -214,6 +214,7 @@ public final class AutoSecretFeature {
         // this tick hands over to the next trip this same tick, and a held first warp is let go the tick it may go.
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoSecretFeature.tickStart",
                 AutoSecretFeature::tickStart));
+        com.killer560.hub.autopuzzles.AutoPuzzleActivity.onEnded(AutoSecretFeature::onPuzzleEnded);
         WitherDoorOpener.register();
         AutoStatusHud.register();
     }
@@ -453,20 +454,7 @@ public final class AutoSecretFeature {
         }
         AutoStatusHud.stopped(reason);
         runId++;
-        if (cancelOurs) {
-            if (was == Phase.TRAVEL && ClearExecutor.isBusy()) {
-                ClearExecutor.cancel();
-            }
-            if (RouteExecutor.isRunning() && (was == Phase.ROUTE || was == Phase.AWAIT_ROUTE)) {
-                RouteExecutor.stop("Auto Secret stopped");
-            }
-            if (was == Phase.AUTO_CLEAR && AutoClearFeature.isBusy()) {
-                AutoClearFeature.cancel();
-            }
-        }
-        if (was == Phase.TRAVEL) {
-            ClearExecutor.setExternalOwner(false);
-        }
+        cancelStep(was, cancelOurs, "Auto Secret stopped");
         lastStopReason = reason;
         status = "Stopped: " + reason;
         LOGGER.info("[AutoSecret] stopped: {}", reason);
@@ -478,11 +466,81 @@ public final class AutoSecretFeature {
         }
     }
 
+    /** The trip, route or clear of phase {@code was}: stopped when {@code cancelOurs}, and the map's runner handed back. */
+    private static void cancelStep(Phase was, boolean cancelOurs, String why) {
+        if (cancelOurs) {
+            if (was == Phase.TRAVEL && ClearExecutor.isBusy()) {
+                ClearExecutor.cancel();
+            }
+            if (RouteExecutor.isRunning() && (was == Phase.ROUTE || was == Phase.AWAIT_ROUTE)) {
+                RouteExecutor.stop(why);
+            }
+            if (was == Phase.AUTO_CLEAR && AutoClearFeature.isBusy()) {
+                AutoClearFeature.cancel();
+            }
+        }
+        if (was == Phase.TRAVEL) {
+            ClearExecutor.setExternalOwner(false);
+        }
+    }
+
+    /** The puzzle left on its auto's SENT last step (Creeper Beams' last hit), until that step is answered or not. */
+    private static String leftOnSentStep;
+    /** This DECIDE follows a puzzle auto's own end: the trip may start in the air (AutoClearUtils.roomAllowsPath). */
+    private static boolean airStart;
+
+    /**
+     * {@link com.killer560.hub.autopuzzles.AutoPuzzleActivity#ended}'s listener, in the tick the auto ended (its START, before
+     * this tick's input): the puzzle is left and the next trip decided now, so its sneak goes in this tick's input and its
+     * first warp the next tick (beams-exit-1129: the decision waited for the END and then for him to land).
+     */
+    private static void onPuzzleEnded() {
+        Minecraft client = Minecraft.getInstance();
+        if (phase != Phase.PUZZLE_WAIT || client.player == null || stopChecks(client) || playerTookOver(client)
+                || holdForMimic()) {
+            return;
+        }
+        tickPuzzleWait();
+        if (phase == Phase.DECIDE) {
+            airStart = true;
+            sameTickDecides++;
+            decide(client);
+        }
+    }
+
+    /**
+     * The sent last step that the puzzle was left on got no answer (Creeper Beams' last hit missed): whatever was started
+     * after it is stopped and the puzzle is gone back to, where its auto plays it again as before.
+     */
+    private static void goBackIfStepMissed() {
+        String room = leftOnSentStep;
+        if (room == null) {
+            return;
+        }
+        if (!com.killer560.hub.autopuzzles.AutoPuzzleActivity.takeRevoked(room)) {
+            if (!com.killer560.hub.autopuzzles.AutoPuzzleActivity.endPending()) {
+                leftOnSentStep = null;   // answered
+            }
+            return;
+        }
+        leftOnSentStep = null;
+        LOGGER.info("[AutoSecret] puzzle {}: its last step got no answer - going back to it (phase {})", room, phase);
+        cancelStep(phase, true, "Auto Secret: back to " + room);
+        RoomStatus.Room r = roomNamed(room);
+        puzzlesDone.remove(room);
+        if (r == null) {
+            setPhase(Phase.DECIDE);
+            return;
+        }
+        goPuzzle(DungeonLayout.capture(), r, Map.of());
+    }
+
     private static void tick(Minecraft client) {
         endTicks++;
         if (phase == Phase.IDLE || stopChecks(client) || playerTookOver(client)) {
             return;
         }
+        goBackIfStepMissed();
         watchCorrections(client);
         // Before the puzzle hold: Auto Ice Fill's own run holds everything here, so asked after it this never ran.
         if ((phase == Phase.ICE_FILL || phase == Phase.PUZZLE_WAIT && "Ice Fill".equals(target)) && iceFillYieldsToQuiz()) {
@@ -1050,6 +1108,9 @@ public final class AutoSecretFeature {
                 || phase == Phase.TRAVEL || phase == Phase.ROUTE || phase == Phase.AUTO_CLEAR) {
             if (puzzleHoldSaid != null && !com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking()) {
                 LOGGER.info("[AutoSecret] {} is done - carrying on ({})", puzzleHoldSaid, phase);
+                if (leftOnSentStep == null) {   // held outside the puzzle wait: still come back if the step misses
+                    leftOnSentStep = com.killer560.hub.autopuzzles.AutoPuzzleActivity.pendingRoom();
+                }
                 puzzleHoldSaid = null;
             }
             return false;
@@ -1295,7 +1356,7 @@ public final class AutoSecretFeature {
                     + " walk out and start it again (a trap route should end outside the room)", false);
             return;
         }
-        if (here < 0 || !AutoClearUtils.canPath(layout, true)) {
+        if (here < 0 || !(airStart ? AutoClearUtils.roomAllowsPath(layout) : AutoClearUtils.canPath(layout, true))) {
             status = "Waiting to be able to path from here";
             if (phaseTicks == 100) {
                 LOGGER.info("[AutoSecret] can't path from here: room {} ({}), on ground {}", here, here >= 0 ? layout.name(here)
@@ -5418,6 +5479,7 @@ public final class AutoSecretFeature {
             }
             LOGGER.info("[AutoSecret] puzzle {}: its auto ended its last step - leaving without waiting for the map's"
                     + " check, after {} tick(s)", target, phaseTicks);
+            leftOnSentStep = com.killer560.hub.autopuzzles.AutoPuzzleActivity.endPending() ? target : null;
             permitLeaveHere();
             setPhase(Phase.DECIDE);
             return;
@@ -5543,6 +5605,7 @@ public final class AutoSecretFeature {
             permitLeaveHere();
         }
         settleNoWay = false;
+        airStart &= p == Phase.DECIDE;
         phase = p;
         phaseTicks = 0;
     }

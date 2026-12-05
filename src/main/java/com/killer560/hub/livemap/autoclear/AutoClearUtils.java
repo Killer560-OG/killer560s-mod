@@ -95,9 +95,15 @@ public final class AutoClearUtils {
      */
     public static boolean canPath(DungeonLayout layout, boolean landing) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null || !player.onGround() && !(landing && settlingOnLanding(player))) {
-            return false;
-        }
+        return player != null && (player.onGround() || landing && settlingOnLanding(player)) && roomAllowsPath(layout);
+    }
+
+    /**
+     * {@link #canPath} without the standing check, for a trip that may start in the air: the etherwarp goes from wherever
+     * the server has him (ClearExecutor aims the first hop from there), as after Creeper Beams' last hit from an Aspect of
+     * the Void landing high in the room (beams-exit-1129: 13 ticks of falling waited out before the next trip).
+     */
+    public static boolean roomAllowsPath(DungeonLayout layout) {
         int room = layout.currentRoom();
         if (room < 0) {
             return true;

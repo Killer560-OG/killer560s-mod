@@ -356,6 +356,11 @@ public final class SimCreeperPuzzle {
             return;
         }
         if (idx == pendingIndex) {
+            if (testDropLast > 0 && joinedCount() == BEAMS_TO_SOLVE - 1) {
+                testDropLast--;   // as Hypixel answering nothing: no sound, no block change, the held end stays held
+                LOGGER.info("Sim creeper beams: the last pair's hit on {} dropped (test knob, {} left)", pos, testDropLast);
+                return;
+            }
             pendingPos = null;
             pendingIndex = -1;
             hitSound(client, pos, PAIR_DONE_PITCH);
@@ -560,6 +565,13 @@ public final class SimCreeperPuzzle {
      * Pairs joined so far - a right beam through the creeper each. Read by tests (reflection) next to
      * {@link #isComplete()}, which is true at {@value #BEAMS_TO_SOLVE}.
      */
+    /** Test knob (testkit 1129-sim-beams-exit-miss): the next {@code n} hits that would join the last pair get no answer. */
+    private static int testDropLast;
+
+    public static void setTestDropLast(int n) {
+        testDropLast = n;
+    }
+
     public static int joinedCount() {
         int joined = 0;
         for (boolean b : connected) {

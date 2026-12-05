@@ -145,7 +145,13 @@ public final class AutoBeams {
                     cfg.isEtherwarpReposition(), cfg.getShootCooldownMs(), visitStartTick);
         }
         wasInRoom = true;
-        CAMERA.keep(client.player);
+        if (finalHitTick >= 0 && !AutoPuzzleActivity.endPending() && !finalAnswered()) {
+            // No answer: the hit's own timeout below retries it as before (Auto Secret has come back).
+            finalHitTick = -1L;
+        }
+        if (finalHitTick < 0) {
+            CAMERA.keep(client.player);   // not after the last hit: its next trip owns the body and nothing here may hold it
+        }
         if (!GUARD.solverOn(BeamsSolverConfig.getInstance().isEnabled())) {
             say("waiting: Creeper Beams Solver is off (or the guard has not trusted it yet)");
             active = false;
@@ -177,6 +183,9 @@ public final class AutoBeams {
             AutoPuzzleActivity.ended(); // the last pair is joined: nothing follows, so nothing waits on it
         }
         lastPairCount = pairs.size();
+        if (finalHitTick >= 0) {
+            return;   // the last hit is sent: only the room reading solved is left, and the next trip has him
+        }
 
         LocalPlayer player = client.player;
         int[] cr = LiveMapFeature.currentRoomClayAndRotation();
@@ -802,6 +811,39 @@ public final class AutoBeams {
                 player.getMainHandItem().getHoverName().getString(), meleeHits, meleeTries + 1,
                 com.killer560.hub.util.SessionRecorderSink.tick());
         airPlan = null;
+        if (pair.stage == 1 && MELEE_DONE.size() == 6) {
+            finalHit(client, player, lantern);
+        }
+    }
+
+    /** The hit on the last lantern of the last pair, while its answer is on its way (-1: none). */
+    private static long finalHitTick = -1L;
+
+    /**
+     * The last pair's last hit went (killer560, 2026-11-29: "creeper beams still didnt insta etherwarp the tick it hit the
+     * last block"; his 17:07:08 run waited 3 ticks for the joined sound, 1 for the solver and 13 to fall from the AOTV
+     * spot before Auto Secret could path): the run ends now, so the next trip goes the next tick, and ends for real once
+     * the lantern turns (or the joined sound comes). With no answer inside {@link #MELEE_CONFIRM_TICKS} the end is taken
+     * back ({@link AutoPuzzleActivity#endedPending}): Auto Secret comes back, and a hit still in the room retries as before.
+     */
+    private static void finalHit(Minecraft client, LocalPlayer player, BlockPos lantern) {
+        finalHitTick = com.killer560.hub.util.ActionGate.currentTick();
+        LOGGER.info("[AutoPuzzles] Beams: last hit sent on {} - the run ends now, the next trip goes while its answer comes"
+                + " (tick {})", AutoPuzzleUtil.fmt(lantern), com.killer560.hub.util.SessionRecorderSink.tick());
+        REPOSITION.cancel(client);
+        AutoReposition.releaseSneak(client);
+        CAMERA.release(player);
+        finalLantern = lantern;
+        AutoPuzzleActivity.endedPending(AutoBeams::finalAnswered, MELEE_CONFIRM_TICKS);
+    }
+
+    private static BlockPos finalLantern;
+
+    /** The last hit was answered: the joined sound, or the lantern no longer a sea lantern (read from outside the room too). */
+    private static boolean finalAnswered() {
+        net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
+        return level == null || finalLantern == null || MELEE_DONE.size() >= 8
+                || !level.getBlockState(finalLantern).is(net.minecraft.world.level.block.Blocks.SEA_LANTERN);
     }
 
     /**
@@ -1607,6 +1649,7 @@ public final class AutoBeams {
         lastShotTime = -1L;
         solvedPairs = 0;
         lastPairCount = -1;
+        finalHitTick = -1L;
         meleeClickTick = -1L;
         meleePair = null;
         meleeStage = -1;

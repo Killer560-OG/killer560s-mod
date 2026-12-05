@@ -42,7 +42,74 @@ public final class AutoPuzzleActivity {
             endedRooms.clear();
             failedRooms.clear();
             gaveUpRooms.clear();
+            pendingConfirm = null;
+            revokedRoom = null;
         }
+        if (pendingConfirm == null) {
+            return;
+        }
+        if (pendingConfirm.getAsBoolean()) {
+            LOGGER.info("[AutoPuzzles] Activity: the last step in '{}' was answered {} tick(s) after it", pendingRoom,
+                    ticks - pendingSince);
+            pendingConfirm = null;
+        } else if (ticks - pendingSince > pendingWindow + com.killer560.hub.util.ServerLag.ticksSince(pendingLag)) {
+            LOGGER.info("[AutoPuzzles] Activity: the last step in '{}' got no answer in {} tick(s) - not done after all",
+                    pendingRoom, ticks - pendingSince);
+            endedRooms.remove(pendingRoom);
+            revokedRoom = pendingRoom;
+            pendingConfirm = null;
+        }
+    }
+
+    /** The listener {@link #ended} tells, in the same tick (Auto Secret: leave the puzzle in this tick's input). */
+    private static Runnable endListener = () -> { };
+
+    public static void onEnded(Runnable listener) {
+        endListener = listener;
+    }
+
+    /** A last step sent but not yet answered ({@link #endedPending}): what answers it, its room, tick and window. */
+    private static java.util.function.BooleanSupplier pendingConfirm;
+    private static String pendingRoom;
+    private static int pendingSince;
+    private static int pendingWindow;
+    private static long pendingLag;
+    /** The room whose pending last step went unanswered, until {@link #takeRevoked} reads it. */
+    private static String revokedRoom;
+
+    /**
+     * The auto has SENT its last step and only the server's answer is left (Creeper Beams' last hit: killer560, 2026-11-29:
+     * "creeper beams still didnt insta etherwarp the tick it hit the last block"): ended now, so the next trip goes while
+     * the answer is on its way; {@code confirmed} is asked every tick, and with no answer within {@code window} ticks (and
+     * any server stall since) the end is taken back and {@link #takeRevoked} says so, so the puzzle is gone back to.
+     */
+    static void endedPending(java.util.function.BooleanSupplier confirmed, int window) {
+        com.killer560.hub.roomdatabase.RoomEntry room = com.killer560.hub.livemap.LiveMapFeature.currentRoomEntry();
+        pendingRoom = room == null ? null : room.name;
+        pendingConfirm = pendingRoom == null ? null : confirmed;
+        pendingSince = ticks;
+        pendingWindow = window;
+        pendingLag = com.killer560.hub.util.ServerLag.mark();
+        ended();
+    }
+
+    /** A last step is sent and not yet answered. */
+    public static boolean endPending() {
+        return pendingConfirm != null;
+    }
+
+    /** The room of the sent, not yet answered last step, or null. */
+    public static String pendingRoom() {
+        return pendingConfirm == null ? null : pendingRoom;
+    }
+
+    /** Whether {@code room}'s ended last step went unanswered since the last call (read once). */
+    public static boolean takeRevoked(String room) {
+        if (room == null || !room.equals(revokedRoom)) {
+            return false;
+        }
+        revokedRoom = null;
+        return true;
     }
 
     /**
@@ -194,6 +261,7 @@ public final class AutoPuzzleActivity {
         if (room != null && room.name != null) {
             endedRooms.put(room.name, ticks);
         }
+        endListener.run();
     }
 
     /** Rooms where an auto ended its last step this world ({@link #ended}), with the tick it did. */
