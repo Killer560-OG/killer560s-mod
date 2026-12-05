@@ -83,6 +83,8 @@ public class AutoClearTab extends BaseTab {
         y[0] += ROW;
         toggle(w, contentX, y[0], contentWidth, "Intentionally Insta Clear Bad Rooms", cfg::isBadRoomsInsta, cfg::setBadRoomsInsta, save);
         y[0] += ROW;
+        toggle(w, contentX, y[0], contentWidth, "Leave Puzzle Waits", cfg::isLeavePuzzleWaits, cfg::setLeavePuzzleWaits, save);
+        y[0] += ROW;
         w.add(SettingsButtonWidget.cycleEnum(() -> value("Secret Room Before Blood", cfg.getRoomBeforeBlood().label()),
                 cfg::getRoomBeforeBlood, cfg::setRoomBeforeBlood, save).bounds(contentX, y[0], contentWidth, 20).build());
         y[0] += ROW;

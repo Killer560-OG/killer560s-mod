@@ -1100,6 +1100,15 @@ click to click), the server keeps the board and moves while you are away (his 10
 his turn), and nothing times your move, so Tic Tac Toe Gaps spends those windows on a near room (~54-86 ticks a visit).
 Water Board's lever waits are long but a late flip fails the puzzle; Ice Path stands are shorter than a round trip;
 the Quiz already has its gaps. The sim's reply was 30 ticks, an estimate; it is 62 now.
+
+## Leaving Water Board mid-way needs the solver to keep its board (ac-puzzle-interleave-1129, 2026-11-29)
+
+WaterSolverFeature reset everything (lever click counts, the water-open tick, the pattern) on ANY room change, so leaving
+Water Board for a gap and coming back started the solver from zero clicks with the levers already flipped: the puzzle was
+lost, which is why the 11-29 TTT gap job left it out. Leave Puzzle Waits calls `WaterSolverFeature.keepBoardWhileAway()`
+before it leaves; the board then survives the change away and the one back (its clock runs on in the dungeon). The wait
+is exact (`AutoWater.leverDueIn()`: opened + time*20 - now), so the gap is strict: visit + trip back + 20 ticks must fit,
+and `gapRecall` cuts a visit that runs long (stopStep, shared with Solo's 300 stop) so the lever is never late.
 ## Melee when right clicks are refused or a puzzle waits (ac-defend-1129, his 11-29 F7 runs)
 - A Shadow Assassin's leap moves the CLIENT's world border off him, and vanilla `useItemOn` then returns FAIL for every
   block outside it, so Auto Clear's Hyperion casts did nothing for ~2 s (11-29 Flags 17:13:05, 51 ticks; Pit 17:00:56,

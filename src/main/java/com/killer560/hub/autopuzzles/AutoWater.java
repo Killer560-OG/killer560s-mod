@@ -19,7 +19,7 @@ import com.killer560.hub.compat.McCompat;
  * With "Etherwarp Reposition" on it warps to a spot that reaches each lever, then to the chest spot; on a fresh room
  * visit it first walks to the room's start spot via {@link AutoPuzzleUtil#pathIfMapOn} (needs Interactive Map on).
  */
-final class AutoWater {
+public final class AutoWater {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-autopuzzles");
     private static final String ROOM = "Water Board";
@@ -138,6 +138,10 @@ final class AutoWater {
                     cfg.isEtherwarpReposition(), roomStartTick);
         }
         wasInRoom = true;
+        if (com.killer560.hub.autosecret.AutoSecretFeature.gapAway()) {
+            CAMERA.release(client.player);
+            return; // out on a Leave Puzzle Waits gap: marking the room's activity again would hold the clear
+        }
         CAMERA.keep(client.player);
         int[] cr = LiveMapFeature.currentRoomClayAndRotation();
         if (!startAreaAttempted && cr != null && com.killer560.hub.util.ModScreens.automationMayRun(client)) {
@@ -240,6 +244,10 @@ final class AutoWater {
                 ? (opened == -1 || remaining <= 0)
                 : (remaining <= 0 && (next.time() == 0.0 || opened != -1));
         if (!due) {
+            if (opened != -1) {
+                waitLeft = (long) Math.ceil(remaining);
+                waitAt = nowTick();
+            }
             waitFor("next lever " + AutoPuzzleUtil.fmt(next.pos()) + " (" + (next.water() ? "water" : "timed")
                     + ", at " + next.time() + " s) not due yet - water " + (opened == -1 ? "not opened"
                     : "opened at solver tick " + opened));
@@ -428,6 +436,20 @@ final class AutoWater {
             }
         }
         return null;
+    }
+
+    /** The last measured wait for a lever ({@link #leverDueIn}): ticks left, and the client tick it was measured. */
+    private static long waitLeft = -1L;
+    private static long waitAt = Long.MIN_VALUE / 2;
+
+    /**
+     * Ticks until the next lever is due while the auto stands on that lever's spot with the water open and nothing else to
+     * do (measured this tick or the last), else -1: the wait Dungeons Autopilot's Leave Puzzle Waits may spend elsewhere.
+     * Nobody needs to stand there while the water flows; the lever only has to be clicked on its tick.
+     */
+    public static long leverDueIn() {
+        long since = nowTick() - waitAt;
+        return since <= 1 && wasInRoom && !atChest && !REPOSITION.isActive() ? waitLeft - since : -1L;
     }
 
     /** What the auto last said it was waiting for, so a refusal is one INFO line per change, not one a tick. */

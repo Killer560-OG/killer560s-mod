@@ -40,6 +40,12 @@ public final class AutoSecretConfig {
      * after each of his squares on Hypixel), go and do a nearby room's clear and route, then come back for the next square.
      */
     private boolean ticTacToeGaps = false;
+    /**
+     * Leave Puzzle Waits (ac-puzzle-interleave-1129, default OFF): during a wait the Autopilot can measure (Water Board's
+     * next lever after the water opened, the Tic Tac Toe computer's reply) it does a nearby room whose visit and trip back
+     * fit inside the wait, so the puzzle's next action goes on the tick it would have anyway ({@link PuzzleWaits}).
+     */
+    private boolean leavePuzzleWaits = false;
     private boolean predictDoors = false;
     /** Go to Ice Fill early and let Auto Ice Fill do it (only when Auto Ice Fill is on). */
     private boolean iceFillFirst = true;
@@ -231,6 +237,7 @@ public final class AutoSecretConfig {
             cfg.instaClear = ConfigJson.getBool(o, "instaClear", cfg.instaClear);
             cfg.badRoomsInsta = ConfigJson.getBool(o, "badRoomsInsta", cfg.badRoomsInsta);
             cfg.ticTacToeGaps = ConfigJson.getBool(o, "ticTacToeGaps", cfg.ticTacToeGaps);
+            cfg.leavePuzzleWaits = ConfigJson.getBool(o, "leavePuzzleWaits", cfg.leavePuzzleWaits);
             cfg.predictDoors = ConfigJson.getBool(o, "predictDoors", cfg.predictDoors);
             cfg.iceFillFirst = ConfigJson.getBool(o, "iceFillFirst", cfg.iceFillFirst);
             cfg.quizFirst = ConfigJson.getBool(o, "quizFirst", cfg.quizFirst);
@@ -321,6 +328,7 @@ public final class AutoSecretConfig {
         o.addProperty("instaClear", instaClear);
         o.addProperty("badRoomsInsta", badRoomsInsta);
         o.addProperty("ticTacToeGaps", ticTacToeGaps);
+        o.addProperty("leavePuzzleWaits", leavePuzzleWaits);
         o.addProperty("predictDoors", predictDoors);
         o.addProperty("iceFillFirst", iceFillFirst);
         o.addProperty("quizFirst", quizFirst);
@@ -365,6 +373,8 @@ public final class AutoSecretConfig {
     public void setBadRoomsInsta(boolean v) { badRoomsInsta = v; }
     public boolean isTicTacToeGaps() { return ticTacToeGaps; }
     public void setTicTacToeGaps(boolean v) { ticTacToeGaps = v; }
+    public boolean isLeavePuzzleWaits() { return leavePuzzleWaits; }
+    public void setLeavePuzzleWaits(boolean v) { leavePuzzleWaits = v; }
 
     /** Before ending with nothing left: look behind a door the rooms seen so far prove (livemap/DoorPredictor). */
     public boolean isPredictDoors() { return predictDoors; }

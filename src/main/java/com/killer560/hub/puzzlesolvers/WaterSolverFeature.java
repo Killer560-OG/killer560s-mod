@@ -103,6 +103,13 @@ public final class WaterSolverFeature {
     private static long openedWaterTick = -1;
     private static long tickCounter = 0;
     private static RoomEntry lastRoomEntry = null;
+    /** The board is kept through the next room change away from it and the one back ({@link #keepBoardWhileAway}). */
+    private static boolean boardKept = false;
+
+    /** Dungeons Autopilot leaves the board for a room during a lever wait (Leave Puzzle Waits): keep it until he is back. */
+    public static void keepBoardWhileAway() {
+        boardKept = true;
+    }
     /** Zero-time clicks first in lever order, then the timed ones by time; the same order as {@link #compareClick}. */
     private static final Comparator<Map.Entry<LeverBlock, Double>> CLICK_ORDER = Comparator
             .comparing((Map.Entry<LeverBlock, Double> e) -> e.getValue() != 0.0)
@@ -146,17 +153,29 @@ public final class WaterSolverFeature {
             }
             reset();
             lastRoomEntry = null;
+            boardKept = false;
             return;
         }
         tickCounter++;
         RoomEntry current = LiveMapFeature.currentRoomEntry();
         if (current != lastRoomEntry) {
-            if (patternIdentifier != -1) {
-                LOGGER.info("[WaterSolver] room changed: dropping board {} ({} clicks counted, water opened at tick {})",
-                        patternIdentifier, getCountedClicks(), openedWaterTick);
+            boolean back = current != null && "Water Board".equals(current.name);
+            if (boardKept && patternIdentifier != -1) {
+                // Left on a Leave Puzzle Waits gap: the levers stay as clicked and the water keeps flowing, so the board,
+                // its counts and the water's tick (the clock runs on) are kept until he is back.
+                LOGGER.info("[WaterSolver] room changed ({}): keeping board {} ({} clicks counted, water opened at tick {})",
+                        back ? "back on the board" : "left on a puzzle wait", patternIdentifier, getCountedClicks(),
+                        openedWaterTick);
+                boardKept = !back;
+            } else {
+                if (patternIdentifier != -1) {
+                    LOGGER.info("[WaterSolver] room changed: dropping board {} ({} clicks counted, water opened at tick {})",
+                            patternIdentifier, getCountedClicks(), openedWaterTick);
+                }
+                reset();
+                boardKept = false;
             }
             lastRoomEntry = current;
-            reset();
         }
         if ((current == null || !"Water Board".equals(current.name)) && !"none".equals(LOG.roomKey)) {
             LOG.room("none", "left Water Board: now in " + (current == null ? "no known room" : current.name));
