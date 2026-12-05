@@ -68,4 +68,9 @@ Output jar lands in `build/libs/`.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Third-party notices in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Free to use, copy and modify, with two conditions (see [LICENSE](LICENSE)):
+
+- **Credit:** anything that uses, copies or ports any part of this mod must visibly credit killer560's mod.
+- **No paywalls:** nothing built from it may lock a feature behind payment; every feature stays free for everyone.
+
+Releases before this change stay under the MIT License they shipped with. Third-party notices in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
