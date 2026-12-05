@@ -7,7 +7,6 @@
 		"DungeonExtrasPacketMixin",
 		"ManualBreakMixin",
 		"OutboundBreakMixin",
-		"MultiPlayerGameModeInvoker",
 		"BreakerAuraInputMixin"
 	],
 	"injectors": {

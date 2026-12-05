@@ -85,6 +85,16 @@ public final class ModuleKeybinds {
         }
     }
 
+    /** A module's folded-in toggle key (ModuleContext.keybindExtra). */
+    public static void addExtra(String tabId, String name, String label, java.util.function.BooleanSupplier on,
+                                java.util.function.Consumer<Boolean> set, Runnable save) {
+        EXTRAS.put(tabId, new Extra(name, label, on, set, save));
+    }
+
+    public static void removeExtra(String tabId) {
+        EXTRAS.remove(tabId);
+    }
+
     private static Map<String, Integer> binds;
     private static final Map<String, Boolean> wasDown = new HashMap<>();
     /** Presses that toggled something, for the testkit (a press proves itself by this AND the switch's state). */

@@ -95,20 +95,31 @@ public final class MenuCategories {
 
         List<BaseTab> top = new ArrayList<>();
         top.add(home);
-        top.add(new CategoryTab("Dungeons", "⚔", cheatLast(dungeons)));
+        top.add(new CategoryTab("Dungeons", "⚔", cheatLast(withModules(dungeons, "Dungeons"))));
         if (RemoveFor20.ACTIVE) {
-            top.add(new CategoryTab("Mining", "⛏", cheatLast(miningList)));
-            top.add(new CategoryTab("Foraging", "☘", cheatLast(foragingList)));
+            top.add(new CategoryTab("Mining", "⛏", cheatLast(withModules(miningList, "Mining"))));
+            top.add(new CategoryTab("Foraging", "☘", cheatLast(withModules(foragingList, "Foraging"))));
         }
-        top.add(new CategoryTab("HUD", "▣", cheatLast(hudList)));
-        top.add(new CategoryTab("Chat", "✉", cheatLast(chatList)));
-        top.add(new CategoryTab("Items", "◆", cheatLast(itemsList)));
-        top.add(new CategoryTab("Social", "☺", cheatLast(socialList)));
-        top.add(new CategoryTab("Cosmetics", "✦", cheatLast(cosmeticsList)));
-        top.add(new CategoryTab("Misc", "⚙", cheatLast(misc)));
+        top.add(new CategoryTab("HUD", "▣", cheatLast(withModules(hudList, "HUD"))));
+        top.add(new CategoryTab("Chat", "✉", cheatLast(withModules(chatList, "Chat"))));
+        top.add(new CategoryTab("Items", "◆", cheatLast(withModules(itemsList, "Items"))));
+        top.add(new CategoryTab("Social", "☺", cheatLast(withModules(socialList, "Social"))));
+        top.add(new CategoryTab("Cosmetics", "✦", cheatLast(withModules(cosmeticsList, "Cosmetics"))));
+        top.add(new CategoryTab("Misc", "⚙", cheatLast(withModules(misc, "Misc"))));
         top.add(profiles);
         relink(top);
         return top;
+    }
+
+    /** The category's tabs plus the cards modules contribute (ModuleContext.card). */
+    private static List<BaseTab> withModules(List<BaseTab> tabs, String category) {
+        List<BaseTab> extra = com.killer560.hub.modules.Modules.cards(category);
+        if (extra.isEmpty()) {
+            return tabs;
+        }
+        List<BaseTab> out = new ArrayList<>(tabs);
+        out.addAll(extra);
+        return out;
     }
 
     /** Re-reads which category and group each tab sits in (after the testing build moved tabs into Untested). */

@@ -135,6 +135,7 @@ public final class SearchCommands {
         }
         if (d == null) {
             out.putAll(BY_COMMAND);
+            out.putAll(com.killer560.hub.modules.Modules.commands());
             return out;
         }
         for (CommandNode<?> node : d.getRoot().getChildren()) {
@@ -170,6 +171,9 @@ public final class SearchCommands {
 
     static String owner(String command, String cls) {
         String byName = BY_COMMAND.get(command);
+        if (byName == null) {
+            byName = com.killer560.hub.modules.Modules.commandOwner(command);
+        }
         if (byName != null) {
             return byName;
         }

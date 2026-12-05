@@ -6571,7 +6571,7 @@ public final class AutoClearFeature {
 
     /** Presses of the use key still queued for this tick's handleKeybinds that are not Auto Clear's own. */
     public static int hisUseClicksQueued(Minecraft client) {
-        int queued = client.options.keyUse instanceof com.killer560.hub.zpew.mixin.ZpewKeyMappingAccessor k
+        int queued = client.options.keyUse instanceof com.killer560.hub.util.mixin.ZpewKeyMappingAccessor k
                 ? k.killer560smod$getClickCount() : 0;
         long now = ClearExecutor.clientTick();
         return queued - (lastPressTick == now && castAheadTick != now ? 1 : 0);

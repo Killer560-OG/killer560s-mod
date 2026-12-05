@@ -317,7 +317,7 @@ public final class RightClick {
                     hit.getBlockPos().toShortString());
             return false;
         }
-        if (!(client.gameMode instanceof com.killer560.hub.dungeonextras.mixin.MultiPlayerGameModeInvoker invoker)) return false;
+        if (!(client.gameMode instanceof com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker invoker)) return false;
         invoker.killer560smod$invokeEnsureHasSentCarriedItem();
         BlockHitResult click = hit;
         invoker.killer560smod$invokeStartPrediction(client.level,
@@ -480,7 +480,7 @@ public final class RightClick {
      */
     public static boolean spendStoredClick(Minecraft client, LocalPlayer player, String who, float useYaw, float usePitch) {
         if (!unpaired || !sentKnown || player == null || client.level == null
-                || !(client.gameMode instanceof com.killer560.hub.dungeonextras.mixin.MultiPlayerGameModeInvoker invoker)) {
+                || !(client.gameMode instanceof com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker invoker)) {
             return false;
         }
         checkLevel(player);

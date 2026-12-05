@@ -131,7 +131,7 @@ public final class HandDigAim {
             prevPitch = p.getXRot();
         }
         // From the yaw the server last heard, as TurnFirst turns (a whole-turn step on the wire is GrimAC AimModulo360).
-        float heard = p instanceof com.killer560.hub.blink.mixin.BlinkReminderAccessor a ? a.killer560$yRotLast() : p.getYRot();
+        float heard = p instanceof com.killer560.hub.util.mixin.BlinkReminderAccessor a ? a.killer560$yRotLast() : p.getYRot();
         setYaw = heard + Mth.wrapDegrees(yaw - heard);
         setPitch = Mth.clamp(pitch, -90f, 90f);
         p.setYRot(setYaw);

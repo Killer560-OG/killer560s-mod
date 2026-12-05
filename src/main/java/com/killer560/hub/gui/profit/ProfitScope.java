@@ -1,7 +1,6 @@
 package com.killer560.hub.gui.profit;
 
 import com.google.gson.JsonObject;
-import com.killer560.hub.pathfinding.ProfileTracker;
 import com.killer560.hub.profiles.ProfileManager;
 import net.minecraft.client.Minecraft;
 
@@ -28,7 +27,7 @@ public final class ProfitScope {
     /** The mod-profile field when no mod profile has been applied. */
     public static final String NO_MOD_PROFILE = "none";
 
-    /** The last Skyblock profile seen, because {@link ProfileTracker} forgets it on every world change until the
+    /** The last Skyblock profile seen, because the profile tracker forgets it on every world change until the
      *  tab list or the join message tells it again. */
     private static String lastSkyblockProfile = "";
 
@@ -36,6 +35,17 @@ public final class ProfitScope {
     private static final Map<String, String> NAMES = new ConcurrentHashMap<>();
     /** Prism's saved accounts, lower-case name -> UUID, read once for the migration. */
     private static Map<String, String> prismIds;
+
+    /** The Skyblock profile name the game shows now, or empty. */
+    public static java.util.function.Supplier<String> skyblockProfile = () -> null;
+    /** The launcher's accounts as {name, uuid} pairs. */
+    public static java.util.concurrent.Callable<List<String[]>> launcherAccounts = () -> List.of();
+    private static final List<java.util.function.BiConsumer<String, String>> RENAMES = new ArrayList<>();
+
+    /** A tracker that keeps records per mod profile: told the old and new name when one is renamed. */
+    public static void onRename(java.util.function.BiConsumer<String, String> rename) {
+        RENAMES.add(rename);
+    }
 
     /** The testkit's stand-in for the logged-in account ({@link #setAccountForTest}); null = the real one. */
     private static volatile String testAccountName;
@@ -371,7 +381,7 @@ public final class ProfitScope {
     }
 
     public static String currentSkyblockProfile() {
-        String now = ProfileTracker.profileName();
+        String now = skyblockProfile.get();
         if (now != null && !now.isBlank()) {
             lastSkyblockProfile = now;
         }
@@ -430,10 +440,10 @@ public final class ProfitScope {
         if (prismIds == null) {
             prismIds = new HashMap<>();
             try {
-                for (var acct : com.killer560.hub.accounts.core.LauncherAccounts.load()) {
-                    String id = normalizeUuid(acct.uuid());
-                    if (id != null && acct.name() != null) {
-                        prismIds.put(acct.name().toLowerCase(Locale.ROOT), id);
+                for (String[] acct : launcherAccounts.call()) {
+                    String id = normalizeUuid(acct[1]);
+                    if (id != null && acct[0] != null) {
+                        prismIds.put(acct[0].toLowerCase(Locale.ROOT), id);
                     }
                 }
             } catch (Exception | LinkageError ignored) {
@@ -448,17 +458,9 @@ public final class ProfitScope {
         if (oldName == null || newName == null || oldName.equals(newName)) {
             return;
         }
-        try {
-            com.killer560.hub.croesus.CroesusProfitLog.renameModProfile(oldName, newName);
-        } catch (RuntimeException ignored) {
-        }
-        try {
-            com.killer560.hub.experiments.ExperimentsProfitTracker.renameModProfile(oldName, newName);
-        } catch (RuntimeException ignored) {
-        }
-        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
+        for (java.util.function.BiConsumer<String, String> rename : RENAMES) {
             try {
-                com.killer560.hub.bazaarflip.BazaarFlipProfitLog.renameModProfile(oldName, newName);
+                rename.accept(oldName, newName);
             } catch (RuntimeException ignored) {
             }
         }

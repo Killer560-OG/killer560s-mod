@@ -82,7 +82,7 @@ public final class StormBowFeature {
             return;
         }
         client.gameMode.releaseUsingItem(player);
-        if (client instanceof com.killer560.hub.zpew.mixin.ZpewMinecraftAccessor m) {
+        if (client instanceof com.killer560.hub.util.mixin.ZpewMinecraftAccessor m) {
             m.killer560smod$setRightClickDelay(4);
         }
         releases++;

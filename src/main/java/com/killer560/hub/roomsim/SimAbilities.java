@@ -287,7 +287,7 @@ public final class SimAbilities {
      * and a use in the same tick reached the server as a use of the PREVIOUS item.
      */
     private static InteractionResult sendHeldSlotFirst(Minecraft client) {
-        if (client.gameMode instanceof com.killer560.hub.dungeonextras.mixin.MultiPlayerGameModeInvoker invoker) {
+        if (client.gameMode instanceof com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker invoker) {
             invoker.killer560smod$invokeEnsureHasSentCarriedItem();
         }
         return InteractionResult.SUCCESS;

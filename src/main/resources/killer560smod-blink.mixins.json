@@ -5,8 +5,7 @@
 	"package": "com.killer560.hub.blink.mixin",
 	"client": [
 		"BlinkConnectionMixin",
-		"BlinkPacketListenerMixin",
-		"BlinkReminderAccessor"
+		"BlinkPacketListenerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

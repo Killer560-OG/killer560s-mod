@@ -17,7 +17,8 @@ import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
 /** The search screen for {@link StorageSearchFeature}, drawn in the active menu theme via {@link ScreenChrome}. */
-public class StorageSearchScreen extends Screen implements MenuThemedScreen {
+public class StorageSearchScreen extends Screen implements MenuThemedScreen,
+        com.killer560.hub.hud.GuiOverlays.CountsAsContainer {
 
     private static final int ROW_H = 22;
 

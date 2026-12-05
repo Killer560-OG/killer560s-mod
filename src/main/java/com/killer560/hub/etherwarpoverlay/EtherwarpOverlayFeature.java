@@ -1,6 +1,6 @@
 package com.killer560.hub.etherwarpoverlay;
 
-import com.killer560.hub.armourdye.mixin.CustomDataTagAccessor;
+import com.killer560.hub.util.mixin.CustomDataTagAccessor;
 import com.killer560.hub.util.WorldRenderUtils;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;

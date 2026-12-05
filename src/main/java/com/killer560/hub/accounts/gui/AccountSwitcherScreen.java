@@ -63,6 +63,11 @@ import java.util.concurrent.Executors;
  */
 public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
 
+    @Override
+    public boolean samplesOwnClock() {
+        return true;
+    }
+
     private static final MicrosoftAuthFlow AUTH_FLOW = new MicrosoftAuthFlow();
     private static final DateTimeFormatter BAN_TIME_FORMAT = DateTimeFormatter.ofPattern("MMM d, yyyy h:mm a z", Locale.US);
 

@@ -80,7 +80,7 @@ public final class ContainerOverlayElement implements HudElement {
             }
         }
         // Laid out above the Inventory Search bar's fixed bottom-middle spot when it would reach it.
-        pos[1] = (int) com.killer560.hub.inventorysearch.InventorySearchFeature.keepAbove(
+        pos[1] = (int) com.killer560.hub.gui.UiHooks.keepAbove.y(
                 com.killer560.hub.compat.McCompat.screen(net.minecraft.client.Minecraft.getInstance()), pos[0], pos[1],
                 (this.width + 3) * scale, (this.height + 3) * scale);
         // Over a real menu: no slot under the panel hovers or takes a click (ContainerCover). 3 px of margin: some
@@ -88,7 +88,7 @@ public final class ContainerOverlayElement implements HudElement {
         this.drawnX = pos[0];
         this.drawnY = pos[1];
         this.drawnScale = scale;
-        com.killer560.hub.containercover.ContainerCover.coverRectOnCurrentScreen("hud." + id,
+        com.killer560.hub.gui.UiHooks.coverRect.cover("hud." + id,
                 pos[0] - 3 * scale, pos[1] - 3 * scale, pos[0] + (this.width + 3) * scale, pos[1] + (this.height + 3) * scale);
         graphics.pose().pushMatrix();
         try {

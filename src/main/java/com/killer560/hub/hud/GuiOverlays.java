@@ -1,7 +1,5 @@
 package com.killer560.hub.hud;
 
-import com.killer560.hub.dvd.DvdFeature;
-import com.killer560.hub.gifplayer.GifPlayerFeature;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.notify.ModOverlayMessage;
 import net.minecraft.ChatFormatting;
@@ -27,18 +25,35 @@ public final class GuiOverlays {
     private GuiOverlays() {
     }
 
+    /** A screen that is not a container menu but hides GIFs and DVD boxes like one. */
+    public interface CountsAsContainer {
+    }
+
+    private static java.util.Map<String, java.util.function.Consumer<GuiGraphicsExtractor>> pending =
+            new java.util.LinkedHashMap<>();
+
+    /** A feature's always-on layer. Those added before {@link #register} draw between the overlay message and the
+     *  Dungeon Info HUD, in the order added; a later one draws on top. */
+    public static void overlay(String path, java.util.function.Consumer<GuiGraphicsExtractor> draw) {
+        if (pending != null) {
+            pending.put(path, draw);
+        } else {
+            add(path, draw);
+        }
+    }
+
     /** True while an inventory, chest, storage page or any other container menu (or the Storage Search screen) is
      *  open. GIFs and DVD boxes are not drawn then. */
     public static boolean containerOpen() {
         net.minecraft.client.gui.screens.Screen screen = com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance());
         return screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>
-                || screen instanceof com.killer560.hub.storagesearch.StorageSearchScreen;
+                || screen instanceof CountsAsContainer;
     }
 
     public static void register() {
         add("overlay_message", GuiOverlays::drawOverlayMessage);
-        add("gif_player", GifPlayerFeature::renderOverlay);
-        add("dvd", DvdFeature::renderOverlay);
+        pending.forEach(GuiOverlays::add);
+        pending = null;
         // "experiments_status" and "etherwarp_waypoints" drew nothing and have no layer here; the elements stay registered.
         add("dungeon_info", graphics -> {
             HudElement element = HudElementRegistry.byId("dungeon_info");
@@ -91,10 +106,10 @@ public final class GuiOverlays {
 
     /**
      * The message stripped of its formatting and split to {@code wrapWidth}, recomputed only when the message, width,
-     * font or its glyphs ({@code MapDrawCache.fontGeneration}) change. Render thread only.
+     * font or its glyphs change. Render thread only.
      */
     private static List<FormattedCharSequence> wrappedLines(Font font, String message, int wrapWidth) {
-        int gen = com.killer560.hub.livemap.MapDrawCache.fontGeneration();
+        int gen = com.killer560.hub.gui.UiHooks.glyphGeneration.getAsInt();
         if (wrapLines == null || !message.equals(wrapMessage) || wrapWidth != wrapWidthUsed || font != wrapFont
                 || gen != wrapFontGen) {
             String plain = ChatFormatting.stripFormatting(message);

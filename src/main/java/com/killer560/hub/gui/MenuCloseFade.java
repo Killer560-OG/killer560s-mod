@@ -1,6 +1,5 @@
 package com.killer560.hub.gui;
 
-import com.killer560.hub.accounts.gui.AccountSwitcherScreen;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.hud.AutoScale;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -50,8 +49,8 @@ public final class MenuCloseFade {
             // Only ModScreen (and the closing fade) advanced the animation clock, so a knob or switch glide started on
             // a menu-themed screen (the Visual Editor, the editors, the trackers) never got a frame and stayed at its
             // 'from' value . Such a screen samples the clock once after each of its draws; the draw itself
-            // uses the frame before, a one-frame lag. AccountSwitcherScreen samples it itself.
-            if (screen instanceof MenuThemedScreen && !(screen instanceof AccountSwitcherScreen)
+            // uses the frame before, a one-frame lag.
+            if (screen instanceof MenuThemedScreen themed && !themed.samplesOwnClock()
                     && CLOCK_HOOKED.add(screen)) {
                 ScreenEvents.afterExtract(screen).register((s, g, mx, my, delta) -> MenuAnim.frame());
             }

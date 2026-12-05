@@ -20,6 +20,13 @@ public final class EspDepthTestHook {
     private static volatile AABB box = null;
     private static final BoxBatch BATCH = new BoxBatch();
 
+    public interface WaypointDraw {
+        void draw(LevelRenderContext ctx, AABB box, boolean throughWalls);
+    }
+
+    /** Secret Waypoints' own fill, for the waypoint families. */
+    public static WaypointDraw waypointDraw;
+
     public static void setForced(String fam, AABB b) {
         box = b;
         family = fam;
@@ -40,8 +47,11 @@ public final class EspDepthTestHook {
                 BATCH.add(b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ, 0f, 1f, 0f, 0.5f);
                 BATCH.drawFilled(ctx, EspTypes.FILLED);
             }
-            case "waypoint-fill", "waypoint-depth" ->
-                    com.killer560.hub.secretwaypoints.SecretWaypointsRenderer.drawForTest(ctx, b, f.equals("waypoint-fill"));
+            case "waypoint-fill", "waypoint-depth" -> {
+                if (waypointDraw != null) {
+                    waypointDraw.draw(ctx, b, f.equals("waypoint-fill"));
+                }
+            }
             case "thru-outline" -> WorldRenderUtils.renderOutlineBoxes(ctx, new AABB[]{b}, new float[]{0f, 1f, 0f, 1f}, 1, 8f, true);
             case "depth-outline" -> WorldRenderUtils.renderOutlineBoxes(ctx, new AABB[]{b}, new float[]{0f, 1f, 0f, 1f}, 1, 8f, false);
             case "thru-line", "depth-line" -> {

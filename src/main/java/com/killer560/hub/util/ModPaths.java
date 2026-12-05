@@ -440,7 +440,8 @@ public final class ModPaths {
                 bestLength = k.length();
             }
         }
-        return best != null ? best : OTHER;
+        String module = com.killer560.hub.modules.Modules.folderFor(key, bestLength);
+        return module != null ? module : best != null ? best : OTHER;
     }
 
     /** Where {@code legacyName} lives now, relative to {@link #root()}: its folder plus its own name. For a name with

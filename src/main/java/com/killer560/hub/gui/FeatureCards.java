@@ -52,7 +52,7 @@ public final class FeatureCards {
      */
     public static CardText cardText(BaseTab tab, int w, int h, boolean hasSwitch) {
         boolean show = DescriptionConfig.getInstance().menuShown();
-        int fv = com.killer560.hub.fonts.FontConfig.version();
+        int fv = UiHooks.fontVersion.getAsInt();
         net.minecraft.client.gui.Font font = MenuStyle.font();
         String desc = show ? description(tab) : null;
         CachedText c = TEXT.get(tab);

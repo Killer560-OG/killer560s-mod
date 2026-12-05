@@ -1,7 +1,7 @@
 package com.killer560.hub.livemap.autoclear;
 
 import com.killer560.hub.util.FeatureGuard;
-import com.killer560.hub.dungeonextras.mixin.MultiPlayerGameModeInvoker;
+import com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.LiveMapConfig;
 import com.killer560.hub.util.ModChat;

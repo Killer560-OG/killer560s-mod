@@ -108,7 +108,7 @@ public final class DigWindow {
         if (!mc.options.keyAttack.isDown() || mc.player == null || mc.level == null
                 || com.killer560.hub.compat.McCompat.screen(mc) != null || mc.missTime > 0 || mc.player.isUsingItem()
                 || !mc.mouseHandler.isMouseGrabbed()
-                || !(mc.gameMode instanceof com.killer560.hub.dungeonextras.mixin.MultiPlayerGameModeInvoker gm)
+                || !(mc.gameMode instanceof com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker gm)
                 || gm.killer560smod$getDestroyDelay() > 0) {
             return false;
         }

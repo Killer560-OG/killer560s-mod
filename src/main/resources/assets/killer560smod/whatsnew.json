@@ -26,7 +26,8 @@
      "New Hide Armor card in Cosmetics (off by default): stops drawing worn armor, and a player skull helmet, on yourself, other players or everyone, with a switch for helmet, chestplate, leggings and boots. Only the drawing changes.",
      "Auto Routes: a warp whose line crosses a chunk the server never sent now goes at once from its own spot instead of standing up to 80 ticks, and Auto Secret warps across a walk gap after 2 still ticks instead of 10.",
      "License: anything that uses or copies the mod must credit killer560's mod, and no feature built from it may ever be locked behind a paywall. Older releases stay under MIT.",
-     "Blood Camp Aura (cheat build): new Human Turn Paths switch, off by default, for the Aura / Rotate turns. The recorded turns it can use are a separate download that is not published yet; until then it uses the usual turn."
+     "Blood Camp Aura (cheat build): new Human Turn Paths switch, off by default, for the Aura / Rotate turns. The recorded turns it can use are a separate download that is not published yet; until then it uses the usual turn.",
+     "Under the hood: the mod's jar is now put together from modules by its own build step, and the menu, HUD and profit screens no longer depend on optional features being in the jar; nothing changes in game."
     ]
    }
   ]

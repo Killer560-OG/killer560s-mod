@@ -505,7 +505,7 @@ public final class ZeroPingEtherwarp {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (owedTick != clientTick || !tracks() || player == null || mc.level == null || !mc.isSameThread()
-                || !(mc.gameMode instanceof com.killer560.hub.dungeonextras.mixin.MultiPlayerGameModeInvoker invoker)) {
+                || !(mc.gameMode instanceof com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker invoker)) {
             return;
         }
         if (held("Warps Per Tick: " + n + " extra warp(s)")) return;
@@ -578,7 +578,7 @@ public final class ZeroPingEtherwarp {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) return;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (player == null || !((Object) mc.options.keyUse instanceof com.killer560.hub.zpew.mixin.ZpewKeyMappingAccessor key)) {
+        if (player == null || !((Object) mc.options.keyUse instanceof com.killer560.hub.util.mixin.ZpewKeyMappingAccessor key)) {
             CLICKS.clear();
             return;
         }
@@ -613,8 +613,8 @@ public final class ZeroPingEtherwarp {
         if (CLICKS.size() < 2 || !tracks() || !ZeroPingEtherwarpConfig.getInstance().effectiveAimedWarps()) return;
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null || com.killer560.hub.compat.McCompat.screen(mc) != null
-                || !(mc.gameMode instanceof com.killer560.hub.dungeonextras.mixin.MultiPlayerGameModeInvoker invoker)
-                || !((Object) mc.options.keyUse instanceof com.killer560.hub.zpew.mixin.ZpewKeyMappingAccessor key)) {
+                || !(mc.gameMode instanceof com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker invoker)
+                || !((Object) mc.options.keyUse instanceof com.killer560.hub.util.mixin.ZpewKeyMappingAccessor key)) {
             return;
         }
         InteractionHand hand = InteractionHand.MAIN_HAND;
@@ -639,7 +639,7 @@ public final class ZeroPingEtherwarp {
         java.util.List<ClickLook> looks = new java.util.ArrayList<>(CLICKS);
         key.killer560smod$setClickCount(0);
         CLICKS.clear();
-        if ((Object) mc instanceof com.killer560.hub.zpew.mixin.ZpewMinecraftAccessor m) {
+        if ((Object) mc instanceof com.killer560.hub.util.mixin.ZpewMinecraftAccessor m) {
             m.killer560smod$setRightClickDelay(4); // as startUseItem does: a held button repeats only after 4 ticks
         }
         if (!com.killer560.hub.blink.BlinkCharge.shotCovered()) {
@@ -675,7 +675,7 @@ public final class ZeroPingEtherwarp {
         java.util.List<ClickLook> looks = pendingLooks;
         if (looks == null) return;
         // Presses made while these wait join them, in order (never fired by vanilla ahead of the ones before them).
-        if (!CLICKS.isEmpty() && (Object) mc.options.keyUse instanceof com.killer560.hub.zpew.mixin.ZpewKeyMappingAccessor key) {
+        if (!CLICKS.isEmpty() && (Object) mc.options.keyUse instanceof com.killer560.hub.util.mixin.ZpewKeyMappingAccessor key) {
             looks.addAll(CLICKS);
             CLICKS.clear();
             key.killer560smod$setClickCount(0);
@@ -687,7 +687,7 @@ public final class ZeroPingEtherwarp {
                 && ZeroPingEtherwarpConfig.getInstance().effectiveAimedWarps()
                 && com.killer560.hub.blink.BlinkCharge.isActive() && com.killer560.hub.blink.BlinkCharge.banked() >= 1
                 && etherwarpRange(player.getItemInHand(InteractionHand.MAIN_HAND)) > 0 && player.getLastSentInput().shift()
-                && mc.gameMode instanceof com.killer560.hub.dungeonextras.mixin.MultiPlayerGameModeInvoker;
+                && mc.gameMode instanceof com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker;
         if (!stillOk || System.currentTimeMillis() - pendingAtMs > AIMED_WAIT_MAX_MS) {
             pendingLooks = null;
             aimedDropped += looks.size();
@@ -699,12 +699,12 @@ public final class ZeroPingEtherwarp {
         if (!com.killer560.hub.blink.BlinkCharge.shotCovered()) return;
         pendingLooks = null;
         LOGGER.info("[ZPEW] Aimed Warps: the bank is covered after {} ms - firing", System.currentTimeMillis() - pendingAtMs);
-        fireAimed(mc, player, (com.killer560.hub.dungeonextras.mixin.MultiPlayerGameModeInvoker) mc.gameMode,
+        fireAimed(mc, player, (com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker) mc.gameMode,
                 InteractionHand.MAIN_HAND, looks);
     }
 
     private static void fireAimed(Minecraft mc, LocalPlayer player,
-                                  com.killer560.hub.dungeonextras.mixin.MultiPlayerGameModeInvoker invoker, InteractionHand hand,
+                                  com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker invoker, InteractionHand hand,
                                   java.util.List<ClickLook> looks) {
         int bank = com.killer560.hub.blink.BlinkCharge.banked();
         int n = Math.min(looks.size(), bank + 1);

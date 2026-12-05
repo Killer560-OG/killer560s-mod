@@ -645,7 +645,7 @@ public final class ProfileManager {
                 LOGGER.warn("[Profiles] A config failed to reload after applying a profile", t);
             }
         }
-        return failed;
+        return failed + com.killer560.hub.modules.Modules.runConfigLoaders();
     }
 
     /** Derived runtime state not re-read from config on its own; {@code window} false leaves the real window alone (the blank profile's temporary reloads). */
@@ -686,7 +686,7 @@ public final class ProfileManager {
                 LOGGER.warn("[Profiles] A feature failed to refresh after applying a profile", t);
             }
         }
-        return failed;
+        return failed + com.killer560.hub.modules.Modules.runDerived();
     }
 
 

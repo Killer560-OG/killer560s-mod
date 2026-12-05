@@ -13,7 +13,7 @@
   "environment": "client",
   "entrypoints": {
     "client": [
-      "com.killer560.hub.Killer560ModClient"
+      "com.killer560.hub.ModBoot"
     ],
     "modmenu": [
       "com.killer560.hub.ModMenuIntegration"

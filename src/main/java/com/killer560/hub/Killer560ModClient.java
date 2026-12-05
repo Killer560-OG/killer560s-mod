@@ -4,7 +4,6 @@ import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.accounts.HypixelJoinWatcher;
 import com.killer560.hub.autojoinskyblock.AutoJoinSkyblockFeature;
 import com.killer560.hub.automeow.AutoMeowFeature;
-import com.killer560.hub.compat.ModCompatibility;
 import java.util.List;
 import com.killer560.hub.cringe.CringeFeature;
 import com.killer560.hub.dungeoninfo.DungeonInfoFeature;
@@ -72,58 +71,10 @@ public class Killer560ModClient implements ClientModInitializer {
     // /language opens the menu with the Translate feature's drawer open (ModScreen.atTab takes a category or feature name).
     private static final String TRANSLATE_TAB = "Translate";
 
+    /** Every feature's registration, after core's own boot ({@link ModBoot}). */
     @Override
     public void onInitializeClient() {
-        com.killer560.hub.util.BootTimer.begin();
-        ModCompatibility.refuseIfFirmamentPresent();
-        // The shared record store's account, read once on the client thread so a record touched from another thread
-        // still finds its account folder (SharedRecords.accountId).
-        com.killer560.hub.shared.SharedRecords.accountId();
-
-        // Before anything reads a setting: sweep every killer560smod-* file and folder out of the config root into
-        // config/killer560/<category>/<feature>/, so the root is clean even for features not touched this session.
-        com.killer560.hub.util.ModPaths.migrateAll();
-        // Highlight render types (depth-writing, with OIT pipelines) must be registered before the renderer precompiles its list.
-        com.killer560.hub.util.EspTypes.init();
-        com.killer560.hub.util.EspDepthTestHook.register();
-        // Copies setting changes into the active profile and imports zips dropped into the profile import folder.
-        com.killer560.hub.profiles.ProfileManager.startBackgroundTasks();
-
-        // The one startup line: which jar is actually running (a stale .jar.pending, or legit versus cheat, cannot
-        // be told apart once installed), in the log the bug report zip collects.
-        LOGGER.info("Killer560's Mod starting: {} variant, {} build",
-                BuildVariant.CHEAT_FEATURES_ENABLED ? "cheat" : "legit",
-                BuildVariant.DEV_TOOLS ? "dev" : "release");
-
-        // util/ChatColors carries the 16 legacy color RGB values by hand, because 26.2 removed
-        // ChatFormatting.getColor(). On the version that still has it, check the table against it and log loudly on a
-        // mismatch. On 26.2 the check cannot run, so the log line says which version it spoke for.
-        if (BuildVariant.DEV_TOOLS) {
-            List<String> chatColorProblems = McCompat.verifyChatColors();
-            if (!chatColorProblems.isEmpty()) {
-                LOGGER.error("ChatColors disagrees with vanilla ChatFormatting in {} place(s): {}",
-                        chatColorProblems.size(), String.join("; ", chatColorProblems));
-            }
-        }
-
-        // THE ACTION GATE GOES FIRST. Every automated interaction runs on START_CLIENT_TICK, because one sent after
-        // the tick's own movement packet is an order no vanilla client produces. The gate also observes on
-        // START_CLIENT_TICK and rolls the per-tick want list, so an actor whose handler registered before it would
-        // have its request wiped and priority yielding would stop working. Fabric runs handlers in registration
-        // order, so it registers before any feature.
-        com.killer560.hub.util.ScreenRestore.init();
-        ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.criticalStart("ActionGate.onClientTick",
-                com.killer560.hub.util.ActionGate::onClientTick));
-        // Right after it: a camera lease nobody renewed gives the body back under the view.
-        ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.criticalStart("ViewFreeze.startTick",
-                com.killer560.hub.util.ViewFreeze::startTick));
-
-        // Before anything reads a config: a setting whose meaning changed between builds has to be fixed
-        // before a feature loads it, not after.
-        com.killer560.hub.configversion.ConfigMigrations.run();
-        // World render geometry: one draw call per render type per event (26.1.2; see McRender).
-        com.killer560.hub.compat.McRender.registerBatching();
-        com.killer560.hub.compat.McRender.registerTextWidths();
+        LegacyHooks.install();
         com.killer560.hub.autodebuff.AutoDebuffFeature.register();
         // The first-launch tour over the title screen.
         com.killer560.hub.intro.IntroLauncher.register();
@@ -777,7 +728,6 @@ public class Killer560ModClient implements ClientModInitializer {
                                 return 1;
                             })));
         });
-        com.killer560.hub.util.BootTimer.end();
     }
 
     /** Parses {@code /posmsg add <message...> <x> <y> <z> <radius>}: the message can contain spaces, so the trailing

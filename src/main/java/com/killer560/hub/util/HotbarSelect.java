@@ -1,6 +1,6 @@
 package com.killer560.hub.util;
 
-import com.killer560.hub.dungeonextras.mixin.MultiPlayerGameModeInvoker;
+import com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.event.Event;
 import net.minecraft.client.Minecraft;

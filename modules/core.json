@@ -1,0 +1,16 @@
+{
+  "id": "core",
+  "name": "Core",
+  "kind": "system",
+  "cheat": false,
+  "category": "",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": ["util", "compat", "gui", "hud", "profiles", "shared", "configversion", "perfprobe", "modules",
+                 "crashreport", "packetguard", "banreport", "bugreport", "privacy", "notify", "testing"],
+    "classes": ["ModBoot", "lagdisplay/ModCallbackTimes", "routes/AsyncFileWriter", "BuildVariant", "ModMenuIntegration",
+                "autoupdate/BuildInfo"]
+  },
+  "requires": []
+}

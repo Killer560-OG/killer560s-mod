@@ -38,7 +38,7 @@ public final class AutoUpdater {
     private static final Logger LOGGER = ModLog.get("killer560smod-autoupdate");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-    public static final String REPO = "Killer560-OG/killer560s-mod";
+    public static final String REPO = BuildInfo.REPO;
     public static final String BETA_TAG = "dev-latest";
     public static final String SUMS_ASSET = "SHA256SUMS.txt";
     public static final String COMMIT_ASSET = "commit.txt";

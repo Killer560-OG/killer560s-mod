@@ -436,7 +436,7 @@ public final class ActionGate {
 
     /** His own press of {@code key} waiting for this tick's handleKeybinds, after every START_CLIENT_TICK actor. */
     public static boolean hisClickQueued(net.minecraft.client.KeyMapping key) {
-        return key instanceof com.killer560.hub.zpew.mixin.ZpewKeyMappingAccessor k && k.killer560smod$getClickCount() > 0;
+        return key instanceof com.killer560.hub.util.mixin.ZpewKeyMappingAccessor k && k.killer560smod$getClickCount() > 0;
     }
 
     /** His attack or a hotbar key goes out in this tick's handleKeybinds, after us: vanilla sends neither after a use or
@@ -460,7 +460,7 @@ public final class ActionGate {
      */
     public static boolean hisUseGoesThisTick(Minecraft client) {
         return hisClickQueued(client.options.keyUse) || (client.options.keyUse.isDown() && client.player != null && !client.player.isUsingItem()
-                && client instanceof com.killer560.hub.zpew.mixin.ZpewMinecraftAccessor m
+                && client instanceof com.killer560.hub.util.mixin.ZpewMinecraftAccessor m
                 && m.killer560smod$getRightClickDelay() <= 1);
     }
 

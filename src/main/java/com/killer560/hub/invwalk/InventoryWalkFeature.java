@@ -541,7 +541,7 @@ public final class InventoryWalkFeature {
         Input in = p.getLastSentInput();
         Input up = new Input(in.forward(), in.backward(), in.left(), in.right(), in.jump(), false, in.sprint());
         sendRaw(new ServerboundPlayerInputPacket(up));
-        ((com.killer560.hub.blink.mixin.BlinkReminderAccessor) p).killer560$setLastSentInput(up);
+        ((com.killer560.hub.util.mixin.BlinkReminderAccessor) p).killer560$setLastSentInput(up);
         com.killer560.hub.livemap.autoclear.ClearExecutor.menuStoodUp();
         com.killer560.hub.pathfinding.ShortWalk.yieldInput(com.killer560.hub.pathfinding.ShortWalk.YIELD_REPEAT);
     }
@@ -559,7 +559,7 @@ public final class InventoryWalkFeature {
         if (walkHeld.isEmpty()) {
             Input in = p.getLastSentInput();
             if (!com.killer560.hub.pathfinding.ShortWalk.isDriving() || !(in.forward() || in.backward() || in.left()
-                    || in.right() || in.jump() || ((com.killer560.hub.blink.mixin.BlinkReminderAccessor) p).killer560$wasSprinting())) {
+                    || in.right() || in.jump() || ((com.killer560.hub.util.mixin.BlinkReminderAccessor) p).killer560$wasSprinting())) {
                 return false;
             }
             walkHeldTicks = 0;

@@ -2506,7 +2506,7 @@ public final class Ap3Executor {
 
     /** Sets {@code key}'s queued clicks to {@code n}; returns how many it had. */
     private static int moveClicks(net.minecraft.client.KeyMapping key, int n) {
-        if (!(key instanceof com.killer560.hub.zpew.mixin.ZpewKeyMappingAccessor k)) return 0;
+        if (!(key instanceof com.killer560.hub.util.mixin.ZpewKeyMappingAccessor k)) return 0;
         int was = k.killer560smod$getClickCount();
         k.killer560smod$setClickCount(n);
         return was;

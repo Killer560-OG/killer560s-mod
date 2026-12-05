@@ -234,7 +234,13 @@ public final class SearchAliases {
         if (q.isEmpty()) {
             return out;
         }
-        for (Map.Entry<String, String> e : ALIASES.entrySet()) {
+        addVariants(ALIASES, q, out);
+        addVariants(com.killer560.hub.modules.Modules.aliases(), q, out);
+        return out;
+    }
+
+    private static void addVariants(Map<String, String> aliases, String q, List<String> out) {
+        for (Map.Entry<String, String> e : aliases.entrySet()) {
             String key = e.getKey();
             String target = null;
             if (q.contains(key)) {
@@ -246,6 +252,5 @@ public final class SearchAliases {
                 out.add(target);
             }
         }
-        return out;
     }
 }

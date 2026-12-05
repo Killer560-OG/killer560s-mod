@@ -1,6 +1,5 @@
 package com.killer560.hub.gui;
 
-import com.killer560.hub.itemrarity.ItemRarityFeature;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -52,7 +51,7 @@ public final class ItemCell {
         }
         if (rarity) {
             try {
-                ItemRarityFeature.drawBox(g, stack, x, y, size);
+                UiHooks.rarityBox.draw(g, stack, x, y, size);
             } catch (Throwable ignored) {
                 // Visual only, as in the slot mixin: never break the screen over a lore edge case.
             }

@@ -12,6 +12,8 @@ import java.util.Properties;
 public final class BuildInfo {
 
     public static final String RESOURCE = "/killer560smod-build.properties";
+    /** The GitHub repository the mod is published from. */
+    public static final String REPO = "Killer560-OG/killer560s-mod";
 
     private static volatile Properties props;
 

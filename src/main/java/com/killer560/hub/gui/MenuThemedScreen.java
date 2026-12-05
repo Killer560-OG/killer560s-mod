@@ -21,4 +21,9 @@ public interface MenuThemedScreen {
     default int[] ownColours() {
         return null;
     }
+
+    /** True for a screen that advances the menu animation clock in its own draw. */
+    default boolean samplesOwnClock() {
+        return false;
+    }
 }

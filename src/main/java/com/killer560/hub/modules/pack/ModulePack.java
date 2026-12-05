@@ -1,0 +1,253 @@
+package com.killer560.hub.modules.pack;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
+
+/**
+ * Cuts a built jar into one zip per module ({@link #split}) and stitches chosen modules back into a jar
+ * ({@link #assemble}), writing the merged fabric.mod.json and {@value #INSTALLED}. Entries are copied as stored, never
+ * recompressed. The build's jar task, and later the site and Auto Update, all go through the same {@code assemble}.
+ */
+public final class ModulePack {
+
+    public static final String INSTALLED = "killer560smod/installed-modules.json";
+    public static final String CATALOG = "catalog.json";
+    private static final String MOD_JSON = "fabric.mod.json";
+    private static final String BUILD_INFO = "killer560smod-build.properties";
+    private static final String MANIFEST = "META-INF/MANIFEST.MF";
+    private static final String NESTED_JARS = "META-INF/jars/";
+    private static final String ENTRYPOINT = "killer560smod:module";
+    /** Descriptor fields only the build needs; the rest of a descriptor is copied into the catalog. */
+    private static final List<String> BUILD_ONLY = List.of("owns", "assets", "jars", "strict");
+
+    private ModulePack() {
+    }
+
+    /** {@code build <jar> <descriptor dir> <out dir> <all|id,id>}: split the jar, then replace it with the assembled one. */
+    public static void main(String[] args) throws IOException {
+        if (args.length != 5 || !args[0].equals("build")) {
+            throw new IllegalArgumentException("usage: build <jar> <descriptor dir> <out dir> <all|id,id,...>");
+        }
+        Path jar = Path.of(args[1]);
+        Path out = Path.of(args[3]);
+        split(jar, Path.of(args[2]), out);
+        Path tmp = jar.resolveSibling(jar.getFileName() + ".asm");
+        String done = assemble(out, args[4].equals("all") ? null : Arrays.asList(args[4].split(",")), tmp);
+        Files.move(tmp, jar, StandardCopyOption.REPLACE_EXISTING);
+        System.out.println("Module assembler: " + done);
+    }
+
+    /** Writes {@code <id>.zip} for every module and {@value #CATALOG} into {@code outDir}. */
+    public static void split(Path jar, Path descriptors, Path outDir) throws IOException {
+        ModuleSet set = ModuleSet.load(descriptors);
+        if (!set.problems().isEmpty()) {
+            throw new IOException("module descriptors: " + String.join("; ", set.problems()));
+        }
+        Map<String, List<ZipRaw.Entry>> entries = new LinkedHashMap<>();
+        Map<String, JsonArray> mixins = new LinkedHashMap<>();
+        for (ModuleSet.Module m : set.modules()) {
+            entries.put(m.id(), new ArrayList<>());
+            mixins.put(m.id(), new JsonArray());
+        }
+        Properties build = new Properties();
+        for (ZipRaw.Entry e : ZipRaw.read(jar)) {
+            String name = e.name();
+            if (name.endsWith("/") || name.equals(INSTALLED)) {
+                continue;
+            }
+            String owner;
+            if (name.startsWith(ModuleSet.CLASS_ROOT) && name.endsWith(".class")) {
+                owner = set.ownerOfClass(name.substring(ModuleSet.CLASS_ROOT.length(), name.length() - 6));
+            } else if (!name.contains("/") && name.endsWith(".mixins.json")) {
+                owner = set.ownerOfMixinConfig(e.content());
+                if (owner != null) {
+                    mixins.get(owner).add(name);
+                }
+            } else {
+                owner = set.ownerOfFile(name);
+            }
+            if (owner == null) {
+                throw new IOException(name + " has no module: add a modules/<id>.json that claims its package");
+            }
+            if (name.equals(BUILD_INFO)) {
+                build.load(new ByteArrayInputStream(e.content()));
+            }
+            entries.get(owner).add(e);
+        }
+        boolean legit = "legit".equals(build.getProperty("variant"));
+        Files.createDirectories(outDir);
+        try (Stream<Path> old = Files.list(outDir)) {
+            for (Path p : old.filter(p -> p.getFileName().toString().endsWith(".zip")).toList()) {
+                Files.delete(p);
+            }
+        }
+        JsonObject catalog = new JsonObject();
+        for (String key : List.of("commit", "minecraft", "variant")) {
+            catalog.addProperty(key, build.getProperty(key, "unknown"));
+        }
+        catalog.addProperty("testing", Boolean.parseBoolean(build.getProperty("testing")));
+        catalog.addProperty("release", Boolean.parseBoolean(build.getProperty("release")));
+        JsonArray modules = new JsonArray();
+        for (ModuleSet.Module m : set.modules()) {
+            if (m.cheat() && legit) {
+                continue;
+            }
+            List<ZipRaw.Entry> own = entries.get(m.id());
+            own.sort((a, b) -> a.name().compareTo(b.name()));
+            Path zip = outDir.resolve(m.id() + ".zip");
+            ZipRaw.write(zip, own);
+            JsonObject row = m.json().deepCopy();
+            BUILD_ONLY.forEach(row::remove);
+            row.add("mixins", mixins.get(m.id()));
+            row.addProperty("size", Files.size(zip));
+            row.addProperty("sha256", sha256(Files.readAllBytes(zip)));
+            row.addProperty("hash", contentHash(own));
+            modules.add(row);
+        }
+        catalog.add("modules", modules);
+        Files.writeString(outDir.resolve(CATALOG), new GsonBuilder().setPrettyPrinting().create().toJson(catalog) + "\n",
+                StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Builds a jar from the module zips in {@code dir}. {@code ids} null means every module of the catalog (a testing
+     * catalog leaves out those marked {@code omitFrom: testing}); otherwise exactly the ids plus what they require.
+     * Returns a one-line summary.
+     */
+    public static String assemble(Path dir, Collection<String> ids, Path outJar) throws IOException {
+        JsonObject catalog = JsonParser.parseString(Files.readString(dir.resolve(CATALOG), StandardCharsets.UTF_8)).getAsJsonObject();
+        Map<String, JsonObject> rows = new LinkedHashMap<>();
+        for (JsonElement e : catalog.getAsJsonArray("modules")) {
+            rows.put(ModuleSet.str(e.getAsJsonObject(), "id"), e.getAsJsonObject());
+        }
+        boolean testing = ModuleSet.bool(catalog, "testing");
+        List<String> everything = rows.values().stream()
+                .filter(r -> !(testing && ModuleSet.list(r, "omitFrom").contains("testing")))
+                .map(r -> ModuleSet.str(r, "id")).toList();
+        List<String> unknown = new ArrayList<>();
+        List<String> chosen = ModuleSet.of(rows.values()).closure(ids == null ? everything : ids, unknown);
+        if (!unknown.isEmpty() || !chosen.contains(ModuleSet.CORE)) {
+            throw new IOException(unknown.isEmpty() ? "a jar needs the core module" : "unknown modules " + unknown);
+        }
+
+        TreeMap<String, ZipRaw.Entry> files = new TreeMap<>();
+        JsonArray entrypoints = new JsonArray();
+        JsonObject hashes = new JsonObject();
+        for (String id : chosen) {
+            JsonObject row = rows.get(id);
+            byte[] zip = Files.readAllBytes(dir.resolve(id + ".zip"));
+            if (!sha256(zip).equals(ModuleSet.str(row, "sha256"))) {
+                throw new IOException(id + ".zip does not match the catalog's sha256");
+            }
+            for (ZipRaw.Entry e : ZipRaw.read(zip)) {
+                if (files.put(e.name(), e) != null) {
+                    throw new IOException(e.name() + " is in two modules (second: " + id + ")");
+                }
+            }
+            if (!ModuleSet.str(row, "entry").isEmpty()) {
+                entrypoints.add(ModuleSet.str(row, "entry"));
+            }
+            hashes.addProperty(id, ModuleSet.str(row, "hash"));
+        }
+
+        ZipRaw.Entry template = files.get(MOD_JSON);
+        if (template == null) {
+            throw new IOException("core.zip has no " + MOD_JSON);
+        }
+        JsonObject mod = JsonParser.parseString(new String(template.content(), StandardCharsets.UTF_8)).getAsJsonObject();
+        keep(mod, "mixins", e -> files.containsKey(e.getAsString()));
+        keep(mod, "jars", e -> files.containsKey(ModuleSet.str(e.getAsJsonObject(), "file")));
+        if (!entrypoints.isEmpty()) {
+            mod.getAsJsonObject("entrypoints").add(ENTRYPOINT, entrypoints);
+        }
+        // Loom writes this file with a default Gson too, so a jar holding every module keeps it byte for byte.
+        files.put(MOD_JSON, ZipRaw.deflated(MOD_JSON, new Gson().toJson(mod).getBytes(StandardCharsets.UTF_8)));
+
+        JsonObject installed = new JsonObject();
+        for (String key : List.of("commit", "minecraft", "variant")) {
+            installed.add(key, catalog.get(key));
+        }
+        boolean full = chosen.containsAll(everything);
+        installed.addProperty("full", full);
+        installed.add("modules", hashes);
+        files.put(INSTALLED, ZipRaw.deflated(INSTALLED, new Gson().toJson(installed).getBytes(StandardCharsets.UTF_8)));
+
+        TreeSet<String> dirs = new TreeSet<>();
+        for (String name : files.keySet()) {
+            if (name.startsWith(NESTED_JARS)) {
+                continue; // Loom adds the nested jars without a directory entry
+            }
+            for (int slash = name.indexOf('/'); slash >= 0; slash = name.indexOf('/', slash + 1)) {
+                dirs.add(name.substring(0, slash + 1));
+            }
+        }
+        for (String d : dirs) {
+            files.put(d, new ZipRaw.Entry(d, 0, 0, 0, new byte[0]));
+        }
+        // The manifest leads, as in any jar a JarInputStream must be able to read.
+        List<ZipRaw.Entry> ordered = new ArrayList<>(files.size());
+        for (String first : List.of("META-INF/", MANIFEST)) {
+            ZipRaw.Entry e = files.remove(first);
+            if (e != null) {
+                ordered.add(e);
+            }
+        }
+        ordered.addAll(files.values());
+        ZipRaw.write(outJar, ordered);
+        return String.join(" + ", chosen) + (full ? " (full jar), " : " (partial jar), ") + (ordered.size() - dirs.size())
+                + " files, " + Files.size(outJar) + " bytes";
+    }
+
+    private static void keep(JsonObject mod, String key, Predicate<JsonElement> present) {
+        if (mod.get(key) instanceof JsonArray all) {
+            JsonArray kept = new JsonArray();
+            for (JsonElement e : all) {
+                if (present.test(e)) {
+                    kept.add(e);
+                }
+            }
+            mod.add(key, kept);
+        }
+    }
+
+    /** One hash over a module's entry names and contents (by crc and size), independent of how they were compressed. */
+    private static String contentHash(List<ZipRaw.Entry> sorted) {
+        StringBuilder sb = new StringBuilder();
+        for (ZipRaw.Entry e : sorted) {
+            sb.append(e.name()).append('\0').append(e.crc()).append('\0').append(e.usize()).append('\n');
+        }
+        return sha256(sb.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String sha256(byte[] data) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

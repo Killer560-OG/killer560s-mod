@@ -1,0 +1,17 @@
+{
+  "id": "legacy",
+  "name": "Legacy",
+  "kind": "system",
+  "cheat": false,
+  "category": "",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": ["*"],
+    "except": "core",
+    "classes": ["gui/CapeDesignerScreen", "gui/profit/ProfitSources", "gui/profit/FloorRates",
+                "gui/profit/BestFloorProfitScreen", "gui/profit/ExperimentsProfitScreen",
+                "gui/profit/BazaarFlipProfitScreen", "gui/profit/MiningProfitScreen", "gui/profit/NucleusProfitScreen"]
+  },
+  "requires": ["core"]
+}

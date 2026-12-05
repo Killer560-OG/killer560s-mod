@@ -1,4 +1,4 @@
-package com.killer560.hub.blink.mixin;
+package com.killer560.hub.util.mixin;
 
 import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Mixin;

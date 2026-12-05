@@ -484,7 +484,7 @@ public final class BlinkCharge {
             owedPitch = m.getXRot(0f);
         }
         stash = null;
-        if (Minecraft.getInstance().player instanceof com.killer560.hub.blink.mixin.BlinkReminderAccessor r) {
+        if (Minecraft.getInstance().player instanceof com.killer560.hub.util.mixin.BlinkReminderAccessor r) {
             r.killer560$setPositionReminder(Math.max(0, r.killer560$positionReminder() - 1));
         }
     }
@@ -2288,7 +2288,7 @@ public final class BlinkCharge {
      */
     private static boolean rebackKeepsPositions() {
         long last = positionWireMs;
-        if (last == 0L || !(Minecraft.getInstance().player instanceof com.killer560.hub.blink.mixin.BlinkReminderAccessor r)) {
+        if (last == 0L || !(Minecraft.getInstance().player instanceof com.killer560.hub.util.mixin.BlinkReminderAccessor r)) {
             return true;
         }
         int ticksToReminder = 21 - r.killer560$positionReminder(); // this tick withheld comes off the count (dropStash)

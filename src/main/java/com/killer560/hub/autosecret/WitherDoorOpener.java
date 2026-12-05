@@ -201,7 +201,7 @@ final class WitherDoorOpener {
                 return; // a dig already went this server tick (GrimAC MultiBreak): next tick
             }
             // Vanilla's tap: START through its block prediction (BadPacketsH), the ABORT a released button sends, a swing.
-            if (client.gameMode instanceof com.killer560.hub.dungeonextras.mixin.MultiPlayerGameModeInvoker invoker) {
+            if (client.gameMode instanceof com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker invoker) {
                 invoker.killer560smod$invokeStartPrediction(client.level, seq -> new ServerboundPlayerActionPacket(
                         ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, lock, hit.getDirection(), seq));
             } else {

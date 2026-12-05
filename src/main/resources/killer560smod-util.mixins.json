@@ -6,7 +6,12 @@
 	"client": [
 		"StillHoldMixin",
 		"ScreenRestoreOpenMixin",
-		"ScreenRestoreCloseMixin"
+		"ScreenRestoreCloseMixin",
+		"BlinkReminderAccessor",
+		"CustomDataTagAccessor",
+		"MultiPlayerGameModeInvoker",
+		"ZpewKeyMappingAccessor",
+		"ZpewMinecraftAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 0

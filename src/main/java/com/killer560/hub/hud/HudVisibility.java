@@ -59,7 +59,7 @@ public final class HudVisibility {
         }
         net.minecraft.network.chat.Component title = container.getTitle();
         if (title != terminalTitleFor) {
-            terminalTitleResult = com.killer560.hub.terminals.TerminalType.match(title.getString()) != null;
+            terminalTitleResult = com.killer560.hub.gui.UiHooks.terminalTitle.test(title.getString());
             terminalTitleFor = title;
         }
         return terminalTitleResult;

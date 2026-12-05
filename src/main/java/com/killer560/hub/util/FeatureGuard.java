@@ -321,6 +321,17 @@ public final class FeatureGuard {
         }
     }
 
+    /** Runs one module's registration; a throw is logged and the module skipped, never the game. Returns whether it ran clean. */
+    public static boolean module(String id, Runnable body) {
+        try {
+            body.run();
+            return true;
+        } catch (Throwable t) {
+            LOGGER.error("[module {}] failed to register and was skipped", id, t);
+            return false;
+        }
+    }
+
     /** Best-effort chat notice. Never throws. */
     private static void notifyUser(String message) {
         try {

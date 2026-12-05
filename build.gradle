@@ -484,3 +484,64 @@ if (!(findProperty('noJarTrim') ?: 'false').toBoolean()) {
 	}
 }
 
+
+// ---------------------------------------------------------------- modules (docs/MODULES.md)
+// modcheck reads modules/*.json against the compiled classes. The jar task then cuts its jar into one zip per module
+// (build/modules/<mc>-<variant>/, with catalog.json) and puts it back together with the mod's own assembler, the code
+// the site and Auto Update use, so the jar everyone tests is an assembled one.
+// -Pmodules=core,x builds a jar of only those modules (its name ends -only-core+x); -PnoAssemble=true keeps the plain jar.
+def moduleSelection = (findProperty('modules') ?: 'all').toString()
+def assembleModules = !(findProperty('noAssemble') ?: 'false').toBoolean()
+def variantName = "${project.minecraft_version}-" + (cheatBuild ? 'cheat' : 'legit') + (testingBuild ? '-testing' : '')
+def modulesOut = layout.buildDirectory.dir("modules/${variantName}")
+def mainClasses = sourceSets.main.java.destinationDirectory
+def packClasspath = {
+	[mainClasses.get().asFile, configurations.compileClasspath.files.find { it.name ==~ /gson-\d[\d.]*\.jar/ }]
+}
+def modcheck = tasks.register('modcheck') {
+	description = 'Reports classes no module owns and references between modules that no descriptor declares.'
+	dependsOn 'compileJava', 'processResources'
+	def report = layout.buildDirectory.file("modcheck/${variantName}.txt")
+	def resources = sourceSets.main.output.resourcesDir
+	inputs.files(mainClasses, fileTree('modules'), 'tools/modcheck/ModCheck.java')
+	inputs.files(fileTree(resources) { include '*.mixins.json' })
+	outputs.file(report)
+	doLast {
+		def run = providers.exec {
+			commandLine new File(System.getProperty('java.home'), 'bin/java').path,
+					'-cp', packClasspath().join(File.pathSeparator), file('tools/modcheck/ModCheck.java').path,
+					file('modules').path, resources.path, report.get().asFile.path, mainClasses.get().asFile.path
+			ignoreExitValue = true
+		}
+		logger.lifecycle(run.standardOutput.asText.get().trim())
+		if (run.result.get().exitValue != 0) {
+			throw new GradleException("modcheck failed:\n" + run.standardError.asText.get())
+		}
+	}
+}
+tasks.named('jar') {
+	dependsOn modcheck
+	inputs.files(fileTree('modules'))
+	inputs.property('modules', moduleSelection)
+	inputs.property('assembleModules', assembleModules)
+	if (moduleSelection != 'all') {
+		archiveClassifier = archiveClassifier.get() + '-only-' + moduleSelection.replace(',', '+')
+	}
+	if (assembleModules) {
+		outputs.dir(modulesOut)
+		// After the trim above, in this JVM: the entries are copied as stored, so this adds well under a second.
+		doLast {
+			def urls = packClasspath().collect { it.toURI().toURL() } as URL[]
+			new URLClassLoader(urls, ClassLoader.platformClassLoader).withCloseable { loader ->
+				String[] args = ['build', archiveFile.get().asFile.path, file('modules').path,
+						modulesOut.get().asFile.path, moduleSelection]
+				loader.loadClass('com.killer560.hub.modules.pack.ModulePack').getMethod('main', String[].class)
+						.invoke(null, [args] as Object[])
+			}
+		}
+	}
+}
+tasks.register('moduleArtifacts') {
+	description = 'The per-module zips and catalog.json in build/modules/<mc>-<variant>/ (the jar task writes them).'
+	dependsOn 'jar'
+}

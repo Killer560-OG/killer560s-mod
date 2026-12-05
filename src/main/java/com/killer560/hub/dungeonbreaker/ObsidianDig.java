@@ -1,7 +1,7 @@
 package com.killer560.hub.dungeonbreaker;
 
 import com.killer560.hub.autoroutes.ItemIdentity;
-import com.killer560.hub.dungeonextras.mixin.MultiPlayerGameModeInvoker;
+import com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;

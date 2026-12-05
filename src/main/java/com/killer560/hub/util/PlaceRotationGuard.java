@@ -144,7 +144,7 @@ public final class PlaceRotationGuard {
      */
     public static void beforeUse(LocalPlayer self) {
         if (useSinceMove || !Float.isNaN(useUnNudged) || clicks == 0
-                || !(self instanceof com.killer560.hub.blink.mixin.BlinkReminderAccessor a)) {
+                || !(self instanceof com.killer560.hub.util.mixin.BlinkReminderAccessor a)) {
             return;
         }
         useUnNudged = nudge(self, a.killer560$yRotLast());

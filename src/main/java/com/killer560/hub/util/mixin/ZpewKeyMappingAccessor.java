@@ -1,4 +1,4 @@
-package com.killer560.hub.zpew.mixin;
+package com.killer560.hub.util.mixin;
 
 import net.minecraft.client.KeyMapping;
 import org.spongepowered.asm.mixin.Mixin;

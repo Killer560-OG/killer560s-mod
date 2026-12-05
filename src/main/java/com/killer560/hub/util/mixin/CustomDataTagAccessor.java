@@ -1,4 +1,4 @@
-package com.killer560.hub.armourdye.mixin;
+package com.killer560.hub.util.mixin;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.component.CustomData;

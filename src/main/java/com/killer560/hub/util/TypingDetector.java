@@ -29,6 +29,15 @@ public final class TypingDetector {
     private TypingDetector() {
     }
 
+    @SuppressWarnings("unchecked")
+    private static java.util.function.Predicate<Screen>[] sources = new java.util.function.Predicate[0];
+
+    /** A feature's own search or text field that is not a widget of the open screen. */
+    public static void source(java.util.function.Predicate<Screen> typing) {
+        sources = java.util.Arrays.copyOf(sources, sources.length + 1);
+        sources[sources.length - 1] = typing;
+    }
+
     public static boolean isTyping(Minecraft client) {
         Screen screen = client == null ? null : McCompat.screen(client);
         return screen != null && isTyping(screen);
@@ -39,15 +48,8 @@ public final class TypingDetector {
             return true;
         }
         if (screen instanceof com.killer560.hub.gui.ModScreen menu && menu.isCapturingKey()) return true;
-        if (screen instanceof com.killer560.hub.auction.screen.AuctionHouseScreen ah && ah.isSearchFocused()) return true;
-        if (com.killer560.hub.bazaar.BazaarView.isSearchFocused()
-                && (com.killer560.hub.bazaar.BazaarReskin.isHiding(screen)
-                || screen.getClass().getName().startsWith("com.killer560.hub.bazaar."))) {
-            return true;
-        }
-        if (com.killer560.hub.inventorysearch.InventorySearchFeature.isListening()
-                && screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) {
-            return true;
+        for (java.util.function.Predicate<Screen> source : sources) {
+            if (source.test(screen)) return true;
         }
         if (screen instanceof CreativeModeInventoryScreen) {
             EditBox search = ((com.killer560.hub.hud.mixin.CreativeSearchAccessor) screen).killer560smod$getSearchBox();

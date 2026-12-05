@@ -397,7 +397,7 @@ public final class TurnFirst {
         ViewFreeze.hold(player.getYRot(), player.getXRot());
         myLastHold = ViewFreeze.holdCount();
         // From the yaw the server last HEARD, else a hand-back plus the next turn in one tick puts a huge step on the wire (AimModulo360).
-        float heard = player instanceof com.killer560.hub.blink.mixin.BlinkReminderAccessor a ? a.killer560$yRotLast() : player.getYRot();
+        float heard = player instanceof com.killer560.hub.util.mixin.BlinkReminderAccessor a ? a.killer560$yRotLast() : player.getYRot();
         float run = heard + Mth.wrapDegrees(yaw - heard);
         player.setYRot(run);
         player.setYHeadRot(run);

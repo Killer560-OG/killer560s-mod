@@ -1,0 +1,228 @@
+package com.killer560.hub.modules;
+
+import com.killer560.hub.gui.tab.BaseTab;
+import com.killer560.hub.util.FeatureGuard;
+import com.killer560.hub.util.ModLog;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
+import org.slf4j.Logger;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+/**
+ * The registry of loaded modules and the read side of every table they contribute to. Core tables ask here next to their own
+ * rows; with no module registered each read is an empty-list check. Modules can be added and removed while the game runs
+ * ({@link #add}, {@link #unregister}); the menu picks the change up at its next build. Design: docs/MODULES.md.
+ */
+public final class Modules {
+
+    static final Logger LOGGER = ModLog.get("killer560smod-modules");
+    public static final String ENTRYPOINT = "killer560smod:module";
+    /** The two modules that always exist: core, and legacy (everything not yet moved into its own module). */
+    private static final List<String> BUILT_IN = List.of("core", "legacy");
+
+    private static final List<ModuleContext> LOADED = new CopyOnWriteArrayList<>();
+    /** Set once the boot entrypoints ran; a later register/unregister rebuilds the menu (client thread). */
+    private static boolean booted;
+
+    private Modules() {
+    }
+
+    /** Whether the module is in this jar and registered; for optional features only, never as a way to skip a hard dependency. */
+    public static boolean present(String id) {
+        if (BUILT_IN.contains(id)) {
+            return installed(id);
+        }
+        for (ModuleContext c : LOADED) {
+            if (c.id().equals(id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether the module's code is in this jar. A jar the assembler did not write (a dev run) holds everything. */
+    public static boolean installed(String id) {
+        return Installed.IDS == null || Installed.IDS.contains(id);
+    }
+
+    /** The assembler's module list, read on first use. */
+    private static final class Installed {
+        static final java.util.Set<String> IDS = read();
+
+        private static java.util.Set<String> read() {
+            try (java.io.InputStream in = Modules.class.getResourceAsStream("/" + com.killer560.hub.modules.pack.ModulePack.INSTALLED)) {
+                if (in == null) {
+                    return null;
+                }
+                return com.google.gson.JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))
+                        .getAsJsonObject().getAsJsonObject("modules").keySet();
+            } catch (java.io.IOException | RuntimeException e) {
+                LOGGER.error("Could not read the installed module list; treating every module as installed", e);
+                return null;
+            }
+        }
+    }
+
+    /** Registers every {@code killer560smod:module} entrypoint; one that throws is logged and skipped. Called once from the client entrypoint. */
+    public static void loadEntrypoints() {
+        List<EntrypointContainer<ModModule>> found = FabricLoader.getInstance().getEntrypointContainers(ENTRYPOINT, ModModule.class);
+        for (EntrypointContainer<ModModule> e : found) {
+            ModModule m = e.getEntrypoint();
+            register(m.id(), m);
+        }
+        booted = true;
+    }
+
+    public static boolean register(String id, ModModule module) {
+        return add(id, module::register);
+    }
+
+    /** Runs {@code body} against a fresh context. Replaces an earlier registration of the same id. */
+    public static boolean add(String id, Consumer<ModuleContext> body) {
+        unregister(id);
+        ModuleContext ctx = new ModuleContext(id);
+        boolean ok = FeatureGuard.module(id, () -> body.accept(ctx));
+        ctx.close();
+        if (ok) {
+            LOADED.add(ctx);
+            menuChanged();
+        } else {
+            drop(ctx);
+        }
+        return ok;
+    }
+
+    /** Takes a module's rows out again (a module removed in game, or a test). */
+    public static void unregister(String id) {
+        for (ModuleContext c : LOADED) {
+            if (c.id().equals(id)) {
+                LOADED.remove(c);
+                drop(c);
+                menuChanged();
+            }
+        }
+    }
+
+    private static void menuChanged() {
+        if (booted) {
+            com.killer560.hub.gui.ModScreen.reloadTabs();
+        }
+    }
+
+    private static void drop(ModuleContext c) {
+        c.activities.forEach(Activities::remove);
+        c.services.forEach(Services::remove);
+        c.keybinds.forEach(com.killer560.hub.gui.ModuleKeybinds::removeExtra);
+    }
+
+    // ---- reads by the core tables ------------------------------------------------------------------------------
+
+    /** New tabs for a menu category, built now. */
+    public static List<BaseTab> cards(String category) {
+        if (LOADED.isEmpty()) {
+            return List.of();
+        }
+        List<BaseTab> out = new ArrayList<>();
+        for (ModuleContext c : LOADED) {
+            for (var s : c.cards.getOrDefault(category, List.of())) {
+                try {
+                    out.add(s.get());
+                } catch (Throwable t) {
+                    LOGGER.error("[{}] card for {} failed to build", c.id(), category, t);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Runs the contributed config loaders (profile apply); returns how many threw. */
+    public static int runConfigLoaders() {
+        return run(c -> c.configs, "config reload");
+    }
+
+    /** Runs the contributed derived-state refreshers (profile apply); returns how many threw. */
+    public static int runDerived() {
+        return run(c -> c.derived, "derived refresh");
+    }
+
+    private static int run(Function<ModuleContext, List<Runnable>> pick, String what) {
+        int failed = 0;
+        for (ModuleContext c : LOADED) {
+            for (Runnable r : pick.apply(c)) {
+                try {
+                    r.run();
+                } catch (Throwable t) {
+                    failed++;
+                    LOGGER.warn("[{}] {} failed after applying a profile", c.id(), what, t);
+                }
+            }
+        }
+        return failed;
+    }
+
+    public static String tooltip(String key) {
+        return lookup(key, c -> c.tooltips);
+    }
+
+    public static String blurb(String tabClassName) {
+        return lookup(tabClassName, c -> c.blurbs);
+    }
+
+    public static String commandOwner(String command) {
+        return lookup(command, c -> c.commands);
+    }
+
+    /** The folder of the longest module prefix of {@code key} that is longer than {@code minLen} (core's own match), or null. */
+    public static String folderFor(String key, int minLen) {
+        String best = null;
+        int len = minLen;
+        for (ModuleContext c : LOADED) {
+            for (Map.Entry<String, String> e : c.paths.entrySet()) {
+                if (e.getKey().length() > len && key.startsWith(e.getKey())) {
+                    best = e.getValue();
+                    len = e.getKey().length();
+                }
+            }
+        }
+        return best;
+    }
+
+    /** Every contributed search alias (typed word -> target), in registration order. */
+    public static Map<String, String> aliases() {
+        if (LOADED.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<String, String> out = new java.util.LinkedHashMap<>();
+        LOADED.forEach(c -> out.putAll(c.aliases));
+        return out;
+    }
+
+    public static Map<String, String> commands() {
+        Map<String, String> out = new java.util.LinkedHashMap<>();
+        LOADED.forEach(c -> out.putAll(c.commands));
+        return out;
+    }
+
+    public static Map<String, String> blurbs() {
+        Map<String, String> out = new java.util.LinkedHashMap<>();
+        LOADED.forEach(c -> out.putAll(c.blurbs));
+        return out;
+    }
+
+    private static String lookup(String key, Function<ModuleContext, Map<String, String>> pick) {
+        for (ModuleContext c : LOADED) {
+            String v = pick.apply(c).get(key);
+            if (v != null) {
+                return v;
+            }
+        }
+        return null;
+    }
+}

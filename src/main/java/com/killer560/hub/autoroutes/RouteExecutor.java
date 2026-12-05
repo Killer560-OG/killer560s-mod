@@ -1,7 +1,7 @@
 package com.killer560.hub.autoroutes;
 
 import com.killer560.hub.ap3.Ap3TrapWalk;
-import com.killer560.hub.dungeonextras.mixin.MultiPlayerGameModeInvoker;
+import com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;

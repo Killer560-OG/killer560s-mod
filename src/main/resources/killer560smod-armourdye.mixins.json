@@ -5,8 +5,7 @@
 	"package": "com.killer560.hub.armourdye.mixin",
 	"client": [
 		"ArmourDyeColorMixin",
-		"ArmourDyeComponentMixin",
-		"CustomDataTagAccessor"
+		"ArmourDyeComponentMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

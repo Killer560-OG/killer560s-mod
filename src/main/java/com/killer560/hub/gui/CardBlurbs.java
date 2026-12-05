@@ -24,11 +24,15 @@ final class CardBlurbs {
     }
 
     static String get(BaseTab tab) {
-        return BY_TAB.get(tab.getClass().getSimpleName());
+        String name = tab.getClass().getSimpleName();
+        String v = BY_TAB.get(name);
+        return v != null ? v : com.killer560.hub.modules.Modules.blurb(name);
     }
 
     /** Every tab id with a blurb (read by the testkit). */
     static Map<String, String> all() {
-        return java.util.Collections.unmodifiableMap(BY_TAB);
+        Map<String, String> out = new HashMap<>(BY_TAB);
+        out.putAll(com.killer560.hub.modules.Modules.blurbs());
+        return java.util.Collections.unmodifiableMap(out);
     }
 }

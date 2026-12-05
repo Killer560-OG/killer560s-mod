@@ -1,6 +1,6 @@
 package com.killer560.hub.dungeonextras;
 
-import com.killer560.hub.dungeonextras.mixin.MultiPlayerGameModeInvoker;
+import com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.HotbarSelect;

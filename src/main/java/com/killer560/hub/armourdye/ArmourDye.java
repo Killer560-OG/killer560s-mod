@@ -1,6 +1,6 @@
 package com.killer560.hub.armourdye;
 
-import com.killer560.hub.armourdye.mixin.CustomDataTagAccessor;
+import com.killer560.hub.util.mixin.CustomDataTagAccessor;
 import com.killer560.hub.autoroutes.ItemIdentity;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponentType;

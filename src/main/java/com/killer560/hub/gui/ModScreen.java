@@ -155,7 +155,7 @@ public class ModScreen extends Screen {
     /** The mod's YouTube channel. */
     public static final String YOUTUBE_URL = "https://www.youtube.com/@Killer560_iscool";
     static final String WEBSITE_URL = "https://killer560smod.pages.dev";
-    static final String GITHUB_URL = "https://github.com/" + com.killer560.hub.autoupdate.AutoUpdater.REPO;
+    static final String GITHUB_URL = "https://github.com/" + com.killer560.hub.autoupdate.BuildInfo.REPO;
     static final String FEATURES_URL = WEBSITE_URL + "/features";
 
     /** A setting the drawer should scroll to and flash after the next build (a search hit). */
@@ -2289,7 +2289,7 @@ public class ModScreen extends Screen {
 
     /** "1.1.0 · cheat" under the brand: fixed for the session, so built once rather than every frame. */
     private static String headerVersion() {
-        if (com.killer560.hub.streamer.StreamerMode.hidesCheatUi()) {
+        if (UiHooks.hidesCheatUi.getAsBoolean()) {
             return modVersion(); // streamer mode: no build name on screen
         }
         if (headerVersion == null) {
@@ -2622,7 +2622,7 @@ public class ModScreen extends Screen {
 
     /** Streamer mode hides every cheat-only tab from the menu: sections, Favorites and search. */
     private static boolean hiddenByStreamer(BaseTab tab) {
-        return tab.isCheatOnly() && com.killer560.hub.streamer.StreamerMode.hidesCheatUi();
+        return tab.isCheatOnly() && UiHooks.hidesCheatUi.getAsBoolean();
     }
 
     /** The search flash around the setting a search result jumped to. */
@@ -2814,7 +2814,7 @@ public class ModScreen extends Screen {
 
     private void drawTooltipBox(GuiGraphicsExtractor graphics, int mouseX, int mouseY, String text, int rise) {
         int maxW = 220;
-        int fontVersion = com.killer560.hub.fonts.FontConfig.version();
+        int fontVersion = UiHooks.fontVersion.getAsInt();
         if (!text.equals(tooltipLinesFor) || tooltipLinesFont != this.font || tooltipLinesFontVersion != fontVersion) {
             tooltipLines = this.font.split(Component.literal(text), maxW); // once per text, not every frame
             tooltipLinesFor = text;
@@ -3038,7 +3038,10 @@ public class ModScreen extends Screen {
             // Website, Discord, GitHub).
             b.add(editorButton("Edit HUD", com.killer560.hub.hud.HudEditorScreen::new));
             b.add(editorButton("Edit Bars", com.killer560.hub.hud.HudEditorScreen::forBars));
-            b.add(new HomeButton("Check Updates", () -> com.killer560.hub.gui.tab.AutoUpdateTab.checkNow(() -> { })));
+            UiHooks.Updates updates = UiHooks.updates;
+            if (updates != null) {
+                b.add(new HomeButton("Check Updates", updates::checkNow));
+            }
             b.add(new HomeButton(HOME_SWEAT, com.killer560.hub.util.SweatMode::enter));
             b.add(new HomeButton("YouTube", () -> com.killer560.hub.util.ExternalOpen.uri(YOUTUBE_URL)));
             b.add(new HomeButton("Website", () -> com.killer560.hub.util.ExternalOpen.uri(WEBSITE_URL)));
@@ -3089,8 +3092,10 @@ public class ModScreen extends Screen {
             MenuStyle.text(g, "WELCOME BACK", x + 8, y + 4, MenuStyle.OR2);
             String line1 = versionLine();
             MenuStyle.text(g, MenuStyle.ellipsize(line1, w - 20), x + 10, y + 21, MenuStyle.TXT);
-            String line2 = "Updates: " + com.killer560.hub.gui.tab.AutoUpdateTab.statusLine();
-            MenuStyle.text(g, MenuStyle.ellipsize(line2, w - 20), x + 10, y + 33, MenuStyle.DIM);
+            if (UiHooks.updates != null) {
+                String line2 = "Updates: " + UiHooks.updates.statusLine();
+                MenuStyle.text(g, MenuStyle.ellipsize(line2, w - 20), x + 10, y + 33, MenuStyle.DIM);
+            }
             for (int i = 0; i < buttons.size(); i++) {
                 int[] b = buttonBox(i, x, y, w);
                 boolean hov = mouseX >= 0 && inside(mouseX, mouseY, b);
@@ -3142,8 +3147,9 @@ public class ModScreen extends Screen {
         private boolean stacked(int w) {
             int half = (rowWidth(w) - 6) / 2;
             int widest = font.width(CUSTOMISE);
-            for (var m : com.killer560.hub.mainmenu.MainMenuThemeConfig.SceneMode.values()) {
-                widest = Math.max(widest, font.width("Main Menu: " + m.label));
+            UiHooks.SceneChip chip = UiHooks.sceneChip;
+            for (String label : chip == null ? new String[0] : chip.labels()) {
+                widest = Math.max(widest, font.width("Main Menu: " + label));
             }
             return widest + 6 > half;
         }
@@ -3196,14 +3202,15 @@ public class ModScreen extends Screen {
         }
 
         private String sceneLabel() {
-            return "Main Menu: " + com.killer560.hub.mainmenu.MainMenuThemeConfig.getInstance().getSceneMode().label;
+            UiHooks.SceneChip chip = UiHooks.sceneChip;
+            return chip == null ? "Main Menu" : "Main Menu: " + chip.label();
         }
 
         /** The scene chip, stepped (dir 1 = left click, -1 = right click); for the testkit too. */
         void stepScene(int dir) {
-            var c = com.killer560.hub.mainmenu.MainMenuThemeConfig.getInstance();
-            c.setSceneMode(SettingsButtonWidget.step(c.getSceneMode(), dir));
-            c.save();
+            if (UiHooks.sceneChip != null) {
+                UiHooks.sceneChip.step(dir);
+            }
         }
 
         @Override

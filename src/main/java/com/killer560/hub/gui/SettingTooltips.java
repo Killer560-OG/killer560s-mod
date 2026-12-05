@@ -25,6 +25,11 @@ public final class SettingTooltips {
     private SettingTooltips() {
     }
 
+    private static String desc(String k) {
+        String v = DESCRIPTIONS.get(k);
+        return v != null ? v : com.killer560.hub.modules.Modules.tooltip(k);
+    }
+
     public static String key(String label) {
         if (label == null) {
             return "";
@@ -103,18 +108,18 @@ public final class SettingTooltips {
             return null;
         }
         if (subTab != null) {
-            String scoped = DESCRIPTIONS.get(subTab.trim().toLowerCase(Locale.ROOT) + "/" + k);
+            String scoped = desc(subTab.trim().toLowerCase(Locale.ROOT) + "/" + k);
             if (scoped != null) {
                 return scoped;
             }
         }
         if (category != null) {
-            String scoped = DESCRIPTIONS.get(category.trim().toLowerCase(Locale.ROOT) + "/" + k);
+            String scoped = desc(category.trim().toLowerCase(Locale.ROOT) + "/" + k);
             if (scoped != null) {
                 return scoped;
             }
         }
-        return DESCRIPTIONS.get(k);
+        return desc(k);
     }
 
     /** @return the description for a widget label shown in {@code tabName}, or null if there is none. */
@@ -142,17 +147,17 @@ public final class SettingTooltips {
         }
         String subTab = widget == null ? null : SCOPES.get(widget);
         if (subTab != null) {
-            String scoped = DESCRIPTIONS.get(subTab.trim().toLowerCase(Locale.ROOT) + "/" + k);
+            String scoped = desc(subTab.trim().toLowerCase(Locale.ROOT) + "/" + k);
             if (scoped != null) {
                 return scoped;
             }
         }
         if (tabName != null) {
-            String scoped = DESCRIPTIONS.get(tabName.trim().toLowerCase(Locale.ROOT) + "/" + k);
+            String scoped = desc(tabName.trim().toLowerCase(Locale.ROOT) + "/" + k);
             if (scoped != null) {
                 return scoped;
             }
         }
-        return DESCRIPTIONS.get(k);
+        return desc(k);
     }
 }

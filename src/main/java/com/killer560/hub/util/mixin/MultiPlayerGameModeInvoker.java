@@ -1,4 +1,4 @@
-package com.killer560.hub.dungeonextras.mixin;
+package com.killer560.hub.util.mixin;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
