@@ -3128,7 +3128,11 @@ public final class ClearExecutor {
         float[] both = pendingBlock == null || !com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh(2) ? null
                 : com.killer560.hub.util.RightClick.aimForBothEyes(client, player, serverFeet, aimFeet, pendingBlock,
                         hopRange(), yaw1, pitch1);
-        if (both == null && pendingBlock != null && com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh()) {
+        // At sneak age 2 a standing-eye cast that lands far from the plan (his 12-04 Pit warp: 5 blocks past, a 24 block
+        // correction) is worth the one tick; a near one still goes as planned (the 409 -> 437 cost above).
+        boolean farStanding = both == null && pendingBlock != null && standingMissBlocks(aimFeet, yaw1, pitch1, pendingBlock) > 3.0;
+        if (both == null && pendingBlock != null && (com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh() || farStanding)
+                && com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh(2)) {
             waitReason = "the sneak reaching the server (no look lands on the block from both the standing and the crouched eye)";
             pendingHeldTicks++;
             return;
@@ -3463,5 +3467,12 @@ public final class ClearExecutor {
         }
         ModChat.send(CHAT, ModChat.bad("Could not find "), ModChat.value(String.join(", ", ids)));
         return false;
+    }
+
+    /** Horizontal blocks between the planned block and where the standing eye (1.62) would land this look; 0 if unknown. */
+    private static double standingMissBlocks(Vec3 feet, float yaw, float pitch, BlockPos block) {
+        TeleportUtils.RaycastResult up = TeleportUtils.getEtherPos(new Vec3(feet.x, feet.y + 1.62, feet.z), yaw, pitch, hopRange());
+        if (up == null || !up.succeeded() || up.pos() == null) return 0;
+        return Math.hypot(up.pos().getX() - block.getX(), up.pos().getZ() - block.getZ());
     }
 }
