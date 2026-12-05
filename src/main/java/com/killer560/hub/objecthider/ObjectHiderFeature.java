@@ -60,134 +60,87 @@ import java.util.regex.Pattern;
 import com.killer560.hub.compat.McEntities;
 
 /**
- * Object Hider pack - a bundle of independent, client-side render suppressors aimed at M7 P5 / F7 P3, where the
- * screen is saturated with healer fairies, power orbs, soulweaver skulls, archer-passive bone meal, stuck arrows,
- * dying-dragon corpses, damage splashes and particle spam. Every toggle defaults to OFF
- * ({@link ObjectHiderConfig}).
+ * Object Hider pack: independent, client-side render suppressors aimed at M7 P5 / F7 P3, where the screen is saturated
+ * with healer fairies, power orbs, soulweaver skulls, stuck arrows, dying-dragon corpses, damage splashes and particle
+ * spam. Every toggle defaults to OFF ({@link ObjectHiderConfig}).
  *
  * <h2>Design rule: cancel at render level, never remove entities</h2>
- * The implementations this is ported from mostly call
- * {@code level.removeEntity(id, DISCARDED)} from a packet handler. This port deliberately does NOT: an entity that
- * is gone from the client world desyncs raycasts, interaction, this mod's own ESP/solver scans and Hypixel's own
- * hit registration. Instead every entity hider is a pure predicate evaluated from
- * {@code EntityRenderDispatcher.shouldRender} ({@link com.killer560.hub.objecthider.mixin.ObjectHiderRenderMixin}) -
- * javap-verified against the 26.1.2 merged jar: {@code LevelRenderer} calls
- * {@code shouldRender(Entity, Frustum, double, double, double)} once per entity per frame and, when it returns
- * false (and the entity isn't carrying the local player), skips extraction and submission entirely. The entity
- * itself stays in the world untouched. Particles are canceled in {@code ParticleEngine.add}
- * (the single funnel - {@code createParticle} calls {@code add}, javap-verified) or, where a position/flag
- * predicate is needed, on the {@code ClientboundLevelParticlesPacket} handler.
+ * Removing an entity from the client world desyncs raycasts, interaction, this mod's own ESP/solver scans and Hypixel's hit
+ * registration. Instead every entity hider is a pure predicate evaluated from {@code EntityRenderDispatcher.shouldRender}
+ * ({@link com.killer560.hub.objecthider.mixin.ObjectHiderRenderMixin}); when it returns false (and the entity isn't
+ * carrying the local player) vanilla skips extraction and submission, and the entity stays in the world. Particles are
+ * canceled in {@code ParticleEngine.add} (the single funnel) or, where a position/flag predicate is needed, on the
+ * {@code ClientboundLevelParticlesPacket} handler.
  *
- * <h2>Per-hider sources and exact predicates</h2>
+ * <h2>Per-hider predicates</h2>
  * <ul>
- * <li><b>Healer Fairy</b> -: an {@code ARMOR_STAND} whose
- *     {@code MAINHAND} item carries {@code DataComponents.PROFILE} with partial-profile id
- *     {@code 93c42dbb-15e2-3d18-8a89-770e440e97d2}.</li>
- * <li><b>Power Orbs</b> -: an {@code ARMOR_STAND} whose
- *     {@code HEAD} item's ExtraAttributes id is one of {@code DUNGEON_BLUE_SUPPORT_ORB} /
- *     {@code DUNGEON_RED_SUPPORT_ORB} / {@code DUNGEON_GREEN_SUPPORT_ORB}, plus the orb's separate floating
- *     label stand whose name starts with {@code "ABILITY DAMAGE"} / {@code "DAMAGE"} / {@code "DEFENSE"}. The
- *     orb's own dust cloud is a {@code ClientboundLevelParticlesPacket} with
- *     {@code particle.type == ParticleTypes.DUST}, {@code count == 0}, {@code isOverrideLimiter()} and
- *     {@code alwaysShow()}, within 8 blocks on each axis of {@code (orb.x, orb.y + 2, orb.z)} - all four flags
- *     are the, verbatim. (does the same thing with a
- *     4-block radius and a skull-texture match instead of the item id.)</li>
- * <li><b>Keep Nearby Orbs</b> - NOT in any reference mod; this mod's own option for "keep your own orbs". There
- *     is no client-side way to tell who dropped an orb, so the closest useful meaning is "keep the orb I'm
- *     standing in", i.e. don't hide an orb (or its dust) within the configured radius of the player.</li>
- * <li><b>Soulweaver Skulls</b> -: an
- *     {@code ARMOR_STAND} whose {@code HEAD} item profile id is
- *     {@code 2134ab1c-7c78-30e1-8513-a6346c2344fd}.</li>
- * <li><b>Archer Passive</b> -: a dropped item entity
- *     whose stack is {@code Items.BONE_MEAL} ("bonemeal go spin").</li>
- * <li><b>Sheep</b> -: {@code entity instanceof Sheep}.</li>
- * <li><b>Wither Cloak Creepers</b> -: a
- *     {@link Creeper} that {@code isInvisible() && isPowered() && health == 20f}.</li>
- * <li><b>Witherborn Wither</b> - killer560, 2026-11-01: "When wearing full f7 armor of some sort it can have this wither.
- *     I want an option to hide it and the particles it makes as well." The full set bonus (Witherborn: "Spawns a wither
- *     minion every 30 seconds up to a maximum of 1 wither", hypixelskyblock.minecraft.wiki) is a {@link WitherBoss} that
- *     sits at {@code getInvulnerableTicks == 800} - the reference {@code MobFilter} names exactly that wither "Mini Wither",
- *     and the boss ESP excludes it from the four F7 bosses on the same test, so the bosses are never hidden. Its
- *     particles are not packets: {@code WitherBoss.aiStep} spawns the smoke from its heads and the swirls of its spawning
- *     shield client side (javap 26.3/26.2: three {@code Level.addParticle} calls), so {@code ObjectHiderWitherMixin}
- *     drops those for a hidden wither.</li>
- * <li><b>Wither Shield Hearts</b> -: a
- *     {@code ClientboundLevelParticlesPacket} of {@code ParticleTypes.HEART} with {@code count == 3},
- *     {@code alwaysShow()} and {@code isOverrideLimiter()}.</li>
- * <li><b>Grounded Arrows</b> -: an
- *     {@link AbstractArrow} whose (protected) {@code isInGround()} is true - reached through
- *     {@link AbstractArrowInGroundAccessor}, the same {@code @Invoker} trick the
- *     {@code AbstractArrowAccessor} uses.</li>
- * <li><b>Blindness</b> -: cancel
- *     {@link ClientboundUpdateMobEffectPacket} when {@code entityId == player.id} and the effect is
- *     {@code MobEffects.BLINDNESS}. This is the one hider that is not render-level (there is no render hook for
- *     "pretend I don't have this effect"); it drops one client-side effect application for the local player only.</li>
- * <li><b>Death Animations</b> -: a {@link LivingEntity}
- *     that is not an {@link EnderDragon} and is {@code !isAlive() || health <= 0}, except entities named
- *     {@code ^\w+ Livid$} (Livid's clones must stay visible). The optional "Hide Dead Nametags" half reproduces
- *     the id-offset trick: Hypixel's nametag stand for a dying mob is {@code mobId + 1}
- *     ({@code + 3} for Withermancers, whose wither skulls take the ids in between).</li>
- * <li><b>Block Break / Explosion / Smoke Particles</b> - 
- *     ({@code RemoveBlockBreakParticle}, {@code RemoveExplosionParticle}, {@code RemoveSmokeParticle}):
- *     {@code particle instanceof TerrainParticle / HugeExplosionParticle / SmokeParticle}.</li>
- * <li><b>Dying Dragons (P5)</b> -:
- *     {@code entity instanceof EnderDragon && dragonDeathTime > 0}.</li>
- * <li><b>Wither King Model</b> -: on M7, an
- *     {@code ARMOR_STAND} with {@code y in 9.0..25.0} and {@code z <= 45.0} (the arena box the King's model
- *     stands are built from), plus {@code ParticleTypes.WITCH} packets in the same box. The reference keys off the
- *     spawn packet's coordinates; this port reads the live entity position, which is equivalent for these
- *     static stands.</li>
- * <li><b>Boss Damage Splash</b> - +
- *     {@code features/combat/damageindicator/DamageIndicatorManager.isDamageSplash}: in the boss room, an
- *     {@link ArmorStand} with {@code tickCount <= 300}, a custom name, whose comma-stripped clean name fully
- *     matches {@code [✧✯]?(\d+[⚔+✧❤♞☄✷ﬗ✯]*)}.</li>
- * <li><b>Clean End</b> -: once the boss is dead, hide every
- *     entity except the local player, and cancel every particle. After the chests spawn, nameless armor stands
- *     and other players come back so the end-of-run screen and the chest room are usable again. Optional
- *     F3/M3 exception: keep guardians visible while sneaking. The reference triggers on its damage indicator's final
- *     boss dropping to {@code <= 0.5} health; this mod has no damage-indicator subsystem, so the trigger here is
- *     the {@code ☠ Defeated <boss> in <time>} chat line (the same line
- *     {@code com.killer560.hub.splittimers.SplitTimersFeature} already ends its run on) and "chests spawned" is
- *     the {@code dungeon.end.chests.spawned} pattern, the re-printed
- *     {@code (Master Mode)?The Catacombs - Floor X} header. The reference additionally mutes note-block sounds until
- *     the chests spawn; that half is NOT ported (no sound-cancel hook exists in this repo yet).</li>
+ * <li><b>Healer Fairy</b>: an {@code ARMOR_STAND} whose {@code MAINHAND} item carries a {@code DataComponents.PROFILE} with
+ *     partial-profile id {@code 93c42dbb-15e2-3d18-8a89-770e440e97d2}.</li>
+ * <li><b>Power Orbs</b>: an {@code ARMOR_STAND} whose {@code HEAD} item's ExtraAttributes id is a
+ *     {@code DUNGEON_*_SUPPORT_ORB}, plus the orb's floating label stand ("ABILITY DAMAGE" / "DAMAGE" / "DEFENSE"). The dust
+ *     cloud is a {@code ClientboundLevelParticlesPacket} (DUST, count 0, override-limiter, always-show) within 8 blocks
+ *     per axis of {@code (orb.x, orb.y + 2, orb.z)}.</li>
+ * <li><b>Keep Nearby Orbs</b>: this mod's own option; there is no client-side way to tell who dropped an orb, so it keeps
+ *     an orb (or its dust) within the configured radius of the player.</li>
+ * <li><b>Soulweaver Skulls</b>: an {@code ARMOR_STAND} whose {@code HEAD} profile id is
+ *     {@code 2134ab1c-7c78-30e1-8513-a6346c2344fd}. <b>Archer Passive</b>: a dropped {@code Items.BONE_MEAL}.
+ *     <b>Sheep</b>: {@code instanceof Sheep}.</li>
+ * <li><b>Wither Cloak Creepers</b>: a {@link Creeper} that {@code isInvisible() && isPowered() && health == 20f}.</li>
+ * <li><b>Witherborn Wither</b>: a {@link WitherBoss} at {@code getInvulnerableTicks == 800} (the full F7 set's minion; the
+ *     boss ESP excludes it on the same test, so the real bosses are never hidden). Its particles are client side
+ *     ({@code WitherBoss.aiStep}, three {@code Level.addParticle} calls), so {@code ObjectHiderWitherMixin} drops those.</li>
+ * <li><b>Wither Shield Hearts</b>: a {@code ParticleTypes.HEART} packet with {@code count == 3}, always-show and
+ *     override-limiter.</li>
+ * <li><b>Grounded Arrows</b>: an {@link AbstractArrow} whose protected {@code isInGround()} is true, via
+ *     {@link AbstractArrowInGroundAccessor}.</li>
+ * <li><b>Blindness</b>: cancels {@link ClientboundUpdateMobEffectPacket} for the local player's {@code MobEffects.BLINDNESS}
+ *     (the one hider that is not render-level; it drops one client-side effect application).</li>
+ * <li><b>Death Animations</b>: a {@link LivingEntity} that is not an {@link EnderDragon} and is
+ *     {@code !isAlive() || health <= 0}, except entities named {@code ^\w+ Livid$}. "Hide Dead Nametags" uses Hypixel's
+ *     nametag stand id offset ({@code mobId + 1}, {@code + 3} for Withermancers).</li>
+ * <li><b>Block Break / Explosion / Smoke Particles</b>: {@code instanceof TerrainParticle / HugeExplosionParticle /
+ *     SmokeParticle}. <b>Dying Dragons (P5)</b>: {@code EnderDragon && dragonDeathTime > 0}.</li>
+ * <li><b>Wither King Model</b>: on M7, an {@code ARMOR_STAND} with {@code y in 9.0..25.0} and {@code z <= 45.0}, plus
+ *     {@code ParticleTypes.WITCH} packets in the same box (live entity position, equivalent for these static stands).</li>
+ * <li><b>Boss Damage Splash</b>: in the boss room, an {@link ArmorStand} with {@code tickCount <= 300} and a custom name
+ *     whose comma-stripped clean name fully matches {@code [✧✯]?(\d+[⚔+✧❤♞☄✷ﬗ✯]*)}.</li>
+ * <li><b>Clean End</b>: once the boss is dead, hide every entity except the local player and cancel every particle; after
+ *     the chests spawn, nameless armor stands and other players come back. Optional F3/M3 exception: keep guardians visible
+ *     while sneaking. Triggered by the {@code ☠ Defeated <boss> in <time>} chat line (the one Split Timers ends its run on);
+ *     "chests spawned" is the re-printed {@code (Master Mode)?The Catacombs - Floor X} header. Note-block sounds are not muted.</li>
  * </ul>
  */
 public final class ObjectHiderFeature {
 
-    /** : the healer fairy's skull profile id. */
+    /** The healer fairy's skull profile id. */
     private static final UUID FAIRY_SKULL = UUID.fromString("93c42dbb-15e2-3d18-8a89-770e440e97d2");
-    /** : the soulweaver-gloves skull profile id. */
+    /** The soulweaver-gloves skull profile id. */
     private static final UUID SOULWEAVER_SKULL = UUID.fromString("2134ab1c-7c78-30e1-8513-a6346c2344fd");
 
-    /**  - the three dungeon support orbs, by ExtraAttributes id. */
+    /** The three dungeon support orbs, by ExtraAttributes id. */
     private static final Set<String> ORB_ITEM_IDS = Set.of(
             "DUNGEON_BLUE_SUPPORT_ORB", "DUNGEON_RED_SUPPORT_ORB", "DUNGEON_GREEN_SUPPORT_ORB");
-    /**  - the orb's floating label stand, matched by name prefix. */
+    /** The orb's floating label stand, matched by name prefix. */
     private static final List<String> ORB_LABEL_PREFIXES = List.of("ABILITY DAMAGE", "DAMAGE", "DEFENSE");
 
-    /**  - Livid's clones keep rendering while "dead". */
+    /** Livid's clones keep rendering while "dead". */
     private static final Pattern LIVID_NAME = Pattern.compile("^\\w+ Livid$");
-    /** The reference {@code DamageIndicatorManager.damagePattern}, matched against the comma-stripped clean name. */
+    /** Boss damage splash text, matched against the comma-stripped clean name. */
     private static final Pattern DAMAGE_SPLASH = Pattern.compile("[✧✯]?(\\d+[⚔+✧❤♞☄✷ﬗ✯]*)");
 
     /** SplitTimers' own end-of-run line: "  ☠ Defeated Necron in 12m 3s" (optionally "(NEW RECORD!)"). */
     private static final Pattern BOSS_DEFEATED = Pattern.compile("^\\s*☠ Defeated .+ in .+$");
-    /** The reference {@code dungeon.end.chests.spawned}, formatting-stripped. */
+    /** The Clean End "chests spawned" line, formatting-stripped. */
     private static final Pattern CHESTS_SPAWNED = Pattern.compile("^\\s*(?:Master Mode )?The Catacombs - Floor .*$");
 
-    // --- the reference Chat Replacements patterns (2026-09-20) - real, generic Hypixel broadcast/system text, not
-    // The regex source; see ObjectHiderTab's "Needs his answer" note for the 3 the reference entries this pack
-    // does NOT attempt (Cleaner Dungeons / Cleaner PF / Hide Even More Useless Messages) because their exact
-    // scope isn't pinned down anywhere in the research pass. ---
+    // Chat Replacements patterns: real, generic Hypixel broadcast/system text. Cleaner Dungeons / Cleaner PF / Hide Even More
+    // Useless Messages are not attempted (scope not pinned down); see ObjectHiderTab's "Needs his answer" note.
     /** "Hide useless messages" - the debug profile-id line. "There are blocks in the way!" is hidden at display time
      *  ({@code ChatTidy.shouldHide}), because Auto Creeper Beams reads it. */
     private static final Pattern USELESS_MESSAGE = Pattern.compile("^\\s*Profile ID:.*\\s*$");
-    // "Hide discord warnings" (Hypixel's standing Discord-impersonation broadcast) and "Hide microsoft warnings" (the
-    // Microsoft-account-phishing one) were `(?i).*discord.*staff.*|...` matches() patterns: the same answer as the
-    // functions below (one line, both words, "password" after "microsoft account") but quadratic on a long line
-    // (scanaudit-1104: ~0.4 s for a 10,000-character line, on the packet path for every chat line).
-    /** "Hide ban announcements" (killer560, 2026-10-18): the lines of Hypixel's Watchdog broadcast, each whole. */
+    // "Hide discord warnings" and "Hide microsoft warnings" are the one-pass functions below (one line, both words) instead
+    // of matches() regexes, which are quadratic on a long line on the packet path.
+    /** "Hide ban announcements": the lines of Hypixel's Watchdog broadcast, each whole. */
     private static final Pattern BAN_ANNOUNCEMENT_LINE = Pattern.compile(
             "^\\s*(?:\\[WATCHDOG ANNOUNCEMENT\\]"
                     + "|Watchdog has banned [\\d,]+ players? in the last \\d+ days?\\."
@@ -197,7 +150,7 @@ public final class ObjectHiderFeature {
     private static final Pattern NON_RANK_INVITE =
             Pattern.compile("^(?!\\[)(\\w{1,16}) has invited you to join their party!$");
 
-    /** : nametag-stand ids derived from a dying mob's id. */
+    /** Nametag-stand ids derived from a dying mob's id. */
     private static final Set<Integer> deadTags = ConcurrentHashMap.newKeySet();
 
     /** Live orb stand positions (x, y + 2, z), refreshed each client tick; read by the particle-packet hook. */
@@ -222,7 +175,6 @@ public final class ObjectHiderFeature {
         ScreenEvents.AFTER_INIT.register(ObjectHiderFeature::onScreenInit);
     }
 
-    // The reference Chat Replacements (2026-09-20) - see the pattern block's own comment for scope
 
     /** @return false to drop a real chat-channel line (ALLOW_CHAT - party/guild/private/coop/global chat). */
     private static boolean allowsChatLine(Component message) {
@@ -238,7 +190,7 @@ public final class ObjectHiderFeature {
     private static boolean allowsGameLine(Component message, boolean overlay) {
         try {
             if (overlay) {
-                // "Hide actionbar" -:20, all action-bar text, no content check needed.
+                // "Hide actionbar": all action-bar text, no content check needed.
                 return !com.killer560.hub.chattidy.ChatTidyConfig.getInstance().isHideActionbar();
             }
             return allowsLine(message);
@@ -249,7 +201,7 @@ public final class ObjectHiderFeature {
     }
 
     private static boolean allowsLine(Component message) {
-        // Chat Hider's rules since 2026-10-08 (one master toggle over these and Chat Tidy's); the matching stays here.
+        // Chat Hider's rules (one master toggle over these and Chat Tidy's); the matching stays here.
         com.killer560.hub.chattidy.ChatTidyConfig cfg = com.killer560.hub.chattidy.ChatTidyConfig.getInstance();
         if (!cfg.isHideUselessMessages() && !cfg.isHideDiscordWarnings() && !cfg.isHideMicrosoftWarnings()
                 && !cfg.isHideEmptyChatMessages() && !cfg.isHideNonRankInvites() && !cfg.isHideBanAnnouncements()) {
@@ -325,7 +277,7 @@ public final class ObjectHiderFeature {
         return any;
     }
 
-    // The reference Render Optimizer "Hide recipe book" (2026-09-20) - no mixin, Fabric screen-widget API
+    // Render Optimizer "Hide recipe book": no mixin, Fabric screen-widget API.
 
     private static void onScreenInit(Minecraft client, Screen screen, int scaledWidth, int scaledHeight) {
         if (!ObjectHiderConfig.getInstance().isHideRecipeBookButton()) return;
@@ -338,7 +290,6 @@ public final class ObjectHiderFeature {
         }
     }
 
-    // State
 
     private static void onChatMessage(net.minecraft.network.chat.Component message) {
         String text = ChatObserver.strip(message);
@@ -371,7 +322,7 @@ public final class ObjectHiderFeature {
         List<double[]> found = new ArrayList<>();
         for (Entity entity : client.level.entitiesForRendering()) {
             if (entity instanceof ArmorStand stand && isOrbStand(stand)) {
-                // The reference records the orb's particle origin as the stand position raised by 2 blocks.
+                // The orb's particle origin is the stand position raised by 2 blocks.
                 found.add(new double[] {stand.getX(), stand.getY() + 2.0, stand.getZ()});
             }
         }
@@ -407,9 +358,8 @@ public final class ObjectHiderFeature {
                 && creeper.isInvisible() && creeper.isPowered() && creeper.getHealth() == 20.0f) {
             return true;
         }
-        // The reference 1.1.1 HidePlayers.class - other players' models, optionally scoped to dungeon/boss and a
-        // max distance. "Click Through" is deliberately not ported: that changes which entity your clicks
-        // hit, i.e. interaction/raycasting, not rendering - out of scope for a client-side render hider.
+        // Other players' models, optionally scoped to dungeon/boss and a max distance. "Click Through" is not ported: it
+        // changes interaction/raycasting, not rendering.
         if (entity instanceof RemotePlayer && PlayerKind.isRealPlayer(entity) && cfg.isHidePlayers()
                 && (!cfg.isHidePlayersDungeonOnly() || inDungeon)
                 && (!cfg.isHidePlayersPhases() || inChosenPhase(cfg, client))
@@ -437,7 +387,7 @@ public final class ObjectHiderFeature {
         return cfg.isHideBossDamageSplash() && LiveMapFeature.isInBoss() && isDamageSplash(stand);
     }
 
-    /** The reference {@code DungeonCleanEnd.onCheckRender}, minus its {@code lastBossId} guard (no damage indicator here). */
+    /** Clean End render check: boss dead, hide everything but the local player. */
     private static boolean cleanEndHides(Entity entity, ObjectHiderConfig cfg, Minecraft client) {
         if (cfg.isCleanEndKeepGuardians() && entity instanceof Guardian && isFloorThree()
                 && client.player != null && client.player.isShiftKeyDown()) {
@@ -450,7 +400,6 @@ public final class ObjectHiderFeature {
         return true;
     }
 
-    // Particles
 
     /** The Witherborn minion: a wither at 800 invulnerable ticks (see the class doc). Never one of the F7 bosses. */
     public static boolean isWitherborn(Entity entity) {
@@ -527,16 +476,15 @@ public final class ObjectHiderFeature {
         return phaseHides;
     }
 
-    /** The reference 1.1.1 {@code HidePlayers.class} "Distance" - 0 means no cap (hide regardless of range). */
+    /** Hide Players "Distance": 0 means no cap (hide regardless of range). */
     private static boolean withinHidePlayersDistance(Entity entity, ObjectHiderConfig cfg, Minecraft client) {
         int distance = cfg.getHidePlayersDistance();
         if (distance <= 0 || client.player == null) return true;
         return client.player.distanceToSqr(entity) <= (double) distance * distance;
     }
 
-    /**  "Hide falling blocks" / "Hide lightning" - drop the spawn packet before
-     *  the entity exists at all, cheaper than canceling its render every frame afterward. Both are pure
-     *  client-render cosmetics; nothing about what's sent to the server changes. */
+    /** "Hide falling blocks" / "Hide lightning": drops the spawn packet before the entity exists, cheaper than canceling its
+     *  render every frame. */
     public static boolean shouldCancelAddEntity(ClientboundAddEntityPacket packet) {
         if (packet == null) return false;
         ObjectHiderConfig cfg = ObjectHiderConfig.getInstance();
@@ -546,7 +494,7 @@ public final class ObjectHiderFeature {
         return cfg.isHideLightning() && type == McEntities.LIGHTNING_BOLT;
     }
 
-    /**  - drop the local player's blindness application. */
+    /** Drops the local player's blindness application. */
     public static boolean shouldCancelMobEffect(ClientboundUpdateMobEffectPacket packet) {
         if (packet == null || !ObjectHiderConfig.getInstance().isDisableBlindness()) return false;
         Minecraft client = Minecraft.getInstance();
@@ -556,7 +504,6 @@ public final class ObjectHiderFeature {
                 && packet.getEffect().value() == MobEffects.BLINDNESS.value();
     }
 
-    // Predicates
 
     private static boolean hasSkullProfile(ArmorStand stand, EquipmentSlot slot, UUID id) {
         ItemStack stack = stand.getItemBySlot(slot);
@@ -590,12 +537,10 @@ public final class ObjectHiderFeature {
         return false;
     }
 
-    // Answers of the two nametag tests per custom-name Component. shouldHideEntity runs for every entity every frame,
-    // so with Hide Healer Orbs or Hide Boss Damage Splash on, each named stand in a dungeon built its name String,
-    // regex-stripped it and upper-cased or matched it every frame (fps pass 2026-10-19). An entity's custom name is
-    // REPLACED, never edited, when the server changes it, and the answer depends only on its text (and the Language,
-    // which getString reads through), so the same Component object always gives the same answer. Identity-keyed;
-    // emptied on a level or Language change and whenever it grows past MEMO_LIMIT.
+    // Answers of the two nametag tests per custom-name Component: shouldHideEntity runs per entity per frame, and each test
+    // built and regex-stripped the name String. A custom name is REPLACED, never edited, and the answer depends only on its
+    // text (and the Language), so the same Component always gives the same answer. Identity-keyed; emptied on a level or
+    // Language change and past MEMO_LIMIT.
     private static final int MEMO_LIMIT = 4096;
     private static final Map<net.minecraft.network.chat.Component, Boolean> ORB_NAME_MEMO = new java.util.IdentityHashMap<>();
     private static final Map<net.minecraft.network.chat.Component, Boolean> SPLASH_NAME_MEMO = new java.util.IdentityHashMap<>();
@@ -627,7 +572,7 @@ public final class ObjectHiderFeature {
         return client.player.distanceToSqr(x, y, z) <= r * r;
     }
 
-    /** The reference {@code DamageIndicatorManager.isDamageSplash}. */
+    /** Whether {@code e} is a boss damage splash stand. */
     private static boolean isDamageSplash(ArmorStand stand) {
         if (stand.tickCount > 300 || !stand.hasCustomName()) return false;
         net.minecraft.network.chat.Component custom = stand.getCustomName();
@@ -642,7 +587,7 @@ public final class ObjectHiderFeature {
         return splash;
     }
 
-    /** The reference {@code NoDeathAnimation.shouldHide}. */
+    /** Whether a dying mob is hidden (Death Animations). */
     private static boolean isDeadAndHidden(LivingEntity entity, ObjectHiderConfig cfg) {
         if (entity instanceof EnderDragon) return false;
         if (cfg.isHideDeadNametags() && entity instanceof ArmorStand && deadTags.contains(entity.getId())) return true;
@@ -655,7 +600,7 @@ public final class ObjectHiderFeature {
         return true;
     }
 
-    /**  - the arena box the King's armor stands / witch particles live in. */
+    /** The arena box the King's armor stands / witch particles live in. */
     private static boolean isWitherKingArea(double y, double z) {
         // The sim shifts the whole floor vertically (SimAltitude), so the box moves with it.
         double rel = y - com.killer560.hub.livemap.DungeonLayout.simYOffset();

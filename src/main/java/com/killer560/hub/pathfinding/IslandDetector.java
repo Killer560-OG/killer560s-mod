@@ -15,15 +15,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Which the reference island graph applies right now.
+ * Which island graph applies right now.
  * <p>
- * Island: the tab list's "Area: X" line, the same read {@code routes/SkyblockArea} and {@code DungeonInfoFeature}
- * already use (this feature keeps its own copy because {@code SkyblockArea.tick} only runs while Waypoint Routes is
- * on, and {@code scoreboard/ScoreboardData} only refreshes while the Custom Scoreboard is on).
+ * Island: the tab list's "Area: X" line, read here separately because {@code SkyblockArea.tick} and
+ * {@code ScoreboardData} only refresh while their own features are on.
  * <p>
- * Sub-area: the scoreboard's area line, needed for one special case the reference has too - the Dwarven Mines and the
- * Glacite Tunnels are one island to Hypixel but two separate graph files, and 
- * notes that this switch "HAS TO be the scoreboard", not the graph areas.
+ * Sub-area: the scoreboard's area line, because the Dwarven Mines and the Glacite Tunnels are one island to Hypixel but
+ * two graph files.
  */
 public final class IslandDetector {
 
@@ -34,10 +32,7 @@ public final class IslandDetector {
     /** Same sidebar area line shape as {@code scoreboard/ScoreboardPattern.SKYBLOCK_AREA}, on stripped text, plus Hypixel's
      *  private-use area glyph U+E067 (the one its action bar uses). */
     private static final Pattern SIDEBAR_AREA = Pattern.compile("^\\s*[⏣ф]\\s*(.+)$");
-    /**
-     * The area on Hypixel's action bar (killer560's 26.3 log, 2026-11-02: "§7 §bUpper Mines     §b2,785/2,884"):
-     * the glyph, color codes, then words separated by single spaces. Bounded: the action bar is server text only.
-     */
+    /** The area on Hypixel's action bar ("Â§7 Â§bUpper Mines     Â§b2,785/2,884"): the glyph, color codes, then words separated by single spaces. Bounded: server text only. */
     private static final Pattern ACTION_BAR_AREA = Pattern.compile(
             "[⏣]\\s*(?:§.)*\\s*([A-Za-z'][A-Za-z']{0,20}(?: [A-Za-z'][A-Za-z']{0,20}){0,4})");
     /** How long an action-bar area counts as current (Hypixel repeats the action bar about once a second). */
@@ -115,12 +110,7 @@ public final class IslandDetector {
         graphIsland = island;
     }
 
-    /**
-     * The area the player is in: the action bar's while it is current, else the sidebar's. The action bar wins because it
-     * is the line Hypixel's client UI verifiably carries on 26.3 (every Dwarven Mines action bar in his log has it, while
-     * none of his logs shows a sidebar area line), and reading the sidebar alone made "Upper Mines Mithril" count as "not
-     * here" in the Upper Mines (mining-1103). Public for the testkit.
-     */
+    /** The area the player is in: the action bar's while current, else the sidebar's (the action bar is the line Hypixel's UI verifiably carries; the sidebar alone missed "Upper Mines Mithril"). Public for the testkit. */
     public static String currentArea(String sidebar, String actionBar, long actionBarAt, long now) {
         if (actionBar != null && !actionBar.isEmpty() && now - actionBarAt <= ACTION_BAR_AREA_MS) return actionBar;
         return sidebar == null ? "" : sidebar;
@@ -182,7 +172,7 @@ public final class IslandDetector {
     private static String readTabArea(Minecraft client) {
         for (PlayerInfo info : client.getConnection().getListedOnlinePlayers()) {
             String plain = com.killer560.hub.util.TabText.plain(info);
-            // Only an "Area:" or "Dungeon:" line can match: skip the trim and Matcher for the other ~80 (95-perf, 2026-10-15).
+            // Only an "Area:" or "Dungeon:" line can match: skip the trim and Matcher for the other lines.
             if (plain == null || !(plain.contains("Area:") || plain.contains("Dungeon:"))) continue;
             Matcher m = TAB_AREA.matcher(plain.trim());
             if (m.matches()) return m.group(1).trim();

@@ -13,11 +13,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
- * Pack Disabler's one hook into item drawing. {@code appendItemLayers} starts with
- * {@code Identifier model = stack.get(DataComponents.ITEM_MODEL)} and draws whatever that names (javap, 26.1.2 and 26.2
- * identical: the only Identifier local, stored at offset 10). Swapping the stored value swaps the model for every place
- * an item is drawn - slots, hand, dropped, item frames - without copying the stack, and a ModifyVariable chains with
- * any other mod's hook on the same call instead of fighting it the way a Redirect would.
+ * Pack Disabler's one hook into item drawing: swaps the stored {@code ITEM_MODEL} identifier in {@code appendItemLayers},
+ * covering every draw place; a ModifyVariable chains with other mods' hooks where a Redirect would not.
  */
 @Mixin(ItemModelResolver.class)
 public class PackDisablerItemModelMixin {

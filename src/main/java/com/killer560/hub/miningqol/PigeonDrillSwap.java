@@ -24,24 +24,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Swap To Drill On Pigeon (killer560, 2026-11-03: "make a swap to drill on open royal pidgeon"), cheat-only. Using the
- * Royal Pigeon opens the Commissions menu a few ticks later; on the use this changes the held hotbar slot (0-7 only) to a
- * drill, so the claim is made with that drill in hand.
- *
- * <p>What the wiki says (hypixelskyblock.minecraft.wiki, Commissions / Royal Pigeon): the powder a claim gives depends on
- * the commission's area, the Heart of the Mountain level and whether it is a daily; NOT on the held item. The one
- * held-item effect the Royal Pigeon page mentions is Compact: holding a mining tool with Compact when claiming raises the
- * Mining XP gained. So "best drill" is chosen from lore: the highest Compact level first, then the biggest stat line
- * naming the wanted powder (Mithril or Gemstone Powder), then the lowest slot. Auto wants Gemstone Powder in the Crystal
- * Hollows and Mithril Powder anywhere else.
- *
- * <p>drillswap-1114 (killer560: "swap to whatever drill gives the highest bonus ... not just the highest tier drill"): Rank
- * Drills By Powder Bonus (default) ranks by the drill's own unconditional "+N% <Powder> Powder" lore, Compact Level keeps
- * the old order. Auto reads the powder of the DONE commissions about to be claimed ({@link #claimPowder}), falling back to
- * the area. The wiki does not say a held drill changes a claim's powder; the owner's wish is what this follows.
- *
- * <p>Never touches slot 8, never moves an item, never clicks. Takes {@link ActionGate.Actor#PIGEON_DRILL}, and waits out
- * {@link HotbarSelect#swapWouldFlag()} (a held-slot change right after the use packet in one tick is Grim's PacketOrderE).
+ * Swap To Drill On Pigeon (cheat-only): using the Royal Pigeon opens the Commissions menu a few ticks later; on the use
+ * this changes the held hotbar slot (0-7 only) to the best drill. Rank Drills By Powder Bonus (default) uses the drill's
+ * unconditional "+N% Powder" lore, Compact Level the Compact level first. Auto reads the powder of the DONE commissions
+ * about to be claimed ({@link #claimPowder}), else the area's. Never touches slot 8, moves an item or clicks. Takes
+ * {@link ActionGate.Actor#PIGEON_DRILL} and waits out {@link HotbarSelect#swapWouldFlag()} (Grim PacketOrderE).
  */
 public final class PigeonDrillSwap {
 
@@ -77,7 +64,7 @@ public final class PigeonDrillSwap {
             return InteractionResult.PASS;
         });
         // Aimed at a block, vanilla runs the block use first and only a PASS reaches UseItemCallback: the pigeon is
-        // ghost-placed (a consumed use), so the item callback never fired and no swap was made (pigeondrill-1110).
+        // ghost-placed (a consumed use), so the item callback never fired and no swap was made.
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             if (level.isClientSide() && player == Minecraft.getInstance().player) {
                 onUse(player.getItemInHand(hand));

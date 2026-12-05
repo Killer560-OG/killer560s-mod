@@ -33,26 +33,20 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Frame-accumulation motion blur: every frame the finished image is blended with a persistent "previous"
- * target ({@code out = mix(current, previous, blend)}), the result is stored back as the new "previous" and
- * copied onto the main target. Same technique as Noryea/motionblur-fabric, 7avyy/motionblur-fabric-1.21.11 and
- * IseyitThe/MotionBlurX, rebuilt against the javap-verified 26.1.2 Blaze3D API.
+ * Frame-accumulation motion blur: every frame the finished image is blended with a persistent "previous" target
+ * ({@code out = mix(current, previous, blend)}), stored back as the new "previous" and copied onto the main target.
  * <p>
- * Robustness choices (all verified against the 26.1.2 jar):
+ * Robustness choices:
  * <ul>
- * <li>The chain JSON lives at {@code assets/killer560smod/motionblur/motion_blur.json}, NOT under
- *     {@code post_effect/}: vanilla's ShaderManager parses every {@code post_effect/*.json} on each resource
- *     reload, and both a codec failure there and a failed {@code ShaderManager.getPostChain} call end in
- *     {@code Minecraft.triggerResourcePackRecovery} (clears the user's resource packs, or crashes when it can't).
- *     We parse it with {@link PostChainConfig#CODEC} ourselves and build it with {@link PostChain#load}, so
- *     every failure stays inside this class.</li>
- * <li>The fragment shader is under {@code shaders/post/} so vanilla's ShaderManager serves its source (only
- *     the raw text is loaded at reload - compiling happens here).</li>
- * <li>Each pass pipeline is compiled and checked before the first frame ({@code McRender.pipelineCompiles}: 26.2's
- *     {@code GpuDevice.precompilePipeline} + {@code CompiledRenderPipeline.isValid}, 26.3's
- *     {@code RenderSystem.getCompiledPipelineNullable}); an invalid program would otherwise fail mid frame-graph.</li>
- * <li>The JSON-declared {@code MotionBlurConfig} uniform buffer is USAGE_UNIFORM only (not writable), so it is
- *     swapped for our own UNIFORM|MAP_WRITE buffer of the same std140 size (vec4 = 16 bytes).</li>
+ * <li>The chain JSON lives at {@code assets/killer560smod/motionblur/motion_blur.json}, NOT under {@code post_effect/}:
+ *     a codec failure there or in {@code ShaderManager.getPostChain} ends in {@code Minecraft.triggerResourcePackRecovery}
+ *     (clears the user's resource packs, or crashes). We parse it with {@link PostChainConfig#CODEC} and build it with
+ *     {@link PostChain#load}, so every failure stays inside this class.</li>
+ * <li>The fragment shader is under {@code shaders/post/} so vanilla's ShaderManager serves its source (compiling happens here).</li>
+ * <li>Each pass pipeline is compiled and checked before the first frame ({@code McRender.pipelineCompiles}); an invalid
+ *     program would otherwise fail mid frame-graph.</li>
+ * <li>The JSON-declared {@code MotionBlurConfig} uniform buffer is USAGE_UNIFORM only (not writable), so it is swapped for
+ *     our own UNIFORM|MAP_WRITE buffer of the same std140 size (vec4 = 16 bytes).</li>
  * <li>Own {@link CrossFrameResourcePool} (vanilla uses 3 frames), so no shadow into GameRenderer is needed.</li>
  * </ul>
  * Any failure: log once, chat notice, feature switched off and saved. Re-enabling from the tab retries.

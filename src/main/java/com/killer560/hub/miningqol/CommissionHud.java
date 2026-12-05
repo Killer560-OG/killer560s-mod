@@ -22,15 +22,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Commission HUD (legit, both builds; killer560 2026-11-01: "a on screen commission tracker hud and the waypoints for where
- * that commission is. Then if the commission is done have it show emmisaries").
- *
- * <p>The HUD is the tab list's Commissions widget ({@link MiningState}) on a movable element, each commission's progress
- * colored; a mithril or titanium commission's progress moves on with every counted block between the tab's slow refreshes
- * ({@link CommissionProgress}, Live Progress). The waypoints are labels in the world at the place each open commission is done: the five Dwarven Mines areas
- * for an area commission, and the Glacite Tunnels gemstone spots for a "[Gemstone] Collector" commission. When any
- * commission reads DONE, every Emissary gets a label too, so a finished commission can be turned in at the nearest one. The coordinates are the MiningLocationLabel (LGPL-3.0; read for
- * the in-game positions only, no code taken). Labels show through walls, like a waypoint; nothing is clicked or sent.
+ * Commission HUD (legit, both builds): the tab's Commissions widget ({@link MiningState}) on a movable element with each
+ * commission's progress colored; mithril and titanium progress moves with every counted block between the tab's slow
+ * refreshes ({@link CommissionProgress}). Waypoints are labels at the place each open commission is done (the five
+ * Dwarven Mines areas, the Glacite Tunnels gemstone spots); when any reads DONE every Emissary gets a label too. Labels
+ * show through walls; nothing is clicked or sent.
  */
 public final class CommissionHud {
 
@@ -228,11 +224,7 @@ public final class CommissionHud {
         labelFrames++;
     }
 
-    /**
-     * A waypoint's floating label: the name in the spot's color (the draw color) and the distance in gray, as Component
-     * styling. It was the string {@code label + " §7(" + d + "m)"}, and the world-text path printed the code
-     * (killer560, 2026-11-03: "Emissary §7(186m)").
-     */
+    /** A waypoint's floating label: the name in the spot's color and the distance in gray, as Component styling (not a section-sign string, which the world-text path prints). */
     public static Component label(String name, long meters) {
         return Component.literal(name).append(Component.literal(" (" + meters + "m)").withStyle(ChatFormatting.GRAY));
     }

@@ -27,23 +27,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Deployables (Mining; legit, both builds; killer560, 2026-11-04: "look up the lanters and things for mining as well and add
- * a circle area of affect option to show a circle and if you are in it then you get its affect. also add a hud timer").
- *
- * <p>A placed lantern (Dwarven, Mithril, Titanium, Glacite, Will-o'-wisp: 30 blocks, 5 minutes, mining speed and fortune)
- * shows Hypixel's own label armor stand named {@code "<Name> <seconds>s"} (the shape the Deployable patterns read,
- * e.g. "Umberella 298s"; facts only, no code taken). That one stand is the whole signature: its position is the center
- * every range check measures from, and its counting name is the timer. Power orbs, the Umberella and Black Holes carry the
- * same label, so "Other Deployables" adds them for free; flares carry no label (only a skull), and are not covered.
- *
- * <p>Each deployable gets a ring of its radius on the ground under it or a see-through sphere of it (the Door Keys range
- * styles, killer560 2026-11-04: "how you do circles for the wither key. i want those two options"), in the In Radius
- * color while you stand inside it, and a movable HUD timer (Always, or Only In Radius). A Glacite Lantern or Will-o'-wisp
- * buffs the whole Glacite Mineshaft, so there you count as inside it anywhere.
- *
- * <p>Cost: armor stands are read every 10 ticks and only while the switch is on and (lanterns) on a mining island or
- * (Other Deployables) anywhere on Skyblock; the inside test runs per tick over at most {@link #MAX} entries; ring points and
- * colors are rebuilt only when they change, so a frame allocates nothing.
+ * Deployables (Mining; legit, both builds): a placed lantern (or power orb, Umberella, Black Hole) shows Hypixel's label
+ * armor stand named {@code "<Name> <seconds>s"}; its position is the center for range checks and its name the timer.
+ * Each gets a ring or see-through sphere of its radius, a different color while you stand inside, and a movable HUD
+ * timer. Glacite Lanterns buff the whole Mineshaft. Stands are read every 10 ticks, only while the switch is on.
  */
 public final class MiningDeployables {
 
@@ -314,7 +301,7 @@ public final class MiningDeployables {
         framesDrawn++;
     }
 
-    // ---- testkit entry points --------------------------------------------------------------------------------------
+    // ---- testkit entry points
 
     /** Each tracked deployable as "label|in|out seconds-left", in the order seen. */
     public static List<String> tracked() {

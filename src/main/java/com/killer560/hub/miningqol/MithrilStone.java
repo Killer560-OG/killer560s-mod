@@ -11,26 +11,18 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Mithril As Stone (legit, both builds; killer560 2026-11-01: "an option to turn mithril to stone if it is in an area i dont
- * need to mine in for a commission. If i have a commission in that area for mithril or for titanium it should show ... If i
- * ever get the universal mining area stuff then have all of it show").
+ * Mithril As Stone (legit, both builds): draws a Dwarven Mines mithril block with plain stone's model unless an open
+ * commission wants it. Render only: the chunk mesher ({@code SectionCompiler.compile}) asks {@link #replace} per block;
+ * the world is never changed, so breaking, collision and other features see the real block and nothing reaches the server.
  *
- * <p>Render only. The chunk mesher ({@code SectionCompiler.compile}) asks {@link #replace} for each block it draws; while
- * the swap is on, a Dwarven Mines mithril block is drawn with plain stone's model. The world itself is never changed: the
- * client still holds the mithril block, so breaking, collision and every other feature see the real block, and nothing
- * reaches the server. (the Commissions Blocks Color swaps block models the same way, through BlockStateModelSet.)
- *
- * <p>When it is on: the setting is on, the player is on the Dwarven Mines island and the tab list shows his Commissions.
- * Then each mithril block is decided by the area THE BLOCK is in (killer560, 2026-11-03: "not based off of my location
- * but the blocks location"), from {@link MinesAreaMap}: it stays mithril when an open commission wants mithril or
- * titanium there ("Upper Mines Mithril" for a block in the Upper Mines) or anywhere ("Mithril Miner"), and is drawn as
- * stone otherwise. A block whose area the map does not know takes the player's area (action bar, else sidebar), as the
- * whole view did before. Each time the decision changes, the sections around him are re-meshed.
+ * <p>On when the setting is on, the player is on the Dwarven Mines island and the tab shows his Commissions. Each block is
+ * decided by the area THE BLOCK is in ({@link MinesAreaMap}): it stays mithril when an open commission wants mithril or
+ * titanium there or anywhere ("Mithril Miner"). A block of unknown area takes the player's area. Each time the decision
+ * changes, the sections around him are re-meshed.
  */
 public final class MithrilStone {
 
-    /** Dwarven Mines mithril: gray and light blue wool, the three prismarines, cyan terracotta (as the
-     *  PickobulusHelper and CarpetHighlighter read them; the hypixelskyblock wiki's Mithril Ore page shows the same). */
+    /** Dwarven Mines mithril: gray and light blue wool, the three prismarines, cyan terracotta. */
     private static final Set<Block> MITHRIL = Set.of(McBlocks.GRAY_WOOL, McBlocks.LIGHT_BLUE_WOOL, Blocks.PRISMARINE,
             Blocks.PRISMARINE_BRICKS, Blocks.DARK_PRISMARINE, McBlocks.CYAN_TERRACOTTA);
 
@@ -85,8 +77,8 @@ public final class MithrilStone {
     public static boolean stoneAt(int x, int y, int z) {
         if (!enabled) return false;
         String a = MinesAreaMap.areaAt(x, y, z);
-        // A block the map can place is judged by its own area. One it cannot place (no map yet) takes the player's area; with
-        // a map loaded an unplaceable block is not wanted: standing in an area never makes the blocks around it that area's.
+        // A block the map can place is judged by its own area. With no map yet it takes the player's area; with a map
+        // loaded an unplaceable block is not wanted: standing in an area never makes the blocks around it that area's.
         if (a == null) return MinesAreaMap.loaded() ? true : active;
         return !wanted.at(a, null);
     }

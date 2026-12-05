@@ -20,39 +20,21 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * P3 Nav - F7/M7 Phase 3 (Goldor) navigation aids, both default OFF
- * ({@link P3NavConfig}).
+ * P3 Nav: F7/M7 Phase 3 (Goldor) navigation aids, default OFF ({@link P3NavConfig}).
  * <ul>
- * <li><b>Gate Highlight</b> -. The three P3 section
- * gates as a probe {@link BlockPos} + an {@link AABB}, drawn only while the gate is still standing. "Still
- * standing" is exactly the source's own test (its lines 30-32): the block at the probe position is still
- * {@code CRACKED_STONE_BRICKS} or {@code INFESTED_STONE_BRICKS} - once the gate is broken that block turns to
- * air and the box stops drawing by itself, with no chat line and no timer involved.</li>
- * <li><b>Terminal / Device ESP</b> -. Highlights the
- * terminals of the section you are in, tagged by section from that source's own coordinate table (its lines
- * 34-39). This port deliberately does NOT copy the source's packet-listener bookkeeping
- * ({@code ClientboundSetEntityDataPacket} into a cached {@code MutableMap<ArmorStand, HitboxInfo>}): the same
- * information is already on the armor stand itself every frame, so completion tracking here is just "is this
- * stand still named <i>Inactive Terminal</i>". Hypixel renames the stand to "Terminal Active" the instant the
- * terminal is finished, so a completed terminal stops being drawn on the very next frame, self-correcting after
- * a lag spike or a mid-fight rejoin, with no second chat listener (this mod's existing terminal completion
- * state - {@code terminals/TerminalSolverFeature} and {@code splittimers/DeviceTimesFeature} - is per-section
- * chat-count based and never per-terminal, so there is nothing there to reuse for "which box to stop
- * drawing").</li>
+ * <li><b>Gate Highlight</b>: draws a section gate's box while its probe block still stands.</li>
+ * <li><b>Terminal / Device ESP</b>: highlights the current section's terminals while their armor stand is still
+ * named <i>Inactive Terminal</i> (Hypixel renames it on completion), and un-flicked levers/devices by their
+ * "Not Activated" hologram.</li>
  * </ul>
- * Devices and levers are the half the TerminalESP does not cover; they are handled by the same scan,
- * off the "Not Activated" hologram Hypixel puts over every un-flicked lever/device (the same stand
- * {@code leveraura/LeverAuraFeature} already keys its S2 section-lever logic off).
- * <p>
- * No detection of its own: the floor comes from {@code DungeonState}, the boss phase and the P3 section from
- * {@link Floor7Tracker} (chat-driven with a position fallback), so this works on p3sim.net wherever those
- * already do. Through Walls is cheat-build only ({@link P3NavConfig#isTerminalThroughWalls()}).
+ * The floor comes from {@code DungeonState}, the phase and section from {@link Floor7Tracker}.
+ * Through Walls is cheat-build only ({@link P3NavConfig#isTerminalThroughWalls()}).
  */
 public final class P3NavFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-p3nav");
 
-    /**  lines 22-26, coordinates verbatim. */
+    /** Gate probe block and box per section. */
     private record Gate(BlockPos probe, AABB box) {
     }
 
@@ -61,10 +43,7 @@ public final class P3NavFeature {
             2, new Gate(new BlockPos(17, 134, 135), new AABB(18, 114, 127, 19, 134, 138)),
             3, new Gate(new BlockPos(5, 134, 49), new AABB(14, 114, 51, 1, 134, 49)));
 
-    /**
-     *  lines 34-39, coordinates verbatim - index 0 is section 1. The source
-     * matches a stand to a section with {@code entity.distanceToSqr(it) <= 1.5}; same radius here.
-     */
+    /** Terminal stand positions per section (index 0 is section 1); a stand matches within {@code distanceToSqr <= 1.5}. */
     private static final List<List<Vec3>> TERMINALS = List.of(
             List.of(new Vec3(110, 113, 73), new Vec3(110, 119, 79), new Vec3(90, 112, 92), new Vec3(90, 122, 101)),
             List.of(new Vec3(68, 109, 122), new Vec3(59, 119, 123), new Vec3(47, 109, 122), new Vec3(39, 108, 142),
@@ -74,12 +53,7 @@ public final class P3NavFeature {
 
     private static final double TERMINAL_MATCH_DIST_SQ = 1.5;
 
-    /**
-     * Section bounds, copied from {@link Floor7Tracker}'s own {@code getStageAt()} x/z ranges (which only ever
-     * test the local player) with the P3 y band from its {@code getPhaseAt()} (100 &lt; y &lt;= 155), so an
-     * arbitrary armor stand can be placed in a section too. Tested in order, S1 first, same as the source of
-     * the ranges - S1/S2 overlap slightly around x 89..111, z 121..122.
-     */
+    /** Section bounds from {@link Floor7Tracker}'s {@code getStageAt()} ranges and {@code getPhaseAt()} y band (100 &lt; y &lt;= 155); S1/S2 overlap slightly, so test S1 first. */
     private static final AABB[] SECTION_BOXES = {
             new AABB(89, 100, 30, 113, 155, 122),
             new AABB(19, 100, 121, 111, 155, 145),
@@ -124,17 +98,13 @@ public final class P3NavFeature {
         }
     }
 
-    /**
-     * The reference gates its render on {@code LocationUtils.F7Phase != 3} (a chat-driven phase). This mod's
-     * equivalent is chat-driven too, with {@code getPhaseAt()} as the p3sim.net-friendly position fallback for
-     * a run where Goldor's opening line never arrived.
-     */
+    /** Chat-driven P3 phase, with the position-based phase as a fallback when Goldor's opening line never arrived. */
     private static boolean inP3() {
         return Floor7Tracker.getPhase() == Floor7Tracker.Phase.P3
                 || Floor7Tracker.getPhaseAt() == Floor7Tracker.Phase.P3;
     }
 
-    /** The reference {@code LocationUtils.P3Section}: 1-4, or 0 when it can't be resolved. */
+    /** The P3 section 1-4, or 0 when it can't be resolved. */
     private static int playerSection() {
         Floor7Tracker.Stage at = Floor7Tracker.getStageAt();
         if (at.number >= 1 && at.number <= 4) return at.number;
@@ -152,7 +122,7 @@ public final class P3NavFeature {
         P3NavRenderer.draw(context, gate.box(), cfg.getGateColor(), cfg.getGateStyle(), cfg.getGateLineWidth(), false);
     }
 
-    /** GateHighlight.kt line 32: the gate is up while its probe block is still cracked/infested stone brick. */
+    /** The gate is up while its probe block is still cracked/infested stone brick. */
     private static boolean gateStanding(Minecraft client, Gate gate) {
         var state = client.level.getBlockState(gate.probe());
         return state.is(Blocks.CRACKED_STONE_BRICKS) || state.is(Blocks.INFESTED_STONE_BRICKS);
@@ -180,10 +150,7 @@ public final class P3NavFeature {
         }
     }
 
-    // What a stand's custom name says, per name Component (fps pass 2026-10-19): this loop runs every frame in P3 over
-    // every entity, and each named stand built its name String and regex-stripped it each frame. A custom name is
-    // replaced, never edited, so the same Component object always gives the same answer (with the same Language,
-    // which getString reads through). Identity-keyed, render thread only, emptied on a Language change or past 4096.
+    // Name-derived answer per name Component (identity-keyed: a custom name is replaced, never edited), so the per-frame loop does no string work. Render thread only; emptied on a Language change or past 4096.
     private static final byte KIND_NONE = 0;
     private static final byte KIND_TERMINAL = 1;
     private static final byte KIND_DEVICE = 2;
@@ -206,10 +173,7 @@ public final class P3NavFeature {
         return kind;
     }
 
-    // Which section a stand belongs to, per stand (fps pass 2026-10-21): terminalSection scanned up to 17 table positions
-    // and deviceSection built a String key for its log set, for every stand, every frame. The answer depends only on where
-    // the stand is, so it is kept with the position it was worked out at and redone only if the stand has moved.
-    // Render thread only; emptied on a new level or past 1024 entries.
+    // Section per stand, recomputed only when the stand moves (this runs per stand per frame). Render thread only; emptied on a new level or past 1024.
     private static final java.util.Map<ArmorStand, double[]> SECTION_CACHE = new java.util.IdentityHashMap<>();
     private static Object sectionCacheLevel;
 
@@ -229,21 +193,18 @@ public final class P3NavFeature {
         return section;
     }
 
-    /** TerminalESP.kt lines 52-57: a stand within 1.5 (squared) of a listed position belongs to that section. */
+    /** A stand within 1.5 (squared) of a listed position belongs to that section. */
     private static int terminalSection(ArmorStand stand) {
         for (int i = 0; i < TERMINALS.size(); i++) {
             for (Vec3 pos : TERMINALS.get(i)) {
                 if (stand.distanceToSqr(pos) <= TERMINAL_MATCH_DIST_SQ) return i + 1;
             }
         }
-        // Not in the table (a Hypixel layout tweak, or p3sim.net drifting a stand): fall back to the section box
-        // so the terminal is still highlighted rather than silently dropped.
+        // Not in the table: fall back to the section box so the terminal is still highlighted.
         return sectionAt(stand.position());
     }
 
-    /** Devices ("Not Activated" stands) have no table like the terminals do. A device stand that stands just outside its
-     *  section box (a wall-mounted lever) used to be dropped, so it never highlighted; now it takes the nearest box within
-     *  {@link #DEVICE_BOX_SLACK} blocks. Each device's position is logged once, with the section it got, so a test shows it. */
+    /** A device stand just outside its section box (a wall-mounted lever) takes the nearest box within {@link #DEVICE_BOX_SLACK} blocks. */
     private static final double DEVICE_BOX_SLACK = 8.0;
     private static final java.util.Set<String> LOGGED_DEVICES = new java.util.HashSet<>();
 

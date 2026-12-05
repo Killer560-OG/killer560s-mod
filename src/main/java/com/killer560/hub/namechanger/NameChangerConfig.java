@@ -16,10 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Persisted "Name Changer" (nick hider) settings - see {@link NameChangerFeature}. Ships disabled by default.
- * Every setting (including the whole mapping list) is written to {@code killer560smod-namechanger.json} on
- * every change so it survives a restart. Client-side/visual only: nothing here ever changes text sent to the
- * server.
+ * Persisted "Name Changer" (nick hider) settings ({@link NameChangerFeature}), written to
+ * {@code killer560smod-namechanger.json} on every change. Ships disabled. Visual only: nothing here changes text sent to the server.
  */
 public final class NameChangerConfig {
 
@@ -27,10 +25,8 @@ public final class NameChangerConfig {
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-namechanger.json");
     /**
-     * Where your custom names live while they are shared by every profile (killer560, 2026-10-15: "make it so custom names
-     * are shared across all profiles no matter what they are always the same. Or a toggle to not share"). It is never part
-     * of a profile ({@code ProfileManager.EXCLUDED_FILES}), so loading, saving or exporting a profile cannot change it,
-     * and it also holds the toggle itself, which is why that toggle is the same in every profile.
+     * Where your custom names live while they are shared by every profile. Never part of a profile
+     * ({@code ProfileManager.EXCLUDED_FILES}); it also holds the sharing toggle itself, so that toggle is the same in every profile.
      */
     private static final Path NAMES_PATH =
             ModPaths.config("killer560smod-namechanger-names.json");
@@ -40,9 +36,8 @@ public final class NameChangerConfig {
     /** Bumped on every mutation so {@link NameChangerFeature} knows to rebuild its lookup table. */
     private static volatile int version = 0;
 
-    /** One "realName=displayName" row. {@code display} is the plain text; {@code color} is the picked ARGB
-     *  ({@link NameColor#NONE} = leave the surrounding color alone). {@code display} may still contain
-     *  {@code §} format codes (bold, italic) for anyone who wants them. */
+    /** One "realName=displayName" row. {@code display} is the plain text and may contain {@code §} format codes;
+     *  {@code color} is the picked ARGB ({@link NameColor#NONE} = leave the surrounding color alone). */
     public static final class Mapping {
         public String real;
         public String display;
@@ -63,26 +58,22 @@ public final class NameChangerConfig {
     private String ownDisplayName = "";
     /** Picked color for {@link #ownDisplayName} - see {@link NameColor}. */
     private int ownColor = NameColor.NONE;
-    /** Cosmetics tab "Fade Color" (killer560: "allow them to fade the color") - when on, {@link #ownColor}
-     *  is the gradient's start and {@link #ownColorFadeTo} its end; see {@link NameColor#buildFade}. */
+    /** Cosmetics tab "Fade Color": when on, {@link #ownColor} is the gradient's start and {@link #ownColorFadeTo} its
+     *  end; see {@link NameColor#buildFade}. */
     private boolean ownColorFadeEnabled = false;
     private int ownColorFadeTo = NameColor.NONE;
-    /** "Bold Name" (killer560, 2026-10-13: "make a toggle for custom names to be bold"): your own display name drawn in
-     *  bold, and shared bold by Share if Supporter (an {@code &l} after its color, which the relay already accepts). */
+    /** "Bold Name": your own display name drawn in bold, and shared bold by Share if Supporter (an {@code &l} after its color). */
     private boolean ownBold = false;
-    /** "Text Shadow" (killer560, 2026-11-01: "Add a text shadow option as well for it"): your own display name always
-     *  drawn with a drop shadow (in its own color, darkened as vanilla darkens one), name tags included. Local only. */
+    /** "Text Shadow": your own display name always drawn with a drop shadow (own color, darkened as vanilla does), name tags included. Local only. */
     private boolean ownShadow = false;
-    /** "Name Animation" (killer560, 2026-10-13): Off, Wave or Pulse for a faded / letter-colored own name, and its
-     *  speed - see {@link NameAnimation}. Shared with the name by Share if Supporter. */
+    /** "Name Animation": Off, Wave or Pulse for a faded / letter-colored own name, and its speed ({@link NameAnimation}).
+     *  Shared with the name by Share if Supporter. */
     private NameAnimation.Mode ownAnimation = NameAnimation.Mode.OFF;
     private double ownAnimationSpeed = NameAnimation.DEFAULT_SPEED;
-    /** Per-letter colors for your own display name (killer560, 2026-10-04: "add an option to change each
-     *  character's color for your own name"). Index = visible character position; {@link NameColor#NONE}
-     *  means that letter keeps the name's normal color (flat or fade). Entries past the name's length are
-     *  kept, so shortening and re-lengthening the name does not lose them. */
+    /** Per-letter colors for your own display name. Index = visible character position; {@link NameColor#NONE} keeps
+     *  the name's normal color. Entries past the name's length are kept, so re-lengthening the name does not lose them. */
     private final List<Integer> ownCharColors = new ArrayList<>();
-    /** Rank tag before your own name (killer560, 2026-10-15) - see {@link NameRank}. */
+    /** Rank tag before your own name ({@link NameRank}). */
     private NameRank.Preset ownRank = NameRank.Preset.DEFAULT;
     /** Picked color for the rank's brackets and text ({@link NameColor#NONE} = the rank's own color). */
     private int ownRankColor = NameColor.NONE;
@@ -96,8 +87,8 @@ public final class NameChangerConfig {
     private final List<Mapping> mappings = new ArrayList<>();
     /** Gives every other player (tab list + loaded players) a stable random fake name for this session. */
     private boolean randomizeOthers = false;
-    /** Nickhider "Randomized Name" (killer560, 2026-10-08): every other player shows as {@link #randomBaseName}
-     *  plus a number, unique per player and stable for the session, instead of a random made-up IGN. */
+    /** Nickhider "Randomized Name": every other player shows as {@link #randomBaseName} plus a number, unique per player
+     *  and stable for the session, instead of a random made-up IGN. */
     private boolean randomizedName = false;
     private String randomBaseName = "";
 
@@ -139,9 +130,8 @@ public final class NameChangerConfig {
             }
         }
         cfg.perProfileNames = names != null && ConfigJson.getBool(names, "perProfileNames", false);
-        // Where the names come from: the profile's own file when they are per-profile; otherwise the shared names file.
-        // A first start on this version has no names file yet, so the names the profile file still holds become the
-        // shared set (they are what he has now) and the file is written below.
+        // Where the names come from: the profile's own file when per-profile, else the shared names file. A first start
+        // here has no names file yet, so the names the profile file holds become the shared set and the file is written below.
         boolean sharedFilePresent = names != null && names.has("namesStored");
         JsonObject source = cfg.perProfileNames ? main : (sharedFilePresent ? names : main);
         if (source != null) {
@@ -182,9 +172,7 @@ public final class NameChangerConfig {
         if (obj.has("ownColor")) {
             ownColor = ConfigJson.getInt(obj, "ownColor", NameColor.NONE);
         } else {
-            // Pre-color-picker config (killer560, 2026-09-20: "instead of using color codes I select
-            // a color for it") - lift the typed &/§ color code out of the name so his current setup
-            // keeps looking the same with the new picker.
+        // Pre-color-picker config: lift the typed &/§ color code out of the name so the setup keeps looking the same.
             NameColor.Migrated migrated = NameColor.migrate(ownDisplayName);
             ownDisplayName = migrated.text();
             ownColor = migrated.argb();
@@ -293,8 +281,8 @@ public final class NameChangerConfig {
     /** The Name Changer toggle itself (own name + custom renames). */
     public boolean isEnabled() { return enabled && com.killer560.hub.util.SkyblockGate.allows(); }
 
-    /** Whether any name replacement runs at all: Name Changer, or the Nickhider tab's Randomize Others, which
-     *  has its own tab and works without the Name Changer toggle (killer560, 2026-10-04). */
+    /** Whether any name replacement runs at all: Name Changer, or the Nickhider tab's Randomize Others, which works
+     *  without the Name Changer toggle. */
     public boolean isActive() { return (enabled || randomizeOthers) && com.killer560.hub.util.SkyblockGate.allows(); }
 
     public void setEnabled(boolean enabled) {
@@ -463,10 +451,9 @@ public final class NameChangerConfig {
     /** Live list - call {@link #save()} after editing an entry in place. */
     public List<Mapping> mappings() { return mappings; }
 
-    /** Cosmetics tab's bottom "Reset" button: puts the own-name display text/color/fade back to their
-     *  defaults, letter colors included. Deliberately leaves {@link #ownNameEnabled}/{@link #mappingsEnabled}/{@link
-     *  #randomizeOthers} and the mapping list alone - those are feature toggles and saved data, not cosmetic
-     *  VALUES, same distinction {@link com.killer560.hub.helditem.HeldItemConfig#resetValues} draws. */
+    /** Cosmetics tab's "Reset" button: puts the own-name display text/color/fade/letter colors back to their defaults.
+     *  Leaves {@link #ownNameEnabled}/{@link #mappingsEnabled}/{@link #randomizeOthers} and the mapping list alone (feature
+     *  toggles and saved data, not cosmetic values). */
     public void resetOwnNameCosmetics() {
         ownDisplayName = "";
         ownColor = NameColor.NONE;

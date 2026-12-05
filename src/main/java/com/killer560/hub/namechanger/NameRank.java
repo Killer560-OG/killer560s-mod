@@ -1,13 +1,9 @@
 package com.killer560.hub.namechanger;
 
 /**
- * The rank tag shown before your own display name (killer560, 2026-10-15: "add the option for custom prefix instead of
- * the mvp++ or the vip or whatnot. You should be able to quick change the color of it, select a different rank, or create
- * your own rank").
- * <p>
- * Hypixel writes a rank as {@code [MVP++] } directly before the name. {@link NameReplacer} swaps that whole tag together
- * with the name when the rank is set to anything but {@link Preset#DEFAULT}; this class only builds the replacement text
- * (a legacy-coded string, like every other display name) and knows what a rank tag looks like.
+ * The rank tag shown before your own display name. Hypixel writes a rank as {@code [MVP++] } directly before the name;
+ * {@link NameReplacer} swaps that whole tag with the name when the rank is not {@link Preset#DEFAULT}. This class only
+ * builds the replacement text (a legacy-coded string) and knows what a rank tag looks like.
  */
 public final class NameRank {
 

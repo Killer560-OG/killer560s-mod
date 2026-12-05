@@ -27,15 +27,13 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * The Mods screen (killer560, 2026-11-04: "a button for mods that opens a browser to see all of their mods. essentially mod
- * menu built into our mod"), opened from the Themed Main Menu and the pause menu. Left: a search box (a live filter), the
- * every installed mod by name (no libraries, built-ins or bundled jars: ModList.top), children folded under their parent (the arrow and count at a row's
- * right open them). Right: the selected mod's icon, name, version, id, authors and description, Configure (its config
- * screen through {@link ModList#configScreen}) and its Website / Source / Issues links.
+ * The Mods screen, opened from the Themed Main Menu and the pause menu. Left: a live-filter search box and every installed
+ * mod by name (no libraries, built-ins or bundled jars: ModList.top), children folded under their parent. Right: the
+ * selected mod's icon, name, version, id, authors, description, Configure ({@link ModList#configScreen}) and its links.
  * <p>
- * Nothing is laid out per frame: rows and their text are built when the filter changes, the description when the
- * selection does. Icons are read from each jar on Minecraft's IO pool only when their row is drawn, uploaded on the
- * render thread, and released when the screen closes (a late read after that is dropped).
+ * Nothing is laid out per frame: rows and text are built when the filter changes, the description when the selection does.
+ * Icons are read from each jar on Minecraft's IO pool only when their row is drawn, uploaded on the render thread, and
+ * released when the screen closes (a late read after that is dropped).
  */
 public final class ModsScreen extends Screen implements MenuThemedScreen {
 
@@ -145,8 +143,6 @@ public final class ModsScreen extends Screen implements MenuThemedScreen {
         search.setFocused(true);
     }
 
-    // ---------------------------------------------------------------- the list
-
     /** The rows for the current filter: a parent with a matching child is shown with that child opened under it. */
     private void rebuildRows() {
         rows.clear();
@@ -225,8 +221,6 @@ public final class ModsScreen extends Screen implements MenuThemedScreen {
         }
     }
 
-    // ---------------------------------------------------------------- icons
-
     /** The icon of {@code e} once loaded, else null; asks for it on the first call. */
     private GuiImages.Image icon(ModList.Entry e) {
         String path = e.iconPath();
@@ -246,8 +240,6 @@ public final class ModsScreen extends Screen implements MenuThemedScreen {
         String letter = e.name.isEmpty() ? "?" : e.name.substring(0, 1).toUpperCase(Locale.ROOT);
         ScreenChrome.centered(g, letter, x + size / 2, y + (size - 8) / 2, MenuStyle.TXT);
     }
-
-    // ---------------------------------------------------------------- drawing
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
@@ -299,8 +291,6 @@ public final class ModsScreen extends Screen implements MenuThemedScreen {
         }
         super.extractRenderState(g, mouseX, mouseY, partialTick);
     }
-
-    // ---------------------------------------------------------------- input
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {

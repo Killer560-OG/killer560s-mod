@@ -7,10 +7,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
- * Widget labels (buttons, string widgets) do not go through {@code GuiGraphicsExtractor.text}: they are
- * submitted by {@code GuiGraphicsExtractor$RenderingTextCollector.accept(TextAlignment,int,int,Parameters,
- * FormattedCharSequence)}, the only other place a {@code GuiTextRenderState} is built (javap, 26.1.2 and 26.2).
- * Marking here too is what lets {@link NameReplacer#beginScreen} cover a menu's buttons as well as its text.
+ * Widget labels (buttons, string widgets) do not go through {@code GuiGraphicsExtractor.text}: they are submitted by
+ * {@code GuiGraphicsExtractor$RenderingTextCollector.accept(...)}, the only other place a {@code GuiTextRenderState} is
+ * built. Marking here too lets {@link NameReplacer#beginScreen} cover a menu's buttons as well as its text.
  */
 @Mixin(targets = "net.minecraft.client.gui.GuiGraphicsExtractor$RenderingTextCollector")
 public abstract class NameChangerTextCollectorMixin {

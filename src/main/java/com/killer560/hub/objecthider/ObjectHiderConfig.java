@@ -14,21 +14,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted toggles for the Object Hider pack ({@link ObjectHiderFeature}). Every switch defaults to OFF
- * so a fresh install renders exactly like vanilla; nothing here ever removes an entity from the world, it
- * only suppresses rendering / particle spawning (see {@link ObjectHiderFeature} for the per-hider sources).
+ * Persisted toggles for the Object Hider pack ({@link ObjectHiderFeature}). Every switch defaults to OFF so a fresh install
+ * renders like vanilla; nothing here removes an entity from the world, it only suppresses rendering / particle spawning.
  * <p>
- * Same shape as every other config in this mod: one file per feature under the Fabric config dir, read
- * through {@link ConfigJson}'s per-key never-throwing getters so one bad value can't reset the whole file,
- * {@code save()} called from each GUI change, and every gated getter ANDed with {@link SkyblockGate#allows()}
- * so "Skyblock Only" suspends the pack outside Skyblock/p3sim without touching the saved values. The
- * {@code *Raw()} getters are what the settings tab draws with, so the menu always shows what is really
- * turned on.
- * <p>
- * 2026-09-20: expanded with every hide the reference 1.1.0/1.1.1 has that this pack didn't (see
- * {@code wave/research-pack.md} section 1) - grouped the same way the reference groups them (Render Optimizer / Name
- * Tags / Player Display -> Hide / Tweaks / Item Animations / Chat Replacements / Splits / 1.1.1's Hide
- * Players), nothing added beyond the set per killer560's "dont go beyond what they have".
+ * One file per feature, read through {@link ConfigJson}'s per-key never-throwing getters so one bad value can't reset the
+ * file, {@code save()} called from each GUI change, and every gated getter ANDed with {@link SkyblockGate#allows()} so
+ * "Skyblock Only" suspends the pack outside Skyblock/p3sim without touching saved values. The {@code *Raw()} getters are
+ * what the settings tab draws with, so the menu always shows what is really turned on.
  */
 public final class ObjectHiderConfig {
 
@@ -38,8 +30,7 @@ public final class ObjectHiderConfig {
 
     private static ObjectHiderConfig instance;
 
-    /** Object Hider as a whole (killer560, 2026-10-13): off, nothing in the pack hides anything (No Fire Overlay too),
-     *  whatever the switches below say. On by default, so nothing changes until he flips it. */
+    /** Object Hider as a whole: off, nothing in the pack hides anything (No Fire Overlay too), whatever the switches below say. On by default. */
     private boolean objectHiderEnabled = false;
     private boolean hideFairy = false;
     private boolean hideHealerOrbs = false;
@@ -49,11 +40,10 @@ public final class ObjectHiderConfig {
     private boolean hideArcherPassive = false;
     private boolean hideSheep = false;
     private boolean hideCloakCreepers = false;
-    /** The Witherborn wither minion of a full F7 armor set, and its particles (killer560, 2026-11-01). */
+    /** The Witherborn wither minion of a full F7 armor set, and its particles. */
     private boolean hideWitherborn = false;
     private boolean hideHypeHearts = false;
 
-    // --- M7 --------------------------------------------------------------------------------------
     private boolean hideDyingDragons = false;
     private boolean hideWitherKing = false;
 
@@ -68,9 +58,7 @@ public final class ObjectHiderConfig {
     private boolean hideDeadNametags = false;
     private boolean hideBlockBreakParticles = false;
     private boolean hideArrowParticles = false;
-    // 2026-09-20: renamed from "Explosion Particles" - killer560 asked for a "wither impact explosions"
-    // hider and couldn't find it; this already hides HugeExplosionParticle (the visible puff), it was just
-    // unfindable under a generic name. See wave/research-pack.md "On wither impact explosions specifically".
+    // "Wither impact explosions": hides HugeExplosionParticle, the visible puff.
     private boolean hideWitherImpactExplosions = false;
     private boolean hideSmokeParticles = false;
 
@@ -84,7 +72,6 @@ public final class ObjectHiderConfig {
 
     private boolean cancelVanillaNametags = false;
 
-    // --- the reference Player Display -> Hide (also surfaced as "Stat Bars", see item 3) ---------------------
     private boolean hideHealthBar = false;
     private boolean hideAbsorptionHearts = false;
     private boolean hideMountHealthBar = false;
@@ -97,14 +84,10 @@ public final class ObjectHiderConfig {
     private boolean noEatAnimation = false;
     private boolean noShortbowSwing = false;
 
-    // --- the reference Chat Replacements: moved to Chat Hider (chattidy/ChatTidyConfig) on 2026-10-08, which migrates the old
-    // keys out of this file the first time it loads. --------------------------------------------------
+    // The Chat Replacements moved to Chat Hider (chattidy/ChatTidyConfig), which migrates the old keys out of this file on first load.
 
-    // The Splits "Hide Not Started" is deliberately absent: our Split Timers HUD already never draws a
-    // split it has not reached (SplitTimersFeature.displayRows() only emits rows with timeMs() != 0), so the
-    // switch would have been a setting that does nothing (2026-09-20).
+    // The Splits "Hide Not Started" is absent on purpose: Split Timers never draws a split it has not reached.
 
-    // --- the reference 1.1.1 "Hide Players" ---------------------------------------------------------------------
     private boolean hidePlayers = false;
     private int hidePlayersDistance = 0;
     private boolean hidePlayersDungeonOnly = false;
@@ -118,13 +101,10 @@ public final class ObjectHiderConfig {
     private ObjectHiderConfig() {
     }
 
-    /** Fast master check for {@link com.killer560.hub.objecthider.ObjectHiderFeature#shouldHideEntity}, which
-     *  vanilla calls for EVERY entity EVERY frame (2026-09-20, FPS pass). Reads the raw fields: when not one
-     *  entity-hiding toggle is set, every individual check in that method would return false anyway, so the
-     *  whole per-entity path - including the armor-stand name/NBT probes - can be skipped outright. Only
-     *  toggles actually consulted from {@code shouldHideEntity} belong here; the 2026-09-20 additions
-     *  (HUD bars, fog, text shadow, nametags, chat, cooldowns, item animations) run from their own separate,
-     *  already-cheap injection points and do not touch this per-entity path - see each mixin's own class doc. */
+    /** Fast master check for {@link com.killer560.hub.objecthider.ObjectHiderFeature#shouldHideEntity}, which vanilla calls
+     *  for EVERY entity EVERY frame. Reads the raw fields: when no entity-hiding toggle is set, the whole per-entity path
+     *  (including the armor-stand name/NBT probes) is skipped. Only toggles consulted from {@code shouldHideEntity} belong
+     *  here; the other hiders run from their own cheap injection points. */
     public boolean hidesAnyEntity() {
         return objectHiderEnabled && (hideFairy || hideHealerOrbs || hideSoulweaverSkulls || hideArcherPassive || hideSheep
                 || hideCloakCreepers || hideWitherborn || hideDyingDragons || hideWitherKing || hideBossDamageSplash
@@ -243,7 +223,6 @@ public final class ObjectHiderConfig {
         }
     }
 
-    // --- Gated getters (feature code) + raw getters (settings GUI) --------------------------------
 
     public boolean isObjectHiderEnabled() { return objectHiderEnabled; }
 
@@ -374,7 +353,7 @@ public final class ObjectHiderConfig {
 
     public void setHideArrowParticles(boolean v) { hideArrowParticles = v; }
 
-    /** 2026-09-20: renamed from "Explosion Particles"/isHideExplosionParticles - see the field's own comment. */
+    /** Wither impact explosions: see the field's own comment. */
     public boolean isHideWitherImpactExplosions() {
         return objectHiderEnabled && hideWitherImpactExplosions && SkyblockGate.allows();
     }
@@ -496,7 +475,6 @@ public final class ObjectHiderConfig {
 
     public void setNoShortbowSwing(boolean v) { noShortbowSwing = v; }
 
-    // --- the reference 1.1.1 Hide Players -------------------------------------------------------------------------
 
     public boolean isHidePlayers() { return objectHiderEnabled && hidePlayers && SkyblockGate.allows(); }
 

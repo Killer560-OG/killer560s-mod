@@ -15,11 +15,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * One island's navigation graph, in the island-graph JSON format.
- * <p>
- * Data: the public {@code constants/island_graphs/<ISLAND>.json} (https://github.com/hannibal002/SkyHanni-REPO,
- * MIT licensed; hand-recorded with an in-game Graph Editor). Format, as the
- * {@code Graph} model (LGPL-2.1):
+ * One island's navigation graph, in the SkyHanni island-graph JSON format (public {@code constants/island_graphs/<ISLAND>.json}, MIT):
  * <pre>
  * { "&lt;node id&gt;": { "Position": "x:y:z",           // feet block of a standing spot
  *                   "Name": "Fairy Soul",             // optional
@@ -27,8 +23,8 @@ import java.util.TreeMap;
  *                   "ExtraWeight": 20,                // optional, ALREADY folded into the edge weights below
  *                   "Neighbours": { "&lt;id&gt;": 3.16 } } } // DIRECTED edges, weight = distance + extra weights
  * </pre>
- * Edges are directed (about 8% of edges on the real files have no reverse edge - drops you can walk down but not up).
- * Pure Java (Gson only) so it can be unit-tested outside Minecraft.
+ * Edges are directed (about 8% have no reverse: drops you can walk down but not up). Pure Java (Gson only) so it can be
+ * unit-tested outside Minecraft.
  */
 public final class IslandGraph {
 
@@ -207,8 +203,7 @@ public final class IslandGraph {
         return out;
     }
 
-    /** Every distinct navigable name on the island (sorted), for tab completion. "no_area" is the reserved
-     *  "belongs to no area" marker and never a destination. */
+    /** Every distinct navigable name on the island (sorted), for tab completion; "no_area" is the reserved no-area marker, never a destination. */
     public List<String> destinationNames() {
         TreeMap<String, String> names = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         for (Node n : nodes) {

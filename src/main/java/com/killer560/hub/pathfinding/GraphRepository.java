@@ -16,16 +16,12 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Downloads and caches the island navigation graphs at runtime, the same way {@code roomdatabase/RoomDatabase} handles
- * the dungeon room database: nothing is bundled in this repo, the files live in the config folder
- * ({@code config/killer560/skyblock/pathfinding/killer560smod-pathfinding/graphs/}), a failed fetch backs off instead of retrying every tick, and a
- * previously downloaded copy keeps working while the network is down.
+ * Downloads and caches the island navigation graphs at runtime like {@code roomdatabase/RoomDatabase}: nothing is
+ * bundled, the files live in {@code config/killer560/skyblock/pathfinding/killer560smod-pathfinding/graphs/}, a failed
+ * fetch backs off instead of retrying every tick, and a downloaded copy keeps working while the network is down.
  * <p>
- * Source: the public data repo, {@code constants/island_graphs/<ISLAND>.json} in
- * https://github.com/hannibal002/SkyHanni-REPO (MIT licensed). That is the exact same file the community clients
- * download, so the data stays current instead of going stale in a bundled copy. Pinned to the {@code main} branch
- * (the clients read that branch too); the jsDelivr CDN mirror of the same branch is the fallback when
- * raw.githubusercontent.com is unreachable.
+ * Source: {@code constants/island_graphs/<ISLAND>.json} in https://github.com/hannibal002/SkyHanni-REPO (MIT), the
+ * {@code main} branch, with the jsDelivr mirror as fallback when raw.githubusercontent.com is unreachable.
  */
 public final class GraphRepository {
 
@@ -177,8 +173,7 @@ public final class GraphRepository {
         connection.setReadTimeout(READ_TIMEOUT_MS);
         connection.setRequestProperty("User-Agent", "killer560smod/pathfinding");
         try (InputStream in = connection.getInputStream()) {
-            // Never read an unbounded body into memory: the biggest real graph file is a couple of MB, so anything
-            // past the cap is a broken mirror / hostile response and is treated as a failed fetch (it backs off).
+            // Never read an unbounded body into memory: past the cap it is a broken mirror or hostile response and counts as a failed fetch (backs off).
             byte[] body = in.readNBytes(MAX_DOWNLOAD_BYTES + 1);
             if (body.length > MAX_DOWNLOAD_BYTES) {
                 throw new java.io.IOException("graph response larger than " + MAX_DOWNLOAD_BYTES + " bytes");

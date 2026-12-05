@@ -17,12 +17,9 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
- * The "My Mob" picker (killer560, 2026-10-18: a custom menu with a search bar in place of the old cycling button). Lists
- * the mobs this version has, Player first, and narrows as you type: any word typed that appears in a mob's name or id
- * matches, case-insensitive. Click a row to pick it; the choice goes to {@code onPick} and the screen returns to its
- * parent (the Player Cosmetics tab) at once. Escape goes back without changing anything.
- * <p>
- * The stored value is a {@link MobSkins} id, or "" for the normal player, exactly as the cycling button stored it.
+ * The "My Mob" picker: lists the mobs this version has, Player first, narrowing as you type (any typed word in a mob's name
+ * or id, case-insensitive). Clicking a row sends the choice to {@code onPick} and returns to the parent; Escape changes
+ * nothing. The stored value is a {@link MobSkins} id, or "" for the normal player.
  */
 public final class MobPickerScreen extends Screen implements MenuThemedScreen {
 

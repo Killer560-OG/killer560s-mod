@@ -17,21 +17,12 @@ import net.minecraft.world.entity.player.Player;
 import org.slf4j.Logger;
 
 /**
- * Hide Ghost Mobs (killer560, 2026-11-09: "if a teammate is kind of far away and kills mobs in dungeons they will create
- * ghost mobs. on my screen they are there but the actual mob doesnt exist").
+ * Hide Ghost Mobs. Silence proves nothing on Hypixel (idle mobs send no position heartbeat), so the proof is the dungeon
+ * map: a room shows its checkmark only once its starred mobs are dead, so a STARRED mob standing in a room the map shows
+ * cleared, with no packet of its own since before that clear, is dead. Anything heard after the clear is alive and never
+ * hidden; the first packet for a hidden one brings it back. Unstarred mobs, the boss and the dungeon sim are never judged.
  * <p>
- * Silence proves nothing on Hypixel (ghostmob-redo-1118, his 26.3 logs of 11-10..11-17, 89 dungeons): it sends no
- * position heartbeat for an idle mob, so the first rule (no packet for 200 ticks) hid 898 real mobs of 4091 flagged, at
- * every distance, after gaps of up to 2227 ticks; most came back the moment their room's door opened. The proof used now
- * is the dungeon map: a room shows its checkmark only once its starred mobs are dead, so a STARRED mob (its "✯ ... ❤"
- * tag, or the body under it) standing in a room the map shows cleared, which has had no packet of its own since before
- * GhostMobs saw that room cleared, is dead. Anything heard after the clear is alive and never hidden; the first packet for a
- * hidden one brings it back. Unstarred mobs (the Blood room's waiting mobs among them) and the boss are never judged, nor
- * anything off the real server (the dungeon sim).
- * <p>
- * Packets are counted by {@code mobesp.mixin.GhostMobPacketMixin} whenever you are in a dungeon, setting on or off, so the
- * once-a-world census line (logger killer560smod-ghostmobs) shows on Hypixel how many were flagged and how many of those
- * were later heard again (a false hide).
+ * {@code mobesp.mixin.GhostMobPacketMixin} counts packets in any dungeon, setting on or off, for the once-a-world census line.
  */
 public final class GhostMobs {
 
@@ -58,8 +49,7 @@ public final class GhostMobs {
     private static boolean active;
     private static boolean hide;
     private static Object level;
-    // Census of this world (diagnostic): the longest gap between two packets of one entity, how many gaps passed 60 and
-    // LONG_GAP ticks, and how many ghosts were flagged, heard again (a false hide) or removed by the server.
+    // Census of this world (diagnostic): longest packet gap, gaps past 60 and LONG_GAP ticks, ghosts flagged, heard again, removed.
     private static int maxGap;
     private static int gapsOver60;
     private static int gapsOverLong;

@@ -10,9 +10,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Mods Screen (killer560, 2026-11-04: "add another button for mods that opens a browser to see all of their mods.
- * essentially mod menu built into our mod" and "it should also be in your normal esc button press ingame"). Two
- * buttons (Themed Main Menu and pause menu), shown while the Mods Screen switch is ON (default ON, modsscreen-toggle-1118); this holds whether library mods are listed in {@link ModsScreen}.
+ * Mods Screen settings: two buttons (Themed Main Menu and pause menu) shown while the switch is ON (default ON), and
+ * whether library mods are listed in {@link ModsScreen}.
  */
 public final class ModListConfig {
 

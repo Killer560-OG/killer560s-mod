@@ -15,20 +15,17 @@ import java.util.Map;
 import java.util.PriorityQueue;
 
 /**
- * A short way back onto the route over the blocks loaded around him, for when the island graph cannot help: he fell
- * into water, off a ledge or into a pit, was knocked off, or ended up in lava (killer560, 2026-10-17: "you need to teach
- * it stuff like if it falls off into water how to pathfind back up"). The graph only knows its own nodes, so planning
- * again from the nearest node leaves him walking into the side of the pit he is in.
+ * A short way back onto the route over the blocks loaded around him, for when the island graph cannot help (he fell
+ * into water or a pit, was knocked off, or ended up in lava); the graph only knows its own nodes.
  * <p>
- * A* over feet blocks within {@link #RADIUS} horizontally. A cell is a place he can be: feet and head free of anything
- * he collides with, and something to stand on, water at the feet, or a ladder/vine. Moves: the eight walking neighbors
- * (a diagonal only when both sides are free); a step up of one block, or as many as his real jump clears (Jump Boost
- * included) with the headroom for it; a drop of up to {@link #MAX_FALL}; swimming up and down in water and out over a
- * one-block bank (vanilla's jump against a wall in water lifts him out); climbing a ladder. Lava is never entered, only
- * left. Goals are the route's points and the soul.
+ * A* over feet blocks within {@link #RADIUS} horizontally. A cell is a place he can be: feet and head free, and
+ * something to stand on, water at the feet, or a ladder/vine. Moves: the eight walking neighbors (a diagonal only when
+ * both sides are free); a step up as high as his real jump clears (Jump Boost included); a drop up to {@link #MAX_FALL};
+ * swimming and climbing out over a one-block bank; ladders. Lava is never entered, only left. Goals are the route's
+ * points and the soul.
  * <p>
  * Runs on the render thread on the client's own world (bounded by {@link #MAX_EXPANSIONS}); unloaded blocks read as air
- * with nothing to stand on, so a plan never goes through them.
+ * with nothing to stand on.
  */
 final class LocalPlanner {
 
@@ -189,8 +186,7 @@ final class LocalPlanner {
                     break; // no headroom over his own column for this jump
                 }
                 if (body(level, lifted) && cell(level, lifted) && !lava(level, lifted)) {
-                    // Onto a fence or a wall the feet end up half a block higher than the cell: a 1.5 rise his jump does
-                    // not clear (testkit 1101-fairy-island-GOLD_MINES: a way back planned on top of a fence line).
+                    // Onto a fence or a wall the feet end up half a block higher than the cell: a 1.5 rise his jump does not clear.
                     if (feetHeight(level, lifted) - feetHeight(level, at) > planJump - 0.05 && !inWater) break;
                     out.add(new Move(lifted, base + 0.6 + k * 0.5));
                     break;
@@ -220,12 +216,7 @@ final class LocalPlanner {
                 && Math.abs(p.getY() - origin.getY()) <= HEIGHT;
     }
 
-    /**
-     * A place he can be: room for the body, and something holding him there. A LOW block in the feet cell itself (a
-     * bottom slab, a carpet, snow layers, a lily pad - collision no taller than {@link #LOW_TOP}) is a floor he stands
-     * ON inside that cell, not a wall: before 2026-11-01 every carpeted or slab-floored cell read as solid, so a way
-     * back could never cross one (testkit 1101-fairy-plan-floors).
-     */
+    /** A place he can be: room for the body, and something holding him there. A LOW block in the feet cell (collision no taller than {@link #LOW_TOP}: slab, carpet, snow layers) is a floor he stands ON, not a wall. */
     static boolean cell(Level level, BlockPos feet) {
         if (!body(level, feet)) return false;
         return water(level, feet) || lava(level, feet) || WalkTerrain.climbable(level, feet)
@@ -236,11 +227,7 @@ final class LocalPlanner {
     static final double CROUCH_HEIGHT = 1.5;
     static final double CROUCH_EYE = 1.27;
 
-    /**
-     * A place he can be only crouching: no room standing ({@link #body} false), but 1.5 of room over the feet - the block
-     * over the feet cell has a collision that starts at least half way up (a top slab, an upper trapdoor), and something
-     * to stand on. Not in fluids or on a ladder.
-     */
+    /** A place he can be only crouching: no room standing, but 1.5 of room over the feet (a top slab, an upper trapdoor) and something to stand on. Not in fluids or on a ladder. */
     static boolean crouchCell(Level level, BlockPos feet) {
         if (body(level, feet) || water(level, feet) || lava(level, feet) || WalkTerrain.climbable(level, feet)) return false;
         double low = lowTop(level, feet);
@@ -271,9 +258,8 @@ final class LocalPlanner {
 
     /**
      * Walking straight through this column along {@code (dx, dz)} (one of them 0) passes whatever is in its feet and head
-     * blocks: each is open, or a panel no thicker than {@link #PANEL} flat against one of the two faces PARALLEL to the
-     * walk - an open door, which before 2026-11-01 read as a wall, so no way back went through a doorway. A closed door
-     * across the way is thin against a face the walk crosses, and stays a wall.
+     * blocks: each is open, or a panel no thicker than {@link #PANEL} flat against a face PARALLEL to the walk (an open
+     * door). A closed door across the way stays a wall.
      */
     static boolean doorway(Level level, BlockPos side, int dx, int dz) {
         return panelOrOpen(level, side, dx, dz) && panelOrOpen(level, side.above(), dx, dz);
@@ -323,11 +309,7 @@ final class LocalPlanner {
 
     static boolean lava(Level level, BlockPos p) { return level.getBlockState(p).getFluidState().is(FluidTags.LAVA); }
 
-    /**
-     * The cell his feet are in: the block containing the feet, or the one above it when the feet rest on top of a
-     * block taller than a slab but short of a full block (soul sand 0.875, a path block or farmland 0.9375) - the
-     * block containing those feet is that block itself.
-     */
+    /** The cell his feet are in: the block containing them, or the one above when they rest on a block taller than a slab but short of a full block (soul sand, path block, farmland). */
     static BlockPos startCell(Level level, Vec3 pos) {
         BlockPos p = BlockPos.containing(pos.x, pos.y + 0.01, pos.z);
         if (!passable(level, p) && lowTop(level, p) < 0.0) {
@@ -338,9 +320,7 @@ final class LocalPlanner {
             }
         }
         if (!passable(level, p) && lowTop(level, p) < 0.0) {
-            // Beside a fence post, a wall or a pane whose block his feet are counted in: plan from the open cell on HIS
-            // side of it. Planned from the fence's own cell, the way crossed the fence line he was standing behind and
-            // he pushed into it until the soul was skipped (testkit 1101-fairy-island-GOLD_MINES on terrain v2).
+            // Beside a fence post, wall or pane whose block his feet are counted in: plan from the open cell on HIS side, not from the fence's own cell.
             double rx = pos.x - p.getX() - 0.5;
             double rz = pos.z - p.getZ() - 0.5;
             int sx = Math.abs(rx) > 0.15 ? (rx > 0 ? 1 : -1) : 0;

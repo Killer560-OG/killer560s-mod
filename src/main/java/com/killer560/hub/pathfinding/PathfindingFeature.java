@@ -45,8 +45,7 @@ public final class PathfindingFeature {
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             AutoWalker.register(); // Hypixel's death line
         }
-        // START: this drives AutoSoulRunner and EnderPearlHopper, which both send interactions. See
-        // ActionGate's class doc.
+        // START: this drives AutoSoulRunner and EnderPearlHopper, which both send interactions (see ActionGate's class doc).
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("PathfindingFeature.tick", PathfindingFeature::tick));
         LevelRenderEvents.COLLECT_SUBMITS.register(com.killer560.hub.util.FeatureGuard.collectFeatures(
                 com.killer560.hub.util.FeatureBits.register("Pathfinding render", () -> PathfindingConfig.getInstance().isEnabledRaw()), PathWorldRenderer::render));
@@ -73,8 +72,7 @@ public final class PathfindingFeature {
                 // A respawn that rebuilt the level is the death's, not a trip to another world: keep going.
                 NavigationManager.recalculate(true);
             } else if (AutoSoulRunner.isActive()) {
-                // Failsafe (killer560, 2026-10-11): sent to the lobby or limbo, warped, or disconnected - the alarm
-                // plays and the chat line says so (it lands once the new world has a player).
+                // Failsafe: sent to the lobby or limbo, warped, or disconnected: the alarm plays and the chat line says so (it lands once the new world has a player).
                 com.killer560.hub.util.ModSounds.playCorrectionAlarm();
                 AutoSoulRunner.stop(client.level == null ? "failsafe: disconnected"
                         : "failsafe: the server moved you to another world (lobby, limbo or a warp)", true);
@@ -84,7 +82,7 @@ public final class PathfindingFeature {
         ProfileTracker.tick(client);
         PathfindingConfig cfg = PathfindingConfig.getInstance();
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            // Ahead of the Fairy Souls gate: Auto Fairy Souls starts and runs with that switch off (killer560, 2026-10-17).
+            // Ahead of the Fairy Souls gate: Auto Fairy Souls starts and runs with that switch off.
             pollResumeKey(client, cfg);
         }
         if (!cfg.isEnabled() && !FairySoulsFeature.autoRunning()) return;
@@ -105,10 +103,9 @@ public final class PathfindingFeature {
     /** A press of the Start/Stop key with no screen open (from {@code PathStopKeyMixin}, between ticks). */
     static void onStartKey() { startKeyPressed = true; }
 
-    /** The Start/Stop key's press, taken at the top of the tick: a fresh press toggles, a held key does nothing more
-     *  (the same press event the "any key stops it" rule reads, so the two can never disagree about one press). */
+    /** The Start/Stop key's press, taken at the top of the tick: a fresh press toggles, a held key does nothing more (the same press event the "any key stops it" rule reads). */
     private static void pollResumeKey(Minecraft client, PathfindingConfig cfg) {
-        // A mouse-button Start/Stop key (2026-11-02) never reaches PathStopKeyMixin (a keyboard hook): poll its edge.
+        // A mouse-button Start/Stop key never reaches PathStopKeyMixin (a keyboard hook): poll its edge.
         int code = cfg.getResumeKeyCode();
         if (KeyUtil.isMouseCode(code)) {
             boolean down = KeyUtil.isKeyDown(client.getWindow(), code);
@@ -130,19 +127,16 @@ public final class PathfindingFeature {
 
     private static void drawHud(GuiGraphicsExtractor graphics) {
         Minecraft client = Minecraft.getInstance();
-        // menuOpen(), not "screen != null": chat must not hide this (killer560), the HUD editor still does.
+        // menuOpen(), not "screen != null": chat must not hide this, the HUD editor still does.
         if (client.player == null || McCompat.hudHidden(client) || HudVisibility.menuOpen()
                 || !HudElementImpl.INSTANCE.isEnabledInSettings()) {
-            // Off: its render draws nothing, so do not resolve its position and pose every frame either (95-perf, 2026-10-15).
+            // Off: its render draws nothing, so do not resolve its position and pose every frame either.
             return;
         }
         com.killer560.hub.hud.HudElementRegistry.drawAt(graphics, HudElementImpl.INSTANCE);
     }
 
-    // The HUD's fairy soul line. It was rebuilt every frame on any island with a graph (the HUD is on by default with
-    // Pathfinding): two whole-graph tag scans, a synchronized found-log walk per soul and two profile keys (fps pass
-    // 2026-10-19). Its inputs are the island, its graph, the profile and the found log/menu counts, whose every change
-    // is followed by FairySoulStore.save() and so bumps its version.
+    // The HUD's fairy soul line is cached: its inputs are the island, its graph, the profile and the found log/menu counts, whose every change bumps FairySoulStore's version.
     private static String soulLineIsland;
     private static IslandGraph soulLineGraph;
     private static String soulLineProfile;
@@ -210,13 +204,13 @@ public final class PathfindingFeature {
 
         @Override
         public int defaultY() {
-            // 120 is already taken by posmsg and the Spring Boots alert; 180 is the first free row in this column.
+            // 180 is the first free row in this column (120 is taken by posmsg and the Spring Boots alert).
             return 180;
         }
 
         @Override
         public int width() {
-            // The drawn lines (2026-10-07 box audit: it had a 90 floor and 2 spare units).
+            // The drawn lines.
             return com.killer560.hub.hud.HudText.width(drawnLines());
         }
 

@@ -10,11 +10,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Mod User Tag in the tab list (killer560, 2026-10-19). javap on the mapped 26.1.2 and 26.2 jars:
- * {@code public Component getNameForDisplay(PlayerInfo)}, descriptor
- * {@code (Lnet/minecraft/client/multiplayer/PlayerInfo;)Lnet/minecraft/network/chat/Component;}, called once per row from
- * {@code extractRenderState}, whose result becomes the {@code ScoreDisplayEntry.name} that the row draws. The matching
- * (Hypixel's fake {@code !A-a} rows carry the real name only as text) is in {@link ModUserTabTag}.
+ * Mod User Tag in the tab list: hooks {@code PlayerTabOverlay.getNameForDisplay(PlayerInfo)}, called once per row from
+ * {@code extractRenderState}, whose result the row draws. The matching (Hypixel's fake {@code !A-a} rows carry the real
+ * name only as text) is in {@link ModUserTabTag}.
  */
 @Mixin(PlayerTabOverlay.class)
 public abstract class ModUserTabMixin {

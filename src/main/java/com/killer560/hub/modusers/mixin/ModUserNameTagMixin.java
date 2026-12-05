@@ -13,9 +13,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Mod User Tag (killer560, 2026-10-19): a tag before the name of a player who shows as a mod user, when you chose to see
- * them. It is {@code ModUserTag}: a bold K, orange for legit and red for cheat
- * (2026-11-01). Only the name tag changes; nothing else is drawn or sent.
+ * Mod User Tag: {@code ModUserTag} (a bold K, orange for legit, red for cheat) before the name of a player who shows as a
+ * mod user, when you chose to see them. Only the name tag changes; nothing else is drawn or sent.
  * {@code EntityRenderer.getNameTag(Entity)} is the same hook the supporter names use.
  */
 @Mixin(EntityRenderer.class)

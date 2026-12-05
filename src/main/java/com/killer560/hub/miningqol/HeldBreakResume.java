@@ -12,21 +12,11 @@ import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import org.slf4j.Logger;
 
 /**
- * Resume Held Break After Menus (Mining, default ON; killer560 2026-11-03: "something keeps making my left click stop
- * holding break"). His 2026-11-03 log showed the cause: a menu the SERVER opens mid-dig (the
- * "Commissions" container, 2-3 s after "X Commission Complete!") goes through Gui.setScreen, which releases every key
- * mapping, and while a screen is open Minecraft.tick holds missTime at 10000. When the menu closes the attack key stays
- * up although his finger never left the button, and vanilla only digs again after a fresh press.
- *
- * <p>When a screen that opened while the attack key was held closes, and the left button is STILL physically down (the
- * button events the game saw, {@link MouseButtons}, and the platform's own button state, SDL on 26.3 / GLFW on 26.2), the
- * window is focused, the mouse is grabbed again and the attack key is bound to the left button, the attack key is set
- * down again with {@code KeyMapping.set(left button, true)}, missTime is cleared from the screen's 10000 to the 0 vanilla's
- * own next {@code continueAttack(false)} would give it, and, when he aims at a block, the button's press is counted with
- * {@code KeyMapping.click} - exactly what the button's own press does (MouseHandler.onButton). The next tick vanilla's
- * startAttack sends START_DESTROY_BLOCK and a swing and continueAttack digs on: the packets of a fresh press on that
- * block, nothing else. Aimed at a mob, only the key goes down (a held button never attacks a mob). Released during the menu: nothing happens. Mining islands only (the setting's
- * scope): in dungeons and combat, other features key off the attack button and a held sword digs nothing anyway.
+ * Resume Held Break After Menus (Mining, default ON): a menu the SERVER opens mid-dig (the "Commissions" container)
+ * releases every key mapping, so the attack key stays up after it closes although the button is held. When such a screen
+ * closes with the left button STILL physically down, this sets the key down again, clears missTime and, aimed at a block,
+ * counts the press with {@code KeyMapping.click} as the button's own press does. Aimed at a mob only the key goes down.
+ * Released during the menu: nothing happens. Mining islands only.
  */
 public final class HeldBreakResume {
 
@@ -46,10 +36,8 @@ public final class HeldBreakResume {
     /** Testkit: treat the connection as Hypixel for {@link #dropOnHypixel}. */
     public static volatile boolean forceHypixelForTest = false;
 
-    /**
-     * On Hypixel, the dig's CHANGE_DESTROY_DIRECTION is not sent (MiningSendTapMixin cancels it). killer560's 2026-11-03
-     * 19:40 log: both real stalls began with it and, one ping later, Hypixel cleared the crack and dropped the dig.
-     */
+    /** On Hypixel the dig's CHANGE_DESTROY_DIRECTION is not sent (MiningSendTapMixin cancels it): both real stalls began
+     *  with it and Hypixel then dropped the dig. */
     public static boolean dropOnHypixel(Packet<?> packet) {
         if (!(packet instanceof ServerboundPlayerActionPacket p) || !"CHANGE_DESTROY_DIRECTION".equals(p.getAction().name())) {
             return false;
@@ -100,10 +88,9 @@ public final class HeldBreakResume {
             client.missTime = 0;
         }
         KeyMapping.set(left, true);
-        // And the press itself when he aims at a block. The close tick's continueAttack(false) sent ABORT_DESTROY_BLOCK,
-        // and continueDestroyBlock's sameDestroyTarget ignores isDestroying (javap 26.3/26.2): the held key alone would
-        // dig on the client only, a dig the server never hears of. The click goes through vanilla's startAttack next
-        // tick (START_DESTROY_BLOCK and a swing, exactly a fresh press); not on an entity, which a held button never hits.
+        // And the press itself when he aims at a block. The close tick's continueAttack(false) sent ABORT_DESTROY_BLOCK and
+        // sameDestroyTarget ignores isDestroying, so the held key alone would dig on the client only. The click goes through
+        // vanilla's startAttack next tick (START_DESTROY_BLOCK and a swing); not on an entity, which a held button never hits.
         if (client.hitResult != null && client.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
             KeyMapping.click(left);
         }

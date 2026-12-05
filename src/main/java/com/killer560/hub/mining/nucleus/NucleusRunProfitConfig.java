@@ -18,7 +18,7 @@ public final class NucleusRunProfitConfig {
 
     private static NucleusRunProfitConfig instance;
 
-    /** ON by default since 2026-10-04 (killer560: "Make all profit trackers on by default"). */
+    /** ON by default. */
     private boolean enabled = false;
 
     private NucleusRunProfitConfig() {

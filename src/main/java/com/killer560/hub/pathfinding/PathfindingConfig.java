@@ -12,12 +12,10 @@ import java.nio.file.Path;
 /**
  * Persisted Fairy Souls / Auto Fairy Souls settings ({@code killer560smod-pathfinding.json}). Both features ship OFF.
  * <p>
- * File version 2 (2026-10-17, killer560's Fairy Souls rework): the separate "Fairy Souls" switch under the old
- * "Pathfinding" one is gone (the tab switch is the feature; an old file with it OFF keeps its soul waypoints off),
- * "Dim Whole Route" is {@code dimPath}, Turn Speed is gone, Auto Walk is a part of Auto Fairy Souls that defaults ON,
- * and the Pearls Only mode is Walk Only plus Allow Ender Pearls.
- * 2026-10-18: Auto Mode has four values (Walk Only, Walk With Pearls, Etherwarp, Fast Etherwarp); the Allow Ender Pearls
- * switch is gone and an old file with it ON and Walk Only loads as Walk With Pearls.
+ * File version 2: the old separate "Fairy Souls" switch is gone (an old file with it OFF keeps soul waypoints off),
+ * "Dim Whole Route" is {@code dimPath}, Auto Walk is a part of Auto Fairy Souls (default ON), and Auto Mode has four
+ * values (Walk Only, Walk With Pearls, Etherwarp, Fast Etherwarp); an old Walk Only with Allow Ender Pearls ON loads
+ * as Walk With Pearls.
  */
 public final class PathfindingConfig {
 
@@ -85,9 +83,9 @@ public final class PathfindingConfig {
     private AutoMode autoMode = AutoMode.WALK;
     private boolean autoSprint = true;
     private int resumeKeyCode = KeyUtil.NONE;
-    /** The camera stays free while it walks (killer560, 2026-11-01: "have the freecam as an option"). */
+    /** The camera stays free while it walks. */
     private boolean freecam = true;
-    /** Stuck with no way out on foot: warp to the island's spawn and walk back (killer560, 2026-11-01). */
+    /** Stuck with no way out on foot: warp to the island's spawn and walk back. */
     private boolean warpWhenStuck = true;
 
     private PathfindingConfig() {
@@ -135,7 +133,7 @@ public final class PathfindingConfig {
         autoSouls = ConfigJson.getBool(obj, "autoSouls", false);
         autoWalk = ConfigJson.getBool(obj, "autoWalk", true);
         autoCollect = ConfigJson.getBool(obj, "autoCollect", true);
-        // Before 2026-10-18 Walk Only plus the "allowPearls" flag was the pearl mode; it is its own mode now.
+        // The old Walk Only plus "allowPearls" flag is now its own mode.
         autoMode = ConfigJson.getEnum(obj, "autoMode", AutoMode.class, AutoMode.WALK);
         if (autoMode == AutoMode.WALK && ConfigJson.getBool(obj, "allowPearls", false)) {
             autoMode = AutoMode.PEARLS;
@@ -262,8 +260,6 @@ public final class PathfindingConfig {
     public double getArriveDistance() { return arriveDistance; }
 
     public void setArriveDistance(double v) { this.arriveDistance = Math.max(1.0, Math.min(8.0, v)); }
-
-    // ---- Auto Fairy Souls (cheat build) ----
 
     /** Auto Fairy Souls is on (the cheat tab's switch). Works with the Fairy Souls tab's own switch off. */
     public boolean isAutoSouls() { return autoSouls && cheatGate(); }

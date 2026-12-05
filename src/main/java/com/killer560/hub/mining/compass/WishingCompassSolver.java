@@ -27,12 +27,10 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Locale;
 
 /**
- * Wishing Compass Solver (legit, both builds; the WishingCompassSolver, rewritten): in the Crystal Hollows, a
- * Wishing Compass shoots a trail of happy-villager particles toward the structure it points at. The first 25 trail
- * particles of a use give a direction from where you stood; a second use at least 8 blocks away gives another, and where
- * the two lines pass within 5 blocks of each other is the target: a box and label there (Show Waypoint) and its
- * coordinates in chat, named after the zone you used it in. Unlike the reference, it never cancels a use. It reads the
- * particles the server sends and your own right-click; it sends nothing. Off by default.
+ * Wishing Compass Solver (legit, both builds): in the Crystal Hollows a Wishing Compass shoots a trail of happy-villager
+ * particles toward its structure. The first 25 trail particles of a use give a direction from where you stood; a second
+ * use at least 8 blocks away gives another, and where the two lines pass within 5 blocks is the target: a box and label
+ * (Show Waypoint) and its coordinates in chat. It never cancels a use and sends nothing. Off by default.
  */
 public final class WishingCompassSolver {
 

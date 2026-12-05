@@ -15,25 +15,19 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Mod Chat as a chat CHANNEL, the way Hypixel has party and guild channels (killer560, 2026-10-08: "make stuff like
- * /chat k or /kc to send the message in my chat or to enter my chat's channel (just like /chat p or /gc)").
+ * Mod Chat as a chat CHANNEL, like Hypixel's party and guild channels.
  * <ul>
- * <li>{@code /kc <message>} sends one line to Mod Chat, like {@code /pc}/{@code /gc}. {@code /kc} on its own switches
- *     the channel, like {@code /chat k}.</li>
- * <li>{@code /chat k} (also {@code kc}, {@code mod}, {@code modchat}, {@code killer560}) switches the outgoing channel
- *     to Mod Chat: every plain typed line then goes to the relay instead of Hypixel. It is caught at Fabric's
- *     {@link ClientSendMessageEvents#ALLOW_COMMAND} and never reaches Hypixel.</li>
- * <li>Every other {@code /chat ...} ({@code /chat a}, {@code /chat p}, {@code /chat g}, ...) goes to Hypixel exactly
- *     as typed, and switches this channel off: Hypixel then answers with its own "You are now in the ... channel".</li>
+ * <li>{@code /kc <message>} sends one line to Mod Chat; {@code /kc} alone switches the channel, like {@code /chat k}.</li>
+ * <li>{@code /chat k} (also {@code kc}, {@code mod}, {@code modchat}, {@code killer560}) switches the outgoing channel to
+ *     Mod Chat: plain typed lines go to the relay instead of Hypixel. Caught at Fabric's
+ *     {@link ClientSendMessageEvents#ALLOW_COMMAND}, never reaches Hypixel.</li>
+ * <li>Every other {@code /chat ...} goes to Hypixel as typed and switches this channel off.</li>
  * </ul>
- * {@code /chat} itself is Hypixel's command and is never registered client-side, so nothing else about it changes.
+ * {@code /chat} itself is Hypixel's command and is never registered client-side.
  * <p>
- * <b>Never a fallback to Hypixel.</b> While the channel is Mod Chat, a line that cannot go to the relay (Mod Chat off,
- * relay down) is dropped with a red line saying so - sending it to Hypixel instead would post a message he meant to
- * keep among mod users into public chat, the leak {@link ModChatFeature}'s class doc is about.
- * <p>
- * The channel lives only for the connection: leaving the server puts typed chat back on Hypixel, so a relog can never
- * silently route his chat somewhere he has forgotten about.
+ * <b>Never a fallback to Hypixel.</b> While the channel is Mod Chat, a line that cannot go to the relay is dropped with a
+ * red line saying so: sending it to Hypixel would leak a message meant for mod users into public chat. The channel lives
+ * only for the connection, so a relog never silently routes chat somewhere forgotten.
  */
 public final class ModChatChannel {
 

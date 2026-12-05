@@ -6,10 +6,8 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 
 /**
- * The Mod User Tag (killer560, 2026-11-01): one bold K in front of the name, in the mod's orange (the menu's accent,
- * {@code MenuStyle.OR} #FF8A1F) for a legit user and red for a cheat user. His asks, in order: "Make it look like something
- * that more resembles our mod"; of a [K560] badge, "it needs to be short"; then of the K/star/diamond choice, "make k the
- * only option get rid of the other one". So there is no style setting; a saved {@code tagStyle} key is ignored.
+ * The Mod User Tag: one bold K in front of the name, in the mod's orange (the menu's accent, {@code MenuStyle.OR} #FF8A1F)
+ * for a legit user and red for a cheat user. There is no style setting; a saved {@code tagStyle} key is ignored.
  */
 public final class ModUserTag {
 

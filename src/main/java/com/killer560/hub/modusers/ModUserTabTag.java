@@ -11,18 +11,16 @@ import java.util.Objects;
 import java.util.WeakHashMap;
 
 /**
- * Mod User Tag in the tab list (killer560, 2026-10-19). Called from {@code ModUserTabMixin} at RETURN of
- * {@code PlayerTabOverlay.getNameForDisplay(PlayerInfo)}, which {@code extractRenderState} calls for every row.
+ * Mod User Tag in the tab list. Called from {@code ModUserTabMixin} at RETURN of {@code PlayerTabOverlay.getNameForDisplay},
+ * which {@code extractRenderState} calls for every row.
  * <p>
- * On Skyblock every visible row is one of Hypixel's fake entries (an {@code !A-a} profile) whose display name carries the
- * real player's name as TEXT - "[400] Name (Mage 50)" - so the row's profile name never matches a player. The first
- * version keyed on the profile name and so never tagged a single row, his own included. This looks up the profile name
- * first (a plain server's real rows) and otherwise finds a mod user's name as a whole name-shaped word in Hypixel's own
- * row text ({@code getTabListDisplayName()}), never in the shown text, so a supporter custom name spliced in by
- * {@code SupportersTabListMixin} cannot hide the real name. The diamond goes at the front of the row.
+ * On Skyblock every row is one of Hypixel's fake entries whose display name carries the real player's name as TEXT
+ * ("[400] Name (Mage 50)"), so the profile name never matches. This looks up the profile name first (a plain server's real
+ * rows), else finds a mod user's name as a name-shaped word in Hypixel's own row text ({@code getTabListDisplayName()},
+ * never the shown text, so a supporter custom name cannot hide it). The diamond goes at the front of the row.
  * <p>
- * The answer is cached per {@link PlayerInfo} against the row's display-name object, the relay list's version and the
- * settings. Render thread only.
+ * Cached per {@link PlayerInfo} against the row's display-name object, the relay list's version and the settings.
+ * Render thread only.
  */
 public final class ModUserTabTag {
 

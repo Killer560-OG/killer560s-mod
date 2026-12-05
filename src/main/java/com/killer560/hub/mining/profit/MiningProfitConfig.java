@@ -11,10 +11,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Settings for the Mining Profit/Hour tracker ({@link MiningProfitTracker}) - split out from the tracker
- * itself the same way {@code runsummary.RunSummaryConfig} (settings) is split from
- * {@code runsummary.RunHistoryStore}/{@code RunSummaryFeature} (the actual running totals). Ships ON, like every
- * profit tracker (killer560, 2026-10-04).
+ * Settings for the Mining Profit/Hour tracker ({@link MiningProfitTracker}), split from it like
+ * {@code runsummary.RunSummaryConfig}. Ships ON, like every profit tracker.
  */
 public final class MiningProfitConfig {
 
@@ -23,11 +21,9 @@ public final class MiningProfitConfig {
 
     private static MiningProfitConfig instance;
 
-    /** ON by default since 2026-10-04 (killer560: "Make all profit trackers on by default"). */
+    /** ON by default. */
     private boolean enabled = false;
-    /** Only counts items gained while standing on a mining island (Dwarven Mines / Glacite Tunnels /
-     *  Crystal Hollows / Gold Mine / Deep Caverns) - see {@link MiningProfitTracker#isMiningIsland}. Turning
-     *  this off tracks item gains anywhere on Skyblock instead (still paused off Skyblock/p3sim). */
+    /** Only counts items gained on a mining island (see {@link MiningProfitTracker#isMiningIsland}); off tracks gains anywhere on Skyblock (still paused off Skyblock/p3sim). */
     private boolean miningIslandsOnly = true;
 
     private MiningProfitConfig() {

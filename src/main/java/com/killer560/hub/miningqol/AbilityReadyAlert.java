@@ -24,20 +24,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Ability Ready Alert (legit, both builds; killer560 2026-11-01: "a on screen pop up whenever an ability is ready to be used
- * again with an optional timer till it comes back up").
+ * Ability Ready Alert (legit, both builds): a popup when Hypixel says "X is now available!" for a pickaxe ability, and an
+ * optional HUD timer per ability cooling down. The pattern allows only letters, spaces and apostrophes before the text,
+ * so a player's chat line never matches.
  *
- * <p>The popup: Hypixel says {@code "Mining Speed Boost is now available!"} (green and gold; the ChatFilter and
- * The "Mining Ability Alert" chat rule key on the same line) the moment a pickaxe ability is ready again; this
- * shows "&lt;ability&gt; READY" large on screen for {@link #POPUP_MS} and optionally plays a sound. The pattern is anchored
- * and allows only letters, spaces and apostrophes before " is now available!", so a player's chat line ("Bob: ...") can
- * never match.
- *
- * <p>The timer: a movable HUD line per ability still cooling down. Its time comes from, in order: the tab list's "Pickaxe
- * Ability:" widget ({@code " Pickobulus: 34s"}), Hypixel's {@code "This ability is on cooldown for 34s."} reply, or the
- * cooldown this session measured between "You used your X Pickaxe Ability!" and X's "is now available!" line. With none of
- * those it shows nothing rather than a guess. The widget refreshes only every ~3 s, so a reading sets a deadline and the
- * line counts down from it every second ({@link #applyTab}); the use and ready lines are hard resets.
+ * <p>Timer source, in order: the tab's "Pickaxe Ability:" widget, Hypixel's "on cooldown for 34s" reply, or the cooldown
+ * measured this session; with none, nothing is shown. The widget refreshes only every ~3 s, so a reading sets a deadline
+ * that counts down every second ({@link #applyTab}); the use and ready lines are hard resets.
  */
 public final class AbilityReadyAlert {
 
@@ -45,8 +38,7 @@ public final class AbilityReadyAlert {
     public static final String TIMER_ID = "mining_ability_timer";
     static final long POPUP_MS = 2500;
 
-    /** Heart of the Mountain pickaxe abilities (hypixelskyblock wiki, Heart of the Mountain, 2026-11-03: six, plus the
-     *  names of earlier ones and both spellings of Pickobulus). */
+    /** Heart of the Mountain pickaxe abilities: the current six, earlier names and both Pickobulus spellings. */
     static final java.util.Set<String> MINING_ABILITIES = java.util.Set.of("Mining Speed Boost", "Pickobulus", "Pickobolus",
             "Tunnel Vision", "Maniac Miner", "Gemstone Infusion", "Sheer Force", "Vein Seeker", "Hazardous Miner",
             "Anomalous Desire");
@@ -54,7 +46,7 @@ public final class AbilityReadyAlert {
     private static final java.util.Set<String> PICKAXE_SEEN = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final Pattern READY = Pattern.compile("^([A-Z][A-Za-z' ]{1,30}) is now available!$");
     private static final Pattern USED = Pattern.compile("^You used your ([A-Z][A-Za-z' ]{1,30}) Pickaxe Ability!$");
-    /** "Your Maniac Miner has expired!" (seen in his log); ends the Active state. */
+    /** "Your Maniac Miner has expired!": ends the Active state. */
     private static final Pattern ENDED = Pattern.compile("^Your ([A-Z][A-Za-z' ]{1,30}) has expired!$");
     private static final Pattern COOLDOWN = Pattern.compile("^This ability is on cooldown for (\\d{1,4})s\\.$");
     /** " Pickobulus: 34s", "Mining Speed Boost: 1m 5s", "Pickobulus: Available". */
@@ -66,7 +58,7 @@ public final class AbilityReadyAlert {
     private static final Map<String, Long> USED_AT = new LinkedHashMap<>();
     private static final Map<String, Long> LEARNED = new LinkedHashMap<>();
     /** Ability -> the tab line last acted on. A reading is acted on only when it CHANGES, so the widget's ~3 s refresh
-     *  never holds the countdown still (killer560, 2026-11-03: "only counts down every 3s"). */
+     *  never holds the countdown still. */
     private static final Map<String, String> LAST_TAB = new LinkedHashMap<>();
     /** A new tab reading moves the deadline only when it disagrees by more than this (the widget rounds to a second). */
     static final long RESYNC_MS = 1500;
@@ -114,8 +106,7 @@ public final class AbilityReadyAlert {
     private static void handle(String raw, long now) {
         Matcher m = READY.matcher(raw);
         if (m.matches()) {
-            // Mining abilities only (killer560, 2026-11-03: "only pick up mining abilities not other stuff"): a pickaxe
-            // ability by name, or one this session saw used as a "Pickaxe Ability".
+            // Mining abilities only: a pickaxe ability by name, or one this session saw used as a "Pickaxe Ability".
             String name = m.group(1).trim();
             if (MINING_ABILITIES.contains(name) || PICKAXE_SEEN.contains(name)) {
                 onReady(name, now);
@@ -215,10 +206,8 @@ public final class AbilityReadyAlert {
     private static String clock(long left) { return left >= 60 ? (left / 60) + "m " + (left % 60) + "s" : left + "s"; }
 
     /**
-     * The tab widget is the server's own number, but Hypixel refreshes it only every ~3 s. Each reading that CHANGED
-     * sets a local deadline (reading + the moment it changed); the shown time counts down from that every second, and a
-     * later reading moves the deadline only when it disagrees by more than {@link #RESYNC_MS}, so a stale read can never
-     * make it jump back up. "Available" ends it.
+     * The tab widget refreshes only every ~3 s. Each CHANGED reading sets a local deadline that counts down every second;
+     * a later reading moves it only when it disagrees by more than {@link #RESYNC_MS}. "Available" ends it.
      */
     static void applyTab(List<String> lines, long now) {
         for (String line : lines) {

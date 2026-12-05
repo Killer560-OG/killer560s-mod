@@ -44,49 +44,25 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 /**
- * Dungeon stats for the Party Finder tooltip (and Auto Kick), from killer560's relay first and the Profile Viewer's own
- * data source second.
+ * Dungeon stats for the Party Finder tooltip (and Auto Kick), from the relay first and the Profile Viewer's data
+ * source second.
  *
  * <p><b>Sources.</b> (1) The relay ({@link RelayEndpoint}, {@code POST /pf/stats}): a cache shared by every user of the
- * mod; a player anyone looked at recently is {@code ok} at once, an unknown one {@code pending} while the relay fetches
- * it within the upstream's limit for everybody (relay repo {@code src/pfstats.ts}). (2) Direct: {@link
- * ProfileViewerApi#resolve} (Mojang name to UUID) and {@link ProfileViewerApi#fetchProfiles} - the keyless SkyBlockPV
- * backend, or the player's own Hypixel key if they set one in the Profile Viewer. The relay's stats rules are a port of
- * {@link #toStats} ({@code src/pfextract.ts}); testkit case 410 checks the two give identical numbers.
+ * mod; a known player is {@code ok} at once, an unknown one {@code pending} while the relay fetches it. (2) Direct:
+ * {@link ProfileViewerApi#resolve} and {@link ProfileViewerApi#fetchProfiles} (the keyless SkyBlockPV backend, or the
+ * player's own Hypixel key). The relay's stats rules port {@link #toStats}; testkit case 410 checks both give the same numbers.
  *
- * <p><b>Why it was slow</b> (killer560 2026-10-15: "still taking 10+ minutes ... waiting 4m and it only had 3 peoples
- * info filled in"). Both upstreams are rate limited far below a menu's worth of names: his own logs (26.1.2 Mod Only
- * Test, 2026-10-12..15) show the SkyBlockPV backend letting 2-6 profile requests through and then answering 429
- * "Retry-After: 30" (43 pauses, every one 30 s), so the direct path managed about 2-4 players per 32 s; and the relay,
- * whose Hypixel key is still refused (403, checked 2026-10-15) and which therefore also runs on SkyBlockPV, shared by
- * every user, delivered 7 players in 187 s while promising 3.3 s each. On top of that this class threw away most of
- * what little got through: 53 of 126 direct answers were transient "HTTP 500"s (the relay fetched the same players
- * fine later) and each was shown as {@code ?} and not asked again for 3 minutes; the relay was polled only while the
- * menu was open (a name the menu had not asked about for 3 s was dropped), so anything it fetched after he closed the
- * menu never arrived until a reopen; the direct path took every name the relay said would take over 20 s although the
- * relay's estimate was 3-8x optimistic, and otherwise none; nothing was kept across restarts; and names were fetched in
- * page order, not hovered party first.
+ * <p><b>Scheduling.</b> Both upstreams are rate limited far below a menu's worth of names, so every name asked about
+ * becomes a {@link Want} that lives until answered, the world changes ({@link #onWorldChange}), it is unseen for
+ * {@link #KEEP_MS}, or {@link #MAX_WANTS} newer ones push it out. Tiers: HOT (hovered party, Auto Kick's joiner),
+ * VISIBLE, BACKGROUND. The relay thread asks for up to {@link #RELAY_BATCH} names per request, at most one per
+ * {@link #RELAY_SPACING_MS}, hottest first. The direct thread runs up to {@link #MAX_IN_FLIGHT} lookups and takes
+ * names the relay has not answered, errored on, or expects too late, working the list from the opposite end. A 429
+ * pauses the direct path for the source's Retry-After; transient failures retry after 15, 30, 60, 120 s; only "no such
+ * account" and "no Catacombs data" are final. Answers persist on disk ({@link #DISK_MAX_AGE_MS}).
  *
- * <p><b>Now.</b> Every name the menu (or Auto Kick) asks about becomes a {@link Want} that lives until it is answered,
- * the world changes ({@link #onWorldChange}), it has not been on screen for {@link #KEEP_MS}, or {@link #MAX_WANTS}
- * newer ones push it out - so closing the menu does not stop anything, and reopening it shows what arrived meanwhile.
- * Wants have a tier: HOT (the hovered party, Auto Kick's joiner), VISIBLE (on the open page), BACKGROUND (the menu was
- * closed or the page changed). The relay thread ({@code killer560smod-pf-relay}) asks for up to {@link #RELAY_BATCH}
- * names per request, hot and visible first, at most one request per {@link #RELAY_SPACING_MS} (the relay allows one a
- * second per address), polling visible names every 1-2 s and background ones every 3-10 s. The direct thread ({@code
- * killer560smod-partyfinder-stats}) runs up to {@link #MAX_IN_FLIGHT} lookups and never sits idle while a name lacks
- * stats: it takes names the relay has not answered within {@link #RELAY_FIRST_ANSWER_MS}, has given an error for, or
- * expects later than {@link #DIRECT_HELP_MS} (or has kept pending past {@link #PENDING_TRUST_MS}), hottest tier first,
- * names with no stats at all before names with old ones, and within that the name the relay will reach LAST first - so
- * the two paths work the list from opposite ends instead of fetching the same players. A 429 pauses the direct path for
- * the source's Retry-After (plus a second); a transient failure (HTTP 5xx, timeout, network) is retried after 15, 30,
- * 60, 120 s rather than shown as {@code ?} for three minutes; only "no such account" and "no Catacombs data" are final.
- * Answers are kept on disk ({@code killer560smod-partyfinder-stats-cache.json}, {@link #DISK_MAX_AGE_MS}), so a player
- * seen in an earlier session shows at once and is refreshed behind the ones with nothing.
- *
- * <p>Every lookup outcome is one INFO line ({@code [PartyFinder] stats for X: ...} / {@code [PartyFinder] no stats for X
- * - ...}), a backend pause one more, and every burst one summary when it settles; nothing per tick. Every callback
- * swallows its own errors: nothing here can throw into the tick or a packet handler.
+ * <p>Every lookup outcome is one INFO line, a backend pause one more, each burst one summary; nothing per tick. Every
+ * callback swallows its own errors.
  */
 public final class PartyFinderStatsApi {
 
@@ -102,7 +78,7 @@ public final class PartyFinderStatsApi {
     /** After {@link #MAX_THROTTLES} 429s in a row for one name, the shortest wait before it is asked again. */
     private static final long THROTTLE_RETRY_MS = 30 * 1000L;
     private static final int MAX_THROTTLES = 5;
-    /** The backend lets 2-6 through a window (his logs); three at once fills a window without piling up 429s. */
+    /** The backend lets only 2-6 requests through a window; three at once fills it without piling up 429s. */
     static final int MAX_IN_FLIGHT = 3;
     private static final long LOOKUP_TIMEOUT_S = 60;
     private static final int MAX_CACHED = 3000;
@@ -116,8 +92,7 @@ public final class PartyFinderStatsApi {
     static final long RELAY_PENDING_MAX_MS = 120 * 1000L;
     /** A pending name the relay expects later than this is also fetched directly. */
     static final long DIRECT_HELP_MS = 3 * 1000L;
-    /** A pending name is fetched directly once it has been pending this long, whatever the relay estimates (its
-     *  estimate assumes a free upstream; his logs show it 3-8x optimistic). */
+    /** A pending name is fetched directly once pending this long, whatever the relay estimates (it runs optimistic). */
     static final long PENDING_TRUST_MS = 8 * 1000L;
     /** A name the relay has not answered at all within this goes direct (relay slow to respond, or busy elsewhere). */
     static final long RELAY_FIRST_ANSWER_MS = 2 * 1000L;
@@ -193,8 +168,7 @@ public final class PartyFinderStatsApi {
     static final Map<String, Want> WANTS = new ConcurrentHashMap<>();
     private static final AtomicLong SEQ = new AtomicLong();
 
-    /** Test hooks (testkit 400/406/410/411): lookups started, the threads that started them, the 429s met, relay
-     *  requests, names the relay could not serve, and the last relay failure. */
+    /** Test hooks: lookups started, their threads, the 429s met, relay requests, names the relay could not serve, the last relay failure. */
     static final AtomicInteger LOOKUPS_STARTED = new AtomicInteger();
     static final Set<String> LOOKUP_THREADS = ConcurrentHashMap.newKeySet();
     static final AtomicInteger THROTTLED = new AtomicInteger();
@@ -206,7 +180,7 @@ public final class PartyFinderStatsApi {
     static final AtomicInteger DROPPED_ON_WORLD_CHANGE = new AtomicInteger();
     static volatile int diskLoaded = -1;
     static volatile String lastRelayError;
-    /** Before this the relay is not asked (the testkit's 410 clears it, so an earlier case's outage does not carry over). */
+    /** Before this the relay is not asked (the testkit's 410 clears it). */
     static volatile long relayDownUntil = 0;
 
     private static final Semaphore RELAY_WAKE = new Semaphore(0);
@@ -220,8 +194,7 @@ public final class PartyFinderStatsApi {
     private static final Object DIRECT_LOCK = new Object();
     private static Thread worker;
     private static int inFlight = 0;
-    /** The direct path's own pause after a 429 from any source (the backend's is {@link
-     *  ProfileViewerApi#backendRetryAtMs}). */
+    /** The direct path's own pause after a 429 from any source (the backend's is {@link ProfileViewerApi#backendRetryAtMs}). */
     private static volatile long directPausedUntil = 0;
     /** The backend pause last logged, so two lookups throttled together log it once. */
     private static volatile long loggedPauseUntil = 0;
@@ -746,8 +719,7 @@ public final class PartyFinderStatsApi {
             boolean background = w.tier(now) == Tier.BACKGROUND;
             w.relayAnsweredAt = now;
             try {
-                // Read inside the per-name try: a non-numeric etaMs used to throw here, outside it, and drop the
-                // whole batch. Now only that name is treated as malformed (fetched direct); the rest stand.
+                // Read inside the per-name try: a non-numeric etaMs only makes that name malformed (fetched direct), not the whole batch.
                 String status = r != null && r.get("status") != null && r.get("status").isJsonPrimitive()
                         ? r.get("status").getAsString() : "error";
                 long eta = r != null && r.get("etaMs") != null && r.get("etaMs").isJsonPrimitive()
@@ -870,8 +842,7 @@ public final class PartyFinderStatsApi {
         }
     }
 
-    /** Writes the cache (newest {@link #DISK_MAX_ENTRIES}, none older than {@link #DISK_MAX_AGE_MS}). Package-private
-     *  for the testkit, which saves without waiting the delay. */
+    /** Writes the cache (newest {@link #DISK_MAX_ENTRIES}, none older than {@link #DISK_MAX_AGE_MS}). Package-private for the testkit. */
     static void saveDisk() {
         DISK_SAVE_PENDING.set(false);
         try {
@@ -921,8 +892,7 @@ public final class PartyFinderStatsApi {
         return sb.toString();
     }
 
-    /** The relay's stats object (relay PROTOCOL.md "Party Finder stats") as the overlay's {@link PlayerStats}. The
-     *  level is recomputed from {@code cataXp} with this mod's own table, so it cannot drift from the direct path. */
+    /** The relay's stats object as the overlay's {@link PlayerStats}; the level is recomputed from {@code cataXp} with this mod's table so it matches the direct path. */
     static PlayerStats fromRelay(JsonObject s, long now) {
         double level = s.has("cataXp")
                 ? LevelTables.catacombsLevel(s.get("cataXp").getAsLong(), false).fractional()

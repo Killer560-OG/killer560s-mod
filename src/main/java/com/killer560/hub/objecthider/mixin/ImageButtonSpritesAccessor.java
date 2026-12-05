@@ -5,10 +5,7 @@ import net.minecraft.client.gui.components.WidgetSprites;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-/** {@code ImageButton.sprites} is {@code protected} (javap-verified against the 26.1.2 merged jar), so
- *  "Hide Recipe Book" ({@code ObjectHiderFeature}) reaches it through an accessor to tell the recipe-book
- *  toggle button apart from every other {@link ImageButton} on an inventory screen - same {@code @Accessor}
- *  trick {@link AbstractArrowInGroundAccessor} uses. Read-only. */
+/** {@code ImageButton.sprites} is protected; "Hide Recipe Book" reads it to tell the recipe-book button apart. */
 @Mixin(ImageButton.class)
 public interface ImageButtonSpritesAccessor {
 

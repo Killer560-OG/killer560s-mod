@@ -11,19 +11,15 @@ import java.util.Optional;
 import com.killer560.hub.compat.McRender;
 
 /**
- * Dungeon Mob Highlight box drawing. Depth-tested boxes use vanilla's own {@code RenderTypes.LINES_TRANSLUCENT} /
- * {@code debugFilledBox()} (same as {@code WorldRenderUtils}); through-walls boxes use copies of those two pipelines
- * with the depth/stencil state removed - exactly how the 26.1.2 through-walls pipeline set
- * ({@code lines_through_walls} / {@code filled_through_walls}) does it ({@code withDepthStencilState(Optional.empty())},
- * signature javap-verified on the 26.1.2 jar). Vertex layout is the same one {@code WorldRenderUtils} uses.
+ * Dungeon Mob Highlight box drawing. Depth-tested boxes use vanilla's {@code RenderTypes.LINES_TRANSLUCENT} /
+ * {@code debugFilledBox()}; through-walls boxes use copies of those pipelines with the depth/stencil state removed.
  */
 final class EspRenderer {
 
     private EspRenderer() {
     }
 
-    /** Called from client init (like the reference registering its pipelines at init) so the two pipelines are in
-     *  {@code RenderPipelines}' static list before the renderer precompiles it. */
+    /** Called from client init so the two pipelines are in {@code RenderPipelines}' static list before it precompiles. */
     static void init() { RenderType unused = com.killer560.hub.util.EspTypes.LINES_THRU; }
 
     /** The line type an outline uses: the no-depth copy through walls, vanilla's depth-tested one otherwise. */

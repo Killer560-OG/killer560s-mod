@@ -17,10 +17,8 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * Mithril As Stone: the chunk mesher draws a swapped block with stone's model (see {@link MithrilStone}). The call wrapped
- * is {@code ModelBlockRenderer.tesselateBlock(BlockQuadOutput, float, float, float, BlockAndTintGetter, BlockPos,
- * BlockState, BlockStateModel, long)} inside {@code SectionCompiler.compile} (javap, 26.3 and 26.2: the same descriptor in
- * both). A WrapOperation, so another mod wrapping the same call still chains; vanilla's call always runs.
+ * Mithril As Stone: the chunk mesher draws a swapped block with stone's model (see {@link MithrilStone}). Wraps
+ * {@code ModelBlockRenderer.tesselateBlock} inside {@code SectionCompiler.compile}; a WrapOperation, so vanilla's call always runs.
  */
 @Mixin(SectionCompiler.class)
 public abstract class MithrilStoneSectionMixin {

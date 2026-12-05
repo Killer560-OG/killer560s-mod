@@ -11,25 +11,21 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Animated faded names (killer560, 2026-10-13: "if someone has our custom name with a fade color, they can have it
- * pulsate and kind of do a wave ... where the color shifts right"). A name with a fade or letter colors can be
- * {@link Mode#WAVE} (the colors flow to the right along the name, looping on a mirrored copy of the fade so there is
- * no seam) or {@link Mode#PULSE} (the whole name dims and brightens), at a {@link #MIN_SPEED}-{@link #MAX_SPEED}
- * speed. Your own setting lives in {@link NameChangerConfig}; another player's arrives with their supporter entry.
+ * Animated faded names. A name with a fade or letter colors can be {@link Mode#WAVE} (the colors flow right along the
+ * name, looping on a mirrored copy of the fade so there is no seam) or {@link Mode#PULSE} (the whole name dims and
+ * brightens), at a {@link #MIN_SPEED}-{@link #MAX_SPEED} speed. Your own setting lives in {@link NameChangerConfig};
+ * another player's arrives with their supporter entry.
  * <p>
- * <b>Where it is applied.</b> Not where names are built, but where text is drawn: {@code NameChangerFontMixin} passes
- * every {@code Font.prepareText} through {@link #animate} / {@link #iterate}. A painted name is recognized by its exact
- * letters in their exact base colors (every glyph of the run must match, so ordinary text cannot), and only those
- * glyphs are recolored for the current time. So chat lines baked minutes ago, the tab list's cached rows, nametags,
- * the menu preview and anything else that paints the name all animate, without one hook per place.
+ * <b>Where it is applied:</b> where text is drawn, not where names are built. {@code NameChangerFontMixin} passes every
+ * {@code Font.prepareText} through {@link #animate} / {@link #iterate}. A painted name is recognized by its exact letters
+ * in their exact base colors (every glyph of the run must match), and only those glyphs are recolored, so chat lines,
+ * the tab list, nametags and the menu preview all animate without one hook per place.
  * <p>
- * Cost: with no animated name known, {@link #animate} is one volatile read. Otherwise each prepared text is first
- * walked by a probe that tests one color per change of style and stops at a glyph in a registered starting color; a
- * text without one is returned as it was (nametag perf, 2026-10-13: buffering every glyph of every text first was 70 us
- * a frame in a busy hub, testkit 975). Only a candidate is walked again into a reused per-thread buffer, and only a
- * text that contains an animated name allocates (its copy and one style per animated letter). The color is
- * computed from the wall clock each frame, so it is smooth at any frame rate and two clients show roughly the same
- * phase.
+ * Cost: with no animated name known, {@link #animate} is one volatile read. Otherwise each text is first walked by a
+ * probe testing one color per change of style, stopping at a glyph in a registered starting color; a text without one
+ * is returned as it was. Only a candidate is walked again into a reused per-thread buffer, and only a text that contains
+ * an animated name allocates. The color comes from the wall clock, so it is smooth at any frame rate and two clients
+ * show roughly the same phase.
  */
 public final class NameAnimation {
 
@@ -146,7 +142,7 @@ public final class NameAnimation {
     private static volatile Entry ownEntry;
     private static volatile List<Entry> shared = List.of();
     private static int builtOwnVersion = Integer.MIN_VALUE;
-    /** Whether {@link #shared} is in {@link #entries}: only while Show Supporter Names is on (killer560, 2026-10-13). */
+    /** Whether {@link #shared} is in {@link #entries}: only while Show Supporter Names is on. */
     private static volatile boolean sharedShown = true;
 
     /** Test hook (testkit 960-965): a fixed clock in epoch ms, or -1 for the real one. */
@@ -222,9 +218,8 @@ public final class NameAnimation {
 
     private static Entry[] registry() {
         refreshOwn();
-        // Other players' animated names only while their names are shown at all: with Show Supporter Names off they
-        // cost every text a walk for nothing (testkit 975: ~30 us a frame in a busy hub). Lines already in chat that
-        // carry such a name then keep its fade but stop waving - killer560's call, 2026-10-13.
+        // Other players' animated names only while their names are shown at all: otherwise they cost every text a walk
+        // for nothing. Lines already in chat that carry such a name then keep its fade but stop waving.
         boolean show = com.killer560.hub.supporters.SupportersConfig.getInstance().isShowSupporterNames();
         if (show != sharedShown) {
             sharedShown = show;
@@ -243,8 +238,7 @@ public final class NameAnimation {
         if (b.busy) return seq;
         b.busy = true;
         try {
-            // Fast reject first: nearly no text holds a glyph in a registered starting color, and finding that out
-            // needs no buffer - one color test per change of Style, stopping at the first hit.
+            // Fast reject first: one color test per change of Style, stopping at the first hit, needs no buffer.
             int[] startCols = starts;
             if (!b.probe.anyStart(seq, startCols)) return seq;
             b.reset(startCols);

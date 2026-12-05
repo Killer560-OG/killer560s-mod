@@ -15,10 +15,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
 /**
- * Jungle Pickaxe Alert (killer560, 2026-11-05: "an alert if you are mining with jungle pic outside of the jungle area").
- * In the Crystal Hollows, holding the Jungle Pickaxe (JUNGLE_PICKAXE) and digging (attack held on a block within
- * {@link #DIG_MS}) while standing outside the Jungle zone ({@link CrystalHollowsWalls#inJungle}) shows a movable "Jungle
- * Pickaxe!" line, with a two-tone beep once per stretch (optional). It goes {@link #LINGER_MS} after the condition clears.
+ * Jungle Pickaxe Alert: in the Crystal Hollows, holding the Jungle Pickaxe and digging (attack held on a block within
+ * {@link #DIG_MS}) outside the Jungle zone ({@link CrystalHollowsWalls#inJungle}) shows a movable "Jungle Pickaxe!" line,
+ * with an optional two-tone beep once per stretch. It goes {@link #LINGER_MS} after the condition clears.
  */
 public final class JunglePickAlert {
 

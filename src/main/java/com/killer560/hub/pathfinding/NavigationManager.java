@@ -11,9 +11,8 @@ import java.util.Locale;
 
 /**
  * The live navigation: holds one target, keeps a graph path to it, recalculates when the player leaves that path, and
- * reports arrival. Same shape: find the node closest to the player, run
- * Dijkstra to the node closest to the goal, drop the first node when walking straight to the second one is shorter,
- * and re-path whenever the closest node changes while the player is no longer on the path.
+ * reports arrival. Dijkstra from the node closest to the player to the node closest to the goal; the first node is
+ * dropped when walking straight to the second is shorter; re-path whenever the closest node changes off the path.
  */
 public final class NavigationManager {
 
@@ -231,8 +230,7 @@ public final class NavigationManager {
     /** Feet-level center of a graph node's block (positions in the graph are the block a player stands on). */
     public static Vec3 centre(IslandGraph.Node node) { return new Vec3(node.x + 0.5, node.y + 0.5, node.z + 0.5); }
 
-    // closestSegment is asked many times a tick for one position (the walker's carrot tries, corner scan, remaining
-    // distance, the HUD's width/height/render): the path list is only ever replaced, so identity plus the position is a key.
+    // closestSegment is asked many times a tick for one position; the path list is only replaced, so identity plus the position is a cache key.
     private static List<Vec3> segPath;
     private static double segX = Double.NaN;
     private static double segY;
@@ -273,10 +271,7 @@ public final class NavigationManager {
         return best;
     }
 
-    /**
-     * {@link #distanceSqToPath}, also counting the leg from the graph node the path was planned from to its first point
-     * (the shortcut drops that node, so a path planned at the foot of a climb starts at the top of it).
-     */
+    /** {@link #distanceSqToPath}, also counting the leg from the graph node the path was planned from to its first point (the shortcut drops that node). */
     static double distanceSqToRoute(Vec3 pos) {
         double best = distanceSqToPath(pos);
         IslandGraph graph = pathIsland == null || lastStartNode < 0 || path.isEmpty() ? null : GraphRepository.get(pathIsland);

@@ -35,36 +35,19 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Dungeon Mob Highlight - highlights four kinds of dungeon target, each with its own color ({@link MobEspConfig}):
- * <ul>
- * <li><b>Starred mobs</b> (dungeon clear, not boss). Hypixel puts the "✯ ... ❤" name on a separate invisible
- * armor stand, never on the mob, so each starred stand is mapped to its real mob the way the reference 26.1.2
- * {@code StarMobESP.checkStarMob} and the reference {@code DungeonESP.handleStand} both do: the mob is the entity with id
- * {@code standId - 1} (Withermancers {@code - 3}: the ids between are their wither skulls); if that isn't a real
- * mob, the first valid entity inside the stand's bounding box shifted 1 block down. Player-model minibosses
- * (Shadow Assassin, Lost/Frozen Adventurer, Diamond Guy, King Midas) are matched by name
- * do, v2-UUID NPCs only.
- * <li><b>Bats</b> (dungeon clear, not boss): Hypixel's secret bats have Skyblock health (100/200/400/800,
- * Anything but vanilla's 6) - so a visible, alive, non-passenger {@link Bat} whose max health isn't 6.
- * <li><b>Wither Highlight</b> (F7/M7 boss, P1-P4, both builds): the same real withers, but never through walls -
- * Glow Hitbox or Hitbox Fill ({@link MobEspConfig.WitherStyle}).
- * <li><b>Wither ESP</b> (F7/M7 boss, P1-P4): {@link WitherEspFeature#isRealWither} (not Hypixel's invisible /
- * 800-invulnerable-tick display withers). Cheat build only, like the Cheat Utils Wither ESP it replaces; always
- * through walls and never range-limited. Takes precedence over Wither Highlight when both are on. Its optional
- * Tracer draws a line from your eyes to each highlighted wither's hitbox center, in the wither color; Wither Highlight
- * has the same Tracer, drawn only to a wither that passed the line-of-sight test (2026-10-15).
- * </ul>
- * Styles: Outline Box / Filled Box ({@link EspRenderer}) or Glow - vanilla's entity outline, forced through
- * {@code Minecraft#shouldEntityAppearGlowing} and colored through {@code Entity#getTeamColor} by the
- * cheatutils {@code WitherGlow*Mixin}s (the two hooks), so no entity data is ever mutated.
+ * Dungeon Mob Highlight: starred mobs, bats, Wither Highlight (both builds, never through walls) and Wither ESP (cheat,
+ * through walls, wins when both are on), each with its own color ({@link MobEspConfig}). The optional Tracer goes to each
+ * highlighted wither's hitbox center.
  * <p>
- * Legit (the default, and the only option on the legit jar): a target is only highlighted while there is a clear
- * line of sight to it (a real {@code Level#clip} raycast from the camera) and boxes are depth-tested. Through Walls
- * ({@link MobEspConfig#isThroughWalls()}, cheat build only) skips the raycast for starred mobs and bats and draws
- * their boxes with no depth test; Wither ESP is through-walls by definition.
+ * Hypixel puts a starred mob's "✯ ... ❤" name on an invisible armor stand, so each stand maps to the mob at id
+ * {@code standId - 1} (Withermancers {@code - 3}), else the first valid entity in the stand's box shifted 1 block down;
+ * player-model minibosses are matched by name. Bats: a visible, alive, non-passenger {@link Bat} whose max health isn't 6.
+ * Styles: Outline Box / Filled Box ({@link EspRenderer}) or Glow (vanilla's outline via the cheatutils
+ * {@code WitherGlow*Mixin}s, so no entity data is mutated).
  * <p>
- * Selection for starred mobs + bats is either the Range slider or, with Room Scoped on, the live dungeon room the
- * player is standing in plus a margin - see {@link #currentRoomBox}.
+ * Legit: a target shows only with a clear {@code Level#clip} line of sight, and boxes are depth-tested. Through Walls
+ * (cheat only) skips both for starred mobs and bats. Starred mobs + bats are chosen by Range or, with Room Scoped, by the
+ * player's current room plus a margin ({@link #currentRoomBox}).
  */
 public final class MobEspFeature {
 
@@ -86,20 +69,15 @@ public final class MobEspFeature {
     private static volatile Map<Integer, Box> boxTargets = Map.of();
     /** Entity id -> ARGB for the targets whose style is Glow; read by the glow mixins. */
     private static volatile Map<Integer, Integer> glowTargets = Map.of();
-    /** Entity id -> ARGB for Wither ESP targets that also get a tracer line. Kept separate from
-     *  {@link #boxTargets} because a tracer has to be drawn for the Glow style too, and because nothing in the box
-     *  map records which of its entries is a wither. */
+    /** Entity id -> ARGB for Wither ESP targets that also get a tracer line (a Glow style needs a tracer too). */
     private static volatile Map<Integer, Integer> tracerTargets = Map.of();
     /** Starred name-tag armor stand id -> resolved real mob id (resolved once own cache). */
     private static final Map<Integer, Integer> standToMob = new HashMap<>();
     private static Object lastLevel = null;
 
     /**
-     * Line-of-sight cache (2026-09-20 FPS pass). {@code hasLineOfSight} is a full {@code Level#clip} voxel walk and
-     * used to run once per candidate entity per tick - with the 22 starred stands of a real F7 clear that was the
-     * most expensive per-entity operation in the mod. Each entity's raycast is now refreshed every
-     * {@link #LOS_REFRESH_TICKS} ticks, staggered by entity id so the cost is spread over those ticks instead of
-     * spiking on one. Value packs {@code tick << 1 | result}.
+     * Line-of-sight cache: {@code hasLineOfSight} is a full {@code Level#clip} voxel walk, so each entity's raycast is
+     * refreshed every {@link #LOS_REFRESH_TICKS} ticks, staggered by entity id. Value packs {@code tick << 1 | result}.
      */
     private static final Map<Integer, Long> losCache = new HashMap<>();
     private static final int LOS_REFRESH_TICKS = 4;
@@ -131,7 +109,7 @@ public final class MobEspFeature {
 
     /** Glow mixin hook: whether this entity should get the vanilla glow outline. */
     public static boolean shouldGlow(Entity entity) {
-        GlowSet set = glowSet; // per entity per frame: a binary search over ints, no boxed id (fps pass 2026-10-19)
+        GlowSet set = glowSet; // per entity per frame: a binary search over ints, no boxed id
         return entity != null && set.ids.length != 0 && java.util.Arrays.binarySearch(set.ids, entity.getId()) >= 0;
     }
 
@@ -143,9 +121,8 @@ public final class MobEspFeature {
         return i >= 0 ? set.colors[i] : null;
     }
 
-    /** {@link #glowTargets} as sorted entity ids and their colors (the map's own Integer objects), published with it.
-     *  The two glow hooks run for every entity every frame while anything glows, and each did a boxed-key map lookup
-     *  (entity ids are far above Integer's small cache, so a new Integer each time). Same answers as the map. */
+    /** {@link #glowTargets} as sorted entity ids and colors, published with it: the glow hooks run per entity per frame,
+     *  so they search ints instead of a boxed-key map. */
     private record GlowSet(int[] ids, Integer[] colors) {
     }
 
@@ -192,7 +169,7 @@ public final class MobEspFeature {
             NAMES.keySet().removeIf(Entity::isRemoved);
         }
         boolean hasWorld = client.level != null && client.player != null;
-        // Cheapest gates first: a disabled feature must not reach DungeonState/LiveMap at all (FPS pass).
+        // Cheapest gates first: a disabled feature must not reach DungeonState/LiveMap at all.
         boolean anyRaw = (cfg.getStarredMobsRaw() || cfg.getBatsRaw() || cfg.getBloodMobsRaw() || cfg.getWithersRaw()
                 || cfg.getWitherHighlightRaw() || cfg.getFelSkullsRaw() || cfg.getMimicRaw())
                 && com.killer560.hub.util.SkyblockGate.allows();
@@ -212,9 +189,8 @@ public final class MobEspFeature {
         boolean wantMimic = cfg.isMimicEnabled() && inDungeon && !inBoss;
         // Fel Skulls are predicted from where the starred mobs are, so the starred stands are read for either.
         boolean readStars = wantStars || wantFels;
-        // Blood Mobs (killer560, 2026-10-15): the Watcher's mobs, by identity (BloodCampFeature tracks them from the
-        // moment they land), drawn like starred mobs - same style, same line-of-sight rule, through walls with ESP on -
-        // but wherever they are: no Range or Room Scoped limit ("there's a chance they walk out of the room").
+        // Blood Mobs: the Watcher's mobs, by identity (BloodCampFeature tracks them), drawn like starred mobs but with no
+        // Range or Room Scoped limit.
         Set<Integer> bloodIds = cfg.isBloodMobsEnabled() && inDungeon && !inBoss
                 ? com.killer560.hub.bloodcamp.BloodCampFeature.bloodMobIds() : Set.of();
         boolean wantBlood = !bloodIds.isEmpty();
@@ -249,12 +225,11 @@ public final class MobEspFeature {
                 ? currentRoomBox(client, cfg.getRoomMargin()) : null;
         double rangeSq = roomBox != null ? Double.MAX_VALUE : cfg.getRange() * cfg.getRange();
 
-        // One Tracer setting for both wither modes (killer560, 2026-10-15): the ESP draws it to every wither it
-        // highlights, through walls; the legit highlight only to one that passed the line-of-sight test in accept().
+        // One Tracer setting for both wither modes: the ESP draws it to every highlighted wither, the legit highlight only to
+        // one that passed the line-of-sight test in accept().
         boolean witherTracer = (wantWitherEsp || wantWitherHighlight) && cfg.isWitherTracerEnabled();
 
-        // Reused every tick, and published below only when they differ from what is drawn (FPS pass, 2026-10-15: four
-        // fresh collections and three copies per tick before, ~3 KB, whether or not anything had changed).
+        // Reused every tick, and published below only when they differ from what is drawn.
         Map<Integer, Box> foundBoxes = FOUND_BOXES;
         Map<Integer, Integer> foundGlows = FOUND_GLOWS;
         Map<Integer, Integer> foundTracers = FOUND_TRACERS;
@@ -273,9 +248,8 @@ public final class MobEspFeature {
         for (Entity entity : client.level.entitiesForRendering()) {
             if (entity == client.player || GhostMobs.hidden(entity)) continue;
             if (wantBlood && bloodIds.contains(entity.getId())) {
-                // A Floor VII giant is 12 blocks tall: its eye sits in or above the Blood Room's ceiling while its body
-                // stands in plain view (killer560, 2026-10-22), so without ESP a blood mob also counts as seen when the
-                // middle of its box is.
+                // A Floor VII giant's eye can sit above the Blood Room's ceiling while its body is in view, so without ESP
+                // a blood mob also counts as seen when the middle of its box is.
                 boolean seen = throughWalls || hasLineOfSight(client, eye, entity)
                         || hasLineOfSightTo(client, eye, entity, entity.getBoundingBox().getCenter(), BODY_LOS_KEY);
                 if (seen && accept(client, eye, entity, Double.MAX_VALUE, null, true, glow, filled, throughWalls,
@@ -285,11 +259,10 @@ public final class MobEspFeature {
                 continue;
             }
             if (witherActive && entity instanceof WitherBoss && WitherEspFeature.isRealWither(entity)) {
-                // Both wither modes ignore Range and Room Scoped entirely (killer560: "the wither esp should work
-                // no matter the range"). Wither ESP is also unconditionally through-walls.
+                // Both wither modes ignore Range and Room Scoped; Wither ESP is also always through walls.
                 boolean espMode = wantWitherEsp;
                 if (!espMode && !wantWitherHighlight) continue;
-                // The same color in both modes (killer560, 2026-10-15: no separate wither boss color for ESP).
+                // The same color in both modes.
                 int color = cfg.getWitherHighlightColor();
                 boolean wallsOk = espMode;
                 boolean asGlow = espMode ? glow : witherGlow;
@@ -321,8 +294,8 @@ public final class MobEspFeature {
                 if (mob != null) {
                     rememberStarred(mob);
                 }
-                // Starred mobs ignore Range and Room Scoped starred ESP does: every starred mob in the dungeon is
-                // drawn until it dies, wherever it is (2026-10-22). Line of sight still applies.
+                // Starred mobs ignore Range and Room Scoped: all of them are drawn until they die, wherever they are.
+                // Line of sight still applies.
                 if (wantStars && mob != null && accept(client, eye, mob, Double.MAX_VALUE, null, throughWalls, glow, filled,
                         throughWalls, foundBoxes, foundGlows, cfg.getStarredColor())) {
                     stars++;
@@ -338,16 +311,13 @@ public final class MobEspFeature {
                 mimicsSeen.add(z);
             }
         }
-        // Keep only stands still on the client under a starred name (a set of this tick's stands cost ~1.4 KB a tick).
+        // Keep only stands still on the client under a starred name.
         if (!standToMob.isEmpty()) {
             standToMob.keySet().removeIf(MobEspFeature::notStarredStand);
         }
         if (readStars) {
-            // Starred mobs whose name-tag stand the client no longer has (killer560, 2026-11-01: "it seems to be missing
-            // mobs that are slightly far away in rooms. Like 2 ish room tiles away"). The "✯ ... ❤" name lives on an armor
-            // stand, and a server keeps misc entities (stands) loaded for a shorter range than mobs (Spigot's defaults: 32
-            // and 48 blocks), so a starred mob 1.5-2 room tiles away is still on the client while its star is not, and was
-            // not drawn. A mob once seen starred stays starred for as long as it lives.
+            // Starred mobs whose name-tag stand the client no longer has: servers keep stands loaded for a shorter range
+            // than mobs, so a mob 1.5-2 room tiles away stays while its star does not. A mob once seen starred stays starred.
             stars += rememberedStarred(client, eye, wantStars, throughWalls, glow, filled, foundBoxes, foundGlows,
                     cfg.getStarredColor());
         }
@@ -386,16 +356,11 @@ public final class MobEspFeature {
     private static final Map<Integer, Integer> FOUND_TRACERS = new LinkedHashMap<>();
 
     /**
-     * killer560, 2026-09-20: "instead of being range based it should be every starred mob in the room I am currently
-     * in. Then if a mob is slightly outside of the room it gets that as well. Anything within about 5-10 blocks."
-     * <p>
-     * Uses the live scanned dungeon, not a guess: {@link DungeonLayout#current()} (the shared per-tick snapshot),
-     * {@code roomAtWorld} for the player's room and the room's own even tiles for its footprint - each tile is
-     * 32x32 centered on {@link DungeonLayout#cellCenter}, which reproduces {@code LiveMapFeature.roomWorldBounds}
-     * exactly. Vertically unbounded: dungeon rooms stack over several floors and the margin is a horizontal one.
+     * The room the player stands in, from the live scanned dungeon: {@link DungeonLayout#current()}, {@code roomAtWorld}
+     * and the room's even tiles (each 32x32 around {@link DungeonLayout#cellCenter}), inflated by {@code margin}. Vertically
+     * unbounded: rooms stack over several floors.
      *
-     * @return the current room's box inflated by {@code margin}, or null when the room isn't known yet (in which
-     *         case the caller falls back to Range).
+     * @return the box, or null when the room isn't known yet (the caller falls back to Range).
      */
     private static AABB currentRoomBox(Minecraft client, double margin) {
         DungeonLayout layout = DungeonLayout.current();
@@ -441,7 +406,7 @@ public final class MobEspFeature {
     private static boolean accept(Minecraft client, Vec3 eye, Entity target, double rangeSq, AABB roomBox,
                                   boolean skipRaycast, boolean asGlow, boolean asFilled, boolean noDepth,
                                   Map<Integer, Box> foundBoxes, Map<Integer, Integer> foundGlows, int color) {
-        Integer id = target.getId(); // boxed once: three autoboxes of an id over 127 were three allocations
+        Integer id = target.getId(); // boxed once
         if (target.isRemoved() || foundBoxes.containsKey(id) || foundGlows.containsKey(id)) return false;
         // Cheap rejections first, so the raycast below only ever runs for a target that could actually be shown.
         if (roomBox != null) {
@@ -475,11 +440,8 @@ public final class MobEspFeature {
         float lineWidth = renderCfg.getLineWidth();
         float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         if (!tracers.isEmpty()) {
-            // killer560, 2026-09-27: "the wwither tracer is bugged and kinda works. It looks like it is being
-            // drawn to my players head instead of their crosshair." It started at
-            // client.player.getEyePosition(partialTick) - still the PLAYER, which lags a tick behind the
-            // camera the same way even with partialTick interpolation applied to it. WorldRenderUtils.tracerOrigin(context)
-            // reads the camera directly instead, same fix as doorkeys.DoorKeysFeature's tracer.
+            // WorldRenderUtils.tracerOrigin reads the camera directly: the player's eye position lags a tick behind it
+            // (same as DoorKeysFeature's tracer).
             Vec3 eyes = WorldRenderUtils.tracerOrigin(context);
             float thickness = renderCfg.getWitherTracerThickness();
             for (Map.Entry<Integer, Integer> target : tracers.entrySet()) {
@@ -492,9 +454,7 @@ public final class MobEspFeature {
                 EspRenderer.tracer(context, eyes, centre, target.getValue(), thickness, true);
             }
         }
-        // Every box into four reusable lists (fill / outline x depth-tested / through walls), each drawn with ONE call:
-        // per box this used to be a fill call and an outline call, each with its own color array and lambda, plus an
-        // AABB and two Vec3 for the interpolated box (FPS pass, 2026-10-15). Same boxes, same colors, same types.
+        // Every box into four reusable lists (fill / outline x depth-tested / through walls), each drawn with ONE call.
         FILL_DEPTH.clear();
         FILL_WALLS.clear();
         LINE_DEPTH.clear();
@@ -544,16 +504,14 @@ public final class MobEspFeature {
     private static final com.killer560.hub.util.BoxBatch LINE_WALLS = new com.killer560.hub.util.BoxBatch();
 
     /**
-     * Every starred mob the client can see right now, resolved the way the ESP resolves them (the "star ... heart" stand
-     * down to its mob, plus the named minibosses), whatever the ESP's own settings, range or room scope say. Auto Clear's
-     * target list (killer560, 2026-10-06: "kills starred mobs only ... reuse" the ESP's detection). Client thread.
+     * Every starred mob the client can see right now, whatever the ESP's own settings, range or room scope say: Auto
+     * Clear's target list. Client thread.
      */
     public static List<Entity> starredMobs(Minecraft client) { return starredMobs(client, null); }
 
     /**
-     * {@link #starredMobs(Minecraft)}, also filling {@code tags} (when not null) with each mob's name tag as the client
-     * reads it - the "✯ Name 337.5k❤" stand's text, whose health Auto Clear's one-tap estimate reads (killer560,
-     * 2026-10-20). A miniboss found by its player name and no stand gets no entry.
+     * {@link #starredMobs(Minecraft)}, also filling {@code tags} (when not null) with each mob's name tag text, whose
+     * health Auto Clear's one-tap estimate reads. A miniboss found by name and no stand gets no entry.
      */
     public static List<Entity> starredMobs(Minecraft client, Map<Integer, String> tags) {
         List<Entity> out = new java.util.ArrayList<>();
@@ -586,10 +544,9 @@ public final class MobEspFeature {
     }
 
     /**
-     * Each named stand's text, read again only when its custom-name Component is a different object: the client keeps the
-     * Component a data packet set until the next one replaces it, so a name change is seen the tick it lands. getString()
-     * built a String for every named stand on every tick (and in every {@link #starredMobs} call), about 22 KB a call in a
-     * dungeon room (mobespscan-1105). Pruned of removed stands every 64 ticks and cleared on a world change. Client thread.
+     * Each named stand's text, re-read only when its custom-name Component is a different object (the client keeps the one a
+     * data packet set, so a rename is seen the tick it lands; getString() per stand per tick was costly). Pruned every
+     * 64 ticks and cleared on a world change. Client thread.
      */
     private static final Map<ArmorStand, NameMemo> NAMES = new java.util.IdentityHashMap<>();
     private record NameMemo(net.minecraft.network.chat.Component source, String starred) {
@@ -651,8 +608,7 @@ public final class MobEspFeature {
         return "Stairs".equals(room) ? stairsUpper(p) : ignoresMinibossIn(room);
     }
 
-    /** Stairs has two minibosses; only the lower one (floor height, y about 69) must die to clear it, the upper one (y about 83)
-     *  never (killer560 12-02). 18 sightings in his logs (11-15..12-02) stand at 69-71 or 83, none between. */
+    /** Stairs has two minibosses; only the lower one (y about 69) must die to clear it, never the upper (y about 83). */
     private static final double STAIRS_UPPER_MIN_Y = 80.0, STAIRS_UPPER_MAX_Y = 86.0;
     /** A mini seen again under a new entity id this close (blocks) to a known upper one's spot is that one. */
     private static final double SAME_SPOT = 3.0, SAME_ROOM = 48.0;
@@ -663,10 +619,8 @@ public final class MobEspFeature {
     private static final List<double[]> UPPER_SPOTS = new java.util.ArrayList<>();
 
     /**
-     * Whether a Stairs miniboss is the upper one, by where it first stood (never by name: any of the five can be either). Not
-     * ignored unless clearly upper: a height outside the upper band (the gap between the two included) decides lower for good; at upper height it is the upper one only
-     * where none is known yet or at a known upper spot, so a lower one that walked up and came back under a new id elsewhere
-     * in the room stays a target.
+     * Whether a Stairs miniboss is the upper one, by where it first stood (never by name). A height outside the upper
+     * band decides lower for good; at upper height it is the upper one only where none is known yet or at a known upper spot.
      */
     private static boolean stairsUpper(Player p) {
         Boolean known = STAIRS_UPPER.get(p.getId());
@@ -692,10 +646,8 @@ public final class MobEspFeature {
         return upper;
     }
 
-    /** Rooms whose miniboss is never a starred mob: not shown, never a clear target (killer560 2026-11-29: "layers has one
-     *  that should be ignored same for waterfall ... include wizard as well ... i will list more"). Add names here. Hypixel clears these rooms with the miniboss
-     *  alive (killer560 11-29: "in those listed rooms you do not need the mini boss to be killed for the room to be cleared
-     *  that is why I am adding it"), so Auto Clear ends the room at its last other starred death and waits for the map's check as usual. */
+    /** Rooms whose miniboss is never a starred mob: not shown, never a clear target. Hypixel clears these rooms with the
+     *  miniboss alive, so Auto Clear ends the room at its last other starred death. Add names here. */
     private static final Set<String> MINIBOSS_IGNORED_ROOMS = Set.of("Layers", "Waterfall", "Wizard", "Balcony", "Pit", "Chambers", "Atlas", "Duncan", "Perch", "Golden Oasis",
             "Small Waterfall", "Long Hall", "Mirror");
 
@@ -708,9 +660,7 @@ public final class MobEspFeature {
     static Entity resolveMob(Minecraft client, ArmorStand stand, String name) {
         Integer cached = standToMob.get(stand.getId());
         if (cached != null) {
-            // A tag stays its first mob's for good (highlight-random-mobs-1125): one left behind by a mob that died or went
-            // out of range used to be matched again, to the nearest plain mob within two blocks, which was then starred,
-            // highlighted and remembered until it died.
+        // A tag stays its first mob's for good: one left behind by a dead or out-of-range mob is not rematched to a nearby plain mob.
             Entity mob = client.level.getEntity(cached);
             return mob != null && !mob.isRemoved() ? mob : null;
         }
@@ -721,8 +671,7 @@ public final class MobEspFeature {
         if (byId != null && !(byId instanceof ArmorStand) && isValidMob(client, byId)) {
             mob = byId;
         } else {
-            // A fast mob outruns its tag by a block or more (Small Stairs, 11-23: a starred Speedy Skeleton Soldier whose
-            // tag stood beside it was never starred), so after the box under the tag comes a wider one around it.
+        // A fast mob outruns its tag by a block or more, so after the box under the tag comes a wider one around it.
             AABB box = stand.getBoundingBox();
             mob = nearestFreeMob(client, stand, box.move(0.0, -1.0, 0.0));
             if (mob == null) {
@@ -756,8 +705,7 @@ public final class MobEspFeature {
 
     /**
      * Whether the stand one id above {@code mob} is a mob tag without a star ("[Lv173] Undead Skeleton 360k❤"): Hypixel
-     * spawns every dungeon mob's tag right after it (his 11-24/25 logger census: every starred tag whose mob it saw sat at
-     * the mob's id + 1, Withermancers' at + 3), so that mob is a plain one and never the body of a starred tag beside it.
+     * spawns every dungeon mob's tag right after it, so that mob is plain and never the body of a starred tag beside it.
      */
     private static boolean hasPlainTag(Minecraft client, Entity mob) {
         return client.level.getEntity(mob.getId() + 1) instanceof ArmorStand s && starredName(s) == null
@@ -795,7 +743,6 @@ public final class MobEspFeature {
         return visible;
     }
 
-    // ---- Starred memory, Fel Skulls, Mimic (doc-blood-1101) ---------------------------------------------------------
 
     /** Mob ids seen with a starred name tag (or a named miniboss), kept while they live; cleared with the level. */
     static final Set<Integer> KNOWN_STARRED = new HashSet<>();
@@ -850,16 +797,13 @@ public final class MobEspFeature {
     private static int rememberedDrawn;
 
     /**
-     * A dormant Fel: an armor stand with no name wearing a skull, the "upside-down Enderman head placed on the ground"
-     * (hypixelskyblock.minecraft.wiki, Fels) that wakes into the Fel when a player comes near - the same thing the mod's
-     * own dungeon sim places (roomsim/SimMobs#spawnFel: an invisible stand wearing a skull). The Blood Room's flying
-     * skulls are not Fels.
+     * A dormant Fel: an unnamed armor stand wearing a skull (what the dungeon sim places, roomsim/SimMobs#spawnFel). The
+     * Blood Room's flying skulls are not Fels.
      */
     static boolean isFelSkull(Minecraft client, ArmorStand stand) {
         if (stand.isRemoved() || stand.isPassenger()) return false;
         net.minecraft.world.item.ItemStack head = stand.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD);
-        // A wither skeleton skull too (simmobs2-1101): his Doc has Fels as "black fel skulls", and that is what the sim places;
-        // with only the player head and the plain skull, Fel Skulls drew none of the sim's sleeping Fels.
+        // A wither skeleton skull too: the sim's sleeping Fels wear it.
         if (head.isEmpty() || !(head.is(net.minecraft.world.item.Items.PLAYER_HEAD)
                 || head.is(net.minecraft.world.item.Items.SKELETON_SKULL)
                 || head.is(net.minecraft.world.item.Items.WITHER_SKELETON_SKULL))) {
@@ -870,16 +814,9 @@ public final class MobEspFeature {
     }
 
     /**
-     * killer560, 2026-11-01: "Make that a toggle to highlight fels first of all, then only have it highlight fel skulls that
-     * were by other starred mobs not random ones all about. Because starred mobs will spawn by each other ... Also if you
-     * kill all starred mobs in a room and all the predicted fel skulls have it highlight other skulls if that toggle for
-     * highlight fel skulls is on. Then once the room is clear it should no longer highlight them anymore."
-     * <ol>
-     *   <li>A Fel skull within {@link #FEL_PACK_RADIUS} of a living starred mob is predicted starred, and stays so.</li>
-     *   <li>In a room where starred mobs (or predicted Fels) were seen and none is left alive, every other Fel skull is
-     *   drawn too: the room is not cleared yet, so the missing star is in one of them.</li>
-     *   <li>Once the map shows the room cleared, none of its skulls is drawn.</li>
-     * </ol>
+     * A Fel skull within {@link #FEL_PACK_RADIUS} of a living starred mob is predicted starred and stays so. In a room where
+     * starred mobs or predicted Fels were seen and none is left alive, every other Fel skull is drawn too (the missing star
+     * is in one of them). Once the map shows the room cleared, none of its skulls is drawn.
      */
     private static void fels(Minecraft client, Vec3 eye, List<ArmorStand> skulls, boolean throughWalls, boolean glow,
                              boolean filled, Map<Integer, Box> foundBoxes, Map<Integer, Integer> foundGlows, int color) {
@@ -963,10 +900,8 @@ public final class MobEspFeature {
     }
 
     /**
-     * Mimic (killer560, 2026-11-01: "Add an option for mimic highlight as well"): the Mimic is a baby zombie (the test
-     * Auto Routes' Kill Mimic already uses, autoroutes/AwaitEvents), and before it comes out, the trapped chest it hides in
-     * (dungeon secret chests are plain chests; the mimic's is the trapped one). A chest stops being drawn once a mimic has
-     * been seen beside it.
+     * Mimic: a baby zombie and, before it comes out, the trapped chest it hides in. A chest stops being drawn once a mimic
+     * has been seen beside it.
      */
     private static void mimics(Minecraft client, Vec3 eye, List<Entity> mimics, boolean throughWalls, boolean glow,
                                boolean filled, Map<Integer, Box> foundBoxes, Map<Integer, Integer> foundGlows, int color) {

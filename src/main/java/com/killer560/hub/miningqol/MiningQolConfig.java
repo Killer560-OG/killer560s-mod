@@ -12,12 +12,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Settings for the pre-2.0 mining features (killer560's to-do Doc, 2026-11-01: "the only mining features I want you to add
- * before 2.0"): Commission HUD, Pickobulus Estimate, Ability Ready Alert, Carpet Highlighter, Mithril As Stone, Titanium
- * Highlight and Raffle Ticket Highlight. One file, {@code killer560smod-miningqol.json}; every feature ships OFF.
- *
- * <p>The {@code is...} getters a feature reads are the gated ones: OFF outside Skyblock (Skyblock Only), and the two
- * through-walls switches are false in a legit jar whatever a copied file says.
+ * Settings for the pre-2.0 mining features, in {@code killer560smod-miningqol.json}; every feature ships OFF except Powder Ghast.
+ * The {@code is...} getters are the gated ones: OFF outside Skyblock, and the through-walls switches are false in a legit jar.
  */
 public final class MiningQolConfig {
 
@@ -49,11 +45,7 @@ public final class MiningQolConfig {
         }
     }
 
-    /**
-     * How Commission Mobs draws a mob (killer560, 2026-11-03: "let me choose outline, fill, fill+outline or glow"). Drawn
-     * with the shared paths: {@code WorldRenderUtils.renderOutlineBoxes}/{@code renderFilledBoxes} for the boxes, and the
-     * vanilla glow outline through the cheatutils WitherGlow mixins Dungeon Mob Highlight's Glow style uses.
-     */
+    /** How Commission Mobs draws a mob: outline, fill, both or the vanilla glow. */
     /** Which drill Swap To Drill On Pigeon picks. */
     public enum PigeonDrillMode {
         AUTO("Auto"),
@@ -73,7 +65,7 @@ public final class MiningQolConfig {
         }
     }
 
-    /** What ranks the hotbar drills for Swap To Drill On Pigeon (drillswap-1114). */
+    /** What ranks the hotbar drills for Swap To Drill On Pigeon. */
     public enum PigeonDrillRank {
         POWDER("Powder Bonus"),
         COMPACT("Compact Level");
@@ -89,7 +81,7 @@ public final class MiningQolConfig {
         }
     }
 
-    /** How the Commission Route gets there (killer560, 2026-11-03: "one for etherwarp one for aote one for walking"). */
+    /** How the Commission Route gets there. */
     public enum CommissionRouteMode {
         WALK("Walk"),
         AOTE("AOTE"),
@@ -137,26 +129,26 @@ public final class MiningQolConfig {
     private boolean commissionInterpolate = true;
     private boolean commissionWaypoints = true;
     private boolean commissionEmissaries = true;
-    /** Commission Mobs (killer560, 2026-11-03: "it should highlight commission mobs as an option as well"). */
+    /** Commission Mobs. */
     private boolean commissionMobs = false;
-    /** Hide Commissions While Powder Mining (killer560, 2026-11-03). */
+    /** Hide Commissions While Powder Mining. */
     private boolean hideCommissionsPowder = true;
     private boolean commissionMobsEsp = false;
     private int commissionMobColor = DEFAULT_COMMISSION_MOB_COLOR;
     private CommissionMobStyle commissionMobStyle = CommissionMobStyle.OUTLINE;
-    /** Completed Commissions in the Commissions menu (killer560, 2026-11-03: "have it highlight completed commissions"). */
+    /** Completed Commissions in the Commissions menu. */
     private boolean commissionMenuHighlight = true;
-    /** Commission Route (killer560, 2026-11-03: "draw a pathfinding line to wherever i need to go to do a comission"). */
+    /** Commission Route. */
     private boolean commissionRoute = false;
     private int commissionRouteColor = DEFAULT_COMMISSION_ROUTE_COLOR;
     private CommissionRouteMode commissionRouteMode = CommissionRouteMode.WALK;
-    /** Route to the nearest Emissary when a commission completes (killer560, 2026-11-03); off pulses the Royal Pigeon slot. */
+    /** Route to the nearest Emissary when a commission completes; off pulses the Royal Pigeon slot. */
     private boolean commissionRouteEmissary = true;
     /** Auto Route To Commission: in the Glacite Tunnels the line goes to the first open routable commission by itself (default off). */
     private boolean commissionAutoRoute = false;
-    /** Pulse the Royal Pigeon's hotbar slot while a claim is due (killer560, 2026-11-03), apart from the route switches. */
+    /** Pulse the Royal Pigeon's hotbar slot while a claim is due, apart from the route switches. */
     private boolean commissionPigeon = true;
-    /** Swap To Drill On Pigeon (killer560, 2026-11-03), cheat-only. */
+    /** Swap To Drill On Pigeon, cheat-only. */
     private boolean pigeonDrill = false;
     private PigeonDrillMode pigeonDrillMode = PigeonDrillMode.AUTO;
     private PigeonDrillRank pigeonDrillRank = PigeonDrillRank.POWDER;
@@ -169,10 +161,10 @@ public final class MiningQolConfig {
     private boolean abilityAlert = false;
     private boolean abilityTimer = true;
     private boolean abilitySound = true;
-    // Wrong Armor Alert (killer560, 2026-11-03: "a mining alert for if you are mining in a non mining armor set")
+    // Wrong Armor Alert
     private boolean wrongArmor = false;
     private boolean wrongArmorSound = true;
-    // Jungle Pickaxe Alert (killer560, 2026-11-05)
+    // Jungle Pickaxe Alert
     private boolean junglePick = false;
     private boolean junglePickSound = true;
     // Crystal Hollows Walls: one color (RGB), opacity (percent) and near-only distance (blocks, 0 = always) per zone
@@ -185,10 +177,9 @@ public final class MiningQolConfig {
     // Carpet Highlighter
     private boolean carpet = false;
     private int carpetColor = DEFAULT_CARPET_COLOR;
-    // Mithril As Stone. (A "universalAccess" switch lived here until mining-1103: a commission that counts everywhere has
-    // no area in its name - "Mithril Miner" - and MiningState.wants already applies it everywhere, so the key is ignored.)
+    // Mithril As Stone
     private boolean mithrilStone = false;
-    // Dark Stone (killer560 2026-11-04): stone-type blocks drawn darker, level in percent
+    // Dark Stone: stone-type blocks drawn darker, level in percent
     private boolean darkStone = false;
     private int darkStoneLevel = 50;
     private boolean darkStoneMithril = false;
@@ -197,16 +188,15 @@ public final class MiningQolConfig {
     private TitaniumMode titaniumMode = TitaniumMode.COMMISSION;
     private int titaniumColor = DEFAULT_TITANIUM_COLOR;
     private boolean titaniumEsp = false;
-    /** With Through Walls: only titanium with a face open to air (owner 2026-11-03: "so you could actually mine it"). */
+    /** With Through Walls: only titanium with a face open to air. */
     private boolean titaniumExposedOnly = true;
     // Raffle Ticket Highlight
     private boolean raffle = false;
     private int raffleColor = DEFAULT_RAFFLE_COLOR;
     private boolean raffleEsp = false;
-    // Resume Held Break After Menus (killer560 2026-11-03: a server menu opening mid-dig let go of his held left click)
+    // Resume Held Break After Menus
     private boolean resumeHeldBreak = false;
-    // Powder Ghast: the one feature here that ships ON (the brief: alert, box and tracer legit and on; party and through
-    // walls off).
+    // Powder Ghast: the one feature here that ships ON (alert, box and tracer; party and through walls off).
     private boolean powderGhast = false;
     private boolean powderGhastTitle = true;
     private boolean powderGhastSound = true;
@@ -217,14 +207,14 @@ public final class MiningQolConfig {
     private int powderGhastTracerColor = DEFAULT_POWDER_GHAST_COLOR;
     private boolean powderGhastTimer = true;
     private boolean powderGhastEsp = false;
-    // Golden Goblin (killer560, 2026-11-03): box + tracer on the Golden and Diamond Goblins. Off by default.
+    // Golden Goblin: box + tracer on the Golden and Diamond Goblins. Off by default.
     private boolean goldenGoblin = false;
     private boolean goldenGoblinBox = true;
     private int goldenGoblinColor = DEFAULT_GOLDEN_GOBLIN_COLOR;
     private int diamondGoblinColor = DEFAULT_DIAMOND_GOBLIN_COLOR;
     private boolean goldenGoblinTracer = true;
     private boolean goldenGoblinEsp = false;
-    // Fiesta Flask Timer (fiestaflask-1116): the switch ships OFF; the alert and the pause rule ON.
+    // Fiesta Flask Timer: the switch ships OFF; the alert and the pause rule ON.
     private boolean fiestaFlask = false;
     private boolean fiestaFlaskAlert = true;
     private int fiestaFlaskWarn = 0;
@@ -283,10 +273,10 @@ public final class MiningQolConfig {
                     int i = z.ordinal();
                     cfg.chWallColor[i] = intOr(o, "chWall" + z.key + "Color", cfg.chWallColor[i]) & 0xFFFFFF;
                     if (z == CrystalHollowsWalls.Zone.NUCLEUS && cfg.chWallColor[i] == 0xFF55FF) {
-                        cfg.chWallColor[i] = z.defaultColor; // the old pink default moves to white (2026-11-04)
+                        cfg.chWallColor[i] = z.defaultColor; // old pink default moves to white
                     }
                     if (i < 4 && cfg.chWallColor[i] == OLD_WALL_DEFAULTS[i]) {
-                        cfg.chWallColor[i] = z.defaultColor; // the old defaults moved to the map's zone colors (2026-11-06)
+                        cfg.chWallColor[i] = z.defaultColor; // old defaults move to the map's zone colors
                     }
                     cfg.chWallOpacity[i] = Math.max(CrystalHollowsWalls.MIN_OPACITY, Math.min(100,
                             intOr(o, "chWall" + z.key + "Opacity", cfg.chWallOpacity[i])));
@@ -590,7 +580,7 @@ public final class MiningQolConfig {
         commissionRouteEmissary = v;
     }
 
-    /** Commission Route as set: its own switch, not gated by the Commission HUD (killer560, 2026-11-03). */
+    /** Commission Route as set: its own switch, not gated by the Commission HUD. */
     public boolean isCommissionRoute() {
         return commissionRoute && sb();
     }
@@ -939,7 +929,7 @@ public final class MiningQolConfig {
         raffleEsp = v;
     }
 
-    // ---- Powder Ghast (killer560, 2026-11-03: "also add powder ghast alerts tracers and esp and such")
+    // ---- Powder Ghast
     /** The feature switch as gated: OFF outside Skyblock. {@link PowderGhast} also needs the Dwarven Mines. */
     public boolean isPowderGhast() {
         return powderGhast && sb();
@@ -1082,7 +1072,7 @@ public final class MiningQolConfig {
         goldenGoblinEsp = v;
     }
 
-    // ---- Fiesta Flask Timer (fiestaflask-1116)
+    // ---- Fiesta Flask Timer
     public boolean isFiestaFlask() { return fiestaFlask && sb(); }
 
     public boolean isFiestaFlaskRaw() { return fiestaFlask; }

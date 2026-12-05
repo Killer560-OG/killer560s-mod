@@ -21,21 +21,12 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Three of the pre-2.0 mining highlights (killer560 2026-11-01), each its own switch:
- * <ul>
- *   <li><b>Carpet Highlighter</b> (legit): the Dwarven Mines' unbreakable carpets inside ore veins - a gray, light blue or
- *       light gray carpet on a Sea Lantern, the shape the CarpetHighlighter keys on (LGPL-3.0, read for behavior
- *       only) - filled in a color of his choice, so he stops swinging at them.</li>
- *   <li><b>Titanium Highlight</b> (legit; through walls in the cheat build only): Titanium is Polished Diorite in the Dwarven
- *       Mines (hypixelskyblock wiki, Titanium Ore). Always, or only the blocks an open commission wants: "Titanium Miner"
- *       anywhere, "Royal Mines Titanium" for a block that is in the Royal Mines ({@link MinesAreaMap}; a block of unknown
- *       area by the area he stands in).</li>
- *   <li><b>Raffle Ticket Highlight</b> (legit; through walls in the cheat build only): during the Dwarven Mines Raffle, a box
- *       round each raffle ticket on the ground - a dropped item named "Raffle Ticket", a dropped Name Tag (the wiki's ticket
- *       icon), or a stand named "Raffle Ticket".</li>
- * </ul>
- * Blocks follow the server's block updates the tick they arrive (and a new chunk's blocks the tick it loads), with a
- * {@link BlockScan} of 48 blocks round him every second as the safety net; the world is never changed and nothing is sent.
+ * Three pre-2.0 mining highlights, each its own switch: Carpet Highlighter (unbreakable carpets on a Sea Lantern inside ore
+ * veins, drawn as red carpet), Titanium Highlight (Polished Diorite; always or only what an open commission wants, by the
+ * block's own area via {@link MinesAreaMap}) and Raffle Ticket Highlight (boxes on dropped raffle tickets). Titanium and
+ * tickets go through walls in the cheat build only.
+ * Blocks follow the server's block updates the tick they arrive (and a new chunk's blocks as it loads), with a
+ * {@link BlockScan} of 48 blocks every second as the safety net; the world is never changed and nothing is sent.
  */
 public final class MiningHighlights {
 
@@ -86,9 +77,8 @@ public final class MiningHighlights {
         if (ticks % 5 == 0) {
             tickets = cfg.isRaffle() ? findTickets(client) : List.of();
         }
-        // Blocks are event-driven (onBlockChanged / onChunkLoaded; killer560 2026-11-03: "make it update stuff like
-        // highlighted blocks faster"). The rule is re-read every tick and a change of it rescans at once; the full scan
-        // every 20 ticks is only the safety net (it also drops what is now out of range).
+        // Blocks are event-driven (onBlockChanged / onChunkLoaded). The rule is re-read every tick and a change of it
+        // rescans at once; the full scan every 20 ticks is only the safety net (it also drops what is now out of range).
         updateRule(cfg);
         String key = ruleKey(cfg);
         if (!key.equals(lastRuleKey) || ticks % 20 == 0) {
@@ -109,7 +99,7 @@ public final class MiningHighlights {
         } else if (cfg.getTitaniumMode() == MiningQolConfig.TitaniumMode.ALWAYS) {
             titaniumRule = ALWAYS;
         } else {
-            // Commission Area: each block by the area IT is in (killer560, 2026-11-03), unknown ones by his own area.
+            // Commission Area: each block by the area IT is in, unknown ones by his own area.
             MiningState.Wanted w = MiningState.wanted("Titanium", false);
             titaniumRule = w.any() ? new TitaniumRule(w, MiningState.area()) : null;
         }
@@ -156,8 +146,7 @@ public final class MiningHighlights {
         publishCarpetKeys(carpetSet);
     }
 
-    // ---- carpet retexture (killer560, 2026-11-03: "make them the red carpet texture not just a highlight. otherwise
-    // different colored carpets look weird"). The mesher draws each highlighted carpet with the red carpet's model.
+    // ---- carpet retexture: the mesher draws each highlighted carpet with the red carpet's model.
     private static volatile java.util.Set<Long> carpetKeys = java.util.Set.of();
     private static volatile BlockState redCarpet;
     private static final java.util.concurrent.atomic.AtomicLong carpetSwaps = new java.util.concurrent.atomic.AtomicLong();
@@ -190,7 +179,7 @@ public final class MiningHighlights {
         }
         dirtySections(mc, done);
         // A section being compiled right now finishes with the old answer and a mark made meanwhile can be lost: mark again
-        // a few ticks on (the carpet-texture case saw the single mark leave the carpets unchanged).
+        // a few ticks on.
         redirty.addAll(done);
         redirtyAt = ticks + 10;
     }
@@ -380,8 +369,7 @@ public final class MiningHighlights {
             boolean exposedOnly = walls && cfg.isTitaniumExposedOnly();
             var mc = net.minecraft.client.Minecraft.getInstance();
             var level = mc.level;
-            // Not Through Walls (owner 2026-11-03: "should show the full block ... but only if it is in my line of sight"):
-            // a block he can see gets its whole box drawn without depth (all edges), one he cannot see gets nothing.
+            // Not Through Walls: a block he can see gets its whole box drawn without depth, one he cannot see gets nothing.
             if (!walls) {
                 fill = WALL_FILLS;
                 line = WALL_LINES;

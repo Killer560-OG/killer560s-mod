@@ -19,19 +19,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Etherwarping for the auto fairy soul modes. CHEAT BUILD ONLY.
+ * Etherwarping for the auto fairy soul modes. CHEAT BUILD ONLY. Reuses the Interactive Map's machinery:
+ * {@code livemap/autoclear/TeleportUtils} (voxel traversal and the etherwarp raycast), {@code EtherwarpPathfinder}
+ * (multi-threaded A* over etherwarp raycasts) and {@code ClearExecutor} (item swap, forced sneak, the rotated use-item
+ * packet, one hop per tick, server position sync); {@code ClearExecutor.setExternalOwner(boolean)} stops it canceling
+ * a queue this feature owns while the Interactive Map's own "Teleport Pathing" toggle is off.
  * <p>
- * Everything here is the Interactive Map's own machinery, reused rather than rewritten:
- * {@code livemap/autoclear/TeleportUtils} (the voxel traversal, {@code etherwarpable}, {@code getEtherwarpDirection},
- * {@code nearestEtherwarpable} - the same etherwarp raycast the Etherwarp Overlay draws with),
- * {@code livemap/autoclear/EtherwarpPathfinder} (multi-threaded A* over etherwarp raycasts + path smoothing) and
- * {@code livemap/autoclear/ClearExecutor} (item swap, forced sneak, the rotated use-item packet, one hop per tick,
- * server position sync). The only change made to the Interactive Map code is
- * {@code ClearExecutor.setExternalOwner(boolean)}, which stops the executor canceling a queue that this feature owns
- * while the Interactive Map's own "Teleport Pathing" toggle is off; Interactive Map behavior is unchanged.
- * <p>
- * The item is whatever etherwarp item is actually in the hotbar (anything with the {@code ethermerge} tag, or an
- * {@code ETHERWARP_CONDUIT}), and the range is Hypixel's 57 blocks plus the item's own {@code tuned_transmission}.
+ * The item is whatever etherwarp item is in the hotbar (the {@code ethermerge} tag, or an {@code ETHERWARP_CONDUIT}),
+ * with Hypixel's 57 blocks of range plus the item's {@code tuned_transmission}.
  */
 public final class EtherwarpHopper {
 
@@ -76,8 +71,7 @@ public final class EtherwarpHopper {
 
     private static CompoundTag tag(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return null;
-        // Read-only view: range() reads all nine hotbar slots every tick the floor graph is kept warm, and copyTag()
-        // there deep-copied every Skyblock item's whole ExtraAttributes tree each time (fps-auto-1015).
+        // Read-only view: range() reads all nine hotbar slots every tick, and copyTag() deep-copied every item's ExtraAttributes each time.
         return com.killer560.hub.util.ItemNbt.view(stack);
     }
 
@@ -162,8 +156,7 @@ public final class EtherwarpHopper {
         PLANNER.submit(() -> {
             List<EtherwarpPathfinder.Node> path = null;
             try {
-                // no dungeon layout - this is the plain single-goal search (findDungeonPath's room chaining is
-                // Catacombs-only), so the layout argument is never touched
+                // No dungeon layout: this is the plain single-goal search, so the layout argument is never touched.
                 path = EtherwarpPathfinder.findPath(from, target, cfg, range, false, null);
             } catch (RuntimeException ignored) {
                 // a chunk swapped out mid-search
@@ -195,8 +188,7 @@ public final class EtherwarpHopper {
     /** Same search knobs the Interactive Map uses, with a longer timeout (open-world distances, not one room). */
     private static EtherwarpPathfinder.PathConfig pathConfig() {
         LiveMapConfig cfg = LiveMapConfig.getInstance();
-        // Path Threads was removed from LiveMapConfig (killer560: thread count is no longer a user setting -
-        // see EtherwarpPathfinder.threadsFor); PathConfig no longer carries one at all.
+        // Path Threads is no longer a user setting (see EtherwarpPathfinder.threadsFor).
         return new EtherwarpPathfinder.PathConfig(cfg.getYawStep(), cfg.getPitchStep(), cfg.getHWeight(),
                 Math.max(1500L, cfg.getTimeoutMs() * 3L));
     }

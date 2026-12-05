@@ -9,16 +9,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Nickhider names from chat (killer560, 2026-11-01: "it doesnt randomize names from things like friends joining or
- * leaving or ..."). Randomize Others only knew the players on the tab list and in the world, so a friend or guild
- * member logging in elsewhere, a private message, party or guild chat from another server and the party/friend/guild
- * notices all showed real names. Every chat line Hypixel uses to show another player's name is read here, and each
- * name it names joins the Nickhider's seen players before the line is first drawn (the table is rebuilt on the next
- * frame), so the line itself already shows the fake name.
+ * Nickhider names from chat. Every chat line Hypixel uses to show another player's name (friend or guild logins, private,
+ * party and guild messages, party/friend/guild notices) is read here, and each name joins the Nickhider's seen players
+ * before the line is first drawn, so the line already shows the fake name.
  *
  * <p>Every pattern is anchored on the whole line and its name group is {@code [A-Za-z0-9_]{3,16}} behind an optional
- * Hypixel rank tag: a wrong word taken for a name would be replaced everywhere it is drawn, so only exact line shapes
- * are read. Nothing here is sent anywhere; the line itself is untouched (the renaming is render-side, NameReplacer).
+ * Hypixel rank tag: a wrong word taken for a name would be replaced everywhere, so only exact line shapes are read.
+ * Nothing is sent anywhere; the line itself is untouched (the renaming is render-side, NameReplacer).
  */
 public final class ChatNames {
 

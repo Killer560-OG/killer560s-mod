@@ -21,14 +21,11 @@ import java.util.concurrent.Executors;
  * Fairy soul guidance: which souls are still missing on this island, in what order to collect them, and pointing the
  * navigation at the next one.
  * <p>
- * Soul locations come from the island graph itself - the reference tags the soul nodes {@code fairy_soul}
- * (see {@code data/model/graph/GraphNodeTag.kt}), and the counts match the public
- * {@code constants/fairy_souls.json} island by island (Hub 80, Crimson Isle 29, Spider's Den 19, ...), so no second
- * data source is needed. Found state is tracked in {@link FairySoulStore}.
+ * Soul locations come from the island graph itself (nodes tagged {@code fairy_soul}), whose counts match the public
+ * {@code constants/fairy_souls.json}. Found state is tracked in {@link FairySoulStore}.
  * <p>
- * The two chat lines Hypixel sends are the ones other implementations both match:
- * "SOUL! You found a Fairy Soul!" and "You have already found that Fairy Soul!" - both mean the soul closest to the
- * player was collected (the second one means it was already collected on this profile).
+ * Both Hypixel chat lines, "SOUL! You found a Fairy Soul!" and "You have already found that Fairy Soul!", mean the
+ * soul closest to the player was collected.
  */
 public final class FairySoulsFeature {
 
@@ -47,8 +44,7 @@ public final class FairySoulsFeature {
     private static boolean routing;
     private static boolean guiding;
     private static String autoStartedIsland;
-    /** Real head centres of souls whose stand has been seen (node block position -> centre); the graph node is only a
-     *  walkable spot up to 3.6 blocks from the stand (doc-fairy-1101). Cleared when the island changes. */
+    /** Real head centres of souls whose stand has been seen (node block position -> centre); the graph node is only a walkable spot up to 3.6 blocks from the stand. Cleared when the island changes. */
     private static final Map<Long, Vec3> STANDS = new HashMap<>();
     private static String standsIsland;
 
@@ -61,8 +57,7 @@ public final class FairySoulsFeature {
         return STANDS.get(key(x, y, z));
     }
 
-    /** Head centre of an armor stand, from vanilla's own model: the head part pivots 1.501 - 1/16 above the feet
-     *  (0.5 x on a small stand) and the skull block drawn on it is 0.5 x 1.1875 tall, centred 0.297 above the pivot. */
+    /** Head centre of an armor stand from vanilla's model: the head part pivots 1.501 - 1/16 above the feet (0.5 x on a small stand), and the skull block drawn on it is 0.5 x 1.1875 tall, centred 0.297 above the pivot. */
     public static Vec3 headCentre(ArmorStand s) {
         return s.position().add(0, (s.isSmall() ? 0.5 : 1.0) * 1.7354, 0);
     }
@@ -104,15 +99,10 @@ public final class FairySoulsFeature {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && AutoSoulRunner.isActive();
     }
 
-    /**
-     * The guide, the found-soul log and Hypixel's soul lines are wanted: the Fairy Souls switch is on, or Auto Fairy
-     * Souls is running (killer560, 2026-10-17: "you shouldn't have to have the fairy soul setting on for auto fairy
-     * souls to work").
-     */
+    /** The guide, the found-soul log and Hypixel's soul lines are wanted: the Fairy Souls switch is on, or Auto Fairy Souls is running. */
     public static boolean soulsWanted() { return PathfindingConfig.getInstance().isFairySouls() || autoRunning(); }
 
-    /** A progress line: chat for the legit guide, the log while Auto Fairy Souls runs (automation says only
-     *  started/stopped, corrections and real failures, killer560 2026-10-16). */
+    /** A progress line: chat for the legit guide, the log while Auto Fairy Souls runs (automation says only started/stopped, corrections and failures). */
     public static void say(String feature, Component... parts) {
         if (autoRunning()) {
             ModChat.log(feature, parts);
@@ -175,12 +165,7 @@ public final class FairySoulsFeature {
             return;
         }
         if (graph.withTag(IslandGraph.TAG_FAIRY_SOUL).isEmpty()) {
-            // killer560, 2026-09-21: "it says they have all been claimed" / "it said it couldn't find fairy
-            // souls that needed to be found" - a graph with zero fairy_soul nodes (Dungeon Hub has none at
-            // all; a not-yet-updated community graph can be missing them for an island that does have real
-            // souls) used to fall straight into the "already logged as found" message below, which is a lie -
-            // there was never anything here for the found-log to track, so say that instead of implying his
-            // tracking is complete when it was never consulted at all.
+            // A graph with zero fairy_soul nodes (e.g. Dungeon Hub) must not fall into the "already logged as found" message, which would be a lie.
             ModChat.send(CHAT, ModChat.bad(IslandDetector.islandName().isEmpty() ? "This island" : IslandDetector.islandName()),
                     ModChat.bad(" has no Fairy Souls to find "),
                     ModChat.dim("(or the island graph doesn't have them mapped yet)."));
@@ -263,11 +248,9 @@ public final class FairySoulsFeature {
     }
 
     /**
-     * How "far apart" two souls are for the route order. Walking is measured in real graph distance; an etherwarp
-     * chain is measured in walk-equivalent blocks (one ~50 block hop costs about as much time as walking 4.5 blocks)
-     * plus a per-hop penalty that depends on the auto mode - so mode WALK practically never prefers warping, mode
-     * ETHERWARP warps when it clearly wins, and mode FAST_ETHERWARP orders the route as if warping is free.
-     * Without auto walking (display-only guidance) it is plain graph distance.
+     * How "far apart" two souls are for the route order. Walking is real graph distance; an etherwarp chain is measured
+     * in walk-equivalent blocks (a ~50 block hop ~ 4.5 blocks of walking) plus a per-hop penalty by auto mode. Without
+     * auto walking it is plain graph distance.
      */
     static GraphPathfinder.LegCost costFor(PathfindingConfig cfg) {
         if (!cfg.isAutoSouls()) return GraphPathfinder.GRAPH_DISTANCE;
@@ -397,8 +380,7 @@ public final class FairySoulsFeature {
         if (guiding && !routing && !NavigationManager.isActive() && !queue.isEmpty()) {
             navigateToCurrent();
         }
-        // the finder is simply on while the switch is: once per arrival on an island that still has unfound souls
-        // (a Stop sticks until the next island)
+        // The finder is on while the switch is: once per arrival on an island with unfound souls (a Stop sticks until the next island).
         if (!guiding && cfg.isFairySouls() && !island.equals(autoStartedIsland) && client.player != null) {
             IslandGraph graph = GraphRepository.get(island);
             if (graph != null && !unfound(graph).isEmpty()) {

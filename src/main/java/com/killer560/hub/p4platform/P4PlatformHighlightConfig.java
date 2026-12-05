@@ -10,9 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted P4 Platform Highlight settings - see {@link P4PlatformHighlightFeature}'s class doc for the
- *  real "highlight the 3x3 you need to mine after Goldor dies" this is built on. Ships
- *  disabled by default, same as every other new feature in this mod. */
+/** Persisted P4 Platform Highlight settings ({@link P4PlatformHighlightFeature}); default disabled. */
 public final class P4PlatformHighlightConfig {
 
     private static final Path CONFIG_PATH =
@@ -49,7 +47,7 @@ public final class P4PlatformHighlightConfig {
             P4PlatformHighlightConfig cfg = new P4PlatformHighlightConfig();
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
             instance = cfg;
-            // p4style-1129: Filled Box and Color moved into the shared solver highlight rows (SolverEspConfig); carry an old file's values over once.
+            // Filled Box and Color moved into the shared solver highlight rows (SolverEspConfig); carry an old file's values over once.
             if (obj.has("filled") || obj.has("color")) {
                 SolverEspConfig se = SolverEspConfig.getInstance();
                 se.setWaypointStyle(SolverEspConfig.Solver.P4_PLATFORM, ConfigJson.getBool(obj, "filled", true)

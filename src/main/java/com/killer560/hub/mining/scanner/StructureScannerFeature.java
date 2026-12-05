@@ -33,16 +33,12 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * Structure Scanner (CHEAT BUILD ONLY, not automation): the "illegal map" half of killer560's Crystal Hollows map spec
- * (MINING-PLAN.md 1c) - it reads every chunk of the Crystal Hollows the client loads for each structure's block column
- * ({@link ChSignature}) and marks what it finds with a named waypoint, without your having to walk in. Each chunk is
- * scanned once per lobby (killer560, 2026-11-04: "it should do a scan of every chunk once for the structures"), one per
- * tick, as it arrives ({@code CHUNK_LOAD}) plus the ones already loaded when it is switched on; only the chunk sections
- * whose palette holds a column's first block are read. It reads blocks the client already has and never clicks, moves or
- * sends anything; it is cheat-only because knowing a structure you have not seen is information the game does not give you.
+ * Structure Scanner (CHEAT BUILD ONLY): reads every Crystal Hollows chunk the client loads for each structure's block
+ * column ({@link ChSignature}) and marks finds with a named waypoint without walking in. Each chunk is scanned once per
+ * lobby, one per tick, as it arrives plus those already loaded when switched on; only sections whose palette holds a
+ * column's first block are read. It never clicks, moves or sends; cheat-only because it reveals unseen structures.
  *
- * <p>With Show On Map, finds are added to the Crystal Hollows Map as SCANNED; {@code ChShare} never sends a scanned
- * find to other players.
+ * <p>With Show On Map, finds are added to the Crystal Hollows Map as SCANNED; {@code ChShare} never sends a scanned find.
  */
 public final class StructureScannerFeature {
 
@@ -314,7 +310,7 @@ public final class StructureScannerFeature {
             rgba[i * 4 + 3] = 1f;
         }
         WorldRenderUtils.renderOutlineBoxes(context, boxes, rgba, n, 3f, true);
-        // The structure's name over each box, through walls like the box (killer560, 2026-11-04).
+        // The structure's name over each box, through walls like the box.
         for (int i = 0; i < n; i++) {
             BlockPos p = FOUND_AT.get(i);
             if (FOUND_KIND.get(i).mapStructure == ChStructure.CRYSTAL_NUCLEUS) {

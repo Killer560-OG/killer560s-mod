@@ -25,16 +25,12 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Pickobulus Estimate (legit, both builds; killer560 2026-11-01: "a estimate for where my pickobulus will go").
- *
- * <p>While he holds a tool whose lore names the Pickobulus ability and it is not on cooldown (the tab list's "Pickaxe
- * Ability:" widget says "Pickobulus: Available", or is not shown), every block the ability would break is outlined. The
- * model is the PickobulusHelper (LGPL-3.0, read for behavior only, no code taken): Pickobulus is thrown from
- * 0.53625 blocks above the eye, lands on the first block in a 20-block line of sight, and breaks the blocks with an exposed
- * face (air on at least one side) within 3 blocks of where it lands (a 6x6x6 box round the landing block). Which blocks
- * break depends on the island: in the Dwarven Mines, Gold Mine and Deep Caverns only the ore and mineable blocks, in the
- * Crystal Hollows and the Glacite Mineshafts everything, and in the Glacite Tunnels the tunnel ores. It is an estimate:
- * nothing is used, clicked or sent.
+ * Pickobulus Estimate (legit, both builds): while he holds a tool whose lore names Pickobulus and it is not on cooldown
+ * (the tab's "Pickaxe Ability:" widget says "Available", or is not shown), every block the ability would break is outlined.
+ * Model: thrown from 0.53625 blocks above the eye, lands on the first block in a 20-block line of sight, breaks blocks
+ * with an exposed face within 3 blocks of the landing. Which blocks break depends on the island (ores and mineable blocks
+ * in the Dwarven Mines, Gold Mine and Deep Caverns; everything in the Crystal Hollows and Mineshafts; tunnel ores in the
+ * Glacite Tunnels). An estimate only: nothing is used, clicked or sent.
  */
 public final class PickobulusEstimate {
 
@@ -60,18 +56,16 @@ public final class PickobulusEstimate {
     private static final BoxBatch LINES = new BoxBatch();
 
     /**
-     * Hypixel's own Pickobulus chat lines (killer560's 26.3 log, 2026-11-02), anchored whole lines, so a player's chat
-     * ("Bob: You used your ...") can never match. Used: the ability went off; ready: it is back.
+     * Hypixel's own Pickobulus chat lines, anchored whole lines, so a player's chat can never match. Used: the ability
+     * went off; ready: it is back.
      */
     private static final Pattern USED = Pattern.compile(
             "^(?:You used your Pickobulus Pickaxe Ability!|Your Pickobulus destroyed \\d{1,4} blocks?!)$");
     private static final Pattern READY = Pattern.compile("^Pickobulus is now available!$");
     private static final Pattern REFUSED = Pattern.compile("^This ability is on cooldown for \\d{1,4}s\\.$");
     /**
-     * How long a chat line outranks the tab list. Hypixel refreshes the "Pickaxe Ability:" widget slowly, so right after
-     * a use it still says "Available" and right after "is now available!" it still shows seconds: reading the tab alone
-     * kept the outlines up for a while after each use and kept them away for a while after it came back (killer560,
-     * 2026-11-03, mining-1103).
+     * How long a chat line outranks the tab list: Hypixel refreshes the "Pickaxe Ability:" widget slowly, so reading the
+     * tab alone kept the outlines up after a use and away after it came back.
      */
     static final long CHAT_WINS_MS = 15_000L;
     /** A use line outranks a stale "Available" in the tab until its ready line comes, at most this long. */

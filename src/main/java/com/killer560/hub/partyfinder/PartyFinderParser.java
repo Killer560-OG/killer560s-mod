@@ -13,8 +13,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Party Finder lore parsing - a port of (regexes, data model,
- *  join-status rules). Pure functions; {@link PartyFinderOverlay} decides when to call them. */
+/** Party Finder lore parsing (regexes, data model, join-status rules). Pure functions; {@link PartyFinderOverlay} decides when to call them. */
 public final class PartyFinderParser {
 
     public static final String PARTY_FINDER_TITLE = "Party Finder";
@@ -23,17 +22,9 @@ public final class PartyFinderParser {
     public static final int GATE_CLASS_SLOT = 45;
 
     private static final Pattern TYPE = Pattern.compile("^Dungeon: (Master Mode )?(The Catacombs)$");
-    /** "Floor: Floor VII", or "Floor: Entrance" (floor 0, Hypixel's key "0" for its times). The reference matches only the
-     *  first, which left an Entrance party with floor -1 and no PB for anyone. */
+    /** "Floor: Floor VII", or "Floor: Entrance" (floor 0, Hypixel's key "0" for its times). */
     private static final Pattern FLOOR = Pattern.compile("^Floor: (?:Floor ([IV]+)|(Entrance))$");
-    // killer560 9.1: was anchored ^...$ (the whole line had to be EXACTLY " Name: Class (Level)", nothing
-    // after), so anything appended to that line - most notably another mod restyling the same lore (the
-    // Party Finder Overview tacking its own extra stats on the end every tick; see
-    // DetectedMods#isDevonianPartyFinderOverviewOn, found 2026-09-21 as the cause of "the current style does
-    // not work") - broke the match completely and silently emptied the whole party: no members, "Missing:"
-    // listed every class, no per-player PB, ever. The leading "^ " is kept (real Hypixel lines always start
-    // with exactly one space then the name - that part was never the problem), only the trailing "$" is
-    // dropped and matched with find() instead of matches(), so trailing decoration no longer kills the line.
+    // Not anchored with a trailing "$" (matched with find()), so text another mod appends to the line does not empty the party. The leading "^ " stays: real lines start with one space.
     static final Pattern USER_ROLE = Pattern.compile("^ (\\w{1,16}): (Healer|Tank|Mage|Berserk|Archer) \\((\\d+)\\)");
     private static final Pattern LOW_CATA = Pattern.compile("^Requires Catacombs Level \\d+!$");
     private static final Pattern LOW_ROLE = Pattern.compile("^Requires a Class at Level \\d+!$");
@@ -61,12 +52,7 @@ public final class PartyFinderParser {
     /** @return the party shown by a Party Finder head, or null for anything else. */
     public static Party parse(int slot, ItemStack stack, DungeonClass currentRole) {
         if (stack == null || stack.isEmpty() || !stack.is(Items.PLAYER_HEAD)) return null;
-        // The SERVER's lore for this slot when we have it, the live stack only as a fallback.
-        //
-        // The Party Finder Overview rewrites this lore in place every tick, so the live stack holds its
-        // edits rather than Hypixel's text - which is what emptied this overlay entirely (2026-09-21). Loosening
-        // the regexes recovered some of it, but no parser can be made proof against arbitrary rewriting by an
-        // arbitrary mod. The packet copy cannot be rewritten by anyone. See PartyFinderLoreCache.
+        // The SERVER's lore for this slot when we have it (another mod may rewrite the live stack), the live stack as a fallback. See PartyFinderLoreCache.
         List<String> fromServer = PartyFinderLoreCache.serverLore(slot);
         return parse(slot, fromServer != null ? fromServer : loreStrings(stack), currentRole);
     }

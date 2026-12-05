@@ -20,28 +20,20 @@ import java.util.regex.Pattern;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Reads Hypixel's own fairy soul menu and syncs the found-soul log to it.
- * <p>
- * The menu is the "Fairy Souls Guide" chest (SkyBlock Menu -&gt; Quest Log -&gt; Fairy Souls, also reachable from Tia
- * the Fairy): one item per island, named exactly as the island is named ("Hub", "The Farming Islands", "Spider's Den",
- * ...), whose lore carries a "Fairy Souls: found/total" line. Those two strings are the same ones the reference matches in
- * {@code features/misc/FastFairySoulsPathfinder.kt} (inventory name {@code "Fairy Souls Guide"}, lore pattern
- * {@code "Fairy Souls: (?<found>.*)/(?<total>.*)"}), read with {@code IslandType.getByNameOrNull(stack.cleanName)}.
- * <p>
- * What each state does to the log (killer560's request):
+ * Reads Hypixel's own "Fairy Souls Guide" chest (one item per island, whose lore carries "Fairy Souls: found/total")
+ * and syncs the found-soul log to it:
  * <ul>
  * <li>found == total: every soul of that island is marked found.</li>
  * <li>found == 0: the island's per-soul records are cleared.</li>
- * <li>anything in between: per-soul records are kept and the island is flagged "partially known" - Hypixel only says
- * how many souls were found, never which ones, so the rest has to come from chat as you collect them.</li>
+ * <li>in between: per-soul records are kept and the island is flagged "partially known" (the menu says how many were
+ * found, never which), so the rest comes from chat as you collect them.</li>
  * </ul>
  */
 public final class FairySoulMenu {
 
     private static final String CHAT = "Fairy Souls";
     private static final Pattern LORE_COUNT = Pattern.compile("Fairy Souls:\\s*(\\d+)\\s*/\\s*(\\d+)");
-    /** The reference matches exactly "Fairy Souls Guide"; this also accepts any other menu whose title mentions Fairy
-     *  Souls, since the island-name + "Fairy Souls: x/y" lore check below is what actually identifies the items. */
+    /** Also accepts any menu whose title mentions Fairy Souls: the island-name + "Fairy Souls: x/y" lore check is what identifies the items. */
     private static final String MENU_TITLE = "Fairy Soul";
 
     private static Screen lastScreen;
@@ -79,11 +71,7 @@ public final class FairySoulMenu {
         apply(counts);
     }
 
-    /**
-     * Content hash of the read counts. {@code Map#hashCode} cannot be used here: the values are {@code int[]}, whose
-     * hashCode is identity-based, so a fresh read of the SAME menu hashed differently every tick and the "wait until
-     * the contents stop changing" check below never settled - the sync never ran at all.
-     */
+    /** Content hash of the read counts; {@code Map#hashCode} can't be used because the {@code int[]} values hash by identity, so the "contents stopped changing" check never settled. */
     private static int signature(Map<String, int[]> counts) {
         int hash = 0;
         for (Map.Entry<String, int[]> e : counts.entrySet()) {
@@ -138,8 +126,7 @@ public final class FairySoulMenu {
                 if (graph != null) {
                     graphs.add(graph);
                 } else if (total > 0 && found >= total) {
-                    // need the graph to mark the individual souls - fetch it so the next menu open (or island
-                    // visit) can complete the sync
+                    // need the graph to mark the individual souls: fetch it so the next menu open (or island visit) completes the sync
                     GraphRepository.ensureLoading(island, false);
                 }
             }

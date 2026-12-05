@@ -9,8 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted "No Fire" toggle - hides the full-screen fire overlay that renders when the player is
- *  on fire, so it doesn't obscure the screen while fighting/dungeoning. */
+/** Persisted "No Fire" toggle: hides the full-screen fire overlay drawn while the player is on fire. */
 public final class NoFireConfig {
 
     private static final Path CONFIG_PATH =

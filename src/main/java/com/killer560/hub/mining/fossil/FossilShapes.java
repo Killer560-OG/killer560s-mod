@@ -5,9 +5,7 @@ import java.util.List;
 
 /**
  * The eight Glacite fossils as the Fossil Excavator's 9x6 grid shows them, the orientations Hypixel uses for each, and the
- * "Fossil Excavation Progress" percentage one uncovered tile of each shows (one tile over the fossil's tile count). The
- * shapes, orientations and percentages are the ({@code dwarven/fossil/FossilTypes}); the solver around them is
- * this mod's own.
+ * "Fossil Excavation Progress" percentage one uncovered tile of each shows (one tile over the fossil's tile count).
  */
 public final class FossilShapes {
 

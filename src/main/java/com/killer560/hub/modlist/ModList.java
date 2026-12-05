@@ -120,8 +120,7 @@ public final class ModList {
             Map<String, Entry> all = new LinkedHashMap<>();
             for (ModContainer c : FabricLoader.getInstance().getAllMods()) {
                 Entry e = new Entry(c);
-                // killer560, 2026-11-05: no Minecraft, Java or Fabric API rows, no libraries, and none of the jars a
-                // mod bundles inside itself ("why is our mod the includes 12 mods"); only the mods a player installed.
+                // Only mods a player installed: no Minecraft, Java or Fabric API rows, libraries or bundled jars.
                 if (!e.library && !HIDDEN.contains(e.id) && c.getContainingMod().isEmpty()
                         && (e.parentId == null || !HIDDEN.contains(e.parentId))) {
                     all.put(e.id, e);

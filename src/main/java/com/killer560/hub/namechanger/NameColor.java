@@ -11,19 +11,15 @@ import java.util.Locale;
 import com.killer560.hub.util.ChatColors;
 
 /**
- * Color handling for Name Changer's display names. killer560 (2026-09-20): "instead of using color codes I
- * select a color for it" - the tab now opens this mod's own {@code ColorPickerScreen} and stores an ARGB int
- * per name.
+ * Color handling for Name Changer's display names: the tab opens this mod's own {@code ColorPickerScreen} and stores an
+ * ARGB int per name.
  * <p>
- * Names still travel through {@link NameReplacer} as plain strings with legacy {@code §} codes (that's what
- * makes the replacement keep the original text's click/hover events), and legacy codes only cover the 16 chat
- * colors - so a picked color is snapped to the nearest of those, not written as a true RGB style.
- * {@link #migrate} pulls the color out of a display name that was typed with {@code &} / {@code §} codes
- * before this change, so an existing setup keeps looking exactly the same.
+ * Names travel through {@link NameReplacer} as plain strings with legacy {@code §} codes (so the replacement keeps the
+ * original text's click/hover events), and legacy codes only cover the 16 chat colors, so a picked color is snapped to
+ * the nearest of those. {@link #migrate} pulls the color out of a display name typed with {@code &} / {@code §} codes.
  * <p>
- * Your OWN name is not snapped any more (killer560, 2026-11-01: "the color i select is not what always shows up for the
- * preview or my actual color"): a color that is not one of the 16 is painted as a true color per letter, the same
- * {@code §x} escape a fade uses, which every place this mod paints a name already decodes ({@link #iterateFormatted}).
+ * Your OWN name is not snapped: a color that is not one of the 16 is painted as a true color per letter, the same
+ * {@code §x} escape a fade uses, which every place this mod paints a name decodes ({@link #iterateFormatted}).
  */
 public final class NameColor {
 
@@ -109,19 +105,17 @@ public final class NameColor {
     }
 
     /**
-     * Cosmetics tab: "allow them to fade the color" (killer560). A per-letter true-RGB gradient from {@code fromArgb}
-     * to {@code toArgb} across the letters of {@code text}, written as one {@code §x§R§R§G§G§B§B} prefix per letter.
+     * Cosmetics tab fade: a per-letter true-RGB gradient from {@code fromArgb} to {@code toArgb} across the letters of
+     * {@code text}, written as one {@code §x§R§R§G§G§B§B} prefix per letter.
      * <p>
-     * <b>Vanilla does not read that escape.</b> {@code StringDecomposer.iterateFormatted} (javap, 26.1.2 and 26.2) skips
-     * {@code §x} as an unknown code and then applies each {@code §<hex digit>} as a LEGACY color, so every letter took
-     * the 16-color code of its blue channel's low nibble - the "random blacks, whites and pinks" between the two picked
-     * colors (killer560, 2026-10-11). Every place this mod turns one of these strings into styled glyphs therefore goes
-     * through {@link #iterateFormatted} ({@code NameReplacer}, the {@code Font.prepareText(String)} redirect in
-     * {@code NameChangerFontMixin}, {@link #toComponent}). {@code §} codes already in the text (bold, ...) are copied
-     * through and are not letters.
+     * <b>Vanilla does not read that escape.</b> {@code StringDecomposer.iterateFormatted} skips {@code §x} as unknown and
+     * applies each {@code §<hex digit>} as a LEGACY color, so letters would take the 16-color code of their blue channel's
+     * low nibble. Every place this mod turns one of these strings into styled glyphs therefore goes through
+     * {@link #iterateFormatted} ({@code NameReplacer}, the {@code Font.prepareText(String)} redirect in
+     * {@code NameChangerFontMixin}, {@link #toComponent}). {@code §} codes already in the text are copied through.
      * <p>
-     * LOCAL rendering only: {@code SupporterNameValidator} only accepts the 16 plain legacy codes, so {@code
-     * SupportersAutoShare} shares just {@code fromArgb} (via {@link #prefix}).
+     * LOCAL rendering only: {@code SupporterNameValidator} accepts just the 16 legacy codes, so {@code SupportersAutoShare}
+     * shares only {@code fromArgb} (via {@link #prefix}).
      */
     public static String buildFade(String text, int fromArgb, int toArgb) {
         return buildPerChar(text, fromArgb, toArgb, i -> NONE);
@@ -175,10 +169,9 @@ public final class NameColor {
     }
 
     /**
-     * This mod's own "draw a shadow" code, {@code §y} (Text Shadow, 2026-11-01). Vanilla skips it as an unknown code;
-     * {@link #iterateFormatted} gives every letter after it a shadow in the letter's own color darkened to a quarter (what
-     * vanilla's own shadow is), which {@code Font} draws even where the text is drawn without one - a name tag
-     * ({@code Font.PreparedTextBuilder.getShadowColor}, javap 26.3/26.2: a style's shadow color wins). Ends like bold.
+     * This mod's own "draw a shadow" code, {@code §y} (Text Shadow). Vanilla skips it as unknown; {@link #iterateFormatted}
+     * gives every letter after it a shadow in the letter's own color darkened to a quarter, which {@code Font} draws even
+     * where the text is drawn without one (a name tag: a style's shadow color wins). Ends like bold.
      */
     public static final char SHADOW_CODE = 'y';
 

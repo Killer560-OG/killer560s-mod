@@ -10,8 +10,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Leaves this mod's own menus untouched by Name Changer (see {@link NameReplacer#beginScreen}). Hooked on
- * {@code Screen.extractRenderStateWithTooltipAndSubtitles(GuiGraphicsExtractor,int,int,float)}, the final
- * method every screen is drawn through - javap-confirmed identical in the 26.1.2 and 26.2 merged jars.
+ * {@code Screen.extractRenderStateWithTooltipAndSubtitles(GuiGraphicsExtractor,int,int,float)}, the final method every
+ * screen is drawn through.
  */
 @Mixin(Screen.class)
 public abstract class NameChangerScreenMixin {

@@ -12,13 +12,11 @@ import java.util.Set;
 
 /**
  * Commission name to where it is done and which powder it pays: the one lookup the HUD, waypoints and Commission Route
- * share. Names are matched tolerantly (case, the word "Gemstone", spacing), because the exact tab spelling of the
- * Mineshaft ones is not confirmed in game.
+ * share. Names match tolerantly (case, the word "Gemstone", spacing), because the Mineshaft tab spellings are unconfirmed.
  *
- * <p>Glacite Tunnels commissions pay Glacite Powder (hypixelskyblock.minecraft.wiki, Commissions): the seven "Collector"
- * ones (Aquamarine, Citrine, Onyx, Peridot Gemstone, Glacite, Umber, Tungsten) and the four Mineshaft ones (Mineshaft
- * Explorer, Corpse Looter, Scrap Collector, Maniac Slayer). A collector's {@link Info#ore()} is the name of the island
- * graph's ore nodes where it is done ("Umber", "Peridot Gemstone"); the graph has none for Glacite, so that one has no route.
+ * <p>Glacite Tunnels commissions pay Glacite Powder: the seven "Collector" ones and the four Mineshaft ones. A collector's
+ * {@link Info#ore()} is the island graph's ore node name where it is done; the graph has none for Glacite, so that one
+ * has no route.
  */
 public final class CommissionKinds {
 

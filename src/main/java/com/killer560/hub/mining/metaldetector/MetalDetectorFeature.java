@@ -21,16 +21,14 @@ import java.util.List;
 import java.util.regex.Matcher;
 
 /**
- * Metal Detector (legit, both builds): finds the Mines of Divan treasure from the Metal Detector's action-bar readout
- * and draws a waypoint, with a line to it, once one block is left. Nothing else: no movement, no clicks, no packets
- * (killer560, 2026-09-30: "a legit metal detector setting that just does the calculations and shows waypoint with a
- * line to it"; docs/MINING-PLAN.md section 3).
+/**
+ * Metal Detector (legit, both builds): finds the Mines of Divan treasure from the Metal Detector's action-bar readout and
+ * draws a waypoint with a line to it once one block is left. No movement, clicks or packets.
  *
- * <p>How it reads the game, all from the {@code MetalDetector} (a local reference copy): the readout
- * {@code §3§lTREASURE: §b37.4m} on the action bar; the mines' center from any "Keeper of ..." armor stand within 500
- * blocks; a reading is used only once the same number arrives twice from the same spot (the bar lags behind movement);
- * "You found" in chat means the chest was taken and the next one is a new search. {@link MetalDetectorSolver} does the
- * elimination over the 42 known chest spots.
+ * <p>The readout {@code TREASURE: 37.4m} is read from the action bar; the mines' center from any "Keeper of ..." armor
+ * stand within 500 blocks; a reading is used only once the same number arrives twice from the same spot (the bar lags
+ * movement); "You found" in chat means the chest was taken and the next is a new search. {@link MetalDetectorSolver}
+ * does the elimination over the 42 known chest spots.
  */
 public final class MetalDetectorFeature {
 

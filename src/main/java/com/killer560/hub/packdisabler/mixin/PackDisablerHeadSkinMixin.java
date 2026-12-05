@@ -8,12 +8,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/**
- * When Pack Disabler draws an item with the vanilla player-head model (its pre-pack look was a head), the head renderer
- * reads the skin from the stack's PROFILE, which a pack-era item no longer carries. {@code extractArgument} stores that
- * profile in its only ResolvableProfile local (javap, 26.1.2 and 26.2 identical); this supplies the old skin there, so
- * the normal player-head path (skin cache, the player's packs) draws it.
- */
+/** Supplies the old head skin where {@code extractArgument} stores the stack's PROFILE, which a pack-era item no longer carries. */
 @Mixin(PlayerHeadSpecialRenderer.class)
 public class PackDisablerHeadSkinMixin {
 

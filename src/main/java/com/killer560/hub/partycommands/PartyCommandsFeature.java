@@ -30,29 +30,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The party commands plus its informational "!" replies, in one feature: someone types "!warp" or "!coords" in a
- * chat you allow, and your client runs the party command or answers. Behavior,
- * trigger words and reply shapes follow the common chat-command set. {@link CommandChatListener} is the one chat intake.
- * <p>
- * <b>One list, chosen chats, 2026-10-08</b> (see {@link PartyCommandsConfig}'s class doc for his words): the old
- * "destructive" switch, "Confirm Invites", the joke command and the separate informational list are gone. What is left:
+ * The party commands plus the informational "!" replies in one feature: someone types "!warp" or "!coords" in a chat
+ * you allow and your client runs the party command or answers. {@link CommandChatListener} is the one chat intake.
  * <ul>
- * <li><b>Which chats</b> may trigger a command ({@link Channel}: party, guild, all chat, Mod Chat, private, co-op).
- *     A reply goes back into the chat it was asked in.</li>
- * <li><b>The teammate gate</b> - the one rule killer560 asked to keep (2026-09-21): a {@link Kind#PARTY} command (it
- *     changes the party or the run) only runs for someone actually in his party or his current dungeon run, whatever
- *     chat it came from ({@link #isTeammate}). The single exception is the own: a DM'd {@code !invite} invites the
- *     person who sent it, who by definition is not on the team yet - but only when that person is on his friends list
- *     ({@link #isFriend}). Every other command, info replies included, answers only a teammate or a friend.</li>
- * <li><b>No reply delay</b> (killer560, 2026-11-12): every reply and every party command goes out from the next client
- *     tick after the line that asked for it - never from inside the chat packet's handler - with no setting and no wait.</li>
- * <li><b>Real lines only.</b> Hypixel chat comes from Fabric's receive events (server packets only, never a line a mod
- *     drew locally); Mod Chat lines come from the relay, whose sender name is stamped from a Mojang-verified login.</li>
- * <li><b>Everything a party command does is printed locally</b> through {@link ModChat}.</li>
+ * <li>Which chats may trigger a command ({@link Channel}); a reply goes back into the chat it was asked in.</li>
+ * <li>The teammate gate: a {@link Kind#PARTY} command only runs for someone in his party or dungeon run
+ *     ({@link #isTeammate}); the exception is a DM'd {@code !invite} from a friend ({@link #isFriend}). Every other
+ *     command answers only a teammate or a friend.</li>
+ * <li>Every reply and party command goes out from the next client tick, never inside the chat packet's handler.</li>
+ * <li>Real lines only: Fabric receive events, or the relay's Mod Chat (sender name Mojang-verified).</li>
+ * <li>Everything a party command does is printed locally through {@link ModChat}.</li>
  * </ul>
- * Argument names are re-validated against {@link #NAME_PATTERN} before they are ever concatenated into a command, so no
- * chat text can smuggle extra arguments into one. {@code !reinv} (kick, then invite back 5 s later) is killer560's own
- * addition (2026-09-16), see {@link #reinvite}.
+ * Argument names are re-validated against {@link #NAME_PATTERN} before use, so chat text cannot smuggle extra arguments.
  */
 public final class PartyCommandsFeature {
 
@@ -84,10 +73,8 @@ public final class PartyCommandsFeature {
 
 
     /**
-     * Pending delayed sends: every reply and command (the reply delay), warp-then-transfer, end-of-run downtime, and
-     * {@code !reinv}'s 5 s gap. Run from the client tick, never a sleep. {@code key} names a cancellable entry;
-     * {@code guard} is re-checked when the entry comes due and a false answer drops it, so a queued command can never
-     * fire into a party, world or run that isn't the one it was queued for.
+     * Pending delayed sends, run from the client tick. {@code key} names a cancellable entry; {@code guard} is re-checked
+     * when it comes due and a false answer drops it, so a command never fires into another party, world or run.
      */
     private record Pending(long dueAtMs, String key, BooleanSupplier guard, Runnable action) {
     }
@@ -145,10 +132,7 @@ public final class PartyCommandsFeature {
         }
     }
 
-    /**
-     * A Mod Chat line from the relay ({@code ModChatFeature}'s listener, already on the client thread). {@code from}
-     * is the relay's verified sender name. Never throws: the relay's listener path must not break on a bad line.
-     */
+    /** A Mod Chat line from the relay ({@code from} is its verified sender name). Never throws. */
     public static void onModChat(String from, String message) {
         try {
             if (message == null || !message.startsWith("!") || !PartyCommandsConfig.getInstance().isEnabled()) return;
@@ -176,15 +160,10 @@ public final class PartyCommandsFeature {
 
         Command command = commandFor(word);
         if (command == null || !cfg.isOn(command)) return false;
-        // THE gate (killer560, 2026-09-21: "the one thing to keep"): anything that changes the party or the run only
-        // for someone actually on the team, from whichever chat. A DM'd !invite invites the sender, the one
-        // exception, since inviting them is how they would become a teammate.
-        // Security audit 2026-10-24: a DM'd !invite only for someone on his Hypixel friends list, and no command at all
-        // (info replies included: !coords, !location, !time and !holding say where he is and his time zone) for
-        // anyone who is neither a teammate nor a friend, whatever chat it came from.
-        // Your own party line runs like anyone's (killer560, 2026-11-06: "I should be able to set off my own commands";
-        // Hypixel echoes it back once, and the mod's replies never start with "!", so nothing loops). Only a command
-        // that targets the sender would act on yourself: a bare "!pt", warp+transfer, demote, promote, reinv, a DM invite.
+        // The gate: anything that changes the party or the run only for someone on the team, from any chat.
+        // A DM'd !invite invites the sender (only if on his friends list); no command at all (info replies say where he is)
+        // for anyone who is neither a teammate nor a friend. Your own party line runs like anyone's (the mod's replies never
+        // start with "!", so nothing loops); only commands that target the sender are meaningless on yourself.
         Minecraft selfClient = Minecraft.getInstance();
         String selfName = selfClient.player == null ? null : selfClient.player.getGameProfile().name();
         if (command == Command.REINVITE && channel == Channel.PARTY && selfName != null && selfName.equalsIgnoreCase(sender)) {
@@ -344,11 +323,7 @@ public final class PartyCommandsFeature {
         }
     }
 
-    /**
-     * Is {@code name} really on your team right now? Yourself; {@link PartyTracker#teammates()} (Hypixel's party
-     * list, joins, leaves, party chat); or the live dungeon tab list. Anyone else - guild members, DMs, all chat,
-     * Mod Chat users outside the party - is not.
-     */
+    /** Is {@code name} on your team now: yourself, {@link PartyTracker#teammates()}, or the live dungeon tab list. */
     public static boolean isTeammate(String name) {
         if (name == null || !validName(name)) return false;
         Minecraft client = Minecraft.getInstance();
@@ -394,8 +369,6 @@ public final class PartyCommandsFeature {
     private static String firstNonNull(String a, String b) { return a != null ? a : b; }
 
 
-    // ------------------------------------------------------------------ downtime (the !dt)
-
     private static void downtime(String sender, String body) {
         String trimmed = body.trim();
         String reason = trimmed.contains(" ") ? trimmed.substring(trimmed.indexOf(' ') + 1).trim() : "";
@@ -440,8 +413,6 @@ public final class PartyCommandsFeature {
         DOWNTIME.clear();
     }
 
-    // ------------------------------------------------------------------ reinvite (!reinv)
-
     /**
      * {@code !reinv} / {@code !reinvite}: kick the teammate who asked, then invite them back Reparty's Reinv Delay
      * (default 5 s) later. A member whose own client already left (Reparty's Leave On !reinv) is not kicked, only invited back. The gap is a scheduled tick entry, re-validated when due ({@link #reinviteStillValid}) and kept even if the party disbands.
@@ -472,9 +443,8 @@ public final class PartyCommandsFeature {
     }
 
     /**
-     * My own {@code !reinv} while another player leads (Leave And Rejoin When Not Leader): wait a moment for the leader's
-     * kick, else {@code /p leave} once and accept that leader's next invite within a minute. Never in a run, and not when
-     * the leader is in my relay room (their mod answers the !reinv).
+     * My own {@code !reinv} while another player leads: wait a moment for the leader's kick, else {@code /p leave} once
+     * and accept that leader's next invite within a minute. Never in a run or when the leader's mod answers via the relay room.
      */
     private static void leaveForReinv() {
         String leader = PartyTracker.leader();
@@ -524,10 +494,7 @@ public final class PartyCommandsFeature {
         }
     }
 
-    /**
-     * A floor request inside Creation Cooldown's block waits it out and then goes (2026-11-04: "!f3" 15 s into the
-     * cooldown was blocked, dropped, and still logged "queued F3"). A newer request replaces a waiting one.
-     */
+    /** A floor request inside Creation Cooldown's block waits it out and then goes; a newer request replaces a waiting one. */
     private static void queueInstance(String sender, String serverCommand, String description) {
         long waitMs = CreationCooldownConfig.getInstance().isBlockCreation() ? CreationCooldownFeature.remainingMs() : 0L;
         cancelPending(QUEUE_KEY);
@@ -544,7 +511,7 @@ public final class PartyCommandsFeature {
 
     /** Local-only record of what someone just made this client do - never silent, by design. */
     private static void log(String sender, String description) {
-        // Log only, never chat (killer560, 2026-11-03: "dont have these messages").
+        // Log only, never chat.
         ModChat.log("Party Commands", ModChat.value(sender), ModChat.text(" " + description), ModChat.dim("."));
     }
 

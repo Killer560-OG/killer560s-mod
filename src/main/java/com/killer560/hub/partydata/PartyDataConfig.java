@@ -12,17 +12,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted "Share Dungeon Data With Party" setting - see {@link PartyDataFeature}.
- * <p>
- * <b>Default, by explicit request (2026-09-21):</b> unlike every other new feature in this mod (which ships
- * OFF until confirmed live), this one defaults ON <i>only if</i> the two features it is otherwise inert
- * without are themselves already on: Party Interop's "Use Mod Relay" feed ({@link InteropConfig#isEnabled()}
- * + {@link InteropConfig#isRelayData()}, the consuming side) and Mod Chat ({@link ModChatConfig#isEnabled()},
- * the only thing that currently drives {@link com.killer560.hub.relay.RelayClient} to actually connect - see
- * {@link PartyDataFeature}'s class doc). If either is off, sharing would silently do nothing anyway (no
- * connection, or nobody able to accept what we send), so defaulting it on then would just be a toggle that
- * lies about doing something. This default is computed ONCE, the first time this config file is created;
- * flipping either dependency off later does not un-set it - the player already made a choice by then.
+ * Persisted "Share Dungeon Data With Party" setting ({@link PartyDataFeature}). Defaults ON only if Party Interop's
+ * "Use Mod Relay" feed and Mod Chat are already on (otherwise sharing would do nothing); computed once, when the file
+ * is first created.
  */
 public final class PartyDataConfig {
 
@@ -44,8 +36,7 @@ public final class PartyDataConfig {
     }
 
     public static void load() {
-        // killer560 (2026-09-21): every information-sharing/receiving setting is ON by default; players can turn it
-        // off. The relay now connects for data even when Mod Chat is off (see ModChatFeature.onTick).
+        // Information-sharing/receiving settings are ON by default; the relay connects for data even with Mod Chat off.
         boolean dependenciesOn = true;
         if (!Files.exists(CONFIG_PATH)) {
             PartyDataConfig cfg = new PartyDataConfig();
@@ -57,8 +48,7 @@ public final class PartyDataConfig {
             String json = Files.readString(CONFIG_PATH, StandardCharsets.UTF_8);
             JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
             PartyDataConfig cfg = new PartyDataConfig();
-            // Same computed default for a config that predates this key (an older build's file, or one
-            // written before "shareEnabled" existed) as for a brand-new file - see the class doc.
+            // A config that predates this key gets the same computed default as a new file.
             cfg.shareEnabled = ConfigJson.getBool(obj, "shareEnabled", dependenciesOn);
             instance = cfg;
         } catch (Exception e) {
@@ -74,8 +64,7 @@ public final class PartyDataConfig {
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
-    /** Publish OUR observed dungeon facts to the party over the relay. Consuming others' facts is controlled
-     *  separately by {@link InteropConfig#isRelayData()} - this only gates the send direction. */
+    /** Publish OUR observed dungeon facts to the party over the relay; consuming is {@link InteropConfig#isRelayData()}. */
     public boolean isShareEnabled() { return shareEnabled; }
 
     public void setShareEnabled(boolean shareEnabled) { this.shareEnabled = shareEnabled; }

@@ -16,11 +16,10 @@ import java.util.Optional;
  * The actual text rewriting behind {@link NameChangerFeature}, called only from the render-side Font hooks
  * ({@code NameChangerFontMixin}). Never touches components, chat history or anything sent to the server.
  * <p>
- * Performance: the no-match path (nearly every string, every frame) does a single allocation-free pass - a reusable
- * per-thread scanner walks the glyphs, splits them into name-shaped words and probes {@link NameTable} with a rolling
- * hash. Only text that actually contains a name builds a replacement, and that result is cached: per sequence
- * identity (two bounded generations, so chat lines / cached component visual-order text are rebuilt at most once) and per string
- * (small LRU) for the plain-String path. Caches are dropped whenever the table is rebuilt.
+ * Performance: the no-match path (nearly every string, every frame) is one allocation-free pass: a reusable per-thread
+ * scanner splits glyphs into name-shaped words and probes {@link NameTable} with a rolling hash. Only text that contains a
+ * name builds a replacement, cached per sequence identity (two bounded generations) and per string (small LRU).
+ * Caches are dropped whenever the table is rebuilt.
  */
 public final class NameReplacer {
 
@@ -29,11 +28,9 @@ public final class NameReplacer {
 
     /**
      * Per sequence identity: what {@link #replaceSeq} answered. Two generations of a strong identity map instead of a
-     * weak-keyed one (nametag perf, 2026-10-13): vanilla rebuilds every tab row's and every nametag's Component each
-     * frame, so most sequences seen are new, and each one cost a WeakReference, a ReferenceQueue poll and a locked put in
-     * the old Guava map - about a quarter of the name hooks' time in a busy hub (testkit 975's JFR). A sequence found in
-     * the old generation is promoted, so the stable ones (chat lines) stay; at most {@code 2 * SEQ_GEN} sequences are
-     * held, a few frames' worth, and nothing is kept alive longer than that.
+     * weak-keyed one: vanilla rebuilds every tab row's and nametag's Component each frame, so most sequences are new and a
+     * weak map cost a WeakReference and a locked put each. A sequence found in the old generation is promoted; at most
+     * {@code 2 * SEQ_GEN} are held.
      */
     private static final int SEQ_GEN = 1024;
     private static java.util.IdentityHashMap<FormattedCharSequence, FormattedCharSequence> seqNew =
@@ -86,8 +83,6 @@ public final class NameReplacer {
     private NameReplacer() {
     }
 
-    // ------------------------------------------------------------------ suppression (edit boxes)
-
     public static void pushSuppress() { suppressDepth++; }
 
     public static void popSuppress() {
@@ -105,13 +100,10 @@ public final class NameReplacer {
     private static boolean screenSuppressed = false;
 
     /**
-     * killer560 (2026-10-04): "do not have the colors affect anything in my mods menu. So if I make my name
-     * killer560 and red it shouldn't make anything in my mod saying killer560 be red." Called from
-     * {@code NameChangerScreenMixin} around {@code Screen.extractRenderStateWithTooltipAndSubtitles}: while one
-     * of the mod's own settings screens is drawing, text is left exactly as written, through the same
-     * suppression the edit boxes use. GUI text is prepared later than this call, so it is the {@link Skip}
-     * marking at submission ({@code text(...)} and the widget text collector) that actually carries it; the HUD
-     * and chat behind the menu are submitted outside this window and keep their replaced names.
+     * Called from {@code NameChangerScreenMixin} around {@code Screen.extractRenderStateWithTooltipAndSubtitles}: while one
+     * of the mod's own settings screens is drawing, text is left exactly as written (the same suppression the edit boxes
+     * use), so a name colored red doesn't recolor the mod's own text. GUI text is prepared later, so it is the {@link Skip}
+     * marking at submission that carries it; the HUD and chat behind the menu keep their replaced names.
      */
     public static void beginScreen(Object screen) {
         if (screen != null && !screenSuppressed && isModMenuScreen(screen)) {
@@ -129,8 +121,7 @@ public final class NameReplacer {
 
     private static boolean isModMenuScreen(Object screen) {
         String name = screen.getClass().getName();
-        // The main menu and the Swap Accounts screens show the account's real name (killer560, 2026-10-15: "Do not have
-        // the custom ign color work on this page").
+        // The main menu and the Swap Accounts screens show the account's real name.
         if (screen instanceof net.minecraft.client.gui.screens.TitleScreen) return true;
         return name.startsWith("com.killer560.hub.gui.") || name.startsWith("com.killer560.hub.accounts.gui.")
                 || name.startsWith("com.killer560.hub.hud.HudEditorScreen")
@@ -178,10 +169,8 @@ public final class NameReplacer {
         seq.accept(sc);
         sc.flush();
         if (sc.matchCount == 0) {
-            // Remembered too: text with no name in it is nearly all text, and it was rescanned glyph by glyph on every
-            // draw and width call - every chat line, tab entry and sidebar line, every frame, while Name Changer is on
-            // (FPS sweep, 2026-10-07). Stored as NO_MATCH, so a hit needs no second identity test. A table rebuild
-            // clears this cache like any other.
+            // Remembered too: text with no name in it is nearly all text, and rescanning it per draw and width call was
+            // costly. Stored as NO_MATCH, so a hit needs no second identity test. A table rebuild clears this cache.
             seqCachePut(seq, NO_MATCH);
             return seq;
         }
@@ -236,8 +225,7 @@ public final class NameReplacer {
         if (table == null) return null;
         Scanner sc = SCANNER.get();
         sc.begin(table);
-        // The unstyled visit: the same content strings in the same order, without merging a Style per part (the scan
-        // never reads styles) - this ran for every tab row and nametag width each frame.
+        // The unstyled visit: the same content strings in the same order, without merging a Style per part (the scan never reads styles).
         text.visit(sc.contents);
         sc.flush();
         if (sc.matchCount == 0) return null;
@@ -283,8 +271,7 @@ public final class NameReplacer {
         private int wordStart;
         private int index;
 
-        /** True once the first visible glyph was a slash: the whole line is a command, which is never renamed (killer560,
-         *  2026-10-15: a name typed inside "/killer560" took the custom color, partly black). */
+        /** True once the first visible glyph was a slash: the whole line is a command, which is never renamed. */
         private boolean commandLine;
         private boolean seenGlyph;
         /** Rank-tag tracking: 0 none, 1 inside "[...", 2 after "]", 3 after "] " (the next word may be the name). */

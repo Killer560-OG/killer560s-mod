@@ -21,37 +21,26 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Collects every unfound Fairy Soul on the island by itself. CHEAT BUILD ONLY
- * ({@code BuildVariant.CHEAT_FEATURES_ENABLED}), behind the Auto Fairy Souls switch, and independent of the Fairy Souls
- * tab's own switch (killer560, 2026-10-17): it loads the island graph and runs the soul route itself.
+ * Collects every unfound Fairy Soul on the island by itself. CHEAT BUILD ONLY, behind the Auto Fairy Souls switch and
+ * independent of the Fairy Souls tab's own switch: it loads the island graph and runs the soul route itself.
  * <p>
- * Route order comes from {@link FairySoulsFeature} (nearest-neighbor + 2-opt/Or-opt over real graph distances), always
- * the whole island. Getting to each soul depends on the mode:
+ * Route order comes from {@link FairySoulsFeature}, always the whole island. Modes:
  * <ul>
- * <li>{@code WALK} - walking only, never an etherwarp.</li>
- * <li>{@code ETHERWARP} - walk, but every half second look ahead along the path for an etherwarp that skips at least
- * {@link #SHORTCUT_MIN_SAVING} blocks of walking, and take it.</li>
- * <li>{@code FAST_ETHERWARP} - plan a whole etherwarp chain to each soul with the Interactive Map's A* and run it,
- * falling back to the ETHERWARP behavior for that leg when no chain exists.</li>
+ * <li>{@code WALK}: walking only, never an etherwarp.</li>
+ * <li>{@code ETHERWARP}: walk, but every half second take an etherwarp that skips at least {@link #SHORTCUT_MIN_SAVING} blocks.</li>
+ * <li>{@code FAST_ETHERWARP}: plan a whole etherwarp chain to each soul with the Interactive Map's A*, falling back to ETHERWARP for that leg.</li>
  * </ul>
- * When the walker has no way back onto the route on foot ({@link AutoWalker#needsEscape}: an enclosed pit, a hole with
- * no climb out), the cheapest allowed escape is taken (killer560, 2026-10-17: "it should be able to get out with things
- * like pearls or maybe etherwarping if their setting is on"): an etherwarp in an etherwarp mode with an etherwarp item
- * in the hotbar, else an Ender Pearl in Walk With Pearls mode and a pearl in the hotbar, aimed at the route or the
- * soul. With neither it says so once and moves on to the next soul.
+ * When the walker cannot get back onto the route on foot ({@link AutoWalker#needsEscape}), the cheapest allowed escape is
+ * taken: an etherwarp in an etherwarp mode, else an Ender Pearl in Walk With Pearls mode, aimed at the route or the soul.
+ * With neither it says so once and moves on to the next soul.
  * <p>
- * Stops on a movement key, Escape, chat or the Emergency Cancel Key ({@link AutoWalker}), a screen, or a failsafe (a world change or
- * disconnect). Damage carries on, knockback and death re-path; a server correction or a server-set rotation never
- * stops it.
+ * Stops on a movement key, Escape, chat, the Emergency Cancel Key, a screen, or a failsafe (world change or disconnect).
+ * Damage carries on, knockback and death re-path; a server correction or server-set rotation never stops it.
  */
 public final class AutoSoulRunner {
 
     private static final String CHAT = "Auto Fairy Souls";
-    /**
-     * How close to stand before clicking a soul: the entity reach the anticheat enforces, eye to the box
-     * ({@code CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH}, 3.0). The walk aims to stop {@link AutoWalker#STOP_SHORT}
-     * from it, well inside.
-     */
+    /** How close to stand before clicking a soul: the anticheat's entity reach, eye to box ({@code CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH}, 3.0); the walk stops {@link AutoWalker#STOP_SHORT} inside it. */
     private static final double COLLECT_DISTANCE = com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH;
     private static final double REACH = com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH;
     private static final double SHORTCUT_MIN_SAVING = 15.0;
@@ -89,12 +78,11 @@ public final class AutoSoulRunner {
     private static int escapesEther;
     private static int escapesPearl;
     private static int noWayOuts;
-    /** Souls given up on this run (killer560, 2026-09-21: never call a run with skipped souls "Done"). */
+    /** Souls given up on this run (a run with skipped souls is never called "Done"). */
     private static int skippedThisRun;
     /** Walks planned to a spot in reach of the current soul (each try re-plans from where he is). */
     private static int approachTries;
-    /** The warp back to the island's spawn (killer560, 2026-11-01: "if it gets stuck you can have it do stuff like /hub
-     *  and pathfind back to the island it was on"): once per soul, and how it is going. */
+    /** The warp back to the island's spawn when stuck: once per soul, and how it is going. */
     private static boolean warpedForSoul;
     private static String warpIsland;
     private static long warpSentMs;
@@ -103,12 +91,7 @@ public final class AutoSoulRunner {
     private static int warpFromPackets;
     private static int warpsSent;
     private static final long WARP_WAIT_MS = 12_000L;
-    /**
-     * Hypixel's /warp destination for each island, used only to get back onto the island it is on. Names from
-     * hypixelskyblock.minecraft.wiki/w/Fast_Travel (2026-11-02): each island's main command. The Rift is left out (going
-     * there spends Rift time). A warp the profile has not unlocked gets Hypixel's refusal, and the soul is skipped after
-     * the wait.
-     */
+    /** Hypixel's /warp destination for each island, used only to get back onto the island; the Rift is left out. A warp the profile has not unlocked is refused and the soul skipped after the wait. */
     private static final java.util.Map<String, String> WARPS = java.util.Map.ofEntries(
             java.util.Map.entry("HUB", "hub"), java.util.Map.entry("THE_PARK", "park"),
             java.util.Map.entry("SPIDER_DEN", "spider"), java.util.Map.entry("THE_END", "end"),
@@ -223,8 +206,7 @@ public final class AutoSoulRunner {
             return;
         }
         if (IslandDetector.graphIsland() == null) {
-            // Without a graph island NavigationManager stops its target every tick while tickTravel starts a new one:
-            // that ping-pongs two chat lines per tick. Stop once instead.
+            // Without a graph island NavigationManager stops its target every tick while tickTravel restarts one; stop once instead.
             stop("no navigation graph for this area", true);
             return;
         }
@@ -273,11 +255,7 @@ public final class AutoSoulRunner {
     }
 
 
-    /**
-     * The soul stand is out of reach or out of sight from here: walk to a spot it is in both from. On Hypixel the stand
-     * sits up to 3.6 blocks from its graph node (the soul list against the graph, Hub), often on a ledge, so
-     * "at the node" is not "at the soul" (killer560's 2026-11-01 picture: stopped 3.7 blocks from the stand's box).
-     */
+    /** The soul stand is out of reach or sight from here: walk to a spot it is in both from (the stand sits up to 3.6 blocks from its graph node, often on a ledge). */
     private static void tickApproach(Minecraft client, LocalPlayer player, PathfindingConfig cfg, Vec3 soulCentre) {
         ArmorStand stand = findSoulEntity(client, soulCentre);
         if (stand == null || !cfg.isAutoWalk()) {
@@ -287,9 +265,7 @@ public final class AutoSoulRunner {
         }
         boolean steady = player.onGround() || player.isInWater() || player.onClimbable();
         if (inReach(player, stand) && (steady || !AutoWalker.isApproaching())) {
-            // Not in the middle of a jump: with Jump Boost VI the stand comes in reach for a tick or two on the way up a
-            // ledge, the walk stopped there, and he fell back down before the click could go (testkit
-            // 1103-fairy-boost6-pillar: four jumps, no click). The walk lands him on the cell first.
+            // Not mid-jump: with Jump Boost the stand comes in reach on the way up a ledge and the walk stopped there; the walk lands him first.
             AutoWalker.cancelApproach();
             AutoWalker.setWalking(false);
             state = State.COLLECTING;
@@ -306,9 +282,7 @@ public final class AutoSoulRunner {
             AutoWalker.setWalking(true);
             return;
         }
-        // Not driven until a walk to the soul is planned: driving the ROUTE here (a stand beside its node, an escape
-        // that landed on the node) read the spot as "off the route" and escaped again, 58 etherwarps in a row
-        // (testkit 1017-fairy-escape-ether on doc-fairy-1101's first jar).
+        // Not driven until a walk to the soul is planned: driving the ROUTE here read a stand beside its node as "off the route" and escaped again.
         AutoWalker.setWalking(false);
         if (!player.onGround() && !player.isInWater() && !player.onClimbable()) {
             return; // plan from where he lands
@@ -383,8 +357,7 @@ public final class AutoSoulRunner {
             for (int dx = -4; dx <= 4; dx++) {
                 for (int dz = -4; dz <= 4; dz++) {
                     BlockPos c = base.offset(dx, dy, dz);
-                    // Under a 1.5-high overhang only crouched (killer560, 2026-11-03: "getting into small 1x2 holes and
-                    // such"): the eye is then 1.27 up, not 1.62.
+                    // Under a 1.5-high overhang only crouched: the eye is then 1.27 up, not 1.62.
                     boolean crouch = LocalPlanner.crouchCell(level, c);
                     if ((!crouch && !LocalPlanner.cell(level, c)) || LocalPlanner.water(level, c) || LocalPlanner.lava(level, c)) {
                         continue;
@@ -432,9 +405,7 @@ public final class AutoSoulRunner {
 
     private static void tickTravel(LocalPlayer player, PathfindingConfig cfg, Vec3 soulCentre, double distance) {
         if (escaping && !EtherwarpHopper.isBusy() && !EnderPearlHopper.isBusy()) {
-            // The hop's own done-callback set IDLE before tickEther/tickPearl saw it land: the escape is over, so the
-            // walker's "needs an escape" must go too, or the next tick escapes again (1017-fairy-escape-ether went 58
-            // etherwarps on the spot once a soul in reach no longer skipped this check).
+            // The hop's done-callback set IDLE before tickEther/tickPearl saw it land: clear "needs an escape" too, or the next tick escapes again.
             endEscape();
         }
         boolean standInReach = false;
@@ -508,8 +479,7 @@ public final class AutoSoulRunner {
                     }
                 }
             }
-            // Nothing on the route is in sight (a pit's own rim hides it): a block in sight that the route can be
-            // walked to from - an etherwarp lands on top of whatever block it hits, so the rim of a pit is one.
+            // Nothing on the route is in sight: use a block in sight the route can be walked to from (an etherwarp lands on top of what it hits).
             BlockPos ring = ringLanding(player);
             if (ring != null && EtherwarpHopper.hop(ring, () -> state = State.IDLE)) {
                 AutoWalker.setWalking(false);
@@ -555,10 +525,7 @@ public final class AutoSoulRunner {
 
     public static int warpsSent() { return warpsSent; }
 
-    /**
-     * Stuck with no way out on foot or by an allowed tool: /warp to this island's own spawn, then walk back to the same
-     * soul. Once per soul; false (skip as before) when the island has no known warp.
-     */
+    /** Stuck with no way out on foot or by an allowed tool: /warp to this island's spawn, then walk back to the same soul. Once per soul; false (skip) with no known warp. */
     private static boolean startWarp(LocalPlayer player) {
         String island = IslandDetector.graphIsland();
         String warp = island == null ? null : WARPS.get(island);
@@ -581,8 +548,7 @@ public final class AutoSoulRunner {
     /** Waits for the warp to land on the same island, then walks on to the same soul; skips it if nothing happened. */
     private static void tickWarp(Minecraft client, LocalPlayer player) {
         AutoWalker.setWalking(false);
-        // Landed: a new world (another server of the island), or the server's teleport packet (even onto the spot he
-        // was stuck at, when that is the spawn).
+        // Landed: a new world, or the server's teleport packet (even onto the spot he was stuck at).
         boolean moved = player.level() != warpFromLevel
                 || com.killer560.hub.util.ServerCorrections.packetCount() != warpFromPackets;
         boolean ready = moved && warpIsland.equals(IslandDetector.graphIsland())
@@ -592,8 +558,7 @@ public final class AutoSoulRunner {
             ModChat.log(CHAT, ModChat.text("Warped - walking back to the soul."));
             AutoWalker.acceptServerMoves();
             AutoWalker.escaped();
-            AutoWalker.newTarget(); // a fresh walk from the spawn: its rescue budget starts over (the 8 spent
-            // before the warp failed the walk back 3 s after landing, testkit 1105-fairy-hub)
+            AutoWalker.newTarget(); // a fresh walk from the spawn: its rescue budget starts over
             AutoWalker.rebaseCamera();
             state = State.IDLE;
             if (!NavigationManager.isActive()) {
@@ -692,18 +657,15 @@ public final class AutoSoulRunner {
     }
 
     /**
-     * Clicks the soul: the body turns onto a point on its box (the camera stays held), holds still, and the click goes
-     * once a movement packet has reported that look - through ActionGate, within the 3.0 entity reach measured eye to
-     * box, and only when the held look's ray really meets the box. Clicked again only if the server has not answered
-     * in about a round trip and a half.
+     * Clicks the soul: the body turns onto a point on its box (camera held), holds still, and the click goes once a
+     * movement packet has reported that look, through ActionGate, within 3.0 reach and only when the held look's ray
+     * meets the box. Clicked again only if the server has not answered in about a round trip and a half.
      */
     private static void tickCollect(Minecraft client, LocalPlayer player, Vec3 soulCentre, double distance) {
         PathfindingConfig cfg = PathfindingConfig.getInstance();
         AutoWalker.setWalking(false);
         AutoWalker.holdOnLadder();
-        // Far from the soul's graph node is not "left the soul" when the stand itself is in reach: a soul up on a ledge
-        // 5 blocks over its node (testkit 1103-fairy-boost6-pillar) was reached, then this sent him walking back to the
-        // node and off the ledge, four times.
+        // Far from the graph node is not "left the soul" when the stand itself is in reach (a soul on a ledge over its node).
         if (distance > COLLECT_DISTANCE + 2.0) {
             ArmorStand near = findSoulEntity(client, soulCentre);
             if (near == null || !inReach(player, near)) {
@@ -735,9 +697,7 @@ public final class AutoSoulRunner {
         Vec3 eye = player.getEyePosition();
         AABB box = stand.getBoundingBox();
         if (!inReach(player, stand)) {
-            // Out of reach or out of sight from here (the soul sits up on a ledge, round a corner): walk to a spot it is
-            // in both from. Before 2026-11-01 this went back to WALKING, whose next tick saw the node within 3 blocks and
-            // came straight back here, so he stood still 3.7 blocks from the soul until he gave up (killer560's picture).
+            // Out of reach or sight from here (a ledge, a corner): walk to a spot it is in both from, rather than back to WALKING, which loops here.
             if (cfg.isAutoWalk()) {
                 state = State.APPROACH;
             }
@@ -779,8 +739,7 @@ public final class AutoSoulRunner {
         lastClickTick = now;
     }
 
-    /** Where a ray from the eye along {@code look} meets the box within reach - the eye itself when it is inside the
-     *  box (standing right on a soul: its 2-block-tall stand contains a 1.62 eye; testkit 1017-fairy-overshoot). */
+    /** Where a ray from the eye along {@code look} meets the box within reach; the eye itself when inside the box (a 2-block-tall stand contains a 1.62 eye). */
     private static Optional<Vec3> rayHit(Vec3 eye, Vec3 look, AABB box) {
         if (box.contains(eye)) return Optional.of(eye);
         return box.clip(eye, eye.add(look.scale(REACH + 1.0)));

@@ -20,16 +20,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Golden Goblin (killer560, 2026-11-03: "the Golden Goblin (and Diamond Goblin) ... box + tracer from the crosshair, color
- * option"): a box and a tracer on the Golden and Diamond Goblins on a mining island.
+ * Golden Goblin: a box and a tracer on the Golden and Diamond Goblins on a mining island. The mob is found by its name
+ * tag (on the mob or an armor stand above it), matched as whole words ({@link CommissionMobs#tagPattern}); real players
+ * are never it, nothing is matched by entity type. An identified goblin is remembered by entity id while loaded and alive,
+ * because the server stops sending a stand at range.
  *
- * <p>The mob is found by its name tag, which Hypixel puts on the mob or on an armor stand just above it ("[Lv?] Golden Goblin
- * 1,500/1,500"): the name is matched as whole words ({@link CommissionMobs#tagPattern}), a stand is mapped to the mob under
- * it, and a real player (v4 UUID) is never it. A goblin once identified is remembered by entity id while it stays loaded
- * and alive, because the server stops sending a stand at range (as Commission Mobs does). Nothing is matched by entity type.
- *
- * <p>Legit: only a goblin in plain sight (a block raycast from the eyes) is drawn, box and tracer depth-tested. Through
- * Walls (cheat build only) skips the raycast and the depth test. Draw-only: nothing is clicked or sent.
+ * <p>Legit: only a goblin in plain sight (block raycast) is drawn, depth-tested. Through Walls (cheat build only) skips
+ * the raycast and the depth test. Draw-only: nothing is clicked or sent.
  */
 public final class GoldenGoblin {
 

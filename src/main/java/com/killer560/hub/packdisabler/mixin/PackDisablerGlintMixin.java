@@ -6,11 +6,7 @@ import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/**
- * Pack Disabler's enchanted looks (texredo3-1117): {@code ItemStack.hasFoil} (javap 26.2 and 26.3) decides the glint
- * wherever a stack is drawn. Only a stack that would draw without it is asked about, and the first test is a set lookup
- * of its pack model, so a normal stack costs one component read.
- */
+/** Pack Disabler's enchanted looks: {@code ItemStack.hasFoil} decides the glint; the first test is a cheap set lookup of the pack model. */
 @Mixin(ItemStack.class)
 public class PackDisablerGlintMixin {
 

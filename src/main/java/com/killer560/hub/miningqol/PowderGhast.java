@@ -28,28 +28,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Powder Ghast (killer560, 2026-11-03: "also add powder ghast alerts tracers and esp and such"), a Dwarven Mines event.
- *
- * <p>Facts from hypixelskyblock.minecraft.wiki (Powder Ghast): it spawns in the Dwarven Mines (Divan's Gateway, Rampart's
- * Quarry, Cliffside Veins or Forge Basin) with the lines "The sound of pickaxes clashing against the rock has attracted the
- * attention of the POWDER GHAST!" and "Find the Powder Ghast near the &lt;place&gt;!"; it despawns if not killed within a
- * minute, and every hit resets that minute. The wiki lists no kill or despawn line, so the end is seen on the entity (it
- * dies) or on the timer.
- *
- * <p>Alert: a title (and the place as subtitle) and a sound on the spawn line; an optional party callout (OFF by default).
- * Both lines are matched whole, with {@code matches()}, so "[VIP] Bob: The sound of ..." never fires it.
- *
- * <p>The ghast is found by its name tag ("Powder Ghast" as whole words, on the mob or on a stand above it), or, while the
- * event is running (spawn line seen, minute not up), as the nearest ghast in the Dwarven Mines. Real players are never it.
- * Box: legit draws it only while in plain sight (a block raycast), depth-tested; Through Walls (cheat build only) skips the
- * raycast and the depth test. Tracer: crosshair to the ghast, depth-tested like the Livid Solver's. Draw-only: nothing is
- * clicked; the only packet is the opt-in party line.
+ * Powder Ghast, a Dwarven Mines event: spawn chat line "...attention of the POWDER GHAST!" (plus "Find the Powder Ghast
+ * near the &lt;place&gt;!"), despawn after a minute unless hit (every hit resets it); the end is seen on the entity or
+ * the timer. Alert: title, sound and an optional party callout (OFF by default), lines matched whole. The ghast is found by
+ * name tag, or while the event runs as the nearest ghast. Box and tracer: legit in plain sight only; Through Walls (cheat
+ * only) skips the raycast. Draw-only apart from the opt-in party line.
  */
 public final class PowderGhast {
 
     public static final String TIMER_ID = "mining_powder_ghast";
-    /** The minute is the server's: 1200 server ticks of {@link com.killer560.hub.util.PerTickServerClock}, so a lagging server
-     *  keeps the ghast (and this countdown) longer instead of the HUD running out early (2026-11-03). */
+    /** The minute is the server's: 1200 server ticks of {@link com.killer560.hub.util.PerTickServerClock}, so a lagging
+     *  server keeps the ghast (and this countdown) longer. */
     static final long LIFETIME_TICKS = 1200L;
 
     static final Pattern SPAWN = Pattern.compile(

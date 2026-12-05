@@ -23,15 +23,12 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Which mobs "Play as Mob" offers (Player Cosmetics; killer560's to-do item, 2026-10-18: "Make an option to change your
- * character to any ingame mob. Still have scale sliders apply. If you are a supporter it can be shared.").
+ * Which mobs "Play as Mob" offers (Player Cosmetics).
  * <p>
- * {@link #IDS} is the allowlist, as wire ids (the vanilla entity id without {@code minecraft:}). The relay keeps the SAME
+ * {@link #IDS} is the allowlist, as wire ids (the vanilla entity id without {@code minecraft:}). The relay keeps the same
  * list ({@code MOB_IDS} in its src/supporterShape.ts) and refuses anything else, and this client drops anything else it
- * receives, so a shared value can only ever name one of these. Every living mob is on it except the bosses and giants
- * (ender dragon, wither, giant, elder guardian, warden) and the ones that make no sense following a player (shulker, the
- * illusioner nobody ever sees, armor stands and mannequins). An id this Minecraft version does not have is simply not
- * offered and draws the normal player; the list is never a reason to crash.
+ * receives. Every living mob is on it except bosses, giants and ones that make no sense following a player (shulker,
+ * illusioner, armor stands, mannequins). An id this version lacks is not offered and draws the normal player.
  */
 public final class MobSkins {
 
@@ -66,8 +63,8 @@ public final class MobSkins {
             return petFor(id) == null ? null
                     : BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.withDefaultNamespace("armor_stand")).orElse(null);
         }
-        // Asked per swapped player per frame by the renderer (fps pass 2026-10-19). The built-in entity registry is
-        // frozen before any of this runs, so the answer for an id never changes: remembered per id (bounded).
+        // Asked per swapped player per frame. The built-in entity registry is frozen before any of this runs, so the
+        // answer for an id never changes: remembered per id (bounded).
         if (id == null) return typeUncached(null);
         Object known = TYPES.get(id);
         if (known != null) return known == NO_TYPE ? null : (EntityType<?>) known;
@@ -144,8 +141,7 @@ public final class MobSkins {
 
     private static final Map<String, ItemStack> PET_HEADS = new ConcurrentHashMap<>();
 
-    /** The pet's head as a player-head item carrying the pet's own texture, built once per pet. The same profile
-     *  technique the Pet Wheel uses for its icons. */
+    /** The pet's head as a player-head item carrying the pet's own texture (as the Pet Wheel's icons), built once per pet. */
     public static ItemStack petHead(PetEntry pet) {
         return PET_HEADS.computeIfAbsent(pet.uuid(), uuid -> {
             ItemStack stack = new ItemStack(Items.PLAYER_HEAD);

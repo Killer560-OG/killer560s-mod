@@ -18,26 +18,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Dark Stone (legit, both builds; killer560 2026-11-04: "add a stone dark mode option as well. a texture pack that makes
- * all stuff dark mode", then "ores must match the stone around them"). It re-skins the textures the player already has
- * loaded, so it follows whatever pack is active, and there is no per-vertex or per-frame work at all:
- * <ul>
- *   <li>Stone-type textures (stone, cobblestone, andesite, granite, diorite, deepslate, tuff, ice ...) get every pixel
- *   multiplied by the darkness factor.</li>
- *   <li>Ore textures (coal, iron, gold, lapis, redstone, emerald, diamond, copper, plain and deepslate) get only the pixels
- *   that belong to the stone behind the ore darkened, the same way as the stone itself, so the ore matches the stone around
- *   it: a pixel counts as stone when it is close to the host stone texture's pixel at the same place, or has low saturation
- *   and is close to one of the host's colors. Colored specks (and coal's near-black ones) stay as they are.</li>
- *   <li>Titanium (polished diorite), gemstones and every other texture are not touched.</li>
- * </ul>
- * How: the block atlas' sprites keep their images ({@code SpriteContents.byMipLevel}); the darkened copies are swapped in and
- * {@code TextureAtlas.uploadInitialContents} redraws the atlas from them (the same step the load does, no resource reload).
- * Switching off, or leaving the mining island, swaps the originals back. A resource reload builds a fresh atlas, which is
- * noticed (the sprite object changes) and re-skinned. Animated sprites are skipped: the game redraws their frames itself
- * every few ticks. While active the block-atlas stone also shows in inventory icons and held blocks, which use the same atlas.
- *
- * <p>Tried first and dropped: tinting vertex colors in the mesher (it cannot leave an ore's specks alone, and Fabric's
- * terrain renderer bypasses vanilla's quad output so it needed a hook on every vertex the game draws).
+ * Dark Stone (legit, both builds): re-skins the already loaded textures (so any pack works) with no per-frame work.
+ * Stone-type textures are darkened; ore textures only in the pixels belonging to the stone behind the ore; titanium and
+ * gemstones are untouched. The block atlas sprites' images are swapped for darkened copies and the atlas redrawn
+ * ({@code TextureAtlas.uploadInitialContents}); switching off, leaving the island or a resource reload swaps back or
+ * re-skins. Animated sprites are skipped; inventory icons share the atlas and darken too.
  */
 public final class DarkStone {
 
@@ -75,8 +60,7 @@ public final class DarkStone {
         boolean known = forceIsland || !IslandDetector.islandName().isEmpty();
         unknownTicks = known ? 0 : unknownTicks + 1;
         // A world change (lobby swap, Mineshaft) reads no island until the new tab list comes: keep the dark textures
-        // through that gap instead of restoring and re-applying, which redrew the whole block atlas twice (36-71 ms each,
-        // gamefreeze-1121). A gap longer than HOLD_TICKS (another server, no tab) restores as before.
+        // through that gap instead of restoring and re-applying (two atlas redraws). A gap over HOLD_TICKS restores.
         boolean en = cfg.isDarkStone() && (MiningState.onMiningIsland() || forceIsland
                 || (on && !known && unknownTicks <= HOLD_TICKS));
         int lv = cfg.getDarkStoneLevel();

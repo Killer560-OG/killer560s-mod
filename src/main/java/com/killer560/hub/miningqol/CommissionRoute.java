@@ -16,28 +16,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Commission Route (legit, both builds; killer560 2026-11-03: "have an option to draw a pathfinding line to wherever i need
- * to go to do a comission then once i am there there is no pathfinding line", and "three options for the line one for
- * etherwarp one for aote one for walking").
- *
- * <p>The destination is the area of the first open commission that names one ({@link MiningState#COMMISSION_AREAS}:
- * "Lava Springs Mithril" goes to Lava Springs); a commission with no area ("Mithril Miner", "Goblin Slayer") is skipped,
- * and with none left there is no line. The path is the shortest one over the Dwarven Mines island graph (the one
- * {@link MinesAreaMap} names areas from), from the node nearest him to the nearest node of that area
- * ({@link GraphPathfinder}, one Dijkstra), drawn from where he stands through the nodes. For a mithril or titanium area
- * commission the goal is the area's nodes that have ore beside them in the loaded world ({@link OreNodes}: at least
- * {@link OreNodes#MIN_ORE} exposed ore blocks within {@link OreNodes#RADIUS} blocks; killer560 2026-11-03: "takes me to an
- * area but there are no mithril things there"), and the line goes only when he is at that node, not for entering the
- * area; with no ore node known (chunks not loaded, or another kind of commission) the goal is the area's nodes and the
- * line goes in the area (the sidebar says so, or the area map's label of the block he stands on). Recomputed when the commissions, the map,
- * the mode or his nearest node change, never per frame.
- *
- * <p>Route Mode: Walk is the graph path. AOTE cuts it into Aspect of the End teleports ({@link #AOTE_RANGE} blocks along the
- * look, landing predicted with {@link TeleportUtils#getTeleportPos}, the same cast Auto Clear's AOTV node uses) and boxes
- * each landing. Etherwarp picks, from each stand, the furthest block on the path ahead that an etherwarp reaches
- * ({@link TeleportUtils#etherwarpable}: solid with two free blocks above; {@link TeleportUtils#getEtherwarpDirection}:
- * a visible face whose cast lands on it, within {@link #ETHERWARP_RANGE}) and highlights it; where no warp reaches the
- * next stretch, it walks that stretch. Only draws: nothing is aimed, clicked or sent.
+ * Commission Route: a line to the first open commission's area over the Dwarven Mines graph (one Dijkstra); for ore
+ * commissions, to an area node with ore beside it. Modes: Walk, AOTE hops, Etherwarp hops. Recomputed when its inputs
+ * change, never per frame. Only draws: nothing is aimed, clicked or sent.
  */
 public final class CommissionRoute {
 
@@ -125,11 +106,7 @@ public final class CommissionRoute {
         pathNodes = c.nodes;
     }
 
-    /**
-     * The 3x3 around a landing (killer560, 2026-11-03: "3x3 in that area and full block not just top layer. so if the 3x3 has
-     * 1 block down a block highlight that instead"): in each of the nine columns, the highest block you could etherwarp onto
-     * (solid, two free above) from three below the landing to two above it; a column with none is left out.
-     */
+    /** The 3x3 around a landing: per column the highest etherwarp-able block from 3 below to 2 above; empty columns left out. */
     static List<BlockPos> patchAround(BlockPos ground) {
         List<BlockPos> out = new ArrayList<>(9);
         for (int dx = -1; dx <= 1; dx++) {
@@ -242,8 +219,7 @@ public final class CommissionRoute {
             return;
         }
         MiningQolConfig.CommissionRouteMode mode = cfg.getCommissionRouteMode();
-        // What a plan depends on: where it goes, how, and the map. Not the commission percentages (they change every few
-        // seconds) and not which node he is nearest: those used to rebuild it, and its warps, again and again.
+        // What a plan depends on: where it goes, how, and the map; not the commission percentages or his nearest node.
         String key = area + "|" + mode + "|" + MinesAreaMap.version() + "|" + java.util.Arrays.hashCode(oreGoals);
         sincePlan++;
         targetArea = area;
@@ -288,9 +264,8 @@ public final class CommissionRoute {
     private static Target target = null;
 
     /**
-     * What the line goes to: the commission he picked in the Commissions menu if it is open and routable here, else (Mines)
-     * the first open area commission as always, or (Tunnels) with Auto Route To Commission on, the first open collector whose
-     * ore the Tunnels graph has nodes for. Recomputed only when the commissions, map, island, choice or switch change.
+     * What the line goes to: the commission picked in the menu if routable here, else the first open area commission
+     * (Tunnels with Auto Route To Commission: the first open collector the graph has nodes for).
      */
     private static Target target(boolean tunnels, IslandGraph g, boolean auto) {
         List<MiningState.Commission> coms = MiningState.commissions();
@@ -332,10 +307,7 @@ public final class CommissionRoute {
         return i != null && i.ore() != null && CommissionKinds.oreNodes(g, i.ore()).length > 0 ? new Target(i.ore(), i.ore()) : null;
     }
 
-    /**
-     * Right click on a commission in the Commissions menu: route to it. True (and chosen) when it is open and has a
-     * route on the island he is on; false otherwise, so the click goes through.
-     */
+    /** Right click on a commission in the menu: route to it. True when it is open and routable on this island. */
     public static boolean select(String commissionName) {
         IslandGraph g = MinesAreaMap.graph();
         boolean tunnels = MiningState.glaciteTunnels();
@@ -359,7 +331,7 @@ public final class CommissionRoute {
     private static final double ORE_ARRIVED_Y = 5.0;
     private static final String EMISSARY = "Emissary";
     private static final double EMISSARY_ARRIVED = 6.0;
-    /** What one etherwarp costs in blocks of walking: fewer warps win (killer560: "more of a minimal etherwarps style"). */
+    /** What one etherwarp costs in blocks of walking: fewer warps win. */
     static final double ETHER_COST = 25.0;
     /** What one AOTE teleport costs in blocks of walking. */
     static final double AOTE_COST = 5.0;
@@ -419,14 +391,9 @@ public final class CommissionRoute {
     }
 
     /**
-     * One Dijkstra over the walking graph PLUS warp edges (killer560, 2026-11-03: "the pathfinding for aote up to stuff like
-     * lava springs still doesnt work. instead of just teleporting up through the air it just has me run around to it"). The
-     * player's own spot is a virtual node that walks to his nearest graph node and warps like any other. From a node,
-     * Etherwarp mode adds an edge to each graph node an etherwarp reaches from there (a solid block under it, two free above,
-     * within {@link #ETHERWARP_RANGE}, line of sight: {@link TeleportUtils#getEtherwarpDirection}) at {@link #ETHER_COST},
-     * and AOTE mode one to each node within {@link #AOTE_RANGE} that a straight teleport through air lands on
-     * ({@link TeleportUtils#getTeleportPos}) at {@link #AOTE_COST}. Only warps that get closer to the goal are tried, best
-     * first, and at most {@link #MAX_RAYCAST_TESTS} line-of-sight tests are spent per route.
+     * One Dijkstra over the walking graph plus warp edges. The player's spot is a virtual node. Etherwarp mode adds an
+     * edge to each node an etherwarp reaches ({@link #ETHER_COST}), AOTE mode to each node a straight teleport lands on
+     * ({@link #AOTE_COST}). Only warps that get closer to the goal are tried, at most {@link #MAX_RAYCAST_TESTS} per route.
      */
     private static Plan plan(IslandGraph g, Vec3 pos, int startNode, int[] goals, MiningQolConfig.CommissionRouteMode mode) {
         int n = g.nodes.length;

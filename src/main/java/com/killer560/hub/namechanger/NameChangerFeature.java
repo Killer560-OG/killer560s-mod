@@ -18,21 +18,17 @@ import java.util.SplittableRandom;
 import java.util.UUID;
 
 /**
- * "Name Changer" / nick hider suite (killer560's roadmap: change your own displayed IGN client-side, rename specific
- * other players client-side, and a mode that randomizes everyone else's name).
+ * "Name Changer" / nick hider suite: change your own displayed IGN client-side, rename specific other players, and
+ * randomize everyone else's name.
  * <p>
- * How it works (modeled on another mod's {@code NickHider} + {@code FontMixin}, itself a port of Ownwn's Client-Custom-Name):
- * every piece of text the client draws - chat, name tags, tab list, scoreboard, item lore, container titles, tooltips -
- * ends up in {@code Font.prepareText(...)} (GUI text via {@code GuiTextRenderState.ensurePrepared}, world text via
- * {@code Font.drawInBatch}), and layout goes through {@code Font.width(...)}. {@code NameChangerFontMixin} rewrites
- * the text at exactly those two points, so nothing upstream (the chat log, components, item NBT, the chat input
- * box, commands, packets) is ever modified - replacement is purely what gets painted. Per-glyph styles are kept
- * (the replacement inherits the style of the name's first letter), so chat click/hover events keep working.
- * Text typed into edit boxes is deliberately left untouched ({@code NameChangerEditBoxMixin}) so what you see
- * while typing is exactly what gets sent.
+ * Every piece of text the client draws (chat, name tags, tab list, scoreboard, lore, titles, tooltips) ends up in
+ * {@code Font.prepareText(...)} (GUI text via {@code GuiTextRenderState.ensurePrepared}, world text via
+ * {@code Font.drawInBatch}), and layout goes through {@code Font.width(...)}. {@code NameChangerFontMixin} rewrites the
+ * text at those two points, so nothing upstream (chat log, components, item NBT, packets) is modified; replacement is
+ * purely what gets painted. Per-glyph styles are kept (the replacement inherits the first letter's style), so chat
+ * click/hover events keep working. Text typed into edit boxes is left untouched ({@code NameChangerEditBoxMixin}).
  * <p>
- * Ships disabled by default. {@link #register()} must be called from the client entrypoint (it drives the
- * randomize-others player collection).
+ * Ships disabled. {@link #register()} must be called from the client entrypoint (it drives the randomize-others player collection).
  */
 public final class NameChangerFeature {
 
@@ -65,9 +61,8 @@ public final class NameChangerFeature {
     }
 
     /**
-     * A player name read from a chat line ({@link ChatNames}: a friend or guild member logging in, a private message,
-     * party chat from another server...): it joins the seen players like a tab-list name, so Randomize Others hides it
-     * too. Same checks as a tab-list name, minus the UUID (chat has none). True when it was new.
+     * A player name read from a chat line ({@link ChatNames}): it joins the seen players like a tab-list name, so
+     * Randomize Others hides it too. Same checks as a tab-list name, minus the UUID. True when it was new.
      */
     static boolean noteChatName(String name) {
         Minecraft client = Minecraft.getInstance();
@@ -85,8 +80,7 @@ public final class NameChangerFeature {
     }
 
     private static void tick(Minecraft client) {
-        // Ticks run between frames on the same thread, so no EditBox can be mid-render here: clears the suppression
-        // counter in case an exception ever skipped the RETURN hook.
+        // Ticks run between frames on the same thread, so no EditBox can be mid-render: clears the suppression counter in case an exception skipped the RETURN hook.
         NameReplacer.resetSuppress();
         if (++tickCounter % 20 != 0) return;
         NameChangerConfig cfg = NameChangerConfig.getInstance();
@@ -115,8 +109,8 @@ public final class NameChangerFeature {
         if (profile == null) return false;
         String name = profile.name();
         UUID id = profile.id();
-        // Hypixel's fake tab-list columns ("!A-a" etc.) fail the name-shape check; Hypixel NPC player entities
-        // use version-2 UUIDs (the same heuristic other implementations use), real players are v4 (v3 offline).
+        // Hypixel's fake tab-list columns ("!A-a" etc.) fail the name-shape check; Hypixel NPC players use version-2 UUIDs,
+        // real players are v4 (v3 offline).
         if (!NameTable.isValidName(name) || name.length() < 3 || name.equalsIgnoreCase(ownName)
                 || (id != null && id.version() == 2)) {
             return false;
@@ -177,9 +171,8 @@ public final class NameChangerFeature {
                 for (String name : SEEN_PLAYERS) {
                     // Your own name is never one of "others", even when it was noted before an account swap.
                     if (own != null && name.equalsIgnoreCase(own)) continue;
-                    // Case-sensitive: displayed IGNs always use their real capitalization, and this keeps a player
-                    // literally named e.g. "Mage" from eating the plain word "mage" in lore. The entry is kept per
-                    // name (a rebuild runs for every newly seen player), and dropped when the base name changes.
+                    // Case-sensitive: displayed IGNs keep their real capitalization, so a player literally named "Mage"
+                    // doesn't eat the plain word "mage" in lore. Kept per name, dropped when the base name changes.
                     NameTable.Entry entry = ENTRY_CACHE.get(name);
                     if (entry == null) {
                         entry = new NameTable.Entry(name, base.isEmpty() ? randomNameFor(name) : base + numberFor(name), true);
@@ -196,16 +189,13 @@ public final class NameChangerFeature {
         NameReplacer.clearCaches();
     }
 
-    /** A display name with its picked color applied as a legacy code prefix (see {@link NameColor}) - the
-     *  name itself may still carry {@code &} format codes, which {@link #colorize} converts as before. */
+    /** A display name with its picked color applied as a legacy code prefix ({@link NameColor}); the name may still carry
+     *  {@code &} format codes, which {@link #colorize} converts. */
     static String styled(String display, int argb) { return NameColor.prefix(argb) + colorize(display); }
 
-    /** Cosmetics tab's own display name specifically - same as {@link #styled}, except when "Fade Color" is
-     *  on, in which case a per-letter gradient ({@link NameColor#buildFade}) is built instead of one flat
-     *  color. Only your own name can fade; manual per-player renames ({@link NameChangerConfig.Mapping})
-     *  always use {@link #styled} - fading someone else's rename would be surprising for something you
-     *  didn't ask them to look like. Falls back to white -> red when a color endpoint was never picked, so
-     *  turning Fade on always shows something instead of two identical (invisible) endpoints. */
+    /** Cosmetics tab's own display name: as {@link #styled}, except when "Fade Color" is on, when a per-letter gradient
+     *  ({@link NameColor#buildFade}) is built. Only your own name can fade. Falls back to white -> red when a color endpoint
+     *  was never picked, so Fade never shows two identical endpoints. */
     static String ownStyled(NameChangerConfig cfg) {
         String styled = ownStyledPlain(cfg);
         styled = cfg.isOwnBold() ? NameColor.bold(styled) : styled;
@@ -217,24 +207,22 @@ public final class NameChangerFeature {
         boolean perChar = cfg.hasOwnCharColors();
         if (!cfg.isOwnColorFadeEnabled() && !perChar) {
             int own = cfg.getOwnColor();
-            // Exactly the picked color (2026-11-01): one of the 16 as its code, any other as a true color per letter.
+            // Exactly the picked color: one of the 16 as its code, any other as a true color per letter.
             return own == NameColor.NONE || NameColor.isLegacy(own) ? NameColor.prefix(own) + display
                     : NameColor.buildFade(display, own, own);
         }
         int from = cfg.getOwnColor() == NameColor.NONE ? 0xFFFFFFFF : cfg.getOwnColor();
         int to = cfg.getOwnColorFadeTo() == NameColor.NONE ? 0xFFFF5555 : cfg.getOwnColorFadeTo();
         if (!perChar) return NameColor.buildFade(display, from, to);
-        // Letter colors: each letter with its own pick uses it, the rest keep the fade (or the flat color,
-        // white when none was picked - a letter cannot fall back to "whatever surrounds the name" once its
-        // neighbors carry their own color codes).
+        // Letter colors: each letter with its own pick uses it, the rest keep the fade (or the flat color, white when
+        // none was picked: a letter cannot fall back to the surrounding color once its neighbors carry their own codes).
         return NameColor.buildPerChar(display, from, cfg.isOwnColorFadeEnabled() ? to : from, cfg::getOwnCharColor);
     }
 
     /**
-     * What Share if Supporter sends as {@code colors} (relay, 2026-10-11): your display name's color per letter exactly as
-     * {@link #ownStyled} paints it, or {@code null} when it is one flat color (no fade, no letter colors) - then the
-     * single {@code &} color in the shared name says it all, as before. Read off the painted string itself, so the
-     * shared look cannot drift from your own.
+     * What Share if Supporter sends as {@code colors}: your display name's color per letter exactly as {@link #ownStyled}
+     * paints it, or {@code null} when it is one flat color (the single {@code &} color in the shared name says it all).
+     * Read off the painted string itself, so the shared look cannot drift from your own.
      */
     public static int[] ownShareColours() {
         NameChangerConfig cfg = NameChangerConfig.getInstance();
@@ -276,12 +264,9 @@ public final class NameChangerFeature {
     }
 
     /**
-     * Reverse of the render-time lookup: the styled display text ({@link #styled}) of the first enabled
-     * manual mapping ({@link NameChangerConfig.Mapping}) whose {@code real} IGN case-insensitively equals
-     * {@code currentIgn}, or {@code null}. Public for {@code com.killer560.hub.supporters.PlayerNameDisplay} -
-     * see that class's doc for why a LOCAL rename must win over a supporter's shared cosmetic name for the
-     * same player, which needs "does a mapping exist for this UUID's current real ign" rather than the
-     * forward text-scan {@link NameReplacer} already does for everything else.
+     * Reverse of the render-time lookup: the styled display text ({@link #styled}) of the first enabled manual mapping
+     * ({@link NameChangerConfig.Mapping}) whose {@code real} IGN equals {@code currentIgn} (case-insensitive), or
+     * {@code null}. Public for {@code com.killer560.hub.supporters.PlayerNameDisplay}: a LOCAL rename wins over a supporter's shared name.
      */
     /** Cheap gate for {@link #mappingDisplayFor}: false when no manual rename can apply at all. */
     public static boolean mappingsOn() {
@@ -360,9 +345,8 @@ public final class NameChangerFeature {
     private static final Map<String, Integer> NAME_NUMBERS = new HashMap<>();
     private static final Set<Integer> USED_NUMBERS = new java.util.HashSet<>();
 
-    /** Nickhider "Randomized Name": the number shown after the typed base name for this player. Drawn at random
-     *  the first time the player is seen, never handed to a second player, and kept for the whole session (so
-     *  editing the base name keeps everyone's number). Public for the testkit. */
+    /** Nickhider "Randomized Name": the number shown after the typed base name. Drawn at random the first time the
+     *  player is seen, never handed to a second player, kept for the session. Public for the testkit. */
     public static int numberFor(String realName) {
         synchronized (NAME_NUMBERS) {
             Integer cached = NAME_NUMBERS.get(realName);

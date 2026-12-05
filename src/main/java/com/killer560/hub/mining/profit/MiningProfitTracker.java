@@ -26,24 +26,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Mining "Profit Per Hour" tracker (killer560, verbatim: "Profit per hour tracker").
- * <p>
- * Purely observational, same rule as {@code experiments.ExperimentsProfitTracker} and
- * {@code runsummary.RunSummaryFeature}: never clicks, never moves, never sends anything. Every tick it
- * scans the player's real inventory (main + hotbar + armor + off-hand, {@link Inventory#getContainerSize()}),
- * identifies each stack with {@link ItemIdentity#of} (the same id resolver {@code autoroutes} already uses
- * for matching held items) and diffs it against the previous scan. Any item whose count went UP is a
- * "gain" - dropping, depositing to storage, selling, or crafting something away are simply negative deltas
- * and are ignored, so this can only under-count profit (from an unpriced or unrecognised drop), never
- * fabricate it.
- * <p>
- * Each gain is priced through {@link MiningItemPricer} (Bazaar first, then the AH/Bazaar cache the RNG Meter
- * already runs) and added to a running total, alongside an "active" clock that only advances while
- * {@link MiningProfitConfig#isEnabled()} is true AND (if "Mining Islands Only" is on) {@link #isMiningIsland}
- * says so - so leaving the mines, logging out, or opening a menu (which freezes visible inventory, not
- * real gains) simply pauses the clock instead of diluting the coins/hour figure. Both the clock and the
- * totals are persisted ({@code killer560smod-mining-profit.json}) so Coins/Hour survives a restart exactly
- * like {@code experiments.ExperimentsProfitTracker}'s totals do.
+ * Mining "Profit Per Hour" tracker. Observational only. Each tick it diffs the inventory ({@link ItemIdentity#of}) against
+ * the last scan; only count increases are gains, so it can only under-count. Gains are priced through
+ * {@link MiningItemPricer}; an active clock advances only while enabled (and on a mining island if "Mining Islands Only"),
+ * so leaving or opening a menu pauses it. Clock and totals persist in {@code killer560smod-mining-profit.json}.
  */
 public final class MiningProfitTracker {
 
@@ -52,17 +38,13 @@ public final class MiningProfitTracker {
     private static final Path DATA_PATH =
             ModPaths.config("killer560smod-mining-profit.json");
 
-    /** Hypixel islands where "Mining Islands Only" lets the clock run - {@link IslandDetector}'s own graph
-     *  island names, the same ones {@code pathfinding} features already gate on. */
+    /** Hypixel islands where "Mining Islands Only" lets the clock run ({@link IslandDetector}'s graph island names). */
     private static final Set<String> MINING_ISLANDS = Set.of(
             "DWARVEN_MINES", "GLACITE_TUNNELS", "CRYSTAL_HOLLOWS", "GOLD_MINES", "DEEP_CAVERNS");
 
-    /** Real time between scans - the 41-slot identity scan is cheap, but there's no reason to run it at
-     *  20Hz when items don't change that fast. */
+    /** Real time between scans: the identity scan is cheap but items don't change at 20Hz. */
     private static final int SCAN_EVERY_TICKS = 4;
-    /** A gap longer than this between two ticks (relog, huge lag spike, world change) is NOT counted
-     *  towards the active clock - same reasoning {@code ActionGate}'s teleport settle window documents for
-     *  "don't trust a reading that spans a discontinuity". */
+    /** A gap longer than this between two ticks (relog, lag spike, world change) is not counted towards the active clock. */
     private static final long MAX_TICK_GAP_MS = 2_000L;
 
     private static boolean loaded = false;
@@ -118,11 +100,9 @@ public final class MiningProfitTracker {
         }
     }
 
-    /** Whether the player is currently on one of {@link #MINING_ISLANDS} - {@link IslandDetector} is ticked
-     *  unconditionally by {@code pathfinding.PathfindingFeature}, so this never needs its own registration. */
+    /** Whether the player is on one of {@link #MINING_ISLANDS}; {@link IslandDetector} is ticked elsewhere, so no registration. */
     public static boolean isMiningIsland() {
-        // Null off any known island, and Set.of(...).contains(null) THROWS - every tick, once the tracker became on
-        // by default (2026-10-04; caught by the testkit sim boot).
+        // Null off any known island, and Set.of(...).contains(null) THROWS.
         String island = IslandDetector.graphIsland();
         return island != null && MINING_ISLANDS.contains(island);
     }
@@ -146,9 +126,8 @@ public final class MiningProfitTracker {
         }
 
         if (!haveBaseline) {
-            // First scan since enabling/joining: nothing to diff against yet, so nothing is "gained" -
-            // otherwise every item already in your inventory when you turn this on would be counted as
-            // profit, which is exactly the kind of fabricated number the brief says not to ship.
+            // First scan since enabling/joining: nothing to diff against, so nothing is "gained" (else every item already
+            // in the inventory would count as profit).
             haveBaseline = true;
             lastCounts.clear();
             lastCounts.putAll(current);
@@ -187,9 +166,7 @@ public final class MiningProfitTracker {
         }
     }
 
-    // ------------------------------------------------------------------------------------------
-    // Accessors for MiningProfitTab
-    // ------------------------------------------------------------------------------------------
+    // ---- Accessors for MiningProfitTab
 
     public static double getTotalValueCoins() {
         ensureLoaded();

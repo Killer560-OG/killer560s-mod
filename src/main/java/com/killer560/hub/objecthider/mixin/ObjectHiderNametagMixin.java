@@ -9,15 +9,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- *  "Custom nametag" (OFF by default, {@link ObjectHiderConfig#isCancelVanillaNametags})
- * - the reference cancels the vanilla nametag so it can draw its own instead (mixins/LivingEntityRendererMixin.java:16-23,
- * {@code shouldShowName} HEAD cancellable). This port has no custom nametag renderer to replace it with, so
- * turning this on simply removes every living entity's floating nametag - same "hide" scope as everything
- * else in this pack. javap-verified {@code LivingEntityRenderer} declares two {@code shouldShowName}
- * overloads (the generic {@code (T, double)} and a bridge {@code (Entity, double)}); the descriptor below
- * pins the real one so a future overload change degrades to "hider off" ({@code require = 0}) instead of
- * silently hooking the bridge. This runs once per living entity per frame like
- * {@link ObjectHiderRenderMixin}, so the check is a single gated boolean read - no string work, no regex.
+ * "Custom nametag": removes every living entity's floating nametag. The descriptor pins the real
+ * {@code shouldShowName} overload (not the bridge); runs per entity per frame, so it is one gated boolean read.
  */
 @Mixin(LivingEntityRenderer.class)
 public abstract class ObjectHiderNametagMixin {

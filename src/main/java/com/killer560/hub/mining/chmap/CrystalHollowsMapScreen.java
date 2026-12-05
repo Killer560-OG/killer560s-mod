@@ -13,55 +13,16 @@ import net.minecraft.network.chat.Component;
 import java.util.Locale;
 
 /**
- * Crystal Hollows Map + Interactive Map (killer560, verbatim: "interactive map for ch auto crystal
- * crystal hollows map"). Built on the SAME real signal the CH Nucleus profit tracker and the mining island
- * gate already use ({@link IslandDetector}), and structured like the dungeon's own
- * {@code livemap.InteractiveMapScreen} (fixed square panel, pan-with-drag, scroll-to-zoom, click routes to
- * an action) so the two feel consistent, per the brief.
- * <p>
- * <b>What is real on this map</b>, and what is NOT:
- * <ul>
- *   <li>The Crystal Nucleus is drawn at its real, fixed world coordinate - {@code (512, 106, 512)}, the
- *   centre of the cave, whose bounds are x/z 202..823 (621x157x621, matching the wiki). Every other position
- *   on this map is plotted relative to that one real, fixed point. It was {@code (495.5, 106, 556.5)} until
- *   2026-09-30, which is Emissary Sisko's position rather than the Nucleus - see the constants below.</li>
- *   <li>The player marker is your REAL live position (world x/z minus the Nucleus's), updated every frame.</li>
- *   <li>Waypoints are exactly what you added, at the real coordinates you were standing at.</li>
- *   <li>The current zone name (top-left) is read live from the sidebar via
- *   {@link IslandDetector#scoreboardArea()} - the same "Area:"/sidebar read {@code IslandDetector} already
- *   uses to tell Dwarven Mines from Glacite Tunnels.</li>
- *   <li>Zones (Show Zones): the four quadrants split at x/z 513 around the Nucleus box Area Walls
- *   draw them in the world - see {@link ChMapRenderer}. Magma Fields is a height (below y 65), not a quadrant, so
- *   the live zone-name label is what names it.</li>
- * </ul>
- * <p>
- * <b>"Interactive"</b>: clicking anywhere on the map (or right on a saved waypoint) sets that spot as the
- * active travel TARGET - drawn as a marker with a live distance and compass bearing from your position.
- * Unlike the dungeon's Interactive Map, clicking here never teleports or moves you: Crystal Hollows is open
- * 3D cave terrain, not the dungeon's fixed 11x11 room grid {@code livemap.autoclear} pathfinds over, so
- * there is no safe way to auto-walk there without real terrain pathfinding this mod does not have for CH
- * (the planned-work list in MiningWipTab records why). A compass/distance readout is something this CAN
- * do correctly today, so that's what it does - not gated behind the cheat build, since nothing here sends
- * an interaction or moves the player.
+ * Crystal Hollows Map + Interactive Map, built on {@link IslandDetector} like the dungeon's {@code livemap.InteractiveMapScreen}.
+ * The Nucleus is drawn at its fixed coordinate (512, 106, 512) and everything is plotted relative to it. Clicking sets a
+ * travel TARGET marker with live distance and bearing; it never teleports or moves you, so nothing here is cheat-gated.
  */
 public class CrystalHollowsMapScreen extends Screen {
 
     /**
-     * The Crystal Nucleus's real, fixed world coordinate.
-     *
-     * <p>Was {@code 495.5, 106, 556.5}, which the class doc cited as the Nucleus and which is in fact
-     * <b>Emissary Sisko's</b> position - about 47 blocks away from it. Found on 2026-09-30 while checking
-     * the Crystal Hollows facts against hypixelskyblock.minecraft.wiki.
-     *
-     * <p>Corroborated rather than swapped on one source's say-so: the cave's own bounds are x/z 202..823
-     * (other implementations both hardcode that pair, and it reproduces the wiki's stated 621x157x621 exactly),
-     * whose midpoint is 512.5. The Nucleus sits at the centre of the Crystal Hollows, so 512 is where it has
-     * to be and 495.5 cannot have been.
-     *
-     * <p>Safe to change. This constant is only the map's centring reference - {@code ChMapRenderer.sx} plots
-     * {@code (worldX - NUCLEUS_X)} - and every waypoint is stored in absolute world coordinates. So moving
-     * it moves the VIEW, not the data: saved waypoints keep their real positions and their positions
-     * relative to the player, and the Nucleus marker stops being drawn 47 blocks from the Nucleus.
+     * The Crystal Nucleus's real, fixed world coordinate: the centre of the cave (bounds x/z 202..823, midpoint 512.5).
+     * Only the map's centring reference ({@code ChMapRenderer.sx} plots {@code worldX - NUCLEUS_X}); waypoints are stored
+     * in absolute world coordinates, so changing it moves the view, not the data.
      */
     public static final double NUCLEUS_X = 512.0;
     public static final double NUCLEUS_Y = 106.0;
@@ -75,8 +36,7 @@ public class CrystalHollowsMapScreen extends Screen {
     private static final double BASE_VIEW_BLOCKS = 260.0;
     private static final int WAYPOINT_CLICK_RADIUS_PX = 7;
 
-    /** Active travel target - session-only (not a persisted setting; see the class doc's "Interactive"
-     *  paragraph for why this is a UI aid, not automation). Shared across re-opens of the screen. */
+    /** Active travel target: session-only, not a persisted setting, shared across re-opens of the screen. */
     private static Double targetX = null;
     private static Double targetZ = null;
     private static String targetLabel = null;
@@ -146,7 +106,7 @@ public class CrystalHollowsMapScreen extends Screen {
         return x >= p[0] && x <= p[2] && y >= p[1] && y <= p[3];
     }
 
-    // ------------------------------------------------------------------------------------------- rendering
+    // ---- rendering
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
@@ -198,7 +158,7 @@ public class CrystalHollowsMapScreen extends Screen {
         return names[index];
     }
 
-    // ------------------------------------------------------------------------------------------- input
+    // ---- input
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {

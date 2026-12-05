@@ -7,10 +7,7 @@ import com.killer560.hub.util.SkyblockGate;
 
 import java.nio.file.Path;
 
-/**
- * P3 Status settings (2026-10-25, see {@link P3StatusFeature}). The feature switch is OFF by default; the parts under
- * it default ON, so switching it on gives the whole thing. Every gated getter ANDs the switch and Skyblock Only.
- */
+/** P3 Status settings ({@link P3StatusFeature}). The switch is OFF by default, its parts ON; gated getters AND the switch and Skyblock Only. */
 public final class P3StatusConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-p3status.json");
@@ -19,8 +16,7 @@ public final class P3StatusConfig {
 
     private boolean enabled = false;
     private boolean showHud = true;
-    // "showWhoIsAt" (Show Who Is At Each) was removed 2026-11-02 with the per-objective rows it named players in; an old
-    // file's key is ignored and dropped by the next save.
+    // The removed "showWhoIsAt" key in an old file is ignored and dropped on the next save.
     private boolean rewriteTitles = true;
     private boolean deviceDoneTitle = true;
     private boolean sectionCompleteTitle = true;
@@ -66,7 +62,6 @@ public final class P3StatusConfig {
 
     private boolean on(boolean part) { return enabled && part && SkyblockGate.allows(); }
 
-    // ---- gated (what the feature reads) ----
 
     public boolean isEnabled() { return on(true); }
 
@@ -82,7 +77,6 @@ public final class P3StatusConfig {
 
     public boolean isTitleSound() { return on(titleSound); }
 
-    // ---- raw (what the menu shows) ----
 
     public boolean getEnabledRaw() { return enabled; }
 

@@ -2,8 +2,7 @@ package com.killer560.hub.partyfinder;
 
 import java.util.List;
 
-/** Dungeon classes with the color codes / short names the {@code DungeonClass} uses in its Party Finder
- *  tooltip. Color codes use '&amp;' (converted to '§' when rendered). */
+/** Dungeon classes with their color codes ('&amp;', converted to 'Â§' when rendered) and short names for the Party Finder tooltip. */
 public enum DungeonClass {
     ARCHER("Archer", "Arch", 'A', "&c"),
     BERSERK("Berserk", "Bers", 'B', "&6"),

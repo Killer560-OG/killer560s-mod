@@ -8,21 +8,11 @@ import java.util.PriorityQueue;
 /**
  * Shortest paths and multi-target route ordering on an {@link IslandGraph}. Pure Java, thread-safe (no shared state).
  * <p>
- * Standard algorithms (LGPL-2.1):
- * <ul>
- * <li>{@code utils/GraphUtils.kt findDijkstraDistances}: plain Dijkstra from the node closest to the player, with an
- * optional early bail-out once the goal is settled. Dijkstra rather than A*: jump pads / teleport pads are edges whose
- * weight is far below their straight-line length, so a Euclidean A* heuristic would not be admissible.</li>
- * <li>{@code utils/navigation/NavigationUtils.kt getRoute}: distance matrix from one Dijkstra per target, greedy
- * nearest-neighbor tour from the start, then a 2-opt pass. The 2-opt only compares the two boundary edges,
- * which is wrong on a directed graph (reversing a segment reverses every edge inside it); this version re-costs the
- * reversed interior too.</li>
- * </ul>
- * Route order since pathfind-bench-1126 (tools/bench/IslandBench on the 19 real island graphs): the greedy tour plus
- * 2-opt and single-stop moves was 1.6% over the exact best at the median of 60 seeded 13-soul sets, 10.7% at p90 and
- * 34.9% at worst, and 18% over the best found on the Hub's 80 souls. Now: up to {@link #EXACT_STOPS} stops the exact
- * best (Held-Karp); above, 2-opt plus moves of runs of up to three stops, from the greedy tour and from
- * {@link #RESTARTS} seeded random orders, the cheapest kept (same input, same order).
+ * Dijkstra, not A*: jump and teleport pads are edges far shorter than their straight-line length, so a Euclidean
+ * heuristic would not be admissible. Route order uses a distance matrix from one Dijkstra per target. Up to
+ * {@link #EXACT_STOPS} stops the exact best (Held-Karp); above, 2-opt (re-costing the reversed interior, since the
+ * graph is directed) plus moves of runs of up to three stops, from the greedy tour and {@link #RESTARTS} seeded random
+ * orders, the cheapest kept (same input, same order).
  */
 public final class GraphPathfinder {
 
@@ -174,7 +164,6 @@ public final class GraphPathfinder {
         double[] fwd = new double[m];
         double[] bwd = new double[m];
         for (int pass = 0; pass < maxPasses; pass++) {
-            // fwd[k] = sum cost(route[t-1] -> route[t]) for t=1..k ; bwd[k] = sum cost(route[t] -> route[t-1]) for t=1..k
             for (int k = 1; k < m; k++) {
                 fwd[k] = fwd[k - 1] + cost[route[k - 1]][route[k]];
                 bwd[k] = bwd[k - 1] + cost[route[k]][route[k - 1]];

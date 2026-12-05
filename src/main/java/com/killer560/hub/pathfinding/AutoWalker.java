@@ -18,42 +18,30 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Walks the computed path. CHEAT BUILD ONLY - every caller is behind {@code BuildVariant.CHEAT_FEATURES_ENABLED}.
+ * Walks the computed path. CHEAT BUILD ONLY. Movement is discrete key presses only: a {@code KeyboardInput#tick}
+ * mixin replaces the player's {@code Input} record; nothing writes a position or a velocity.
  * <p>
- * Movement is discrete key presses only: a {@code KeyboardInput#tick} mixin replaces the player's {@code Input} record
- * (forward, back, left, right, jump, sprint - each on or off) and the matching {@code moveVector}; nothing writes a
- * position or a velocity.
+ * <b>Free camera</b>: for the whole session the camera is held on its own view with {@code util/ViewFreeze} while the
+ * walker turns the real body ({@link WalkCamera}). A movement key, Escape, the chat key, the Emergency Cancel Key
+ * ({@code macrostop/MacroStop}) or its own Start/Stop key ({@code PathStopKeyMixin}) stops it; a screen opening ends
+ * it too. At the end the body is turned back under the view so nothing on screen jumps.
  * <p>
- * <b>Free camera</b> (killer560, 2026-10-17: "have it put the player in freecam like auto routes and such things and
- * only if they press a key have it stop"): for the whole session the camera is held on its own view with
- * {@code util/ViewFreeze} - his mouse steers that view - while the walker turns the real body ({@link WalkCamera}).
- * A movement key, Escape, the chat key or the Emergency Cancel Key stops it ({@code macrostop/MacroStop}, 2026-11-01;
- * until then any key or mouse button did), and so does its own Start/Stop key (the toggle, {@code PathStopKeyMixin});
- * moving the mouse, another key or a click does not. A screen opening still ends it: walking with a menu open is an
- * inventory walk, which this mod does not do. At the end the body is turned back under the view he
- * is looking at, so nothing on screen jumps.
+ * <b>Keys from a model</b> ({@link WalkPhysics}): every tick each of the nine key combinations (and sprint) is played
+ * one move ahead with his real speed attribute, friction, momentum and air control, and the one landing closest to the
+ * wanted velocity is pressed. The wanted speed is capped so the slide or airborne arc still stops at the soul, and
+ * slows for every corner in proportion to its sharpness.
  * <p>
- * <b>Keys from a model, not from a rule</b> ({@link WalkPhysics}): every tick each of the nine key combinations (and
- * sprint) is played one move ahead with his real speed attribute, friction, momentum and air control, and the one
- * whose move lands closest to the wanted velocity is pressed. The wanted speed is capped so that what is left - the
- * slide after the move, or an airborne arc with his Jump Boost - still stops at the soul, and slows for every corner
- * ahead in proportion to how sharp it is. So corners and souls are braked for with S or a release, at whatever speed
- * Hypixel gives him.
+ * <b>Back onto the route</b> ({@link LocalPlanner}): in water or lava, fallen below the route, knocked off it, or with
+ * no straight walk onto it for a moment, he plans a short way back over the loaded blocks and follows it; with no way
+ * at all {@link #needsEscape} hands over to the runner's etherwarp / Ender Pearl escape, or the soul is skipped.
  * <p>
- * <b>Back onto the route</b> ({@link LocalPlanner}): in water or lava, fallen well below the route, knocked off it, or
- * with no straight walk to anywhere on it for a moment, he plans a short way back over the loaded blocks (swimming up,
- * out over a bank, up a ladder, jumps his Jump Boost clears) and follows it; with no way at all {@link #needsEscape}
- * hands over to the runner's etherwarp / Ender Pearl escape, or the soul is skipped.
- * <p>
- * Failsafes stop the session with the alarm: a world change (lobby, limbo) or disconnect. Damage, knockback and a death
- * are NOT stops (killer560, 2026-10-11); a server correction is reported and the walk carries on (mod rule,
- * 2026-10-06); a server-set rotation is reported the same way.
+ * Failsafes stop the session with the alarm: a world change or disconnect. Damage, knockback and death are not stops;
+ * a server correction or server-set rotation is reported and the walk carries on.
  */
 public final class AutoWalker {
 
     private static final double[] CARROT_TRIES = {8.0, 6.0, 4.5, 3.2, 2.2, 1.4};
-    /** No progress for this many client ticks (50 = 2.5 s at 20 tps) is stuck. Counted in ticks, not wall time: on a
-     *  client running at half speed 2.5 s of wall time was 25 ticks, so a way back was called stuck mid-climb. */
+    /** No progress for this many client ticks (50 = 2.5 s at 20 tps) is stuck. Counted in ticks, not wall time, so a slow client does not call a climb stuck. */
     private static final long STUCK_TICKS = 50L;
     /** Client ticks of this session (the stuck clocks count these). */
     private static long walkerTicks;
@@ -271,10 +259,7 @@ public final class AutoWalker {
         clearStuck();
     }
 
-    /**
-     * A key he pressed, from {@code PathStopKeyMixin} (no screen open): only the Start/Stop key matters here (the toggle,
-     * taken on the next tick). What else stops a session is {@code macrostop/MacroStop}'s movement-macro rule.
-     */
+    /** A key he pressed, from {@code PathStopKeyMixin} (no screen open): only the Start/Stop key matters here; other stops are {@code macrostop/MacroStop}'s rule. */
     public static void onPlayerInput(int keyCode) {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || McCompat.screen(Minecraft.getInstance()) != null) {
             return; // a key typed into chat or a menu is not his input to the world
@@ -295,16 +280,13 @@ public final class AutoWalker {
         }
     }
 
-    // ---- death and knockback: re-path, never stop (killer560, 2026-10-11) ----------------------------------
 
     private static int damageHits;
     /** How long after a death a server teleport is the respawn, not a correction or a staff check. */
     private static final long RESPAWN_GRACE_MS = 15_000L;
     /** A respawn that never shows a teleport still resumes after this. */
     private static final long RESPAWN_FALLBACK_MS = 3_000L;
-    /** Hypixel's own death line ("☠ You died." / "☠ You were killed by Zombie."): a Skyblock death has no death
-     *  screen and no 0 health, just this line and a teleport. Anchored on the line start, which no player's chat can
-     *  produce (theirs starts with a rank or a name). */
+    /** Hypixel's death line ("â˜  You died."): a Skyblock death has no death screen and no 0 health, just this line and a teleport. Anchored on the line start, which no player's chat can produce. */
     private static final java.util.regex.Pattern HYPIXEL_DEATH =
             java.util.regex.Pattern.compile("^\\s?☠ You [A-Za-z0-9 ',.()-]{1,80}$");
 
@@ -340,20 +322,14 @@ public final class AutoWalker {
         if (!chatSubscribed) {
             chatSubscribed = true;
             com.killer560.hub.util.ChatObserver.subscribe(AutoWalker::onChat);
-            // A movement key, Escape, the chat key or the Emergency Cancel Key stops it (killer560, 2026-11-01: "for
-            // movement macros it should be any movement key or escape or chat or the emergency cancel key"); any other
-            // key or a click no longer does.
+            // A movement key, Escape, the chat key or the Emergency Cancel Key stops it; any other key or a click does not.
             com.killer560.hub.macrostop.MacroStop.register("Auto Fairy Souls",
                     com.killer560.hub.macrostop.MacroStop.Kind.MOVEMENT, () -> sessionActive && (viewHeld || PathfindingConfig.getInstance().isAutoWalk()),
                     why -> stop("you pressed " + why));
         }
     }
 
-    /**
-     * killer560 (2026-10-11): "Make sure that if I die while auto fairy souls is on then it will still work and not
-     * think it is a staff check." Nothing is driven until the respawn; the respawn teleport (and its rotation) is
-     * neither a correction nor a staff check; then the path is planned again from the respawn point.
-     */
+    /** A death: nothing is driven until the respawn; the respawn teleport (and rotation) is neither a correction nor a staff check; then the path is planned again from the respawn point. */
     private static void onDeath(String how) {
         if (!sessionActive) return;
         long now = System.currentTimeMillis();
@@ -419,8 +395,7 @@ public final class AutoWalker {
         LocalPlayer player = client.player;
         PathfindingConfig cfg = PathfindingConfig.getInstance();
         if (AutoSoulRunner.isWarping()) {
-            // The runner's warp back to the island's spawn: the server switch, its loading screen and its teleport are
-            // the warp, not a failsafe, a screen or a correction. Nothing is driven until it lands.
+            // The runner's warp back to the island's spawn: the server switch, loading screen and teleport are the warp, not a failsafe, screen or correction.
             clearKeys();
             releaseFallbackKey();
             positionPacketsSeen = ServerCorrections.packetCount();
@@ -445,7 +420,7 @@ public final class AutoWalker {
             return;
         }
         if (viewHeld) {
-            // The free camera's lease, renewed every tick of the session (it lapses on its own if this ever stops).
+            // The free camera's lease, renewed every tick (it lapses on its own if this stops).
             ViewFreeze.hold(player.getYRot(), player.getXRot());
         }
         if (player.isDeadOrDying()) {
@@ -454,8 +429,7 @@ public final class AutoWalker {
         int packets = ServerCorrections.packetCount();
         boolean serverMoved = packets != positionPacketsSeen;
         if (respawning) {
-            // Dead: nothing is driven. A vanilla death shows the death screen until he respawns (a new player
-            // object); Hypixel's never does - its respawn is a teleport. Either one, or a few seconds, ends the wait.
+            // Dead: nothing is driven. A vanilla death shows the death screen until respawn; Hypixel's never does (its respawn is a teleport). Either, or a few seconds, ends the wait.
             positionPacketsSeen = packets;
             clearKeys();
             WalkCamera.rebase();
@@ -479,8 +453,7 @@ public final class AutoWalker {
                 && motion.horizontalDistance() + Math.max(0.0, motion.y - 0.42) > KNOCKBACK_MIN
                 && !nearJumpPad(player.position());
         if (knocked) {
-            // killer560 (2026-10-11): "have it keep working if it gets knocked back, it just needs to repathfind from
-            // its new spot" - with or without the hit that caused it. Planned again now and once more on landing.
+            // Keep working if knocked back: plan again from the new spot, now and once more on landing.
             knockbacks++;
             lastHurtTime = player.hurtTime;
             clearStuck();
@@ -489,9 +462,7 @@ public final class AutoWalker {
             NavigationManager.recalculate(true);
             LOGGER.info(String.format(Locale.US, "[AutoWalker] knocked back (speed %.2f) - re-pathing", motion.length()));
         } else if (player.hurtTime > lastHurtTime) {
-            // Plain damage (no knockback) is not a stop either (killer560, 2026-10-11: "if you take damage with no
-            // knockback it should just continue. This can happen very often because of shellwise shard"). Counted and
-            // logged, never said (killer560, 2026-10-16: start/stop lines only).
+            // Plain damage (no knockback) is not a stop either; counted and logged, never said.
             lastHurtTime = player.hurtTime;
             damageHits++;
             LOGGER.info("[AutoWalker] took damage with no knockback - carrying on");
@@ -504,8 +475,7 @@ public final class AutoWalker {
         }
         if (serverMoved) {
             positionPacketsSeen = packets;
-            // Wherever the server put him, progress is measured from here: the distance left jumped when he was moved
-            // back, and the stuck clock called a fine walk "stuck" 2.5 s later (testkit 1102-fairy-grim-tp-walker).
+            // Wherever the server put him, progress is measured from here, so a displacement is not read as "stuck" later.
             clearStuck();
             double moved = ServerCorrections.lastMoveDistance();
             float turned = ServerCorrections.lastRotationChange();
@@ -516,8 +486,7 @@ public final class AutoWalker {
                 LOGGER.info("[AutoWalker] server move of {} blocks inside the respawn grace - not a correction", moved);
             } else if (!EtherwarpHopper.isBusy() && !EnderPearlHopper.isBusy()) {
                 if (moved <= CORRECTION_MAX_BLOCKS && moved >= ServerCorrections.MIN_MOVE_BLOCKS) {
-                    // Mod rule (2026-10-06): a correction never stops anything - chat line + alarm, the path is
-                    // planned again from where the server put him.
+                    // A correction never stops anything: chat line + alarm, the path is planned again from where the server put him.
                     ServerCorrections.report("Auto Fairy Souls", "- carrying on from here", moved);
                     clearRescueState();
                     NavigationManager.recalculate(true);
@@ -531,8 +500,7 @@ public final class AutoWalker {
         }
         if (!walking || !cfg.isAutoWalk()) {
             clearKeys();
-            // Clicking a soul from a ladder: with no key down he slides off its reach before the look is set (testkit
-            // 1105-fairy-hub, soul 48's hut ladder: in reach at the top, out of it four times on the way down).
+            // Clicking a soul from a ladder: with no key down he slides off its reach before the look is set.
             wantSneak = ladderHold && cfg.isAutoWalk() && player.onClimbable() && !player.onGround();
             if (wantSneak && !mixinApplied) {
                 client.options.keyShift.setDown(true);
@@ -586,23 +554,18 @@ public final class AutoWalker {
         double dx = carrot.x - pos.x;
         double dz = carrot.z - pos.z;
         double horizontal = Math.sqrt(dx * dx + dz * dz);
-        // Straight below the carrot (the foot of a climb) the direction is noise: atan2 of two near-zeros spun the
-        // camera round and round (testkit 747, 2026-10-11). Hold the current aim there instead.
+        // Straight below the carrot (the foot of a climb) the direction is noise: hold the current aim.
         float yaw = horizontal < 0.6 ? (WalkCamera.isActive() ? WalkCamera.targetYaw() : player.getYRot())
                 : (float) -Math.toDegrees(Math.atan2(dx, dz));
         // A natural walking look: about chest height on the carrot, a little down, never staring at the sky.
         double dy = carrot.y + 1.1 - player.getEyeY();
         float pitch = (float) Mth.clamp(-Math.toDegrees(Math.atan2(dy, Math.max(1.0, horizontal))) + 6.0, -30.0, 35.0);
 
-        // ---- off the route: water, lava, fallen below it, or blocked - ahead of the route's own ladders, so a pit
-        // with a ladder in it is planned out of, not taken for the route's climb (testkit 1017-fairy-pit)
-        // On a ladder the route's own climb is not "off the route" - unless it has stopped getting anywhere: a ladder
-        // whose top is blocked, or the wrong ladder, held him on it with forward pressed for minutes (testkit
-        // 1101-fairy-island-GOLD_MINES / BACKWATER_BAYOU, before and after the other fixes alike).
+        // ---- off the route: water, lava, fallen below it, or blocked; ahead of the route's own ladders, so a pit with a ladder is planned out of
+        // On a ladder the route's own climb is not "off the route" unless it has stopped getting anywhere (a blocked or wrong ladder).
         String why = player.onClimbable() && !stuck ? null : offRouteReason(level, player, pos, carrot, jumpH);
         if (why != null && !player.onGround() && !player.isInWater() && !player.isInLava() && !player.onClimbable()) {
-            // Still falling: a way back planned from mid-air starts from a cell he will not be in (testkit 1101-fairy-
-            // island-THE_PARK: "stuck" 40 blocks into a fall, no way back, soul skipped). Plan from where he lands.
+            // Still falling: plan from where he lands, not from mid-air.
             return;
         }
         if (why != null) {
@@ -636,7 +599,7 @@ public final class AutoWalker {
 
         WalkCamera.aim(yaw(yaw, player), pitch);
 
-        // ---- walls: blocked, nothing jumpable in front -> sidestep to the free side, then back off
+        // ---- walls: blocked, nothing jumpable in front: sidestep to the free side, then back off
         if (backoffTicks > 0) {
             backoffTicks--;
             wantBack = true;
@@ -674,12 +637,10 @@ public final class AutoWalker {
             return;
         }
 
-        // ---- the keys: the combination whose next move lands closest to the speed the path allows here
+        // ---- the keys: the combination whose next move lands closest to the allowed speed
         WalkPhysics.Model model = WalkPhysics.read(player);
         double allowed = allowedSpeed(level, player, pos, model);
-        // A step his jump clears with height to spare (Jump Boost; his is VI, 6.13 blocks, killer560's 2026-11-03 log):
-        // taken from a walk, not a sprint - a sprint jump adds 0.2 along the facing and a 6-block jump stays in the air
-        // ~30 ticks, so it flew past the top of the step and off the route.
+        // A step his jump clears with height to spare (Jump Boost) is taken from a walk, not a sprint (a sprint jump adds 0.2 along the facing and flies past the step).
         boolean bigJumpAhead = jumpable && jumpH - riseAhead >= CONTROLLED_JUMP_SPARE;
         if (bigJumpAhead && player.onGround()) {
             allowed = Math.min(allowed, 0.2);
@@ -691,9 +652,7 @@ public final class AutoWalker {
                 && NavigationManager.remainingDistance() < FINAL_WALK_BLOCKS;
         boolean sprintOk = cfg.isAutoSprint() && !player.isInWater() && horizontal > 1.5 && !finalApproach && !bigJumpAhead;
         chooseKeys(model, player.getYRot(), ux * allowed, uz * allowed, sprintOk);
-        // At the water surface (feet in the water, eyes out) the keys are not steered either: the same flag came from
-        // the walker starting from the surface. He sinks or floats there on his own, and steering resumes once
-        // his eyes are under.
+        // At the water surface (feet in the water, eyes out) the keys are not steered either; he floats there on his own until his eyes are under.
         if (player.isInWater() && !player.isUnderWater()) {
             wantForward = wantBack = wantLeft = wantRight = false;
         }
@@ -709,9 +668,7 @@ public final class AutoWalker {
         if (player.onGround() && wantForward && jumpable && !bigJumpAhead) {
             wantJump = true;
         } else if (player.onGround() && bigJumpAhead && !player.isSprinting() && model.speed() <= 0.26) {
-            // Slowed to a walk at the step: jump, with W for the step (at Skyblock 600 one W tick is a 0.6 push, more than
-            // the walk speed allowed here, so the keys alone never chose W again and he stood at the step: testkit
-            // 1017-fairy-overshoot "600 + jump II", 501 ticks). The flight is braked by the air-drag speed limit.
+            // Slowed to a walk at the step: jump, with W for the step (at Skyblock 600 one W tick is a 0.6 push, more than the walk speed allowed, so the keys alone never chose W). The flight is braked by the air-drag speed limit.
             wantJump = true;
             wantForward = true;
             wantBack = false;
@@ -734,8 +691,7 @@ public final class AutoWalker {
      * ahead without running past it.
      */
     private static double allowedSpeed(Level level, LocalPlayer player, Vec3 pos, WalkPhysics.Model model) {
-        // In the air the horizontal drag is 0.91 a tick, not the ground's friction x 0.91: a long Jump Boost jump brakes
-        // far less than a walk, so the speed allowed in the air is the one that still stops in time with air drag.
+        // In the air horizontal drag is 0.91 a tick, so a long Jump Boost jump brakes far less than a walk.
         double friction = model.onGround ? model.friction : 1.0;
         double k = friction * WalkPhysics.FRICTION_SCALE;
         double allowed = 10.0;
@@ -813,11 +769,8 @@ public final class AutoWalker {
                 && Math.hypot(here.x - pos.x, here.z - pos.z) < 12.0) {
             return "fell off the route";
         }
-        // No straight walk to the carrot is NOT a reason by itself: real island paths fail the strict check past
-        // fences, slabs and foliage all the time, and the carrot fallback and the wall sidestep handle those
-        // (testkit 746 planned eight ways back round one wall end before this). Blocked against something while
-        // making no progress is: that is "stuck", after STUCK_TICKS - or sooner when he is pressed against a wall
-        // with no straight walk anywhere ahead.
+        // No straight walk to the carrot is not a reason by itself (real paths fail the strict check past fences, slabs and foliage).
+        // Blocked while making no progress is: "stuck" after STUCK_TICKS, or sooner pressed against a wall with no straight walk ahead.
         boolean anyWalkable = carrot != null && WalkTerrain.walkable(level, pos, new Vec3(carrot.x, carrot.y - 0.5, carrot.z), jumpH);
         if (!anyWalkable && player.onGround() && player.horizontalCollision) {
             if (++blockedTicks >= BLOCKED_TICKS_BEFORE_RESCUE + WALL_TICKS_BEFORE_SIDESTEP + SIDESTEP_TICKS) {
@@ -866,18 +819,13 @@ public final class AutoWalker {
     /** The route's feet cells around {@code start} and the soul (an escape's landing must reach one of them). */
     static List<BlockPos> routeGoals(Level level, Vec3 pos, BlockPos start) { return rescueGoals(level, pos, start, false); }
 
-    /**
-     * Where a way back may end: route points (feet cells he can stand in, not water or lava) and the soul. Blocked or
-     * stuck, only points AHEAD of where he is on the route and not right beside him count, or the nearest goal would
-     * be the spot he is stuck on.
-     */
+    /** Where a way back may end: route points (feet cells he can stand in, not water or lava) and the soul. Blocked or stuck, only points AHEAD and not right beside him count. */
     private static List<BlockPos> rescueGoals(Level level, Vec3 pos, BlockPos start, boolean aheadOnly) {
         List<BlockPos> goals = new ArrayList<>();
         List<Vec3> path = NavigationManager.path();
         int from = aheadOnly && path.size() >= 2 ? NavigationManager.closestSegment(pos) + 1 : 0;
         if (from == 0 && !path.isEmpty()) {
-            // The route starts at its first graph point, which can be far from him (the first node behind him is dropped):
-            // points on the way from him to it as well, or a long first stretch has no goal in the planner's box.
+            // The route starts at its first graph point, which can be far from him: points from him to it too.
             Vec3 a = new Vec3(pos.x, pos.y + 0.5, pos.z);
             Vec3 b = path.get(0);
             double len = a.distanceTo(b);
@@ -888,9 +836,7 @@ public final class AutoWalker {
         }
         for (int i = from; i < path.size(); i++) {
             Vec3 p = path.get(i);
-            // The route's own points can be far apart (a long graph edge): points along each segment too, every 2
-            // blocks, or a stretch with no point within the planner's reach has no goal at all (testkit
-            // 1101-fairy-island-THE_PARK: "0 goals", soul skipped, 12 times).
+            // The route's own points can be far apart: points along each segment too, every 2 blocks, or a stretch has no goal in the planner's box.
             if (i >= 1) {
                 Vec3 a = path.get(i - 1);
                 double len = a.distanceTo(p);
@@ -929,9 +875,7 @@ public final class AutoWalker {
 
     private static void fail(String why) {
         LocalPlayer player = Minecraft.getInstance().player;
-        // A warp back walks the same route: stuck at a step of it he cannot take (a climb the graph has with nothing to
-        // climb, testkit 1105-fairy-hub's souls 7 and 28) or no spot in reach of the soul, the second trip failed exactly
-        // like the first, 30-40 s each. Only a fall or a push off the route is undone by walking it again.
+        // A warp back walks the same route, so it fails the same way unless it was a fall or a push off the route; only those are undone by walking it again.
         // (The graph's points sit 1.5 over the feet: NavigationManager.centre of a node a block above the floor.)
         escapeRepeats = approaching || player != null && NavigationManager.distanceSqToRoute(player.position().add(0, 1.5, 0)) < 1.5 * 1.5;
         rescuePath = null;
@@ -953,9 +897,7 @@ public final class AutoWalker {
     /** Following the planned way back: one cell at a time, slow and exact, swimming and jumping as it needs. */
     private static void driveRescue(Level level, LocalPlayer player, Vec3 pos, double jumpH) {
         List<Vec3> pts = rescuePath;
-        // His jump changed since this way was planned (Jump Boost ran out, or came on): a step it counted on may be out of
-        // reach now, or one it walked round is jumpable. Plan again from here (killer560, 2026-11-03: "it just needs to
-        // jump knowing it has jump boost").
+        // His jump changed since planning (Jump Boost came or went): plan again from here.
         if (!Double.isNaN(plannedJump) && Math.abs(jumpH - plannedJump) > 0.1 && (player.onGround() || player.isInWater())) {
             jumpReplans++;
             LOGGER.info(String.format(Locale.US, "[AutoWalker] jump height %.2f -> %.2f - planning again", plannedJump, jumpH));
@@ -968,8 +910,7 @@ public final class AutoWalker {
             startRescue(level, player, pos, jumpH, "jump changed");
             return;
         }
-        // Skip cells he has reached, and ones a straight walk on dry ground passes anyway. In a tight cell (a 1-wide
-        // gap, under an overhang) "reached" is closer to its center, or the turn out of it catches the corner.
+        // Skip cells he has reached, and ones a straight walk on dry ground passes anyway; in a tight cell "reached" is closer to its center.
         while (rescueIndex < pts.size()) {
             Vec3 p = pts.get(rescueIndex);
             double h = Math.hypot(p.x - pos.x, p.z - pos.z);
@@ -1002,10 +943,8 @@ public final class AutoWalker {
                 break;
             }
         }
-        // Off the planned way (fell again, pushed): plan again from here. Measured to the way's segments up to the cell
-        // he is heading for, so a skip ahead along a straight walk is not "off".
-        // In the air (a jump: with Jump Boost VI one goes 6 blocks up) only the horizontal distance counts: the owner's
-        // 2026-11-03 log had ways back thrown away as "off the way back" 3 blocks up a jump the plan made.
+        // Off the planned way (fell again, pushed): plan again from here, measured to the segments up to the cell he heads for.
+        // In the air only the horizontal distance counts, so a jump's height is not "off".
         boolean airborne = !fluid && !player.onGround() && !player.onClimbable();
         double off = offDistance(pos, pts.get(0), airborne);
         for (int i = 1; i <= Math.min(pts.size() - 1, rescueIndex); i++) {
@@ -1020,8 +959,7 @@ public final class AutoWalker {
             startRescue(level, player, pos, jumpH, "off the way back");
             return;
         }
-        // Progress is a cell reached or getting closer to the cell he is heading for, not to the way's END: a way that
-        // first leads away from its end (round a wall, to a ladder) was called stuck while following it exactly.
+        // Progress is a cell reached or getting closer to the cell he is heading for, not the way's END (a way may first lead away from it).
         double toNext = pos.distanceTo(pts.get(rescueIndex)) - rescueIndex * 1000.0;
         if (toNext < rescueBest - 0.3) {
             rescueBest = toNext;
@@ -1064,12 +1002,8 @@ public final class AutoWalker {
             double ux = horizontal < 1.0e-6 ? 0 : dx / horizontal;
             double uz = horizontal < 1.0e-6 ? 0 : dz / horizontal;
             if (airborne) {
-                // Steer the fall onto the cell: the speed that covers what is left by the tick his feet come down
-                // through its height, flown with vanilla's gravity and drag (WalkPhysics.ticksToLand). Still under the
-                // top of a ledge he is jumping onto: keep toward it (the ledge's side stops him; he moves over it once
-                // his feet clear it).
-                // A cell with a roof two blocks up (a hole in a wall, a tunnel mouth up a step) is entered on the way up,
-                // in the ticks his head still fits under that roof - straight in, not eased onto.
+                // Steer the fall onto the cell: the speed that covers what is left by the tick his feet come down through its height (WalkPhysics.ticksToLand).
+                // Under the top of a ledge keep toward it; a cell with a roof two blocks up is entered on the way up, while his head still fits.
                 int land = WalkPhysics.ticksToLand(pos.y, player.getDeltaMovement().y, target.y);
                 BlockPos targetCell = BlockPos.containing(target.x, target.y + 0.01, target.z);
                 boolean roofed = !LocalPlanner.passable(level, targetCell.above(2));
@@ -1088,9 +1022,7 @@ public final class AutoWalker {
             boolean onLadder = player.onClimbable();
             if (onLadder && rise > 0.3) {
                 wantJump = true; // vanilla climbs while jump is held on a ladder, whichever way he faces
-                // Climbing: no strafe or back key. The model's sideways corrections on a ladder beside water drew GrimAC
-                // Simulation (.007 decaying x0.8, testkit 1101-fairy-island-BACKWATER_BAYOU from 47.5,183,-4.5);
-                // a climb needs only jump, and forward when the cell is ahead of him.
+                // Climbing: no strafe or back key (the model's sideways corrections beside water drew GrimAC Simulation); jump, and forward when the cell is ahead.
                 wantLeft = false;
                 wantRight = false;
                 wantBack = false;
@@ -1104,9 +1036,7 @@ public final class AutoWalker {
                     wantJump = true;
                     jumpsPressed++;
                 } else if (horizontal < 1.25 || player.horizontalCollision) {
-                    // Height to spare (Jump Boost): no run-up and no sprint - from the foot of the step, straight up,
-                    // then steered in the air onto the cell above (see "airborne"). A running jump with Jump Boost VI
-                    // flew him past the ledge and off the far side.
+                    // Height to spare (Jump Boost): no run-up or sprint; straight up from the foot of the step, steered in the air onto the cell above.
                     wantJump = true;
                     wantSprint = false;
                     jumpsPressed++;
@@ -1142,11 +1072,8 @@ public final class AutoWalker {
     }
 
     /**
-     * Crouch on the way back / approach (killer560, 2026-11-03: small holes, under overhangs): in a cell, or about to
-     * enter one, that only fits a crouching player (1.5 high; he must already crouch to fit in), and on the last cell of a
-     * walk to a soul when it is a narrow spot beside a drop, so the stop never steps off the edge (vanilla keeps a
-     * sneaking player on the edge). Never in fluids or on a ladder, and never toward a cell below (a drop into a hole is
-     * meant to be taken; sneaking would hold him on its rim).
+     * Crouch on the way back / approach: in a cell, or about to enter one, that only fits crouching (1.5 high), and on the
+     * last cell of a walk to a soul when it is a narrow spot beside a drop. Never in fluids, on a ladder, or toward a cell below.
      */
     private static boolean shouldSneak(Level level, LocalPlayer player, Vec3 pos, List<Vec3> pts, Vec3 target,
                                        double horizontal, boolean last) {
@@ -1172,17 +1099,12 @@ public final class AutoWalker {
         return false;
     }
 
-    // ---- the last few blocks to the soul itself (killer560, 2026-11-01 picture: it stopped 3.7 blocks from a soul that
-    // sat on a ledge 3.6 blocks from its graph node, because "arrived" meant the node, not the soul)
 
     private static boolean approaching;
     private static int approachesPlanned;
     private static int approachesDone;
 
-    /**
-     * Plans a walk to one of {@code goals} - feet cells the soul is in reach and in sight from (the runner picks them)
-     * - and follows it with the way-back driver. False when no such walk exists over the loaded blocks.
-     */
+    /** Plans a walk to one of {@code goals} (feet cells the soul is in reach and sight from) and follows it with the way-back driver. False when no such walk exists. */
     static boolean approach(Level level, LocalPlayer player, List<BlockPos> goals) {
         Vec3 pos = player.position();
         BlockPos start = LocalPlanner.startCell(level, pos);
@@ -1233,16 +1155,8 @@ public final class AutoWalker {
     public static int approachesDone() { return approachesDone; }
 
     /**
-     * On a ladder, keep his 0.6-wide box inside the ladder's own column: 0.2 off its center his head catches the block
-     * beside the shaft and he climbs no further (testkit 1101-fairy-island-GOLD_MINES: 0.22 off, stuck at the same height
-     * on every try). One strafe key toward the center, only while he would still come to rest more than 0.08 off it.
-     *
-     * <p>Never on a ladder with water in his box: GrimAC's prediction of the water current on a ladder flags Simulation
-     * (.0047/.007 decaying x0.8) for plain vanilla keys too (testkit 1102-fairy-grim-flowladder and the BAYOU_SPILL keys
-     * control). The old centering overshot 0.25 on its own momentum and put his box 0.06 into the pool beside the shaft.
-     * So the rest point is predicted from his sideways speed (about ten ticks of air drag); keepLadderOutOfWater has the
-     * last word near water. (Moving the target 0.1 away from water and never strafing toward it, m12, left him 0.31 off
-     * center with his head caught at y 187.2 on every run.)
+     * On a ladder, keep his 0.6-wide box inside the ladder's column (0.2 off center his head catches the shaft's block):
+     * one strafe key toward the center. Never with water in his box (GrimAC Simulation); keepLadderOutOfWater has the last word.
      */
     private static void centerOnLadder(LocalPlayer player, Vec3 pos) {
         if (!player.onClimbable()) return;
@@ -1269,17 +1183,9 @@ public final class AutoWalker {
     private static boolean finalApproach;
 
     /**
-     * Sprint ends BEFORE the stop at a soul, never on it. GrimAC 2.3.74 drew Simulation .046 (decaying x0.546, ground
-     * friction) plus SprintE* at soul 3's stop on BAYOU_SPILL (2 in ~50 runs). SprintE (checks/impl/sprint/SprintE) flags a
-     * tick where Grim's own prediction of the tick before had a HARD horizontal collision and the client is still sprinting
-     * without having just started; Grim decides hard/soft from its predicted vector, so a prediction off by .046 at a
-     * glancing wall touch reads "hard" while the client saw it minor and kept sprinting. With his sprint already over when
-     * he reaches the soul, neither the sprint-only prediction paths (Grim forces forward input while it thinks he sprints,
-     * PredictionEngine.loopVectors; the sprint speed attribute) nor SprintE can apply at the stop. Within the last
-     * {@link #FINAL_WALK_BLOCKS} of a soul's route (and during an approach walk) the sprint key is not held, and a sprint
-     * still running is ended the vanilla way: one tick with no movement key (LocalPlayer.aiStep stops a sprint without
-     * forward impulse and sends STOP_SPRINTING before that tick's move), only on the ground and on a tick with no wall
-     * contact, so no hard-collision stop is pending in the same tick. Discrete keys only.
+     * Sprint ends BEFORE the stop at a soul: a sprint still running there drew GrimAC Simulation and SprintE. Within the
+     * last {@link #FINAL_WALK_BLOCKS} (and during an approach walk) sprint is not held; a running one ends with one
+     * no-key tick, only on the ground with no wall contact. Discrete keys only.
      */
     private static void endSprintBeforeTheStop(LocalPlayer player) {
         if (!(finalApproach || approaching) || !player.isSprinting() || !player.onGround() || player.horizontalCollision
@@ -1300,12 +1206,9 @@ public final class AutoWalker {
     public static int sprintEndsBeforeStop() { return sprintEndsBeforeStop; }
 
     /**
-     * The last word on the keys while he is on a ladder, whoever chose them (the climb, a way back, an approach, the
-     * route turning at the ladder's top): he must never be on a ladder with water in his box (GrimAC flags the water
-     * current there for vanilla keys too). For each side with water in the next two columns, from where his speed
-     * carries him (about ten ticks of air drag): his box within 0.12 of that water, no key toward it and no sprint;
-     * within 0.05, the key away from it. Testkit 1102-fairy-spill-ladder: a way back facing the pool held
-     * W off the ladder's column into it, and the route turning toward the next point at the top strafed him in.
+     * The last word on the keys on a ladder: never with water in his box (GrimAC flags the water current there even
+     * for vanilla keys). For each side with water in the next two columns, from where his speed carries him (about ten
+     * ticks of air drag): within 0.12 of that water, no key toward it and no sprint; within 0.05, the key away from it.
      */
     private static void keepLadderOutOfWater(Level level, LocalPlayer player) {
         if (level == null || !player.onClimbable()) return;
@@ -1394,8 +1297,7 @@ public final class AutoWalker {
     static void acceptServerMoves() {
         positionPacketsSeen = ServerCorrections.packetCount();
         WalkCamera.rebase();
-        // No key the first ticks after a teleport landing: a key pressed the tick after one draws GrimAC Simulation with
-        // no mod involved (testkit 1027-iw-warp's control), and a player does not react that fast either.
+        // No key the first ticks after a teleport landing: a key pressed the tick after one draws GrimAC Simulation.
         settleTicks = SETTLE_TICKS;
     }
 

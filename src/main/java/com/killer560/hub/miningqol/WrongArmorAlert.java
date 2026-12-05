@@ -19,18 +19,11 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Wrong Armor Alert (killer560, 2026-11-03: "make a mining alert for if you are mining in a non mining armor set ... it
- * should just pop up something on your hud saying wrong armor"). While he is mining - on a mining island
- * ({@link MiningState#onMiningIsland}), holding a mining tool, and digging (attack held on a block within the last
- * {@link #DIG_MS}) - and any worn armor slot holds a piece that is not part of a mining set (an empty slot counts as
- * wrong), a movable "Wrong Armor!" line shows; it goes {@link #LINGER_MS} after the condition clears. Optional sound
- * (off by default) once each time it appears.
- * <p>
- * The pieces are matched by Skyblock item id ({@code ExtraAttributes.id}), case-insensitively, from each set's page on
- * hypixelskyblock.minecraft.wiki (the infobox ids, read 2026-11-03): Miner_Armor, Lapis_Armor, Prospecting_Armor,
- * Heat_Armor, Goblin_Armor, Glacite_Armor, Flamebreaker_Armor, Ember_Ash_Armor, Yog_Armor, Sorrow_Armor,
- * Armor_of_Divan, Mineral_Armor and Glossy_Mineral_Armor. Fallen Star Helmet (FALLEN_STAR_HAT) is left out: the wiki
- * lists no mining stat on it. Mixing pieces of two mining sets is not wrong.
+ * Wrong Armor Alert: while he is mining (on a mining island, holding a mining tool, digging within the last
+ * {@link #DIG_MS}) and any worn armor slot holds a piece outside every mining set (an empty slot counts as wrong), a
+ * movable "Wrong Armor!" line shows until {@link #LINGER_MS} after the condition clears. Optional sound (off by default).
+ * Pieces are matched by Skyblock item id, case-insensitively, from the wiki's mining armor sets; mixing pieces of two
+ * mining sets is not wrong. Fallen Star Helmet is left out (no mining stat).
  */
 public final class WrongArmorAlert {
 
@@ -131,8 +124,7 @@ public final class WrongArmorAlert {
             if (!showing) {
                 shownCount++;
             }
-            // An alarm, not one blip: a two-tone beep every ALERT_REPEAT_MS for as long as the wrong armor holds
-            // (killer560, 2026-11-03: "have the wrong armor sound keep playing and be more of an alert style").
+            // An alarm, not one blip: a two-tone beep every ALERT_REPEAT_MS for as long as the wrong armor holds.
             if (cfg.isWrongArmorSound() && now - lastSoundMs >= ALERT_REPEAT_MS) {
                 lastSoundMs = now;
                 soundCount++;
@@ -195,10 +187,8 @@ public final class WrongArmorAlert {
             return mc.getWindow() == null ? 60 : mc.getWindow().getGuiScaledHeight() / 4;
         }
 
-        // defaultX() asks for the width, and the HUD layer asks for defaultX() every frame (before its clamp memo), so
-        // this measured the constant TEXT every frame in every world: ~3 us and 540 B a frame in a dungeon (fps-1104,
-        // 95-perf-features). TEXT never changes; only a resource reload can change the font's answer, so re-measure
-        // at most once a second, and at once for a different Font object.
+        // defaultX() asks for the width and the HUD layer asks for defaultX() every frame, so measuring the constant TEXT
+        // there cost every frame in every world. Re-measure at most once a second, and at once for a different Font object.
         private static net.minecraft.client.gui.Font widthFont;
         private static long widthAtMs;
         private static int widthValue;

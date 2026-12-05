@@ -38,18 +38,15 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.util.ChatColors;
 
 /**
- * Party Finder Overlay - a port of the Party Finder GUI features:
+ * Party Finder Overlay:
  * <ul>
- * <li><b>Highlight</b> ({@code PartyFinderHighlight.kt}): fills each party head green when you can join it and red when
- * you can't (low Catacombs level, low class level, previous floor not completed, or your selected class already in
- * the party). The first three reasons except "previous floor" can be ignored individually.
- * <li><b>Member Count</b> ({@code PartyFinderCount.kt}): the party's member count drawn on its head.
- * <li><b>Tooltip Stats</b> ({@code PartyFinderOverview.kt}): each member line gains Catacombs level, secrets, average
- * secrets and their S/S+ personal best for the party's floor (data from {@link PartyFinderStatsApi}), optionally in a
- * compact or custom format, plus a "Missing:" line listing the classes nobody has picked (yours in green).
+ * <li><b>Highlight</b>: fills each party head green when you can join it and red when you can't (low Catacombs or
+ * class level, previous floor not completed, or your selected class already in the party).
+ * <li><b>Member Count</b>: the party's member count drawn on its head.
+ * <li><b>Tooltip Stats</b>: each member line gains Catacombs level, secrets, average secrets and S/S+ personal best
+ * for the floor (from {@link PartyFinderStatsApi}), optionally compact or custom, plus a "Missing:" line.
  * </ul>
- * Your selected class comes from the Catacombs Gate menu ("Currently Selected: X") or the
- * "You have selected the X Dungeon Class!" chat line.
+ * Your selected class comes from the Catacombs Gate menu or the "You have selected the X Dungeon Class!" chat line.
  * <p>
  * Custom style placeholders: {@code $RoleColor $RoleSingle $RoleShort $Role
  * $RoleName $NameColor $Name $RoleLevel $Cata $Secrets $SecretsShort $SecretAvg $SecretShortAvg $PB}; '&amp;' is a
@@ -71,9 +68,7 @@ public final class PartyFinderOverlay {
     private static int ticksUntilRequest = 0;
     /** The world the last tick saw; a different one drops every unanswered stats lookup. */
     private static Object lastLevel;
-    /** killer560 9.1: set once per screen-open (see {@link #tick}) rather than read every tick - it means a
-     *  file read, and it can't change while the menu is already open. See {@link #rewriteTooltip} and
-     *  {@link com.killer560.hub.interop.DetectedMods#isDevonianPartyFinderOverviewOn}. */
+    /** Set once per screen-open, not read every tick (it means a file read). See {@link #rewriteTooltip} and {@link com.killer560.hub.interop.DetectedMods#isDevonianPartyFinderOverviewOn}. */
     private static boolean devonianConflict = false;
 
     private PartyFinderOverlay() {
@@ -141,10 +136,7 @@ public final class PartyFinderOverlay {
             changed = true;
         }
 
-        // killer560 9.1: skip when devonianConflict - Devonian has already overwritten every member line with
-        // its own overview text, so PartyFinderParser can't read a single real name out of it (see the
-        // USER_ROLE comment); queuing names nobody will ever match to a rendered line just burns the stats
-        // lookups for nothing every time this screen is open.
+        // Skip when devonianConflict: the other mod has overwritten every member line, so no name can be parsed and lookups would be wasted.
         if (cfg.isTooltip() && !devonianConflict && (changed || --ticksUntilRequest <= 0)) {
             ticksUntilRequest = REQUEST_INTERVAL_TICKS;
             Set<String> names = new LinkedHashSet<>();
@@ -224,9 +216,7 @@ public final class PartyFinderOverlay {
         }
         List<Component> out = new ArrayList<>(lines.size() + 3);
         if (devonianConflict) {
-            // killer560 9.1: the join-once chat warning (ModConflictWarnings) is easy to miss or scroll past,
-            // and the menu stays broken for the whole session either way - putting it on every head's own
-            // tooltip means the player actually sees why PBs/secrets never show up, every time they look.
+            // The join-once chat warning is easy to miss, so the conflict is shown on every head's tooltip.
             out.add(literal("&c⚠ Devonian's Party Finder Overview is on"));
             out.add(literal("&7It overwrites this menu, so our stats can't show - turn one off."));
         }
@@ -239,18 +229,9 @@ public final class PartyFinderOverlay {
     }
 
     /**
-     * The one place a Party Finder tooltip's lines are styled - the real tooltip ({@link #rewriteTooltip}) and the
-     * settings-tab preview ({@link #renderPreviewLines}) both come through here, so the preview cannot show a style
-     * the real menu does not.
-     *
-     * <p>killer560 2026-10-07, "does not show their style like the preview says it will": member lines used to be
-     * styled only once {@link PartyFinderStatsApi} had stats for that player, and left exactly as Hypixel sent them
-     * otherwise. The preview always has stats (fixed sample data), so it always showed the style. On Hypixel the
-     * stats service (api.docilelm.top/v2/dungeons) answers {@code {"result":{}}} for every name - checked by hand
-     * the same day with real dungeon players - so no member line was ever styled (the stats now come from the Profile
-     * Viewer's backend instead, see {@link PartyFinderStatsApi}). A member line is now always in
-     * the chosen style, with {@code ?} for whatever stats have not arrived; {@code withoutStats} collects those
-     * names so the caller can say why.
+     * The one place a Party Finder tooltip's lines are styled; the real tooltip ({@link #rewriteTooltip}) and the
+     * settings preview ({@link #renderPreviewLines}) both use it. A member line is always in the chosen style, with
+     * {@code ?} for stats that have not arrived.
      *
      * @param statsFor      stats for a player name, or null when there are none (yet)
      * @param withoutStats  receives every member name rendered without stats; may be null
@@ -286,8 +267,7 @@ public final class PartyFinderOverlay {
         return out;
     }
 
-    /** Why some member lines show {@code ?}: still loading, or the lookup failed - naming the source that failed
-     *  ("SkyBlockPV backend: HTTP 500 ...", "Mojang name lookup: ..."), so "?" never reads as a mod bug. */
+    /** Why some member lines show {@code ?}: still loading, or the lookup failed, naming the failing source so "?" never reads as a mod bug. */
     private static String statsStatusLine(List<String> withoutStats) {
         for (String name : withoutStats) {
             if (PartyFinderStatsApi.hasFailed(name)) {
@@ -310,16 +290,14 @@ public final class PartyFinderOverlay {
         return sb.toString();
     }
 
-    /** One member line in the chosen style. {@code stats} may be null: every stat then reads {@code ?} (never
-     *  "NO PB", which would claim something we do not know). */
+    /** One member line in the chosen style. {@code stats} may be null: every stat then reads {@code ?} (never "NO PB", which would claim something unknown). */
     private static Component memberLine(PartyFinderOverlayConfig cfg, Party party, Component original, String name,
                                         DungeonClass role, String roleLevel, PlayerStats stats) {
         boolean known = stats != null;
         String[] pb = known ? personalBest(cfg, party, stats) : new String[]{null, null};
         String pbTime = pb[0];
         String pbType = pb[1];
-        // The PB as each style shows it: "&a4:12" (S+ or S), "&74:12" (Both, a clear below S - no S or S+ on this
-        // floor), "&cNO PB" (never cleared it), or "&7?" while unknown.
+        // The PB as each style shows it: "&a4:12" (S+ or S), "&74:12" (Both, a clear below S), "&cNO PB" (never cleared), "&7?" while unknown.
         String pbCell = !known ? "&7?" : pbTime == null ? "&cNO PB" : (ANY.equals(pbType) ? "&7" : "&a") + pbTime;
         String nameColor = role.colorCode;
         if (cfg.isRankNameColors()) {
@@ -335,8 +313,7 @@ public final class PartyFinderOverlay {
         String secretsShort = known ? shortenNumber(stats.secrets()) : "?";
 
         CompactMode mode = cfg.getCompactMode();
-        // Every style but None is a template in the placeholder language (Style 1 and 2 as they always were, now written
-        // out as templates, so "Load Built-in" can copy them into the Custom editor).
+        // Every style but None is a template in the placeholder language, so "Load Built-in" can copy it into the Custom editor.
         if (mode != CompactMode.NONE) {
             Map<String, String> keys = new HashMap<>();
             keys.put("RoleColor", role.colorCode);
@@ -357,10 +334,7 @@ public final class PartyFinderOverlay {
         }
         return switch (mode) {
             case NONE -> {
-                // killer560 7.2 "the current style does not work": NONE is the default/unselected style, and
-                // it printed the raw fractional Cata level from the API ("45.87362...") instead of the whole
-                // number Style 1/2 already cast to int - looked broken on every single party head. CUSTOM's
-                // $Cata had the exact same bug (String.valueOf(stats.level()) below).
+                // NONE prints the whole-number Cata level, as Style 1/2 and CUSTOM's $Cata do.
                 String suffix = " &8(&6" + cata + "&8) &8[&3"
                         + (known ? NumberFormat.getNumberInstance(Locale.US).format(stats.secrets()) : "?")
                         + " &7| &b" + avg2 + "&8]";
@@ -406,11 +380,7 @@ public final class PartyFinderOverlay {
     /** The PB label for a clear below S (Hypixel's {@code fastest_time}), shown only in Both mode. */
     static final String ANY = "Any";
 
-    /**
-     * @return {time or null, "S"/"S+"/"Any"} for the party's floor, per the PB mode. Both is S+, then S, then the
-     * floor's fastest clear at any score - real players with runs on a floor but no S on it otherwise read "NO PB",
-     * which claims they never cleared it (killer560, 2026-10-07: "the vast majority still do not have any times").
-     */
+    /** @return {time or null, "S"/"S+"/"Any"} for the party's floor, per the PB mode. Both is S+, then S, then the floor's fastest clear at any score, so a player with runs but no S does not read "NO PB". */
     private static String[] personalBest(PartyFinderOverlayConfig cfg, Party party, PlayerStats stats) {
         JsonObject map = party.masterMode() ? stats.pbMaster() : stats.pbNormal();
         String floorKey = "floor_" + party.floor();
@@ -460,19 +430,8 @@ public final class PartyFinderOverlay {
     public static DungeonClass getCurrentRole() { return currentRole; }
 
 
-    /** killer560 7.2: "live preview of the selected style using killer560, aut0balls, agreencatgirl,
-     *  femboy_recruiter, latinomommy at cata/class 50/45/40/35/30". Fixed sample data, one per dungeon class,
-     *  spread across a floor 7 Master Mode party (a mix of S/S+/no PB so the preview shows every PB branch).
-     *  Their lore goes through the same {@link PartyFinderParser} and {@link #styleLines} as a real head's (see
-     *  {@link #renderPreviewLines}). Sharing only {@link #memberLine} was not enough: the real path skipped it
-     *  whenever stats were missing, which is how the preview showed a style the menu never did (2026-10-07).
-     *  <p>
-     *  killer560 9.1: "make it so each of them but agreencatgirl have a pb that is something funny. Do the
-     *  same for secret averages. Make agreencatgirl's a negative though." aut0balls is the Healer, killer560
-     *  the Tank, agreencatgirl the Archer and latinomommy the Mage (femboy_recruiter keeps its Berserk/NO PB
-     *  slot untouched - he wasn't named). The joke PBs/averages are meme numbers (69, 13:37, 4:20) that could
-     *  never happen on a real floor 7 run; agreencatgirl's are negated so her row reads {@code -4:20} /
-     *  {@code -42.00} as the joke the request asked for. */
+    /** Fixed sample data for the style preview: one player per dungeon class in a floor 7 Master Mode party, with a mix of S/S+/no PB so every PB branch shows.
+     *  Their lore goes through the same {@link PartyFinderParser} and {@link #styleLines} as a real head's. Some PBs and averages are joke numbers. */
     private record PreviewPlayer(String name, DungeonClass role, int level, PlayerStats stats) {
     }
 
@@ -512,12 +471,10 @@ public final class PartyFinderOverlay {
     private static final ChatFormatting[] PREVIEW_RANKS = {
             ChatFormatting.GOLD, ChatFormatting.AQUA, ChatFormatting.GREEN, ChatFormatting.GRAY, ChatFormatting.AQUA};
 
-    /** Number of sample rows {@link #renderPreviewLines} returns - lets the settings tab size its preview box
-     *  without hard-coding the sample roster size a second time. */
+    /** Number of sample rows {@link #renderPreviewLines} returns, so the settings tab can size its preview box. */
     public static final int PREVIEW_LINE_COUNT = PREVIEW_PLAYERS.size();
 
-    /** The sample party's member lines as Hypixel sends them on a Party Finder head: " Name: Class (level)",
-     *  the name in its rank color. */
+    /** The sample party's member lines as Hypixel sends them on a head: " Name: Class (level)", the name in its rank color. */
     public static List<Component> previewMemberLore() {
         List<Component> out = new ArrayList<>(PREVIEW_PLAYERS.size());
         for (int i = 0; i < PREVIEW_PLAYERS.size(); i++) {
@@ -541,10 +498,7 @@ public final class PartyFinderOverlay {
         return null;
     }
 
-    /** @return the fixed sample roster rendered with {@code cfg}'s current style/PB mode/rank colors/custom
-     *  style - call fresh every frame (it's cheap) so a settings-tab preview widget tracks live edits with no
-     *  rebuild needed. It is a real Party Finder head's lore (a floor 7 Master Mode party) put through the same
-     *  {@link PartyFinderParser} and {@link #styleLines} as the real tooltip; only the stats source differs. */
+    /** @return the fixed sample roster rendered with {@code cfg}'s current style, PB mode, rank colors and custom style; cheap, so call it every frame. It goes through the same parser and {@link #styleLines} as a real head. */
     public static List<Component> renderPreviewLines(PartyFinderOverlayConfig cfg) {
         List<Component> members = previewMemberLore();
         List<String> lore = new ArrayList<>(members.size() + 2);

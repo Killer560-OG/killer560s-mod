@@ -18,13 +18,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Settings + saved waypoints for the Crystal Hollows Map / Interactive Map tab. Ships OFF like every other
- * new Mining (WIP) feature; waypoints start empty ("Add Waypoint Here" fills them, same UX
- * {@code gui.tab.F7SpotsTab} already uses for its own walk-to waypoints).
- * <p>
- * Not cheat-gated and not an automation: opening the map, seeing your own real position on it and setting
- * a travel-target marker never sends an interaction or moves the player - see
- * {@link CrystalHollowsMapScreen}'s class doc for why this is safe in the legit jar too.
+ * Settings and saved waypoints for the Crystal Hollows Map tab. Ships OFF; waypoints start empty. Not cheat-gated:
+ * opening the map and setting a travel-target marker never sends an interaction or moves the player (see
+ * {@link CrystalHollowsMapScreen}).
  */
 public final class CrystalHollowsMapConfig {
 
@@ -43,33 +39,18 @@ public final class CrystalHollowsMapConfig {
 
     private boolean enabled = false;
 
-    /**
-     * Sharing, with its own switch under the map.
-     *
-     * <p>killer560 (2026-09-30): "there should be an option for sharing the waypoints under the map
-     * specifically so if I don't want to share way points than it won't." So these are NOT the mod-wide
-     * sharing settings - that is the whole point of what he asked for - and turning the send half off still
-     * lets him receive.
-     *
-     * <p>Both default ON, which is this project's standing rule for sharing settings.
-     */
+    /** Sharing, with its own switch under the map (not the mod-wide sharing settings); turning send off still lets him receive. Both default ON. */
     private boolean shareWaypoints = true;
     private boolean receiveWaypoints = true;
 
-    /**
-     * Draw a border round each discovered structure, and a waypoint for it.
-     *
-     * <p>Two switches because he asked for two things: "it should show the border for [it] on the map. I
-     * should have an option to show the waypoint for [it] as well."
-     */
+    /** Draw a border round each discovered structure, and a waypoint for it: two separate switches. */
     private boolean showBorders = true;
     private boolean showStructureWaypoints = true;
 
-    /** The map as a movable HUD element while in the Crystal Hollows (killer560, 2026-11-04: "it should be a hud
-     *  element like theirs", the), and the zone quadrants tinted on both views. */
+    /** The map as a movable HUD element while in the Crystal Hollows, and the zone quadrants tinted on both views. */
     private float hudNameSize = 1f;
     private boolean showZones = true;
-    /** The structures' names beside their markers on the HUD too (killer560, 2026-11-04). */
+    /** The structures' names beside their markers on the HUD too. */
     private boolean hudNames = true;
     private final List<CrystalHollowsWaypoint> waypoints = new ArrayList<>();
 

@@ -10,23 +10,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The lore the SERVER sent for each Party Finder slot, kept as the server sent it.
- *
- * <p>Why this exists. Party Finder's parser reads the head's lore to find who is in a party, what class they
- * are and their personal best. Another mod on killer560's client - the Party Finder Overview - restyles
- * that same lore every tick, rewriting the lines in place on the client's own {@link ItemStack}. Reading the
- * live stack therefore reads whatever that mod last wrote, which is why this overlay went blank with it
- * installed: no members, "Missing:" listing every class, and no personal bests, with nothing wrong in this
- * mod's own logic (found 2026-09-21).
- *
- * <p>Loosening the regexes bought some of it back, but it is the wrong fight: any mod may rewrite a line in any
- * way at any time, and a parser cannot be made proof against all of them. The server's own copy cannot be
- * rewritten by anybody, because it arrives in a packet and is recorded before a single tick of client code has
- * run against it. So that is what gets parsed.
- *
- * <p>Deliberately not a general-purpose cache. It holds one container's worth of lore, replaced wholesale when a
- * new container's contents arrive, so it cannot grow and cannot serve a stale menu's text to a new menu. A slot
- * this has never seen simply falls back to the live stack, which is no worse than the old behavior.
+ * The lore the SERVER sent for each Party Finder slot, as sent. Another mod may rewrite the live stack's lore every
+ * tick, which blanked the overlay; the packet copy cannot be rewritten, so that is what gets parsed.
+ * <p>
+ * Holds one container's worth, replaced wholesale on new contents, so it cannot grow or serve a stale menu. An unseen
+ * slot falls back to the live stack.
  */
 public final class PartyFinderLoreCache {
 
@@ -47,9 +35,7 @@ public final class PartyFinderLoreCache {
         }
     }
 
-    /** One slot changed. Ignored for a container this has no record of, so a stale id cannot poison a new menu -
-     *  and a slot update for the player's own inventory (container 0, which vanilla's handleContainerSetSlot
-     *  writes to the inventory menu even while another menu is open) cannot wipe the open menu's lore. */
+    /** One slot changed. Ignored for a container with no record, so a stale id or the player's inventory (container 0) cannot wipe the open menu's lore. */
     public static synchronized void onSlot(int id, int slot, ItemStack stack) {
         if (id != containerId) return;
         put(slot, stack);
@@ -70,12 +56,7 @@ public final class PartyFinderLoreCache {
         BY_SLOT.put(slot, List.copyOf(lines));
     }
 
-    /**
-     * The server's lore for a slot, or null when there is none recorded.
-     *
-     * @param slot the slot index within the open menu; a negative slot always returns null, which is how the
-     *             single-stack callers (a hovered item, with no slot of its own) opt out
-     */
+    /** The server's lore for a slot, or null; a negative slot (a hovered single stack) always returns null. */
     public static synchronized List<String> serverLore(int slot) { return slot < 0 ? null : BY_SLOT.get(slot); }
 
     /** Called when a container closes, so nothing survives into the next menu. */

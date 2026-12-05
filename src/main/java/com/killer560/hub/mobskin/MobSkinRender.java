@@ -30,23 +30,18 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * "Play as Mob" on screen. A player who plays as a mob is drawn as that mob: when {@code EntityRenderDispatcher}
- * has extracted a player's render state ({@code MobSkinDispatcherMixin}, at the RETURN of {@code extractEntity}), this
- * extracts the chosen mob's state from a private stand-in entity of that type and hands THAT to the level renderer
- * instead, with everything that makes it look like the player copied across: position, body and head yaw, pitch,
- * walk animation, age, light, outline (glow), invisibility, hurt flash, fire, crouch/swim and arm swing, the player's
- * nametag text, his shadow, and his size ({@code state.scale}, which already carries My Size / Others' Size and a
- * supporter's shared size). Your own Width/Height/Thickness stretch goes on your mob too ({@link MobSkinShape}).
+ * "Play as Mob" on screen. When {@code EntityRenderDispatcher} has extracted a player's render state
+ * ({@code MobSkinDispatcherMixin}, at the RETURN of {@code extractEntity}), this extracts the chosen mob's state from a
+ * private stand-in entity of that type and hands that to the level renderer instead, with everything that makes it look
+ * like the player copied across (position, yaw, pitch, walk, light, glow, hurt flash, fire, pose, arm swing, nametag,
+ * shadow, and size incl. {@code state.scale}). Your Width/Height/Thickness goes on your mob too ({@link MobSkinShape}).
  * <p>
- * Render state only. The stand-in is never added to the level, never ticked and never moved: it exists only so the
- * mob's own renderer has an entity of its type to read its looks from, and every position in the result is copied
- * from the player's own state. The real player entity, its hitbox, collision and everything the mod's features read
- * stay a Player - only the picture changes, on this client alone. Nothing here sends anything.
+ * Render state only: the stand-in is never added to the level, ticked or moved, and the real player entity stays a Player;
+ * only the picture changes, on this client alone. Nothing here sends anything.
  * <p>
- * Who: you, with your own choice, in every view (F5 included); another player, with the mob he shares as a linked
- * supporter, while "Show Others' Mobs" is on - but never inside a dungeon, where a teammate drawn as a zombie would be
- * mistaken for an enemy (killer560's call to make; the default for now). Hypixel's NPC players (version-2 UUIDs) never.
- * A mob whose renderer throws once is marked broken for the session and draws the normal player, never a crash.
+ * Who: you, in every view; another player with the mob he shares as a linked supporter, while "Show Others' Mobs" is on,
+ * never inside a dungeon (a teammate drawn as a zombie would look like an enemy) and never Hypixel's NPC players
+ * (version-2 UUIDs). A mob whose renderer throws once is marked broken for the session and draws the normal player.
  */
 public final class MobSkinRender {
 
@@ -152,16 +147,15 @@ public final class MobSkinRender {
             markBroken(id, "not a living entity");
             return null;
         }
-        // 26.2 throws "Tried to access entity ID before ID assignment" from getId() on an entity never given one, and
-        // every renderer reads it (testkit 1018-mob-all marked all 78 mobs broken on 26.2 before this). Negative ids
-        // never meet a server's, and the stand-in is never in the level to be looked up by it.
+        // 26.2 throws from getId() on an entity never given an id, and every renderer reads it. Negative ids never meet a
+        // server's, and the stand-in is never in the level.
         living.setId(nextStandInId--);
         STAND_INS.put(owner, new StandIn(type, level, living));
         return dressPet(id, living);
     }
 
-    /** A pet is an armor stand wearing the pet's head, with the stand itself invisible. Set on every use, because one
-     *  stand-in is reused per player and type, so a different pet of the same type must replace the head. */
+    /** A pet is an armor stand wearing the pet's head, the stand itself invisible. Set on every use: one stand-in is
+     *  reused per player and type, so a different pet of the same type must replace the head. */
     private static LivingEntity dressPet(String id, LivingEntity stand) {
         PetEntry pet = MobSkins.petFor(id);
         if (pet != null && stand instanceof ArmorStand armor) {
@@ -185,9 +179,8 @@ public final class MobSkinRender {
         ms.outlineColor = ps.outlineColor;
         ms.nameTag = ps.nameTag;
         ms.scoreText = ps.scoreText;
-        // Song Tag's lines ride on the state too, or they vanish under a mob skin: the song AND the lyric (My Lyrics In
-        // F5). Only the song was copied until 2026-11-03, so with Play As Mob on his F5 showed the song but never the lyric
-        // (testkit 1103-f5-lyric-pixels: snow golem state lyric=null, 0 submits, 0 pixels). Copy every SongTagState field.
+        // Song Tag's lines ride on the state too, or they vanish under a mob skin: the song AND the lyric. Copy every
+        // SongTagState field.
         if ((Object) ms instanceof com.killer560.hub.spotify.SongTagState mt
                 && (Object) ps instanceof com.killer560.hub.spotify.SongTagState pt) {
             mt.killer560smod$setSongTag(pt.killer560smod$songTag());
@@ -227,9 +220,8 @@ public final class MobSkinRender {
             ma.mainArm = pa.mainArm;
         }
 
-        // The nametag sits over the MOB's head (its own attachment point), moved with the size exactly as
-        // SupportersScaleMixin moves a player's: by the size, plus your own Height for you, and the tag's 0.5-block lift
-        // grown with it.
+        // The nametag sits over the MOB's head, moved with the size as SupportersScaleMixin moves a player's: by the
+        // size, plus your own Height for you, and the tag's 0.5-block lift grown with it.
         float factor = ps.scale;
         float tagY = factor * (local ? SupportersConfig.getInstance().getModelHeight() : 1.0f);
         Vec3 att = ms.nameTagAttachment != null ? ms.nameTagAttachment : ps.nameTagAttachment;

@@ -8,9 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** See {@link PacketGuard}: a packet error thrown by this mod's own code is logged and skipped instead of disconnecting.
- *  {@code onPacketError(Packet, Exception)} has the same descriptor on 26.1.2, 26.2 and 26.3 (javap 2026-11-02), and
- *  {@code ClientPacketListener} does not override it. A cancellable HEAD inject composes with any other mod's hook. */
+/** See {@link PacketGuard}: a packet error thrown by this mod's code is logged and skipped. A cancellable HEAD inject composes with other mods' hooks. */
 @Mixin(ClientCommonPacketListenerImpl.class)
 public abstract class PacketErrorGuardMixin {
 

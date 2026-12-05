@@ -19,12 +19,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Owner evidence for the Raffle Ticket Highlight (to-do item 80): the ticket's entity shape on Hypixel is unverified (the
- * highlight boxes a dropped Name Tag, an item named "Raffle Ticket" or a stand named so). When a Raffle starts in the
- * Dwarven Mines - the sidebar or tab list shows the event ("RAFFLE"), or the highlight finds its first ticket - the
- * entities within {@link #RADIUS} blocks are logged once, each with its type, name and equipment, so one real Raffle says
- * what a ticket is. Once per Raffle: a new one needs {@link #QUIET_MS} with no sign of a Raffle. Only with the Raffle
- * highlight switched on (it is OFF by default). Logging only.
+ * Evidence for the Raffle Ticket Highlight: the ticket's entity shape on Hypixel is unverified. When a Raffle starts in
+ * the Dwarven Mines (sidebar or tab shows "RAFFLE", or the highlight finds its first ticket) the entities within
+ * {@link #RADIUS} blocks are logged once with type, name and equipment. Once per Raffle ({@link #QUIET_MS} with no sign
+ * of one resets). Only with the highlight on. Logging only.
  */
 public final class RaffleLog {
 

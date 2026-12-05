@@ -14,17 +14,13 @@ import java.util.Map;
 import java.util.function.Predicate;
 
 /**
- * Which graph nodes of an area actually have ore beside them (killer560, 2026-11-03: "sometimes the pathfinding to an area
- * takes me to an area but there are no mithril things there. make it take me to an actual node"). Commission Route's goal
- * for a mithril or titanium area commission is the nodes with at least {@link #MIN_ORE} exposed ore blocks within
- * {@link #RADIUS} blocks sideways and {@link #DOWN}/{@link #UP} vertically. Six: a real vein or a cluster of ore is dozens
- * of blocks, a stray block or two is decoration he cannot do a commission with. Exposed means a face touches air, so
- * ore buried in solid rock does not count.
+ * Which graph nodes of an area actually have ore beside them. Commission Route's goal for a mithril or titanium area
+ * commission is the nodes with at least {@link #MIN_ORE} exposed ore blocks (a face touches air) within {@link #RADIUS}
+ * blocks sideways and {@link #DOWN}/{@link #UP} vertically; a stray block or two is not a vein.
  *
- * <p>Counted from the loaded world only, chunk section by section (a section whose palette holds no ore is skipped
- * without reading a block). Never per frame and never all at once: {@link #tick} recounts {@link #PER_TICK} nodes a tick
- * round-robin, waits {@link #REST_TICKS} after a full pass, and recounts the nodes near the player faster (blocks get
- * mined). A node in an unloaded chunk is "unknown" and left out of the answer.
+ * <p>Counted from the loaded world only, section by section (a section whose palette holds no ore is skipped). Never
+ * per frame: {@link #tick} recounts {@link #PER_TICK} nodes a tick round-robin, waits {@link #REST_TICKS} after a full
+ * pass, and recounts nodes near the player faster. A node in an unloaded chunk is "unknown" and left out.
  */
 final class OreNodes {
 

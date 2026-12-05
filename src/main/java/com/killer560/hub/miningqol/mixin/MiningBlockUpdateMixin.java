@@ -14,11 +14,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * The mining block highlights follow the server's block changes the tick they arrive (killer560, 2026-11-03: "make it
- * update stuff like highlighted blocks faster"). At RETURN, as LiveMapPacketListenerMixin does: the first call of each
- * handler on the network thread throws out of ensureRunningOnSameThread to reschedule, so RETURN is reached only on the
- * client thread, once, after the change is in the level. All three are public void handlers taking just the packet
- * (javap, 26.3 and 26.2). A throw out of a packet hook disconnects him, so each one is caught.
+ * Block highlights follow the server's block changes the tick they arrive. At RETURN (as LiveMapPacketListenerMixin does):
+ * the network-thread call throws to reschedule, so RETURN runs once, on the client thread, after the change is in.
+ * Each hook is caught: a throw out of a packet hook disconnects.
  */
 @Mixin(ClientPacketListener.class)
 public abstract class MiningBlockUpdateMixin {

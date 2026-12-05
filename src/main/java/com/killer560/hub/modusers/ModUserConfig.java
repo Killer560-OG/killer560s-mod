@@ -11,9 +11,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Mod User Tag settings (killer560, 2026-10-19). Everything is off by default: you do not see other mod users' symbols, and
- * you do not show yours. {@link #shareAs} is which variant you show as when sharing; the legit build can only show legit,
- * and the cheat build may show either.
+ * Mod User Tag settings. Everything is off by default: you neither see other mod users' symbols nor show yours.
+ * {@link #shareAs} is the variant you show as when sharing; the legit build can only show legit, the cheat build either.
  */
 public final class ModUserConfig {
 

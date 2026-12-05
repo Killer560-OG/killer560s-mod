@@ -15,12 +15,9 @@ import java.util.Locale;
 import com.killer560.hub.compat.McRender;
 
 /**
- * Draws the route in the world, ({@code data/navigation/PathRenderer.kt}): the path is subdivided with
- * a Catmull-Rom spline so it reads as a smooth line instead of a zig-zag between nodes, only the next stretch is drawn
- * brightly (the rest optionally as a dim line), and the target gets a box, a beam and a "name + distance" label.
- * <p>
- * Uses this mod's own {@code util/WorldRenderUtils} (the same line/box renderer Waypoint Routes, Secret Waypoints and
- * the Interactive Map draw with) and the mod's orange theme by default.
+ * Draws the route in the world: the path is subdivided with a Catmull-Rom spline, only the next stretch is drawn
+ * brightly (the rest optionally dim), and the target gets a box, a beam and a "name + distance" label, through
+ * {@code util/WorldRenderUtils} and the mod's theme.
  */
 public final class PathWorldRenderer {
 
@@ -101,10 +98,7 @@ public final class PathWorldRenderer {
         }
     }
 
-    // The island's souls not yet found on this profile. Soul Waypoints is on by default, and this was worked out every
-    // frame on every island: a scan of the whole graph for the tag, a fresh list, and a synchronized walk of the found
-    // log per soul (fps pass 2026-10-19). It changes only with the graph, the island, the profile, or the found log,
-    // whose every change goes through FairySoulStore.save()/load() and bumps its version.
+    // The island's souls not yet found on this profile; changes only with the graph, island, profile or found log (every change bumps FairySoulStore's version), so it is cached, not recomputed per frame.
     private static IslandGraph soulGraph;
     private static String soulIsland;
     private static String soulProfile;
@@ -129,8 +123,7 @@ public final class PathWorldRenderer {
         return soulUnfound;
     }
 
-    // NavigationManager always REPLACES its path list (never mutates it), so identity is a valid cache key. Without
-    // this the spline below was rebuilt every frame - thousands of Vec3 allocations per frame on a long route.
+    // NavigationManager always REPLACES its path list, so identity is a valid cache key and the spline is not rebuilt every frame.
     /** Where the guide line began on the last frame it was drawn (testkit 1122-fairy-tracer reads it). */
     public static Vec3 lastLineStart;
     private static List<Vec3> lastPath;
@@ -154,12 +147,7 @@ public final class PathWorldRenderer {
             Vec3 p1 = points.get(i);
             Vec3 p2 = points.get(i + 1);
             Vec3 p3 = i + 2 < points.size() ? points.get(i + 2) : points.get(i + 1);
-            // Capped, and NaN-proof.
-            //
-            // This was unbounded, inside an unguarded render callback. "/k560path 30000000 64 30000000" asks
-            // for about 85 million points and takes the game out of memory on the render thread, and
-            // parseDouble accepts "Infinity", which made steps negative or enormous. A segment longer than a
-            // few hundred blocks does not need more detail than this to look smooth.
+            // Capped and NaN-proof: this runs in an unguarded render callback, and "/k560path 30000000 64 30000000" or parseDouble("Infinity") would otherwise ask for millions of points.
             double segment = p1.distanceTo(p2);
             if (!Double.isFinite(segment)) continue;
             int steps = (int) Math.max(1, Math.min(MAX_SUBDIVISIONS, segment / SUBDIVISION_STEP));

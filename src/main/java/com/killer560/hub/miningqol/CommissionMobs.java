@@ -21,31 +21,11 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Commission Mobs (killer560, 2026-11-03: "also it should highlight commission mobs as an option as well"): an outline box
- * on every mob that counts for one of his OPEN commissions, read from the tab list's Commissions widget
- * ({@link MiningState}). "Goblin Slayer: 40%" boxes the goblins, "Glacite Walker Slayer" the Glacite Walkers, "Star Sentry
- * Puncher" the Star Sentries; a DONE commission boxes nothing. Which mobs count comes from hypixelskyblock.minecraft.wiki
- * (Commissions); a "X Slayer" / "X Puncher" not in the table boxes mobs named X.
- *
- * <p>The mob is found by its name tag, which Hypixel puts either on the mob or on an armor stand riding just above it
- * ("[Lv25] Goblin 1,500/1,500❤"); a stand is mapped to its mob the way Dungeon Mob Highlight maps a starred stand (the entity
- * with the id before it, else the nearest living entity under it). A name tag is server data on a non-player entity, so
- * another player's chat cannot forge one; real players (v4 UUIDs) are never boxed.
- *
- * <p>No range (killer560, 2026-11-03: "it feels like it has a very small range"): every loaded mob is looked at, and a mob
- * once identified is remembered by entity id for as long as it is loaded and alive, so it stays highlighted after the
- * server stops sending its name-tag stand at range (Hypixel tracks the stands nearer than the mobs; Starred Mob Hitboxes
- * keeps a starred mob the same way). A remembered mob is dropped when its commission no longer wants it, it dies or
- * unloads, or the world changes. No mob is matched by entity type alone: Goblins and Treasure Hoarders are player-model
- * NPCs like every other NPC, and the mob detection ({@code MobFilter}) also names these mobs only through their
- * stands, so no type rule here is unambiguous.
- *
- * <p>Style (Commission Mob Style): Outline, Fill, Fill + Outline (the shared {@code WorldRenderUtils} box passes), or Glow
- * (vanilla's glow outline, through the cheatutils WitherGlow mixins Dungeon Mob Highlight's Glow style uses).
- *
- * <p>Legit (both builds): only a mob in plain sight (a block raycast from the eyes) is highlighted, in every style, and
- * boxes are depth-tested, like Starred Mob Hitboxes. Through Walls (cheat build only) skips the raycast and draws boxes with
- * no depth test. Draw-only: nothing is clicked or sent.
+ * Commission Mobs: an outline box on every mob that counts for one of his OPEN commissions (tab widget, {@link MiningState}).
+ * A mob is found by its name tag (on it or an armor stand above), never by entity type; real players are never boxed.
+ * Every loaded mob is looked at and an identified one is remembered by entity id while loaded and alive.
+ * Style: Outline, Fill, Fill + Outline or Glow. Legit draws only mobs in plain sight, depth-tested; Through Walls (cheat
+ * only) skips both. Draw-only.
  */
 public final class CommissionMobs {
 
@@ -279,7 +259,7 @@ public final class CommissionMobs {
         }
         float pt = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         float[] k = WorldRenderUtils.argbToFloats(MiningQolConfig.getInstance().getCommissionMobColor());
-        // Fresh arrays every frame: on 26.2 the draw runs later in the frame (WorldRenderUtils.renderOutlineBoxes).
+        // Fresh arrays every frame: on 26.2 the draw runs later in the frame.
         AABB[] boxes = new AABB[ids.length];
         float[] rgba = new float[ids.length * 4];
         int n = 0;

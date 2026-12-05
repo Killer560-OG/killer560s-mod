@@ -12,9 +12,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Fetchur Solver (legit, both builds; the Fetchur): in the Dwarven Mines, Fetchur's daily riddle ("its yellow and
- * see through") is answered in chat with the item he wants, and optionally as a title. Reads chat only; sends nothing.
- * Off by default.
+ * Fetchur Solver (legit, both builds): in the Dwarven Mines, Fetchur's daily riddle is answered in chat with the item he
+ * wants, and optionally as a title. Reads chat only; sends nothing. Off by default.
  */
 public final class FetchurSolver {
 

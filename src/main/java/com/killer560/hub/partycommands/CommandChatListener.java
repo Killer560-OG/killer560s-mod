@@ -10,12 +10,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Party Commands' one Hypixel chat intake (Mod Chat's is {@code ModChatFeature}'s relay listener). Fabric's
- * {@code ClientReceiveMessageEvents.CHAT/GAME} only fire for lines that really arrived in a chat packet, so a line a
- * mod drew into chat locally can never trigger anything. Every pattern is anchored on the real line shape with a
- * {@code [A-Za-z0-9_]{1,16}} name group (CLAUDE.md), so one channel's text quoted inside another's ("[VIP] Bob: Party >
- * Mate: !warp") never reads as the quoted channel. This runs on the packet path: it never throws (a throw there
- * disconnects him from Hypixel), it only parses and schedules.
+ * Party Commands' one Hypixel chat intake. Only lines that really arrived in a chat packet fire, and every pattern is
+ * anchored on the real line shape with a {@code [A-Za-z0-9_]{1,16}} name group, so one channel quoted inside another
+ * never reads as the quoted channel. Runs on the packet path: it never throws, it only parses and schedules.
  */
 final class CommandChatListener {
 
@@ -30,9 +27,8 @@ final class CommandChatListener {
     static final Pattern PRIVATE_REGEX = Pattern.compile("^From " + RANK + NAME + ": ?(.+)$");
     static final Pattern COOP_REGEX = Pattern.compile("^Co-op > " + RANK + NAME + "(?: [ቾ⚒])?: ?(.+)$");
     /**
-     * All chat: "[302] ⚚ [MVP+] Name: text" on SkyBlock (level, optional emblem, optional rank), "[MVP+] Name: text" or
-     * "Name: text" elsewhere. The emblem is non-ASCII only, so "To Name: ..." (your own DM echo) cannot pass as one, and
-     * the rank is a real Hypixel rank, so "[NPC] Elle: ..." and "[BOSS] Maxor: ..." are not players.
+     * All chat: "[302] âšš [MVP+] Name: text" on SkyBlock, "[MVP+] Name: text" or "Name: text" elsewhere. The emblem is
+     * non-ASCII only and the rank a real Hypixel rank, so "To Name: ..." echoes and "[NPC] Elle: ..." never match.
      */
     static final Pattern ALL_REGEX = Pattern.compile("^(?:\\[\\d{1,4}] )?(?:[^\\x00-\\x7F]{1,2} )?"
             + "(?:\\[(?:VIP|VIP\\+|MVP|MVP\\+|MVP\\+\\+|YOUTUBE|ADMIN|GM|MOD|HELPER|OWNER|MOJANG|EVENTS|PIG\\+\\+\\+|INNIT)] )?"

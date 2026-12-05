@@ -20,10 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Persisted Party Finder Overlay settings ({@link PartyFinderOverlay}). The option set mirrors the
- * {@code PartyFinderHighlight} / {@code PartyFinderCount} / {@code PartyFinderOverview} features; colors that
- * The reference hard-codes are exposed here so the overlay can be customized. The overlay itself defaults OFF; the
- * three parts default ON so switching the overlay on shows everything.
+ * Persisted Party Finder Overlay settings ({@link PartyFinderOverlay}); the overlay defaults OFF and its three parts ON.
  */
 public final class PartyFinderOverlayConfig {
 
@@ -36,8 +33,7 @@ public final class PartyFinderOverlayConfig {
     public static final int DEFAULT_BLOCKED_COLOR = 0xFFFF0000;
     public static final int DEFAULT_COUNT_COLOR = 0xFFFFFFFF;
 
-    /** The reference "Overview PB": Both = S+ when it exists, otherwise S - and here, failing both, the floor's fastest
-     *  clear at any score (gray, labeled "Any"), so a player with runs but no S is not shown as "NO PB". */
+    /** Overview PB: Both = S+ when it exists, else S, else the floor's fastest clear at any score (gray, "Any"). */
     public enum PbMode {
         BOTH("Both"), S("S"), S_PLUS("S+");
 
@@ -48,9 +44,7 @@ public final class PartyFinderOverlayConfig {
         }
     }
 
-    /** The reference "Overview Compact", plus (2026-10-15) five more built-in styles. Every style but None and Custom is a
-     *  template in the same placeholder language Custom uses ({@link PartyFinderOverlay#PLACEHOLDERS}), which is also
-     *  what "Load Built-in" copies into the Custom editor to start from. The enum names are what is saved. */
+    /** Compact plus five more built-in styles. All but None and Custom are templates in the {@link PartyFinderOverlay#PLACEHOLDERS} language, which "Load Built-in" copies into the Custom editor. The enum names are what is saved. */
     public enum CompactMode {
         NONE("None", null),
         STYLE1("Style 1", "&8[$RoleColor$RoleSingle&8] $NameColor$Name &8[&e$RoleLevel &7| &6$Cata&8] "
@@ -100,8 +94,7 @@ public final class PartyFinderOverlayConfig {
     private PbMode pbMode = PbMode.BOTH;
     private CompactMode compactMode = CompactMode.NONE;
     private String customStyle = "";
-    /** Named custom styles (name -&gt; template), in the order they were first saved; {@link #activeStyle} is the one
-     *  last saved or loaded (the Custom editor's "Saved Style" button), "" when the text is not from one. */
+    /** Named custom styles (name -&gt; template) in first-saved order; {@link #activeStyle} is the last saved or loaded, "" when the text is not from one. */
     private final Map<String, String> savedStyles = new LinkedHashMap<>();
     private String activeStyle = "";
     private boolean rankNameColors = false;
@@ -246,8 +239,6 @@ public final class PartyFinderOverlayConfig {
         this.customStyle = t.length() > MAX_STYLE_LENGTH ? t.substring(0, MAX_STYLE_LENGTH) : t;
     }
 
-    // ---- named custom styles (2026-10-15: "a better way for them to make and save a custom style") ----
-
     /** A style name: control characters and edges stripped, at most {@link #MAX_STYLE_NAME} long; null when nothing is left. */
     public static String cleanStyleName(String raw) {
         if (raw == null) return null;
@@ -286,8 +277,7 @@ public final class PartyFinderOverlayConfig {
     /** The saved style the Custom editor is on, or "" when its text is not from one. */
     public String getActiveStyle() { return activeStyle; }
 
-    /** Saves {@code text} under {@code name} (replacing a style of that name, whatever its case), makes it the active
-     *  one and the current custom text. @return false for a bad name or a full list. */
+    /** Saves {@code text} under {@code name} (replacing a same-name style), makes it active and current. @return false for a bad name or a full list. */
     public boolean saveStyle(String name, String text) {
         String clean = cleanStyleName(name);
         if (clean == null || text == null || text.isBlank()
@@ -327,7 +317,7 @@ public final class PartyFinderOverlayConfig {
     /** Edits made to the text no longer match the saved style it came from: the editor marks it. */
     public boolean isActiveStyleModified() { return !activeStyle.isEmpty() && !customStyle.equals(savedStyles.get(activeStyle)); }
 
-    /** Copies a built-in style's template into the custom text (the editor's "Load Built-in"), selecting Custom. */
+    /** Copies a built-in style's template into the custom text ("Load Built-in"), selecting Custom. */
     public void startFromBuiltIn(CompactMode mode) {
         if (mode == null || mode.template == null) return;
         activeStyle = "";

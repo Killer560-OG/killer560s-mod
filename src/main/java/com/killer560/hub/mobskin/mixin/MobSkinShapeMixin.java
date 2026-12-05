@@ -12,12 +12,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Your Width/Height/Thickness on your mob (Play as Mob). javap, 26.1.2 and 26.2 alike: {@code LivingEntityRenderer
- * .submit(LivingEntityRenderState, PoseStack, SubmitNodeCollector, CameraRenderState)} applies {@code state.scale},
- * {@code setupRotations}, the {@code (-1, -1, 1)} flip and then {@code this.scale(state, poseStack)} before the model
- * is drawn - right after that call is the same point {@code CosmeticsModelShapeMixin} stretches the player model at (the
- * TAIL of {@code AvatarRenderer.scale}). Only a state {@code MobSkinRender} marked carries a stretch.
- * {@code require = 0}: a wrong target only leaves your mob unstretched.
+ * Your Width/Height/Thickness on your mob (Play as Mob): applied right after {@code LivingEntityRenderer.submit}'s own
+ * {@code this.scale(state, poseStack)}, the spot where {@code CosmeticsModelShapeMixin} stretches the player model. Only
+ * a state {@code MobSkinRender} marked carries a stretch. {@code require = 0}: a wrong target only leaves it unstretched.
  */
 @Mixin(LivingEntityRenderer.class)
 public abstract class MobSkinShapeMixin {

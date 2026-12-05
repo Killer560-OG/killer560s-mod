@@ -7,24 +7,16 @@ import net.minecraft.ChatFormatting;
 import java.util.UUID;
 
 /**
- * Resolves a typed nickname back to the REAL Minecraft ign before a party/friend command reaches Hypixel -
- * killer560's explicit requirement: "make it so if someone renames themselves to johndoe and I party someone
- * I can party johndoe based off of their name, same for friending and whatnot. So it will need to server
- * side send their real ign. also make it so it still goes off of their real ign." Two sources of "nickname",
- * both already local knowledge - never a network call, since a command has to go out right now, not once an
- * async lookup finishes later:
+ * Resolves a typed nickname back to the REAL Minecraft ign before a party/friend command reaches Hypixel. Both sources
+ * are local knowledge, never a network call (a command has to go out right now):
  * <ol>
- *   <li>A manual Name Changer rename YOU set for that specific player ({@link NameChangerConfig.Mapping}) -
- *       {@code real} IS the real ign already (you typed it yourself when you made the rename), so no lookup
- *       is even needed.</li>
- *   <li>Someone else's OWN shared cosmetic name (the supporters relay, {@link SupportersFeature}) - their
- *       real ign comes from whatever {@link PlayerNames} already has cached for their account (tab list scans,
- *       past resolutions) - never fetched fresh here.</li>
+ *   <li>A manual Name Changer rename you set for that player ({@link NameChangerConfig.Mapping}); {@code real} is the real
+ *       ign already.</li>
+ *   <li>Someone else's own shared cosmetic name (the supporters relay, {@link SupportersFeature}); their real ign comes
+ *       from whatever {@link PlayerNames} already has cached, never fetched here.</li>
  * </ol>
- * killer560's own collision example: he renames someone "john" while a real Mojang account also happens to
- * be named John. {@link #resolve} never guesses in that case - it reports BOTH the nickname's real ign and
- * the literal typed name's own real ign, and {@link IdentityCommandFeature} turns that into a clickable
- * "which John did you mean?" prompt instead of sending anything.
+ * If a nickname collides with a real account of the same name, {@link #resolve} never guesses: it reports both real igns
+ * and {@link IdentityCommandFeature} turns that into a clickable "which one did you mean?" prompt.
  */
 final class IdentityResolver {
 
@@ -63,17 +55,15 @@ final class IdentityResolver {
             fromSupporter = nicknameReal != null;
         }
         if (nicknameReal == null) return new Resolution(null, null, typedName);
-        // Is there ALSO a different, currently-known real account with this exact literal name? Cache-only
-        // (PlayerNames.uuidFor never blocks on the network) - this has to answer synchronously, right now.
+        // Is there ALSO a different, currently-known real account with this exact literal name? Cache-only (never blocks).
         UUID literalUuid = PlayerNames.uuidFor(typedName);
         String literalReal = literalUuid == null ? null : PlayerNames.nameFor(literalUuid);
         if (literalReal != null && !literalReal.equalsIgnoreCase(nicknameReal)) {
             return new Resolution(nicknameReal, literalReal, typedName);
         }
-        // A supporter's display name is chosen by ANOTHER player, through the relay. If what was typed could
-        // itself be a real ign we simply have not cached, auto-rewriting would let that player redirect
-        // "/p Bob" to his own account. Ask instead; only a name no real account can have is rewritten silently.
-        // Manual mappings are killer560's own and keep rewriting.
+        // A supporter's display name is chosen by ANOTHER player, so if what was typed could be an uncached real ign,
+        // auto-rewriting would let that player redirect "/p Bob" to his own account: ask instead. Only a name no real
+        // account can have is rewritten silently. Manual mappings are your own and keep rewriting.
         if (fromSupporter && literalReal == null && !nicknameReal.equalsIgnoreCase(typedName)
                 && POSSIBLE_IGN.matcher(typedName).matches()) {
             return new Resolution(nicknameReal, typedName, typedName);

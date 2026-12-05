@@ -10,9 +10,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Completed Commissions' green slots, behind the item: the one {@code Slot.isFake()} call in
- * {@code extractSlot(GuiGraphicsExtractor, Slot, int, int)}, the point Croesus' Highlight Runs uses (same target, javap
- * 26.3 and 26.2), so the item, the hover square and the tooltip all sit on top.
+ * Completed Commissions' green slots, behind the item: the one {@code Slot.isFake()} call in {@code extractSlot}, the
+ * point Croesus' Highlight Runs uses, so the item, the hover square and the tooltip sit on top.
  */
 @Mixin(AbstractContainerScreen.class)
 public abstract class CommissionMenuSlotMixin {

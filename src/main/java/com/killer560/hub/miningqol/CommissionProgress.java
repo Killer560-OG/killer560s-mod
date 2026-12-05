@@ -13,27 +13,11 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Commission HUD progress between tab refreshes (killer560, 2026-11-03: "the tab being slow to update commission
- * progress, I want you to interpolate that too so it feels like it updates every block mined").
- *
- * <p>Hypixel's Commissions widget refreshes every few seconds. Each mithril or titanium block he breaks that an open
- * commission counts adds one step to that commission's shown progress right away: the block must be the one he was
- * mining (the block under his crosshair while attack was held, within the last second) and the SERVER must change it
- * from that ore to something else (bedrock, air), so a break the server refused never counts. A block counts for an
- * area commission only if it lies in that area ({@link MinesAreaMap}, else the area he stands in), for "Mithril Miner" /
- * "Titanium Miner" anywhere on the island.
- *
- * <p>One step is 100 / goal percent. Goals (hypixelskyblock.minecraft.wiki, Commissions, read 2026-11-03): Mithril Miner
- * 350, an area's Mithril 250, Titanium Miner 15, an area's Titanium 10. The wiki also says Compact and Efficient Miner count
- * raw amounts and the starter commissions ask less (Mithril Miner 50 then 150, Titanium Miner 2), so the step is LEARNED
- * once the tab has moved with blocks counted in between ({@link #learnedStep}), and the learned step replaces the wiki one.
- * Gemstone, Glacite, Tungsten and Umber collectors count drops (fortune, Pristine), not blocks, and mob commissions are
- * left on the tab's own number.
- *
- * <p>Resync: a tab reading above the shown value moves it up at once. One below it is normal (the tab lags the blocks of
- * the last few seconds), so the shown value may lead the tab by the steps counted in the last {@link #LAG_MS} plus one;
- * beyond that it eases down one step per tick, never a visible jump back. It never reads 100% until the tab says DONE.
- * Client thread only; the HUD reads {@link #shown}.
+ * Commission HUD progress between tab refreshes: each mithril or titanium block he breaks that an open commission counts
+ * adds one step at once, but only when the SERVER changes that ore to something else, in the commission's area. A step is
+ * 100 / goal percent (wiki goals), learned from the tab when it differs ({@link #learnedStep}); collectors and mob
+ * commissions keep the tab's number. A tab reading above the shown value moves it up; below it, it eases down one step a
+ * tick past the {@link #LAG_MS} lead. Never 100% until the tab says DONE. Client thread only.
  */
 public final class CommissionProgress {
 
@@ -143,9 +127,8 @@ public final class CommissionProgress {
             }
             double ceiling = Math.min(MAX_SHOWN, tr.tab + step * (tr.recent.size() + 1));
             if (tr.shown > ceiling + RESYNC_STEPS * step + 0.5) {
-                // Too far off the tab (Mining Spread blocks counted that the tab never credited, a wrong step): back to the
-                // tab's number plus what it has not caught up with yet, at once (killer560, 2026-11-03: "it needs to
-                // resync sometimes with the main one if it gets too far off").
+                // Too far off the tab (Mining Spread blocks the tab never credited, a wrong step): snap back to the tab's
+                // number plus what it has not caught up with yet.
                 tr.shown = Math.min(MAX_SHOWN, tr.tab + step * tr.recent.size());
                 resyncs++;
                 changed = true;
@@ -195,9 +178,8 @@ public final class CommissionProgress {
         Object[] t = TARGETS.get(pos);
         boolean spread = false;
         if (t == null) {
-            // Mining Spread breaks the blocks around the one he dug in the same moment (killer560, 2026-11-03: it "doesn't
-            // do a good job for when stuff is broken by mining spread"): an ore block seen near his target a moment ago
-            // that the server now changes counts too, while he is still digging.
+            // Mining Spread breaks the blocks around the one he dug: an ore block seen near his target a moment ago that
+            // the server now changes counts too, while he is still digging.
             long nowMs = System.currentTimeMillis();
             t = nowMs - lastAimMs <= SPREAD_MS ? NEIGHBOURS.get(pos) : null;
             if (t == null) return;

@@ -16,12 +16,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * The text answers of the informational commands (!coords, !ping, !fps, !time, !holding, !cf, !8ball, !dice, !tps,
- * !location, !odin) - replies, formerly the separate Chat Commands feature
- * ({@code chatcommands/}, folded into Party Commands' one list on 2026-10-08). Only builds the line; where and when it
- * is sent is {@link PartyCommandsFeature}'s job.
- */
+/** The text answers of the informational commands (!coords, !ping, !fps, ...); where and when they are sent is {@link PartyCommandsFeature}'s job. */
 final class InfoReplies {
 
     /** Same tab-list "Area:"/"Dungeon:" line as {@code routes.SkyblockArea}. */

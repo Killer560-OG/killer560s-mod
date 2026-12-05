@@ -10,17 +10,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Dungeon Mob Highlight settings - see {@link MobEspFeature}. File name kept as {@code killer560smod-mobesp.json}
- * (the old "Mob Hitbox ESP" file) so existing saves carry over. Every target ships disabled by default.
- * <p>
- * Migration (one-shot, only for keys the file doesn't have yet, then saved straight away):
- * <ul>
- * <li>old mobesp {@code enabled} -> {@code starredMobs}; {@code colorHex} -> {@code starredColor};
- *     {@code cheatMode} -> {@code throughWalls}; an old file with no {@code style} keeps the Glow look it had.
- * <li>old {@code killer560smod-cheatutils.json} Wither ESP: {@code witherEspEnabled} -> {@code withers}, and the
- *     color of the phase it was filtered to is no longer carried over: the ESP uses the Wither Boss Highlight's color
- *     (killer560, 2026-10-15), so an old {@code witherColor} key is ignored. CheatUtilsConfig no longer reads or writes those keys.
- * </ul>
+ * Persisted Dungeon Mob Highlight settings ({@link MobEspFeature}); the file name is kept from the old "Mob Hitbox ESP".
+ * Every target ships disabled. One-shot migration of missing keys: old {@code enabled} -> {@code starredMobs},
+ * {@code colorHex} -> {@code starredColor}, {@code cheatMode} -> {@code throughWalls}; an old file with no {@code style}
+ * keeps Glow; the old cheatutils {@code witherEspEnabled} -> {@code withers} ({@code witherColor} is ignored).
  */
 public final class MobEspConfig {
 
@@ -39,9 +32,7 @@ public final class MobEspConfig {
         }
     }
 
-    /** Wither Highlight only (killer560, 2026-09-20: "add a regular wither highlight that isn't esp. Give this one
-     *  the option for glow hitbox or hitbox fill as well"). Hitbox Fill draws the fill plus its outline, the same way
-     *  {@link Style#FILLED} does. */
+    /** Wither Highlight only. Hitbox Fill draws the fill plus its outline, like {@link Style#FILLED}. */
     public enum WitherStyle {
         GLOW("Glow Hitbox"), FILLED("Hitbox Fill");
 
@@ -52,13 +43,12 @@ public final class MobEspConfig {
         }
     }
 
-    /** The mod's Amber accent (MenuRowWidget.ACCENT), not gold - killer560, 2026-09-20: "keep bat as green
-     *  but make it so the regular starred mob color is the orange our mod uses". */
+    /** The mod's Amber accent (MenuRowWidget.ACCENT), not gold. */
     public static final int DEFAULT_STARRED_COLOR = 0xFFCC6600;
     /** What the default used to be, so the one-time migration below only touches an untouched setting. */
     private static final int LEGACY_STARRED_GOLD = 0xFFFFD700;
     public static final int DEFAULT_BAT_COLOR = 0xFF55FF55;
-    /** Blood Mobs (killer560, 2026-10-15: "blood mob ESP ... will highlight them red"). */
+    /** Blood Mobs. */
     public static final int DEFAULT_BLOOD_COLOR = 0xFFFF0000;
     public static final int DEFAULT_WITHER_COLOR = 0xFFFF0000;
     /** Fel Skulls: the fel color (pink). */
@@ -80,21 +70,18 @@ public final class MobEspConfig {
     /** The Watcher's blood mobs (the ones Blood Camp tracks), highlighted like starred mobs, wherever they walk. */
     private boolean bloodMobs = false;
     private int bloodColor = DEFAULT_BLOOD_COLOR;
-    /** killer560, 2026-11-01: "Make that a toggle to highlight fels" - dormant Fel skulls beside starred mobs, then the
-     *  room's other Fel skulls once its starred mobs and predicted Fels are dead. */
+    /** Dormant Fel skulls beside starred mobs, then the room's other Fel skulls once its starred mobs and predicted Fels are dead. */
     private boolean felSkulls = false;
     private int felColor = DEFAULT_FEL_COLOR;
-    /** killer560, 2026-11-01: "Add an option for mimic highlight as well." */
+    /** Mimic highlight. */
     private boolean mimic = false;
     private int mimicColor = DEFAULT_MIMIC_COLOR;
-    /** Hide Ghost Mobs (killer560, 2026-11-09): dungeon mobs the server stopped updating are not drawn, highlighted or
-     *  targeted ({@link GhostMobs}). Its own feature: works with every highlight off. */
+    /** Hide Ghost Mobs: mobs the server stopped updating are not drawn, highlighted or targeted ({@link GhostMobs}). Works with every highlight off. */
     private boolean hideGhostMobs = false;
     /** Cheat build only (was Cheat Utils' Wither ESP) - see {@link #isWithersEnabled()}. */
     private boolean withers = false;
-    /** killer560, 2026-09-21: "for the esp also have an option to have a tracer line to him." One setting for both
-     *  wither modes since 2026-10-15: with the cheat ESP on the line goes to every wither through walls, with only the
-     *  Wither Boss Highlight (both builds) only to a wither that can be seen without cheating. */
+    /** Tracer line to withers. One setting for both modes: with the cheat ESP on it goes to every wither through walls,
+     *  otherwise only to a wither seen without cheating. */
     private boolean witherTracer = false;
     private float witherTracerThickness = 2.0f;
     /** The non-ESP wither highlight (both builds) - never draws through walls. */
@@ -103,7 +90,7 @@ public final class MobEspConfig {
     /** One-time marker for the gold -> Amber default change. */
     private boolean starredColorAmberMigrated = false;
     private int batColor = DEFAULT_BAT_COLOR;
-    /** The color of the wither bosses in BOTH modes (the ESP used to have a color of its own). */
+    /** The color of the wither bosses in both modes. */
     private int witherHighlightColor = DEFAULT_WITHER_COLOR;
     private WitherStyle witherHighlightStyle = WitherStyle.GLOW;
     private Style style = Style.OUTLINE;
@@ -111,13 +98,10 @@ public final class MobEspConfig {
     /** Legit (false / legit jar): a target is only highlighted while there's a clear line of sight to it and boxes are
      *  depth-tested. True: no line-of-sight check, boxes drawn without depth test. Cheat build only. */
     private boolean throughWalls = false;
-    /** The one ESP switch (killer560, 2026-10-09: "Make it so there is one toggle for ESP and that is for all things
-     *  in that section"): starred mobs and bats through walls, the wither bosses through walls, and the wither tracer
-     *  (which keeps its own on/off under it). Cheat build only. An old file takes it from Through Walls or Wither
-     *  Bosses, whichever was on. */
+    /** The Mob ESP switch: starred mobs and bats through walls. Cheat build only. An old file takes it from Through Walls or
+     *  Wither Bosses, whichever was on. */
     private boolean mobEsp = false;
-    /** Since 2026-11-18 the ESP is two switches (killer560: "one option for mob esp and one for wither esp"): this one
-     *  is the wither bosses through walls. An old file's single "esp" loads into both. Cheat build only. */
+    /** Wither bosses through walls. An old file's single "esp" loads into both. Cheat build only. */
     private boolean witherEsp = false;
     /** Which F7/M7 wither bosses the Wither Boss Highlight and the Wither ESP cover, by boss phase P1-P4 (Maxor,
      *  Storm, Goldor, Necron). A boss switched off gets no highlight and no tracer. All on by default. */
@@ -125,10 +109,8 @@ public final class MobEspConfig {
     public static final String[] WITHER_BOSS_NAMES = {"Maxor", "Storm", "Goldor", "Necron"};
     /** Starred mobs + bats only; both wither targets ignore it. */
     private double range = 40.0;
-    /** killer560, 2026-09-20: "instead of being range based it should be every starred mob in the room I am currently
-     *  in. Then if a mob is slightly outside of the room it gets that as well." When true, Range is ignored for
-     *  starred mobs + bats and the live dungeon room's own world bounds (plus {@link #roomMargin}) are used instead.
-     *  Defaults off so an existing install keeps the range behavior until he confirms this live. */
+    /** True: Range is ignored for starred mobs + bats and the live dungeon room's world bounds (plus {@link #roomMargin})
+     *  are used instead. */
     private boolean roomScoped = false;
     /** How far outside the current room's bounds, in blocks, still counts as "in the room". */
     private double roomMargin = DEFAULT_ROOM_MARGIN;
@@ -173,8 +155,7 @@ public final class MobEspConfig {
             if (obj.has("starredColor")) {
                 cfg.starredColor = ConfigJson.getInt(obj, "starredColor", DEFAULT_STARRED_COLOR);
                 cfg.starredColorAmberMigrated = ConfigJson.getBool(obj, "starredColorAmberMigrated", false);
-                // A config written before 2026-09-20 has the old gold saved explicitly, so a changed
-                // default would never reach him. Flip it once, and only if he never picked his own.
+                // Old saves hold the old gold explicitly: flip it once, only if he never picked his own.
                 if (!cfg.starredColorAmberMigrated) {
                     if (cfg.starredColor == LEGACY_STARRED_GOLD) {
                         cfg.starredColor = DEFAULT_STARRED_COLOR;
@@ -293,7 +274,6 @@ public final class MobEspConfig {
 
     private static boolean cheat() { return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED; }
 
-    // ---- Targets (gated getters for the feature, raw getters for the tab's toggle labels) ----
     public boolean isStarredMobsEnabled() { return starredMobs && com.killer560.hub.util.SkyblockGate.allows(); }
     public boolean getStarredMobsRaw() { return starredMobs; }
     public void setStarredMobs(boolean v) { starredMobs = v; }

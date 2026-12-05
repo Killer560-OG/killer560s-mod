@@ -12,41 +12,28 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Mod Chat settings - see {@link ModChatFeature}. On by default (SharingDefaults v2), and received
- * messages print into chat by default (see {@link #RECEIVE_DEFAULT_KEY}).
+ * Persisted Mod Chat settings ({@link ModChatFeature}). On by default (SharingDefaults v2); received messages print into
+ * chat by default (see {@link #RECEIVE_DEFAULT_KEY}).
  * <p>
- * The old {@code channel} key (Party/Guild) is gone: Mod Chat no longer sends over Hypixel chat at all, so there
- * is no channel to pick. An existing config file that still has that key simply loads without it - every other
- * setting still reads, because {@link ConfigJson} reads per key rather than all-or-nothing.
- * <p>
- * <b>Room, 2026-09-20.</b> killer560: <i>"Poor the global mod chat. Do not have a global option only have a
- * lobby option or a party option."</i> The old {@code partyRoom} boolean (Party vs. the removed Global) is
- * replaced by {@link RelayRoom.Mode}. {@link #load} migrates an old file's boolean once: {@code true} (already
- * the default) stays Party; {@code false} - the removed Global - becomes Lobby, its closest surviving
- * equivalent (everyone on your current instance, not literally everyone on the relay). {@link #save} only
- * ever writes the new {@code roomMode} key from here on.
+ * There is no channel key any more; an old file that has one loads without it ({@link ConfigJson} reads per key).
+ * {@link RelayRoom.Mode} replaces the old {@code partyRoom} boolean: {@link #load} migrates it once ({@code true} stays
+ * Party, {@code false} - the removed Global - becomes Lobby) and {@link #save} writes only {@code roomMode}.
  */
 public final class ModChatConfig {
 
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-modchat.json");
 
-    /** Written by every save since 2026-10-08; its absence marks a file from before Log To Chat defaulted ON. */
+    /** Written by every save; its absence marks a file from before Log To Chat defaulted ON. */
     static final String RECEIVE_DEFAULT_KEY = "receiveDefaultV2";
 
     private static ModChatConfig instance;
 
     private boolean enabled = true;
-    /** Empty means "use whatever {@link RelayEndpoint#DEFAULT_BASE_URL} currently is", so a build that ships a
-     *  newly deployed relay picks it up for everyone who never typed their own address. */
-    // killer560, 2026-09-20: "they shouldnt have to set some sort of relay url for the mod chat it should
-    // already be there and their shouldnt be a way to change it." The address is baked into RelayEndpoint
-    // and there is no longer any UI for this. The field only survives so an older config that has one does
-    // not fail to parse - it is read, never written, and never used to pick the endpoint.
+    /** Legacy relay address: read so an old config parses, never written or used (the address is baked into RelayEndpoint). */
     private String legacyRelayUrlIgnored = "";
     private RelayRoom.Mode roomMode = RelayRoom.Mode.PARTY;
-    /** Received messages printed into the chat window. ON by default since 2026-10-08 (killer560: "everyone by
-     *  default should receive the chat messages") - before that they were only a four-second overlay. */
+    /** Received messages printed into the chat window (else only a short overlay). */
     private boolean logToChat = true;
 
     private ModChatConfig() {
@@ -70,15 +57,12 @@ public final class ModChatConfig {
             ModChatConfig cfg = new ModChatConfig();
             cfg.enabled = ConfigJson.getBool(obj, "enabled", true);
             cfg.legacyRelayUrlIgnored = ConfigJson.getString(obj, "relayUrl", "");
-            // Pre-2026-09-20 configs only ever had "partyRoom"; see the class doc for the migration mapping.
+            // Old configs only had "partyRoom"; see the class doc for the migration.
             RelayRoom.Mode legacyMode =
                     ConfigJson.getBool(obj, "partyRoom", true) ? RelayRoom.Mode.PARTY : RelayRoom.Mode.LOBBY;
             cfg.roomMode = ConfigJson.getEnum(obj, "roomMode", RelayRoom.Mode.class, legacyMode);
-            // A file written before RECEIVE_DEFAULT_KEY existed saved logToChat=false only because false was the
-            // default then, so its value says nothing about what the player wanted: it is switched ON once, the key
-            // is written, and from then on whatever the player sets is kept (same one-time rule as SharingDefaults).
-            // The presenceAlerts key of older files is simply no longer read (presence notices were removed).
-            // Decided by the key's PRESENCE: only a file written before the change lacks it.
+            // A file written before RECEIVE_DEFAULT_KEY saved logToChat=false only because that was the default, so it
+            // is switched ON once and the key written; after that the player's choice is kept (decided by the key's presence).
             boolean receiveDefaultApplied = obj.has(RECEIVE_DEFAULT_KEY);
             cfg.logToChat = receiveDefaultApplied ? ConfigJson.getBool(obj, "logToChat", true) : true;
             instance = cfg;
@@ -103,7 +87,7 @@ public final class ModChatConfig {
 
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
 
-    /** The address used to connect. There is deliberately no way to change it (killer560, 2026-09-20). */
+    /** The address used to connect. There is deliberately no way to change it. */
     public String getRelayUrl() { return RelayEndpoint.DEFAULT_BASE_URL; }
 
     /** Talk only to your party, or only to everyone on your current Hypixel instance - see

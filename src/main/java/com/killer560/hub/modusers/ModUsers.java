@@ -7,8 +7,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Who in the current relay room shows themselves as a mod user, and as which variant (killer560, 2026-10-19). Filled from the
- * relay's welcome and presence events; the relay only lists players who chose to show. Cleared when the room changes.
+ * Who in the current relay room shows themselves as a mod user, and as which variant. Filled from the relay's welcome and
+ * presence events; the relay only lists players who chose to show. Cleared when the room changes.
  */
 public final class ModUsers {
 

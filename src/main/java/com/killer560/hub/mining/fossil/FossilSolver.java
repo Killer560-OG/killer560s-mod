@@ -22,12 +22,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Fossil Solver (legit, both builds; the idea and the fossil shapes are the FossilSolver, the solver is this
- * mod's): in the Glacite Fossil Excavator, every placement of the eight fossils that agrees with the tiles already dug
- * (white panes are fossil, brown dirt is still unknown, anything else is empty) and with the "Fossil Excavation Progress"
- * percentage is counted, and each unknown tile gets the share of those placements that cover it. The best tiles get a
- * green outline, the others a blue fill as strong as their chance (Show Chances), and a line above the menu says how many
- * placements are left, the fossil once only one kind fits, and the fewest tiles still to dig against the chisel charges.
+ * Fossil Solver (legit, both builds): in the Glacite Fossil Excavator, every placement of the eight fossils that agrees
+ * with the tiles already dug (white panes are fossil, brown dirt unknown, anything else empty) and the "Fossil
+ * Excavation Progress" percentage is counted, and each unknown tile gets the share of placements covering it. The best
+ * tiles get a green outline, the others a blue fill as strong as their chance (Show Chances), and a line above the menu
+ * gives the placements left, the fossil once one kind fits, and the fewest tiles to dig against the chisel charges.
  * Draws only; you click. Off by default.
  */
 public final class FossilSolver {

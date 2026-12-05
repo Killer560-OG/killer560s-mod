@@ -22,19 +22,14 @@ import java.util.Map;
 /**
  * The per-profile "which fairy souls have I already found" log, persisted across restarts.
  * <p>
- * Lives in {@code config/killer560/skyblock/pathfinding/killer560smod-pathfinding/fairy-souls.json} - deliberately inside the feature's own folder
- * rather than as a {@code killer560smod-*.json} file, because {@code profiles/ProfileManager} snapshots and
- * overwrites every file matching that name pattern, and this is real run data, not a setting.
+ * Lives in {@code config/killer560/skyblock/pathfinding/killer560smod-pathfinding/fairy-souls.json}, inside the
+ * feature's own folder rather than a {@code killer560smod-*.json} name, because {@code profiles/ProfileManager}
+ * overwrites every file matching that pattern and this is run data, not a setting.
  * <p>
- * Two sources feed it, the way the {@code FastFairySoulsPathfinder} does it:
- * <ul>
- * <li>Chat: "SOUL! You found a Fairy Soul!" / "You have already found that Fairy Soul!" mark the closest known soul.</li>
- * <li>Hypixel's own "Fairy Souls Guide" menu: each island item's "Fairy Souls: found/total" lore line. A complete
- * island marks every soul on it found, an island at 0 clears it, and a partially found island keeps the per-soul
- * records and is flagged as partially known (the menu does not say WHICH souls were found).</li>
- * </ul>
- * Positions are stored as the graph node's block position; lookups match within 3 blocks so a small graph update does
- * not lose the record.
+ * Fed by chat ("SOUL! You found a Fairy Soul!" / "You have already found that Fairy Soul!" mark the closest known
+ * soul) and by Hypixel's "Fairy Souls Guide" menu (a complete island marks every soul found, 0 clears it, in between
+ * keeps the per-soul records and flags it partially known). Positions are the graph node's block position; lookups
+ * match within 3 blocks so a small graph update does not lose the record.
  */
 public final class FairySoulStore {
 
@@ -64,8 +59,7 @@ public final class FairySoulStore {
     private FairySoulStore() {
     }
 
-    /** Bumped by every load and save. Every change to a found log or a menu count is followed by save(), so a reader
-     *  holding an answer from an older version knows to ask again (PathWorldRenderer's unfound-soul list). */
+    /** Bumped by every load and save, so a reader holding an older answer (PathWorldRenderer's unfound-soul list) knows to ask again. */
     private static volatile int version;
 
     public static int version() { return version; }

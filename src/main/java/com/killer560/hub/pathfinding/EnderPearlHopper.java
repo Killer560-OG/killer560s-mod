@@ -18,20 +18,12 @@ import java.util.Locale;
 /**
  * Ender-Pearl-only gap crossing for the "Pearls Only" auto mode. CHEAT BUILD ONLY.
  * <p>
- * killer560, 2026-09-21: "make a 0 etherwarp mode that only uses pearls so it works without etherwarp" and
- * "my earlier test was without etherwarp at all but it said that it couldn't find fairy souls that needed
- * to be found on that island" - {@link AutoSoulRunner}'s WALK mode only ever falls back to an
- * {@link EtherwarpHopper} rescue hop when the graph path can't reach a soul on foot (a ledge, a gap); with
- * no etherwarp item that rescue silently does nothing and the soul gets skipped every time, forever. This
- * gives WALK-without-etherwarp a real rescue: solve a throw angle that actually lands a normal Ender Pearl
- * near the target, then throw it and wait for the server's own teleport (unlike Etherwarp there is no
- * client-side shortcut - a pearl is a real entity, so this only ever asks for the throw and watches the
- * player's own position for the jump).
+ * Gives WALK-without-etherwarp a real rescue for a ledge or gap the graph path cannot walk: solve a throw angle that
+ * lands a normal Ender Pearl near the target, throw it, and watch the player's position for the server's teleport.
  * <p>
- * The arc is the same real vanilla projectile physics {@link com.killer560.hub.trajectories.TrajectoriesFeature}
- * already renders for the player's own aim (drag 0.99/tick, gravity 0.03/tick, launch speed 1.5) - simulated here
- * instead of rendered, to solve for a pitch that lands within {@link #LANDING_TOLERANCE} of the target. Spirit
- * Pearls are excluded the same way Trajectories excludes them (name check - they don't throw like a normal pearl).
+ * The arc is the vanilla projectile physics {@link com.killer560.hub.trajectories.TrajectoriesFeature} renders (drag
+ * 0.99/tick, gravity 0.03/tick, launch speed 1.5), simulated to solve for a pitch landing within
+ * {@link #LANDING_TOLERANCE}. Spirit Pearls are excluded (name check): they don't throw like a normal pearl.
  */
 public final class EnderPearlHopper {
 
@@ -45,8 +37,7 @@ public final class EnderPearlHopper {
     private static long thrownAtTick = Long.MIN_VALUE;
     private static int flightTicks;
     private static long lagMark;
-    /** How far the player must jump from the throw spot to count as "the pearl landed", real pearl teleports move
-     *  you a real distance, so a small value here would false-positive on ordinary walking during the aim wait. */
+    /** How far the player must jump from the throw spot to count as "the pearl landed"; smaller would false-positive on walking during the aim wait. */
     private static final double LANDED_DIST_SQ = 9.0;
 
     private static boolean busy;
@@ -91,13 +82,11 @@ public final class EnderPearlHopper {
     public record Result(float yaw, float pitch, Vec3 landing, int ticks) {
     }
 
-    /** One simulated throw: where it hits, after how many ticks, and whether that is the TOP of a block he can stand
-     *  on (a pearl on a wall's side drops him back where he was). */
+    /** One simulated throw: where it hits, after how many ticks, and whether that is the TOP of a block he can stand on (a wall side drops him back). */
     private record Sim(Vec3 landing, int ticks, boolean onTop) {
     }
 
-    /** Rotation that lands a thrown pearl on top of a block within {@link #LANDING_TOLERANCE} of {@code target}, or
-     *  null when no sampled pitch does (out of real throwing range, or nothing to land on). */
+    /** Rotation that lands a thrown pearl on top of a block within {@link #LANDING_TOLERANCE} of {@code target}, or null when no sampled pitch does. */
     public static Result solve(Vec3 eye, Vec3 target) {
         double dx = target.x - eye.x;
         double dz = target.z - eye.z;
@@ -147,8 +136,7 @@ public final class EnderPearlHopper {
         return null;
     }
 
-    /** Solves a throw at {@code target} and starts aiming for it (via {@link AutoWalker#lookAtAngle}); the actual
-     *  throw happens once {@link #tick} sees the aim settle. @return false when no pearl or no solution exists. */
+    /** Solves a throw at {@code target} and starts aiming for it ({@link AutoWalker#lookAtAngle}); the throw happens once {@link #tick} sees the aim settle. @return false when no pearl or solution exists. */
     public static boolean hop(Vec3 target, Runnable onDone) {
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
@@ -177,9 +165,7 @@ public final class EnderPearlHopper {
         }
         waitTicks++;
         if (thrownAtTick == Long.MIN_VALUE) {
-            // Aiming: the body turns onto the solved angle (camera held), then holds still for a tick so the movement
-            // packet reports the very look the throw goes with (a use whose rotation was never reported is GrimAC
-            // BadPacketsJ). One throw, through ActionGate.
+            // Aiming: the body turns onto the solved angle (camera held), then holds still a tick so the movement packet reports the look the throw uses (else GrimAC BadPacketsJ). One throw, through ActionGate.
             if (waitTicks > AIM_TIMEOUT_TICKS) {
                 ModChat.log("Auto Fairy Souls", ModChat.bad("Could not aim the pearl"), ModChat.dim(" - giving up on it."));
                 finish();
@@ -220,8 +206,7 @@ public final class EnderPearlHopper {
             finish();
             return;
         }
-        // No client-side teleport trick here (unlike Etherwarp) - the server moves us once the real pearl entity
-        // lands, so a real position jump away from the throw spot is the only reliable "it landed" signal.
+        // No client-side teleport here (unlike Etherwarp): the server moves us when the real pearl lands, so a position jump from the throw spot is the "landed" signal.
         if (throwOrigin != null && player.position().distanceToSqr(throwOrigin) > LANDED_DIST_SQ) {
             finish();
         }

@@ -9,9 +9,8 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
  * GUI text is only turned into glyphs later ({@code GuiRenderer.prepareText}), after the widget pass, so an edit box's
- * text is tagged at submission time instead. Verified with javap: {@code text(Font,String,IIIZ)} and
- * {@code text(Font,Component,IIIZ)} both delegate to {@code text(Font,FormattedCharSequence,IIIZ)}, which builds the
- * {@code GuiTextRenderState} - and it is the only text overload EditBox uses.
+ * text is tagged at submission time instead. {@code text(Font,String,IIIZ)} and {@code text(Font,Component,IIIZ)} both
+ * delegate to {@code text(Font,FormattedCharSequence,IIIZ)}, the only text overload EditBox uses.
  */
 @Mixin(GuiGraphicsExtractor.class)
 public abstract class NameChangerGuiGraphicsMixin {

@@ -8,9 +8,8 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 
 /**
- * The pre-2.0 mining features (killer560's to-do Doc, 2026-11-01, "MINING FEATURES PRE 2.0"): one registration for all
- * seven, one client tick that updates them in order (state first), one world-render pass. The post-2.0 mining work lives
- * on the staging-mining* branches and is not part of this.
+ * The pre-2.0 mining features: one registration for all, one client tick that updates them in order (state first), one
+ * world-render pass.
  */
 public final class MiningQolFeatures {
 
@@ -66,10 +65,8 @@ public final class MiningQolFeatures {
             PowderGhast.tick(client);
             GoldenGoblin.tick(client);
         }));
-        // COLLECT_SUBMITS, while the frame still gathers what to draw (as the Etherwarp Overlay since 2026-10-13). From
-        // AFTER_TRANSLUCENT_TERRAIN the boxes were drawn from a different frame's camera on some frames, so while he jumped or
-        // sneaked the carpet fill sank under the carpet's top (killer560, 2026-11-03: "moving around still messes up the
-        // carpet highlight"; testkit 1103-mining-carpet-stable: 11 of 24 frames on 26.3 before, see the report).
+        // COLLECT_SUBMITS, while the frame still gathers what to draw: from AFTER_TRANSLUCENT_TERRAIN the boxes were drawn
+        // from a different frame's camera on some frames, so the carpet fill sank under the carpet's top while he moved.
         LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
             try {
                 MiningHighlights.render(context);

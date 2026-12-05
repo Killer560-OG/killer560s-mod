@@ -9,17 +9,10 @@ import com.killer560.hub.livemap.DungeonLayout;
 import java.util.Locale;
 
 /**
- * The wire format for {@code killer560s-mod-relay}'s {@code data} packet, spent on party dungeon facts -
- * documented in full, with worked examples, in {@code killer560s-mod-relay/PROTOCOL.md} so another mod's
- * developer (or a future cross-mod bridge) could implement a client against it without reading this file.
- * <p>
- * Every key is versioned ({@code dg.v1.*}) so a later, incompatible change ships as {@code dg.v2.*} instead
- * of breaking whoever already speaks v1. Values are small, flat JSON objects - no nesting, no arrays of
- * objects - so a strict validator ({@link #readFlag}, {@link #readCounter}, ...) can check every field's
- * type and range before anything touches {@link PartyInteropState}.
- * <p>
- * <b>What is deliberately NOT here:</b> player position, inventory, or chat. Only facts about the dungeon
- * layout and its score-relevant events - see {@link PartyDataFeature}'s class doc for the exact allow-list.
+ * The wire format for the relay's {@code data} packet carrying party dungeon facts (documented in the relay's
+ * {@code PROTOCOL.md}). Keys are versioned ({@code dg.v1.*}); values are small flat JSON objects that a strict
+ * validator ({@link #readFlag}, {@link #readCounter}, ...) checks before anything touches {@link PartyInteropState}.
+ * Never position, inventory or chat: only dungeon layout and score-relevant events ({@link PartyDataFeature}).
  */
 final class PartyDataProtocol {
 
@@ -30,15 +23,9 @@ final class PartyDataProtocol {
     static final String KEY_ROOM = "dg.v1.room";
     static final String KEY_DOOR = "dg.v1.door";
     static final String KEY_DRAGON = "dg.v1.dragon";
-    /** Per-player secret total. Documented for forward
-     *  compatibility; nothing in this build PUBLISHES it yet - see {@link PartyDataFeature}'s class doc for
-     *  why (no existing SELF-derived "secrets I personally opened" signal to relay honestly). */
+    /** Per-player secret total. Documented for forward compatibility; nothing publishes it yet. */
     static final String KEY_PLAYER_SECRETS = "dg.v1.playerSecrets";
-    /** F7/M7 Melody terminal progress (2026-09-21, {@code com.killer560.hub.melody}) - the sender's own
-     *  reading of their own open terminal, in the {@code type}/{@code slot} numbering (see
-     *  {@code com.killer560.hub.bridge.BridgeTables}) so one value means the same thing whether it came from
-     *  the reference, this relay, or our own tracker. {@code who} is always the packet's {@code from}, same as
-     *  {@link #KEY_PLAYER_SECRETS}. */
+    /** F7/M7 Melody terminal progress: the sender's own open terminal in the {@code type}/{@code slot} numbering of {@code BridgeTables}; {@code who} is the packet's {@code from}. */
     static final String KEY_MELODY = "dg.v1.melody";
     /** Party Inner Loop (party-inner-loop-1129): one player's Autopilot state, see
      *  {@link com.killer560.hub.autosecret.PartyLoopPlan.Member}. Lists travel as comma strings to keep the object flat. */
@@ -139,15 +126,13 @@ final class PartyDataProtocol {
         return v != null && v >= 0 && v <= MAX_COUNT ? v : -1;
     }
 
-    /** @return the room's max secrets, -1 for "unknown" (a valid, expected value here - see
-     *  {@link PartyInteropState#offerRoomSecrets}), or -2 if the field itself is malformed. */
+    /** @return the room's max secrets, -1 for "unknown" (valid, see {@link PartyInteropState#offerRoomSecrets}), or -2 if malformed. */
     static int readTotal(JsonElement value) {
         Integer v = intField(value, "total");
         if (v == null) return -2;
         return v == -1 || (v >= 0 && v <= MAX_COUNT) ? v : -2;
     }
 
-    // ------------------------------------------------------------------ room / door (map intel)
 
     static JsonObject roomPayload(String name, int x, int z, int col, int row) {
         JsonObject o = new JsonObject();
@@ -179,8 +164,7 @@ final class PartyDataProtocol {
         };
     }
 
-    /** Parsed, validated room/door fields, or null fields on any failure - checked individually by the
-     *  caller so one bad field doesn't discard an otherwise-fine packet's other fields silently. */
+    /** Parsed, validated room/door fields, or null fields on failure; checked individually so one bad field keeps the others. */
     record RoomFields(String name, int x, int z, int col, int row) {
     }
 
@@ -254,9 +238,7 @@ final class PartyDataProtocol {
         return o;
     }
 
-    /** @return the melody {@code type} (the 1/2/5 - clay/purple/pane, see {@code BridgeTables}), or
-     *  null if missing/not one of those three (0/3/4 are never sent by anything real - see
-     *  {@code OdinCodec#decode}'s own doc). */
+    /** @return the melody {@code type} (1/2/5 - clay/purple/pane, see {@code BridgeTables}), or null otherwise. */
     static Integer readMelodyType(JsonElement value) {
         Integer type = intField(value, "type");
         if (type == null) return null;
@@ -366,8 +348,7 @@ final class PartyDataProtocol {
         return s == null ? null : s.toLowerCase(Locale.ROOT);
     }
 
-    /** Free text (room names) is returned as sent: lower-casing it made "Water Board" from a teammate a different
-     *  room from our own "Water Board" and produced duplicate entries. */
+    /** Free text (room names) is returned as sent: lower-casing made a teammate's "Water Board" differ from ours. */
     private static String string(JsonElement value, String field) {
         JsonObject obj = object(value);
         if (obj == null || !obj.has(field)) return null;

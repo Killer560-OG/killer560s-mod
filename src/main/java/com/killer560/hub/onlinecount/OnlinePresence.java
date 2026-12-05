@@ -34,20 +34,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Online Count (killer560, 2026-11-02: "add a logger into the mod so you in discord can do /online and it shows how many
- * people using the mod are online, not specific player names just number, and what island they are on ... make it so
- * they share no matter what"; then "i want no specific player data from them just if they are on an island").
+ * Online Count: while in a world or on the title screen, one {@code POST /presence} goes to the relay every
+ * {@link #INTERVAL_MS} (and soon after an island change) with exactly two fields: {@code session}, a random
+ * in-memory id, and {@code location}, the island or area ("Main Menu", "Singleplayer", "Other Server" outside Hypixel).
+ * Leaving Hypixel sends "Offline" once. Always on in both builds.
  * <p>
- * While the game is in any world or sits on the title screen, every {@link #INTERVAL_MS} (and soon after the island changes) one
- * {@code POST /presence} goes to the relay with EXACTLY two fields: {@code session}, a random id made when the game
- * starts (in memory only, never saved, never derived from the account), and {@code location}, the island or area
- * ("Hub", "Catacombs F7", "Hypixel (not Skyblock)"), or "Main Menu" with no world and no connection (killer560, 2026-11-04: "/online doesnt work
- * if someone is just on the start screen"; a singleplayer world (the sim) sends "Singleplayer", another server "Other Server", connecting sends nothing). Leaving Hypixel sends {@code location: "Offline"} once, so the
- * relay drops the session at once instead of after its TTL. Always on in both builds; there is no setting.
- * <p>
- * Never in a client gametest (the testkit) unless {@code -Dkiller560.test.presence=true}; {@code killer560.net.offline}
- * and the {@code presence-relay} service override (read on every send) apply as for every other call. Every failure is
- * silent: no chat, one WARN per session at most, nothing thrown into a tick or onto the netty thread.
+ * Never in a client gametest unless {@code -Dkiller560.test.presence=true}. Every failure is silent: no chat,
+ * one WARN per session at most, nothing thrown into a tick or onto the netty thread.
  */
 public final class OnlinePresence {
 
@@ -68,7 +61,7 @@ public final class OnlinePresence {
     private static final int MODE_NONE = 0;
     private static final int MODE_HYPIXEL = 1;
     private static final int MODE_MENU = 2;
-    /** In a world that is not Hypixel: the singleplayer sim or any other server (onlinesim-1112). */
+    /** In a world that is not Hypixel: the singleplayer sim or any other server. */
     private static final int MODE_LOCAL = 3;
     public static final String SINGLEPLAYER = "Singleplayer";
     public static final String OTHER_SERVER = "Other Server";
@@ -237,8 +230,7 @@ public final class OnlinePresence {
     /** Every distinct location sent this session, logged once with its raw text so a new island is easy to spot. */
     private static final java.util.Set<String> SEEN = new java.util.HashSet<>();
 
-    /** The relay's counts ({"total":n,"byLocation":[[island,n],...]}) for the /online screen, read off the render thread;
-     *  {@code done} gets the JSON, or null when the relay cannot be reached (it runs on the IO thread). */
+    /** The relay's counts for the /online screen, read off the render thread; {@code done} gets the JSON, or null if unreachable. */
     static void fetchCounts(java.util.function.Consumer<String> done) {
         IO.execute(() -> {
             String json = null;
@@ -312,8 +304,6 @@ public final class OnlinePresence {
         new SecureRandom().nextBytes(b);
         return HexFormat.of().formatHex(b);
     }
-
-    // ---- test hooks (docs/TESTING-HOOKS.md) ----------------------------------------------------------------------------
 
     /** Every body handed to the sender, "epochMillis json", recorded before the network (so offline reads the same). */
     public static List<String> sentForTest() {

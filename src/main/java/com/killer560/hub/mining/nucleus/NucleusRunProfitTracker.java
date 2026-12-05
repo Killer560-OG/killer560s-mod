@@ -23,33 +23,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Crystal Nucleus Run Profit tracker (killer560, verbatim: "Nuc run profit tracker").
- * <p>
- * Scoped exactly the way the brief asks: "detect start/end from the CH location and the run's own
- * chat/scoreboard cues if the mod already tracks location". This mod already tracks location via
- * {@link IslandDetector} (ticked unconditionally by {@code pathfinding.PathfindingFeature}), so the active
- * clock only runs while {@link IslandDetector#graphIsland()} is {@code CRYSTAL_HOLLOWS} - same "pause, don't
- * reset" clock {@code mining.profit.MiningProfitTracker} uses.
- * <p>
- * "One completed run" is Hypixel's own real chat cue, not a guess: breaking the Crystal Nucleus posts a
- * loot block starting with a line containing {@code CRYSTAL NUCLEUS LOOT BUNDLE} and ending with a long row
- * of {@code ▬} characters, with one 4-space-indented "item xN" line per reward in between. Verified against
- * a real, working detector ({@code startPattern =
- * " \s*§r§5§lCRYSTAL NUCLEUS LOOT BUNDLE.*"}, {@code endPattern = "§3§l▬{64}"}), the same kind of
- * "confirmed against a real, working detector rather than guessed" sourcing {@code IslandDetector} and
- * {@code experiments.ExperimentsProfitTracker} already use for their own patterns. Matched here on
- * COLOR-STRIPPED text rather than the exact literal codes, since {@link Component#getString()} on a real
- * server line was not something this pass could verify byte-for-byte - stripped text keeps the same very
- * low false-positive rate ("CRYSTAL NUCLEUS LOOT BUNDLE" / a run of 20+ {@code ▬}) while not depending on
- * exact color-code placement.
- * <p>
- * <b>Per-item pricing is best-effort</b>: the {@code ItemUtils.readItemAmount} line format was
- * not available to copy, so the "itemName xN" / "N x itemName" line is parsed with the same two-shape
- * regex {@code experiments.ExperimentsProfitTracker} already uses for its own reward lines. A line that
- * doesn't parse, or an item this mod can't price (see {@link MiningItemPricer}), is skipped rather than
- * guessed - so {@link #getRunsCompleted()} (driven purely by the exact loot-block boundary) is exact, while
- * {@link #getTotalValueCoins()} is a lower bound. Mithril/Gemstone Powder lines are excluded on purpose,
- * same: powder has no stable per-unit sale value on its own.
+ * Crystal Nucleus Run Profit tracker. The clock runs only while {@link IslandDetector#graphIsland()} is
+ * {@code CRYSTAL_HOLLOWS}. One run is Hypixel's loot block (a {@code CRYSTAL NUCLEUS LOOT BUNDLE} line, "item xN" lines,
+ * a row of {@code ▬}), matched on color-stripped text. Pricing is best-effort: an unparsed or unpriced
+ * ({@link MiningItemPricer}) line is skipped, so {@link #getRunsCompleted()} is exact and {@link #getTotalValueCoins()}
+ * a lower bound; powder lines are excluded.
  */
 public final class NucleusRunProfitTracker {
 
@@ -58,9 +36,8 @@ public final class NucleusRunProfitTracker {
     private static final Path DATA_PATH =
             ModPaths.config("killer560smod-nucleus-profit.json");
 
-    // Whole-line, anchored: the server's lines are only (centring) whitespace plus the text, so a player's
-    // chat line - which always starts with its channel/rank/name prefix - can neither open a loot block nor
-    // close one and bump the persisted run count.
+    // Whole-line, anchored: the server's lines are only whitespace plus the text, so a player's chat line (always
+    // prefixed) can neither open nor close a loot block and bump the persisted run count.
     private static final Pattern LOOT_START = Pattern.compile("^\\s{0,64}CRYSTAL NUCLEUS LOOT BUNDLE\\s{0,64}$");
     private static final Pattern LOOT_END = Pattern.compile("^\\s{0,64}▬{20,128}\\s{0,64}$");
     private static final Pattern COUNT_PREFIX = Pattern.compile("^(\\d{1,6})x\\s+(.+)$");
@@ -169,9 +146,7 @@ public final class NucleusRunProfitTracker {
         return name.toUpperCase(Locale.US).replace("'", "").replaceAll("[^A-Z0-9]+", "_").replaceAll("^_+|_+$", "");
     }
 
-    // ------------------------------------------------------------------------------------------
-    // Accessors for NucleusRunProfitTab
-    // ------------------------------------------------------------------------------------------
+    // ---- Accessors for NucleusRunProfitTab
 
     public static long getRunsCompleted() {
         ensureLoaded();

@@ -15,8 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Ghost ESP (CHEAT BUILD ONLY, not automation): outlines the Dwarven Mines' Ghosts - the invisible creepers of The
- * Mist - through walls (a Ghosts reveal). Draws boxes only; never attacks, clicks or moves. Cheat-only
+ * Ghost ESP (CHEAT BUILD ONLY): outlines the Dwarven Mines' invisible Ghosts through walls. Draws boxes only; cheat-only
  * because it shows mobs the game hides.
  */
 public final class GhostEspFeature {

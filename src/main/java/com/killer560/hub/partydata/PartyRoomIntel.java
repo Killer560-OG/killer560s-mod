@@ -4,23 +4,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Party-reported map facts that {@link com.killer560.hub.interop.PartyInteropState} has no slot for: rooms
- * and doors a party mate's client identified (name/world position/grid cell), and each player's own secret
- * total. Kept in the same shape PartyInteropState uses for its own facts (last write wins per key, source
- * always something that arrived over the wire - our own relay, or, since the Cross-Mod Bridge
- * ({@code com.killer560.hub.bridge}), another mod's party socket, which the reporter string then names) so it reads the same way
- * if it is ever folded in there.
+ * Party-reported map facts that {@link com.killer560.hub.interop.PartyInteropState} has no slot for: rooms and doors a
+ * party mate identified, and each player's secret total (last write wins per key, always from the wire).
  * <p>
- * <b>Not fed into {@link com.killer560.hub.livemap.LiveMapFeature}.</b> The live map builds its layout
- * entirely from {@link com.killer560.hub.livemap.LiveMapFeature#groupsView()} - this client's own scan - and
- * has no method that accepts an externally-known room or door. For a party mate's discovery to actually fill
- * in a room on OUR map before we have scanned it ourselves, {@code LiveMapFeature}/{@code DungeonLayout}
- * would need a new seam - roughly, a way to register a "provisional" {@link com.killer560.hub.roomdatabase.RoomEntry}
- * + grid cell that {@link com.killer560.hub.livemap.DungeonLayout#capture()} falls back to for a cell this
- * client has not scanned yet, replaced the moment a real scan disagrees. That is real map-rendering work
- * outside this package's ownership, so it is left as a documented gap rather than reached into
- * {@code livemap} for. This class exists so the data is not simply thrown away in the meantime, and so a
- * later feature (or a settings-tab status line) has somewhere to read it from.
+ * Not fed into {@link com.killer560.hub.livemap.LiveMapFeature}, which builds its layout only from this client's own
+ * scan; filling a room from a mate's report would need a "provisional" entry seam in {@code DungeonLayout#capture()}.
  */
 public final class PartyRoomIntel {
 
@@ -33,8 +21,7 @@ public final class PartyRoomIntel {
     private static final int MAX_ENTRIES = 128;
 
     private static final Object LOCK = new Object();
-    /** Keyed by "col,row" - a dungeon grid cell only ever holds one room, so later reports for the same cell
-     *  replace earlier ones (a party mate's client re-sending after a fuller scan, say). */
+    /** Keyed by "col,row": a grid cell holds one room, so a later report for it replaces the earlier. */
     private static final Map<String, KnownRoom> ROOMS = new LinkedHashMap<>();
     private static final Map<String, KnownDoor> DOORS = new LinkedHashMap<>();
     /** Per-player secret totals - {@code dg.v1.playerSecrets}. Keyed by the relay-verified sender name. */
@@ -82,8 +69,7 @@ public final class PartyRoomIntel {
         }
     }
 
-    /** New dungeon run (or left the dungeon) - everything here is per-run, same lifecycle as
-     *  {@link com.killer560.hub.interop.PartyInteropState#reset()}. */
+    /** New dungeon run (or left it): everything here is per-run, like {@link com.killer560.hub.interop.PartyInteropState#reset()}. */
     static void reset() {
         synchronized (LOCK) {
             ROOMS.clear();

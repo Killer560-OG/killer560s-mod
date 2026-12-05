@@ -18,10 +18,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Hide Ghost Mobs' packet clock ({@link GhostMobs}): every entity packet that proves the server still tracks the entity
- * for us. Each hook sits right after the thread hand-off (javap 26.3 and 26.2: all eight handlers start with
- * {@code ensureRunningOnSameThread}), so it runs once, on the client thread (see BloodCampPacketMixin for the HEAD bug).
- * {@link GhostMobs#heard} returns at once outside a dungeon; it never throws.
+ * Hide Ghost Mobs' packet clock ({@link GhostMobs}): every entity packet that proves the server still tracks the entity.
+ * Each hook sits right after the thread hand-off, so it runs once, on the client thread; it never throws.
  */
 @Mixin(ClientPacketListener.class)
 public abstract class GhostMobPacketMixin {

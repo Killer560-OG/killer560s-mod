@@ -13,25 +13,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Packet-level cancels the render layer can't express:
- * <ul>
- * <li>{@code handleParticleEvent} - the orb dust / wither-shield hearts / Wither King witch clouds are only
- *     identifiable by the packet's own flags and origin ({@code count}, {@code overrideLimiter},
- *     {@code alwaysShow}, x/y/z); by the time a {@code Particle} object exists that information is gone.</li>
- * <li>{@code handleUpdateMobEffect} - "there is no blindness" has no render hook; the reference
- *     {@code misc/hiders/DisableBlindness.kt} drops the packet, and so does this.</li>
- * <li>{@code handleAddEntity} - "Hide falling blocks" / "Hide lightning"
- *     ({@code :28-29}, cancel {@code :46-49}): both are pure client-render cosmetics with no server-side
- *     interaction, and canceling the spawn packet is cheaper than letting the entity spawn and canceling
- *     its render every frame afterward. This is the one hider pair here that never gets an entity ID in the
- *     first place rather than skipping its render.</li>
- * </ul>
- * Both hooks sit right AFTER {@code PacketUtils.ensureRunningOnSameThread(packet, this,
- * minecraft.packetProcessor())} - javap-verified as instruction 9 of both handlers in the 26.1.2 jar - for the
- * same reason as {@code BloodCampPacketMixin}/{@code DungeonAlertsPacketMixin}: a HEAD hook runs twice (once on
- * the network thread, which then throws {@code RunningOnDifferentThreadException} and reschedules). Injecting
- * after that call means the hook only ever runs on the main thread, and canceling there returns before vanilla
- * applies the packet. {@code require = 0} so a future mapping change degrades to "hider off", never a crash.
+ * Packet-level cancels the render layer can't express: particle events (identified only by packet flags),
+ * mob effect updates (blindness) and falling block / lightning spawns (cheaper than hiding them every frame).
+ * Hooks sit after {@code ensureRunningOnSameThread} so they run only on the main thread; {@code require = 0}.
  */
 @Mixin(ClientPacketListener.class)
 public abstract class ObjectHiderPacketMixin {
@@ -78,9 +62,7 @@ public abstract class ObjectHiderPacketMixin {
         }
     }
 
-    // An exception out of a clientbound packet hook does not just log: ClientCommonPacketListenerImpl
-    // .onPacketError disconnects the client with disconnect.packetError ("Network Protocol Error"). Fail
-    // closed to a log line and let vanilla handle the packet - see BloodCampPacketMixin for the real case.
+    // A throwing clientbound packet hook disconnects the client (onPacketError), so fail closed to a log line.
     @Unique
     private static void killer560smod$objectHider$hookThrew(String what, RuntimeException e) {
         ModLog.get("killer560smod-objecthider").error("[ObjectHider] {} packet hook threw", what, e);

@@ -15,14 +15,12 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * Completed Commissions (killer560, 2026-11-03: "also have it highlight completed commissions"): in Hypixel's
- * "Commissions" menu (the King's and the Emissaries' container, title seen in his log 2026-11-02), a commission whose item
- * says it is finished gets a green slot background and border, drawn behind the item like Croesus' Highlight Runs (called
- * from {@code mixin/CommissionMenuSlotMixin} at the {@code Slot.isFake()} call in {@code extractSlot}). Draw-only: no
- * click, no packet.
+ * Completed Commissions: in Hypixel's "Commissions" menu a commission whose item says it is finished gets a green slot
+ * background and border behind the item (from {@code mixin/CommissionMenuSlotMixin} at the {@code Slot.isFake()} call in
+ * {@code extractSlot}). Draw-only.
  *
- * <p>Finished means a lore line that is the word "COMPLETED" (upper case, as Hypixel writes a state), a "Click to claim"
- * line, or a progress line reading exactly 100%. Only the menu's own slots are read, never his inventory below it.
+ * <p>Finished: a lore line that is the word "COMPLETED", a "Click to claim" line, or a progress line reading exactly 100%.
+ * Only the menu's own slots are read, never his inventory.
  */
 public final class CommissionMenuHighlight {
 

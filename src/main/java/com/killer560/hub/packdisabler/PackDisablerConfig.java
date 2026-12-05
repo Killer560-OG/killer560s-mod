@@ -17,7 +17,7 @@ public final class PackDisablerConfig {
     private static volatile PackDisablerConfig instance;
 
     private volatile boolean enabled = false;
-    /** Draw Hypixel's map menu buttons (Create Sell Offer, Create Buy Order...) as paper on 26.3 (2026-11-03). */
+    /** Draw Hypixel's map menu buttons (Create Sell Offer, Create Buy Order...) as paper on 26.3. */
     private volatile boolean paperMenuButtons = true;
 
     private PackDisablerConfig() {

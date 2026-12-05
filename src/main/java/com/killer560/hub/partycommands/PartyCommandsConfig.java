@@ -13,29 +13,13 @@ import java.util.EnumMap;
 import java.util.Locale;
 
 /**
- * Persisted Party Commands settings - see {@link PartyCommandsFeature}.
+ * Persisted Party Commands settings ({@link PartyCommandsFeature}): the master toggle, one toggle per {@link Channel}
+ * and one per {@link Command} (party management and informational replies in one list).
  * <p>
- * <b>Three sections, 2026-10-08.</b> killer560: <i>"Remove the destructive commands section, remove the confirms
- * invites, remove the (joke) by racism, remove info commands and put those all under one set. The only 3 sets should
- * be the general toggle, which chats can use (kc gc pc ac etc) then the commands you want able to be used. The
- * messages need to have a very slight delay after it actually receives the command..."</i> So this file now holds
- * exactly: {@link #isEnabled the master toggle}, one toggle per {@link Channel}, one toggle per {@link Command}
- * (party management and the old informational "Chat Commands" replies in ONE list).
- * <p>
- * <b>Migration (file version 2).</b> A version-1 file - or none at all beside an old
- * {@code killer560smod-chatcommands.json} - is read once and rewritten:
- * <ul>
- * <li>master: on if EITHER old master was on (the merged tab already showed it that way);</li>
- * <li>a party-management command keeps its own toggle, except that one of the old "destructive" ones (warp, warp +
- *     transfer, kick, kick offline, reinvite, demote, queue floor) is only kept ON when "Allow Destructive Commands"
- *     was on too - that is what actually ran before, and switching one on by removing the gate would make his client
- *     start kicking or warping off a teammate's message when it never did;</li>
- * <li>each informational command keeps its toggle from the old Chat Commands file (its own default when unset);</li>
- * <li>channels: party on if either feature used it, guild/private/co-op from the old Chat Commands channel toggles,
- *     all chat off, Mod Chat on;</li>
- * <li>"Confirm Invites" and the "racism" command are not carried over - both are gone.</li>
- * </ul>
- * The decision reads the OLD files' keys only, never this object's fields after a carry-over (docs/LESSONS.md).
+ * File version 2 migrates a version-1 file (or the old {@code killer560smod-chatcommands.json}) once: master on if
+ * either old master was; an old "destructive" command stays ON only if "Allow Destructive Commands" was on too; info
+ * commands and channels keep their old toggles; "Confirm Invites" and "racism" are dropped. The decision reads the OLD
+ * files' keys only, never this object's fields after a carry-over.
  */
 public final class PartyCommandsConfig {
 
@@ -93,9 +77,7 @@ public final class PartyCommandsConfig {
         DOWNTIME("Downtime", Kind.PARTY, true, "dt", "downtime"),
         UN_DOWNTIME("Un-Downtime", Kind.PARTY, true, "undt", "undowntime"),
         BOOP("Boop", Kind.INFO, true, "boop"),
-        // The informational replies, formerly the separate "Chat Commands" (chatcommands/) list. The eight that
-        // already existed before per-command toggles defaulted ON; since 2026-10-18 (killer560) EVERY command does, with
-        // only the Guild and All Chat channels off.
+        // The informational replies; every command defaults ON, with only the Guild and All Chat channels off.
         COORDS("Coords", Kind.INFO, true, "coords", "co"),
         PING("Ping", Kind.INFO, true, "ping"),
         FPS("FPS", Kind.INFO, true, "fps"),
@@ -277,8 +259,7 @@ public final class PartyCommandsConfig {
     /** Whether the command may run right now: feature on and its own toggle on. */
     public boolean allows(Command command) { return isEnabled() && isOn(command); }
 
-    /** How long after a command arrives its reply or action is sent (default 200 ms). Hypixel answers "You are
-     *  sending commands too fast" to a command sent in the same instant as the chat line that asked for it. */
+    /** How long after a command arrives its reply is sent (default 200 ms); Hypixel refuses commands sent in the same instant as the chat line. */
 
 
 }

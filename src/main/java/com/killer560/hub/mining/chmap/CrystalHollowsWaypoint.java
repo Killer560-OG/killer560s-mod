@@ -1,9 +1,8 @@
 package com.killer560.hub.mining.chmap;
 
 /**
- * One player-added Crystal Hollows waypoint - an absolute world position (unlike the dungeon's
- * {@code etherwarp.EtherwarpWaypoint}, which is room-relative because dungeon rooms move between runs).
- * Name, coordinates and color are editable from the Crystal Hollows Map tab; {@code color} 0 follows the menu theme.
+ * One player-added Crystal Hollows waypoint: an absolute world position. Name, coordinates and color are editable from
+ * the Crystal Hollows Map tab; {@code color} 0 follows the menu theme.
  */
 public final class CrystalHollowsWaypoint {
     public String name;

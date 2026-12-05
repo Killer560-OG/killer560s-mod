@@ -14,34 +14,27 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Outgoing half of "real ign on the wire" - see {@link IdentityResolver}'s class doc for the killer560 quotes
- * this exists to satisfy. Hooked from {@link com.killer560.hub.namechanger.mixin.IdentityCommandMixin}, the
- * exact same {@code ChatScreen.handleChatInput} HEAD hook {@code com.killer560.hub.translate.mixin.ChatScreenMixin}
- * and {@code com.killer560.hub.experiments.mixin.AutoCorrectCommandMixin} already use for outgoing chat - safe
- * to run alongside both, since Translate's own regex only ever matches chat-CHANNEL commands (/ac, /pc, /w, ...),
- * Auto Correct's {@code @ModifyArg} only ever touches the command NAME word, and {@link #tryIntercept} below
- * only ever matches party-invite/friend-add - none of the three can ever fire on the same typed line as
- * either of the others.
+ * Outgoing half of "real ign on the wire" (see {@link IdentityResolver}). Hooked from
+ * {@link com.killer560.hub.namechanger.mixin.IdentityCommandMixin}, the same {@code ChatScreen.handleChatInput} HEAD hook
+ * Translate and Auto Correct use; safe beside both, since Translate matches only chat-CHANNEL commands, Auto Correct only
+ * the command NAME word and {@link #tryIntercept} only party-invite/friend-add.
  * <p>
- * Only ever REWRITES to a real ign this client already has cached, or CANCELS with a disambiguation prompt -
- * anything it doesn't specifically recognize (including a nickname it can't yet resolve) falls straight
- * through to vanilla, completely unchanged, exactly like today. Whatever it DOES send goes through {@link
- * ServerCommands#toServer} - never {@code ClientPacketListener.sendCommand} - since {@code /party}/{@code
- * /friend} are commands meant for Hypixel, not this mod (see that class's own doc for the recursion bug that
- * rule exists to avoid).
+ * It only REWRITES to a real ign this client already has cached, or CANCELS with a disambiguation prompt; anything else
+ * (including a nickname it can't yet resolve) falls through to vanilla unchanged. What it sends goes through
+ * {@link ServerCommands#toServer}, never {@code ClientPacketListener.sendCommand}, since {@code /party}/{@code /friend}
+ * are meant for Hypixel (see that class's doc for the recursion bug).
  */
 public final class IdentityCommandFeature {
 
     /** "/p invite <name>" / "/party invite <name>" - the explicit form. */
     private static final Pattern PARTY_EXPLICIT_INVITE =
             Pattern.compile("^/(?:p|party)\\s+invite\\s+(\\S{1,32})$", Pattern.CASE_INSENSITIVE);
-    /** "/p <name>" / "/party <name>" - Hypixel's own shorthand for the SAME invite, as long as the argument
-     *  isn't actually one of party's other subcommands (checked against {@link #PARTY_SUBCOMMANDS} below). */
+    /** "/p <name>" / "/party <name>": Hypixel's shorthand for the same invite, unless the argument is one of party's other
+     *  subcommands ({@link #PARTY_SUBCOMMANDS}). */
     private static final Pattern PARTY_SHORTHAND =
             Pattern.compile("^/(?:p|party)\\s+(\\S{1,32})$", Pattern.CASE_INSENSITIVE);
-    /** "/f add <name>" / "/friend add <name>" - killer560's own other named example ("same for friending").
-     *  Deliberately only the explicit "add" form: bare "/f <name>" isn't a real Hypixel command (plain "/f"
-     *  opens the friends GUI), so there is no shorthand to also cover here. */
+    /** "/f add <name>" / "/friend add <name>". Only the explicit "add" form: bare "/f <name>" isn't a Hypixel command
+     *  (plain "/f" opens the friends GUI). */
     private static final Pattern FRIEND_ADD =
             Pattern.compile("^/(?:f|friend)\\s+add\\s+(\\S{1,32})$", Pattern.CASE_INSENSITIVE);
 
@@ -96,11 +89,9 @@ public final class IdentityCommandFeature {
         }
     }
 
-    /** Client-side-only prompt (never touches the server) - clicking either option re-runs the SAME typed
-     *  command with the chosen real ign substituted, through vanilla's own click-to-run-command path (the
-     *  same one {@code PartyCommandsFeature}'s "click to invite" confirm already relies on). That path is
-     *  {@code Screen.clickCommandAction} -> {@code sendUnattendedCommand} (javap, 26.1.2), which does NOT pass
-     *  through {@code ChatScreen.handleChatInput}, so the chosen command goes out as-is and is not re-resolved. */
+    /** Client-side-only prompt (never touches the server): clicking either option re-runs the same typed command with the
+     *  chosen real ign, through vanilla's click-to-run-command path ({@code Screen.clickCommandAction} ->
+     *  {@code sendUnattendedCommand}), which does not pass through {@code ChatScreen.handleChatInput}, so it isn't re-resolved. */
     private static void promptCollision(String verb, IdentityResolver.Resolution res) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;

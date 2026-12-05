@@ -13,14 +13,10 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Claiming a finished commission (killer560, 2026-11-03: "it should pathfind to the nearest emissary whenever it's time
- * to claim one if emissary pathfinding is on. if it is off then have it pulsate/highlight the royal pigeon in their
- * hotbar").
- *
- * <p>A claim is due while the tab shows a commission DONE, and for a few seconds after the chat line
- * "NAME Commission Complete! Visit the King to claim your rewards!" (the tab lags). With Route To Emissary on, the
- * {@link CommissionRoute} line goes to the nearest Emissary; with it off, the Royal Pigeon in his hotbar (if he has one)
- * pulses. Draws only: nothing is aimed, clicked or used.
+ * Claiming a finished commission. A claim is due while the tab shows a commission DONE, and for a few seconds after the
+ * chat line "NAME Commission Complete! Visit the King to claim your rewards!" (the tab lags). With Route To Emissary on,
+ * the {@link CommissionRoute} line goes to the nearest Emissary; with it off, the Royal Pigeon in his hotbar pulses.
+ * Draws only: nothing is aimed, clicked or used.
  */
 public final class CommissionClaim {
 

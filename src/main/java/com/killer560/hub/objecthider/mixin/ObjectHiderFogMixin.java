@@ -11,15 +11,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
- *  "Disable fog" (OFF by default) - the hook is a
- * {@code @ModifyVariable} on {@code FogRenderer.getBuffer}, forcing {@code FogMode} to {@code NONE}
- * (mixins/FogRendererMixin.java:14-22); javap-verified {@code FogRenderer.getBuffer(FogMode)} still exists
- * unchanged in the 26.1.2 merged jar with the same two-constant enum ({@code NONE}, {@code WORLD}), so the
- * same technique applies directly. Also folds in the 1.1.1 {@code Tweaks.kt} "Fix Crimson Isle fog": Night
- * Vision on Crimson Isle renders a much thicker fog than anywhere else on Hypixel, so this is scoped
- * separately to "on Crimson Isle AND currently has Night Vision" rather than reusing the blanket
- * "Disable fog" toggle. Purely a GPU fog-buffer selection - never touches world state or anything sent to
- * the server.
+ * "Disable fog": forces {@code FogMode.NONE}; also fixes the thick Crimson Isle fog while Night Vision is on.
+ * Only a GPU fog selection, nothing sent to the server.
  */
 @Mixin(FogRenderer.class)
 public abstract class ObjectHiderFogMixin {

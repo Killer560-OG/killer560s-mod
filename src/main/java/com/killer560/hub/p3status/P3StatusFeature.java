@@ -33,25 +33,16 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * P3 Status (2026-10-25, legit): F7/M7 Phase 3 at a glance, and Hypixel's progress titles made short.
+ * P3 Status (legit): F7/M7 Phase 3 at a glance and Hypixel's progress titles made short.
  * <p>
- * <b>Status HUD</b>: the current section's progress as
- * four short rows, "Terminals 2/4" (5 in section 2), "Device 0/1", "Levers 1/2" and, in sections 1-3, "Gate" with a mark
- * (killer560, 2026-11-02: "remove all that. it should just be terminal 0/4, device 0/1, lever 0/2 and such" - the per-row
- * list with names and Show Who Is At Each went). The section comes from {@link P3SectionTracker}, which every P3 feature
- * shares.
- * Which objective a line finished: a device is the section's only device; a terminal or lever is the unfinished one of
- * that kind nearest the named player (the rule), the first unfinished one when he is not in sight. A terminal's
- * own hologram overrides that whenever it is loaded: "Inactive Terminal" is not done, "Terminal Active" is done (the
- * same stands P3 Nav reads), so a guess is corrected as soon as the stand is in range.
+ * <b>Status HUD</b>: the current section ({@link P3SectionTracker}) as short rows ("Terminals 2/4", "Device 0/1",
+ * "Levers 1/2", and "Gate" in sections 1-3). A finished terminal or lever is the unfinished one nearest the named
+ * player, the first unfinished one if he is not in sight; a loaded terminal hologram overrides that guess.
  * <p>
- * <b>Titles</b>: Hypixel's "Name activated a terminal!
- * (3/7)" title or subtitle is replaced by one short subtitle, "Name Terminal 3/7": the name in that player's dungeon class
- * color ({@code PartyTracker.classOf}, white when unknown) and "Terminal 3/7" in gold (killer560, 2026-11-02); "Device Done" and "Section Complete"
- * are shown as titles (with a pling when Title Sound is on) off the chat lines; and the P1 "The Energy Laser is charging
- * up!" subtitle can be dropped. Hooked in {@code terminals/mixin/TerminalQolTitleMixin} (Gui.setTitle/setSubtitle, both
- * version copies), after Terminal QoL's Hide Completion, which still wins when it is on. Only lines whose name group is a
- * real username are touched ({@code [A-Za-z0-9_]{1,16}}), only in F7/M7.
+ * <b>Titles</b>: Hypixel's "Name activated a terminal! (3/7)" becomes one subtitle, "Name Terminal 3/7" (class
+ * color, gold count); "Device Done" and "Section Complete" show as titles; the P1 laser subtitle can be dropped.
+ * Hooked in {@code terminals/mixin/TerminalQolTitleMixin} after Terminal QoL's Hide Completion; only real
+ * usernames in F7/M7 are touched.
  */
 public final class P3StatusFeature {
 
@@ -61,7 +52,7 @@ public final class P3StatusFeature {
             "^([A-Za-z0-9_]{1,16}) (?:activated|completed) a (terminal|lever|device)! \\((\\d)/(\\d)\\)(?:\\s.{0,60})?$");
     static final String LASER_CHARGING = "The Energy Laser is charging up!";
 
-    /** Terminal hologram positions per section (P3 Nav's the reference table), numbered numbers them. */
+    /** Terminal hologram positions per section (same table as P3 Nav). */
     private static final Vec3[][] TERMINALS = {
             {new Vec3(110, 113, 73), new Vec3(110, 119, 79), new Vec3(90, 112, 92), new Vec3(90, 122, 101)},
             {new Vec3(68, 109, 122), new Vec3(59, 119, 123), new Vec3(47, 109, 122), new Vec3(40, 124, 123),
@@ -75,7 +66,7 @@ public final class P3StatusFeature {
             {new Vec3(86.5, 128.5, 46.5), new Vec3(84.5, 121.5, 34.5)}};
 
     private static final double STAND_MATCH_SQ = 2.0;
-    /** The fixed color of "Terminal 3/7" in the short title (killer560, 2026-11-02: "the terminal x/x line one color"). */
+    /** The fixed color of "Terminal 3/7" in the short title. */
     static final int TITLE_COUNT_RGB = 0xFFAA00;
     /** The name's color when the player's class is not known. */
     static final int TITLE_UNKNOWN_RGB = 0xFFFFFF;

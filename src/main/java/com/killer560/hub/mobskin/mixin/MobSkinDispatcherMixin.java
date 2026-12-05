@@ -10,13 +10,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Play as Mob's one swap point. javap, 26.1.2 and 26.2 alike: {@code public <E extends Entity> EntityRenderState
- * extractEntity(E, float)} is {@code getRenderer(entity).createRenderState(entity, partialTick)} (one {@code areturn}),
- * and {@code LevelRenderer.extractEntity} adds whatever it returns to the frame's {@code entityRenderStates}; the later
- * {@code submit(EntityRenderState, ...)} picks the renderer from the STATE ({@code getRenderer(S)}: by
- * {@code state.entityType}, players by skin model), so returning a mob's state here draws the mob with the mob's renderer.
- * At RETURN, so every player-state mixin (sizes, AP3's F5 yaw, names) has already run on the state that is copied from.
- * {@code require = 0}: a wrong target only leaves everyone drawn as a player.
+ * Play as Mob's one swap point: {@code EntityRenderDispatcher.extractEntity} is {@code getRenderer(entity)
+ * .createRenderState(...)}, and the later {@code submit} picks the renderer from the STATE (by {@code state.entityType}),
+ * so returning a mob's state here draws the mob with the mob's renderer. At RETURN, so every player-state mixin (sizes,
+ * AP3's F5 yaw, names) has already run. {@code require = 0}: a wrong target only leaves everyone drawn as a player.
  */
 @Mixin(EntityRenderDispatcher.class)
 public abstract class MobSkinDispatcherMixin {

@@ -7,20 +7,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Narrows the Mines of Divan treasure down to one block, from distance readings taken as you move.
+ * Narrows the Mines of Divan treasure down to one block from distance readings taken as you move. Pure arithmetic with
+ * no Minecraft state, so it is testable alone and shared by the legit waypoint and the macro.
  *
- * <p>Pure arithmetic, no Minecraft state, no side effects - which is the point: this is the half that can be
- * tested on its own, and the half both the legit waypoint and the macro use, so they can never disagree
- * about where the treasure is.
- *
- * <p><b>The method.</b> The mines' interior is fixed, so the chest is at one of 42 known offsets from the
- * centre ({@link MetalDetectorData}). A reading says "the treasure is 37.4m away" from where you stand, so
- * every candidate whose distance from that spot is not 37.4m (within {@link MetalDetectorData#TOLERANCE})
- * cannot be it. Take a second reading from somewhere else and intersect. Two or three readings from
- * well-separated spots usually leave exactly one.
- *
- * <p>This is elimination over a finite set, not trilateration in open space - which is why it can give an
- * exact block rather than an approximate region.
+ * <p>The chest is at one of 42 known offsets from the center ({@link MetalDetectorData}). Each reading ("37.4m away")
+ * eliminates every candidate whose distance from that spot is off by more than {@link MetalDetectorData#TOLERANCE};
+ * two or three readings from well-separated spots usually leave exactly one.
  */
 public final class MetalDetectorSolver {
 
@@ -33,12 +25,7 @@ public final class MetalDetectorSolver {
     private double lastDistance = -1;
     private Vec3 lastFrom;
 
-    /**
-     * Sets the mines' centre, from a Keeper armour stand.
-     *
-     * <p>Resets the search: a new centre means a different mines, and keeping candidates measured against
-     * the old one would be worse than having none.
-     */
+    /** Sets the mines' center from a Keeper armor stand. Resets the search: a new center means a different mines. */
     public void setCentre(Vec3i centre) {
         if (centre != null && centre.equals(this.centre)) {
             return;
@@ -63,14 +50,11 @@ public final class MetalDetectorSolver {
     }
 
     /**
-     * Folds in one reading: the treasure is {@code distance} away from {@code from}.
+     * Folds in one reading: the treasure is {@code distance} away from {@code from}. Only a SETTLED reading belongs here
+     * (the action bar lags movement; {@code MetalDetectorFeature} passes one once the same number arrived twice from the
+     * same spot). A reading from where the last one was taken adds nothing and is ignored.
      *
-     * <p>Only a SETTLED reading should come here: the action bar lags behind movement, so a number read while
-     * walking belongs to a spot already left. {@code MetalDetectorFeature} passes a reading only once the same
-     * number has arrived twice from the same spot (the rule). A reading from where the last one was taken
-     * tells us nothing new, so it is ignored rather than counted twice.
-     *
-     * @return how many candidates remain, or -1 when the centre is not known yet
+     * @return how many candidates remain, or -1 when the center is not known yet
      */
     public int addReading(double distance, Vec3 from) {
         if (centre == null || from == null || distance < 0) {
@@ -89,9 +73,8 @@ public final class MetalDetectorSolver {
                 kept.add(candidate);
             }
         }
-        // Nothing left means the readings disagree - a new treasure spawned mid-search, or the centre was
-        // wrong. Starting again from this one reading is better than reporting an empty answer, because the
-        // reading itself is still good.
+        // Nothing left means the readings disagree (a new treasure spawned mid-search, or a wrong center): start again
+        // from this one reading rather than report an empty answer.
         if (kept.isEmpty()) {
             kept = new ArrayList<>();
             for (Vec3i candidate : worldCandidates()) {
@@ -105,11 +88,9 @@ public final class MetalDetectorSolver {
     }
 
     /**
-     * Whether this candidate is the right distance from {@code from}.
-     *
-     * <p>Measured to the block's lower corner measures it ({@code Vec3.atLowerCornerOf}): the 42
-     * offsets were taken with that measure, so measuring to the center (as the shelved copy did) moves every
-     * distance by up to 0.87 blocks, over three times the tolerance, and throws the right answer away.
+     * Whether this candidate is the right distance from {@code from}, measured to the block's lower corner
+     * ({@code Vec3.atLowerCornerOf}), the measure the 42 offsets were taken with; the block center would move every
+     * distance by up to 0.87 blocks, over three times the tolerance.
      */
     static boolean matches(Vec3i candidate, double distance, Vec3 from) {
         double dx = candidate.getX() - from.x;
@@ -141,13 +122,9 @@ public final class MetalDetectorSolver {
     }
 
     /**
-     * The centre implied by seeing a named Keeper at this position.
+     * The center implied by seeing a named Keeper at this position: the Keeper's block position PLUS its offset.
      *
-     * <p>The Keeper's block position PLUS its offset computes it
-     * ({@code armorStand.blockPosition().offset(offset)}). The shelved copy subtracted it, which put the center 66
-     * blocks the wrong way and every candidate with it.
-     *
-     * @return the mines' centre, or null for a name that is not one of the four
+     * @return the mines' center, or null for a name that is not one of the four
      */
     public static Vec3i centreFromKeeper(String keeperName, Vec3i keeperPos) {
         Vec3i offset = MetalDetectorData.KEEPER_OFFSETS.get(keeperName);

@@ -15,24 +15,15 @@ import net.minecraft.client.Minecraft;
 import java.util.List;
 
 /**
- * "Mod Chat" - killer560's "custom chat where only mod users in the same lobby can see it" request.
+ * "Mod Chat": a custom chat only mod users in the same lobby can see. Messages go over the mod's own relay
+ * ({@code killer560s-mod-relay}) and never touch Hypixel, which has no private client channel.
  * <p>
- * <b>Rebuilt 2026-09-20.</b> killer560: <i>"For the mod chat I meant for that to only be client side. So other
- * people not using my mod cannot see my chat."</i> The old version tagged a line and sent it over real Hypixel
- * Party/Guild chat, which is exactly the bug - everyone in that party saw it, mod or not. Hypixel has no private
- * client channel, so messages now go over the mod's own relay ({@code killer560s-mod-relay}, our own server) and never touch Hypixel at all.
+ * <b>There is deliberately no fallback to party chat.</b> If the relay is off, unset or unreachable, sending fails and
+ * says so: falling back would leak the message to everyone in the party.
  * <p>
- * <b>There is deliberately no fallback to party chat.</b> If the relay is off, unset or unreachable, sending
- * fails and says so. Falling back would silently reintroduce the exact leak he reported.
- * <p>
- * <b>Sending, 2026-10-08.</b> killer560: <i>"make stuff like /chat k or /kc to send the message in my chat or to
- * enter my chat's channel (just like /chat p or /gc). Remove the /killer560 chat command."</i> {@code /kc <message>}
- * sends one line and {@code /chat k} makes plain typed chat go here - both live in {@link ModChatChannel}, which
- * intercepts only those {@code /chat} arguments and lets every other {@code /chat ...} through to Hypixel untouched
- * ({@code /chat} itself stays Hypixel's command; it is never registered client-side).
- * <p>
- * Presence notices ("X joined / left mod chat", "Connected - N others here") were removed the same day, with their
- * setting. Received lines print into chat by default ({@link ModChatConfig#isLogToChat}).
+ * {@code /kc <message>} sends one line and {@code /chat k} makes plain typed chat go here; both live in
+ * {@link ModChatChannel}, which intercepts only those {@code /chat} arguments. Received lines print into chat by
+ * default ({@link ModChatConfig#isLogToChat}).
  */
 public final class ModChatFeature {
 
@@ -55,10 +46,10 @@ public final class ModChatFeature {
         if (++tickCounter < TICKS_BETWEEN_CHECKS) return;
         tickCounter = 0;
         ModChatConfig cfg = ModChatConfig.getInstance();
-        // The relay also carries party dungeon data (hub/partydata, Team Melody), which is ON by default and must
-        // not depend on Mod Chat being on. Without Mod Chat, data always uses the party room - never a lobby room.
+        // The relay also carries party dungeon data (hub/partydata, Team Melody), ON by default and independent of Mod
+        // Chat: without Mod Chat, data uses the party room, never a lobby room.
         boolean chatOn = cfg.isEnabled();
-        // Team Melody needs the party room whatever the other data switches say (killer560, 2026-11-01).
+        // Team Melody needs the party room whatever the other data switches say.
         boolean dataOn = (com.killer560.hub.interop.InteropConfig.getInstance().isEnabled()
                 && com.killer560.hub.interop.InteropConfig.getInstance().isRelayData()
                 && com.killer560.hub.partydata.PartyDataConfig.getInstance().isShareEnabled())
@@ -67,17 +58,13 @@ public final class ModChatFeature {
         // Crystal Hollows structure sharing ("ch.v1.find", the Crystal Hollows Map's sharing) needs a LOBBY room: a find
         // only means anything to someone on the same server, since Hypixel lays that world out differently on each.
         boolean chNeedsLobby = com.killer560.hub.mining.chmap.ChShare.wantsLobbyRoom();
-        // Song Tag (killer560, 2026-11-01: "they arent being shared currently. I tested with another one of my accounts
-        // and another persons"): its packets ride the relay, but nothing here ever connected for it, so with Mod Chat
-        // off and no party the socket stayed shut and every song went nowhere; even partied, the two players had to be
-        // in one Hypixel party. The line is drawn over players within 16 blocks, which is the LOBBY: so Share My Song or
-        // Show Others' Songs on now keeps the relay up, in the lobby room when Mod Chat does not choose one.
+        // Song Tag packets ride the relay and its line is drawn over players within 16 blocks (the LOBBY): so Share My Song
+        // or Show Others' Songs keeps the relay up, in the lobby room when Mod Chat does not choose one.
         boolean songsOn = songTagWantsRelay();
         boolean on = (chatOn || dataOn || songsOn || chNeedsLobby)
                 && client.getConnection() != null && client.player != null;
-        // Party dungeon data only travels in a party room. In a dungeon the lobby IS the party (the instance only holds
-        // your team), so while sharing is on, a dungeon always uses the party room even if Mod Chat is set to Lobby -
-        // otherwise choosing Lobby would silently stop data sharing. Mod Chat keeps its chosen mode everywhere else.
+        // Party dungeon data only travels in a party room. In a dungeon the lobby IS the party, so while sharing is on a
+        // dungeon always uses the party room even if Mod Chat is set to Lobby; elsewhere Mod Chat keeps its chosen mode.
         boolean dataNeedsParty = dataOn && com.killer560.hub.secrets.DungeonState.isInDungeon();
         RelayRoom.Mode mode;
         boolean held = false;
@@ -88,9 +75,8 @@ public final class ModChatFeature {
             mode = RelayRoom.Mode.LOBBY;
         } else if (chatOn) {
             mode = cfg.getRoomMode();
-            // Mod Chat is ON by default in Party mode, so with no party it chose no room and Song Tag never connected
-            // (killer560, 2026-11-04: "i still cant see other peoples song"): Song Tag then takes the lobby room, and
-            // Mod Chat neither sends nor shows a line there (chatHeld), so it still only reaches the party he chose.
+            // With no party Mod Chat chose no room, so Song Tag takes the lobby room; Mod Chat neither sends nor shows a
+            // line there (chatHeld).
             held = songsOn && mode == RelayRoom.Mode.PARTY && RelayRoom.current(mode) == null;
             if (held) {
                 mode = RelayRoom.Mode.LOBBY;
@@ -108,9 +94,8 @@ public final class ModChatFeature {
         String room = on ? RelayRoom.current(mode) : null;
         // Cheap no-op unless one of these three actually changed - all the work happens on the relay's thread.
         RelayClient.update(on, cfg.getRelayUrl(), room);
-        // Song Tag reaches everyone in the LOBBY, partied or not (killer560, 2026-11-06): while the main socket sits in a
-        // party room, a second one (RelayTap) carries only the songs in the lobby room. Not in a dungeon: its instance
-        // holds only the party.
+        // Song Tag reaches everyone in the LOBBY: while the main socket sits in a party room, a second one (RelayTap)
+        // carries only the songs in the lobby room. Not in a dungeon: its instance holds only the party.
         String lobby = on && songsOn && !com.killer560.hub.secrets.DungeonState.isInDungeon()
                 ? RelayRoom.current(RelayRoom.Mode.LOBBY) : null;
         RelayTap.update(cfg.getRelayUrl(), lobby != null && !lobby.equals(room) ? lobby : null);
@@ -135,16 +120,14 @@ public final class ModChatFeature {
         ModChatConfig cfg = ModChatConfig.getInstance();
         if (!cfg.isEnabled()) return "§c[ModChat] Mod Chat is off - turn it on in its settings tab.";
         if (!RelayEndpoint.isUsable(cfg.getRelayUrl())) {
-            // Should never actually happen - the relay is live and its address is hardcoded in
-            // RelayEndpoint.DEFAULT_BASE_URL, not something the player sets. Defensive only (e.g. a
-            // corrupted build), so this doesn't send them looking for a settings field that doesn't exist.
+            // Should never happen (the address is hardcoded in RelayEndpoint.DEFAULT_BASE_URL); defensive only.
             return "§c[ModChat] Relay address invalid - nothing was sent. This is a bug, not a setting to fix.";
         }
         if (chatHeld) {
             return "§c[ModChat] Mod Chat is set to Party and you are not in a party - nothing was sent.";
         }
         if (!RelayClient.sendChat(message)) {
-            // Never "well, send it over party chat instead" - that is the leak he reported.
+            // Never fall back to party chat: that would leak the line.
             return "§c[ModChat] Not connected to the relay (" + RelayClient.statusText() + ") - nothing was sent.";
         }
         int others = Math.max(0, RelayClient.online().size() - 1);

@@ -18,11 +18,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Sky Mall Display (legit, both builds; the Sky Mall Display): each SkyBlock day Hypixel announces your Heart of the
- * Mountain Sky Mall buff ("New buff: Gain +100⸕ Mining Speed."); this keeps it on a movable HUD, and can flash a title
- * when the new buff is the one you want (Alert On). The buff lasts one SkyBlock day (20 minutes), so a line older than
- * that is dropped. The Heart of the Forest's rotating perks use the same "New buff:" words; only the six Sky Mall buffs
- * are taken. Reads chat only. Off by default.
+ * Sky Mall Display (legit, both builds): keeps the Heart of the Mountain Sky Mall buff Hypixel announces each SkyBlock
+ * day ("New buff: ...") on a movable HUD, and can flash a title when it is the one you want (Alert On). A line older
+ * than the buff's 20 minutes is dropped; only the six Sky Mall buffs are taken, not the Heart of the Forest's perks.
+ * Reads chat only. Off by default.
  */
 public final class SkyMallDisplay {
 

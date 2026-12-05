@@ -13,17 +13,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * What the pre-2.0 mining features read about where the player is and what his commissions are.
- *
- * <p>The island and the sidebar area come from {@link IslandDetector}, which {@code PathfindingFeature} ticks for everyone
- * four times a second. The commissions come from the tab list's "Commissions:" widget: a header line followed by indented
- * lines such as {@code " Lava Springs Mithril: 45%"} or {@code " Goblin Slayer: DONE"} (the shape the
- * CommissionLabels and the MiningCommissionsBlocksColor read; read for behavior only). The "Pickaxe Ability:"
- * widget the same way ({@code " Pickobulus: Available"}). Tab entries are set by the server only, so another player cannot
- * forge one. Re-read twice a second on a mining island; everything here is a snapshot the render thread may read.
- *
- * <p>Never guesses: with no "Commissions:" widget in the tab list, {@link #commissionsKnown()} is false and the features
- * that depend on commissions leave the world as it is (Mithril As Stone turns nothing to stone).
+ * What the pre-2.0 mining features read about the player's island, sidebar area and commissions. Commissions come from
+ * the tab list's "Commissions:" widget (header plus indented lines such as {@code " Lava Springs Mithril: 45%"}), the
+ * pickaxe ability from "Pickaxe Ability:" the same way. Re-read twice a second on a mining island; snapshots only.
+ * Never guesses: with no widget, {@link #commissionsKnown()} is false and commission features leave the world alone.
  */
 public final class MiningState {
 
@@ -53,10 +46,7 @@ public final class MiningState {
     /** How long a chat-announced completion stands in for the tab (it only has to bridge the tab's lag). */
     static final long DONE_OVERRIDE_MS = 15_000;
 
-    /**
-     * "ROYAL MINES MITHRIL Commission Complete!": that commission is DONE now, not when the tab next refreshes (killer560,
-     * 2026-11-03). Lasts until the tab shows it DONE itself, the Commissions menu is closed, or {@link #DONE_OVERRIDE_MS}.
-     */
+    /** "ROYAL MINES MITHRIL Commission Complete!": that commission is DONE until the tab shows it, the menu closes or {@link #DONE_OVERRIDE_MS}. */
     static void markDone(String upperName, long now) {
         double at = -1;
         for (Commission c : commissions) {
@@ -100,7 +90,7 @@ public final class MiningState {
     }
 
 
-    // ---- Commissions menu read (killer560, 2026-11-03: "read the comission from inside of the comissions menu") ----
+    // ---- Commissions menu read ----
 
     private static final org.slf4j.Logger LOG = com.killer560.hub.util.ModLog.get("killer560smod-miningqol");
     /** "Progress: 45.2%", "45%": bounded. */
@@ -120,9 +110,8 @@ public final class MiningState {
     private static boolean menuDumped = false;
 
     /**
-     * One menu item to a commission: name from the item, progress from its lore. Hypixel's exact lore is not on record
-     * (no log carries it), so this is tolerant: finished = COMPLETED / "Click to claim" / 100% (the highlight's rule);
-     * otherwise the percent on a "Progress" line, else on a line that is only a percent. Null: not a commission.
+     * One menu item to a commission: name from the item, progress from its lore. Tolerant: finished = COMPLETED /
+     * "Click to claim" / 100%, else the percent on a "Progress" line or a line that is only a percent. Null: not a commission.
      */
     public static Commission parseMenuItem(String name, List<String> lore) {
         try {

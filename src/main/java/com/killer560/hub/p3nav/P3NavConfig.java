@@ -10,12 +10,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted F7/M7 Phase 3 navigation aid settings - see {@link P3NavFeature}. All the aids ship disabled by default, same as every other new feature in
- * this mod, and every getter the features read ANDs {@link com.killer560.hub.util.SkyblockGate#allows()}.
- * <p>
- * Through Walls (terminals only) is cheat-build only and gated the same single-source-of-truth way
- * {@code MobEspConfig#isThroughWalls} is, so a legit jar can never report true even from a copied
- * cheat-build config file.
+ * Persisted P3 navigation aid settings, all default OFF; every getter ANDs {@link com.killer560.hub.util.SkyblockGate#allows()}.
+ * Through Walls is cheat-build only, so a legit jar never reports true even from a copied cheat config.
  */
 public final class P3NavConfig {
 
@@ -86,9 +82,7 @@ public final class P3NavConfig {
             String json = Files.readString(CONFIG_PATH, StandardCharsets.UTF_8);
             JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
             P3NavConfig cfg = new P3NavConfig();
-            // A "P3 Nav as a whole" switch (2026-10-13) sat over the three highlights and is gone (2026-10-15): they are
-            // independent. A file saved with it OFF had all three standing down, so they load OFF (see below); the key is
-            // not written back.
+            // A removed "P3 Nav as a whole" switch saved OFF turned all three highlights off, so they load OFF; the key is not written back.
             boolean legacyWholeOff = obj.has("p3NavEnabled") && !ConfigJson.getBool(obj, "p3NavEnabled", true);
             cfg.gateHighlight = ConfigJson.getBool(obj, "gateHighlight", false);
             cfg.gateColor = ConfigJson.getInt(obj, "gateColor", DEFAULT_GATE_COLOR);
