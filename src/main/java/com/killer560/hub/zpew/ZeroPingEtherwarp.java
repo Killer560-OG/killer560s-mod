@@ -375,11 +375,12 @@ public final class ZeroPingEtherwarp {
     public static int chainMax() {
         int bank = com.killer560.hub.blink.BlinkCharge.isActive() && com.killer560.hub.blink.BlinkCharge.shotCovered()
                 ? com.killer560.hub.blink.BlinkCharge.banked() : 0;
-        // No Blink (multiwarp-1130): a chain goes as far as a full bank would (20 warps), one use each, no bank needed.
-        if (ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()) {
-            bank = 20;
+        // No Blink (multiwarp-1130): a chain goes as far as the mode's cap (10), one use each, no bank needed.
+        ZeroPingEtherwarpConfig zc = ZeroPingEtherwarpConfig.getInstance();
+        if (zc.effectiveNoBlink()) {
+            bank = ZeroPingEtherwarpConfig.NO_BLINK_MAX_WARPS;
         }
-        return Math.max(ZeroPingEtherwarpConfig.getInstance().getWarpsPerTick(), bank);
+        return Math.max(zc.cappedWarpsPerTick(), bank);
     }
 
     /**

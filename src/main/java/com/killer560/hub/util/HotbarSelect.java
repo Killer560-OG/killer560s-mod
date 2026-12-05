@@ -55,6 +55,13 @@ public final class HotbarSelect {
     private static String orderConflict;
     private static boolean movedBeforeTickEnd;
 
+    private static int usesInWireTick;
+
+    /** Right-click uses sent since the last client_tick_end (the wire tick); Multi Warp's per-tick cap counts them. */
+    public static int usesInWireTick() {
+        return usesInWireTick;
+    }
+
     /** From the send tap ({@code RightClickSendMixin}), every packet through the listener, client thread. */
     public static void onPacketSent(net.minecraft.network.protocol.Packet<?> p) {
         if (p instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket) {
@@ -65,7 +72,9 @@ public final class HotbarSelect {
                 orderConflict = null;
             }
             movedBeforeTickEnd = false;
+            usesInWireTick = 0;
         } else if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket) {
+            usesInWireTick++;
             orderConflict = "use_item";
         } else if (p instanceof net.minecraft.network.protocol.game.ServerboundUseItemOnPacket) {
             orderConflict = "use_item_on";

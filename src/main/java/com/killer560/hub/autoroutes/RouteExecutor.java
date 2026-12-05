@@ -203,6 +203,10 @@ public final class RouteExecutor {
     /** An etherwarp sent and taken as landed on its PREDICTED landing; the server's teleport for it has not come yet. */
     private record InFlight(RouteNode node, Vec3 landing, BlockPos target, long sentAt) {
     }
+    /** Real client ticks since the warp went out (a Charged Chain burst runs several executor ticks in one: {@link #execTicks} would time a landing out early). */
+    private static long warpAge(InFlight f) {
+        return com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick() - f.sentAt();
+    }
     /** Every warp in flight, oldest first; the server answers them in this order. */
     private static final java.util.ArrayDeque<InFlight> inFlight = new java.util.ArrayDeque<>();
     /** Where the server will have him once every warp in flight lands - the newest's landing - or null with none. */
@@ -3741,13 +3745,14 @@ public final class RouteExecutor {
             if (!route.isPathSource(node)) {
                 // An arrival is only real where he stands. Node #14 was stacked on #1's tile and "arrived" 24 blocks away
                 // (22:10:48 in the Mod Only Test run), so the route walked on into its bat node from the wrong place.
-                double off = player.position().distanceTo(RouteCoords.toReal(frame, node.relativePos()));
+                double off = feet(player).distanceTo(RouteCoords.toReal(frame, node.relativePos()));
                 if (off > LANDING_TOLERANCE) {
                     stop("not at path #" + (route.indexOf(node) + 1) + " - "
                             + (Math.round(off * 10) / 10.0) + " blocks away");
                     return;
                 }
                 logActed(node, " (path arrival)");
+                landingConfirmed = zpFeet != null; // arrived on a chained last hop's prediction: the next warp goes this tick
                 finishAction();
                 return;
             }
@@ -8074,10 +8079,15 @@ public final class RouteExecutor {
     private static boolean zeroPingChainNow(LocalPlayer player, RouteNode node) {
         AutoRoutesConfig cfg = AutoRoutesConfig.getInstance();
         boolean hop = node.type == RouteNode.Type.PATH && hopIndex >= 0 && hopIndex + 1 < hops(node).size();
+        boolean lastHop = node.type == RouteNode.Type.PATH && hopIndex >= 0 && !hop && stackQueue.isEmpty();
         if (cfg.isLegitMode() || stepTicks < 1 || execTicks < chainHoldUntil
-                || !(hop || hopIndex < 0 && node.type == RouteNode.Type.ETHERWARP && stackQueue.isEmpty())
+                || !(hop || lastHop || hopIndex < 0 && node.type == RouteNode.Type.ETHERWARP && stackQueue.isEmpty())
                 || route == null || !route.path().isEmpty() || warpTarget == null
                 || actionOrigin == null || warpEaten) {
+            return false;
+        }
+        if (com.killer560.hub.util.HotbarSelect.usesInWireTick() >= com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().warpCap()) {
+            logHold("zpcap", "Zero Ping Chain ({}): this tick already carries the mode's cap of warps - the next goes next tick", nodeTag(node));
             return false;
         }
         if (inFlight.size() >= MAX_IN_FLIGHT) {
@@ -8097,7 +8107,7 @@ public final class RouteExecutor {
                 warpTarget);
         Vec3 predicted = new Vec3(warpTarget.getX() + 0.5, standY + 0.05, warpTarget.getZ() + 0.5);
         if (hop) {
-            inFlight.addLast(new InFlight(node, predicted, warpTarget, execTicks));
+            inFlight.addLast(new InFlight(node, predicted, warpTarget, com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick()));
             zpFeet = predicted;
             zpChained++;
             LOGGER.info("[AutoRoutes] Chain: {} hop {}/{} taken as landed on its prediction {} (block {}) {} tick(s) after "
@@ -8105,18 +8115,15 @@ public final class RouteExecutor {
                     hops(node).size(), fmt(predicted), warpTarget.toShortString(), stepTicks, inFlight.size());
             return true; // tickPath loads the next hop, aimed from feet()
         }
-        // The next node in order, as finishAction will pick it.
-        int at = stackTrigger == null ? ordered.indexOf(node) : ordered.indexOf(stackTrigger);
-        int n = (at >= 0 ? at : nextNode) + 1;
-        while (n < ordered.size() && firedInRun.contains(ordered.get(n))) {
-            n++;
+        RouteNode next = chainNext(node);
+        if (next == null) {
+            return false; // the last node, or one that needs the server's landing first
         }
-        if (n >= ordered.size()) {
-            return false; // the last node: its landing is waited for, as ever
-        }
-        RouteNode next = ordered.get(n);
-        if (!bareEtherwarp(next)) {
-            return false;
+        if (lastHop) {
+            RouteNode end = route.pathDestination(node);
+            if (predicted.distanceTo(RouteCoords.toReal(frame, end.relativePos())) > LANDING_TOLERANCE) {
+                return false;
+            }
         }
         net.minecraft.world.phys.AABB box = player.getBoundingBox().move(predicted.subtract(player.position()));
         if (!next.contains(frame, RouteCoords.toReal(frame, next.relativePos()), cfg.getHeight(), box)) {
@@ -8124,7 +8131,7 @@ public final class RouteExecutor {
                     + "waiting for the server's landing", nodeTag(node), fmt(predicted), route.indexOf(next) + 1);
             return false;
         }
-        inFlight.addLast(new InFlight(node, predicted, warpTarget, execTicks));
+        inFlight.addLast(new InFlight(node, predicted, warpTarget, com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick()));
         zpFeet = predicted;
         zpChained++;
         LOGGER.info("[AutoRoutes] Zero Ping Chain: {} taken as landed on its prediction {} (block {}) {} tick(s) after its "
@@ -8166,12 +8173,12 @@ public final class RouteExecutor {
                 InFlight f = inFlight.pollFirst();
                 zpConfirmed++;
                 if (i == match) {
-                    noteLandingTicks((int) (execTicks - f.sentAt()));
+                    noteLandingTicks((int) (warpAge(f)));
                     lastLandingAt = execTicks;
                 }
                 LOGGER.info("[AutoRoutes] Zero Ping Chain: {}'s landing confirmed by the server at {} ({} off the prediction, "
                                 + "{} tick(s) after its use); {} still in flight", nodeTag(f.node()), fmt(pos),
-                        String.format(Locale.US, "%.2f", pos.distanceTo(f.landing())), execTicks - f.sentAt(), inFlight.size());
+                        String.format(Locale.US, "%.2f", pos.distanceTo(f.landing())), warpAge(f), inFlight.size());
             }
             if (inFlight.isEmpty()) {
                 zpFeet = null;
@@ -8238,10 +8245,11 @@ public final class RouteExecutor {
             return false;
         }
         if (activeNode.type == RouteNode.Type.PATH) {
-            return hopIndex >= 0 && hopIndex + 1 < hops(activeNode).size();
+            return hopIndex >= 0 && (hopIndex + 1 < hops(activeNode).size()
+                    || stackQueue.isEmpty() && chainNext(activeNode) != null);
         }
         return hopIndex < 0 && activeNode.type == RouteNode.Type.ETHERWARP && stackQueue.isEmpty()
-                && bareEtherwarpNext(activeNode) != null;
+                && chainNext(activeNode) != null;
     }
 
     /** The next node in order after {@code node} when it is a bare etherwarp (no await, nothing stacked), else null. */
@@ -8263,6 +8271,62 @@ public final class RouteExecutor {
 
     /** An etherwarp with nothing stacked and no await left to wait for: an await already met this run (secrets met from
      *  memory, mwsplit2-1203) leaves it bare; his 12-03 log split 2 of 99 chained pairs there. */
+    /**
+     * The warp a chain fires after {@code node}'s (an etherwarp node, or a path pair's last hop), as finishAction will pick
+     * it, or null: a {@link #bareWarp} next in order; after a pair's last hop its end node is only an arrival, so the warp
+     * stacked on the end's tile, or the one next after it (mwgaps-1204).
+     */
+    private static RouteNode chainNext(RouteNode node) {
+        if (route == null || ordered.isEmpty()) {
+            return null;
+        }
+        int at = stackTrigger == null ? ordered.indexOf(node) : ordered.indexOf(stackTrigger);
+        int n = unfiredAfter(at >= 0 ? at : nextNode);
+        if (n >= ordered.size()) {
+            return null;
+        }
+        RouteNode next = ordered.get(n);
+        if (node.type == RouteNode.Type.PATH) {
+            RouteNode end = route.pathDestination(node);
+            if (end == null || end != next || end.awaitEnabled && !RouteRunMemory.metThisRun(RouteRunMemory.nodeKey(route, end))) {
+                return null;
+            }
+            List<RouteNode> tile = stackFor(end);
+            if (tile.size() == 2 && tile.get(0) == end) {
+                return warpReady(tile.get(1)) ? tile.get(1) : null;
+            }
+            n = unfiredAfter(n);
+            if (tile.size() != 1 || n >= ordered.size()) {
+                return null;
+            }
+            next = ordered.get(n);
+        }
+        return bareWarp(next) ? next : null;
+    }
+
+    private static int unfiredAfter(int at) {
+        int n = at + 1;
+        while (n < ordered.size() && firedInRun.contains(ordered.get(n))) {
+            n++;
+        }
+        return n;
+    }
+
+    /** A node a chain may fire from a predicted landing: a {@link #bareEtherwarp}, or a path pair's start whose saved warps
+     *  are valid and ready (mwgaps-1204: his 12-04 run waited a round trip before 32 such path nodes). */
+    private static boolean bareWarp(RouteNode node) {
+        return warpReady(node) && route.stackOf(node).size() == 1;
+    }
+
+    /** {@link #bareWarp} without the tile test: an etherwarp, or a path pair's start with valid saved warps, no await left. */
+    private static boolean warpReady(RouteNode node) {
+        if (node.awaitEnabled && !RouteRunMemory.metThisRun(RouteRunMemory.nodeKey(route, node))) {
+            return false;
+        }
+        return node.type == RouteNode.Type.ETHERWARP || route.isPathSource(node) && !inTrapRoom()
+                && !RoutePathPlanner.isProving(node) && RoutePathPlanner.valid(route, node);
+    }
+
     private static boolean bareEtherwarp(RouteNode node) {
         return node.type == RouteNode.Type.ETHERWARP && (!node.awaitEnabled || RouteRunMemory.metThisRun(RouteRunMemory.nodeKey(route, node)))
                 && route.stackOf(node).size() == 1;
@@ -8274,12 +8338,12 @@ public final class RouteExecutor {
         // A path's hops are the planner's and fly again from where he is, so a hop the server dropped is called as soon
         // as a refused warp is (twice the slowest recent landing); a node's warp keeps the landing timeout.
         boolean path = head != null && head.node().type == RouteNode.Type.PATH;
-        if (head == null || execTicks - head.sentAt() <= (path ? refusedRetryTicks() : LANDING_TIMEOUT) + serverLagTicks()) {
+        if (head == null || warpAge(head) <= (path ? refusedRetryTicks() : LANDING_TIMEOUT) + serverLagTicks()) {
             return;
         }
         zpBroken++;
         ServerCorrections.reportEvent("Auto Routes", String.format(Locale.US, "etherwarp chain: %s never landed (%d ticks) - "
-                + "carrying on from here", nodeTag(head.node()), execTicks - head.sentAt()));
+                + "carrying on from here", nodeTag(head.node()), warpAge(head)));
         clearZeroPing("a warp in flight never landed");
         chainBroken(client, player);
     }

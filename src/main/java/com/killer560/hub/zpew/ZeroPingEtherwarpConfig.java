@@ -21,6 +21,8 @@ public final class ZeroPingEtherwarpConfig {
     public static final int MAX_TIMEOUT_MS = 3000;
     /** Warps Per Tick: 1 = off, up to this many etherwarps sent in one client tick per use (20 tested clean, 1027/1111). */
     public static final int MAX_WARPS_PER_TICK = 20;
+    /** Most warps one tick may carry under No Blink (killer560 12-03: "The max no blink warps should be 10 and blink is 20"). */
+    public static final int NO_BLINK_MAX_WARPS = 10;
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-zpew.json");
 
@@ -246,9 +248,19 @@ public final class ZeroPingEtherwarpConfig {
         return multiWarpsFor(ZpewSource.MANUAL) && aimedWarps;
     }
 
+    /** The most warps one tick carries in the current Multi Warp Mode: 10 under No Blink, 20 under Blink (a saved higher value is kept). */
+    public int warpCap() {
+        return noBlink ? NO_BLINK_MAX_WARPS : MAX_WARPS_PER_TICK;
+    }
+
+    /** The saved Warps Per Tick as the mode's cap lets it act (the slider shows this). */
+    public int cappedWarpsPerTick() {
+        return Math.min(warpsPerTick, warpCap());
+    }
+
     /** Warps Per Tick as it applies: 1 in a legit build or with Multi Warps off (its source is always Manual). */
     public int effectiveWarpsPerTick() {
-        return multiWarpsFor(ZpewSource.MANUAL) ? warpsPerTick : 1;
+        return multiWarpsFor(ZpewSource.MANUAL) ? cappedWarpsPerTick() : 1;
     }
 
     /** Whether ZPEW predicts this sender's etherwarps: cheat build, its group's Works For switch (none for AP3). */

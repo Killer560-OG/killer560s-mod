@@ -95,8 +95,8 @@ public class ZeroPingEtherwarpTab extends BaseTab {
         y += ROW + 4;
         if (cfg.isMultiWarps() || isSearchScan()) {
             w.add(SettingsButtonWidget.cycling(warpsPerTickText(cfg), (btn, dir) -> {
-                        cfg.setWarpsPerTick((int) SettingsButtonWidget.step(cfg.getWarpsPerTick(), 1, 1,
-                                ZeroPingEtherwarpConfig.MAX_WARPS_PER_TICK, dir));
+                        cfg.setWarpsPerTick((int) SettingsButtonWidget.step(cfg.cappedWarpsPerTick(), 1, 1,
+                                cfg.warpCap(), dir));
                         cfg.save();
                         btn.setMessage(warpsPerTickText(cfg));
                     }).bounds(contentX, y, contentWidth, ROW).build());
@@ -105,7 +105,7 @@ public class ZeroPingEtherwarpTab extends BaseTab {
             w.add(SettingsButtonWidget.cycling(multiWarpModeText(cfg), (btn, dir) -> {
                         cfg.setNoBlink(SettingsButtonWidget.step(cfg.isNoBlink() ? 1 : 0, dir, 2) == 1);
                         cfg.save();
-                        btn.setMessage(multiWarpModeText(cfg));
+                        requestRebuild.run(); // Warps Per Tick's range follows the mode
                     }).bounds(contentX, y, contentWidth, ROW).build());
             y += ROW + 4;
             w.add(onOffButton("Auto Charge", cfg::isAutoCharge, cfg::setAutoCharge, cfg::save, null,
@@ -134,7 +134,7 @@ public class ZeroPingEtherwarpTab extends BaseTab {
     }
 
     private static Component warpsPerTickText(ZeroPingEtherwarpConfig cfg) {
-        return Component.literal("Warps Per Tick: " + cfg.getWarpsPerTick());
+        return Component.literal("Warps Per Tick: " + cfg.cappedWarpsPerTick());
     }
 
     /** One switch per source, two to a row; {@code scope} keys their hovers ("multi warps/auto routes"). @return the y under them */
