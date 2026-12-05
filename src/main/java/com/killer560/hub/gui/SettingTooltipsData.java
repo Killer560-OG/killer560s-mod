@@ -2305,8 +2305,7 @@ final class SettingTooltipsData {
         String[] p3 = {"s1 to s2", "s2 to s3", "s3 to s4", "s4 to core"};
         String[] p3Spots = {"i3 leap", "s1 to s2", "s2 to s3", "s3 to s4", "s4 to core"};
         for (String r : p3Spots) {
-            d.put("fast/auto leap/" + r + " switch", "ON/OFF for this P3 leap alone. OFF: it never leaps, whatever the other P3 rows do (its target and Fast/Auto are kept). I3 Leap OFF means no leap at all in section 3 before section 1 is finished, even for the S3 to S4 pick.");
-            d.put("fast/auto leap/" + r + " fast/auto", "Fast: your left click with a Spirit Leap or Infinileap in this P3 spot leaps. Auto: it leaps by itself when the section (for I3 Leap, your section 3 device) completes. Left click forward, right click back (cheat build only).");
+            d.put("fast/auto leap/" + r + (r.endsWith("leap") ? "" : " leap"), "Fast/Auto column: this P3 leap alone. Off: it never leaps, whatever the other P3 rows do (its target and mode are kept, dimmed). Fast: your left click with a Spirit Leap or Infinileap in this P3 spot leaps. Auto: it leaps by itself when the section (for I3 Leap, your section 3 device) completes. I3 Leap Off means no leap at all in section 3 before section 1 is finished, even for the S3 to S4 pick. Left click forward, right click back (cheat build only).");
         }
         for (int sec = 0; sec < 4; sec++) {
             leapCells(d, p3[sec], "the P3 leap while you stand in section " + (sec + 1));

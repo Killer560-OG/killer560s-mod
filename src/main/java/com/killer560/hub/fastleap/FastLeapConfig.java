@@ -554,6 +554,19 @@ public final class FastLeapConfig {
         targets.get(row).leapMode = mode == LeapMode.AUTO ? LeapMode.AUTO : LeapMode.FAST;
     }
 
+    /** The row's one Off / Fast / Auto (Off keeps the Fast or Auto it had). */
+    public LeapMode getRowLeapMode(LeapTarget row) {
+        TargetSettings s = targets.get(row);
+        return s.leapOn ? s.leapMode : LeapMode.OFF;
+    }
+
+    public void setRowLeapMode(LeapTarget row, LeapMode mode) {
+        setRowOn(row, mode == LeapMode.FAST || mode == LeapMode.AUTO);
+        if (mode != null && mode != LeapMode.OFF) {
+            setRowMode(row, mode);
+        }
+    }
+
     /** True when the row is on in exactly {@code mode} (cheat builds only). */
     public boolean isRowLeap(LeapTarget row, LeapMode mode) {
         TargetSettings s = targets.get(row);

@@ -230,6 +230,11 @@ public final class FastLeapSection {
         return Component.literal(group.label + " Leap: " + colour + m.label);
     }
 
+    static Component rowLeapLabel(LeapTarget t, FastLeapConfig cfg) {
+        FastLeapConfig.LeapMode m = cfg.getRowLeapMode(t);
+        return Component.literal(t.label + (t.label.endsWith("Leap") ? "" : " Leap") + ": " + (m == FastLeapConfig.LeapMode.AUTO ? "§a" : m == FastLeapConfig.LeapMode.FAST ? "§6" : "§7") + m.label);
+    }
+
     // ---- sub-pages ----------------------------------------------------------------------------------------------
 
     /** A sub-page's top: the Fast Leap switch, then "&lt; Back" with the page's title and whether the leaps use it. */
@@ -397,30 +402,21 @@ public final class FastLeapSection {
         return y;
     }
 
-    /** P3's rows (leap-p3-rowswitch-1124): name, its own ON/OFF switch, its Fast/Auto (only while ON), target, mode. */
+    /** P3's rows (p3leapmode-1204): name, its own Off / Fast / Auto like every other leap, target, mode. */
     private static int p3Rows(List<AbstractWidget> widgets, int x, int y, int w, int[] g, DungeonClass mine, boolean includeHidden,
                               FastLeapConfig cfg, Runnable requestRebuild) {
-        int sw = 22;
         for (LeapTarget t : LeapTarget.values()) {
             if (t.group != LeapGroup.P3) {
                 continue;
             }
-            boolean on = cfg.isRowOn(t);
-            boolean off = !on;
-            widgets.add(rowName(x, y, g[0] - sw - 2, t.label, off));
-            widgets.add(SettingsButtonWidget.builder(onOff(t.label + " Switch", on), btn -> {
-                cfg.setRowOn(t, !cfg.isRowOn(t));
+            boolean off = cfg.getRowLeapMode(t) == FastLeapConfig.LeapMode.OFF;
+            widgets.add(rowName(x, y, g[0], t.label, off));
+            widgets.add(SettingsButtonWidget.cycling(rowLeapLabel(t, cfg), (btn, dir) -> {
+                cfg.setRowLeapMode(t, SettingsButtonWidget.step(cfg.getRowLeapMode(t), dir));
                 cfg.save();
-                requestRebuild.run();
-            }).bounds(x + g[0] - sw, y, sw, ROW).compact().build());
-            if (on || includeHidden) {
-                FastLeapConfig.LeapMode m = cfg.getRowMode(t);
-                widgets.add(SettingsButtonWidget.cycling(Component.literal(t.label + " Fast/Auto: " + (m == FastLeapConfig.LeapMode.AUTO ? "§aAuto" : "§6Fast")), (btn, dir) -> {
-                    cfg.setRowMode(t, cfg.getRowMode(t) == FastLeapConfig.LeapMode.AUTO ? FastLeapConfig.LeapMode.FAST : FastLeapConfig.LeapMode.AUTO);
-                    cfg.save();
-                    requestRebuild.run();
-                }).bounds(x + g[1], y, g[2], ROW).compact().build());
-            }
+                btn.setMessage(rowLeapLabel(t, cfg));
+                requestRebuild.run(); // the row's dimming follows Off
+            }).bounds(x + g[1], y, g[2], ROW).compact().dim(off).build());
             widgets.add(mine == null ? targetButton(x + g[3], y, g[4], t, cfg, off)
                     : classTargetButton(x + g[3], y, g[4], t, mine, cfg, off));
             widgets.add(targetModeButton(x + g[5], y, g[6], t, cfg, requestRebuild, off));
