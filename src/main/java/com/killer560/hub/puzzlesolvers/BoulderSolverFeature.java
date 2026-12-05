@@ -31,6 +31,9 @@ public final class BoulderSolverFeature {
     private static List<BoxPosition> currentPositions = new ArrayList<>();
     private static RoomEntry lastRoomEntry = null;
     private static boolean scannedThisRoom = false;
+    /** The key and click count of the last match: a floor that changes before any click was read stale (the sim's chunk arrives before its board). */
+    private static String matchedKey = null;
+    private static int matchedClicks = 0;
     private static long lastScanAttemptMs = 0;
 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-puzzles");
@@ -78,6 +81,7 @@ public final class BoulderSolverFeature {
         if (current != lastRoomEntry) {
             lastRoomEntry = current;
             scannedThisRoom = false;
+            matchedKey = null;
             lastScanAttemptMs = 0;
             currentPositions = new ArrayList<>();
         }
@@ -86,7 +90,8 @@ public final class BoulderSolverFeature {
                 LOG.room("none", "left Boulder: now in " + (current == null ? "no known room" : current.name));
             }
         }
-        if (current == null || !"Boulder".equals(current.name) || scannedThisRoom) return;
+        if (current == null || !"Boulder".equals(current.name)) return;
+        if (scannedThisRoom && currentPositions.size() != matchedClicks) return;
         int[] clayAndRotation = LiveMapFeature.currentRoomClayAndRotation();
         if (clayAndRotation == null) {
             LOG.room("wait", "in Boulder but not scanning: clay/rotation not known yet - waiting for the map");
@@ -101,7 +106,7 @@ public final class BoulderSolverFeature {
         long now = System.currentTimeMillis();
         if (now - lastScanAttemptMs < 1000) return;
         lastScanAttemptMs = now;
-        scannedThisRoom = scanFloor(client, clayAndRotation[0], clayAndRotation[1], clayAndRotation[2]);
+        scannedThisRoom |= scanFloor(client, clayAndRotation[0], clayAndRotation[1], clayAndRotation[2]);
     }
 
     /** @return true only if the floor matched a known solution. */
@@ -117,7 +122,13 @@ public final class BoulderSolverFeature {
             }
         }
         List<List<Integer>> solution = SOLUTIONS.get(key.toString());
+        if (solution != null && key.toString().equals(matchedKey) && currentPositions.size() == matchedClicks) {
+            return true;
+        }
         if (solution == null) {
+            if (scannedThisRoom) {
+                return true;
+            }
             String pattern = key.toString();
             if (!pattern.equals(missLogKey)) {
                 missLogKey = pattern;
@@ -141,6 +152,8 @@ public final class BoulderSolverFeature {
             positions.add(new BoxPosition(click));
         }
         currentPositions = positions;
+        matchedKey = key.toString();
+        matchedClicks = positions.size();
         StringBuilder clicks = new StringBuilder();
         for (BoxPosition p : positions) {
             clicks.append(' ').append(p.click().toShortString());
@@ -194,6 +207,7 @@ public final class BoulderSolverFeature {
         lastRoomEntry = null;
         scannedThisRoom = false;
         lastScanAttemptMs = 0;
+        matchedKey = null;
         currentPositions = new ArrayList<>();
     }
 }

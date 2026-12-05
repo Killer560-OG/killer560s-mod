@@ -1307,8 +1307,8 @@ public final class AutoBoulder {
         // Forward only while he is slower than his heading error allows: square on, any speed; mid-turn, a walk's pace;
         // further off, he turns where he stands. Stops him overshooting and circling a point at his sim speed.
         double allowed = err < 15f ? Double.MAX_VALUE : err < 35f ? 0.6 : err < 55f ? 0.3 : 0.0;
-        if (stairPoint(ptIdx) && err >= 12f) {
-            allowed = 0.0; // a stair is one block wide: square on to it before the step
+        if ((stairPoint(ptIdx) || ptIdx > 0 && stairPoint(ptIdx - 1) && Math.abs(p.y - pts.get(ptIdx).y) > 0.01) && err >= 12f) {
+            allowed = 0.0; // a stair is one block wide: square on to it before the step, and on its last step before leaving it
         }
         if (remaining < 0.8 && err >= 20f) {
             allowed = 0.0;
