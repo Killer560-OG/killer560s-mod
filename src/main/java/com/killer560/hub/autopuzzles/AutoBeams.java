@@ -1240,6 +1240,12 @@ public final class AutoBeams {
             say("melee: his right click goes this tick - the hit on " + AutoPuzzleUtil.fmt(lantern) + " waits a tick");
             return false;
         }
+        if (client.options.keyAttack.isDown() || com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)) {
+            // His attack (held or clicked) digs the block under his crosshair after us in this tick's handleKeybinds: two
+            // digs in one tick is GrimAC MultiBreak (experimental). Hit once his attack is up.
+            say("melee: his attack goes this tick - the hit on " + AutoPuzzleUtil.fmt(lantern) + " waits a tick");
+            return false;
+        }
         if (!AutoPuzzleUtil.gateWorldClick(client, lantern)) {
             return false;
         }
