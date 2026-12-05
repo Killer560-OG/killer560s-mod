@@ -32,7 +32,8 @@
      "Auto Clear and Auto Routes waste fewer ticks: a held hop that has to be planned again inside the room you stand in now goes to that room's own search first, instead of a 9 tick search of the whole floor.",
      "Dungeons Autopilot: the Blood First switch is gone (Blood Rush on Clear or Door now runs nothing but the rush until the Blood door is open); Secret Then Clear does trap rooms with the clears; Secret Room Before Blood on Save For Last is kept in every mode; Tic Tac Toe Gaps starts the puzzle while nearby rooms are left; insta clears are priced by the share of hidden rooms that stay hidden; Auto Boulder and Auto Teleport Maze close the reward chest window their click opened instead of standing still on it.",
      "Your own right click while an Auto Clear or Interactive Map warp holds your body turned no longer draws an anticheat flag: the body turns to the block you look at for that click and the click leaves together with its movement packet, so a teleport item in your hand also goes where you look. Auto Clear and other block-clicking automation also no longer draw a DuplicateRotPlace flag when two item uses in a row turn by the same amount while you keep right-clicking a Hyperion. Turning the green room start off and on again no longer throws an error.",
-     "Livid Solver's Announce Color no longer sends the party message in the middle of the clear; it now sends once Livid's fight starts."
+     "Livid Solver's Announce Color no longer sends the party message in the middle of the clear; it now sends once Livid's fight starts.",
+     "AP3: route 3 (crystal to predev arrows) now has Grim test cases on default and experimental GrimAC, its P1 to P2 drop has a Stop node so he lands on the bottom line every time, and the hall run now steers clear of the quartz block and the Storm shaft wall that stalled him."
     ]
    }
   ]
