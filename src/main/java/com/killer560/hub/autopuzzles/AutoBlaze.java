@@ -1,6 +1,7 @@
 package com.killer560.hub.autopuzzles;
 
 import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.pathfinding.ShortWalk;
 import com.killer560.hub.puzzlesolvers.BlazeSolverConfig;
 import com.killer560.hub.puzzlesolvers.BlazeSolverFeature;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
@@ -379,6 +380,10 @@ final class AutoBlaze {
         if (REPOSITION.isActive()) {
             REPOSITION.tick(client);
             LOGGER.debug("[AutoPuzzles] Blaze: reposition under way (visit tick {})", ticks);
+            return;
+        }
+        if (walkDone != null) {
+            stepWalk(client, player);
             return;
         }
         int[] cr = LiveMapFeature.currentRoomClayAndRotation();
@@ -1010,9 +1015,19 @@ final class AutoBlaze {
         return true;
     }
 
+    /** Vanilla spawns an arrow at eye - 0.1, arrowOrigin's model at eye - 0.01: a line that grazes his own ledge from one
+     *  hits it from the other, so the shot must reach from both. */
+    private static final double LOW_ORIGIN = 0.09;
+
     /** The check for the center arrow: it reaches the target's box before any other blaze or a block. */
     private static boolean reachesTarget(Minecraft client, LocalPlayer player, Vec3 from, float yaw, float pitch,
                                          List<BlazeHitbox> hitboxes) {
+        return reachesFrom(client, player, from, yaw, pitch, hitboxes)
+                && reachesFrom(client, player, from.add(0, -LOW_ORIGIN, 0), yaw, pitch, hitboxes);
+    }
+
+    private static boolean reachesFrom(Minecraft client, LocalPlayer player, Vec3 from, float yaw, float pitch,
+                                       List<BlazeHitbox> hitboxes) {
         BlazeHitbox target = null;
         for (BlazeHitbox h : hitboxes) {
             if (h.isTarget()) {
@@ -1088,6 +1103,9 @@ final class AutoBlaze {
         BlockPos[] spots = higher ? HIGHER_SPOTS : LOWER_SPOTS;
         List<BlazeHitbox> hitboxes = hitboxes(blazes, blazes.get(0));
         boolean terminator = AutoPuzzleUtil.hasTerminator(player);
+        if (!mustMove && walkToShot(client, player, blazes, hitboxes, terminator)) {
+            return;
+        }
         // First choice: the listed spot one warp away that kills the most blazes in a row from the next one on - fewer
         // warps over the whole room than the first spot in the cyclic order with a shot at the next one alone.
         int bestCover = 0;
@@ -1237,6 +1255,130 @@ final class AutoBlaze {
         }
     }
 
+    /** Standing eye height: a walk ends standing, the warps stood sneaking ({@link AutoPuzzleUtil#EYE_SNEAKING}). */
+    private static final double STAND_EYE = 1.62;
+    /** Walks a blaze may cost before it is warped to instead; the blaze they were for, and the walk's end test (null: none). */
+    private static final int MAX_WALKS = 2;
+    private static Entity walkFor = null;
+    private static int walkTries = 0;
+    private static int walkWait = 0;
+    /** The blaze and block a walk was last judged for, and the step the straight way to a neighbor block is sampled at. */
+    private static long walkKey = Long.MIN_VALUE;
+    private static long walkHoldKey = Long.MIN_VALUE;
+    private static final double WALK_SAMPLE = 0.2;
+    private static java.util.function.Predicate<Vec3> walkDone = null;
+
+    /**
+     * killer560, 2026-12-02: "it should be able to walk around to reposition as well, if that would be better than ether
+     * warping somewhere. Because maybe it only needs to walk a quarter of a block and then it can fully see everything."
+     * Looks at the blocks within two of him for one a clean shot at the first blaze is seen from, and walks
+     * ({@link ShortWalk}, Auto Clear's Walk When Faster) when that costs fewer ticks than one warp; the walk ends the
+     * tick he stands where {@link #canHit} sees the shot, and the shot is judged from where he really is, so a walk
+     * that ends short only means a warp. Twice per blaze.
+     * @return true when a walk was started
+     */
+    private static boolean walkToShot(Minecraft client, LocalPlayer player, List<Entity> blazes, List<BlazeHitbox> hitboxes,
+                                      boolean terminator) {
+        BlockPos feet = player.blockPosition();
+        // A warp lands him 0.05 over the block, off the ground for that tick: judge from the block top, and hold one tick
+        // for the landing when a walk is found, or the reposition warps on before a walk is ever looked at.
+        boolean landing = !player.onGround() && player.getY() - feet.getY() <= 0.06
+                && !AutoPuzzleUtil.isPassable(client.level.getBlockState(feet.below()));
+        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || !player.onGround() && !landing || ShortWalk.isActive()
+                || !ShortWalk.mixinApplied() || !com.killer560.hub.autoclear.AutoClearConfig.getInstance().isWalkWhenFaster()) {
+            return false;
+        }
+        if (walkFor != blazes.get(0)) {
+            walkFor = blazes.get(0);
+            walkTries = 0;
+        }
+        long key = walkFor.getId() * 31L + feet.asLong();
+        if (walkTries >= MAX_WALKS || key == walkKey) {
+            return false; // judged from this block for this blaze already
+        }
+        java.util.function.Predicate<Vec3> sees = at -> canHit(client, player, at.add(0, STAND_EYE, 0), hitboxes, terminator) != null;
+        Vec3 from = new Vec3(player.getX(), landing ? feet.getY() : player.getY(), player.getZ());
+        walkKey = key;
+        if (sees.test(from)) {
+            return false; // only the sneak is in the way: standing up in place is no walk, and a shot judged from the standing eye goes out before the server stands him
+        }
+        // The nearest point toward each neighbor block where the shot is seen: a quarter of a block is often enough.
+        BlockPos best = null;
+        double bestD = Double.MAX_VALUE;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                BlockPos goal = feet.offset(dx, 0, dz);
+                if ((dx == 0 && dz == 0) || AutoPuzzleUtil.isPassable(client.level.getBlockState(goal.below()))
+                        || !AutoPuzzleUtil.isPassable(client.level.getBlockState(goal))
+                        || !AutoPuzzleUtil.isPassable(client.level.getBlockState(goal.above()))) {
+                    continue;
+                }
+                Vec3 to = Vec3.atBottomCenterOf(goal);
+                int steps = (int) Math.ceil(from.distanceTo(to) / WALK_SAMPLE);
+                for (int i = 1; i <= steps; i++) {
+                    Vec3 at = from.lerp(to, i / (double) steps);
+                    if (sees.test(at)) {
+                        if (from.distanceTo(at) < bestD) {
+                            bestD = from.distanceTo(at);
+                            best = goal;
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        if (best == null) {
+            return false;
+        }
+        if (landing && walkHoldKey != key) {
+            walkHoldKey = key;
+            walkKey = Long.MIN_VALUE; // judge again next tick, on the ground
+            return true;
+        }
+        ShortWalk.Plan plan = ShortWalk.plan(client.level, player, best, sees);
+        int ticks = plan == null ? Integer.MAX_VALUE : 2 + (int) Math.ceil(bestD / Math.max(0.05, plan.topSpeed()));
+        if (ticks + com.killer560.hub.autoclear.AutoClearFeature.WALK_MARGIN_TICKS
+                >= com.killer560.hub.autoclear.AutoClearFeature.ETHER_FIXED_TICKS + 2) {
+            return false;
+        }
+        walkTries++;
+        walkDone = sees;
+        walkWait = 0;
+        engageCamera(player);
+        AutoReposition.releaseSneak(client);
+        ShortWalk.start(plan, "Auto Blaze");
+        say("walking to " + AutoPuzzleUtil.fmt(best) + " (" + String.format(java.util.Locale.ROOT, "%.2f", bestD)
+                + " blocks, ~" + ticks + " ticks), which has a shot at '" + nameOf(blazes.get(0)) + "', instead of warping");
+        return true;
+    }
+
+    /** One tick of the walk: it waits out the sneak's release, ends where {@link #walkDone} sees the shot, and a walk
+     *  that gets stuck or off its way ends for the warps to take over. */
+    private static void stepWalk(Minecraft client, LocalPlayer player) {
+        if (player.isShiftKeyDown() && ++walkWait <= 4) {
+            return;
+        }
+        if (player.onGround() && walkDone.test(player.position())) {
+            endWalk("in sight of the blaze");
+            return;
+        }
+        ShortWalk.Status status = ShortWalk.tick(client.level, player, yaw -> {
+            player.setYRot(yaw);
+            player.setYHeadRot(yaw);
+        });
+        if (status != ShortWalk.Status.WALKING) {
+            endWalk(status.name().toLowerCase(java.util.Locale.ROOT));
+        }
+    }
+
+    private static void endWalk(String why) {
+        if (ShortWalk.isActive()) {
+            ShortWalk.stop(why);
+            LOGGER.info("[AutoPuzzles] Blaze: walk ended - {} (visit tick {})", why, ticks);
+        }
+        walkDone = null;
+    }
+
     /** Candidate ledges for {@link #searchFor}, nearest first, and how far through them the search has got. */
     private static List<BlockPos> searchSpots = null;
     private static Entity searchFor = null;
@@ -1276,8 +1418,10 @@ final class AutoBlaze {
         return null;
     }
     private static int searchIndex = 0;
-    /** Candidates judged per tick: each is up to 21 simulated arrow flights. */
+    /** Candidates judged per tick at the least: each is up to 21 simulated arrow flights. */
     private static final int SEARCH_PER_TICK = 12;
+    /** More are judged in a tick while it has spent under this: 12 a tick left him standing 36 ticks for candidate 503 of 754 (blazemiss-landing36-1204). */
+    private static final long SEARCH_BUDGET_NS = 3_000_000L;
 
     /**
      * Any standable block in the room he can etherwarp onto and shoot the next blaze cleanly from.
@@ -1303,8 +1447,9 @@ final class AutoBlaze {
             LOGGER.info("[AutoPuzzles] Blaze: searching {} standable block(s) in the room for a shot at '{}'",
                     searchSpots.size(), nameOf(target));
         }
-        int end = Math.min(searchSpots.size(), searchIndex + SEARCH_PER_TICK);
-        for (; searchIndex < end; searchIndex++) {
+        int minEnd = searchIndex + SEARCH_PER_TICK;
+        long t0 = System.nanoTime();
+        for (; searchIndex < searchSpots.size() && (searchIndex < minEnd || System.nanoTime() - t0 < SEARCH_BUDGET_NS); searchIndex++) {
             BlockPos spot = searchSpots.get(searchIndex);
             if (AutoPuzzleUtil.at(player, spot) || badSpots.contains(spot)) {
                 continue;
@@ -1755,6 +1900,9 @@ final class AutoBlaze {
     }
 
     private static void reset(Minecraft client) {
+        endWalk("reset");
+        walkFor = null;
+        walkKey = Long.MIN_VALUE;
         REPOSITION.cancel(client);
         AutoReposition.releaseSneak(client);
         CAMERA.release(client.player);

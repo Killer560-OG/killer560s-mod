@@ -5441,7 +5441,7 @@ public final class AutoClearFeature {
      * ticks when you could've ether warped and then hyped in that same amount of time"): a tie or a one-tick win goes to the
      * warp, which cannot get stuck (one of his six 12-03 walks stuck for 24 ticks on a walk priced 4).
      */
-    static final int WALK_MARGIN_TICKS = 1;
+    public static final int WALK_MARGIN_TICKS = 1;
 
     /** The walk running (Phase.WALK): for a mob (ends the moment the weapon reaches it) or to a roam spot. */
     private static boolean walkForMob = false;

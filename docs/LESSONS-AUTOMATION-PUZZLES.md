@@ -428,3 +428,4 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
 - **The sim's warp-drop model must record only unsneaked lever and button clicks, cleared when it is armed**: a click kept
   from an earlier case's world (higher server tick) made the gap negative and dropped every warp; an etherwarp is itself a use_item_on, so
   recording every block click dropped every warp (puzzle-audit-1130 first gate).
+- **Blaze walk reposition (blazewalk-1204): a "walk" that only stands him up from his sneak misses.** The shot is judged from the standing eye (1.62), but the server still has the sneaking eye (1.27) the tick the sneak release goes out, so the arrow flew from another height and missed (sim: blaze 3 twice). `AutoBlaze.walkToShot` returns false when the standing eye already sees the blaze; a real walk has moved him at least a tick after the release, and the shot is judged again from where he stands when it ends.
