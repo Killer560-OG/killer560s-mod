@@ -2270,6 +2270,40 @@ public final class BlinkCharge {
         }
     }
 
+    /** A banked tick's turn has not reached the server yet ({@link #carryOwedLook}). */
+    public static boolean lookOwed() {
+        return rotationOwed;
+    }
+
+    /** The look of the last move that really went on the wire, or null before one. */
+    public static float[] wireLook() {
+        float yaw = wireYaw;
+        return Float.isNaN(yaw) ? null : new float[]{yaw, wirePitch};
+    }
+
+    /**
+     * An automated turn whose look the next tick's action rides (Breaker Aura's aim): this tick is sent, not banked, so its
+     * move carries the look. Banked, the aim stays off the wire and the next tick's dig rides the old look: experimental
+     * RotationBreak. Client thread, at the tick's head.
+     */
+    public static void lookMustGo() {
+        if (active) {
+            synchronized (LOCK) {
+                busy = true;
+            }
+        }
+    }
+
+    /** Whether a block change is held for its ping's answer: a dig of his may be broken already on the server. */
+    public static boolean blockChangesHeld() {
+        if (!active) {
+            return false;
+        }
+        synchronized (LOCK) {
+            return !heldBlocks.isEmpty();
+        }
+    }
+
     /** When a move carrying a position last went on the wire; 0 before one. */
     private static volatile long positionWireMs;
     /**

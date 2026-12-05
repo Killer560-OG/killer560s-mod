@@ -723,13 +723,16 @@ public final class BreakerAuraFeature {
         // A dig is sent again only once the server has answered it: on a fixed timer a busy server's answer was still
         // on its way and the block was dug again after it broke, which GrimAC flags as AirLiquidBreak. The server acks a
         // dig's sequence once handled, so a block still standing after the ack was really refused.
+        boolean blinkHeld = !RECENT.isEmpty() && com.killer560.hub.blink.BlinkCharge.blockChangesHeld();
         RECENT.entrySet().removeIf(e -> {
             long age = now - e.getValue();
             if (age <= RETRY_MS) {
                 return false;
             }
             Integer seq = RECENT_SEQ.get(e.getKey());
-            boolean due = seq == null || seq < 0 || com.killer560.hub.util.ChestWindows.acked(seq)
+            // Blink Charge holding a block change: the ack came but the break it answers may be the held one, so a dig
+            // again would go on a block the server has broken (experimental RotationBreak).
+            boolean due = (seq == null || seq < 0 || com.killer560.hub.util.ChestWindows.acked(seq)) && !blinkHeld
                     || age > RETRY_FALLBACK_MS;
             if (due) {
                 RECENT_SEQ.remove(e.getKey());

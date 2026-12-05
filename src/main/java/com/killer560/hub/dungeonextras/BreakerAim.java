@@ -364,6 +364,7 @@ public final class BreakerAim {
         renewed = true;
         turnedTick = true;
         yawOurs = ownYaw;
+        com.killer560.hub.blink.BlinkCharge.lookMustGo(); // the next tick's dig rides this look: never banked
         player.setYRot(yaw);
         player.setYHeadRot(yaw);
         player.setXRot(Mth.clamp(pitch, -90f, 90f));

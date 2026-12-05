@@ -117,7 +117,8 @@ public abstract class BlinkPacketListenerMixin {
         try {
             if (packet != null && !com.killer560.hub.blink.BlinkCharge.applyingDeferred()
                     && com.killer560.hub.blink.BlinkCharge.deferBlocks()
-                    && killer560smod$blink$bumps(packet.getPos(), packet.getBlockState())) {
+                    && (killer560smod$blink$bumps(packet.getPos(), packet.getBlockState())
+                    || killer560smod$blink$ownGap(packet.getPos(), packet.getBlockState()))) {
                 if (killer560smod$blink$ownBreak(packet.getPos(), packet.getBlockState())) {
                     return;
                 }
@@ -148,10 +149,10 @@ public abstract class BlinkPacketListenerMixin {
             boolean[] hit = {false};
             net.minecraft.core.BlockPos[] own = {null};
             packet.runUpdates((pos, state) -> {
-                if (hold && killer560smod$blink$bumps(pos, state)) {
+                boolean ownGap = hold && killer560smod$blink$ownGap(pos, state);
+                if (ownGap || (hold && killer560smod$blink$bumps(pos, state))) {
                     hit[0] = true;
-                    if (own[0] == null && state.getCollisionShape(Minecraft.getInstance().level, pos).isEmpty()
-                            && com.killer560.hub.blink.BlinkCharge.isOwnDig(pos)) {
+                    if (own[0] == null && ownGap) {
                         own[0] = pos.immutable();
                         return;
                     }
@@ -243,6 +244,16 @@ public abstract class BlinkPacketListenerMixin {
         var level = Minecraft.getInstance().level;
         return level != null && next.getCollisionShape(level, pos).isEmpty()
                 && com.killer560.hub.blink.BlinkCharge.catchUpForOwnBreak(pos);
+    }
+
+    /** A block he dug opening up, at any distance: a shot runs 7+ blocks, so a far break shown before GrimAC has it puts the shot into a wall GrimAC still has. */
+    @Unique
+    private static boolean killer560smod$blink$ownGap(net.minecraft.core.BlockPos pos,
+            net.minecraft.world.level.block.state.BlockState next) {
+        var level = Minecraft.getInstance().level;
+        return level != null && pos != null && next != null && next.getCollisionShape(level, pos).isEmpty()
+                && !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()
+                && com.killer560.hub.blink.BlinkCharge.isOwnDig(pos);
     }
 
     /** A break let through without a hold: no catch-up waits for it (BlinkCharge.ownDigBack). */

@@ -517,7 +517,15 @@ public final class RightClick {
     public static int storedClicksSpent() { return storedClicksSpent; }
 
     /** The look the server last heard in a movement packet (the running yaw as sent, never wrapped), or null. */
-    public static float[] heardLook() { return sentKnown ? new float[]{sentYaw, sentPitch} : null; }
+    public static float[] heardLook() {
+        if (!sentKnown) return null;
+        // A move Blink Charge banked passed this tap but never reached the server: its look is still owed, so the server
+        // has the last look on the wire (a dig on the banked aim draws experimental RotationBreak).
+        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && com.killer560.hub.blink.BlinkCharge.lookOwed()) {
+            return com.killer560.hub.blink.BlinkCharge.wireLook();
+        }
+        return new float[]{sentYaw, sentPitch};
+    }
 
     /** Whether a block click may still be waiting for its second half on the server. */
     public static boolean unpaired() { return unpaired; }
