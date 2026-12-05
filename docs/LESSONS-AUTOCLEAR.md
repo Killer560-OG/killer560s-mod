@@ -834,6 +834,14 @@ his hotbar slot back (never behind a use in one server tick), or his next right 
   now ends when every tile has been in sight during the visit (`roomSightMask`, counter `sightSeenLeaves`). Each refusal to
   leave after a death now logs "not left at a death yet - <why>" once per reason, so the looking ticks name their cause.
   Testkit 1126-sim-ac-sightleave (after-last-death on its floor 7 -> 1 tick, no room gone back into).
+- A hop toward a mob walking ACROSS his line never went (reledger-fixes-d-1128, his 11-27 11:18 PM run, Double Diamond
+  ticks 7143-7159: 17 Room Clock "turning" ticks, no use). `WeaponReach.hyperionHop` aims at the box center, a Skeleton
+  7.5 blocks off walking 0.13 blocks a tick moves that aim about one degree a tick, and `aimAndHold` turns again whenever
+  the aim is over 0.5 degrees from the look, so every tick was a turn. A hop needs no exact aim, only a landing whose
+  blast reaches the mob: the tick after a hop turn, the look that turn sent is kept while a dash along it still lands the
+  mob in the blast (`hopAlong`, the check `preTurnedHop` already used), and the use goes. Counter `heardHopUses`;
+  testkit 1128-sim-ac-hop-walker (the harness walks a starred zombie across his line; a standing sim mob never showed it,
+  which is why 1127-sim-ac-hop-refused could not reproduce the wait).
 - An old-choice Hyperion hop after a cast in place turned on the deaths' tick and went the tick after (13 a run).
   `preTurnForHop` turns, the tick between the cast and its deaths, to the one-hop hop toward the mob `pickTarget` takes once the
   blast's mobs are gone; `preTurnedHop` keeps that look on the deaths' tick while it still lands the mob in the blast. A cast

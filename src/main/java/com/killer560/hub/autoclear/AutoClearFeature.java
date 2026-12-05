@@ -4379,6 +4379,16 @@ public final class AutoClearFeature {
             // (A hop that goes this tick after such a turn needed no turn of its own: the pre-turn acted.)
             boolean preTurned = preHopTarget == targetId && ClearExecutor.clientTick() - preHopTick <= PRE_HOP_TICKS;
             WeaponReach.Aim hop = preTurnedHop(client, player, feet, box);
+            // The look last tick's hop turn went to, while a dash along it still lands the mob in the blast: a mob walking
+            // across his line moved the aim over the turn tolerance every tick and the use never went (17 ticks of
+            // "turning" in Double Diamond, his 11-27 11:18 PM run).
+            boolean heard = false;
+            if (hop == null && turnedHop != null && turnedHopTarget == targetId
+                    && turnedHopTick == ClearExecutor.clientTick() - 1 && turnedHopFrom.distanceToSqr(feet) <= 0.01) {
+                hop = hopAlong(client, player, feet, box, turnedHop.yaw(), turnedHop.pitch());
+                heard = hop != null;
+            }
+            turnedHop = null;
             if (hop == null) {
                 hop = WeaponReach.hyperionHop(client.level, player, feet, box);
             }
@@ -4391,6 +4401,14 @@ public final class AutoClearFeature {
             if (hop != null) {
                 action = hop.what() + " (" + cachedHops + " hop(s) ~" + hypeTicks + " ticks vs etherwarp ~" + etherTicks + ")";
                 castHop(client, player, feet, hop, false);
+                if (phase != Phase.HOP) {
+                    turnedHop = hop;
+                    turnedHopTarget = targetId;
+                    turnedHopTick = ClearExecutor.clientTick();
+                    turnedHopFrom = feet;
+                } else if (heard) {
+                    heardHopUses++;
+                }
                 if (phase == Phase.HOP) {
                     if (preTurned) {
                         preHopUses++;
@@ -6361,6 +6379,17 @@ public final class AutoClearFeature {
     private static int preHopTarget = -1;
     /** A pre-turned look is still used (and counted) this many ticks after the turn: the deaths may show a tick late. */
     private static final int PRE_HOP_TICKS = 3;
+    /** The hop a turn went to last tick (its target, tick and standing point), reused while it still lands the mob. */
+    private static WeaponReach.Aim turnedHop;
+    private static int turnedHopTarget;
+    private static long turnedHopTick;
+    private static Vec3 turnedHopFrom;
+    private static int heardHopUses = 0;
+
+    /** Hops that went along the look their turn already sent instead of turning again after a moving mob (tests). */
+    public static int heardHopUses() {
+        return heardHopUses;
+    }
     private static Vec3 preHopFrom = null;
     private static float preHopYaw;
     private static float preHopPitch;
@@ -6433,12 +6462,17 @@ public final class AutoClearFeature {
                 || preHopFrom.distanceToSqr(feet) > 0.01) {
             return null;
         }
+        return hopAlong(client, player, feet, box, preHopYaw, preHopPitch);
+    }
+
+    /** A hop along a look the server already heard, while it still lands {@code box} in the blast from here; else null. */
+    private static WeaponReach.Aim hopAlong(Minecraft client, LocalPlayer player, Vec3 feet, AABB box, float yaw, float pitch) {
         Vec3 land = com.killer560.hub.roomsim.SimAbilities.dashTarget(client.level, player, feet,
-                TeleportUtils.getLook(preHopYaw, preHopPitch), WeaponReach.HYPERION_TELEPORT);
+                TeleportUtils.getLook(yaw, pitch), WeaponReach.HYPERION_TELEPORT);
         if (land == null || !WeaponReach.hyperionHits(land, box)) {
             return null;
         }
-        return new WeaponReach.Aim(preHopYaw, preHopPitch, land, "Wither Impact hop onto the mob");
+        return new WeaponReach.Aim(yaw, pitch, land, "Wither Impact hop onto the mob");
     }
 
     /** Below his feet, this far down, a block he comes down onto counts as a short fall a trip need not wait for. */
