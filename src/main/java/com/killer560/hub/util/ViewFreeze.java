@@ -157,6 +157,13 @@ public final class ViewFreeze {
         player.xBob = player.xBobO + (pitch - player.xBobO) * 0.5f;
     }
 
+    /** While held: the held view itself is turned to this look, so the camera shows it (a door he is made to face). */
+    public static void look(float newYaw, float newPitch) {
+        if (!isHeld()) return;
+        yaw = newYaw;
+        pitch = Mth.clamp(newPitch, -90f, 90f);
+    }
+
     /** His mouse, moving the held view instead of his body. */
     public static void turnView(float dYaw, float dPitch) {
         if (!isHeld()) return;

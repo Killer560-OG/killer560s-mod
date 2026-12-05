@@ -158,7 +158,7 @@ public final class ModPaths {
             t.put(map, "dungeons/map");
         }
 
-        for (String secret : new String[]{"secret", "door", "witherdoors"}) {
+        for (String secret : new String[]{"secret", "door", "witherdoors", "clearwitherdoors"}) {
             t.put(secret, "dungeons/secrets");
         }
 

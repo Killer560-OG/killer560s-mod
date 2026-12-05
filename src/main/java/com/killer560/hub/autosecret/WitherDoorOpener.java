@@ -169,7 +169,7 @@ final class WitherDoorOpener {
                 Vec3 d = hit.getLocation().subtract(eye);
                 float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
                 float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
-                BODY.turnTo(player, yaw, Mth.clamp(pitch, -90f, 90f));
+                BODY.turnToShown(player, yaw, Mth.clamp(pitch, -90f, 90f));
                 step = Step.CLICK;
                 return;
             }

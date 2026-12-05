@@ -46,11 +46,14 @@ public final class DoorHelpersFeature {
     private static void onEndTick(Minecraft client) {
         AutoDoorOpenerFeature.turnTick(client); // first, always: a body turned for a door click is given back
         DoorHelpersConfig cfg = DoorHelpersConfig.getInstance();
-        boolean anyEnabled = cfg.isAutoDoorEnabled();
+        boolean anyEnabled = cfg.isAutoDoorEnabled() || ClearWitherDoors.wanted();
         String gate = gate(client, anyEnabled);
         boolean inClear = gate == null;
         if (wasInClear && !inClear) {
             DoorScanner.reset();
+            if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
+                ClearWitherDoors.restore(client);
+            }
             AutoDoorOpenerFeature.cancelPending("left clear (" + gate + ")");
         }
         wasInClear = inClear;
@@ -58,6 +61,9 @@ public final class DoorHelpersFeature {
             return;
         }
         DoorScanner.tick(client);
+        if (ClearWitherDoors.wanted()) {
+            ClearWitherDoors.tick(client);
+        }
         if (cfg.isAutoDoorEnabled()) {
             AutoDoorOpenerFeature.tick(client, cfg);
         }

@@ -106,6 +106,7 @@ final class CardBlurbsData {
         d.put("CroesusTab", "Croesus chest profit and logging.");
         d.put("CustomMageBeamTab", "One clean Mage beam.");
         d.put("DoorKeysTab", "Marks where door keys pick up.");
+        d.put("ClearWitherDoorsTab", "Wither doors show as glass.");
         d.put("DungeonAlertsTab", "Titles and sounds.");
         d.put("MobEspTab", "Boxes or glow on starred mobs.");
         d.put("LiveMapTab", "The dungeon map as a HUD.");

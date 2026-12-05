@@ -46,6 +46,22 @@ public final class BodyAim {
     }
 
     /**
+     * {@link #turnTo} for an action he should SEE: the camera takes the same look, so the server's look and his screen both
+     * face the target, and the hand-back leaves him looking at it (a wither or blood door, killer560 2026-12-02: "it should
+     * do both"). Same tick, same packets as {@link #turnTo}; only the held view differs.
+     */
+    public void turnToShown(LocalPlayer player, float targetYaw, float pitch) {
+        turnTo(player, targetYaw, pitch);
+        ViewFreeze.look(player.getYRot(), player.getXRot());
+    }
+
+    /** {@link #turn} with the camera taking the look too (see {@link #turnToShown}). */
+    public void turnShown(LocalPlayer player, float yaw, float pitch) {
+        turn(player, yaw, pitch);
+        ViewFreeze.look(player.getYRot(), player.getXRot());
+    }
+
+    /**
      * Every client tick, before the owner acts: keeps the camera held while {@code acting}, and otherwise - once at
      * least one movement packet has reported the last action's rotation - turns the body back to the held view and
      * releases the camera.

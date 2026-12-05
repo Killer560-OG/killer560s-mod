@@ -26,6 +26,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(MultiPlayerGameMode.class)
 public abstract class ManualBreakMixin {
 
+    /** Clear Wither Doors: a dig on a door block is computed from the real block, not the glass shown over it. */
+    @Inject(method = {"startDestroyBlock", "continueDestroyBlock"}, at = @At("HEAD"))
+    private void killer560smod$digRealDoor(BlockPos pos, Direction face, CallbackInfoReturnable<Boolean> cir) {
+        com.killer560.hub.doorhelpers.ClearWitherDoors.beforeDig(pos);
+    }
+
     @Inject(method = "startDestroyBlock", at = @At("TAIL"))
     private void killer560smod$countManualStart(BlockPos pos, Direction face, CallbackInfoReturnable<Boolean> cir) {
         ManualBreakMonitor.onStartDestroyBlock(pos, Boolean.TRUE.equals(cir.getReturnValue()));

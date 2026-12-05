@@ -259,7 +259,7 @@ public final class AutoDoorOpenerFeature {
         if (hitPos.getY() < 69 + off || hitPos.getY() > 73 + off) {
             return null;
         }
-        Block block = client.level.getBlockState(hitPos).getBlock();
+        Block block = ClearWitherDoors.real(client.level, hitPos).getBlock();
         for (DoorScanner.Door door : doors) {
             if (Math.abs(hitPos.getX() - door.x()) > 2 || Math.abs(hitPos.getZ() - door.z()) > 2) {
                 continue;

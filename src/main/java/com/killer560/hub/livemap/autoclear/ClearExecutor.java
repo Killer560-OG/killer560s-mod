@@ -995,8 +995,8 @@ public final class ClearExecutor {
             // autopilot-prerun-1126: on the start's own tick the map is in hand while the bricks still stand (the barriers
             // come a tick later), and the first trip planned in that world found nothing and failed (11 ticks lost after
             // the gate opened). Bricks in the doorway itself are the gate too.
-            boolean brickGate = map && (client.level.getBlockState(c).is(net.minecraft.world.level.block.Blocks.INFESTED_CHISELED_STONE_BRICKS)
-                    || client.level.getBlockState(c.above()).is(net.minecraft.world.level.block.Blocks.INFESTED_CHISELED_STONE_BRICKS));
+            boolean brickGate = map && (com.killer560.hub.doorhelpers.ClearWitherDoors.real(client.level, c).is(net.minecraft.world.level.block.Blocks.INFESTED_CHISELED_STONE_BRICKS)
+                    || com.killer560.hub.doorhelpers.ClearWitherDoors.real(client.level, c.above()).is(net.minecraft.world.level.block.Blocks.INFESTED_CHISELED_STONE_BRICKS));
             if (map && !barrierGate && !brickGate) {
                 continue;
             }
@@ -1005,7 +1005,7 @@ public final class ClearExecutor {
                 for (int dz = -3; dz <= 3; dz++) {
                     for (int dy = -2; dy <= 5; dy++) {
                         m.set(c.getX() + dx, c.getY() + dy, c.getZ() + dz);
-                        net.minecraft.world.level.block.state.BlockState st = client.level.getBlockState(m);
+                        net.minecraft.world.level.block.state.BlockState st = com.killer560.hub.doorhelpers.ClearWitherDoors.real(client.level, m);
                         if ((!map || brickGate) && st.is(net.minecraft.world.level.block.Blocks.INFESTED_CHISELED_STONE_BRICKS)
                                 || barrierGate && st.is(net.minecraft.world.level.block.Blocks.BARRIER)) {
                             out.add(m.immutable());

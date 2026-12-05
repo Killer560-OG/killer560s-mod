@@ -1,0 +1,144 @@
+package com.killer560.hub.doorhelpers;
+
+import com.killer560.hub.BuildVariant;
+import com.killer560.hub.islands.IslandConfig;
+import com.killer560.hub.util.ClientChunks;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Clear Wither Doors (cheat build only, off by default; killer560 2026-12-01: "It just makes them glass for wither doors and
+ * for the door at green room"). While on, in a dungeon, every wither door's blocks and the green room gate's blocks are
+ * swapped for glass on the CLIENT level only (all three layers of each). Glass is a full cube like coal and infested bricks, so collision and movement
+ * are untouched; the server never hears of it.
+ *
+ * <p>Doors come from {@link DoorScanner} (ticked by {@link DoorHelpersFeature}, no second detector). Each pass (every
+ * {@link #EVERY} ticks) swaps any block of a door's 3x4x3 volume that still reads as the door's own block and keeps the real
+ * state in {@link #SAVED}. When the door opens the server's update replaces the glass (barrier, then air): a position that
+ * no longer reads glass is forgotten, never put back. {@link #restore} (switch off, leaving the dungeon or the boss) puts the
+ * real blocks back where the glass still stands. Blood doors are never touched. Other readers of a door's block ask
+ * {@link #real} so classification, the map and the openers still see coal and bricks.
+ */
+public final class ClearWitherDoors {
+
+    public static final IslandConfig CFG = IslandConfig.of("clearwitherdoors", "settings");
+
+    private static final int EVERY = 4;
+    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+    /** Real state of every block now shown as glass: at most 36 per door, emptied with the world. */
+    private static final Map<BlockPos, BlockState> SAVED = new ConcurrentHashMap<>();
+    private static Level savedLevel;
+    private static Level passLevel;
+    private static int wait;
+    /** The block the player is digging and the tick of its last dig call: a dig is computed from the REAL block, never the glass. */
+    private static BlockPos digPos;
+    private static long digTick;
+
+    private ClearWitherDoors() {
+    }
+
+    public static boolean wanted() {
+        return BuildVariant.CHEAT_FEATURES_ENABLED && CFG.isEnabledRaw();
+    }
+
+    /** The block's real state: the one under the glass where this feature swapped it, else what the level holds. */
+    public static BlockState real(Level level, BlockPos pos) {
+        BlockState s = level.getBlockState(pos);
+        if (SAVED.isEmpty() || !s.is(Blocks.GLASS) || level != savedLevel) {
+            return s;
+        }
+        BlockState o = SAVED.get(pos);
+        return o != null ? o : s;
+    }
+
+    /** Test hook: how many blocks are shown as glass now. */
+    public static int swapped() {
+        return SAVED.size();
+    }
+
+    static void tick(Minecraft client) {
+        if (client.level != savedLevel) {
+            SAVED.clear();
+            savedLevel = client.level;
+        }
+        if (--wait > 0) {
+            return;
+        }
+        wait = EVERY;
+        passLevel = client.level;
+        DoorScanner.forEachDoor(ClearWitherDoors::door);
+    }
+
+    private static void door(DoorScanner.Door d) {
+        boolean wither = d.type() == DoorScanner.DoorType.WITHER;
+        if ((!wither && d.type() != DoorScanner.DoorType.ENTRANCE) || !ClientChunks.isLoadedAt(passLevel, d.x(), d.z())) {
+            return;
+        }
+        Block own = wither ? Blocks.COAL_BLOCK : Blocks.INFESTED_CHISELED_STONE_BRICKS;
+        // An odd grid column joins rooms side by side in x, so its wall (the slab) runs along z.
+        boolean alongZ = Math.floorMod(Math.floorDiv(d.x() + 185, 16), 2) == 1;
+        BlockPos base = d.basePos();
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        // Three layers deep (the side nearest you, the middle, the side nearest the next room), 3 wide, 4 tall. A layer
+        // only goes to glass where it reads as the door's own block, so a wall block of a room is never touched.
+        for (int t = -1; t <= 1; t++) {
+            for (int w = -1; w <= 1; w++) {
+                for (int dy = 0; dy < 4; dy++) {
+                    p.set(base.getX() + (alongZ ? t : w), base.getY() + dy, base.getZ() + (alongZ ? w : t));
+                    if (p.equals(digPos) && passLevel.getGameTime() - digTick < 10) {
+                        continue;
+                    }
+                    BlockState cur = passLevel.getBlockState(p);
+                    if (SAVED.containsKey(p)) {
+                        if (cur.is(Blocks.GLASS)) {
+                            continue;
+                        }
+                        SAVED.remove(p); // the server changed it (door opening, chunk resent)
+                    }
+                    if (cur.is(own)) {
+                        SAVED.put(p.immutable(), cur);
+                        passLevel.setBlock(p, Blocks.GLASS.defaultBlockState(), FLAGS);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Called before vanilla starts or continues a dig (MultiPlayerGameMode): puts the real block back under the player's
+     * dig, so its speed, its STOP_DESTROY timing and its outcome are those of coal or bricks, never of glass (0.3 hardness
+     * would send the stop early and drop the door to air on his screen). The pass leaves that block alone while digs go on.
+     */
+    public static void beforeDig(BlockPos pos) {
+        var level = Minecraft.getInstance().level;
+        BlockState real = SAVED.remove(pos);
+        if (level == null || (real == null && !pos.equals(digPos))) {
+            return;
+        }
+        if (real != null && level == savedLevel && level.getBlockState(pos).is(Blocks.GLASS)) {
+            level.setBlock(pos, real, FLAGS);
+        }
+        digPos = pos.immutable();
+        digTick = level.getGameTime();
+    }
+
+    /** Puts every real block back where the glass still stands, and forgets them all. */
+    static void restore(Minecraft client) {
+        if (client.level != null && client.level == savedLevel) {
+            SAVED.forEach((pos, real) -> {
+                if (client.level.getBlockState(pos).is(Blocks.GLASS)) {
+                    client.level.setBlock(pos, real, FLAGS);
+                }
+            });
+        }
+        SAVED.clear();
+        wait = 0;
+    }
+}

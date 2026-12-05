@@ -88,7 +88,7 @@ final class WitherDoorScanner {
                 if (height == Integer.MIN_VALUE) continue;
                 height -= off;
                 if (height == 73 || height == 74 || height == 81 || height == 82) {
-                    Block block = client.level.getBlockState(mutable.set(wx, 69 + off, wz)).getBlock();
+                    Block block = com.killer560.hub.doorhelpers.ClearWitherDoors.real(client.level, mutable.set(wx, 69 + off, wz)).getBlock();
                     DoorType type = block == Blocks.COAL_BLOCK ? DoorType.WITHER
                             : block == McBlocks.RED_TERRACOTTA ? DoorType.BLOOD
                             : block == Blocks.INFESTED_CHISELED_STONE_BRICKS ? DoorType.ENTRANCE

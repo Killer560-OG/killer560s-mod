@@ -2757,7 +2757,7 @@ public final class AutoClearFeature {
         if (swapped || !BODY.isHeld() || Math.abs(yaw - player.getYRot()) > 0.5f
                 || Math.abs(pitch - player.getXRot()) > 0.5f) {
             // Turn first: the click goes out a tick later, from a body a movement packet has already reported.
-            BODY.turn(player, yaw, pitch);
+            BODY.turnShown(player, yaw, pitch);
             action = "turning to the wither door";
             return;
         }

@@ -94,7 +94,7 @@ public final class DoorScanner {
                 }
                 height -= off;
                 if (height == 73 || height == 74 || height == 81 || height == 82) {
-                    Block block = client.level.getBlockState(mutable.set(wx, 69 + off, wz)).getBlock();
+                    Block block = ClearWitherDoors.real(client.level, mutable.set(wx, 69 + off, wz)).getBlock();
                     DoorType type = block == Blocks.COAL_BLOCK ? DoorType.WITHER
                             : block == McBlocks.RED_TERRACOTTA ? DoorType.BLOOD
                             : block == Blocks.INFESTED_CHISELED_STONE_BRICKS ? DoorType.ENTRANCE
@@ -169,6 +169,15 @@ public final class DoorScanner {
             return false;
         }
         return client.level != null && !(client.level.getBlockState(door.basePos()).getBlock() instanceof AirBlock);
+    }
+
+    /** Every scanned door (any type), without allocating. */
+    static void forEachDoor(java.util.function.Consumer<Door> action) {
+        for (Object cell : cells) {
+            if (cell instanceof Door door) {
+                action.accept(door);
+            }
+        }
     }
 
     /** The reference {@code ScanUtils.scannedDoors.filter { it.locked }}. */

@@ -1145,11 +1145,11 @@ public final class LiveMapFeature {
 
     /** The green room's gate (its infested bricks, before the start) stands in this gap. */
     private static boolean entranceGate(Minecraft client, int x, int z) {
-        return client.level.getBlockState(new BlockPos(x, 69, z)).is(Blocks.INFESTED_CHISELED_STONE_BRICKS);
+        return com.killer560.hub.doorhelpers.ClearWitherDoors.real(client.level, new BlockPos(x, 69, z)).is(Blocks.INFESTED_CHISELED_STONE_BRICKS);
     }
 
     private static Tile classifyDoor(Minecraft client, int x, int z) {
-        BlockState state = client.level.getBlockState(new BlockPos(x, 69, z));
+        BlockState state = com.killer560.hub.doorhelpers.ClearWitherDoors.real(client.level, new BlockPos(x, 69, z));
         if (state.is(McBlocks.RED_TERRACOTTA)) {
             return Tile.DOOR_BLOOD;
         }

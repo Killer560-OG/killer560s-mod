@@ -108,6 +108,7 @@ public class DungeonTab extends FolderTab {
             tabs.add(new InteractiveMapTab());
             tabs.add(new FastLeapTab());
             tabs.add(new DoorHelpersTab());
+            tabs.add(new ClearWitherDoorsTab());
             tabs.add(new CheatSecretsTab());
             tabs.add(new AutoRoutesTab());
             tabs.add(new AutoClearTab());
