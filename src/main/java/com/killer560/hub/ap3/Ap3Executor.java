@@ -429,6 +429,7 @@ public final class Ap3Executor {
         } else {
             com.killer560.hub.blink.BlinkCharge.handBack(BLINK_OWNER, "AP3 stopped (" + reason + ")");
         }
+        underTerminalCharge = null;
         Ap3RouteRunner.stop();
         restoreSlotOnStop(Minecraft.getInstance().player);
         endAim(Minecraft.getInstance().player);
@@ -971,6 +972,7 @@ public final class Ap3Executor {
                 waitUntilMs = 0L;
             }
             tickLeapGate(client, player);
+            endStrayTerminalCharge(player);
             dropLeftTerminal(client, player);
             if (canAct && leapGate == null) {
                 // LOOK, STOPWATCH, WALK / RUN, JUMP, EDGE and USE do not wait for the executor - see fireInstant.
@@ -5061,12 +5063,35 @@ public final class Ap3Executor {
             if (n.type == Ap3Node.Type.BLINK_CHARGE && !n.blinkStop && !n.skippedForBlinkOff() && n.contains(player.position())) {
                 String why = com.killer560.hub.blink.BlinkCharge.beginFor(BLINK_OWNER, blinkChargeTarget(n));
                 if (why == null) {
+                    underTerminalCharge = n;
                     LOGGER.info("[AP3] blinkcharge #{}: charge started under terminal #{} - banking while the terminal is done",
                             number(n), number(terminal));
                 }
                 return;
             }
         }
+    }
+
+    /** The charge node whose charge {@link #chargeUnderTerminal} started; null once that node runs or the charge ends. */
+    private static Ap3Node underTerminalCharge;
+
+    /**
+     * A charge begun under a terminal belongs to its charge node's box (s4midair-1204: pushed out by a lava bounce, the
+     * terminal dropped and the charge, still his, banked 12 blocks away in the air). Once he is outside that box the charge
+     * ends (its held answers go out) and the queued node is dropped; it charges only when he is on its box again.
+     */
+    private static void endStrayTerminalCharge(LocalPlayer player) {
+        Ap3Node n = underTerminalCharge;
+        if (n == null || n.contains(player.position())) {
+            return;
+        }
+        underTerminalCharge = null;
+        queue.remove(n);
+        if (com.killer560.hub.blink.BlinkCharge.isActive() && BLINK_OWNER.equals(com.killer560.hub.blink.BlinkCharge.owner())) {
+            com.killer560.hub.blink.BlinkCharge.endFor(BLINK_OWNER, "left the box of #" + number(n) + " it charged under");
+        }
+        LOGGER.info("[AP3] blinkcharge #{}: you left its box - the charge begun under the terminal ended, #{} charges only on its box",
+                number(n), number(n));
     }
 
     /** How far from a TERMINAL node its own terminal's stand can be. */
@@ -5285,6 +5310,9 @@ public final class Ap3Executor {
             return;
         }
         lastBlinkNode = node;
+        if (node == underTerminalCharge) {
+            underTerminalCharge = null; // the node runs now: the charge is its own, in its box or not
+        }
         blinkFreezeNext = false;
         blinkHoldPaused = false;
         if (node.blinkStop) {
