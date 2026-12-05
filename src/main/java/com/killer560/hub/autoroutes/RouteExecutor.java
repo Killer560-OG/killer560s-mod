@@ -4613,7 +4613,15 @@ public final class RouteExecutor {
             // camera to it first (aimReady's settle, or its timeout).
             String what = hopIndex >= 0 ? "path hop " + (hopIndex + 1) : "node #" + (route.indexOf(node) + 1);
             int aim = reaimIfMoved(player, what);
-            if (aim == AIM_NO_RAY && warpSpot != null && zpFeet == null
+            if (aim == AIM_NO_RAY && !AutoRoutesConfig.getInstance().isLegitMode() && lineUnseen(player)) {
+                if (warpAimHoldTicks == 0) {
+                    logHold("unseen:" + traceIndex(node), "Etherwarp ({}): the line to {} crosses a chunk this client was never "
+                            + "sent - the saved look goes from its spot", what, warpTarget.toShortString());
+                }
+                warpYaw = warpSavedYaw;
+                warpPitch = warpSavedPitch;
+                warpAimFrom = feet(player);
+            } else if (aim == AIM_NO_RAY && warpSpot != null && zpFeet == null
                     && (hopIndex < 0 || Math.hypot(warpSpot.x - player.getX(), warpSpot.z - player.getZ()) <= STEP_BACK_MAX)
                     && stepOntoWarpSpot(player, what)) {
                 return false;
@@ -4958,6 +4966,32 @@ public final class RouteExecutor {
         return true;
     }
 
+    /**
+     * He stands on the warp's spot and its line crosses a chunk the server never sent this client, which every ray reads as
+     * "lands nowhere". Supertall #16 (arstall-1202, his 2026-12-01 run) stood over such a chunk, its floor missing here too, so
+     * he dipped and was put back every few ticks: 41 ticks stepping back, 44 held. Height is let be up to half a block for
+     * that dip. Asked only once no ray lands, so a normal warp never walks the line.
+     */
+    private static boolean lineUnseen(LocalPlayer player) {
+        if (warpTarget == null || warpSpot == null) {
+            return false;
+        }
+        Vec3 at = feet(player);
+        if (Math.hypot(warpSpot.x - at.x, warpSpot.z - at.z) > CENTRE_TOLERANCE || Math.abs(warpSpot.y - at.y) > 0.5) {
+            return false;
+        }
+        double dx = warpTarget.getX() + 0.5 - at.x;
+        double dz = warpTarget.getZ() + 0.5 - at.z;
+        int n = Math.max(1, Mth.ceil(Math.hypot(dx, dz)));
+        for (int i = 0; i <= n; i++) {
+            if (!com.killer560.hub.util.ClientChunks.isLoadedAt(player.level(), Mth.floor(at.x + dx * i / n),
+                    Mth.floor(at.z + dz * i / n))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Ticks the warp under way has been held because no look from his spot lands on its block; warps so held, ever. */
     private static int warpAimHoldTicks;
     private static int aimHolds;
@@ -5016,6 +5050,9 @@ public final class RouteExecutor {
                 warpAimHoldTicks = 0;
                 return true;
             }
+        }
+        if (warpYaw == warpSavedYaw && warpPitch == warpSavedPitch && lineUnseen(player)) {
+            return true;   // no client ray can judge it; the saved look from its own spot is what the server has
         }
         if (warpAimHoldTicks++ == 0) {
             aimHolds++;

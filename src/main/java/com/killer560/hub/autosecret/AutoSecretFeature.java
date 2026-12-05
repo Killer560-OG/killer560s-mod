@@ -5503,8 +5503,8 @@ public final class AutoSecretFeature {
     /** Ticks Secret Aura may hold an await node's secret for want of a look before the route is left (ap-solo293-1122). */
     private static final int AURA_STUCK_TICKS = 40;
 
-    /** Still ticks on the ground before a route that only his walk can go on is given up. */
-    private static final int WALK_WAIT_TICKS = 10;
+    /** Still ticks on the ground before a route that only his walk can go on is warped on (10 until arstall-1202). */
+    private static final int WALK_WAIT_TICKS = 2;
 
     /** Walk gaps of one room's route that are warped across ({@link #tickRoute}); past them the route is left as before. */
     private static final int MAX_WALK_WARPS = 4;
