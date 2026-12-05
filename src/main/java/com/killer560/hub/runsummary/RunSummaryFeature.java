@@ -111,6 +111,8 @@ public final class RunSummaryFeature {
     private static final java.util.Map<String, Integer> CLASS_LEVELS = new java.util.LinkedHashMap<>();
     private static final java.util.Map<String, String> TAB_NAMES = new java.util.LinkedHashMap<>();
 
+    /** A world change this soon after the start line is the dungeon loading, not a leave. */
+    private static final long START_WORLD_SWAP_MS = 10_000L;
     private static int finishDelayTicks = -1;
     private static int pollCounter = 0;
     private static final DungeonRun.Tracker RUN = new DungeonRun.Tracker();
@@ -140,6 +142,10 @@ public final class RunSummaryFeature {
                     // The end-of-run line was already seen (Auto Requeue or a warp beat the assembly delay): keep the completed run.
                     LOGGER.info("[RunSummary] World changed after the run ended - saving it now (floor={})", floor);
                     finishRun();
+                } else if (System.currentTimeMillis() - runStartMs < START_WORLD_SWAP_MS) {
+                    // "Starting in 1 second." arrives as the dungeon world loads, so the swap lands right after the start
+                    // line: keep that run (12-04: M7 16:32:05 was discarded here and never stored).
+                    LOGGER.info("[RunSummary] World swap {} ms after the run started - keeping it (floor={})", System.currentTimeMillis() - runStartMs, floor);
                 } else {
                     LOGGER.info("[RunSummary] World changed before the run ended - discarding the partial record (floor={})", floor);
                     resetRun();
