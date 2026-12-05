@@ -1091,7 +1091,7 @@ public final class Ap3Executor {
             boolean was = inside.contains(node);
             boolean in = node.contains(pos) || node.type == Ap3Node.Type.FAST_ALIGN && (was
                     ? tickNode == node && tickCounter < tickEntryEnd // fired ahead of its box: still on its way in
-                    : !alignJustLanded(player, handsOn) && (entersNextTick(player, node) || preSteerFires(player, node)));
+                    : !alignOwnsKeys(player, handsOn) && (entersNextTick(player, node) || preSteerFires(player, node)));
             if (in && !was) {
                 inside.add(node);
                 if (node.type.isAlign() && Ap3Config.getInstance().isAlignTimerDev()) {
@@ -1136,9 +1136,14 @@ public final class Ap3Executor {
      * braking keys, not a walk: stopped on its point with no walk held and no key down, nothing is approaching, so no other
      * align may fire from outside its box on them (ap3fwdback-1204: after Fast Align #289 stopped him at 53.3 the stale
      * keys "entered" Fast Align #248 1.5 blocks behind him, steered him back to it, and Run #290 never ran).
+     * The same holds while an align is still driving: its keys steer him onto its own point, so they say nothing about
+     * where he goes next (ap3-maxor-align-1204: #248's first keys read as a walk into Fast Align #289's box 1.5 blocks on,
+     * #289 was queued ahead of the crystal-wait Run #288 and, the moment #248 stopped him, walked him over and dropped
+     * #288). A box an align really carries him into still fires through {@code node.contains}.
      */
-    private static boolean alignJustLanded(LocalPlayer p, boolean handsOn) {
-        return tickCounter - alignLandedTick <= 1 && holdDir == null && !handsOn
+    private static boolean alignOwnsKeys(LocalPlayer p, boolean handsOn) {
+        return activeNode != null && activeNode.type.isAlign()
+                || tickCounter - alignLandedTick <= 1 && holdDir == null && !handsOn
                 && p.getDeltaMovement().horizontalDistanceSqr() < 1.0e-3;
     }
 
