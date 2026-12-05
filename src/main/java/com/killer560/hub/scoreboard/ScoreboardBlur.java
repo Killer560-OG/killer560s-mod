@@ -18,28 +18,14 @@ import com.killer560.hub.util.ModLog;
 import com.killer560.hub.compat.McRender;
 
 /**
- * Real background blur behind the Custom Scoreboard - the approach of SkyBlock Custom Scoreboard's
- * {@code BlurredBackground} (meowdding), simplified so it needs no custom uniform block:
- * <ol>
- * <li>While the HUD is extracted, {@link #submit} adds one {@link ColoredRectangleRenderState} per row of the rounded
- * box with the {@code killer560smod:pipeline/scoreboard_blur} pipeline. The blur radius (framebuffer pixels) rides in
- * the vertex color's red channel, so the stock {@code DynamicTransforms}/{@code Projection} uniforms are all it
- * uses. Those elements are added before the background fill, so {@code GuiRenderState}'s overlap layering keeps the
- * fill and text above them.</li>
- * <li>{@code CustomScoreboardBlurMixin} copies the main render target's color texture (the world, before any GUI is
- * drawn) into {@link #target} at the head of {@code GuiRenderer#draw}, before its first render pass opens - only on
- * frames that submitted a blur.</li>
- * <li>{@code shaders/core/scoreboard_blur.fsh} samples that copy around {@code gl_FragCoord} with a small gaussian
- * kernel. Only the scoreboard rectangle is ever touched, so the rest of the HUD is unaffected.</li>
- * </ol>
- * A runtime failure (texture copy rejected, resize rejected, the {@code GuiRenderer} hook not applying, VulkanMod)
- * turns the blur off for the session and logs once; the scoreboard then just draws without it.
+ * Real background blur behind the Custom Scoreboard: {@link #submit} queues one {@link ColoredRectangleRenderState} per row of the rounded
+ * box with the {@code killer560smod:pipeline/scoreboard_blur} pipeline (radius in the vertex color's red channel), before the background fill;
+ * {@code CustomScoreboardBlurMixin} copies the world's color texture into {@link #target} at the head of {@code GuiRenderer#draw};
+ * {@code shaders/core/scoreboard_blur.fsh} samples that copy with a small gaussian kernel.
+ * A runtime failure turns the blur off for the session and logs once.
  * <p>
- * <b>Not</b> covered: because {@link RenderPipelines#register} puts the pipeline in
- * {@code RenderPipelines.getStaticPipelines()}, {@code ShaderManager#apply} precompiles it with every vanilla pipeline
- * during the resource reload and throws {@code RuntimeException("Failed to compile pipelines: ...")} if it fails. A
- * broken/missing {@code scoreboard_blur.vsh}/{@code .fsh} therefore fails the whole resource reload instead of just
- * disabling the blur - keep the two shaders valid GLSL 330 that matches vanilla's core-shader format.
+ * A broken or missing {@code scoreboard_blur.vsh}/{@code .fsh} fails the whole resource reload (the pipeline is precompiled with the
+ * vanilla ones): keep them valid GLSL 330.
  */
 public final class ScoreboardBlur {
 
@@ -86,10 +72,7 @@ public final class ScoreboardBlur {
         }
     }
 
-    /**
-     * Queues the blur for a rounded rectangle in the current pose (GUI units). {@code strength} 1-20 is scaled by the
-     * GUI scale into framebuffer pixels.
-     */
+    /** Queues the blur for a rounded rectangle in the current pose (GUI units); {@code strength} 1-20 scales with the GUI scale. */
     static void submit(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int strength) {
         if (!available() || w <= 0 || h <= 0) return;
         if (needsCopy) {
@@ -113,8 +96,7 @@ public final class ScoreboardBlur {
                 }
                 McRender.clearToZero(target.getColorTexture());
                 setup = null;
-                // The copy for the new size hasn't happened yet: hide the quads for this frame rather than risk
-                // drawing the cleared (opaque black) texture if the copy below doesn't run.
+                // The copy for the new size hasn't happened: hide the quads this frame (the texture is cleared opaque black).
                 copyConfirmed = false;
             }
             if (setup == null) {
@@ -125,8 +107,7 @@ public final class ScoreboardBlur {
             Matrix3x2f pose = new Matrix3x2f(g.pose());
             float poseScale = (float) Math.sqrt(Math.abs(pose.determinant()));
             int radiusPx = (int) Math.round(Math.max(1, Math.min(20, strength)) * guiScale * Math.max(0.25f, poseScale));
-            // MainTarget#allocateColorAttachment returns null when the GPU is out of memory, and copyIfNeeded then
-            // skips the copy - so check here, while the quads can still be submitted invisible, not after.
+            // allocateColorAttachment returns null when out of GPU memory and the copy is skipped: check here, while the quads can still be hidden.
             int alpha = copyConfirmed && main.getColorTexture() != null ? 0xFF000000 : 0;
             int color = alpha | (Math.max(1, Math.min(255, radiusPx)) << 16);
             for (int row = 0; row < h; row++) {
@@ -157,8 +138,7 @@ public final class ScoreboardBlur {
             RenderTarget main = McRender.mainRenderTarget(Minecraft.getInstance());
             if (main.width != target.width || main.height != target.height
                     || main.getColorTexture() == null || target.getColorTexture() == null) {
-                // Nothing was copied: keep the quads invisible until one really lands, so the next frames can't
-                // sample a stale or cleared (opaque black) texture.
+                // Nothing copied: keep the quads invisible until a copy lands.
                 copyConfirmed = false;
                 return;
             }

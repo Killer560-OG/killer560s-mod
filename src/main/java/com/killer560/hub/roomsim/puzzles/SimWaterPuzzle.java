@@ -40,82 +40,30 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The dungeon "Water Board" puzzle, for the room sim - the real mechanic, not a click-order stand-in.
+ * The dungeon "Water Board" puzzle for the room sim: the real mechanic. Each of the six ore levers owns slots on the
+ * piston board at the back wall and every flip moves them in or out ({@link #setSlot}); the back lever starts or stops
+ * the water by moving the lapis slot ({@link #WATER_GATE}); water reaching a color's column moves that color's whole layer
+ * of pistons and wool ({@link LayerPiston}), and the upper wool block is what {@code WaterSolverFeature.scan} reads.
+ * Solving it places the reward chest ({@link #CHEST_SPOT}). It cannot be failed: an unasked-for click still moves its
+ * blocks and is named in chat, but nothing is counted and the room never goes red.
  *
- * <h2>The mechanic, as killer560 described it</h2>
+ * <p>The board comes from the live solver, not a second copy here: the lever positions ({@link LeverBlock#relX()}), the
+ * color columns ({@link WoolColor#relZ()}), the identifying marker blocks ({@link WaterSolverFeature#IDENTIFIER_MARKERS})
+ * and the timings ({@link WaterSolverFeature#bundledClickOrder}, honoring the Optimized Path setting). A captured room has
+ * every color retracted, so binding picks a board the bundled file contains and pushes its three colors out, which makes
+ * the solver work in here. The real room's redstone cannot be replayed, so colors open in the order the water would reach
+ * them (nearest the entrance first), spread evenly across the timed clicks.
  *
- * <p>2026-10-01: <i>"For water board there is no way to fail it. Pulling the lever moves the blocks on the back
- * of the wall in or out to let water flow down. if it gets into the column with that color it moves the wool in
- * or out. THe back lever starts or stops the water from flowing."</i>
- *
- * <p>So there are three visible things, and this file drives all three:
- *
- * <ol>
- *   <li><b>An ore lever moves blocks.</b> Each of the six ore levers owns its slots on the piston board at
- *       the back wall, and flipping it pushes them into the water's plane or pulls them back. Every flip moves
- *       them, right or wrong, because that is what a lever does.</li>
- *   <li><b>The back lever starts or stops the water.</b> It moves the board's lapis slot, the one block the
- *       always-running top water rests on - see {@link #WATER_GATE}. Open, the water falls into the maze and
- *       vanilla fluid ticks carry it down; shut, it drains. The column right behind the lever
- *       ({@code (15, 59..62, 4)}) is never touched; it runs on Hypixel too.</li>
- *   <li><b>Water reaching a color's column moves that wool.</b> The five colors each own a column at
- *       {@code x=15}; the wool sits at {@code (15, 55, z)} and is pushed up to {@code (15, 56, z)}. That upper
- *       block is exactly what {@code WaterSolverFeature.scan} reads to decide which three are "extended", so
- *       the sim moving it between those two positions is the same event his solver watches for. Since 2026-10-06
- *       the whole LAYER moves, all five of its pistons - see {@link LayerPiston}.</li>
- * </ol>
- *
- * <p>Solving it places the reward chest at the end of the walkway under the glass - see {@link #CHEST_SPOT}.
- *
- * <h2>What is real here</h2>
- *
- * <p>Everything about the board comes from the live solver rather than from a second copy in here: the seven
- * lever positions ({@link LeverBlock#relX()} and friends), the five color columns ({@link WoolColor#relZ()}),
- * the four blocks that identify which physical board is active
- * ({@link WaterSolverFeature#IDENTIFIER_MARKERS}), and the timings themselves
- * ({@link WaterSolverFeature#bundledClickOrder}, straight out of the bundled
- * {@code water-solutions.json} the reference ships). It even reads his own <b>Optimized Path</b> setting, because that
- * switches the whole sequence - a sim that ignored it would disagree with the tracer on his screen.
- *
- * <p>That is also what makes his <b>solver work in here</b>, which he asked for. The solver needs three of the
- * five colors pushed out and a recognized marker block; a captured room has neither (every color is retracted
- * in the capture). So binding picks a board the bundled file actually contains, pushes those three colors out,
- * and then drives itself from the same entry - the solver scans the room, finds the same three, keys into the
- * same solution and lights up the same levers the sim is scoring against.
- *
- * <h2>What the sim decides for itself</h2>
- *
- * <p>Two things, both stated rather than hidden:
- *
- * <ul>
- *   <li><b>Which colors open when.</b> The real room's redstone decides this; a capture is one frozen frame of
- *       it and cannot be replayed. So the colors open in the order the water would reach them - nearest the
- *       entrance first - spread evenly across the timed clicks. Three colors and two timed clicks means one
- *       opens per third of the sequence.</li>
- *   <li><b>It cannot be failed.</b> killer560 (2026-10-04): "should not be failable". A click the board did
- *       not ask for still moves its blocks - that is the lever's job - and is named in chat, but nothing is
- *       counted, nothing is pushed back and the room never goes red. (It used to fail after three, and the
- *       back lever refused to start the water until every gate was set - the other half of that report.)</li>
- * </ul>
- *
- * <h2>Safety</h2>
- *
- * <p>Same as the rest of {@code roomsim}: gated on {@link SimState#canAct}, and every world write happens on
- * the integrated server's own thread - see {@code SimDoors}'s class doc. Piston, power and wall-face writes use
- * {@link #WRITE_FLAGS} (no neighbor updates); only the cell IN the water's plane is written with
- * {@link Block#UPDATE_ALL}, so vanilla water reacts to it - see {@link #setSlot}.
+ * <p>Gated on {@link SimState#canAct}; world writes run on the server thread. Piston, power and wall-face writes use
+ * {@link #WRITE_FLAGS} (no neighbor updates); only the cell in the water's plane uses {@link Block#UPDATE_ALL}, see {@link #setSlot}.
  */
 public final class SimWaterPuzzle {
 
     private static final org.slf4j.Logger LOGGER = ModLog.get("killer560smod-roomsim");
 
     /**
-     * Block-write flags for this puzzle.
-     *
-     * <p>{@link Block#UPDATE_CLIENTS} because a player is already standing in this level and has to see the
-     * change; {@link Block#UPDATE_SKIP_ALL_SIDEEFFECTS} so nothing schedules a fluid or neighbor tick off the
-     * back of it. That second half is not tidiness: the water this puzzle places and removes is a sealed
-     * column, and one scheduled fluid tick with a hole in the wrong place is a flooded floor.
+     * Block-write flags: {@link Block#UPDATE_CLIENTS} so the player sees the change, {@link Block#UPDATE_SKIP_ALL_SIDEEFFECTS}
+     * so nothing schedules a fluid or neighbor tick (the water is a sealed column, and one stray tick floods the floor).
      */
     private static final int WRITE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
 
@@ -129,22 +77,12 @@ public final class SimWaterPuzzle {
     private static final int WOOL_OUT_Y = 56;
 
     /**
-     * THE BOTTOM PATH: a color that is out fills its whole layer, not just the middle block.
-     *
-     * <p>killer560 (2026-10-06): "make it so the bottom path isn't just the one bottom middle block up for the ones
-     * it needs to fix it should be that entire layer is out". Decoded from {@code Water_Board.json} (all three
-     * capture sets agree): under the glass floor a walkway runs from the stairs at relative z 9..11 to z 23, three
-     * wide (x 14..16), and each color owns one layer of it at its own z (red 15 .. purple 19). Every layer has FIVE
-     * sticky pistons, not one: the up-facing one under the middle at {@code (15, 54, z)}, and two facing in from
-     * each side at {@code (12, 56|57, z)} and {@code (18, 56|57, z)}, each with its color's wool in front of it
-     * ({@code (13|17, 56|57, z)}). The capture is a retracted frame, so the walkway is open; out, all five fire and
-     * the layer is wool from x 14 to 16 - which is what blocks the path to the reward chest until the water has
-     * reached that color. The sim used to move only the middle wool, which is the solver's read cell
-     * {@code (15, 56, z)} and still is.
-     *
-     * <p>The pistons are read off the room at arm time, facing and all, so no rotation is guessed. Each has a power
-     * cell behind it, swapped to a redstone block while it is out - the board's own rule (see {@link #setSlot}): a
-     * piston whose power agrees with its state stays put if an update ever reaches it.
+     * The bottom path: a color that is out fills its whole layer. Under the glass floor a walkway runs from the stairs at
+     * relative z 9..11 to z 23, three wide (x 14..16), and each color owns one layer at its own z (red 15 .. purple 19).
+     * A layer has FIVE sticky pistons: one up-facing under the middle at {@code (15, 54, z)} and two facing in from each
+     * side at {@code (12|18, 56|57, z)}, each with its color's wool in front. Out, the layer is wool from x 14 to 16,
+     * blocking the path to the reward chest. The pistons are read off the room at arm time, facing and all; each has a
+     * power cell behind it swapped to a redstone block while out (see {@link #setSlot}).
      */
     private record LayerPiston(BlockPos piston, BlockPos head, BlockPos push, BlockPos power,
                                BlockState retracted, BlockState extended, BlockState headState, BlockState wool,
@@ -158,42 +96,25 @@ public final class SimWaterPuzzle {
     private static final Map<WoolColor, List<LayerPiston>> LAYERS = new ConcurrentHashMap<>();
 
     /**
-     * THE REWARD CHEST, standing from the start and locked until the board is solved, as on Hypixel (its click answers
-     * "That chest is locked!" until the last layer is down; waterboard-chest-timed-click-1126).
-     *
-     * <p>killer560 (2026-10-06): "Waterboard needs a chest that spawns in once I complete the puzzle, it should be
-     * in between those carpets down low but closer to the exit between them not touching the wall." Decoded: the far
-     * end of the walkway under the glass has gray carpet at {@code (13|14|16|17, 56, 22)} and {@code (14|16, 56, 23)},
-     * the walkway's end wall at z 24. So the middle of the carpets is x 15; z 23 touches the end wall, z 22 does not
-     * and is the one nearer the way out (the stairs at the low-z end). The chest stands on the walkway floor at
-     * {@code (15, 56, 22)}, facing back up the walkway. That is also the block straight under the chest spot
-     * {@code (15, 58, 22)}, which {@code AutoWater} warps onto when the board is done - so Secret Aura reaches it from
-     * there, as on Hypixel.
-     *
-     * <p>Not a secret: the room database lists none for Water Board, so opening it is the puzzle's reward and does
-     * not count toward the secret total ({@code SimMimic.markPuzzleReward}).
+     * The reward chest, standing from the start and locked until the board is solved ("That chest is locked!" until the
+     * last layer is down). It stands on the walkway floor at {@code (15, 56, 22)}, facing back up the walkway, between the
+     * gray carpets near the exit and not touching the end wall; that is the block under the chest spot {@code (15, 58, 22)}
+     * {@code AutoWater} warps onto, so Secret Aura reaches it. Not a secret ({@code SimMimic.markPuzzleReward}).
      */
     private static final int[] CHEST_SPOT = {15, 56, 22};
     private static final int[] CHEST_FRONT = {15, 56, 21};
     private static volatile BlockPos rewardChest = null;
     private static volatile boolean rewardOpened = false;
-    /** testkit (acslow3-1115): uses of the reward chest the server took, and a lock that makes them open nothing. */
+    /** Test hook: uses of the reward chest the server took, and a lock that makes them open nothing. */
     private static volatile int rewardUses = 0;
     private static volatile boolean rewardLockedForTest = false;
     private static volatile int refuseUses = 0;
 
     /**
-     * THE BACK LEVER IS THE LAPIS SLOT.
-     *
-     * <p>killer560 (2026-10-04): "flipping the lever by water does not actually release water up top of the maze
-     * part." Decoding {@code Water_Board.json} (capture x,z = room-relative z+1, x+1) settles what it does. The
-     * top water runs all the time - sources feeding a fall down the board's water plane (relative {@code z 26})
-     * at {@code x 14..16} - and it stops on ONE block: a {@code lapis_block} at relative {@code (15, 82, 26)},
-     * pushed there by an extended sticky piston at {@code (15, 82, 28)} powered by a redstone block behind it.
-     * It is the one board slot no ore lever owns. Pull it back and the water falls through the one-wide shaft at
-     * {@code x 15, y 78..81} into the maze. So that is what the lever moves now. The 2026-10-02 version removed
-     * and restored the top water blocks with no fluid updates, so the top water blinked in and out and not one
-     * drop ever went down the maze.
+     * The back lever is the lapis slot: the top water runs all the time down the board's water plane (relative
+     * {@code z 26}, {@code x 14..16}) and stops on ONE {@code lapis_block} at {@code (15, 82, 26)}, pushed by an extended
+     * sticky piston at {@code (15, 82, 28)}. It is the one board slot no ore lever owns; pulling it back lets the water fall
+     * through the shaft at {@code x 15, y 78..81} into the maze.
      */
     private static final List<Slot> WATER_GATE = new ArrayList<>();
 
@@ -215,24 +136,10 @@ public final class SimWaterPuzzle {
     private static final Map<BlockPos, LeverBlock> BLOCK_INDEX = new ConcurrentHashMap<>();
 
     /**
-     * The BACK WALL, which is where the blocks a lever moves actually are.
-     *
-     * <p>killer560 (2026-10-01): "it should move those blocks at the very back in and out on that wall, not
-     * right belowt he levers." The first version moved three blocks at the foot of each lever's plinth, which
-     * was a guess; the real thing is the piston board filling the room's back wall, and the capture holds all
-     * of it.
-     *
-     * <p>Twenty-seven sticky pistons stand at room-relative {@code z=28}. Each pushes an ORE BLOCK, and that
-     * ore block is what says which lever owns it: {@code coal_block} is COAL's, {@code terracotta} is CLAY's,
-     * and so on through the six. When the slot is RETRACTED the ore sits at {@code z=27}, visible on the wall
-     * face; when it is EXTENDED the piston head is at {@code z=27} and the ore has been pushed back to
-     * {@code z=26}. So the wall's pattern of ore blocks IS the board's state, and reading either of those two
-     * cells tells you both whose slot it is and which way it is currently sitting.
-     *
-     * <p>Counted off the capture: coal 4, gold 3, quartz 5, diamond 6, emerald 4, clay 4, and one
-     * {@code lapis_block} slot that belongs to no lever and is left alone. Thirteen of the twenty-seven start
-     * extended, which is the "some amount of blocks need to start out" he asked for - it is the room's own
-     * starting pattern, not one invented here.
+     * The back wall, where the blocks a lever moves are: twenty-seven sticky pistons at room-relative {@code z=28}, each
+     * pushing an ore block that says which lever owns it. Retracted, the ore sits at {@code z=27}; extended, the head is at
+     * {@code z=27} and the ore at {@code z=26}, so the wall's pattern IS the board's state. Coal 4, gold 3, quartz 5,
+     * diamond 6, emerald 4, clay 4 and one lapis slot that belongs to no lever; thirteen start extended, the room's own pattern.
      */
     private record Slot(BlockPos piston, BlockPos face, BlockPos behind, BlockPos power, BlockState ore) {
     }
@@ -326,9 +233,8 @@ public final class SimWaterPuzzle {
     }
 
     /**
-     * Reads every color layer's pistons into {@link #LAYERS} - see {@link LayerPiston}. Server thread, at arm time.
-     * A cell that is not a sticky piston with this color's wool in front of it is skipped and the count is logged,
-     * so a re-captured room that moved them says so instead of half-filling a layer.
+     * Reads every color layer's pistons into {@link #LAYERS} (see {@link LayerPiston}). Server thread, at arm time. A cell
+     * that is not a sticky piston with this color's wool in front is skipped and the count logged.
      */
     private static void readLayers(ServerLevel level) {
         LAYERS.clear();
@@ -385,35 +291,30 @@ public final class SimWaterPuzzle {
     private static volatile boolean complete = false;
     private static volatile boolean flowing = false;
 
-    /** Ticks since binding, and the tick the water was first let in - the same bookkeeping pair
-     *  {@code WaterSolverFeature} keeps, because the bundled times are relative to that moment. */
+    /** Ticks since binding, and the tick the water was first let in: the pair {@code WaterSolverFeature} keeps, since the bundled times are relative to it. */
     private static long tickCounter = 0;
     private static long openedTick = -1;
 
     private SimWaterPuzzle() {
     }
 
-    /** Hooks the lever right-click and a tick counter. Wiring: call once from mod init, alongside the other
-     *  roomsim puzzle registrations. */
+    /** Hooks the lever right-click and a tick counter; call once from mod init. */
     public static void register() {
         UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
             Minecraft client = Minecraft.getInstance();
-            // level.isClientSide(): this event also fires server-side; without the check a real click would be
-            // evaluated twice, same double-fire guard SimDoors uses for its own UseBlockCallback registration.
+            // level.isClientSide(): this event also fires server-side, so without it a click is evaluated twice.
             boolean guest = com.killer560.hub.roomsim.SimCoop.isGuestUse(player, level);
             if (!guest && (!level.isClientSide() || !SimState.canAct(client) || player != client.player) || !isArmed()) {
                 return InteractionResult.PASS;
             }
             LeverBlock lever = BLOCK_INDEX.get(hitResult.getBlockPos());
             if (lever == null) return InteractionResult.PASS;
-            // A co-op guest's lever (coopsim-p5) runs on his client thread, as his own click does.
+            // A co-op guest's lever runs on his client thread, as his own click does.
             if (guest) client.execute(() -> onLeverClicked(client, lever)); else onLeverClicked(client, lever);
-            // PASS, not SUCCESS: vanilla's own lever toggle (sound, redstone, animation) is what makes this
-            // read as a real lever - we only observe the click, never fake or consume it.
+            // PASS, not SUCCESS: vanilla's own lever toggle (sound, redstone, animation) makes it read as a real lever.
             return InteractionResult.PASS;
         });
-        // The reward chest is opened on the SERVER, from the use-on packet - a real click, Secret Aura's useItemOn
-        // and a raw packet all land here (SimBoulderPuzzle's reward chest, the same way). PASS: the chest opens.
+        // The reward chest is opened on the server from the use-on packet, so a real click, Secret Aura and a raw packet all land here. PASS: the chest opens.
         UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
             BlockPos chest = rewardChest;
             if (level.isClientSide() || chest == null || !SimState.isActive()
@@ -422,8 +323,7 @@ public final class SimWaterPuzzle {
             }
             rewardUses++;
             if (rewardLockedForTest || !complete || (refuseUses > 0 && refuseUses-- > 0)) {
-                // Hypixel keeps it locked until the last gate is down, and says so (his logger sessions 11-18..11-26:
-                // the line and an enderman sound 2-3 ticks after every early click).
+                // Hypixel keeps it locked until the last gate is down, and says so.
                 if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
                     sp.sendSystemMessage(net.minecraft.network.chat.Component.literal(com.killer560.hub.util.ChestWindows.LOCKED_LINE)
                             .withStyle(net.minecraft.ChatFormatting.RED));
@@ -457,9 +357,8 @@ public final class SimWaterPuzzle {
     }
 
     /**
-     * The water needs time to run from the lever to the walkway: on Hypixel the last gate pulled back 25 to 53 ticks after
-     * the last lever (his logger sessions, 11-26), and the chest unlocked with it. So a layer a timed click earns moves
-     * this many ticks after the click, and the board is done (chest unlocked) when the last one has.
+     * The water needs time to run from the lever to the walkway (the last gate pulled back 25 to 53 ticks after the last
+     * lever on Hypixel, and the chest unlocked with it): a layer a timed click earns moves this many ticks after it.
      */
     static final int WATER_TRAVEL_TICKS = 30;
     /** The {@link #tickCounter} each timed click's water reaches the walkway, oldest first (cleared at arm time). */
@@ -478,13 +377,7 @@ public final class SimWaterPuzzle {
 
     private static boolean isArmed() { return anchor != null || standaloneOrigin != null; }
 
-    /**
-     * A room-relative position in the world, however this puzzle is currently standing.
-     *
-     * <p>Bound: through the anchor, which is the only coordinate system the real offsets mean anything in.
-     * Standalone: measured off the back lever, so {@code /simpuzzle water} puts the arena around him rather
-     * than sixty blocks over his head, which is where raw offsets of {@code y=61} used to land it.
-     */
+    /** A room-relative position in the world: through the anchor when bound, else measured off the back lever so a standalone arena lands around the player. */
     private static BlockPos at(int rx, int ry, int rz) {
         SimRoomPuzzles.Anchor a = anchor;
         if (a != null) return a.world(rx, ry, rz);
@@ -495,14 +388,10 @@ public final class SimWaterPuzzle {
 
 
     /**
-     * Arms this puzzle on a REAL captured Water Board room the sim has just pasted.
-     *
-     * <p>The seven relative offsets are the live solver's own and the capture holds a {@code lever} at every
-     * one of them - measured: 7 of 7 at database rotation 270 against 4, 6 and 4 at the other three. So no
-     * lever is placed. {@link SimRoomPuzzles#bestAnchor} decides the rotation by scoring them rather than
-     * trusting the recovered capture turn, and refuses to arm a room whose levers are not there.
-     *
-     * <p>Server thread only - called from {@code SimBuilder}'s post-build block.
+     * Arms this puzzle on a real captured Water Board room the sim has just pasted. The seven relative offsets are the live
+     * solver's own and the capture holds a lever at every one (7 of 7 at database rotation 270), so none is placed.
+     * {@link SimRoomPuzzles#bestAnchor} decides the rotation by scoring them and refuses a room whose levers are missing.
+     * Server thread only; called from {@code SimBuilder}'s post-build block.
      *
      * @return whether the puzzle was armed
      */
@@ -521,12 +410,9 @@ public final class SimWaterPuzzle {
     }
 
     /**
-     * Builds a practice arena where he is standing, for {@code /simpuzzle water}.
-     *
-     * <p>The levers, the five color columns and the six gates are placed; the water column is not, because
-     * out here there is no sealed shaft to hold it and a source block in the open would flood whatever the
-     * arena was built on. The flow is still tracked and still has to be started - only its water is invisible,
-     * which is said in chat so it does not read as broken.
+     * Builds a practice arena where the player stands, for {@code /simpuzzle water}: levers, the five color columns and the
+     * six gates; the water column is not placed (no sealed shaft, it would flood the floor), the flow is tracked and said
+     * in chat.
      */
     public static void build(Minecraft client, BlockPos origin) {
         if (!SimState.canAct(client) || origin == null) return;
@@ -537,8 +423,7 @@ public final class SimWaterPuzzle {
             ServerLevel level = server.overworld();
             forget();
             standaloneOrigin = base;
-            // The levers need something to stand on, and the color columns need a floor - the minimum the
-            // mechanic needs, the same approach SimDoors takes with its door blocks.
+            // The levers need something to stand on and the color columns a floor: the minimum the mechanic needs.
             for (LeverBlock lever : LeverBlock.values()) {
                 BlockPos pos = at(lever.relX(), lever.relY(), lever.relZ());
                 level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), WRITE_FLAGS);
@@ -550,11 +435,7 @@ public final class SimWaterPuzzle {
             for (WoolColor colour : WoolColor.values()) {
                 level.setBlock(at(15, WOOL_IN_Y - 1, colour.relZ()), Blocks.STONE.defaultBlockState(), WRITE_FLAGS);
             }
-            // No gates in a standalone arena: the gates are the captured room's piston board, and a bare
-            // arena has no back wall to put one on. The levers, the clock and the color columns are all
-            // here; only the thing they move is missing, which is said in chat below rather than faked with
-            // a row of andesite under each lever (which is what this used to build, and what he saw as
-            // blocks moving in the wrong place).
+            // No gates in a standalone arena: they are the captured room's piston board and a bare arena has no back wall.
             if (!arm(level, false)) {
                 ModChat.send("Sim", ModChat.bad("Water Board"),
                         ModChat.text(" could not be set up - no bundled board matched."));
@@ -563,8 +444,8 @@ public final class SimWaterPuzzle {
     }
 
     /**
-     * The shared half of binding and building: resolve every position, pick a board, set the room to its
-     * starting state. Server thread only.
+     * The shared half of binding and building: resolve every position, pick a board, set the room to its starting state.
+     * Server thread only.
      *
      * @param withWater whether this arena has the room's own sealed water column to show
      */
@@ -577,8 +458,7 @@ public final class SimWaterPuzzle {
             POSITIONS.put(lever, pos);
             BLOCK_INDEX.put(pos, lever);
         }
-        // The back wall IS the gates - see Slot. A standalone arena has no wall, so it reads nothing and the
-        // levers simply have nothing to move; the rules still work.
+        // The back wall IS the gates (see Slot); a standalone arena has none, so the levers have nothing to move.
         readBoard(level);
         readLayers(level);
         removeRewardChest(level);
@@ -599,8 +479,7 @@ public final class SimWaterPuzzle {
         WaterSolverFeature.forgetBoard();
         int identifier = identifierAt(level);
         if (identifier < 0) {
-            // The capture's own marker is the terracotta one, so board 0 is the honest fallback - and saying
-            // so beats refusing to arm a room he can see is a Water Board.
+            // The capture's own marker is the terracotta one, so board 0 is the fallback; better than refusing a room that is a Water Board.
             LOGGER.warn("Sim Water Board: none of the four identifier markers is in the room - assuming board 0");
             identifier = 0;
         }
@@ -630,8 +509,7 @@ public final class SimWaterPuzzle {
         openedTick = -1;
         tickCounter = 0;
 
-        // The three colors this board starts with pushed out, ordered the way the water meets them: the
-        // entrance is at the low-z end, so nearest first.
+        // The three colors this board starts with pushed out, nearest the entrance (the low-z end) first.
         List<WoolColor> chosen = new ArrayList<>();
         for (int i = 0; i < slots.length(); i++) {
             chosen.add(WoolColor.values()[slots.charAt(i) - '0']);
@@ -667,11 +545,8 @@ public final class SimWaterPuzzle {
     private static volatile boolean hasWater = false;
 
     /**
-     * Which three colors to push out: a board the bundled file actually has a solution for.
-     *
-     * <p>{@code "012"} first because it is the one every identifier carries, then every other three-of-five
-     * combination in the file's own ascending-index spelling, so a board that is missing for one identifier
-     * still arms on another.
+     * Which three colors to push out: a board the bundled file has a solution for. {@code "012"} first (every identifier
+     * carries it), then every other three-of-five combination in the file's own ascending-index spelling.
      */
     private static String pickBoard(boolean optimized, int identifier) {
         List<String> candidates = new ArrayList<>();
@@ -694,8 +569,7 @@ public final class SimWaterPuzzle {
         return null;
     }
 
-    /** The board identifier this room's own marker blocks say, or -1. The solver's list, read through our
-     *  anchor - see {@link WaterSolverFeature#IDENTIFIER_MARKERS}. */
+    /** The board identifier this room's own marker blocks say, or -1 (the solver's list read through our anchor, see {@link WaterSolverFeature#IDENTIFIER_MARKERS}). */
     private static int identifierAt(ServerLevel level) {
         for (WaterSolverFeature.IdentifierMarker marker : WaterSolverFeature.IDENTIFIER_MARKERS) {
             BlockPos pos = at(marker.x(), marker.y(), marker.z());
@@ -704,8 +578,7 @@ public final class SimWaterPuzzle {
         return -1;
     }
 
-    /** Split out only because LeverBlock.FACE lives on the abstract FaceAttachedHorizontalDirectionalBlock
-     *  parent, not on LeverBlock itself - javap-confirmed, 26.1.2. */
+    /** Split out because LeverBlock.FACE lives on the abstract FaceAttachedHorizontalDirectionalBlock parent, not on LeverBlock. */
     private static BlockState setFace(BlockState state) {
         return state.setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.FLOOR);
     }
@@ -718,14 +591,12 @@ public final class SimWaterPuzzle {
             onWaterLever(server);
             return;
         }
-        // The blocks move whatever the click turns out to be worth - also after the board is solved. That is the
-        // lever's job, and seeing them move is how he knows which lever he just pulled.
+        // The blocks move whatever the click is worth, also after the board is solved: that is the lever's job.
         toggleGate(server, lever);
         if (complete) return;
 
         if (!preFlowDone.containsAll(preFlow)) {
-            // Still setting the gates. Order does not matter among these - they are all "time 0", i.e. before
-            // the water is running at all - so any lever the board still wants is right.
+            // Still setting the gates: all "time 0" (before the water runs), so any lever the board still wants is right.
             if (!preFlow.contains(lever)) {
                 offScript("the " + label(lever) + " lever - this board does not use it");
                 return;
@@ -736,8 +607,7 @@ public final class SimWaterPuzzle {
             }
             int left = preFlow.size() - preFlowDone.size();
             if (left == 0 && flowing && openedTick == -1) {
-                // The water was already let in before the last gate went - fine, it cannot be failed; the clock
-                // starts from the moment the board is complete instead.
+                // The water was already let in before the last gate went: fine, the clock starts when the board is complete.
                 openedTick = tickCounter;
                 ModChat.send("Sim", ModChat.text("Gates set. "), ModChat.good("Water running"),
                         ModChat.dim(" - the clock starts now."));
@@ -783,19 +653,13 @@ public final class SimWaterPuzzle {
     }
 
     /**
-     * The back lever: starts or stops the water, every time, whatever else is going on.
-     *
-     * <p>It used to refuse - "Wrong - the back lever with 3 gate(s) still to set" in his 2026-10-04 log - which
-     * from the room is a lever that does nothing. It now always moves the lapis gate. Its first start once the
-     * gates are set is the solution's own start signal, and every bundled time is measured from it. A later
-     * flip the board asks for (several boards do) is scored like any other timed click. A flip the board did not
-     * ask for is him deciding to start over: the flow stops, the clock clears and the timed half of the sequence
-     * goes back to the beginning with the gates left as they are.
+     * The back lever starts or stops the water, every time. Its first start once the gates are set is the solution's own
+     * start signal and every bundled time is measured from it; a later flip the board asks for is a timed click; one it
+     * did not ask for is a restart (the flow stops, the clock clears, the gates stay).
      */
     private static void onWaterLever(MinecraftServer server) {
         boolean turnOn = !flowing;
-        // Flipped HERE, on the click's thread, not only when the server gets round to setFlowing: a second pull
-        // before the server drained its queue read the old value and asked for "on" twice.
+        // Flipped here on the click's thread, not only when the server gets round to setFlowing: a second pull before the queue drained read the old value.
         flowing = turnOn;
         setFlowingOn(server, turnOn);
         if (complete) return;
@@ -836,16 +700,9 @@ public final class SimWaterPuzzle {
     }
 
     /**
-     * Moves every slot this lever owns, in or out - "those blocks at the very back in and out on that wall".
-     *
-     * <p>A real piston move, both cells of it: out puts the head on the wall face and the ore behind it, in
-     * puts the ore back on the face and clears the cell behind. The piston block itself is swapped between
-     * the two states copied off the room at arm time, so it never shows a head with a retracted body - and
-     * nothing here guesses a property name, which is the mistake that cost a build.
-     *
-     * <p>Each slot flips individually from where IT is, rather than all of a lever's slots being driven from
-     * one flag: a board that starts half out stays meaningful that way, and a lever is a toggle, not a
-     * setter.
+     * Moves every slot this lever owns, in or out. A real piston move, both cells: out puts the head on the wall face and
+     * the ore behind it, in puts the ore back and clears the cell behind, swapping the piston between the two states
+     * copied off the room at arm time. Each slot flips from where IT is, so a board that starts half out stays meaningful.
      */
     private static void toggleGate(MinecraftServer server, LeverBlock lever) {
         List<Slot> gate = GATES.get(lever);
@@ -864,18 +721,10 @@ public final class SimWaterPuzzle {
     }
 
     /**
-     * One slot pushed out or pulled in. Server thread.
-     *
-     * <p><b>The power goes with it.</b> Every extended piston in the capture has a redstone block behind it and
-     * every retracted one has polished andesite, so the block at {@link #BOARD_POWER_Z} is swapped to match.
-     * That matters now that water moves: a piston head beside flowing water forward each neighbor update to
-     * its base, and a base whose power disagreed with its state would move itself and undo the lever. Checked
-     * on the capture: no piston sits directly under another, so a redstone block cannot quasi-power a neighbor.
-     *
-     * <p><b>Only the cell in the water's plane is written with updates</b> ({@link Block#UPDATE_ALL}), and it is
-     * written last, so the water beside it re-ticks and flows into a slot that opened or drains below one that
-     * closed - which is the whole maze. Everything else keeps {@link #WRITE_FLAGS}, so a write cannot set a
-     * piston off. A standalone arena has no board, so this is never reached there.
+     * One slot pushed out or pulled in. Server thread. The power goes with it: the block at {@link #BOARD_POWER_Z} is a
+     * redstone block behind an extended piston and polished andesite behind a retracted one, since a base whose power
+     * disagrees with its state would move itself and undo the lever. Only the cell in the water's plane is written with
+     * updates ({@link Block#UPDATE_ALL}), last, so the water beside it re-ticks; everything else keeps {@link #WRITE_FLAGS}.
      */
     private static void setSlot(ServerLevel level, Slot slot, boolean out) {
         BlockState head = headState;
@@ -898,11 +747,7 @@ public final class SimWaterPuzzle {
         server.execute(() -> setFlowing(server.overworld(), on));
     }
 
-    /**
-     * Opens or shuts the lapis gate - see {@link #WATER_GATE}. Open lets the top water fall into the maze, and
-     * vanilla water does the rest: it runs down every open channel, is turned by every ore pushed into its plane,
-     * and drains away from the gate down when its supply is cut.
-     */
+    /** Opens or shuts the lapis gate ({@link #WATER_GATE}): open lets the top water fall into the maze and vanilla water does the rest. */
     private static void setFlowing(ServerLevel level, boolean on) {
         flowing = on;
         if (!hasWater) return;
@@ -914,11 +759,8 @@ public final class SimWaterPuzzle {
     }
 
     /**
-     * Moves the color wool to match how far through the sequence he is.
-     *
-     * <p>{@code timedDone} of {@code timed.size()} clicks done means that fraction of the board's colors have
-     * had water in their column, nearest the entrance first. Recomputed from scratch every time rather than
-     * stepped, so a restart or a pushed-back color needs no separate undo.
+     * Moves the color wool to match how far through the sequence he is: {@code timedDone} of {@code timed.size()} clicks
+     * means that fraction of the colors have had water, nearest the entrance first. Recomputed each time, so a restart needs no undo.
      */
     private static void syncWool(MinecraftServer server) {
         List<WoolColor> colours = board;
@@ -947,9 +789,8 @@ public final class SimWaterPuzzle {
     }
 
     /**
-     * Places the reward chest - see {@link #CHEST_SPOT}. Server thread. Only in a captured room (a standalone arena
-     * has no walkway), only into air, and the outcome is logged either way: a re-captured room that moved the
-     * walkway reports it instead of burying a chest in a wall (Boulder's and Ice Fill's rule).
+     * Places the reward chest ({@link #CHEST_SPOT}). Server thread. Only in a captured room and only into air, and the
+     * outcome is logged either way so a moved walkway is reported instead of burying a chest in a wall.
      */
     private static void placeRewardChest(ServerLevel level) {
         SimRoomPuzzles.Anchor a = anchor;
@@ -991,25 +832,21 @@ public final class SimWaterPuzzle {
     }
 
     /**
-     * Pushes one color's wool out, or pulls it in.
-     *
-     * <p>Out is {@code (15, 56, z)} - the block {@code WaterSolverFeature.scan} tests - and in is one lower.
-     * Only one of the two ever holds the wool, so the room reads the same way to the solver as a real one.
+     * Pushes one color's wool out, or pulls it in: out is {@code (15, 56, z)}, the block {@code WaterSolverFeature.scan}
+     * tests, in is one lower.
      */
     private static void setWool(ServerLevel level, WoolColor colour, boolean out) {
         List<LayerPiston> layer = LAYERS.get(colour);
         if (layer != null && !layer.isEmpty()) {
-            // The whole layer - see LayerPiston. The middle piston is one of them, so (15, 56, z) still holds the
-            // wool exactly when the color is out, which is all the solver reads.
+            // The whole layer (see LayerPiston); the middle piston is one of them, so (15, 56, z) holds the wool exactly when the color is out.
             for (LayerPiston p : layer) {
                 level.setBlock(p.power(), out ? Blocks.REDSTONE_BLOCK.defaultBlockState() : p.powerOff(), WRITE_FLAGS);
                 level.setBlock(p.piston(), out ? p.extended() : p.retracted(), WRITE_FLAGS);
                 level.setBlock(p.head(), out ? p.headState() : p.wool(), WRITE_FLAGS);
                 level.setBlock(p.push(), out ? p.wool() : Blocks.AIR.defaultBlockState(), WRITE_FLAGS);
             }
-            // The five pistons leave the top-middle cell (15, 57, z) open; a real blocker is solid there too
-            // (killer560, 2026-10-06: "missing that top middle block in the blockers"). Fill it with the wool while
-            // out, and only clear it again if it is still that wool, so nothing else in the room is ever removed.
+            // The five pistons leave the top-middle cell (15, 57, z) open and a real blocker is solid there too: fill it
+            // with the wool while out, and clear it only if it is still that wool.
             BlockPos topMiddle = at(15, WOOL_OUT_Y + 1, colour.relZ());
             if (topMiddle != null) {
                 BlockState wool = layer.get(0).wool();
@@ -1058,10 +895,7 @@ public final class SimWaterPuzzle {
 
     private static String fmt(double seconds) { return String.format(Locale.ROOT, "%.1f", seconds); }
 
-    /**
-     * A click the board did not ask for. Named, and nothing else: the puzzle cannot be failed (killer560,
-     * 2026-10-04), so no count, no wool pushed back and no red room.
-     */
+    /** A click the board did not ask for: named, and nothing else (it cannot be failed). */
     private static void offScript(String what) {
         ModChat.send("Sim", ModChat.dim("Not in this board's solution: " + what + "."));
     }
@@ -1074,8 +908,7 @@ public final class SimWaterPuzzle {
         complete = false;
         openedTick = -1;
         tickCounter = 0;
-        // A plain copy, not EnumSet.copyOf: that throws on an empty collection, and "no gate is open" is the
-        // normal case the first time this runs.
+        // A plain copy, not EnumSet.copyOf, which throws on an empty collection (the normal case the first time).
         Set<LeverBlock> toClose = EnumSet.noneOf(LeverBlock.class);
         toClose.addAll(GATES_OPEN);
         GATES_OPEN.clear();
@@ -1085,9 +918,7 @@ public final class SimWaterPuzzle {
             ServerLevel level = server.overworld();
             for (LeverBlock lever : toClose) {
                 for (Slot slot : GATES.getOrDefault(lever, List.of())) {
-                    // Back to the way the room had it, which is what startedOut remembers - NOT all the way
-                    // in. Half of the board starts out, and a reset that pushed everything in would hand him
-                    // a different puzzle from the one he was given.
+                    // Back to the way the room had it (startedOut), not all the way in: half of the board starts out.
                     setSlot(level, slot, Boolean.TRUE.equals(STARTED_OUT.get(slot.face())));
                 }
             }
@@ -1133,8 +964,7 @@ public final class SimWaterPuzzle {
         spoilLeft = 0;
     }
 
-    /** Testkit: the first timed click of each of the next {@code n} water runs is not counted, as a click early in water
-     *  time is not, so that run cannot finish. */
+    /** Testkit: the first timed click of each of the next {@code n} water runs is not counted, as a click early in water time is not, so that run cannot finish. */
     public static void spoilRunsForTest(int n) {
         spoilLeft = n;
         spoiledAttempt = Long.MIN_VALUE;
@@ -1146,16 +976,7 @@ public final class SimWaterPuzzle {
     /** Whether the reward chest has been opened (right-clicked) since it appeared. */
     public static boolean isRewardChestOpened() { return rewardOpened; }
 
-    /**
-     * Drops this puzzle's bookkeeping WITHOUT touching the world.
-     *
-     * <p>{@link #reset} is the right thing while the arena is still standing: it puts blocks back, un-presses,
-     * re-lights. It is the wrong thing when the floor those blocks belonged to no longer exists, which is
-     * exactly the case {@code SimRoomPuzzles.armFloor} has to handle - the positions it holds are absolute and
-     * the next floor is built over them, so a queued "set it back" lands inside the new floor and punches a
-     * hole in it. Just as bad the other way: a stale click index left in place makes a click on some unrelated
-     * block on the new floor count as a move in a puzzle that is not on it.
-     */
+    /** Drops this puzzle's bookkeeping WITHOUT touching the world, for a floor about to be rebuilt (held positions are absolute). */
     public static void forget() {
         anchor = null;
         standaloneOrigin = null;

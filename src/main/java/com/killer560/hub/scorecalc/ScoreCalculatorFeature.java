@@ -56,25 +56,12 @@ import java.util.regex.Pattern;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Dungeon Score Calculator: live estimate of the Catacombs score, S+ secrets needed, and 270/300 alerts.
- * <p>
- * Data (same sources the {@code DungeonListener}, the {@code ScoreCalculation} and the
- * {@code ScoreCalculation} read, matched on formatting-stripped text):
- * <ul>
- * <li>Tab list: {@code Secrets Found: N}, {@code Secrets Found: X%}, {@code Crypts: N}, {@code Completed Rooms: N},
- * {@code Team Deaths: N}, {@code Puzzles: (N)} and each puzzle's {@code [✔]/[✖]/[✦]} line.</li>
- * <li>Sidebar: {@code Cleared: X% (N)} and {@code Time Elapsed: 1m 2s}.</li>
- * <li>Chat (via {@link ChatObserver}, dungeon-gated, exact lines): {@code A Prince falls. +1 Bonus Score},
- * {@code A Bat has been slain. +1 Bonus Score} (Murkbat;), the Watcher's "You have proven
- * yourself" line for blood-done, and other mods' party announcements ("Mimic Killed!" etc., the list).</li>
- * <li>Mimic: a baby {@link Zombie} dying on F6/F7 outside the boss (/ the reference entity
- * event 3), polled from the tick loop the same way {@code DungeonInfoFeature} does it.</li>
- * <li>Boss room: the reference {@code DungeonListener.getBoss} coordinates, OR {@link LiveMapFeature#isInBoss}; latched.</li>
- * <li>Paul (EZPZ +10): Hypixel's keyless election endpoint (the reference also
- * counts the minister's perk), falling back to {@link ScoreboardExtraData}'s cached election data.</li>
- * </ul>
- * The math lives in {@link ScoreCalculator}. Everything here only runs while the master toggle is on and
- * {@link DungeonState#isInDungeon()}; state resets whenever a new dungeon world is entered.
+ * Dungeon Score Calculator: live estimate of the Catacombs score, S+ secrets needed, and 270/300 alerts, read from formatting-stripped text: the tab list (secrets, crypts,
+ * completed rooms, team deaths, each puzzle's state), the sidebar ("Cleared: X% (N)", time elapsed), dungeon-gated chat (Prince and Murkbat bonus lines, the Watcher's
+ * "You have proven yourself" for blood-done, other mods' party announcements), a baby {@link Zombie} dying on F6/F7 outside the boss (mimic, polled from the tick loop like
+ * {@code DungeonInfoFeature}), the boss room (per-floor coordinates or {@link LiveMapFeature#isInBoss}, latched) and Paul (EZPZ +10) from Hypixel's keyless election endpoint,
+ * falling back to {@link ScoreboardExtraData}'s cache. The math lives in {@link ScoreCalculator}.
+ * Everything here only runs while the master toggle is on and {@link DungeonState#isInDungeon()}; state resets on a new dungeon world.
  */
 public final class ScoreCalculatorFeature {
 
@@ -82,17 +69,15 @@ public final class ScoreCalculatorFeature {
     public static final String ELEMENT_ID = "score_calculator";
     private static final String CHAT_NAME = "Score Calculator";
 
-    // ---- tab list (the reference DungeonListener regexes, loosened to tolerate surrounding whitespace) ----
     private static final Pattern TAB_SECRETS_PERCENT = Pattern.compile("^\\s*Secrets Found: ([\\d.]+)%\\s*$");
     private static final Pattern TAB_SECRETS_COUNT = Pattern.compile("^\\s*Secrets Found: (\\d+)\\s*$");
     private static final Pattern TAB_CRYPTS = Pattern.compile("^\\s*Crypts: (\\d+)\\s*$");
     private static final Pattern TAB_COMPLETED_ROOMS = Pattern.compile("^\\s*Completed Rooms: (\\d+)\\s*$");
-    // The reference "^Team Deaths: (\d+)$"; BetterMap strips "(n)" parentheses - accept both.
+    // Team Deaths: BetterMap strips the "(n)" parentheses - accept both.
     private static final Pattern TAB_DEATHS = Pattern.compile("^\\s*(?:Team )?Deaths: \\(?(\\d+)\\)?\\s*$");
     private static final Pattern TAB_PUZZLE_COUNT = Pattern.compile("^\\s*Puzzles: \\((\\d+)\\)\\s*$");
     public static final Pattern TAB_PUZZLE = Pattern.compile("^\\s*(\\w+(?: \\w+)*|\\?\\?\\?): \\[([✖✔✦])] ?(?:\\((\\w+)\\))?\\s*$");
 
-    // ---- sidebar ----
     private static final Pattern SIDEBAR_CLEARED = Pattern.compile("Cleared: (\\d+)%(?: \\((\\d+)\\))?");
     private static final Pattern SIDEBAR_ELAPSED = Pattern.compile("Time Elapsed: (?:(\\d+)h ?)?(?:(\\d+)m ?)?(?:(\\d+)s)?");
 
@@ -102,18 +87,14 @@ public final class ScoreCalculatorFeature {
     private static final Pattern WATCHER_DONE = Pattern.compile("^\\[BOSS] The Watcher: You have proven yourself\\. You may pass\\.");
     public static final Pattern RUN_START = Pattern.compile("^\\[NPC] Mort: Here, I found this map when I first entered the dungeon\\.$");
     private static final Pattern PARTY_MESSAGE = Pattern.compile("^Party > .*?: (.+)$");
-    // The reference DungeonListener party-assist lists (+ the marker strings).
+    // Party-assist message lists and their marker strings.
     private static final Set<String> MIMIC_PARTY = Set.of("mimic killed", "mimic slain", "mimic killed!", "mimic dead",
             "mimic dead!", "$skytils-dungeon-score-mimic$");
     private static final Set<String> PRINCE_PARTY = Set.of("prince killed", "prince slain", "prince killed!", "prince dead",
             "prince dead!", "$skytils-dungeon-score-prince$");
     private static final Set<String> BAT_PARTY = Set.of("bat killed", "bat slain", "bat killed!", "bat dead", "bat dead!",
             "$skytils-dungeon-score-bat$");
-    /**
-     * A party line with its sender, for the bat: the Murkbat bonus is one per PLAYER (see
-     * {@link ScoreCalculator#BAT_BONUS_CAP}), so a party mate's "Bat Killed!" counts for that mate. Hypixel's party shape,
-     * anchored, the name {@code [A-Za-z0-9_]{1,16}} and the body bounded.
-     */
+    /** A party line with its sender, for the bat: the Murkbat bonus is one per PLAYER ({@link ScoreCalculator#BAT_BONUS_CAP}), so a mate's "Bat Killed!" counts for that mate. */
     private static final Pattern PARTY_SENDER = Pattern.compile("^Party > (?:\\[[^\\]]{1,24}] )?([A-Za-z0-9_]{1,16}): (.{1,256})$");
     /** Key for this client's own bat line when the player's name cannot be read. */
     private static final String SELF_KEY = "\u0000self";
@@ -168,7 +149,6 @@ public final class ScoreCalculatorFeature {
     /** A PUZZLE FAIL line named Blaze this run: no later kill or party message counts it, until Architect resets it. */
     private static boolean blazeFailed;
 
-    // ---- Paul (shared across runs) ----
     private static volatile Boolean fetchedPaul = null;
     private static volatile long electionFetchedAtMs = 0L;
     private static volatile boolean electionInFlight = false;
@@ -191,15 +171,8 @@ public final class ScoreCalculatorFeature {
 
 
     /**
-     * Whether anything wants this run's estimate: the Score Calculator itself, or a map's Extra Info section.
-     *
-     * <p>killer560 (2026-10-07): "I have the extra info overlay on for the map but the info isn't coming up below the
-     * map." The tracking below used to run only with Score Calculator on - off in a fresh config - so Extra Info had
-     * nothing to show unless a second, unrelated feature was switched on too. The TRACKING (tab list, sidebar, the
-     * bonus chat lines, the formula) now runs for either consumer. Everything that DOES something - the 270/300
-     * titles and party messages, the bonus-kill party alerts, the Party Interop flags, the election fetch and the
-     * Score Calculator's own HUD - still needs Score Calculator on, so turning on Extra Info sends and draws nothing
-     * new beyond the map's own lines.
+     * Whether anything wants this run's estimate: the Score Calculator itself, or a map's Extra Info section. The TRACKING runs for either; everything that DOES
+     * something (270/300 titles and party messages, bonus-kill alerts, Party Interop flags, election fetch, the HUD) still needs Score Calculator on.
      */
     public static boolean estimateWanted() {
         ScoreCalculatorConfig cfg = ScoreCalculatorConfig.getInstance();
@@ -277,12 +250,9 @@ public final class ScoreCalculatorFeature {
         LOGGER.info("[ScoreCalc] New dungeon run tracked (floor={})", DungeonState.getFloor());
     }
 
-    /** The reference {@code DungeonListener.getBoss}: per-floor "past the room grid" coordinates, latched for the run. */
+    /** Per-floor "past the room grid" boss coordinates, latched for the run. */
     private static void updateBoss(Minecraft client) {
-        // Nothing latches in the run's first 2 s: the world-change placeholder position settles, and LiveMap drops the
-        // LAST run's boss latch on its own tick, which runs after this one. Going straight from one boss into the next run
-        // (a held run dropped) read that stale latch here, so the whole new run counted as in the boss and Color Portal
-        // never tinted the Watcher's portal (portaltint3-1130).
+        // Nothing latches in the run's first 2 s: LiveMap drops the LAST run's boss latch on its own tick, after this one, so a stale latch would count the new run as in the boss.
         if (runTicks < 40) {
             return;
         }
@@ -332,11 +302,8 @@ public final class ScoreCalculatorFeature {
         }
     }
 
-    /** Bonus-kill party alerts (moved from {@code DungeonInfoFeature} 2026-09-21 - see this class's doc).
-     *  Only ever called from a self-detected kill (the real baby-zombie death / exact Hypixel bonus-score
-     *  chat line) - a kill only known about because another mod announced it in party chat never reaches
-     *  here, so this can't double up with that announcement. The interop check is still kept as a second
-     *  guard for the case where our own detection and a party mate's mod both fire in the same tick. */
+    /** Bonus-kill party alerts. Only called from a self-detected kill (a kill known only from another mod's party announcement never reaches here);
+     *  the interop check stays as a guard for both firing in one tick. */
     private static void maybeSendKillAlert(String label, boolean enabled, String message, PartyInteropState.Flag flag) {
         if (!enabled) return;
         if (InteropFeature.alreadyAnnouncedInParty(flag)) {
@@ -346,11 +313,7 @@ public final class ScoreCalculatorFeature {
         TranslateFeature.sendGenerated(message, "pc");
     }
 
-    /**
-     * The tab list's "Crypts: N" right now, or -1 when there is no such line - read fresh, whatever this feature's own
-     * settings are. For Auto Routes' crypt node, which watches it rise after its own weapon use; the same pattern the
-     * score calculator reads, so the two can never disagree about what a crypt line looks like.
-     */
+    /** The tab list's "Crypts: N" right now, or -1 when there is no such line, read fresh whatever the settings; Auto Routes' crypt node watches it rise. */
     public static int tabCrypts(Minecraft client) {
         if (client.getConnection() == null) return -1;
         for (PlayerInfo info : client.getConnection().getListedOnlinePlayers()) {
@@ -364,8 +327,7 @@ public final class ScoreCalculatorFeature {
 
     private static void readTabList(Minecraft client) {
         if (client.getConnection() == null) return;
-        // No sim branch: the dungeon sim publishes a Hypixel-shaped tab list (roomsim.SimTabList), so the
-        // score HUD reads the same lines in the sim as on Hypixel.
+        // No sim branch: the dungeon sim publishes a Hypixel-shaped tab list, so the score HUD reads the same lines.
         int completedPuzzles = 0;
         int failedPuzzles = 0;
         boolean sawPuzzleHeader = false;
@@ -424,8 +386,7 @@ public final class ScoreCalculatorFeature {
             puzzleStates = Map.copyOf(states);
         }
         if (matchedAny) {
-            // The tab list is server-sent and identical for everyone in the run, so these are SELF facts -
-            // no other mod and no relay is needed for them. Shared so Party Interop has one place to read.
+            // The tab list is identical for everyone in the run, so these are SELF facts; shared so Party Interop has one place to read.
             PartyInteropState.offerCounter(PartyInteropState.Counter.SECRETS_FOUND, secretsFound, InteropSource.SELF, null);
             PartyInteropState.offerCounter(PartyInteropState.Counter.CRYPTS, crypts, InteropSource.SELF, null);
             PartyInteropState.offerCounter(PartyInteropState.Counter.DEATHS, deaths, InteropSource.SELF, null);
@@ -495,17 +456,14 @@ public final class ScoreCalculatorFeature {
             if (!princeKilled) {
                 princeKilled = true;
                 if (!acts) return;
-                // The bonus-score line is public server chat identical for the whole party, so this is a
-                // SELF fact for Party Interop - same as DungeonInfoFeature used to offer it.
+                // The bonus-score line is public chat identical for the whole party: a SELF fact for Party Interop.
                 PartyInteropState.offerFlag(PartyInteropState.Flag.PRINCE_KILLED, InteropSource.SELF, null);
                 maybeSendKillAlert("Prince", cfg.isPrinceAlertEnabled(), cfg.getPrinceAlertMessage(), PartyInteropState.Flag.PRINCE_KILLED);
             }
             return;
         }
         if (BAT_KILLED.matcher(plain).matches()) {
-            // The Murkbat bonus line is Hypixel's to the player who earned it, like the Prince's. Unlike the Prince it
-            // is one per player (ScoreCalculator.BAT_BONUS_CAP), so it is HIS bonus: keyed on his name, which is also
-            // the key his own "Bat Killed!" party echo lands on.
+            // The Murkbat bonus is Hypixel's to the player who earned it, one per player (ScoreCalculator.BAT_BONUS_CAP): keyed on his name, which his own "Bat Killed!" party echo also lands on.
             if (batKillers.add(selfKey())) {
                 if (!acts) return;
                 PartyInteropState.offerFlag(PartyInteropState.Flag.BAT_KILLED, InteropSource.SELF, null);
@@ -518,7 +476,7 @@ public final class ScoreCalculatorFeature {
         }
         if (cfg.isChatPuzzleDone()) {
             if (plain.startsWith("PUZZLE SOLVED! ")) {
-                // Hypixel sends this line for Tic Tac Toe (real logs) and never for Blaze.
+                // Hypixel sends this line for Tic Tac Toe and never for Blaze.
                 Matcher solved = PUZZLE_SOLVED.matcher(plain);
                 if (solved.matches() && solved.group(1).toLowerCase(Locale.ROOT).contains("tic tac toe")) {
                     markChatDone(TTT_KEY);
@@ -545,10 +503,8 @@ public final class ScoreCalculatorFeature {
             return;
         }
         if (WATCHER_DONE.matcher(plain).find()) {
-            // The Pre-Boss Warning shows on this line, the moment the Portal Entry split starts (killer560, 2026-11-01),
-            // not on the next half-second poll. Read the tab list and the sidebar first (the last poll can be half a
-            // second old: testkit 1101-dhud-preboss once warned "Cleared 13%"), and BEFORE expectingBloodUpdate is set,
-            // or a "Cleared" change from before the line reads as blood's own clear (it once warned 84% for 88%).
+            // The Pre-Boss Warning shows on this line, not the next half-second poll: read the tab list and sidebar first (the last poll can be stale),
+            // and BEFORE expectingBloodUpdate is set, or a "Cleared" change from before the line reads as blood's own clear.
             Minecraft mc = Minecraft.getInstance();
             if (tabDataSeen && mc.level != null && mc.player != null) {
                 readTabList(mc);
@@ -613,9 +569,7 @@ public final class ScoreCalculatorFeature {
 
 
     private static void recalculate(ScoreCalculatorConfig cfg) {
-        // A mimic killed in a room nobody from this client ever entered is the one bonus point a lone client
-        // genuinely cannot see. Party Interop supplies it when someone else's mod announced it in party chat
-        // (or when our own relay carried it); with Party Interop off, this is exactly as before.
+        // A mimic killed in a room this client never entered is the one bonus point a lone client cannot see; Party Interop supplies it from a mate's announcement.
         if (!mimicKilled && InteropFeature.mimicKilled()) {
             mimicKilled = true;
             LOGGER.info("[ScoreCalc] Mimic marked killed by Party Interop");
@@ -627,8 +581,7 @@ public final class ScoreCalculatorFeature {
                 bloodDone, inBoss, mimicKilled, princeKilled, batKillers.size(), isPaul(cfg), cfg.isAssumeSpiritPet());
         ScoreCalculator.Result result = ScoreCalculator.calculate(inputs);
         if (inBoss && clearedPercent >= 100 && sidebarScore > 0 && sidebarScore != result.total()) {
-            // In the boss Hypixel shows its exact live score in the sidebar (304, then 301 = the end screen's 301, 11-30);
-            // the estimate misses bonus kills nobody here saw, so the total is Hypixel's and the bonus takes up the gap.
+            // In the boss Hypixel shows its exact live score in the sidebar; the estimate misses bonus kills nobody here saw, so the total is Hypixel's and the bonus takes up the gap.
             result = new ScoreCalculator.Result(sidebarScore, result.skill(), result.explore(), result.roomScore(),
                     result.secretScore(), result.speed(), result.bonus() + sidebarScore - result.total(), result.totalRooms(),
                     result.totalSecrets(), result.secretsNeeded(), result.secretsRemaining(), ScoreCalculator.rank(sidebarScore));
@@ -641,8 +594,7 @@ public final class ScoreCalculatorFeature {
         ScoreWarnings.check(cfg, inputs, result, runTicks);
         com.killer560.hub.splittimers.SplitTimersFeature.onScore(result.total());
         if (!cfg.isEnabled()) {
-            // Calculator off: the 270/300 title popups and party messages still fire (killer560, 2026-11-03: "i should be
-            // able to send the 300 score messages as well with it off not just the hud"); no chat note.
+            // Calculator off: the 270/300 title popups and party messages still fire; no chat note.
             if (!said300 && result.total() >= 300) {
                 said300 = true;
                 said270 = true;
@@ -703,11 +655,7 @@ public final class ScoreCalculatorFeature {
         }
     }
 
-    /** Manual "Send Now" for the 270/300 party message - moved here from {@code DungeonInfoFeature}
-     *  2026-09-21 (reuses this class's own {@code party270Message}/{@code party300Message} text instead of
-     *  the separate, dead-toggle copies that used to live in {@code DungeonInfoConfig}, so there's exactly
-     *  one 270/300 message to edit, not two). Sends immediately regardless of the automatic threshold /
-     *  once-per-run gates below - killer560 asking for it explicitly overrides those. */
+    /** Manual "Send Now" for the 270/300 party message (reuses {@code party270Message}/{@code party300Message}); sends at once, ignoring the automatic threshold and once-per-run gates. */
     public static void sendParty270Now() {
         TranslateFeature.sendGenerated(ScoreCalculatorConfig.getInstance().getParty270Message(), "pc");
     }
@@ -800,8 +748,7 @@ public final class ScoreCalculatorFeature {
     /** The inputs behind {@link #currentResult()}, or null. */
     public static ScoreCalculator.Inputs currentInputs() { return DungeonState.isInDungeon() ? lastInputs : null; }
 
-    /** The tab list's name for a room database puzzle name: the two blaze rooms are one puzzle, "Higher Or Lower"; every other
-     *  puzzle room is listed under its own name (checked against the room database, 2026-11-27). The one alias table. */
+    /** The tab list's name for a room database puzzle name: the two blaze rooms are one puzzle, "Higher Or Lower"; every other puzzle room is listed under its own name. */
     public static String tabPuzzleName(String roomName) {
         String lower = roomName.trim().toLowerCase(Locale.ROOT);
         return lower.equals("higher blaze") || lower.equals("lower blaze") ? "Higher Or Lower" : roomName;
@@ -818,9 +765,7 @@ public final class ScoreCalculatorFeature {
         return c == null ? 0 : c;
     }
 
-    // ---- read-only accessors for the Dungeon Map's "Extra Info" panel (killer560, 2026-09-27) ----
-    // The map never re-derives mimic/prince/bat state or the score formula itself - it only reads what this
-    // class already tracks, exactly like this class's own HUD (buildLines above) does.
+    // Read-only accessors for the Dungeon Map's Extra Info panel: it reads what this class tracks and never re-derives the formula.
 
     public static boolean isMimicKilled() { return DungeonState.isInDungeon() && mimicKilled; }
 
@@ -828,22 +773,15 @@ public final class ScoreCalculatorFeature {
 
     public static boolean isBatKilled() { return DungeonState.isInDungeon() && !batKillers.isEmpty(); }
 
-    /** The Murkbat bonus this run counts: one per player known to have had it, at most
-     *  {@link ScoreCalculator#BAT_BONUS_CAP}. */
+    /** The Murkbat bonus this run counts: one per known player, at most {@link ScoreCalculator#BAT_BONUS_CAP}. */
     public static int batBonus() {
         return DungeonState.isInDungeon() ? Math.min(ScoreCalculator.BAT_BONUS_CAP, batKillers.size()) : 0;
     }
 
     public static int getCrypts() { return DungeonState.isInDungeon() ? crypts : 0; }
 
-    /**
-     * Same "S+ Secrets" readout {@link #buildLines} shows on this feature's own HUD, exposed for the Dungeon
-     * Map's Extra Info panel so it reuses this run's live estimate instead of re-deriving the formula -
-     * {@link ScoreCalculator#calculate} already assumes every room/puzzle ends up done (room score maxed,
-     * skill only docked for deaths/failed puzzles already taken) while keeping the CURRENT bonus/speed as
-     * they stand, which is exactly "assuming the current amount of crypts/status of the other things, not
-     * that they are done but as is" (killer560, 2026-09-27).
-     */
+    /** Same "S+ Secrets" readout as {@link #buildLines} shows on this feature's own HUD, for the Dungeon Map's Extra Info panel:
+     *  {@link ScoreCalculator#calculate} assumes every room/puzzle ends up done while keeping the CURRENT bonus and speed. */
     public static String secretsNeededSummary() {
         ScoreCalculator.Result r = currentResult();
         if (r == null || r.secretsNeeded() < 0) return "?";
@@ -853,16 +791,9 @@ public final class ScoreCalculatorFeature {
     }
 
     /**
-     * The Dungeon Map HUD's Extra Info lines, drawn under the map (killer560, 2026-10-07). One list for both the
-     * drawing and the HUD box, so the box is always exactly these lines. Before the first estimate of a run the
-     * numbers read "?" rather than the section vanishing; {@code demo} is the HUD editor's sample.
-     *
-     * <p>Always exactly two rows (killer560, 2026-10-07: "Try to make it smaller and only take up 2 rows"), laid out the
-     * way the reference lays its map info out since 2026-10-15 ("Make the extra info overlay look more like another mod's...
-     * right now there is lots of space to be used and it is used poorly"): the secrets as found / needed for S+ / the
-     * floor's total, and crypts; then score, deaths and the bonus kills as M (Mimic, Floor 6 and up), P (Prince) and B
-     * (the Murkbat bat), green when done and red when not ("Abbreviate Mimic to M, Prince to P and Bat to B"), split by
-     * bars. Each row is drawn centered under the map. B carries a count when more than one player's bat bonus is known.
+     * The Dungeon Map HUD's Extra Info lines, drawn under the map: one list for both the drawing and the HUD box. Before the first estimate of a run the numbers read "?";
+     * {@code demo} is the HUD editor's sample. Always two rows centered under the map: secrets found / needed for S+ / floor total, and crypts; then score, deaths and the
+     * bonus kills as M (Mimic, F6+), P (Prince) and B (Murkbat; a count when more than one player's bat is known), green when done and red when not, split by bars.
      */
     public static List<String> mapInfoLines(boolean demo) {
         ScoreCalculator.Result r = demo ? new ScoreCalculator.Result(302, 100, 100, 60, 40, 100, 2, 36, 60, 57, 3, "S+")
@@ -876,7 +807,7 @@ public final class ScoreCalculatorFeature {
         } else {
             String sc = r.total() < 270 ? "§c" : r.total() < 300 ? "§e" : "§a";
             score = "§6Score: " + sc + r.total() + " §7(" + sc + r.rank() + "§7)";
-            // The blue number is what you still need to find, not the total the S+ score wants (killer560, 2026-10-19).
+            // The blue number is what you still need to find, not the total the S+ score wants.
             String needed = r.secretsNeeded() < 0 ? "?" : r.secretsNeeded() == Integer.MAX_VALUE ? "§c-"
                     : (r.secretsRemaining() <= 0 ? "§a" : "§b") + Math.max(0, r.secretsRemaining());
             String total = r.totalSecrets() > 0 ? "§7/§e" + r.totalSecrets() : "";
@@ -931,16 +862,14 @@ public final class ScoreCalculatorFeature {
     private static final int SCORE_YELLOW = 0xFFFF55;
 
     private static int scoreColor(int score, ScoreCalculatorConfig cfg) {
-        // The reference MapInfo.colorizeScore: red < 270, yellow < 300, green 300+ (red and green are his colors now).
+        // red < 270, yellow < 300, green 300+.
         return score < 270 ? cfg.getBadColor() : score < 300 ? SCORE_YELLOW : cfg.getGoodColor();
     }
 
     private static final ScoreCalculator.Result DEMO_RESULT =
             new ScoreCalculator.Result(302, 100, 100, 60, 40, 100, 2, 36, 60, 57, 3, "S+");
 
-    // The HUD's lines as last built, and every input they were built from (render thread only). The element drew,
-    // measured and re-measured them from a fresh buildLines on every frame - about 20 segments, their strings and
-    // lists, 7 KB a frame (95-perf-features, 2026-10-15) - while the score behind them changes every 10 ticks at most.
+    // The HUD's lines as last built, and every input they were built from (render thread only); the score changes every 10 ticks at most, so a rebuild per frame is skipped.
     private static List<List<Segment>> cachedLines = List.of();
     private static int[][] cachedSegmentX = new int[0][];
     private static net.minecraft.client.gui.Font cachedWidthFont;
@@ -1090,7 +1019,7 @@ public final class ScoreCalculatorFeature {
             boolean p = !demo && princeKilled;
             line.add(new Segment("Prince: ", LABEL));
             line.add(new Segment(p ? "✔" : "✘", p ? GOOD : BAD));
-            // The Murkbat bonus, beside the Prince's (2026-10-07), with a count when more than one player had it.
+            // The Murkbat bonus, beside the Prince's, with a count when more than one player had it.
             int b = demo ? 1 : Math.min(ScoreCalculator.BAT_BONUS_CAP, batKillers.size());
             line.add(new Segment("  Bat: ", LABEL));
             line.add(new Segment(b > 0 ? "✔" : "✘", b > 0 ? GOOD : BAD));
@@ -1151,9 +1080,7 @@ public final class ScoreCalculatorFeature {
 
         @Override
         public boolean isEnabledInSettings() {
-            // Setting only. In a dungeon and not on p3sim (killer560, 2026-09-21: it is a boss-practice
-            // server with no real run to score) are both still enforced in render(), which is where the draw
-            // stamp is taken - so the HUD editor gets them from the drawing rather than from a copy here.
+            // Setting only: "in a dungeon, not on p3sim" is enforced in render(), where the draw stamp is taken, so the HUD editor gets it from the drawing.
             return ScoreCalculatorConfig.getInstance().isEnabled();
         }
 

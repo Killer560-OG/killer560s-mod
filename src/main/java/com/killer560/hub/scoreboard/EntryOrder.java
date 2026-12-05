@@ -13,21 +13,9 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * One of the Custom Scoreboard's ordered lists (lines, events, chunked stats) in the model: the entries that
- * are ON the board, top to bottom, and an "available" pool of everything else (killer560, 2026-10-07: "draggable to be
- * in order and... the add and trashcan system the reference uses instead of an individual toggle system"). There is no
- * per-entry on/off flag any more - an entry is drawn exactly when it is in {@link #active()}, in that order; the
- * trash can moves it to the pool and Add puts it back at the end.
- *
- * <p>Saved as {@code {"active": [...], "available": [...]}}. An id in neither (a line added in a newer build) joins
- * the board right after the nearest entry before it in the default order if it is on by default, else the pool.
- *
- * <p>Before this, each list was {@code [{"id": ..., "enabled": ...}, ...]} under the old keys ({@code entries},
- * {@code events}, {@code chunkedStats}), drawn in saved order with the disabled ones skipped. {@link #load} reads that
- * when the new key is missing - with the old loader's own rules for ids the file did not name - and keeps exactly the
- * enabled ids in exactly their saved order, so an existing board draws the same lines in the same order after the
- * update. {@link #toLegacyJson} is still written beside the new key, so a jar from before this change (or a friend's,
- * receiving shared settings) reads the same board rather than its defaults.
+ * One of the Custom Scoreboard's ordered lists (lines, events, chunked stats): the entries ON the board in order, plus a pool of the rest.
+ * Saved as {@code {"active": [...], "available": [...]}}; an id in neither joins after its nearest default-order predecessor if on by default, else the pool.
+ * {@link #load} migrates the old toggle lists, and {@link #toLegacyJson} still writes them so older jars read the same board.
  */
 public final class EntryOrder<E extends Enum<E>> {
 
@@ -70,8 +58,7 @@ public final class EntryOrder<E extends Enum<E>> {
         }
     }
 
-    /** Puts {@code id} on the board at {@code index} (clamped); no-op if it is already on it. The visual editor's drop
-     *  of a not-active entry onto the board. */
+    /** Puts {@code id} on the board at {@code index} (clamped); no-op if already on it. */
     public void insert(E id, int index) {
         if (id != null && !active.contains(id)) {
             active.add(Math.max(0, Math.min(active.size(), index)), id);
@@ -86,10 +73,7 @@ public final class EntryOrder<E extends Enum<E>> {
 
     public boolean remove(E id) { return active.remove(id); }
 
-    /**
-     * Moves the entry at {@code from} so it ends up at index {@code to} of the resulting list (both clamped). This is
-     * a drag-and-drop: {@code to} is the insertion slot counted with the dragged entry already lifted out.
-     */
+    /** Moves the entry at {@code from} to slot {@code to}, counted with the dragged entry already lifted out (both clamped). */
     public void move(int from, int to) {
         if (from < 0 || from >= active.size()) return;
         E e = active.remove(from);
@@ -124,7 +108,7 @@ public final class EntryOrder<E extends Enum<E>> {
         return o;
     }
 
-    /** The pre-2026-10-07 shape: board entries enabled in order, then the pool disabled. */
+    /** The legacy shape: board entries enabled in order, then the pool disabled. */
     public JsonArray toLegacyJson() {
         JsonArray array = new JsonArray();
         for (E e : active) {
@@ -182,11 +166,7 @@ public final class EntryOrder<E extends Enum<E>> {
         active.addAll(loaded);
     }
 
-    /**
-     * The old {@code loadRows} exactly (saved order, unknown ids dropped; an id the file does not name is inserted
-     * right after the nearest id before it in the default order with its default state, or at the end), then the
-     * board is the enabled rows in that order.
-     */
+    /** The old {@code loadRows} rules (saved order, unknown ids dropped, unnamed ids inserted after their default predecessor); the board is the enabled rows. */
     private void loadLegacy(JsonArray array) {
         List<E> ids = new ArrayList<>();
         List<Boolean> on = new ArrayList<>();

@@ -24,114 +24,44 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The real Hypixel dungeon "Ice Fill" puzzle, playable inside the room sim: cross the three sheets of ice
- * without stepping on a block you have already used.
- *
- * <h2>The rules, as killer560 described them on 2026-09-30</h2>
- *
- * "For icefill it shouldnt teleport me. Those blocks for the path should be regular ice. ONce i walk on them
- * they go to packed ice. If i step on packed ice again it breaks that section of the ice fill and it
- * regenerates 2 seconds later for me to try again no teleporting."
- *
- * So: every tile of the fill starts as {@code minecraft:ice}; standing on one turns it to
- * {@code minecraft:packed_ice}, which is the "you have used this one" mark; standing on a packed tile is the
- * failure, and the failure breaks THAT SECTION - every one of its blocks goes to air - and lays it back as
- * fresh regular ice {@link #REGEN_TICKS} ticks later. <b>Nothing teleports the player, ever.</b>
- *
- * <h2>The rules he added on 2026-10-01</h2>
+ * The Hypixel "Ice Fill" puzzle, playable inside the room sim: cross the three sheets of ice without stepping on a
+ * block already used. Every tile starts as {@code minecraft:ice}; standing on one turns it to packed ice (the "used"
+ * mark); standing on a packed tile fails the SECTION, which goes to air and comes back as fresh ice
+ * {@link #REGEN_TICKS} ticks later. Nothing ever teleports the player.
  *
  * <ul>
- *   <li><b>One section is live at a time.</b> "If i complete the first section then the second section should
- *       start working and the first section should no longer be able to be broken." {@link #activeSection} is
- *       that section; one below it is finished and inert, one above it is not live yet. Only the live one can
- *       fail, which is what lets him walk back over section 1's packed ice to reach section 2.</li>
- *   <li><b>Jumping fails it.</b> "If i leave the block that I am on by jumping or teleporting then it should
- *       break that section." {@link #AIRBORNE_FAIL_TICKS} consecutive airborne ticks on the live section is a
- *       jump.</li>
- *   <li><b>A short etherwarp does not.</b> "If i etherwarp to a block directly touching the block I am
- *       currently on thought (ice block) then it is ok." So the test is adjacency, not whether a teleport
- *       happened - and the same {@link #touching} test covers a walked step, a one-block warp and a warp right
- *       off the fill, because those are not three rules, they are one.</li>
- *   <li><b>Only the failed section regenerates</b>, not all three, now that the earlier ones are inert.</li>
- *   <li><b>The water goes</b> at arm time, and <b>the iron bars go</b> when the fill is crossed - see
- *       {@link #bindAt} and {@link #openChests}.</li>
+ *   <li>One section is live at a time ({@link #activeSection}): earlier ones are finished and inert, later ones not live yet.</li>
+ *   <li>Jumping fails it ({@link #AIRBORNE_FAIL_TICKS} airborne ticks); a warp to a block touching the current one does
+ *       not ({@link #touching}, one rule for a walked step, a short warp and a warp off the fill).</li>
+ *   <li>The water goes at arm time and the iron bars when the fill is crossed, see {@link #bindAt} and {@link #openChests}.</li>
  * </ul>
  *
- * <h2>What a "section" is, and why</h2>
+ * <p>A section is one of the three bundled FLOORS ({@code ice-fill-floors.json}, {@code [floor][pattern][waypoint]}),
+ * which is also one physical slab of ice in the room capture; every pattern of a floor shares its entry and exit tile.
+ * The route is never written into a bound room: arming only resets the slabs to regular ice. The bundled waypoints
+ * identify the anchor (see {@link SimRoomPuzzles#bestAnchor}) and give each section its bounding box and exit tile.
+ * The only trigger is the block under the player being one of this fill's own blocks, so it cannot fire outside the room.
  *
- * A section is one of the three bundled FLOORS, which is also one physical slab of ice in the room. That is
- * not a reading of the sentence, it is what the room and the data both are:
- *
- * <ul>
- *   <li>{@code assets/killer560smod/puzzles/ice-fill-floors.json}'s own top-level shape is
- *       {@code [floor][pattern][waypoint]} - three floors, each with several possible layouts.
- *       {@code IceFillSolverFeature}'s class doc says the same in words: "3 real floors, each with several
- *       possible real ice layouts".</li>
- *   <li>Every pattern of a given floor starts and ends on the same tile - floor 0 (15,70,7) to (15,70,10),
- *       floor 1 (15,71,12) to (15,71,17), floor 2 (15,72,19) to (15,72,26) - so a floor's entry and exit are
- *       fixed properties of the room and only the route between them varies.</li>
- *   <li>Decoding the shipped {@code Ice_Path}-style capture {@code assets/killer560smod/rooms/Ice_Fill.json}
- *       shows exactly three separate slabs of {@code minecraft:ice}, one per floor, at three different
- *       heights, and each slab's footprint is exactly the bounding box of one floor's waypoints (3x4 / 5x6 /
- *       7x8, rotated). There is a solid non-ice step between one slab and the next.</li>
- * </ul>
- *
- * A section is therefore the unit the room is physically built out of, and "that section breaks" means that
- * slab disappears - not the whole fill, and not one tile.
- *
- * <h2>What changed from the first version of this class, and why</h2>
- *
- * The first version laid the bundled route as packed ice, melted the rest of each slab so only the route was
- * left, and on a failure teleported the player back to the first tile. All three are gone:
- *
- * <ul>
- *   <li><b>The teleport was the "walk off any ledge and end up in Ice Fill" bug.</b> Its fall check was
- *       {@code if (player.getY() < requiredTile.getY() - 1.5) fail()} with no test that the player was
- *       anywhere near this room, so any drop of about two blocks anywhere on the floor - any room, any ledge -
- *       failed the Ice Fill and teleported him onto its first tile. There is no fall check at all now: the only
- *       thing that can fire a rule is the block under the player's feet being one of this fill's own blocks,
- *       which cannot happen outside the room.</li>
- *   <li><b>Melting the slab down to the route</b> was needed only because the old fail rule ("the tile you
- *       left is gone") cannot bite while there is solid ice either side of the route. The new rule marks tiles
- *       instead of removing them, so the slabs are left exactly as captured - which is also the real puzzle:
- *       a full sheet you have to cross without repeating yourself, rather than a corridor with the answer
- *       already carved into it.</li>
- *   <li><b>The route is no longer written into a bound room at all.</b> Arming only resets the slabs to
- *       regular ice, so a capture taken part-walked starts fresh.</li>
- * </ul>
- *
- * <p>The bundled waypoints are still real data and still used, for two things: identifying the anchor (every
- * pattern of all three floors lands on ice at database rotation 270 and one block lower - see
- * {@link SimRoomPuzzles#bestAnchor}) and giving each section its bounding box and its exit tile.
- *
- * <p>Gated on {@link SimState#canAct} throughout. Every write to the world happens on the integrated server
- * via {@code server.execute(...)}, never the client thread - same rule as the rest of {@code roomsim}, see
- * {@code SimDoors}' class doc.
+ * <p>Gated on {@link SimState#canAct}; world writes run on the server thread, as in the rest of {@code roomsim}.
  */
 public final class SimIceFillPuzzle {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-roomsim");
 
-    /** How long a broken section stays broken. killer560: "regenerates 2 seconds later" - 2s at 20 tps. */
+    /** How long a broken section stays broken: 2 s at 20 tps. */
     private static final int REGEN_TICKS = 40;
 
     /**
-     * How many consecutive airborne ticks on the active section count as a jump.
-     *
-     * <p>Not one. A jump is airborne for ten or more ticks, so four is unambiguous, while a single-tick blip -
-     * which a step up onto the next slab or the frame after an etherwarp can produce - is not punished. Chosen
-     * to be wrong in the forgiving direction: a missed jump costs him nothing, and a false fail on a legal move
-     * is the bug that makes a puzzle feel broken.
+     * Consecutive airborne ticks on the active section that count as a jump. A jump is airborne for ten or more ticks, so
+     * four is unambiguous while a one-tick blip (a step up, the frame after an etherwarp) is not punished.
      */
     private static final int AIRBORNE_FAIL_TICKS = 4;
 
     private record Pt(int x, int y, int z) {
     }
 
-    // Copied verbatim from ice-fill-floors.json: easy[floor][pattern 0]. Pattern 0 of each floor, because the
-    // real room generates one of several layouts and identifies which live from two fixed block checks; a bind
-    // has no need to pick one at all now (the whole slab is live), and the standalone arena has nothing to
-    // identify from, so it lays pattern 0 rather than a layout that corresponds to nothing.
+    // Copied verbatim from ice-fill-floors.json, easy[floor][pattern 0]: a bind needs no pattern (the whole slab is
+    // live) and the standalone arena has nothing to identify one from.
     private static final Pt[] FLOOR_0 = {
             new Pt(15, 70, 7), new Pt(16, 70, 7), new Pt(16, 70, 8), new Pt(14, 70, 8),
             new Pt(14, 70, 9), new Pt(15, 70, 9), new Pt(15, 70, 10),
@@ -152,7 +82,7 @@ public final class SimIceFillPuzzle {
             new Pt(12, 72, 21), new Pt(12, 72, 25), new Pt(15, 72, 25), new Pt(15, 72, 26),
     };
 
-    /** The three floors, in crossing order. One entry here is one SECTION - see the class doc. */
+    /** The three floors, in crossing order. One entry here is one SECTION. */
     private static final Pt[][] FLOORS = {FLOOR_0, FLOOR_1, FLOOR_2};
 
     /** All three floors' waypoints in real order - the anchor ({@link #ANCHOR}) is the very first one. */
@@ -179,8 +109,7 @@ public final class SimIceFillPuzzle {
     /** Each section's entry tile - the first waypoint of that bundled floor, which every pattern shares. */
     private static volatile List<BlockPos> entryTiles = List.of();
 
-    // What happened, for a scenario to read back (the testkit's 93-solve-icefill forced-break runs). The judge is the
-    // source of truth for "did the auto pause, and did it come back to the right tile", not the auto's own log.
+    // What happened, for a scenario to read back (the judge, not the auto's own log, is the source of truth).
     private static volatile int breakCount = 0;
     private static volatile int lastBrokenSection = -1;
     private static volatile int landingCount = 0;
@@ -199,12 +128,8 @@ public final class SimIceFillPuzzle {
     private static volatile int currentSection = -1;
 
     /**
-     * The one section that is live.
-     *
-     * <p>killer560 (2026-10-01): "if i complete the first section then the second section should start working
-     * and the first section should no longer be able to be broken." So exactly one section can fail at a time.
-     * A section below this one is FINISHED and inert - its packed ice is walked back over on the way to the next
-     * one, and stepping on it must not read as a repeat. A section above it is not live yet.
+     * The one section that is live. A section below it is finished and inert (its packed ice is walked back over to reach
+     * the next one); a section above it is not live yet.
      */
     private static volatile int activeSection = 0;
 
@@ -234,11 +159,8 @@ public final class SimIceFillPuzzle {
     }
 
     /**
-     * Clears any previous arena and lays a fresh ice path anchored so {@code origin} is the first tile.
-     *
-     * <p>A standalone arena is the bundled route and nothing else, so there is nowhere to step wrong except
-     * backward - which is exactly the mistake this puzzle is about. Same rules as a bound room: regular ice,
-     * packed once walked, and a repeat breaks that section for {@link #REGEN_TICKS} ticks.
+     * Clears any previous arena and lays a fresh ice path anchored so {@code origin} is the first tile. A standalone
+     * arena is the bundled route alone, with the same rules as a bound room.
      */
     public static void build(Minecraft client, BlockPos origin) {
         if (!SimState.canAct(client) || origin == null) return;
@@ -251,9 +173,7 @@ public final class SimIceFillPuzzle {
 
         List<int[]> rel = relativePath();
         List<Set<BlockPos>> built = newSectionList();
-        // Sized and pre-filled so a section's exit can be overwritten as the walk passes through it; the last
-        // tile of a section in path order IS that section's exit. relativePath() covers all three floors, so
-        // none of these stays at its placeholder.
+        // Pre-filled so a section's exit can be overwritten as the walk passes it; relativePath() covers all three floors.
         List<BlockPos> exits = new ArrayList<>(FLOORS.length);
         List<BlockPos> entries = new ArrayList<>(FLOORS.length);
         for (int i = 0; i < FLOORS.length; i++) {
@@ -287,30 +207,16 @@ public final class SimIceFillPuzzle {
     }
 
     /**
-     * Arms this puzzle on a REAL captured Ice Fill room, on the room's own ice.
-     *
-     * <p>The anchor is found the way it always was: the bundled waypoints are the room database's own
-     * coordinates and the capture holds ice at every one of them, measured at database rotation 270 and
-     * <b>one block lower</b> than the solver's y. That one-block drop is a property of THIS capture - the
-     * other bound puzzles need no nudge - so it is searched for by {@link SimRoomPuzzles#bestAnchor} and
-     * logged when it is used, rather than written in as a constant nobody could check.
-     *
-     * <p><b>Nothing is carved.</b> Each section is every ice block inside that floor's own bounding box (grown
-     * a block, so a slab slightly wider than its route is caught whole) at that floor's own height, and the
-     * only write is setting them all back to plain ice so a part-walked capture starts fresh. Nothing outside
-     * those three boxes is read or written, and no block that was not already ice is touched.
-     *
-     * <p>Server thread only; called from {@code SimBuilder}'s post-build block.
+     * Arms this puzzle on a real captured Ice Fill room, on the room's own ice. The anchor is searched by
+     * {@link SimRoomPuzzles#bestAnchor} (the capture holds ice at the bundled waypoints one block lower than the solver's y).
+     * Nothing is carved: each section is every ice block inside that floor's bounding box (grown a block) at its height,
+     * and the only write sets them back to plain ice. Server thread only; called from {@code SimBuilder}'s post-build block.
      *
      * @return whether the puzzle was armed
      */
     public static boolean bindAt(ServerLevel level, SimRoomPuzzles.Placement p) {
         List<int[]> rels = new ArrayList<>(WAYPOINTS.length);
-        // THE ICE IS UNDER THE WAYPOINT. The bundled path is FEET positions - decoded 2026-10-01, all 45 tiles of
-        // the identified layout are air with ice directly beneath at no nudge, and identifier pairs match all three
-        // floors only at no nudge. Testing for ice AT the waypoint is what found "dy = -1", and publishing that
-        // nudge moved IceFillSolverFeature's identifier lookups a block down, where none of them match - which is
-        // "the ice fill solver still isnt working in ice fill" (killer560, 2026-10-01).
+        // The ice is under the waypoint: the bundled path is FEET positions, so the ice is one block below with no nudge.
         for (Pt pt : WAYPOINTS) {
             rels.add(new int[]{pt.x(), pt.y() - 1, pt.z()});
         }
@@ -319,8 +225,7 @@ public final class SimIceFillPuzzle {
         SimRoomPuzzles.Anchor anchor = SimRoomPuzzles.bestAnchor(level, p, rels, isIce,
                 new int[]{0, -1, 1, -2, 2}, rels.size() * 3 / 4);
         if (anchor == null) return false;
-        // In-memory only. clearPlaced() would queue air writes at the PREVIOUS arena's positions for the next
-        // server tick, and on a rebuild of the same room those are inside the room just pasted.
+        // In-memory only: clearPlaced() would queue air writes at the previous arena's positions, inside the room just pasted.
         placedBlocks = List.of();
         forget();
 
@@ -376,16 +281,8 @@ public final class SimIceFillPuzzle {
         boundAnchor = anchor;
         activeSection = 0;
 
-        // THE WATER GOES. killer560 (2026-10-01): "there is a bunch of water still in it."
-        //
-        // The capture really does hold it - 143 water blocks, 103 of them at captured y 66, sitting directly
-        // under the fill's lowest slab, plus a shallow spill up to y 70 inside the same x 8..27 / z 11..22
-        // footprint as the slabs. On a floor it reads as the fill being flooded.
-        //
-        // Read out of the CAPTURE rather than scanned out of the world, through the same
-        // {@link SimRoomPuzzles#capturedBlocks} the other binds use, so only the room's own water is touched and
-        // nothing of a neighbor's. A waterlogged stair or fence is a different block state and is left alone -
-        // worth saying, because if any of the flooding survives that is where the rest of it is.
+        // The water goes: the capture holds 143 water blocks under and around the slabs. Read from the capture through
+        // SimRoomPuzzles#capturedBlocks, so only the room's own water is touched (a waterlogged stair or fence is left alone).
         int drained = 0;
         for (BlockPos pos : SimRoomPuzzles.capturedBlocks(p, Blocks.WATER)) {
             if (level.getBlockState(pos).is(Blocks.WATER)) {
@@ -394,22 +291,12 @@ public final class SimIceFillPuzzle {
             }
         }
 
-        // The bars in front of the reward chests, remembered now and removed when the fill is crossed - see
-        // openChests. Taken at arm time because by completion the Placement is long gone.
+        // The bars in front of the reward chests, remembered now and removed when the fill is crossed (see openChests).
         ironBars = List.copyOf(SimRoomPuzzles.capturedBlocks(p, Blocks.IRON_BARS));
 
-        // THE TWO REWARD CHESTS. killer560 (2026-10-01): "In ice fill there needs to be two chests inside the
-        // torches on the andesite blocks."
-        //
-        // The capture holds the alcove but not the chests - decoding it finds no chest anywhere in the room.
-        // Behind the iron-bars wall (capture x 28, z 14-18) sits a pocket whose far side is capture x 30: two
-        // polished_andesite pedestals at (30, 74, 15) and (30, 74, 17), air directly above each, and the two
-        // torches at (30, 75, 14) and (30, 75, 18) standing on cobblestone walls either side of them. So "inside
-        // the torches, on the andesite blocks" is (30, 75, 15) and (30, 75, 17), and that is where these go.
-        //
-        // These coordinates are read off THIS capture of Ice Fill, so they are the one thing here that a
-        // re-walk of the room could move. Each is written only if that spot is currently air, and the count is
-        // logged, so a capture that has shifted reports zero chests rather than burying two in a wall.
+        // The two reward chests: the capture holds the alcove but no chests. They go on the two polished andesite
+        // pedestals inside the torches (capture x 30, z 15 and 17), each written only if that spot is air, and the count
+        // is logged, so a shifted capture reports zero chests rather than burying two in a wall.
         int rewards = 0;
         for (int cz : new int[]{15, 17}) {
             BlockPos spot = SimRoomPuzzles.capturedPos(p, 30, 75, cz);
@@ -424,10 +311,8 @@ public final class SimIceFillPuzzle {
         }
 
         if (rewards == 0 && !ironBars.isEmpty()) {
-            // The two coordinates above were read off ONE capture of the room; Mod Only Test's holds gray wool there
-            // (testkit 93-solve-icefill-claim, 2026-10-15), so no chest stood anywhere and nothing could be opened. The
-            // same pocket found from the room itself: a polished andesite pedestal with air over it and a torch beside
-            // it, within 4 blocks of the iron-bar wall that hides it.
+            // Those coordinates fit one capture only: otherwise find the pocket from the room itself (a polished
+            // andesite pedestal with air over it and a torch beside it, within 4 blocks of the iron-bar wall).
             double cx = 0;
             double cy = 0;
             double cz = 0;
@@ -541,21 +426,9 @@ public final class SimIceFillPuzzle {
     }
 
     /**
-     * Drops this puzzle's bookkeeping WITHOUT touching the world.
-     *
-     * <p>{@link #reset} is the right thing while the arena is still standing. It is the wrong thing when the
-     * floor those blocks belonged to no longer exists, which is exactly the case
-     * {@code SimRoomPuzzles.armFloor} has to handle - the positions it holds are absolute and the next floor
-     * is built over them, so a queued write lands inside the new floor. Just as bad the other way: a stale
-     * tile index left in place makes a step on some unrelated block on the new floor count as a move in a
-     * puzzle that is not on it.
-     *
-     * <p>{@link #placedBlocks} is dropped here for the same reason, which it was not before: it holds the
-     * absolute positions a STANDALONE arena wrote, and {@code armFloor} calls this for every puzzle a new floor
-     * does not hold - so keeping the list left a later {@code /simpuzzle reset} queueing air inside a freshly
-     * built floor. Every caller that still wants those blocks taken away calls {@link #clearPlaced} first,
-     * which queues the writes and empties the list itself. Same change in {@code SimIcePathPuzzle}, which is
-     * the only other puzzle that places its own arena.
+     * Drops this puzzle's bookkeeping WITHOUT touching the world, for a floor about to be rebuilt: held positions are
+     * absolute, so a queued write would land inside the new floor. {@link #placedBlocks} is dropped too; a caller that
+     * still wants those blocks taken away calls {@link #clearPlaced} first.
      */
     public static void forget() {
         placedBlocks = List.of();
@@ -610,10 +483,7 @@ public final class SimIceFillPuzzle {
         });
     }
 
-    /**
-     * The last few moves this puzzle judged, printed when a section breaks, so a break names the move before the
-     * message rather than only the one that tripped it.
-     */
+    /** The last few moves this puzzle judged, printed when a section breaks so the break names the move before it. */
     private static final int TRACE_SIZE = 12;
     private static final String[] TRACE = new String[TRACE_SIZE];
     private static int traceNext = 0;
@@ -639,24 +509,15 @@ public final class SimIceFillPuzzle {
     }
 
     /**
-     * How far above standing height the feet must be before an airborne tick counts toward a jump. A real jump
-     * clears it on its first tick (0.42) and stays over it for about ten; an etherwarp landing (1.05 on the block,
-     * so 0.05 over) and the tick after a teleport, when the client has not yet told the server it is grounded, do
-     * not.
+     * How far above standing height the feet must be before an airborne tick counts toward a jump: a real jump clears it
+     * on its first tick (0.42), an etherwarp landing (0.05 over) and the tick after a teleport do not.
      */
     private static final double JUMP_HEIGHT = 0.2;
 
     /**
-     * JUDGED ON THE SERVER, ONCE PER SERVER TICK - for walking and jumping.
-     *
-     * <p>This used to run on the client tick and read the client's player, which is not what Hypixel does and
-     * not what it sees. The client only learns of a teleport when its packet arrives, and when two arrive
-     * between two client ticks (a lagging machine: the client gametest showed it by holding the connection's
-     * netty loop for 120 ms) the client goes from tile 9 to tile 11 without ever standing on 10. The old judge
-     * then compared 11 with 9, two blocks apart, and broke the section for "teleporting off the ice" on a run of
-     * one-block hops - 2026-10-05, the one failed Auto Ice Fill in 93-solve (rp-2612.log 07:27:56). Judged here on the
-     * SERVER tick that cannot happen: two landings in one server tick are what Hypixel too reads as one two-tile move
-     * (icefillbugs-1118; {@link #onTeleport} only counts landings).
+     * Judged on the server, once per server tick, for walking and jumping: the client can go from tile 9 to 11 without
+     * standing on 10 when two teleports arrive between client ticks. Two landings in one server tick are one two-tile
+     * move, as on Hypixel ({@link #onTeleport} only counts landings).
      */
     private static void serverTick(MinecraftServer server) {
         if (!SimState.canAct(Minecraft.getInstance())) return;
@@ -672,10 +533,7 @@ public final class SimIceFillPuzzle {
         List<ServerPlayer> players = server.getPlayerList().getPlayers();
         if (players.isEmpty()) return;
         ServerPlayer sp = solver(players);
-        // A JUMP IS A FAIL. killer560 (2026-10-01): "if i leave the block that I am on by jumping or
-        // teleporting then it should break that section." Airborne AND above standing height - a teleport's
-        // landing reads not-on-ground for a tick or two until the client's next movement packet, and that is
-        // not a jump.
+        // A jump is a fail: airborne AND above standing height (a teleport's landing reads not-on-ground for a tick or two).
         boolean onActive = currentTile != null && currentSection == activeSection;
         if (onActive && !sp.onGround() && sp.getY() > currentTile.getY() + 1 + JUMP_HEIGHT) {
             airborneTicks++;
@@ -689,8 +547,7 @@ public final class SimIceFillPuzzle {
         judge(sp, sp.blockPosition().below(), "walk");
     }
 
-    /** Who is doing the fill (coopsim-p5): whoever last stood on one of its tiles while still here, else whoever stands on
-     *  one now, else the first player (him; single player is unchanged). */
+    /** Who is doing the fill: whoever last stood on one of its tiles while still here, else whoever stands on one now, else the first player. */
     private static java.util.UUID solverId;
 
     private static ServerPlayer solver(List<ServerPlayer> players) {
@@ -708,10 +565,8 @@ public final class SimIceFillPuzzle {
     }
 
     /**
-     * Every teleport the sim's abilities make, counted the moment it lands - called by {@code SimAbilities} right after
-     * it moves the server's player. It is NOT judged here: Hypixel judges where he stands once per server tick, so two
-     * uses handled in one of its ticks are one move of two tiles - "Don't move diagonally! Bad!" on his 2026-11-18 run
-     * (pos ids 11 and 12 in one tick, icefillbugs-1118). The sim used to judge each landing and passed that run.
+     * Every teleport the sim's abilities make, counted the moment it lands (called by {@code SimAbilities}). Not judged
+     * here: Hypixel judges once per server tick, so two uses in one tick are one move of two tiles ("Don't move diagonally!").
      */
     public static void onTeleport(ServerPlayer sp) {
         if (!SimState.canAct(Minecraft.getInstance()) || TILE_SECTION.isEmpty()) return;
@@ -731,8 +586,7 @@ public final class SimIceFillPuzzle {
     /** One position, on the server thread. */
     private static void judge(ServerPlayer sp, BlockPos tile, String how) {
         boolean onActive = currentTile != null && currentSection == activeSection;
-        // The ONLY trigger: the block the player is standing on is one of this fill's own blocks. That is what
-        // confines this puzzle to its own room - see the class doc on the fall-teleport bug this replaced.
+        // The only trigger: the block under the player is one of this fill's own blocks, which confines it to its room.
         Integer section = TILE_SECTION.get(tile);
         if (currentTile != null || section != null) {
             trace(sp, how + ", section " + section);
@@ -751,18 +605,13 @@ public final class SimIceFillPuzzle {
         if (tile.equals(currentTile)) {
             return;   // already judged; marking it packed must not read as stepping on packed ice
         }
-        // THE ETHERWARP EXCEPTION. killer560: "If i etherwarp to a block directly touching the block I am
-        // currently on thought (ice block) then it is ok." Adjacency is the whole test, so one rule covers a
-        // walked step, a short etherwarp and a long one - and it is deliberately the SAME rule as the branch
-        // above, because "teleported to another ice tile" and "teleported off the ice" are one mistake.
-        // Touching includes the diagonals and one block of height, which is what the slabs between sections
-        // need: section 1's exit and section 2's entry are a block apart vertically.
+        // The etherwarp exception: adjacency is the whole test, so one rule covers a walked step and a short or long warp.
+        // Touching includes diagonals and one block of height (section 1's exit and section 2's entry are a block apart).
         if (onActive && !touching(currentTile, tile)) {
             breakSection(sp, activeSection, "teleported off the ice");
             return;
         }
-        // Hypixel: "Don't move diagonally! Bad!" - a corner step on one level (his 2026-11-18 run, two hops round a
-        // corner handled in one server tick). A step up or down between sections still may be diagonal.
+        // Hypixel: "Don't move diagonally! Bad!" - a corner step on one level; a step between sections may be diagonal.
         if (onActive && tile.getY() == currentTile.getY() && tile.getX() != currentTile.getX()
                 && tile.getZ() != currentTile.getZ()) {
             breakSection(sp, activeSection, "moved diagonally");
@@ -812,13 +661,8 @@ public final class SimIceFillPuzzle {
     }
 
     /**
-     * Takes away the iron bars the capture holds in front of the reward chests.
-     *
-     * <p>killer560 (2026-10-01): "Once all sections are done delete the iron bars blocking the two chests at
-     * the end." The capture holds 43 of them in one flat wall, and the chests behind it are secret chests the
-     * database places rather than anything in the capture - which is why the capture itself contains no chest at
-     * all. The positions were taken at arm time from the capture rather than scanned for now, so a bar somewhere
-     * else in the room is not swept up by accident. Server thread.
+     * Takes away the iron bars the capture holds in front of the reward chests. The positions were taken at arm time, so
+     * a bar elsewhere in the room is not swept up. Server thread.
      */
     private static void openChests(ServerLevel level) {
         List<BlockPos> bars = ironBars;
@@ -837,26 +681,15 @@ public final class SimIceFillPuzzle {
     }
 
     /**
-     * Stepped on ice already used: that section breaks now and comes back in {@link #REGEN_TICKS} ticks.
-     *
-     * <p>Only the failed section is aired out, and - unlike the first version of this - only the failed section
-     * comes back. That used to restore ALL THREE, because leaving the earlier sections packed would have made
-     * the first step back onto section 1 a second instant failure. Sequential sections remove the need:
-     * a section below {@link #activeSection} is finished and inert, so its packed ice can be walked back over
-     * freely and there is nothing to undo. Resetting it would instead throw away work he had already done.
-     *
-     * <p>{@code why} is the mistake, in his words, because "section 2 breaks" on its own does not say whether
-     * he repeated a tile, jumped, or warped too far - and those are three different things to stop doing.
-     * Server thread.
+     * Stepped on ice already used: that section breaks now and comes back in {@link #REGEN_TICKS} ticks. Only the failed
+     * section is aired out and restored; finished ones are inert and can be walked back over. {@code why} names the
+     * mistake (repeat, jump or too-far warp). Server thread.
      */
     private static void breakSection(ServerPlayer sp, int section, String why) {
         List<Set<BlockPos>> all = sections;
         if (section < 0 || section >= all.size()) return;
-        // NOT a puzzle failure, and so no SimPuzzles.reportFail. killer560 (2026-10-02): "ice fill should never be
-        // red on the map." A broken section regenerates in two seconds and he tries again - nothing is lost, so
-        // there is nothing for the map to mark and nothing for an Architect's First Draft to fix. This call is
-        // what turned the room red (SimRoomState.markFailed) on every slip, including the overshooting hops that
-        // broke Auto Ice Fill - see SimAbilities.dashTarget.
+        // Not a puzzle failure, so no SimPuzzles.reportFail: a broken section regenerates in two seconds and the room
+        // must never turn red on the map.
         chat(() -> ModChat.send("Sim", ModChat.bad("Ice Fill - " + why + ": section "),
                 ModChat.value(String.valueOf(section + 1)), ModChat.bad(" breaks, back in 2s.")));
         dumpTrace();
@@ -875,12 +708,7 @@ public final class SimIceFillPuzzle {
         }
     }
 
-    /**
-     * The broken section comes back as fresh ice. Only that one - see {@link #breakSection}.
-     *
-     * <p>{@link #activeSection} is deliberately NOT moved: the section he failed is the section he retries.
-     * Server thread.
-     */
+    /** The broken section comes back as fresh ice. {@link #activeSection} is NOT moved: the failed section is retried. Server thread. */
     private static void regenerate(ServerLevel level) {
         int section = brokenSection;
         brokenSection = -1;

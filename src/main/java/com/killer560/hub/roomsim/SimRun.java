@@ -10,23 +10,12 @@ import net.minecraft.core.BlockPos;
 import java.util.Locale;
 
 /**
- * A full run: locked in the entrance until a countdown finishes, then timed.
- *
- * <p>killer560 (2026-09-28): "if I want to do a full run, then I should always start in green room with that
- * door locked in a five second countdown for it to start". Since 2026-10-25 the run starts by itself when a whole
- * floor has been built ({@link #autoStart}), with a three second countdown, and there is no /start command.
- *
- * <p>The countdown is the point of it. Practicing a clear means practicing the opening seconds, and a run that
- * begins the instant you load is a run whose first room you were already walking through before you were ready.
- * Locking the door makes the start line real rather than an instruction to wait.
- *
- * <p>The clock starts when the door OPENS, not when the countdown begins, so a five second countdown does not
- * appear as five seconds of run time - the number has to mean the same thing as the timer on a real run or it
- * is worse than no timer.
+ * A full run: locked in the entrance until a countdown finishes, then timed. It starts by itself when a whole floor has
+ * been built ({@link #autoStart}). The clock starts when the door OPENS, so the countdown is not run time.
  */
 public final class SimRun {
 
-    /** His figure: 5 s from 2026-09-28, 3 s since 2026-10-25 when the run began starting by itself. */
+    /** Countdown length in seconds. */
     private static final int COUNTDOWN_SECONDS = 3;
     private static final int TICKS_PER_SECOND = 20;
 
@@ -35,12 +24,7 @@ public final class SimRun {
     private static int lastSecondAnnounced = -1;
     private static long startedAtMs;
     private static boolean running;
-    /**
-     * Whether the countdown has ever reached GO on this floor.
-     *
-     * <p>Separate from {@link #running} because anything asking "is this floor still locked down" wants a
-     * latch, not the live flag - {@link #begin} sets running back to false every time it re-arms.
-     */
+    /** Whether the countdown has ever reached GO on this floor: a latch, unlike {@link #running}, which {@link #begin} resets. */
     private static boolean everStarted;
     private static BlockPos entranceDoor;
 
@@ -52,11 +36,7 @@ public final class SimRun {
                 FeatureGuard.start("SimRun.tick", SimRun::tick));
     }
 
-    /**
-     * Starts the run by itself once a whole floor has finished building (killer560, 2026-10-25: "make dungeon sim auto
-     * start and do a 3s countdown remove the /start command"). Called from {@link SimBuilder} on the client thread
-     * after the floor is published and he has been put in the entrance. A single room never starts a run.
-     */
+    /** Starts the run once a whole floor has finished building; client thread, after the floor is published. A single room never starts a run. */
     public static void autoStart(Minecraft client) {
         if (!SimState.canAct(client) || !SimState.isGeneratedFloor()) return;
         // A floor with mobs: its wither doors and key rooms, before the countdown (SimMobFloor).
@@ -74,9 +54,7 @@ public final class SimRun {
             ModChat.send("Sim", ModChat.text("Not in the sim."));
             return;
         }
-        // Checked here as well as in requires(), because requires() only decides whether the command is
-        // OFFERED - begin() is also reached from the menu, and a gate in one of two callers is the shape of
-        // bug this project has written down more than once.
+        // Checked here as well as in requires(): begin() is also reached from the menu.
         if (!SimState.isGeneratedFloor()) {
             ModChat.send("Sim", ModChat.text("A run needs a whole floor - this is a single room."));
             return;
@@ -136,8 +114,7 @@ public final class SimRun {
             running = true;
             everStarted = true;
             startedAtMs = System.currentTimeMillis();
-            // The gate, not just the one door that was registered. killer560 (2026-09-29): "Once the start
-            // finishes it needs to remove the blocks for the gate. Those infested chizzledd blocks."
+            // The whole gate, not just the one registered door.
             SimDoors.openEntranceGate(client, entranceDoor);
             ModChat.send("Sim", ModChat.text("GO"));
             SimMobFloor.onGo(client);

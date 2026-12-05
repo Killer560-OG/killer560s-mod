@@ -20,27 +20,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * "Load a Previous Run", read out of the run history this mod already keeps.
- *
- * <p>killer560 (2026-09-28): "Won't the previous run portion be able to be filled from that tracker that shows
- * the map who you did the run with the splits of the run who did what secrets and all of that?" - and he is
- * right. {@link RunRecord} already stores a {@code MapSnapshot} with the room in every cell, the door in every
- * cell and the room names, next to the splits, the party and the secrets.
- *
- * <p>So this reads that rather than keeping a second store. An earlier version of this file wrote its own map
- * codes to their own folder, which meant two records of the same run that could disagree, and a "previous runs"
- * list that would have been empty for every floor he had already played. Reading the existing history means his
- * whole back catalog is available immediately.
- *
- * <p><b>Rotation (2026-10-15).</b> killer560: "those saved rooms did not save the proper orientation from the real
- * run, rooms have no doors that are aligning properly." The snapshot never stored a rotation and this file put every
- * room down at 0, so most rooms faced the wrong way and their doorways missed their neighbors'. The snapshot now
- * stores each room's DATABASE rotation as the live map read it ({@code RunRecord.MapRoom.rotation}), and
- * {@link #pasteRotations} turns that into the PASTE rotation the sim needs by taking off the capture's own turn
- * ({@link RoomCaptureRotation}) - the inverse of what {@code SimRoomIndex.add} does, so the rebuilt room's
- * {@code SimRoomIndex} rotation is the one the run recorded. A run saved before then has no rotation, so each room
- * takes the turn whose measured doorways ({@link RoomDoors}) meet the doors on the run's map; that same check also
- * catches a recorded rotation that cannot be right for this capture, which is logged and overruled.
+ * "Load a Previous Run", read out of the run history this mod already keeps ({@link RunRecord}'s {@code MapSnapshot}),
+ * not a second store. A room's DATABASE rotation as the live map read it is turned into the PASTE rotation by
+ * {@link #pasteRotations} (taking off the capture's own turn, {@link RoomCaptureRotation}); a run saved without one
+ * takes the turn whose measured doorways ({@link RoomDoors}) meet the run's doors, and that check also overrules a
+ * recorded rotation that cannot fit this capture.
  */
 public final class SimRunHistory {
 
@@ -52,15 +36,9 @@ public final class SimRunHistory {
     /** Label to the run it came from, rebuilt on each listing so it cannot go stale. */
     private static final Map<String, RunRecord> BY_LABEL = new LinkedHashMap<>();
 
-    /**
-     * Runs that can actually be rebuilt, newest first.
-     *
-     * <p>A run with no map snapshot is left out rather than listed and then refused - an entry that cannot load
-     * is worse than an entry that is not there.
-     */
+    /** Runs that can actually be rebuilt (those with a map snapshot), newest first. */
     public static synchronized List<RunRecord> runs() {
-        // The store's own copy (loaded once, kept current by every add). Forcing a re-read here, as this used to,
-        // could read the file back before a just-finished run's async save had reached it and drop that run.
+        // The store's own copy: a forced re-read could miss a just-finished run's async save.
         List<RunRecord> runs = new ArrayList<>();
         for (RunRecord run : RunHistoryStore.runs()) {
             if (run.map() != null && !run.map().isEmpty()) {
@@ -154,18 +132,10 @@ public final class SimRunHistory {
         SimWorld.open(client, code, c -> SimBuilder.build(c, code), "Rebuilding " + run.floorLabel());
     }
 
-    /**
-     * The sim map code a run rebuilds as, or null. Public for the testkit, which decodes it to check every room's
-     * rotation before the floor is built.
-     */
+    /** The sim map code a run rebuilds as, or null. Public for the testkit. */
     public static String mapCodeFor(RunRecord run) { return run == null || run.map() == null ? null : toMapCode(run.map()); }
 
-    /**
-     * Turns a run's map snapshot into a sim map code.
-     *
-     * <p>Room ids in the snapshot are per-run, so they are remapped onto a name table - the sim loads rooms by
-     * NAME out of the captured library, and a numeric id from someone else's run means nothing to it.
-     */
+    /** Turns a run's map snapshot into a sim map code; room ids are per-run, so they are remapped onto a name table. */
     private static String toMapCode(RunRecord.MapSnapshot map) {
         int cells = DungeonLayout.GRID * DungeonLayout.GRID;
         int[] cellRoom = new int[cells];
@@ -197,15 +167,9 @@ public final class SimRunHistory {
     }
 
     /**
-     * The paste rotation for every room id of {@code map}.
-     *
-     * <p>Recorded: the run's database rotation less the capture's own turn, so {@code SimRoomIndex} (paste + turn)
-     * gives back exactly the recorded rotation. Kept unless a different turn fits the run's doors strictly better -
-     * the doorways are measured off the same capture the paste puts down, so a turn that leaves one of the run's doors
-     * against a wall is wrong for this capture whatever was recorded.
-     *
-     * <p>Not recorded (runs saved before 2026-10-15, or a room whose marker the live map never read): the turn whose
-     * doorways back the most of the run's doors around the room, among the turns whose footprint fits the room's cells.
+     * The paste rotation for every room id of {@code map}. Recorded: the run's database rotation less the capture's own
+     * turn, kept unless a different turn fits the run's doors strictly better. Not recorded (older runs): the turn whose
+     * doorways back the most of the run's doors, among the turns whose footprint fits the room's cells.
      */
     static int[] pasteRotations(RunRecord.MapSnapshot map) {
         int[] out = new int[map.rooms().size()];

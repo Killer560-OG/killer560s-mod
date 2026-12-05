@@ -27,41 +27,14 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * The Terminator, and its Salvation beam.
+ * The Terminator and its Salvation beam. A shot is THREE real {@link Arrow} entities (one along the look, two angled)
+ * spawned on the integrated server's thread at fully drawn bow velocity, on a 0.5 s cooldown; vanilla does flight, drop
+ * and damage. They cannot be picked up ({@link AbstractArrow.Pickup#DISALLOWED}) and discard themselves shortly after
+ * they stop.
  *
- * <p>killer560 (2026-09-28): "add terminator to the items [...] For arrows make sure it does its salvation
- * ability as well."
- *
- * <p>Taken from the wiki rather than guessed (checked 2026-09-28): a shot is THREE arrows - one along the look
- * and two at offset angles - on a 0.5 second cooldown. Salvation arms after three hits land, and fires a beam
- * that penetrates up to FIVE enemies, always crits, and reaches 32 blocks.
- *
- * <p>That five-enemy limit is the interesting part and the reason Salvation is worth modeling at all: it is
- * the one thing in the sim that pierces, and the difference between lining a corridor up for it and not is a
- * real routing decision. The mage beam pierces nothing; this pierces five and then stops.
- *
- * <h2>The arrows are real entities, and that is the whole of the 2026-09-30 fix</h2>
- *
- * <p>killer560 (2026-09-30): "The terminator still does not shoot 3 arrows or shoot like a normal shortbow
- * would." It already fired three and already needed no ammunition - but the three were HITSCAN, so there was
- * nothing in the air to see. From where he stands, a weapon that fires three invisible arrows and a weapon
- * that fires none are the same weapon. So the shot now spawns three real {@link Arrow} entities on the
- * integrated server's own thread, at the velocity a fully-drawn vanilla bow gives, and vanilla does the
- * flight, the drop and the damage.
- *
- * <p>The hitscan damage went with it. If the arrows do the damage, a second helping from a ray cast is a
- * double hit, and every mob in the sim has one health - so it would have been invisible in the only place it
- * could be measured.
- *
- * <p>The arrows cannot be picked up ({@link AbstractArrow.Pickup#DISALLOWED}) and discard themselves shortly
- * after they stop, so a practice clear at four shots a second does not carpet the floor.
- *
- * <p>Salvation's arming had to move with the damage. It arms on THREE DISTINCT MOBS - killer560's own rule,
- * "it should only go off after 3 mobs have been hit not every hit" - and a shot is three arrows, so counting
- * arrow hits would arm it on a single mob that took all three. The count therefore comes from
- * {@link ServerLivingEntityEvents#ALLOW_DAMAGE}, the hook {@code SimSurvival} already uses, filtered to
- * damage whose DIRECT entity is one of this weapon's own arrows. That is what keeps "distinct mobs across
- * shots" exactly as it was.
+ * <p>Salvation arms after hits on THREE DISTINCT MOBS (counted from {@link ServerLivingEntityEvents#ALLOW_DAMAGE},
+ * filtered to damage whose DIRECT entity is one of this weapon's arrows, since one mob can take all three) and fires a
+ * beam that always crits, reaches 32 blocks and penetrates up to FIVE enemies. The beam is still hitscan, as on Hypixel.
  */
 public final class SimTerminator {
 
@@ -75,33 +48,22 @@ public final class SimTerminator {
     /** Arrows one ordinary shot of {@code skyblockId} fires before Hydra Strike: the Terminator 3, the Machine Gun 1. */
     static int baseArrows(String skyblockId) { return MACHINE_GUN_ID.equals(skyblockId) ? 1 : ARROWS_PER_SHOT; }
 
-    /**
-     * Degrees either side of the look for the two outer arrows.
-     *
-     * <p>5, not 8: 5 is the angle the Auto Blaze (and this mod's port of it) checks the side arrows against,
-     * written for Hypixel's Terminator. At 8 the sim's side arrows flew where the auto had not looked, so a shot
-     * it had cleared as safe could still kill a neighboring blaze out of order (2026-10-04).
-     */
+    /** Degrees either side of the look for the two outer arrows: 5, the angle Auto Blaze checks the side arrows against. */
     private static final double SPREAD_DEGREES = 5.0;
 
     /** How far the Salvation beam's ray cast reaches before it is considered to have missed. */
     private static final double ARROW_RANGE = 40.0;
 
-    /**
-     * Launch velocity, in vanilla's own units - {@code BowItem} fires a fully drawn bow at 3.0.
-     *
-     * <p>"there is no drawing the bow" (killer560, 2026-09-30) means every shot leaves at full power, so this
-     * is a constant rather than something derived from a draw time the sim deliberately does not have.
-     */
+    /** Launch velocity in vanilla's units ({@code BowItem} fires a fully drawn bow at 3.0): every shot leaves at full power. */
     private static final float ARROW_VELOCITY = 3.0f;
 
-    /** Zero, because the 8-degree spread above is the spread. Vanilla's bow uses 1.0 for its own wobble. */
+    /** Zero: the angled arrows are the spread. Vanilla's bow uses 1.0 for its own wobble. */
     private static final float ARROW_INACCURACY = 0.0f;
 
     /** Hard ceiling on an arrow's life, so one that flies out of a doorway still goes away. */
     private static final int ARROW_LIFE_TICKS = 60;
 
-    /** Ticks an arrow may sit in a wall before it is discarded - see the class doc on carpeting the floor. */
+    /** Ticks an arrow may sit in a wall before it is discarded, so a practice clear does not carpet the floor. */
     private static final int ARROW_GROUND_TICKS = 10;
 
     /** Hits needed before Salvation arms. */
@@ -116,32 +78,17 @@ public final class SimTerminator {
     /** Enough to kill anything in the sim outright; sim mobs have one health anyway. */
     private static final float DAMAGE = 10_000f;
 
-    /**
-     * The distinct mobs hit since Salvation last fired.
-     *
-     * <p>Distinct MOBS, not arrow hits. killer560 (2026-09-30): "it should only go off after 3 mobs have been
-     * hit not every hit." A shot is three arrows, so counting hits armed Salvation on a single mob that took
-     * all three - which is every shot at close range, and is why it felt like it went off constantly.
-     *
-     * <p>Concurrent because it is written from the SERVER thread (the damage hook) and cleared from the
-     * CLIENT thread (the moment Salvation fires).
-     */
+    /** The distinct mobs hit since Salvation last fired: MOBS, not arrow hits (a close shot lands all three arrows on one). Concurrent: written on the server thread, cleared on the client thread. */
     private static final java.util.Map<UUID, java.util.Set<UUID>> MOBS_HIT =
             new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
-     * Shooters (him or a co-op guest) whose Salvation is armed: each counts its own hits and fires its own (coopsim).
+     * Shooters (him or a co-op guest) whose Salvation is armed: each counts its own hits and fires its own.
      * Armed by the server thread's damage hook, spent by the client thread's use(). Both sets hold players only.
      */
     private static final java.util.Set<UUID> ARMED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /**
-     * Client tick the last shot went out, for the fire rate.
-     *
-     * <p>Starts far enough in the past that the FIRST click always fires. At zero it sat inside its own
-     * cooldown for the first quarter second of every session, which reads exactly like the weapon ignoring
-     * the click.
-     */
+    /** Client tick the last shot went out, for the fire rate; starts far in the past so the FIRST click always fires. */
     private static int lastShotTick = -1000;
 
     /** Counts client ticks, so the cooldown does not depend on frame rate. */
@@ -150,11 +97,7 @@ public final class SimTerminator {
     /** Shots fired since {@link #reset}, numbered from 1, so a log line can say which shot an arrow came from. */
     private static volatile int shotSeq;
 
-    /**
-     * Which arrow last damaged each mob ("shot #N center/side, K ticks in flight, at x,y,z"), written by the
-     * damage hook on the server thread. Lets a puzzle say which shot killed what - an out-of-order blaze kill is
-     * otherwise just "something died".
-     */
+    /** Which arrow last damaged each mob ("shot #N center/side, K ticks in flight, at x,y,z"), written by the damage hook on the server thread, so a puzzle can say which shot killed what. */
     private static final java.util.Map<UUID, String> LAST_HIT_BY = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** The arrow that last damaged {@code id}, described, or null. */
@@ -166,14 +109,7 @@ public final class SimTerminator {
     private SimTerminator() {
     }
 
-    /**
-     * Call once from {@code Killer560ModClient#onInitializeClient}.
-     *
-     * <p>Registers the one thing this file cannot do from the client: notice that one of its own arrows landed.
-     * {@code ServerLivingEntityEvents.ALLOW_DAMAGE} is the hook {@code SimSurvival} already uses, so this adds
-     * no new mechanism - and the filter is on the DIRECT entity being a {@link TerminatorArrow}, which is a
-     * class only this file constructs, so no other arrow in any world can be mistaken for one.
-     */
+    /** Call once from {@code Killer560ModClient#onInitializeClient}. Registers the hook that notices this file's arrows landing, filtered on the DIRECT entity being a {@link TerminatorArrow}, which only this file constructs. */
     public static void register() {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             if (SimState.isActive()
@@ -183,9 +119,7 @@ public final class SimTerminator {
                 recordHit(arrow.getOwner(), entity);
             } else if (SimState.isActive() && source.getDirectEntity() instanceof Arrow stale
                     && stale.getClass() == Arrow.class && stale.pickup == AbstractArrow.Pickup.DISALLOWED) {
-                // A Terminator arrow saved with the world by a jar from before shouldBeSaved() below: it comes back
-                // as a plain Arrow, still carrying the 10,000 damage, and resumes its flight when the world opens.
-                // Refuse the hit and drop it.
+                // A Terminator arrow saved with the world by an older jar comes back as a plain Arrow with 10,000 damage and resumes flying: refuse the hit and drop it.
                 LAST_HIT_BY.put(entity.getUUID(), "a stale saved Terminator arrow (refused and removed)");
                 stale.discard();
                 return false;
@@ -234,13 +168,8 @@ public final class SimTerminator {
     public static int arrowsFired() { return arrowsFired; }
 
     /**
-     * One use of the Terminator: Salvation if it is armed AND this is a left click, otherwise the three-arrow
-     * shot.
-     *
-     * <p>Salvation is the Terminator's LEFT-click ability on Hypixel; a right click is always the shot. This used
-     * to cast it on whichever click came next, so Auto Blaze - which only right-clicks - fired a five-pierce beam
-     * up the blaze chain every fourth shot and killed blazes out of order ("Salvation - 2 hit" in his
-     * 2026-10-04 log), failing the puzzle.
+     * One use of the Terminator: Salvation if it is armed AND this is a left click (its left-click ability on Hypixel),
+     * otherwise the three-arrow shot.
      *
      * @return whether anything was fired
      */
@@ -267,13 +196,7 @@ public final class SimTerminator {
         if (SimState.canAct(client) && client.player != null) shoot(client, guest, baseArrows);
     }
 
-    /**
-     * The ordinary shot: three real arrows, the outer two angled off the look.
-     *
-     * <p>Spawned on the integrated server's thread against the server's own player, like every other world
-     * write in this package - see {@code SimDoors}' class doc. The yaw and pitch are read on the client,
-     * because that is the only place that knows where the crosshair is right now; only the spawn crosses over.
-     */
+    /** The ordinary shot: three real arrows, the outer two angled off the look. Spawned on the integrated server's thread; yaw and pitch are read on the client, where the crosshair is. */
     private static void shoot(Minecraft client, UUID guest, int baseArrows) {
         var server = client.getSingleplayerServer();
         if (server == null || client.player == null) return;
@@ -286,8 +209,7 @@ public final class SimTerminator {
         com.killer560.hub.util.ModLog.get("killer560smod-roomsim").info(
                 "Sim Terminator: shot #{} yaw {} pitch {} from {}", shot, String.format("%.1f", yaw),
                 String.format("%.1f", pitch), String.format("%.2f,%.2f,%.2f", eyeAt.x, eyeAt.y, eyeAt.z));
-        // The puzzle half of the shot: a lantern in Creeper Beams answers to the center arrow's line, from any
-        // distance. The arrows themselves hit nothing the puzzle listens to - see SimCreeperPuzzle.shotAlong.
+        // The puzzle half of the shot: a Creeper Beams lantern answers to the center arrow's line from any distance (SimCreeperPuzzle.shotAlong).
         com.killer560.hub.roomsim.puzzles.SimCreeperPuzzle.shotAlong(client, SimAim.eye(client.player),
                 fromAngles(yaw, pitch), ARROW_RANGE);
         server.execute(() -> {
@@ -301,10 +223,8 @@ public final class SimTerminator {
                 double offset = (i - (arrows - 1) / 2.0) * SPREAD_DEGREES;
                 Vec3 dir = fromAngles(yaw + (float) offset, pitch);
                 TerminatorArrow arrow = new TerminatorArrow(level, sp);
-                // From where he stood when the server answered the use (vanilla's owner eye - 0.1), not where he stands
-                // when this task runs: an etherwarp sent the next tick is often handled first, and the volley flew from
-                // the landing with the old aim and missed (93-solve-lowerblaze-speed, 2026-10-16: Auto Blaze's warp
-                // while the volley flies). Hypixel fires the shot from the position the use packet found him at.
+                // From where he stood when the server answered the use (vanilla's owner eye - 0.1), not where this task runs: a
+                // next-tick etherwarp is often handled first. Hypixel fires from the position the use packet found him at.
                 arrow.setPos(eyeAt.x, eyeAt.y - 0.1, eyeAt.z);
                 arrow.shotYaw = yaw + (float) offset;
                 arrow.shot = shot;
@@ -328,12 +248,7 @@ public final class SimTerminator {
     /** Base damage of each arrow of the last ordinary shot, lane order left to right, for tests. */
     public static double[] lastShotDamagesForTest() { return lastShotDamages.clone(); }
 
-    /**
-     * One of this weapon's arrows landed on something.
-     *
-     * <p>Runs on the SERVER thread. Distinct mobs only, and the chat line is bounced back to the client
-     * thread, which is where {@code ModChat} belongs.
-     */
+    /** One of this weapon's arrows landed on something. SERVER thread, distinct mobs only; the chat line goes back to the client thread. */
     private static void recordHit(Entity shooter, LivingEntity target) {
         if (target == null || shooter == null) return;
         UUID who = shooter.getUUID();
@@ -369,12 +284,7 @@ public final class SimTerminator {
         });
     }
 
-    /**
-     * Red dust along the Salvation beam. killer560 (2026-09-30): "make it red particles instead."
-     *
-     * <p>Drawn server-side with sendParticles so every player in the sim sees it, and spaced a third of a
-     * block apart so the line reads as a beam rather than a dotted trail.
-     */
+    /** Red dust along the Salvation beam, drawn server-side so every player sees it, a third of a block apart. */
     private static void salvationParticles(ServerLevel level, Vec3 from, Vec3 to) {
         Vec3 along = to.subtract(from);
         double length = along.length();
@@ -387,12 +297,7 @@ public final class SimTerminator {
         }
     }
 
-    /**
-     * The beam: straight along the look, through up to five enemies, then it stops.
-     *
-     * <p>Still hitscan, and deliberately: Salvation IS a beam on Hypixel. It is the ordinary shot that had no
-     * business being one.
-     */
+    /** The beam: straight along the look, through up to five enemies, then it stops. Hitscan, as on Hypixel. */
     private static void salvation(Minecraft client, UUID who) {
         salvations++;
         // SimAim: a guest's beam goes from its own eye and look (the click's), his from his own as before.
@@ -418,13 +323,7 @@ public final class SimTerminator {
                 ModChat.text(" hit"));
     }
 
-    /**
-     * The nearest {@code limit} living entities along a ray, in order.
-     *
-     * <p>Ordered by distance and then cut, rather than taking whatever the entity list happened to contain -
-     * "penetrates up to five" means the five NEAREST, and a beam that skipped the mob in front to hit one
-     * behind it would be wrong in the way that matters for lining a shot up.
-     */
+    /** The nearest {@code limit} living entities along a ray, in order: the five NEAREST, not whatever the list held first. */
     private static List<Entity> firstAlong(Minecraft client, Vec3 eye, Vec3 dir, double range, int limit, UUID shooter) {
         Vec3 end = eye.add(dir.scale(range));
         BlockHitResult wall = client.level.clip(new ClipContext(
@@ -451,9 +350,7 @@ public final class SimTerminator {
             ServerLevel level = server.overworld();
             var sp = server.getPlayerList().getPlayer(shooter);
             if (sp == null) return;
-            // playerAttack, NOT magic() - see the same note in SimClass.fire. SimMobs treats a source with no
-            // entity behind it as environmental and makes every 1 HP sim mob invulnerable to it, so the
-            // terminator's shots landed and did nothing.
+            // playerAttack, NOT magic(): SimMobs treats a source with no entity behind it as environmental and makes 1 HP sim mobs invulnerable to it.
             var source = level.damageSources().playerAttack(sp);
             for (UUID id : copy) {
                 if (level.getEntity(id) instanceof LivingEntity living && living.isAlive()) {
@@ -464,14 +361,9 @@ public final class SimTerminator {
     }
 
     /**
-     * The yaw a Terminator arrow was fired with - the aim the use packet carried - or null for any other entity.
-     *
-     * <p>An arrow's own {@code getYRot()} is not that. {@code Projectile.shoot} sets it to {@code atan2(x, z)} of the
-     * velocity (26.1.2 bytecode), the mirror of a look yaw's {@code atan2(-x, z)}; a shot fired straight down has
-     * next to no horizontal velocity, and {@link #fromAngles} at pitch 90 even points that sliver BACKWARD
-     * ({@code cos} of the float pi/2 is -4.4e-8); and an arrow that hits something invulnerable is deflected with
-     * {@code ProjectileDeflection.REVERSE}, which turns it about 180 degrees. Anything that needs "which way was
-     * this shot aimed" - Ice Path's shove - reads this instead.
+     * The yaw a Terminator arrow was fired with (the aim the use packet carried), or null for any other entity. An
+     * arrow's own {@code getYRot()} is not that: {@code Projectile.shoot} mirrors it, a straight-down shot has next to
+     * no horizontal velocity, and a deflected arrow turns 180 degrees. Ice Path's shove reads this.
      */
     public static Float shotYaw(Entity entity) { return entity instanceof TerminatorArrow arrow ? arrow.shotYaw : null; }
 
@@ -484,17 +376,9 @@ public final class SimTerminator {
     }
 
     /**
-     * A vanilla arrow that knows it came out of the Terminator, and tidies itself up.
-     *
-     * <p>A SUBCLASS rather than a tracked set of UUIDs, because the damage hook then needs no bookkeeping and
-     * nothing can leak: {@code instanceof TerminatorArrow} is the whole test, and an arrow that despawns takes
-     * its own identity with it. The entity TYPE is still {@code EntityType.ARROW} - the four-argument
-     * {@link Arrow} constructor hard-codes it (javap-verified against the 26.1.2 merged jar) - so the client
-     * builds an ordinary arrow from the AddEntity packet and nothing needs registering. Same trick as
-     * {@code SimMobs.SimZombie}.
-     *
-     * <p>{@code inGroundTime} is {@code protected} on {@link AbstractArrow}, which is why the cleanup can live
-     * here and needed no accessor mixin.
+     * A vanilla arrow that knows it came out of the Terminator, and tidies itself up. A SUBCLASS so the damage hook needs
+     * no bookkeeping ({@code instanceof}); the entity TYPE is still ARROW (the four-argument {@link Arrow} constructor
+     * hard-codes it), so the client needs no registration. {@code inGroundTime} is protected on AbstractArrow.
      */
     private static final class TerminatorArrow extends Arrow {
 
@@ -513,39 +397,16 @@ public final class SimTerminator {
         }
 
         TerminatorArrow(Level level, LivingEntity owner) {
-            // Positions itself at the owner's eye and calls setOwner - both verified in the 26.1.2 bytecode.
-            //
-            // THE WEAPON MUST BE A REAL WEAPON. This argument was ItemStack.EMPTY, and 26.1.2's AbstractArrow
-            // constructor refuses that outright, so EVERY shot threw before an arrow existed:
-            //
-            //   java.lang.IllegalArgumentException: Invalid weapon firing an arrow
-            //     at AbstractArrow.<init>(AbstractArrow.java:126)
-            //     at Arrow.<init>(Arrow.java:38)
-            //     at SimTerminator$TerminatorArrow.<init>(SimTerminator.java:406)
-            //     at SimTerminator.lambda$shoot$0(SimTerminator.java:249)
-            //
-            // Thrown on the server thread inside the shoot lambda, which is why it never reached him as a crash
-            // and read instead as the weapon doing nothing at all - killer560 (2026-10-01): "I still cannot
-            // shoot the terminator without an arrow. Nor does it perform like a shortbow or shoot 3 arrows."
-            // All three of those are this one exception: arrowsFired could never increment, so the earlier note
-            // that the Terminator "has fired three arrows since it was written, invisibly" was wrong. It has
-            // never fired one.
-            //
-            // A bow satisfies it and is the honest answer anyway - a shortbow is what fires these on Hypixel.
+            // Positions itself at the owner's eye and calls setOwner. The weapon must be a real weapon: ItemStack.EMPTY
+            // makes 26.1.2's AbstractArrow constructor throw "Invalid weapon firing an arrow" (a bow fires these on Hypixel).
             super(level, owner, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
-            // "make it so I can shoot without arrows" cuts both ways: none are consumed and none are given
-            // back either, so the pickup item above is never reachable.
+            // No arrows are consumed and none given back, so the pickup item above is never reachable.
             pickup = Pickup.DISALLOWED;
             setBaseDamage(DAMAGE);
             setCritArrow(true);
         }
 
-        /**
-         * Never written to disk. A shot still in the air when the world closes was saved as a plain "minecraft:arrow"
-         * with its 10,000 damage, and on the next load it carried on: arrows rising out of Lower Blaze's shaft fell
-         * back down it and killed a puzzle blaze out of order within two seconds of the room being built, before
-         * anything had been fired (93-solve, 2026-10-05: two of fifteen runs; the save held two such arrows).
-         */
+        /** Never written to disk: a shot in the air when the world closes was saved as a plain arrow with 10,000 damage and killed a puzzle blaze on the next load. */
         @Override
         public boolean shouldBeSaved() { return false; }
 

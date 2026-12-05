@@ -18,29 +18,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.killer560.hub.compat.McBlocks;
 
 /**
- * A playable Tic Tac Toe board for the dungeon sim, built fresh at a given origin rather than read off a real
- * captured room.
+ * A playable Tic Tac Toe board for the dungeon sim, built fresh at a given origin or armed on a captured room's board.
+ * {@link #getScore}, {@link #alphaBeta} and {@link #getBestMove} are ported line-for-line from
+ * {@code TicTacToeSolverFeature}, including its move order and who moves on an odd/even mark count. The computer (X)
+ * completing three in a row is the failure; a draw or an O win solves it.
  *
- * <p>The win rule and the computer's move selection are NOT invented here - {@link #getScore}, {@link #alphaBeta}
- * and {@link #getBestMove} are ported line-for-line from
- * {@code com.killer560.hub.puzzlesolvers.TicTacToeSolverFeature} (itself Kotlin solver, which
- * the real puzzle's board colors were read against), including its move-order table and its choice of who moves
- * on an odd/even mark count. That class's own comment records killer560's request that the "safe prediction" it
- * shows only ever points at a cell that cannot lose - the working assumption here, since nothing in this codebase
- * states the real puzzle's win/loss criterion directly, is that the practice failure condition is exactly what
- * that comment implies: letting the computer (X) complete three in a row. A draw or an O win both count as
- * solving it. If Hypixel's real completion rule differs, this is the place to correct it.
- *
- * <p><b>What is NOT from the real puzzle:</b> the real board is 9 map item frames in fixed room-relative
- * coordinates (x=8, y 70-72, z 15-17) read as pixel colors, with separate physical buttons in front of some
- * cells (see that class's {@code drawCell}). This sim has no captured room to anchor those coordinates to, so it
- * substitutes 9 directly-clickable concrete blocks (white = empty, lime = O/player, red = X/computer) built
- * relative to whatever origin {@link #build} is given. The board still sits on one fixed X plane with the grid in
- * Y (rows) and Z (columns), mirroring the real board's orientation even though the exact offsets are not real
- * capture data.
- *
- * <p>Gated on {@link SimState#canAct} throughout, and every block write happens on the integrated server thread
- * via {@code server.execute(...)} - same rule as the rest of {@code roomsim}, see {@code SimDoors}' class doc.
+ * <p>The real board is 9 map item frames (entities, so not in a capture) at room-relative x=8, y 70-72, z 15-17. A
+ * standalone board substitutes 9 clickable concrete blocks (white = empty, lime = O, red = X) on one X plane, rows in Y
+ * and columns in Z. Gated on {@link SimState#canAct}; block writes run on the server thread.
  */
 public final class SimTicTacToePuzzle {
 
@@ -48,8 +33,7 @@ public final class SimTicTacToePuzzle {
     private static final char PLAYER = 'O';
     private static final char COMPUTER = 'X';
 
-    /** Ported verbatim from TicTacToeSolverFeature: center, then corners, then edges - alpha-beta prunes far
-     *  better exploring the strong moves first. */
+    /** Ported verbatim from TicTacToeSolverFeature: center, then corners, then edges, so alpha-beta prunes better. */
     private static final int[] MOVE_ORDER = {4, 0, 2, 6, 8, 1, 3, 5, 7};
     private static final int[] WIN_SETS = {
             0, 1, 2, 3, 4, 5, 6, 7, 8,
@@ -61,25 +45,8 @@ public final class SimTicTacToePuzzle {
     private static volatile BlockPos[] cellPos = null;
 
     /**
-     * THE MARK GOES ON THE CELL, and an unplayed cell is a button. (Kept as a field name for the standalone
-     * arena's sake; in a bound room it is always null now.)
-     *
-     * <p>killer560 (2026-10-01): "tictactoe still is missing its bottom right button. Also the solver isnt
-     * working there either." Two reports, one cause, and it is this.
-     *
-     * <p>Decoding the capture gives the real board: eight {@code stone_button} at capture {@code x=23},
-     * {@code y 70..72}, {@code z 14..16}, each attached to an {@code iron_block} wall one step further in at
-     * {@code x=24}, with air in front at {@code x=22}. In the database's own coordinates the button is at
-     * {@code x=8} - which is {@code TicTacToeSolverFeature}'s cell coordinate, and {@code 31 - 23 = 8} agrees -
-     * and the wall at {@code x=7}.
-     *
-     * <p>The mark used to be painted on the WALL at {@code x=7}, to keep the button standing. That is the one
-     * place {@code TicTacToeSolverFeature} never looks. It reads the board at {@code x=8} and nowhere else, so
-     * every mark was invisible to it and to Auto Tic Tac Toe with it. On the real board a played cell has no
-     * button and shows its mark AT {@code x=8} (a map in an item frame, which is an entity and so can never be
-     * in a capture) - so the mark goes on the cell, exactly where the solver reads, and an unplayed cell is
-     * simply its button again. Painting and un-buttoning are now the same write instead of two that had to
-     * agree.
+     * Bound room only: the wall block behind each cell (database x=7). A played cell loses its button and its mark is
+     * painted here, where {@code TicTacToeSolverFeature.readSimBoard} also reads. Null for a standalone arena.
      */
     private static volatile BlockPos[] paintPos = null;
     /** Reverse lookup for the click hook, same shape as SimDoors' BLOCK_INDEX. */
@@ -92,27 +59,20 @@ public final class SimTicTacToePuzzle {
     private SimTicTacToePuzzle() {
     }
 
-    /** Hooks the click that places the player's O. Call once from {@code Killer560ModClient#onInitializeClient},
-     *  alongside the other {@code roomsim} {@code register()} calls (wiring not done here - see the class doc of
-     *  the caller in the handoff, and this file's own restriction on which files it may touch). */
+    /** Hooks the click that places the player's O. Call once from {@code Killer560ModClient#onInitializeClient}, alongside the other {@code roomsim} {@code register()} calls. */
     /**
-     * Client ticks between his mark and the computer's, as on Hypixel. The sim used to paint both in one server tick, so
-     * the solver never saw the board with his mark down and no reply - the very board Auto Tic Tac Toe's walk-out read
-     * as "finished" on Hypixel (Mod Only Test 2026-10-14 17:26:00: walked out after the first click). His three later
-     * clicks there came 3 s apart against the auto's 0.5 s gap. Measured on 11-29 (ac-partial-rooms-1129, his 3 PM and 1 AM
-     * F7 runs, 18 replies): 64-67 client ticks from his click to the next, the auto clicking 1-3 ticks after the reply
-     * shows, so the reply comes about 62 ticks after his mark.
+     * Client ticks between the player's mark and the computer's, as on Hypixel (measured 64-67 ticks from his click to the
+     * next, so the reply comes about 62 ticks after his mark). Painting both at once left the solver never seeing a board
+     * with his mark down and no reply.
      */
     public static final int REPLY_TICKS = 62;
     private static volatile Integer pendingReply = null;
     private static int replyTicksLeft = 0;
 
     /**
-     * Whether {@code pos} is one of the board's nine squares. The click is decided on the client and the square's
-     * button is taken away by a server task queued BEFORE the click's own packet reaches the server, so the server saw
-     * air there and fired an AOTV's Instant Transmission into the board wall (testkit 93-solve-tictactoe-grab,
-     * 2026-10-15: "the server moved you 4.2 blocks" right after the first click). On Hypixel the click stays a click
-     * (his Mod Only Test log of 2026-10-14 17:26: no move after any board click), so SimAbilities lets a square win.
+     * Whether {@code pos} is one of the board's nine squares. The square's button is taken away by a server task queued
+     * before the click's own packet arrives, so the server saw air and fired an AOTV's Instant Transmission into the wall;
+     * on Hypixel a board click stays a click, so SimAbilities lets a square win.
      */
     public static boolean isCell(BlockPos pos) { return pos != null && CELL_INDEX.containsKey(pos); }
 
@@ -131,8 +91,7 @@ public final class SimTicTacToePuzzle {
         });
         UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
             Minecraft client = Minecraft.getInstance();
-            // level.isClientSide(): this event also fires server-side; without this check a real click would
-            // try to play twice - the same double-fire guard SimDoors uses for its own UseBlockCallback.
+            // level.isClientSide(): this event also fires server-side, so without it a click would play twice.
             boolean guest = com.killer560.hub.roomsim.SimCoop.isGuestUse(player, level);
             if (!guest && (!level.isClientSide() || !SimState.canAct(client) || player != client.player)) {
                 return InteractionResult.PASS;
@@ -142,17 +101,15 @@ public final class SimTicTacToePuzzle {
                 return InteractionResult.PASS; // not his turn while the computer's reply is pending
             }
             if (guest) {
-                // A co-op guest's move (coopsim-p5), played on his client thread like his own; checked again there.
+                // A co-op guest's move, played on his client thread like his own; checked again there.
                 client.execute(() -> {
                     if (built && !complete && board[index] == EMPTY && pendingReply == null) onPlayerClick(client, index);
                 });
             } else {
                 onPlayerClick(client, index);
             }
-            // PASS for the room's own button, so vanilla still presses it - the depress and the click are what
-            // make a cell feel played, and SUCCESS threw both away. A standalone arena's cell is concrete with
-            // no interaction of its own, so consuming that one costs nothing and stops a stray right-click
-            // doing anything else with it. Same split SimQuizPuzzle's pillar buttons use.
+            // PASS for the room's own button so vanilla still presses it (SUCCESS threw the depress and click away); a
+            // standalone cell is concrete with no interaction of its own, so consuming it stops a stray right-click.
             return level.getBlockState(hitResult.getBlockPos())
                     .getBlock() instanceof net.minecraft.world.level.block.ButtonBlock
                     ? InteractionResult.PASS : InteractionResult.SUCCESS;
@@ -160,9 +117,8 @@ public final class SimTicTacToePuzzle {
     }
 
     /**
-     * Builds a fresh board with cell (row, col) at {@code origin.offset(0, -row, col)} - row 0 is the top row,
-     * at {@code origin}'s own height. The computer (X) makes the opening move immediately, matching
-     * TicTacToeSolverFeature's own "even mark count = computer's turn" rule applied to an empty board.
+     * Builds a fresh board with cell (row, col) at {@code origin.offset(0, -row, col)}, row 0 on top at {@code origin}'s
+     * height. The computer (X) makes the opening move immediately, per the solver's "even mark count = computer's turn".
      */
     public static void build(Minecraft client, BlockPos origin) {
         if (!SimState.canAct(client) || origin == null) return;
@@ -176,7 +132,7 @@ public final class SimTicTacToePuzzle {
             }
         }
         cellPos = positions;
-        boundAnchor = null;   // a standalone board, not a bind to a captured room
+        boundAnchor = null;   // standalone board
         for (int i = 0; i < 9; i++) {
             CELL_INDEX.put(positions[i], i);
         }
@@ -184,9 +140,7 @@ public final class SimTicTacToePuzzle {
         built = true;
         complete = false;
 
-        // Computer opens on an empty board - identical call shape to TicTacToeSolverFeature.getBestMove(board,
-        // false) on a fresh board, which always returns MOVE_ORDER's first entry (the center) since alphaBeta
-        // scores every empty-board reply as a draw.
+        // Computer opens on an empty board: getBestMove on a fresh board always returns MOVE_ORDER's first entry (the center).
         Integer opening = getBestMove(board, false);
         if (opening != null) {
             board[opening] = COMPUTER;
@@ -197,21 +151,12 @@ public final class SimTicTacToePuzzle {
     }
 
     /**
-     * Arms this puzzle on a REAL captured Tic Tac Toe room, on the room's own board.
-     *
-     * <p>The nine cells are {@code TicTacToeSolverFeature}'s own: room-relative {@code x=8}, {@code y 70..72},
-     * {@code z 15..17}, with {@code row = 72 - y} and {@code col = 17 - z} - the exact indexing that class uses
-     * to read the real board, so a cell index here means the same cell it means there. Measured against the
-     * shipped capture, 8 of those 9 positions already hold a {@code stone_button} at database rotation 180
-     * (0 of 9 at every other rotation), which is how the board is found; the ninth is missing because that
-     * cell had already been played when the room was walked.
-     *
-     * <p>The real MARKS are map item frames read by pixel color. An item frame is an entity, so it can never
-     * be in a capture and there is nothing to bind to - the concrete blocks {@link #build} uses stand in, and
-     * they go ON the nine cells, replacing the buttons. That is the one write this bind makes, and it is the
-     * board's state rather than a second arena: a real cell that has been played has no button either.
-     *
-     * <p>Server thread only; called from {@code SimBuilder}'s post-build block.
+     * Arms this puzzle on a real captured Tic Tac Toe room, on the room's own board. The nine cells are
+     * {@code TicTacToeSolverFeature}'s own: room-relative {@code x=8}, {@code y 70..72}, {@code z 15..17}, with
+     * {@code row = 72 - y} and {@code col = 17 - z}. The board is found by 8 of those 9 positions holding a
+     * {@code stone_button} at database rotation 180 (0 of 9 at any other); the ninth cell had been played when the room
+     * was walked. The only write is the board's own state: the marks replace the buttons. Server thread only; called from
+     * {@code SimBuilder}'s post-build block.
      *
      * @return whether the puzzle was armed
      */
@@ -227,9 +172,7 @@ public final class SimTicTacToePuzzle {
                 com.killer560.hub.roomsim.SimRoomPuzzles.bestAnchor(level, p, rels,
                         com.killer560.hub.roomsim.SimRoomPuzzles.is(Blocks.STONE_BUTTON), new int[]{0}, 6);
         if (anchor == null) return false;
-        // forget(), not reset(): reset() queues an AIR write at the PREVIOUS board's nine positions for the
-        // next server tick, and on a rebuild of the same room those are the nine about to be painted - it
-        // would blank the board this method just built.
+        // forget(), not reset(): reset() queues an AIR write at the previous board's nine positions, which on a rebuild of the same room would blank the board just built.
         forget();
         BlockPos[] positions = new BlockPos[9];
         for (int row = 0; row < 3; row++) {
@@ -238,10 +181,7 @@ public final class SimTicTacToePuzzle {
             }
         }
         cellPos = positions;
-        // THE MARK GOES ON THE WALL BEHIND, AND THE BUTTON GOES. killer560 (2026-10-01): "For tictactoe instead
-        // of putting those blocks where the buttons are have them back one and just delete the button." The
-        // wall the buttons hang on is database x=7; TicTacToeSolverFeature.readSimBoard reads it as well as the
-        // cell, so the solver still sees every mark.
+        // The mark goes on the wall behind (database x=7) and the button goes; readSimBoard reads the wall as well as the cell.
         BlockPos[] walls = new BlockPos[9];
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 3; col++) {
@@ -254,14 +194,8 @@ public final class SimTicTacToePuzzle {
         for (int i = 0; i < 9; i++) {
             CELL_INDEX.put(positions[i], i);
         }
-        // THE NINTH BUTTON. killer560 (2026-10-01): "When I went into tictactoe the bottom right button wwas
-        // missing." It is missing from the CAPTURE - the room was walked after that cell had been played, so
-        // only eight of the nine are in the file (the gap is at capture (23,70,16)). A board you can only play
-        // eight squares of is not the puzzle.
-        //
-        // The replacement is COPIED from one of the eight that are there rather than built from a literal,
-        // because a button carries a facing and which way it faces depends on how the room was turned - and
-        // the eight present ones are already correct at this rotation by construction.
+        // The ninth button is missing from the capture (that cell had been played). The replacement is copied from one of
+        // the eight present, since a button's facing depends on how the room was turned.
         BlockState existing = null;
         for (BlockPos pos : positions) {
             if (level.getBlockState(pos).is(Blocks.STONE_BUTTON)) {
@@ -269,9 +203,7 @@ public final class SimTicTacToePuzzle {
                 break;
             }
         }
-        // REMEMBERED, not re-read later. By the end of a game every cell has been played and none of the nine
-        // still holds a button, so a restart that went looking for one to copy would find nothing and put
-        // none back - a board that can only be played once.
+        // Remembered, not re-read later: by the end of a game no cell holds a button, so a restart looking for one would find none.
         buttonState = existing;
         if (existing != null) {
             int replaced = 0;
@@ -293,8 +225,7 @@ public final class SimTicTacToePuzzle {
         if (opening != null) {
             board[opening] = COMPUTER;
         }
-        // Straight onto the level, not through paintAll's server.execute: this method already runs on the
-        // server thread, from SimRoomPuzzles.armFloor.
+        // Straight onto the level, not through paintAll's server.execute: this already runs on the server thread.
         for (int i = 0; i < 9; i++) {
             for (Object[] w : writesFor(i, board[i])) {
                 level.setBlockAndUpdate((BlockPos) w[0], (BlockState) w[1]);
@@ -303,8 +234,7 @@ public final class SimTicTacToePuzzle {
         return true;
     }
 
-    /** Whether the last game finished without the computer winning (a draw or an O win). False before any game
-     *  finishes, and false again after a loss resets the board. */
+    /** Whether the last game finished without the computer winning (a draw or an O win); false again after a loss resets the board. */
     public static boolean isComplete() { return complete; }
 
     /** Test hook: the block of an empty cell, or null. */
@@ -322,27 +252,14 @@ public final class SimTicTacToePuzzle {
         return n;
     }
 
-    /** Clears the board (blocks and bookkeeping) if a session is still open, and always clears the in-memory
-     *  state. Safe to call with no board built, and safe to call after the sim session has already ended. */
-    /**
-     * Drops this puzzle's bookkeeping WITHOUT touching the world.
-     *
-     * <p>{@link #reset} is the right thing while the arena is still standing: it puts blocks back, un-presses,
-     * re-lights. It is the wrong thing when the floor those blocks belonged to no longer exists, which is
-     * exactly the case {@code SimRoomPuzzles.armFloor} has to handle - the positions it holds are absolute and
-     * the next floor is built over them, so a queued "set it back to air" lands inside the new floor and
-     * punches a hole in it. Just as bad the other way: a stale click index left in place makes a click on some
-     * unrelated block on the new floor count as a move in a puzzle that is not on it.
-     */
+    /** Clears the board (blocks and bookkeeping) if a session is still open, and always the in-memory state; safe with no board built. */
+    /** Drops this puzzle's bookkeeping WITHOUT touching the world, for a floor about to be rebuilt (held positions are absolute). */
     /** Non-null while this board is bound to a real captured room rather than a standalone arena. */
     private static volatile com.killer560.hub.roomsim.SimRoomPuzzles.Anchor boundAnchor = null;
 
     /**
-     * A fresh game on the board already standing in a captured room.
-     *
-     * <p>The buttons come BACK, because a played cell's button is now removed - without this, a second game
-     * would start on a board with only the unplayed squares still clickable, and the third with fewer again.
-     * The opening move the computer makes keeps its cell buttonless, same as any other played cell.
+     * A fresh game on the board already standing in a captured room. The buttons come back, because a played cell's
+     * button is removed; the computer's opening move keeps its cell buttonless.
      */
     private static void restartBound() {
         Arrays.fill(board, EMPTY);
@@ -355,15 +272,13 @@ public final class SimTicTacToePuzzle {
         MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
         if (server != null) {
             // One write per cell: an empty cell gets its button back, the computer's opening gets its mark.
-            // That used to be three passes (restore every button, paint every cell, then take one button away
-            // again) and the order they landed in decided whether the opening cell ended up a mark or a button.
             paintAll(server);
         }
     }
 
     /**
-     * An Architect's First Draft on a failed board in a captured room: a fresh game on the same board, as the
-     * server gives. {@link #reset} would unbind the board and leave the room with nothing to play.
+     * An Architect's First Draft on a failed board in a captured room: a fresh game on the same board ({@link #reset}
+     * would unbind it).
      *
      * @return false for a standalone arena (the caller resets it the old way)
      */
@@ -383,11 +298,9 @@ public final class SimTicTacToePuzzle {
     private static volatile BlockState wallState = null;
 
     /**
-     * Every block write that shows {@code mark} on cell {@code index}, as {position, state} pairs.
-     *
-     * <p>Bound room: the cell itself is the button while unplayed and AIR once played, and the wall behind it is
-     * the room's own wall while unplayed and the mark's color once played. Standalone arena: the one cell block,
-     * as before.
+     * Every block write that shows {@code mark} on cell {@code index}, as {position, state} pairs. Bound room: the cell is
+     * the button while unplayed and AIR once played, and the wall behind it is the room's own while unplayed and the
+     * mark's color once played. Standalone arena: the one cell block.
      */
     private static java.util.List<Object[]> writesFor(int index, char mark) {
         java.util.List<Object[]> out = new java.util.ArrayList<>(2);
@@ -414,13 +327,8 @@ public final class SimTicTacToePuzzle {
     }
 
     /**
-     * The block a cell should hold for this mark, or null when there is nothing to write.
-     *
-     * <p>In a BOUND room an empty cell is the room's own stone button - which is both what the real board looks
-     * like and the thing that makes the cell clickable - and a played cell is its mark. In a standalone arena
-     * there are no buttons at all, so an empty cell is white concrete and the mark replaces it. Null only when a
-     * bound room never managed to record a button to copy, in which case leaving the cell alone beats putting
-     * something invented there.
+     * The block a cell should hold for this mark, or null when there is nothing to write: white concrete (standalone) or
+     * the room's stone button (bound) when empty. Null only when a bound room recorded no button to copy.
      */
     private static BlockState stateFor(char mark) {
         if (mark != EMPTY) return colourFor(mark);
@@ -442,9 +350,7 @@ public final class SimTicTacToePuzzle {
     }
 
     public static void reset() {
-        // ONLY a standalone arena's blocks. cellPos now holds the captured room's own stone buttons, and
-        // paintPos its iron wall, so airing either out in a bound room would tear a hole in the room and take
-        // the buttons with it. A bound board just goes back to white on the next paint.
+        // Only a standalone arena's blocks: in a bound room cellPos and paintPos hold the room's own buttons and wall.
         BlockPos[] positions = boundAnchor == null ? cellPos : null;
         Minecraft client = Minecraft.getInstance();
         if (positions != null && SimState.canAct(client)) {
@@ -468,15 +374,14 @@ public final class SimTicTacToePuzzle {
         complete = false;
     }
 
-    /** Player clicked an empty cell: place O, then - unless that already ended the game - let the computer
-     *  reply once. Both block color changes are painted in a single server tick. */
+    /** Player clicked an empty cell: place O, then (unless that ended the game) let the computer reply once. */
     private static void onPlayerClick(Minecraft client, int index) {
         board[index] = PLAYER;
         int score = getScore(board);
         boolean full = isFull(board);
         MinecraftServer server = client.getSingleplayerServer();
         if (server != null) {
-            // Painting the mark IS taking the button away - they are the same block now.
+            // Painting the mark is taking the button away: the same write.
             paintCell(server, index, PLAYER);
         }
         if (score == 0 && !full) {
@@ -495,16 +400,11 @@ public final class SimTicTacToePuzzle {
         boolean full = isFull(board);
         if (score == 0 && !full) return;
         if (score < 0) {
-            // The computer got three in a row - the one outcome the real puzzle's "safe prediction" logic
-            // exists to make impossible. Treated as a fail: reset, not a silent pass.
-            // Tells the Architect's First Draft feature a puzzle failed, so his existing auto-get
-            // setting works in here the same as it does on Hypixel.
-            // Room name as well as puzzle name - see SimRoomState; this puzzle's room is named for it.
+            // The computer got three in a row: a fail, reset rather than a silent pass. Tells Architect's First Draft,
+            // with the room name as well as the puzzle name (see SimRoomState).
             SimPuzzles.reportFail("Tic Tac Toe", "Tic Tac Toe");
             if (boundAnchor != null) {
-                // Bound to a real room: start a fresh game on the same board. reset() here would set the nine
-                // cells to AIR, which in a captured room means nine holes punched in its wall and no board
-                // left to play on - and "build again to retry" is not something he can do to a generated floor.
+                // Bound to a real room: a fresh game on the same board (reset() would punch nine holes in the room's wall).
                 ModChat.send("Sim", ModChat.bad("Computer got three in a row - new game."));
                 restartBound();
             } else {
@@ -557,8 +457,7 @@ public final class SimTicTacToePuzzle {
         return true;
     }
 
-    // Ported verbatim from com.killer560.hub.puzzlesolvers.TicTacToeSolverFeature - the real win rule and the
-    // real move-selection algorithm this puzzle has to honor. Not re-derived, not approximated.
+    // Ported verbatim from com.killer560.hub.puzzlesolvers.TicTacToeSolverFeature: the real win rule and move selection.
 
     private static Integer getBestMove(char[] b, boolean isPlayerTurn) {
         int bestScore = isPlayerTurn ? -1000 : 1000;

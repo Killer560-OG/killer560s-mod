@@ -11,12 +11,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Dungeon Run Summary SETTINGS - {@code config/killer560/dungeons/runs/killer560smod-runsummary.json}, a normal
- * {@code killer560smod-*.json} settings file so profiles carry it. The run HISTORY itself deliberately
- * does not live here: see {@link RunHistoryStore} ({@code config/killer560/dungeons/runs/killer560smod-runs/history.json}).
- * <p>
- * Ships disabled by default, and the compact chat summary ships OFF on top of that so it can never
- * fight {@code splittimers/SplitTimersFeature}'s existing end-of-run chat summary.
+ * Persisted Dungeon Run Summary SETTINGS, a normal {@code killer560smod-*.json} file so profiles carry it. The run history
+ * lives in {@link RunHistoryStore}. Ships disabled, and the compact chat summary ships OFF on top so it never fights
+ * {@code SplitTimersFeature}'s end-of-run summary.
  */
 public final class RunSummaryConfig {
 

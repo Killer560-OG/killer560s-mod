@@ -15,11 +15,7 @@ import static com.killer560.hub.scoreboard.ScoreboardData.nextAfter;
 import static com.killer560.hub.scoreboard.ScoreboardData.sidebar;
 import static com.killer560.hub.scoreboard.ScoreboardData.sublistAfter;
 
-/**
- * The reorderable "Events" block - the {@code ScoreboardConfigEventElement} + {@code events/ScoreboardEvent*}.
- * Default order/on-set follows the {@code defaultOption} (Queue, Anniversary and Starting Soon tab events are
- * off by default there too). The Dungeons event also adds the action bar's "x/y Secrets" count.
- */
+/** The reorderable "Events" block. Queue, Anniversary and Starting Soon tab events are off by default; the Dungeons event also adds the action bar's "x/y Secrets" count. */
 public enum ScoreboardEvent {
 
     VOTING("Voting", true, ScoreboardPattern.YEAR_VOTES, ScoreboardPattern.VOTES, ScoreboardPattern.WAITING_FOR_VOTE) {

@@ -9,8 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Screenshot Copy toggle - see {@link ScreenshotCopyFeature}. Ships disabled by default,
- *  same as every other new feature added going forward per killer560's standing instruction. */
+/** Persisted Screenshot Copy toggle - see {@link ScreenshotCopyFeature}. Ships disabled. */
 public final class ScreenshotCopyConfig {
 
     private static final Path CONFIG_PATH =

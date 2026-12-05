@@ -34,11 +34,10 @@ import java.util.regex.Pattern;
 
 /**
  * Co-op sim: asks the home router to forward the host's sim port, so a friend on another network joins straight to the
- * host and the relay carries nothing (coopfree-1111: co-op must never cost money). UPnP IGD first (SSDP + SOAP, a one-hour
- * lease, or a permanent one if the router only takes those, error 725), then NAT-PMP / PCP (UDP 5351 on the gateway,
- * x.y.z.1 of this PC's address) when no UPnP router answered. A lease is renewed every 30 minutes while hosting and
- * removed on close and at JVM exit. No library; every call runs on a daemon thread, never the render or server thread.
- * Only ever talks to the LAN router (or a test override), never to the internet.
+ * host and the relay carries nothing. UPnP IGD first (SSDP + SOAP, a one-hour lease, or a permanent one if the router
+ * only takes those, error 725), then NAT-PMP / PCP (UDP 5351 on the gateway, x.y.z.1 of this PC's address). A lease is
+ * renewed every 30 minutes while hosting and removed on close and at JVM exit. No library; every call runs on a daemon
+ * thread. Only ever talks to the LAN router (or a test override), never to the internet.
  *
  * <p>A testkit or offline client ({@code killer560.net.offline}) never sends the M-SEARCH or a NAT-PMP request unless
  * {@code killer560.simcoop.ssdp} / {@code killer560.simcoop.natpmp} (host:port) point it at a fake gateway: a test must

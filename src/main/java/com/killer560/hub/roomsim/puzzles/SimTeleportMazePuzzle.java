@@ -22,42 +22,18 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * A small standalone practice arena for the real Hypixel dungeon "Teleport Maze" puzzle, playable inside the
- * room sim: stand on the right pad, in sequence, cell after cell, to cross.
- *
- * <p><b>What is real, ported from {@link com.killer560.hub.puzzlesolvers.TeleportMazeSolverFeature}'s own class
- * doc</b>: "The room has 7 cells of 4 end-portal-frame pads plus a start and end pad." So {@link #CELL_COUNT}
- * (7) and {@link #PADS_PER_CELL} (4) are a real, cited fact from this codebase's own real solver, not invented -
- * and the core rule this arena drills, that only one of a cell's pads is the correct one and the other three do
- * not advance you, is the same rule that class exists to detect live off real teleport packets.
- *
- * <p><b>What is this file's own invention</b>, same category as {@link SimBlazePuzzle}'s stand positions: the
- * actual spatial layout - a short line of small walkable platforms spaced out from {@code origin}, instead of
- * the real room's own far-apart fixed 30-coordinate layout (only reachable there by a real teleport packet, not
- * by walking, which is exactly why the real thing needs solving rather than crossing on foot) - and, freshly
- * every time {@link #build} runs, WHICH of a cell's 4 pads is the correct one. TeleportMazeSolverFeature's own
- * doc records that on Hypixel this is only ever found live, by ray-testing the landing rotation after a real
- * teleport; there is no static "pad 2 of cell 5 is always right" table anywhere in this codebase to port,
- * because the real game decides it fresh per room instance.
- *
- * <p>Stepping on any pad other than the current cell's correct one is the one thing that must not just do
- * nothing: it wipes and rebuilds the whole arena (fresh random correct pads, back at the start), the same
- * "getting it wrong costs the whole attempt" feel {@code SimBlazePuzzle#failAndRebuild} gives an out-of-order
- * kill - and a harder consequence than the real room's own "wrong pad just re-teleports you inside the same
- * cell" (see the class doc above). That is a deliberate strengthening for practice, not a claim about how
- * severe the real Hypixel room is.
- *
- * <p>Gated on {@link SimState#canAct} throughout. Every write to the world or the player happens on the
- * integrated server via {@code server.execute(...)}, never the client thread - same rule as the rest of
- * {@code roomsim}, see {@code SimDoors}' class doc; the teleport itself is the server-authoritative pattern
- * {@code SimAbilities#teleport} uses, moving the SERVER's player rather than the client entity, which is why a
- * teleport is safe to do here and nowhere else this mod touches Hypixel.
+ * Practice arena for the "Teleport Maze" puzzle, playable inside the room sim: seven cells of four pads, only one correct
+ * per cell ({@link com.killer560.hub.puzzlesolvers.TeleportMazeSolverFeature}'s own facts, {@link #CELL_COUNT} and
+ * {@link #PADS_PER_CELL}). The standalone layout is a short line of walkable platforms and which pad is correct is drawn
+ * fresh every {@link #build}; a wrong pad rebuilds the whole arena, harsher than the real room, as practice.
+ * Gated on {@link SimState#canAct}; world and player writes run on the server thread, and the teleport moves the SERVER's
+ * player as {@code SimAbilities#teleport} does.
  */
 public final class SimTeleportMazePuzzle {
 
-    private static final int CELL_COUNT = 7; // real fact - see class doc
-    private static final int PADS_PER_CELL = 4; // real fact - see class doc
-    /** Invented spacing between cells - just far enough that no cell's platform touches its neighbor's. */
+    private static final int CELL_COUNT = 7; // real fact
+    private static final int PADS_PER_CELL = 4; // real fact
+    /** Invented spacing between cells, far enough that no platform touches its neighbor's. */
     private static final int CELL_SPACING = 6;
 
     /** Pad offsets within a cell, relative to that cell's own entry tile - this file's own invented layout. */
@@ -77,12 +53,9 @@ public final class SimTeleportMazePuzzle {
     }
 
     /**
-     * The real room's own pads, copied verbatim from {@code TeleportMazeSolverFeature.PADS} (which took them
-     * from): 28 cell pads in cell order, four to a cell, then the END pad
-     * and the START pad. Room-relative, y=69, the same frame every solver in this mod works in.
-     *
-     * <p>Only {@link #bindAt} uses these - {@link #build}'s standalone arena keeps its own invented layout,
-     * because the real coordinates are spread across a 33-block room and are only reachable by teleport.
+     * The real room's own pads, copied verbatim from {@code TeleportMazeSolverFeature.PADS}: 28 cell pads in cell order,
+     * four to a cell, then the END pad and the START pad. Room-relative, y=69. Only {@link #bindAt} uses these; the
+     * standalone arena keeps its own layout.
      */
     private static final int[][] REAL_PADS = {
             {4, 69, 14}, {10, 69, 14}, {10, 69, 20}, {4, 69, 20},
@@ -103,40 +76,23 @@ public final class SimTeleportMazePuzzle {
     private static final int ENTRY_CELL = -1;
 
     /**
-     * How far over the block below a maze teleport lands the player.
-     *
-     * <p>1.5, not 1, and the extra half block is not cosmetic. {@code TeleportMazeSolverFeature} only treats a
-     * position packet as a maze teleport when it lands on {@code y 69.5} - room-relative, which is what every
-     * real Hypixel maze teleport does - and it works out which pad is the exit from the yaw of exactly those
-     * packets. Landing on a whole y meant the sim's own teleports did not look like maze teleports to it, so
-     * standing on the right pad moved him and taught his solver nothing. Half a block of fall onto the chamber
-     * floor is what the real room does too.
+     * How far over the block below a maze teleport lands the player. 1.5: {@code TeleportMazeSolverFeature} only treats
+     * a position packet as a maze teleport when it lands on {@code y 69.5} (as every real one does) and reads the exit
+     * pad from its yaw.
      */
     private static final double LANDING_HEIGHT = 1.5;
 
     /**
-     * Feet-level position -> {cell, padIndex}, rebuilt every {@link #build} and every {@link #bindAt}.
-     *
-     * <p><b>A pad is indexed at TWO positions, and that is the bug killer560 reported on 2026-09-30</b> ("for
-     * teleport maze the pads are not working"). The bind found all 30 pads correctly; what it got wrong was
-     * which block the player is standing in while on one. {@code EndPortalFrameBlock}'s collision shape is
-     * {@code column(16, 0, 13)} - checked with {@code javap} on 26.1.2's {@code SHAPE_EMPTY}, 13/16 of a block
-     * - so a player on an eyeless frame sits at {@code y + 0.8125} and {@code blockPosition()} floors to the
-     * FRAME'S OWN y, not one above it. The bound room indexed only {@code pad.above()}, so
-     * {@code PAD_INDEX.get(player.blockPosition())} could never match and standing on a pad did nothing at
-     * all. The standalone arena hid it: its pads are full-height gold blocks, where {@code above()} is right.
-     * Both positions are indexed now, so neither block height can miss - and the chamber floor around the
-     * pads is a full block, so nothing else in the room lands on either key.
+     * Feet-level position -> {cell, padIndex}, rebuilt every {@link #build} and {@link #bindAt}. A pad is indexed at TWO
+     * positions: an eyeless end portal frame has a 13/16 collision shape, so a player on it has a {@code blockPosition()}
+     * at the frame's own y, while the standalone arena's full-height blocks need {@code above()}.
      */
     private static final Map<BlockPos, int[]> PAD_INDEX = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
-     * Every block this session has placed, with what was there before it, for {@link #reset} to put back. Until
-     * 2026-10-06 reset set the FLOOR positions to air - but the floor is laid at the player's own feet level minus
-     * one, i.e. in place of the room's floor, so a reset left a 52-block hole in it (and pads/the end marker were
-     * never cleared at all). Testkit 78-sim-puzzles saw the player fall through it into the void whenever he stood
-     * on the arena ("[Sim] back to the middle of the room", then Ice Path measured nothing). Filled on the server
-     * thread by the build's own task, which runs before any later clear's task.
+    /**
+     * Every block this session has placed, with what was there before it, for {@link #reset} to put back (the floor
+     * replaces the room's own, so setting it to air left a hole). Filled on the server thread by the build's own task.
      */
     private static volatile Map<BlockPos, net.minecraft.world.level.block.state.BlockState> builtBlocks = Map.of();
 
@@ -168,7 +124,7 @@ public final class SimTeleportMazePuzzle {
         if (server == null) return;
         clearBlocks(client);
         storedOrigin = origin;
-        boundAnchor = null;   // a standalone arena, not a bind to a captured room
+        boundAnchor = null;   // standalone arena
         BlockPos anchor = origin.below();
 
         BlockPos[] anchors = new BlockPos[CELL_COUNT + 1]; // +1: the final landing spot past the last cell
@@ -221,18 +177,11 @@ public final class SimTeleportMazePuzzle {
     }
 
     /**
-     * Arms this puzzle on a REAL captured Teleport Maze room, using the room's own end-portal-frame pads.
-     *
-     * <p>Nothing is placed. All 30 of {@link #REAL_PADS} land on an {@code end_portal_frame} in the shipped
-     * capture - measured 30 of 30 at database rotation 0, against 1, 0 and 1 at the other three - so the pads,
-     * the seven chambers and the iron bars between them are the room's own blocks. Which of a cell's four pads
-     * is the correct one is still drawn fresh here, exactly as {@link #build} does and for the reason that
-     * class doc gives: the real game decides it per room instance and there is no table to port.
-     *
-     * <p>A correct pad teleports to the CENTER of the next chamber - the midpoint of its four corner pads -
-     * rather than onto one of its pads, because landing on a pad would be read as a choice on arrival.
-     *
-     * <p>Server thread only; called from {@code SimBuilder}'s post-build block.
+     * Arms this puzzle on a real captured Teleport Maze room, using its own end-portal-frame pads (all 30 of
+     * {@link #REAL_PADS} match at database rotation 0). Nothing is placed; which pad of a cell is correct is drawn fresh
+     * as in {@link #build}. A correct pad teleports to the CENTER of the next chamber (the midpoint of its four corner
+     * pads), since landing on a pad would be read as a choice. Server thread only; called from {@code SimBuilder}'s
+     * post-build block.
      *
      * @return whether the puzzle was armed
      */
@@ -244,12 +193,9 @@ public final class SimTeleportMazePuzzle {
                         com.killer560.hub.roomsim.SimRoomPuzzles.is(Blocks.END_PORTAL_FRAME),
                         new int[]{0}, 24);
         if (anchor == null) return false;
-        // In-memory only, NOT clearBlocks(): that queues air writes at the PREVIOUS arena's positions for the
-        // next server tick, which on a rebuild of the same room would be inside the room just pasted. The
-        // build's own wipe has already removed the last floor.
+        // In-memory only, NOT clearBlocks(): that queues air writes at the previous arena's positions, inside the room just pasted.
         builtBlocks = Map.of();
-        // The chamber centers, one per cell, plus the end pad as the final landing spot. Worked out from the
-        // pads themselves so a room whose chambers are laid out differently still lands the player inside one.
+        // The chamber centers, one per cell, plus the end pad as the final landing spot, worked out from the pads themselves.
         BlockPos[] anchors = new BlockPos[CELL_COUNT + 1];
         PAD_INDEX.clear();
         for (int c = 0; c < CELL_COUNT; c++) {
@@ -264,25 +210,15 @@ public final class SimTeleportMazePuzzle {
                 y = pad.getY();
                 indexPad(pad, c, i);
             }
-            // The pads sit IN the chamber floor - the room's solid floor is the block below them - so a
-            // cellAnchor, which every landing adds one to, is the block below the walking level. Same
-            // convention build() uses, where the anchor is the floor it places and the player stands on top.
-            // floorDiv, not /: the sim's grid is anchored at -185, so these world coordinates are negative and
-            // plain integer division truncates toward zero rather than down - a one-block drift in the landing
-            // spot that only shows up on the negative side of the map, which is all of it.
+            // The pads sit in the chamber floor, so cellAnchor (which every landing adds one to) is the block below the
+            // walking level, as in build(). floorDiv, not /: the grid is anchored at -185, so plain division would drift a block.
             anchors[c] = new BlockPos(Math.floorDiv(sx, PADS_PER_CELL), y - 1,
                     Math.floorDiv(sz, PADS_PER_CELL));
         }
         anchors[CELL_COUNT] = anchor.world(REAL_PADS[28]).below();   // the end pad
         cellAnchor = anchors;
-        // THE START PAD IS THE WAY IN, and it was the one pad nothing indexed.
-        //
-        // killer560 (2026-10-01): "The teleport pads in tpmaze still arent teleporting me." Decoding the room
-        // says why plainly. The seven chambers are sealed - the capture holds 240 iron bars and a solid stone
-        // brick wall at relative (12,69,13), right between the start pad and chamber one - so the only way into
-        // the first chamber is the start pad at (15,69,12), exactly as on Hypixel. This bind indexed
-        // REAL_PADS[0..27], the twenty-eight CHOICE pads, and stopped there. So he stood outside a sealed maze
-        // with nothing to step on that did anything, and every pad that would have worked was behind a wall.
+        // The start pad is the way in: the seven chambers are sealed (iron bars and a stone brick wall at relative
+        // (12,69,13)), so the start pad at (15,69,12) must be indexed too, not only the 28 choice pads.
         indexPad(anchor.world(REAL_PADS[29]), ENTRY_CELL, 0);
         BlockPos[] pads = new BlockPos[REAL_PADS.length];
         BOUND_INDEX.clear();
@@ -312,13 +248,9 @@ public final class SimTeleportMazePuzzle {
     private static volatile com.killer560.hub.roomsim.SimRoomPuzzles.Anchor boundAnchor = null;
 
     //
-    // killer560 (2026-10-01): "the pads are teleporting me but make it so the pad teleports me ontop of a pad in
-    // another room, that second pad it teleports me onto will take me back to the first but I should have to walk
-    // off and back onto it for it to do taht." That is the real room: every pad is one end of a two-way link to a
-    // pad in a DIFFERENT chamber, the start pad is linked to one of them, and exactly one pad leads to the end.
-    // Nothing fails; a wrong pad just takes you somewhere else. And on every maze teleport Hypixel turns you to
-    // face the exit pad - TeleportMazeSolverFeature narrows its candidates by crossing exactly those look rays,
-    // so the sim does the same or the solver has nothing to read.
+    // Every pad is one end of a two-way link to a pad in a DIFFERENT chamber, the start pad links to one of them and exactly
+    // one pad leads to the end; nothing fails. On every maze teleport Hypixel turns the player to face the exit pad, which
+    // TeleportMazeSolverFeature reads by crossing those look rays, so the sim does the same.
 
     private static final int START = 29;
     private static final int END = 28;
@@ -332,7 +264,7 @@ public final class SimTeleportMazePuzzle {
     /** Feet position -> pad id, at both heights a player can stand at on one (see {@link #PAD_INDEX}). */
     private static final Map<BlockPos, Integer> BOUND_INDEX = new java.util.concurrent.ConcurrentHashMap<>();
     /**
-     * Per player in the bound maze (co-op, coopsim-p5): {pad he was just put on, inert until he has stepped off it;
+     * Per player in the bound maze (co-op): {pad he was just put on, inert until he has stepped off it;
      * ticks before a pad can fire again - the server moves him a tick or two after the client asks}. Cleared with
      * the maze, so it holds at most one entry per party member.
      */
@@ -341,10 +273,8 @@ public final class SimTeleportMazePuzzle {
     private static int chamberOf(int pad) { return pad < END ? pad / PADS_PER_CELL : -1; }
 
     /**
-     * Draws a fresh pairing: the start linked to one chamber pad, one exit pad to the center, every other pad
-     * linked two-way to a pad in another chamber - laid as ONE chain through all fourteen diagonals, so the pads
-     * make a single closed loop (start, every diagonal, the center, back beside the start) and following diagonals
-     * always reaches the center. See {@link TeleportMazeLinks} for the structure and why.
+     * Draws a fresh pairing: the start linked to one chamber pad, one exit pad to the center, every other pad linked two-way
+     * to a pad in another chamber, laid as ONE chain through all fourteen diagonals. See {@link TeleportMazeLinks}.
      */
     private static void drawLinks() {
         TeleportMazeLinks.Maze maze = TeleportMazeLinks.draw(ThreadLocalRandom.current(), REAL_PADS);
@@ -362,15 +292,9 @@ public final class SimTeleportMazePuzzle {
     }
 
     /**
-     * The pads he steps on, in order, to get from the start pad to the CENTER (the end pad), or null if there is
-     * no way.
-     *
-     * <p>killer560 (2026-10-02): "make sure one of the pads actually takes me to the middle." The chamber check
-     * above already implies this, but it reasons about chambers; this walks the thing he actually does - stand
-     * in a chamber, walk to any of its pads (free: a chamber's four pads share one floor, checked against the
-     * decoded capture), step on one, land where its link says - and so it is the check that matches the
-     * complaint word for word. The start pad stands alone in the entrance chamber and the end pad alone in the
-     * center one, both read off {@code Teleport_Maze.json} at y 69.
+     * The pads stepped on, in order, from the start pad to the CENTER (the end pad), or null if there is no way. Walks what
+     * the player does: walk to any pad of the chamber (a chamber's four pads share one floor), step on one, land where its
+     * link says.
      */
     private static List<Integer> routeToCentre(int[] l) {
         // Search over the pad he is standing next to; the "chamber" of START is the entrance (-1 here).
@@ -391,8 +315,7 @@ public final class SimTeleportMazePuzzle {
                 }
                 return out;
             }
-            // From where he landed he can walk to (and step on) any OTHER pad of that chamber - the landing pad
-            // is inert until he steps off it, and stepping back on it just undoes the hop.
+            // From the landing he can walk to any OTHER pad of that chamber; the landing pad is inert until he steps off it.
             int c = landed == START ? -1 : chamberOf(landed);
             List<Integer> next = new ArrayList<>();
             if (c < 0) {
@@ -428,12 +351,10 @@ public final class SimTeleportMazePuzzle {
 
     // ---------------------------------------------------------------- the center: its chest and its way out
 
-    /** Database-relative interior of the center chamber (walls at x 11/19 and z 13/21, decoded from
-     *  Teleport_Maze.json), from its floor at 68 to four blocks of air over it. */
+    /** Database-relative interior of the center chamber (walls at x 11/19 and z 13/21), from its floor at 68 to four blocks of air. */
     private static final int[] CENTRE_REL_MIN = {12, 68, 14};
     private static final int[] CENTRE_REL_MAX = {18, 73, 20};
-    /** The reward chest, on the center chamber's floor three blocks in from the end pad. The capture holds no
-     *  chest anywhere and the room database lists no secret for this room, so the sim places one. */
+    /** The reward chest, on the center chamber's floor three blocks in from the end pad; the capture holds none, so the sim places one. */
     private static final int[] REWARD_CHEST_REL = {15, 69, 17};
 
     /** Feet block the center's pad sends him back to; null until bound. */
@@ -447,11 +368,9 @@ public final class SimTeleportMazePuzzle {
     public static BlockPos returnSpot() { return returnSpot; }
 
     /**
-     * The block he is put on when the Interactive Map takes him into this room: {@code AutoClearUtils}'
-     * "Teleport Maze" spot, relative {@code (15, 68, -2)}, which is the block etherwarped ONTO - so he stands one
-     * above it. Read from that table rather than copied, so the two cannot drift. If it cannot be stood on in this
-     * build (a single loaded room has nothing past its own doorway), the doorway floor a step further in is used,
-     * and the start pad as the last resort.
+     * The block the player is put on when the Interactive Map takes him into this room: {@code AutoClearUtils}' "Teleport
+     * Maze" spot, relative {@code (15, 68, -2)}, one above. If it cannot be stood on (a single loaded room has nothing past
+     * its doorway) the doorway floor a step further in is used, and the start pad last.
      */
     private static BlockPos findReturnSpot(ServerLevel level, com.killer560.hub.roomsim.SimRoomPuzzles.Anchor anchor) {
         int[] entry = com.killer560.hub.livemap.autoclear.AutoClearUtils.roomOverride("Teleport Maze");
@@ -505,14 +424,9 @@ public final class SimTeleportMazePuzzle {
     }
 
     /**
-     * Refuses the reward chest to anyone not standing in the center chamber.
-     *
-     * <p>killer560 (2026-10-04): "Make sure I cannot collect the chest unless I am inside the middle room in tp
-     * maze." The chamber's walls are iron bars above the floor, and a click reaches through bars, so the chest
-     * could be opened from the next chamber without crossing the maze. FAIL rather than SUCCESS: FAIL sends no
-     * packet at all (see {@code AutoRoutesEditInput}), so the chest neither opens nor counts. Both sides check,
-     * each against its own copy of the player. Registered ahead of {@code SimMimic}, which counts any chest click
-     * as a secret, so a refused click is not counted either.
+     * Refuses the reward chest to anyone not standing in the center chamber: its walls are iron bars and a click reaches
+     * through them. FAIL sends no packet, so the chest neither opens nor counts; both sides check. Registered ahead of
+     * {@code SimMimic}, which counts any chest click as a secret.
      */
     public static void registerChestGuard() {
         net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
@@ -533,12 +447,12 @@ public final class SimTeleportMazePuzzle {
     }
 
     /** Pad ticking for the bound room. */
-    /** testkit (mazestuck-1202): the next this-many steps onto the way-out pad do nothing, as on Hypixel when it needs a step off and back on. */
+    /** Test hook: the next this-many steps onto the way-out pad do nothing, as on Hypixel when it needs a step off and back on. */
     public static volatile int endPadIgnore = 0;
 
     private static void tickBound(Minecraft client) {
         tickBound(client, client.player.getUUID(), client.player.blockPosition(), client.player.getYRot());
-        // Every co-op guest walks the same maze with his own landing lock (coopsim-p5); the host's server moves him.
+        // Every co-op guest walks the same maze with his own landing lock; the host's server moves him.
         for (com.killer560.hub.roomsim.SimCoop.Spot g : com.killer560.hub.roomsim.SimCoop.guestSpots()) {
             tickBound(client, g.uuid(), BlockPos.containing(g.x(), g.y(), g.z()), Float.NaN);
         }
@@ -557,9 +471,7 @@ public final class SimTeleportMazePuzzle {
         }
         if (pad == lock[0] || link.length == 0) return;
         if (pad == END) {
-            // THE CENTER'S PAD IS THE WAY OUT. killer560 (2026-10-04): "the teleporter at the middle by the chest
-            // should take me back right to the same block I would tp to into the room". Landing on it from the
-            // exit pad locks it like any other landing, so it fires once he has stepped off it and back on.
+            // The center's pad is the way out: landing on it from the exit pad locks it like any other landing, so it fires once he has stepped off and back on.
             BlockPos back = returnSpot;
             if (endPadIgnore > 0) {
                 endPadIgnore--;
@@ -596,16 +508,7 @@ public final class SimTeleportMazePuzzle {
     public static boolean isComplete() { return complete; }
 
     /** Clears the arena and its bookkeeping. Safe with nothing built. */
-    /**
-     * Drops this puzzle's bookkeeping WITHOUT touching the world.
-     *
-     * <p>{@link #reset} is the right thing while the arena is still standing: it puts blocks back, un-presses,
-     * re-lights. It is the wrong thing when the floor those blocks belonged to no longer exists, which is
-     * exactly the case {@code SimRoomPuzzles.armFloor} has to handle - the positions it holds are absolute and
-     * the next floor is built over them, so a queued "set it back to air" lands inside the new floor and
-     * punches a hole in it. Just as bad the other way: a stale click index left in place makes a click on some
-     * unrelated block on the new floor count as a move in a puzzle that is not on it.
-     */
+    /** Drops this puzzle's bookkeeping WITHOUT touching the world, for a floor about to be rebuilt (held positions are absolute). */
     public static void forget() {
         builtBlocks = Map.of();
         cellAnchor = new BlockPos[0];
@@ -661,8 +564,7 @@ public final class SimTeleportMazePuzzle {
     private static void tick(Minecraft client) {
         if (!SimState.canAct(client) || !built) return;
         if (boundAnchor != null) {
-            // Not stopped by completion: the center's pad is the way back out, and it is only ever stood on
-            // after the maze is crossed.
+            // Not stopped by completion: the center's pad is the way back out.
             tickBound(client);
             return;
         }
@@ -673,8 +575,7 @@ public final class SimTeleportMazePuzzle {
         int cell = hit[0];
         int padIndex = hit[1];
         if (cell == ENTRY_CELL) {
-            // The start pad: it is not a choice, it is the door. Puts him in chamber one and leaves itself
-            // indexed, so coming back out to it after a wrong pad works the same way round.
+            // The start pad is the door, not a choice: it puts him in chamber one and stays indexed for coming back out.
             if (currentCell == 0 && cellAnchor.length > 0 && cellAnchor[0] != null) {
                 BlockPos landing = cellAnchor[0];
                 teleport(client, landing.getX() + 0.5, landing.getY() + LANDING_HEIGHT, landing.getZ() + 0.5);
@@ -688,8 +589,7 @@ public final class SimTeleportMazePuzzle {
             failAndRebuild(client);
             return;
         }
-        // Remove immediately so standing still on the same pad for more than one tick can't re-fire this.
-        // Both of the pad's keys go, or the other one fires on the very next tick - see PAD_INDEX's doc.
+        // Remove immediately so standing still on the pad cannot re-fire; both of its keys go (see PAD_INDEX).
         forgetPad(feet, cell, padIndex);
         if (padIndex == correctPad[cell]) {
             advanceToNextCell(client);
@@ -728,16 +628,12 @@ public final class SimTeleportMazePuzzle {
     }
 
     private static void failAndRebuild(Minecraft client) {
-        // Tells the Architect's First Draft feature a puzzle failed, so his existing
-        // auto-get setting works in here the same as it does on Hypixel.
-        // Room name as well as puzzle name - see SimRoomState; this puzzle's room is named for it.
+        // Tells Architect's First Draft a puzzle failed, with the room name as well as the puzzle name (see SimRoomState).
         SimPuzzles.reportFail("Teleport Maze", "Teleport Maze");
         ModChat.send("Sim", ModChat.bad("Wrong pad - resetting the maze."));
         com.killer560.hub.roomsim.SimRoomPuzzles.Anchor bound = boundAnchor;
         if (bound != null) {
-            // Bound to a real room: there is no arena to rebuild, so the pads are re-drawn in place and the
-            // player is put back on the start pad. Calling build() here would paste the standalone arena
-            // INSIDE the captured room, which is exactly what this class was not doing before.
+            // Bound to a real room: the pads are re-drawn in place and the player put back on the start pad (build() would paste the standalone arena inside the room).
             rearmBound(client, bound);
             return;
         }
@@ -768,11 +664,7 @@ public final class SimTeleportMazePuzzle {
         teleport(client, start.getX() + 0.5, start.getY() + LANDING_HEIGHT, start.getZ() + 0.5);
     }
 
-    /**
-     * Server-authoritative teleport, same shape as {@code SimAbilities#teleport}: moves the SERVER's player,
-     * never {@code client.player.setPos}, so the integrated server (the position source of truth) never
-     * disagrees with the client on the very next tick. Relative set is empty so yaw/pitch are kept.
-     */
+    /** Server-authoritative teleport, same shape as {@code SimAbilities#teleport}: moves the SERVER's player, relative set empty so yaw/pitch are kept. */
     private static void teleport(Minecraft client, double x, double y, double z) {
         teleport(client, x, y, z, client.player.getYRot());
     }

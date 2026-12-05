@@ -8,18 +8,12 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Where a real Hypixel floor would have its wither doors, for a floor the sim built with none.
+ * Where a real Hypixel floor would have its wither doors, for a floor the sim built with none: every door on the room
+ * path from the Entrance to the Blood room (a sim floor is a tree, so it is unique) except the entrance's own gate and
+ * the blood door.
  *
- * <p>killer560 (2026-10-04): "Make the doors on map also show theoretical wither doors." The sim never builds a
- * wither door (see docs/SIM.md, "The 2026-10-04 round"), so neither the live map nor the Map Designer could show
- * one on a generated floor. The rule is the wiki's: "The path to the Blood Room is guarded by a series of
- * Wither Doors and ends at the Blood Door", and the fairy room "always generates along this path". So: every
- * door on the room path from the Entrance to the Blood room, except the entrance's own gate and the blood door.
- * A sim floor is a tree (SimFloorGen refuses loops), so that path is unique.
- *
- * <p>SIM AND DESIGNER ONLY. {@link #isTheoretical} answers false unless {@link SimState#isActive()}, and the
- * table is only ever filled from {@code LiveMapFeature.publishSimFloor}, which nothing on Hypixel calls. A real
- * floor's wither doors come from the map item and the world scan, and nothing here touches either.
+ * <p>SIM AND DESIGNER ONLY: {@link #isTheoretical} answers false unless {@link SimState#isActive()}, and the table is
+ * only filled from {@code LiveMapFeature.publishSimFloor}, which nothing on Hypixel calls.
  */
 public final class SimWitherDoors {
 

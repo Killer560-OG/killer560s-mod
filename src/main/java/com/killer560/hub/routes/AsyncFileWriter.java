@@ -11,10 +11,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Writes a small JSON file off the render thread. The caller serializes on its own thread (so the data is a
- *  snapshot), the disk write runs on one shared daemon thread, and a burst of saves (a slider drag, typing a
- *  name) collapses into the newest one. {@link #flush()} waits for queued writes, so a load that follows a save
- *  never reads a stale file. */
+/** Writes a small JSON file off the render thread. The caller serializes on its own thread (a snapshot), one shared
+ *  daemon thread does the disk write, and a burst of saves collapses into the newest one. */
 public final class AsyncFileWriter {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-routes");
@@ -51,9 +49,7 @@ public final class AsyncFileWriter {
         }
     }
 
-    /** Blocks (at most two seconds) until every write queued so far has reached the disk. Profiles call it before
-     *  copying live files, so a queued save is neither missed by the profile being left nor written over the one
-     *  being applied, and it lands before the game quits. */
+    /** Blocks (at most two seconds) until every queued write has reached the disk, so a load after a save never reads a stale file. */
     public static void flush() {
         try {
             IO.submit(() -> { }).get(2, TimeUnit.SECONDS);

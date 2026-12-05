@@ -8,13 +8,10 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import java.util.Locale;
 
 /**
- * A logged run's 11x11 map, drawn at any cell size: the run log's detail view and the Dungeon Sim's saved-run cards
- * (a thumbnail) and detail page all draw it through here, so a run's map looks the same everywhere.
- *
- * <p>Rooms are colored by the room database's type, doors are smaller darker squares in their own color, a still
- * locked door gets an amber ring. The map keeps its own dark backdrop on every theme: the room colors are the map's,
- * not the theme's. Everything goes out as ONE batched element ({@link GuiRects}), because a page of thumbnails is a
- * few thousand squares.
+ * A logged run's 11x11 map, drawn at any cell size by the run log and the Dungeon Sim's saved-run cards, so a run's map
+ * looks the same everywhere. Rooms are colored by the room database's type, doors are smaller darker squares, a locked door
+ * gets an amber ring. The map keeps its own dark backdrop on every theme. Everything goes out as ONE batched element
+ * ({@link GuiRects}), because a page of thumbnails is a few thousand squares.
  */
 public final class RunMapPainter {
 

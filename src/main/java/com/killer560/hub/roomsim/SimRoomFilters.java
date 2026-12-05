@@ -7,21 +7,12 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The sim's three room filters, and the Map Designer's questions about its own.
+ * The sim's three room filters, each a {@link SimRoomFilter} saved in its own file and edited by the one Filters panel:
+ * {@link #DESIGNER} (Map Designer list and Generate), {@link #PICKER} (Load a Room) and {@link #CYCLE} (which rooms
+ * All Rooms' {@code /next} and {@code /back} step through).
  *
- * <p>Each list that picks rooms has its own {@link SimRoomFilter}, saved in its own file, all edited by the one
- * Filters panel ({@link SimRoomFilterScreen}) and tested by the one {@link SimRoomFilter#matches}:
- * <ul>
- *   <li>{@link #DESIGNER} - the Map Designer's room list and Generate
- *       (killer560, 2026-10-06: "in the generate a map thing have a filter section where i can filter based on things
- *       like puzzles, room size, secrets in a room, etc.");</li>
- *   <li>{@link #PICKER} - the Load a Room list;</li>
- *   <li>{@link #CYCLE} - which rooms All Rooms' {@code /next} and {@code /back} step through.</li>
- * </ul>
- *
- * <p>Generate reads the designer's filter through {@link #generatorAllows}: the same test, except that the four rooms
- * every floor must have - Entrance, Blood, Fairy and the trap - are never filtered out, so a filter can narrow a floor
- * but never make it invalid. A room he pinned on the grid is always kept as well ({@link SimFloorGen}'s job).
+ * <p>Generate reads the designer's filter through {@link #generatorAllows}: the rooms every floor must have are never
+ * filtered out, so a filter can narrow a floor but never make it invalid.
  */
 public final class SimRoomFilters {
 
@@ -42,7 +33,7 @@ public final class SimRoomFilters {
     /** Re-reads the designer's file. For the testkit. */
     public static void load() { DESIGNER.load(); }
 
-    /** Re-reads all three filter files (a profile applied: ProfileManager.reloadAllConfigs, 2026-11-02). */
+    /** Re-reads all three filter files after a profile apply. */
     public static void reloadAll() {
         DESIGNER.load();
         PICKER.load();
@@ -62,10 +53,7 @@ public final class SimRoomFilters {
     /** Whether Generate may put this room on a floor: {@link #listMatches}, but never refusing a required room. */
     public static boolean generatorAllows(String name) { return REQUIRED.contains(typeKey(name)) || listMatches(name); }
 
-    /**
-     * How many puzzle rooms Generate can place: allowed by the designer's filter AND a single tile, since the
-     * generator only places 1x1 puzzles ({@code SimFloorLayout.shortfalls} counts the same way).
-     */
+    /** How many puzzle rooms Generate can place: allowed by the designer's filter and a single tile. */
     public static int allowedPuzzleCount() {
         int n = 0;
         for (String name : puzzleNames()) {

@@ -28,33 +28,20 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Dungeon Run Summary - one record per finished run, kept in {@link RunHistoryStore}, viewable any time
- * from {@code gui/tab/RunSummaryTab}. Informational only: it reads chat, the tab list and other features'
- * public state, and never clicks, moves or sends anything to the server.
- * <p>
- * Built on top of what already exists rather than re-deriving it:
+ * Dungeon Run Summary: one record per finished run, kept in {@link RunHistoryStore} and viewable from
+ * {@code gui/tab/RunSummaryTab}. Informational only: it reads chat, the tab list and other features' public state.
  * <ul>
- * <li><b>Per-phase splits</b> come from {@code splittimers/SplitTimersFeature}'s public
- * {@link SplitTimersFeature#getCurrentSegmentLabel()} / {@link SplitTimersFeature#getCurrentSegmentStartedAtMs()}
- * - polled every tick, so a change of segment closes the previous one. Not a single split regex is
- * duplicated here. The consequence: <b>splits are only recorded while Split Timers itself is enabled</b>
- * (it does not track a run otherwise); everything else in the record works either way.</li>
- * <li><b>The score estimate</b> is {@code scorecalc/ScoreCalculatorFeature.currentResult()} - the same
- * live estimate the Score HUD shows, sampled every tick and kept as it stood when the run ended (that
- * method returns null once you are out of the dungeon, which is after the summary is assembled).
- * {@code totalSecrets} is taken from that same {@link ScoreCalculator.Result} instead of recomputing
- * The secret-count formula.</li>
+ * <li><b>Per-phase splits</b> come from {@link SplitTimersFeature#getCurrentSegmentLabel()} /
+ * {@link SplitTimersFeature#getCurrentSegmentStartedAtMs()}, polled every tick, so splits are only recorded while Split
+ * Timers is enabled.</li>
+ * <li><b>The score estimate</b> is {@code ScoreCalculatorFeature.currentResult()}, sampled every tick and kept as it stood
+ * when the run ended (it returns null once out of the dungeon).</li>
  * <li><b>Class and party size</b> are {@code leapmenu/PartyTracker.selfClass()} / {@code teammates()}.</li>
- * <li><b>End-of-run detection</b> is the pair the mod already keys on: Split Timers' own "☠ Defeated ... in ..."
- * Total line, and {@code dungeonqueue/DungeonQueueFeature}'s "&gt; EXTRA STATS &lt;" line. Hypixel's real
- * "Team Score: N (S+)" is read the same way {@code ScoreCalculatorFeature} reads it (that class only
- * LOGS it - see the report note about exposing it instead of matching it twice).</li>
- * <li><b>Chat</b> goes through {@code util/ChatObserver} + {@code util/ModChat}, like every other feature.</li>
+ * <li><b>End-of-run detection</b> is Split Timers' "Defeated ... in ..." Total line and {@code DungeonQueueFeature}'s
+ * "&gt; EXTRA STATS &lt;" line; Hypixel's "Team Score: N (S+)" is read as {@code ScoreCalculatorFeature} reads it.</li>
  * </ul>
- * The raw per-run counters that no feature exposes publicly (secrets found, crypts, deaths, failed
- * puzzles) are read straight off the dungeon tab list here, with the same anchored patterns
- * {@code ScoreCalculatorFeature} uses - see the report for the one-line getter that would let this
- * reader be deleted outright.
+ * The raw counters no feature exposes (secrets found, crypts, deaths, failed puzzles) are read off the dungeon tab list with
+ * the same anchored patterns {@code ScoreCalculatorFeature} uses.
  */
 public final class RunSummaryFeature {
 
@@ -84,8 +71,7 @@ public final class RunSummaryFeature {
     private static final Pattern TAB_PARTY =
             Pattern.compile("^\\[\\d+] (?:\\[[^]]+] )*([A-Za-z0-9_]{1,16}) .*\\((\\w+)(?: (\\w+))?\\)$");
 
-    /** Ticks after the end-of-run line before the record is assembled - long enough for Hypixel's own
-     *  score block (which prints AFTER "> EXTRA STATS <") to arrive. */
+    /** Ticks after the end-of-run line before the record is assembled, long enough for Hypixel's score block (printed after "> EXTRA STATS <") to arrive. */
     private static final int FINISH_DELAY_TICKS = 100;
     private static final int FINISH_DELAY_AFTER_SCORE_TICKS = 20;
     private static final long DEVICE_DEDUPE_MS = 500L;
@@ -145,14 +131,13 @@ public final class RunSummaryFeature {
             finishRun();
             return;
         }
-        // Share To Website (sharesite-1119) needs only the run's floor, time and end lines, not the polls below.
+        // Share To Website needs only the run's floor, time and end lines, not the polls below.
         boolean full = RunSummaryConfig.getInstance().isEnabled();
         if (!full && !ShareToWebsite.active()) return;
         if (RUN.newRun(client.level)) {
             if (active) {
                 if (runEndMs > 0L) {
-                    // The end-of-run line was already seen - Auto Requeue or a warp just beat the assembly
-                    // delay. Keep the completed run instead of throwing it away (2026-09-16 review).
+                    // The end-of-run line was already seen (Auto Requeue or a warp beat the assembly delay): keep the completed run.
                     LOGGER.info("[RunSummary] World changed after the run ended - saving it now (floor={})", floor);
                     finishRun();
                 } else {
@@ -189,13 +174,9 @@ public final class RunSummaryFeature {
     }
 
     /**
-     * killer560, 2026-09-20: the run log "should log the map that was shown". Taken once a second from
-     * {@code livemap/DungeonLayout} (a per-tick cached snapshot, so this is a read, not a re-scan) and kept
-     * as the last non-empty one, because by the time the record is assembled the boss room has replaced the
-     * map and a warp may already have wiped the grid.
-     * <p>
-     * Room scanning itself only runs while something consumes it (Live Map, Secret Waypoints, a puzzle
-     * solver), so with all of those off there is simply no map to log and the record stores none.
+     * Taken once a second from {@code livemap/DungeonLayout} (a cached per-tick snapshot, so a read, not a re-scan) and kept
+     * as the last non-empty one, because the boss room replaces the map by the time the record is assembled. With no
+     * scanning consumer enabled there is no map and the record stores none.
      */
     private static void pollMap() {
         if (!DungeonState.isInDungeon()) return;
@@ -213,9 +194,8 @@ public final class RunSummaryFeature {
     }
 
     /**
-     * The map as {@code layout} has it, with each room's DATABASE rotation as the live map read it (what the sim needs
-     * to rebuild the room facing the way it did), or null when nothing is scanned. Public for the testkit, which takes
-     * one off a sim floor and replays it.
+     * The map as {@code layout} has it, with each room's DATABASE rotation as the live map read it, or null when nothing is
+     * scanned. Public for the testkit, which takes one off a sim floor and replays it.
      */
     public static RunRecord.MapSnapshot snapshotMap(com.killer560.hub.livemap.DungeonLayout layout) {
         int roomCount = layout.roomCount();
@@ -259,8 +239,7 @@ public final class RunSummaryFeature {
         return new RunRecord.MapSnapshot(fresh.roomOfCell(), fresh.doorOfCell(), rooms);
     }
 
-    /** Closes a split segment whenever Split Timers moves on to the next one. No split regex here - the
-     *  segment boundaries come straight from that feature's own public getters. */
+    /** Closes a split segment whenever Split Timers moves on, from that feature's own public getters. */
     private static void pollSplits() {
         String label = SplitTimersFeature.getCurrentSegmentLabel();
         long start = SplitTimersFeature.getCurrentSegmentStartedAtMs();
@@ -327,13 +306,9 @@ public final class RunSummaryFeature {
     }
 
     /**
-     * The party as the run log stores it: one row per member, <b>keyed on UUID, not the IGN</b> (killer560's
-     * standing rule - a name change must never lose history), with the per-player numbers from
-     * {@code runstats/RunStatsTracker} merged in by name.
-     * <p>
-     * The UUID comes from the real tab-list entry for that IGN, which Hypixel keeps alongside the dungeon
-     * display rows; a member whose entry can't be found is stored with a null UUID and shows their recorded
-     * name forever, which is the honest answer rather than a made-up id.
+     * The party as the run log stores it: one row per member keyed on UUID (not the IGN), with the per-player numbers from
+     * {@code runstats/RunStatsTracker} merged in by name. The UUID comes from the tab-list entry for that IGN; a member
+     * whose entry cannot be found is stored with a null UUID and their recorded name.
      */
     private static List<RunRecord.PartyMember> buildPartyRows(Minecraft client) {
         java.util.Map<String, PlayerRunStats> stats = new java.util.LinkedHashMap<>();
@@ -344,8 +319,7 @@ public final class RunSummaryFeature {
         } catch (Exception e) {
             LOGGER.debug("[RunSummary] Run Stats rows unavailable", e);
         }
-        // Case-insensitive dedupe: the tab list, Run Stats and PartyTracker can each spell the same IGN
-        // slightly differently, and one row per player is the whole point.
+        // Case-insensitive dedupe: the tab list, Run Stats and PartyTracker can each spell the same IGN differently.
         java.util.Map<String, String> names = new java.util.LinkedHashMap<>();
         for (java.util.Map.Entry<String, String> e : TAB_NAMES.entrySet()) {
             names.putIfAbsent(e.getKey(), e.getValue());
@@ -366,8 +340,7 @@ public final class RunSummaryFeature {
             PlayerRunStats row = stats.get(key);
             DungeonClass cls = PartyTracker.classOf(name);
             Integer level = CLASS_LEVELS.get(key);
-            // The room NAMES behind the counts (killer560, 2026-10-15: "list who was in the party how many secrets
-            // each person got what rooms they cleared"), for the sim's run detail page and /log.
+            // The room names behind the counts, for the sim's run detail page and the run log.
             List<List<String>> roomNames = List.of(List.of(), List.of());
             try {
                 if (row != null && row.hasRooms()) {
@@ -393,8 +366,7 @@ public final class RunSummaryFeature {
         return out;
     }
 
-    /** The real account UUID behind an IGN, from the tab list. Hypixel's filler/NPC entries use non-v4
-     *  UUIDs, so those are rejected the same way {@code profileviewer/ProfileViewerFeature} rejects them. */
+    /** The real account UUID behind an IGN, from the tab list; Hypixel's filler/NPC entries use non-v4 UUIDs and are rejected as {@code profileviewer/ProfileViewerFeature} does. */
     private static String uuidOf(Minecraft client, String name) {
         if (client.getConnection() == null) return null;
         for (PlayerInfo info : client.getConnection().getOnlinePlayers()) {
@@ -404,8 +376,7 @@ public final class RunSummaryFeature {
         return null;
     }
 
-    /** The CURRENT IGN for a stored party member: looked up by UUID so a rename still resolves, falling back
-     *  to the name the run was logged with. Used by the {@code /log} run log. */
+    /** The CURRENT IGN for a stored party member, looked up by UUID so a rename still resolves, else the logged name. */
     public static String currentIgn(RunRecord.PartyMember member) {
         if (member == null) return "?";
         if (member.uuid() != null) {
@@ -506,8 +477,7 @@ public final class RunSummaryFeature {
         Matcher m = DEVICE_COMPLETE.matcher(plain);
         if (!m.matches()) return;
         long now = System.currentTimeMillis();
-        // The same real line can reach chat twice (another mod re-adding its own annotated copy) - the
-        // annotated one is a prefix-extension of the original, so compare both ways inside a short window.
+        // The same line can reach chat twice (another mod re-adding an annotated copy, a prefix-extension): compare both ways inside a short window.
         if (lastDevicePlain != null && now - lastDeviceAtMs <= DEVICE_DEDUPE_MS
                 && (plain.startsWith(lastDevicePlain) || lastDevicePlain.startsWith(plain))) {
             return;
@@ -601,8 +571,7 @@ public final class RunSummaryFeature {
                 hypixelRank,
                 dungeonClass,
                 partySize,
-                // Croesus chest profit is claimed at the Croesus NPC AFTER the run, so nothing is known here
-                // yet - see the report for the one-line CroesusProfitLog hook that would fill this in.
+                // Croesus chest profit is claimed at the Croesus NPC after the run, so it is not known here.
                 RunRecord.UNKNOWN_PROFIT,
                 0,
                 false,
@@ -634,9 +603,7 @@ public final class RunSummaryFeature {
                     ModChat.value(stored.floorLabel()), ModChat.text("."));
         }
         if (!cfg.isChatSummary()) return;
-        // Split Timers already prints its own per-phase "X took Ys" block at the end of a run. When it is
-        // doing that, our compact summary drops its phase lines and prints only the stats Split Timers
-        // never covers, so the two never post the same thing twice.
+        // Split Timers already prints its per-phase block: when it does, our compact summary drops its phase lines.
         boolean splitTimersPrints = cfg.isAvoidDuplicateChat()
                 && SplitTimersConfig.getInstance().isEnabled()
                 && SplitTimersConfig.getInstance().isAnnounceInChat();
@@ -645,8 +612,7 @@ public final class RunSummaryFeature {
         }
     }
 
-    /** The compact chat summary body. {@code includePhases} is false while Split Timers is printing its
-     *  own phase block. */
+    /** The compact chat summary body; {@code includePhases} is false while Split Timers prints its own phase block. */
     private static List<String> chatLines(RunRecord r, boolean includePhases) {
         List<String> out = new ArrayList<>();
         out.add("§6" + r.floorLabel() + "§f in §6" + RunRecord.formatTime(r.totalMs())
@@ -662,8 +628,7 @@ public final class RunSummaryFeature {
     }
 
 
-    /** The full "Open Last Run" body, as § formatted lines - used by the settings tab's detail view and by
-     *  the chat summary, so both always say the same thing in the same order. */
+    /** The full "Open Last Run" body, as § formatted lines, shared by the settings tab's detail view and the chat summary. */
     public static List<String> summaryLines(RunRecord r) {
         List<String> out = new ArrayList<>();
         if (r == null) {

@@ -9,25 +9,14 @@ import java.util.Random;
 /**
  * The pad pairing of the sim's Teleport Maze, with no Minecraft in it so it can be checked offline.
  *
- * <p><b>The structure, and why.</b> Seven chambers of four pads in the corners; every pad is one end of a two-way
- * link to a pad in a different chamber; the start pad is linked to one chamber pad, and one pad (the exit) leads to
- * the center. The wiki's way through (hypixelskyblock.minecraft.wiki, Catacombs Puzzle Rooms, Teleport Maze) is to
- * "run to the teleport pad diagonal of the one you used to enter the room" and keep doing so until you land facing a
- * pad in the same room, which then takes you to the center - and Auto Teleport Maze's own fallback
- * ({@code getPad}) does the same. That only ever works if following diagonals cannot go round in a circle that
- * misses the exit.
+ * <p>Seven chambers of four corner pads; every pad is one end of a two-way link to a pad in a different chamber, the
+ * start pad links to one chamber pad, and one pad (the exit) leads to the center. The way through is to keep running to
+ * the pad diagonal of the one you landed on, which only works if the diagonals cannot form a loop that misses the exit.
+ * So all fourteen diagonals are laid in ONE chain (start, d1 ... d14, exit), and the center's pad returns the player
+ * beside the start: one closed loop through every diagonal.
  *
- * <p>Pair each pad with its diagonal partner: a chamber is two such diagonals, fourteen in all. Following
- * diagonals is a walk on those fourteen, where a diagonal's two pads are its two exits. With every pad linked once,
- * each diagonal has exactly two links, so the diagonals and links form paths and closed loops. killer560
- * (2026-10-04): "Make sure tp maze only has one closed loop, not multiple." A random pairing (what this used to
- * draw) splits them into several pieces - start-to-exit plus one or more separate loops - and a diagonal walk that
- * starts in the wrong piece never finds the center. So the draw now lays all fourteen diagonals in ONE chain:
- * start, d1, d2, ... d14, exit. The center's own pad sends him back to the room's entrance, beside the start pad,
- * so start-chain-center-start is the one closed loop, and it goes through every diagonal of every chamber.
- *
- * <p>Pads are numbered as {@code TeleportMazeSolverFeature.PADS}: chamber {@code c} is pads {@code 4c..4c+3},
- * then {@link #END} (the center) and {@link #START}.
+ * <p>Pads are numbered as {@code TeleportMazeSolverFeature.PADS}: chamber {@code c} is pads {@code 4c..4c+3}, then
+ * {@link #END} (the center) and {@link #START}.
  */
 public final class TeleportMazeLinks {
 
@@ -46,9 +35,8 @@ public final class TeleportMazeLinks {
     public static int chamberOf(int pad) { return pad >= 0 && pad < END ? pad / PADS_PER_CHAMBER : -1; }
 
     /**
-     * The pad diagonally across the chamber from {@code pad}, from the pads' own positions ({@code rel[pad] = {x,
-     * y, z}}): the one of the other three that differs in both x and z. The order of a chamber's pads in the table
-     * is not the same in every chamber, so this is measured rather than assumed.
+     * The pad diagonally across the chamber from {@code pad}, measured from the pads' positions ({@code rel[pad] = {x, y,
+     * z}}) because a chamber's pad order differs between chambers.
      */
     public static int diagonal(int pad, int[][] rel) {
         int c = chamberOf(pad);
@@ -60,9 +48,8 @@ public final class TeleportMazeLinks {
     }
 
     /**
-     * Draws a maze in which every diagonal is on the one chain from the start to the exit: fourteen diagonals in a
-     * random order with no two of the same chamber next to each other, each entered by one of its pads at random
-     * and left by the other.
+     * Draws a maze with every diagonal on the one chain from the start to the exit: the fourteen diagonals in random
+     * order, no two of one chamber adjacent, each entered by a random one of its pads.
      */
     public static Maze draw(Random rng, int[][] rel) {
         List<int[]> diagonals = new ArrayList<>();
@@ -107,9 +94,8 @@ public final class TeleportMazeLinks {
     }
 
     /**
-     * How many separate pieces the links make of the fourteen diagonals plus the start and the center (the start and
-     * center counted as one node, since the center's pad returns him beside the start). One means one closed loop
-     * through everything.
+     * How many separate pieces the links make of the fourteen diagonals plus the start and center (counted as one node);
+     * one means one closed loop through everything.
      */
     public static int loops(int[] link, int[][] rel) {
         int[] parent = new int[END + 1];   // 0..27 pads, 28 = start/center
@@ -130,11 +116,7 @@ public final class TeleportMazeLinks {
         return pieces;
     }
 
-    /**
-     * The pads stepped on following diagonals only, from the start, until the center - or null if that walk goes
-     * round without reaching it: the wiki's rule taken literally, the pad diagonal to the one he landed on, every
-     * time.
-     */
+    /** The pads stepped on following diagonals only from the start until the center, or null if that walk loops without reaching it. */
     public static List<Integer> diagonalWalk(int[] link, int[][] rel) {
         List<Integer> stepped = new ArrayList<>();
         int pad = START;

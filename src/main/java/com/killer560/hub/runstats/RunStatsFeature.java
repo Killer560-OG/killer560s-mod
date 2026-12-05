@@ -19,16 +19,10 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Run Stats - one client-side summary of who did what, printed after a dungeon run ends.
- *
- * <p>Trigger: the "{@code > EXTRA STATS <}" line of the end-of-run block, the same trigger
- * {@code dungeonqueue} and {@code splittimers} already use. Optionally re-sends {@code /showextrastats}
- * first (off by default - it is a server command), and optionally repeats a one-line version in party chat
- * (off by default, at most once per run). Everything else is local only.
- *
- * <p>Read {@link RunStatsTracker}'s class doc before changing the numbers: Hypixel's end-of-run page has no
- * per-player stats whatsoever, so rooms are a derived attribution (printed as a range when people stacked) and
- * secrets come from a Hypixel lifetime-secret delta, not from chat.
+ * Run Stats: one client-side summary of who did what, printed after a dungeon run ends. Triggered by the
+ * "{@code > EXTRA STATS <}" line (as {@code dungeonqueue} and {@code splittimers}); optionally re-sends
+ * {@code /showextrastats} first and repeats a one-line version in party chat (both off by default, at most once per run).
+ * See {@link RunStatsTracker} before changing the numbers.
  */
 public final class RunStatsFeature {
 

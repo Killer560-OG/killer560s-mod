@@ -35,31 +35,16 @@ import java.util.function.IntFunction;
 import java.util.function.Supplier;
 
 /**
- * The Custom Scoreboard's editor, and since 2026-10-11 the only place it is edited (killer560: "make it so the main way
- * of editing it is through that open visual editor. The other things on that page should be removed. Then inside of
- * the custom editor thing make it so that you aren't moving things on the right side but instead moving things inside
- * of the menu itself. The menu itself can be filled with fake stuff to show what it would look like in game. but you
- * should drag around all of that stuff ... If you remove it have a thing on the right side showing things not active
- * that you can add back in.").
+ * The Custom Scoreboard's editor, the only place it is edited. Left: the board itself, drawn by {@link CustomScoreboardFeature#drawBoard} with every active line on its
+ * sample text (never the live board). Each line is a block you press and drag: drop it on the board to move it, on the right-hand panel to take it off; clicking selects it
+ * and shows its settings on the right. Separators, which draw as blank rows in game, show as a faint dashed row so they can be grabbed.
  * <p>
- * Left: the board itself, drawn by {@link CustomScoreboardFeature#drawBoard} with every active line on its sample text
- * (never the live board, whose rows cannot be told apart by line). Each line is a block you press and drag: drop it on
- * the board to move it, drop it on the right-hand panel to take it off. Clicking a block selects it and shows its own
- * settings on the right (Events and Chunked Stats show their own ordered lists there). Separators, which draw as blank
- * rows in game, show as a faint dashed row here so they can be grabbed.
- * <p>
- * Right, two pages: Board (the selected line's settings, then "Not Active": everything that is not on the board -
- * click one to add it at the bottom, or drag it onto the board where it should go) and Settings. Settings was the
- * General and Background pages until 2026-10-15 (killer560: "can you make the custom scoreboard simpler"): now the
- * handful people use, then one closed "Advanced" section with everything else. Snap X, Snap Y and Screen Margin went
- * (the board is anchored to the right edge and dragged in Edit HUD; Reset Position puts it back), and the title and
- * footer rows that repeated the Title and Footer lines' own settings went too. The panel scrolls with the wheel when
- * its page is taller than the screen.
+ * Right, two pages: Board (the selected line's settings, then "Not Active": click one to add it at the bottom, or drag it onto the board) and Settings (the common ones,
+ * then a closed "Advanced" section). The panel scrolls with the wheel.
  */
 public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
 
-    // No Theme of its own (killer560, 2026-10-18): the editor always draws in the mod menu's theme. A ScreenThemes entry
-    // saved under the old "scoreboard" id is still read and written by ScreenThemes, and does nothing here.
+    // No Theme of its own: the editor always draws in the mod menu's theme (a saved ScreenThemes "scoreboard" entry is still read and written but does nothing here).
 
     /** {x, y, w, h} of the themed panel as last drawn (the testkit samples it). */
     private int[] themedBounds = new int[4];
@@ -164,7 +149,7 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
                         panelScroll = 0;
                         rebuildWidgets();
                     }).bounds(px, boardY, p.ordinal() == pages - 1 ? panelX + panelW - px : pageW, ROW);
-            // The chosen page is lit in the accent; the other is a dimmer, recessed card (killer560, 2026-10-18).
+            // The chosen page is lit in the accent; the other is a dimmer, recessed card.
             b.toggle(p == page);
             addRenderableWidget(b.build());
         }
@@ -281,7 +266,7 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
         out.addAll(list);
     }
 
-    /** The settings only {@code entry} reads (they sat beside the tab's list before). */
+    /** The settings only {@code entry} reads. */
     private List<AbstractWidget> lineOptions(ScoreboardEntry entry, int x, int w) {
         List<AbstractWidget> rows = new ArrayList<>();
         switch (entry) {
@@ -345,21 +330,14 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
         return rows;
     }
 
-    /**
-     * The Settings page, two columns from {@code y}. Returns the bottom. On top the settings people actually change;
-     * everything else is in one "Advanced" section, closed by default and remembered. Every setting is the same field
-     * it always was (old saves load unchanged); only where its row sits changed.
-     */
+    /** The Settings page, two columns from {@code y}: the common settings on top, everything else in one closed "Advanced" section (remembered). Returns the bottom. */
     private int buildSettings(List<AbstractWidget> out, int x, int y, int width) {
         int colW = (width - COL_GAP) / 2;
         int colBX = x + colW + COL_GAP;
 
-        // The top of the page, in killer560's order (2026-10-18): 1 to 11. Every row is a setting that already existed;
-        // only its place moved. Two columns, so one row is two settings.
-        // 1. Theme: the board's Menu Theme. Default is the mod menu's theme; the editor itself always draws in that theme.
+        // Theme: the board's Menu Theme (Default = the mod menu's theme; the editor itself always draws in that).
         out.add(ScreenThemes.overlayButton(OverlayThemes.CUSTOM_SCOREBOARD, "Theme", x, y, colW, ROW));
         y += STEP;
-        // 2. Text Align, 3. Reset Position.
         out.add(cycle(() -> "Text Align: §6" + cfg.getTextAlignment().label,
                 cfg::getTextAlignment, cfg::setTextAlignment, x, y, colW));
         out.add(SettingsButtonWidget.builder(Component.literal("Reset Position"), btn -> {
@@ -367,23 +345,20 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
                     cfg.save();
                 }).bounds(colBX, y, colW, ROW).build());
         y += STEP;
-        // 4. Hide when Tab is held, 5. Hide when chat is open.
         out.add(toggle("Hide With Tab List", cfg::isHideWhenTab, cfg::setHideWhenTab, x, y, colW));
         out.add(toggle("Hide With Chat Open", cfg::isHideWhenChat, cfg::setHideWhenChat, colBX, y, colW));
         y += STEP;
         out.add(toggle("Hide In Menus", cfg::isHideInMenus, cfg::setHideInMenus, x, y, colW));
         y += STEP;
-        // 6. Number style.
         out.add(cycle(() -> "Numbers: §6" + cfg.getNumberFormat().label,
                 cfg::getNumberFormat, cfg::setNumberFormat, x, y, colW));
         out.add(cycle(() -> "Number Style: " + cfg.getNumberDisplayFormat().label,
                 cfg::getNumberDisplayFormat, cfg::setNumberDisplayFormat, colBX, y, colW));
         y += STEP;
-        // 7. Line spacing, 8. Text shadow.
         out.add(slider(x, y, colW, cfg.getLineSpacing(), 0, 10, v -> "Line Spacing: " + v, cfg::setLineSpacing));
         out.add(toggle("Text Shadow", cfg::isTextShadow, cfg::setTextShadow, colBX, y, colW));
         y += STEP;
-        // 9. Custom image: the background.png in the image folder (there is no file picker; see Open Image Folder).
+        // Custom image: background.png in the image folder (no file picker; see Open Image Folder).
         out.add(toggle("Image Background", cfg::isImageBackground, cfg::setImageBackground, x, y, colW));
         out.add(slider(colBX, y, colW, cfg.getImageOpacity(), 5, 100, v -> "Image Opacity: " + v + "%",
                 cfg::setImageOpacity));
@@ -401,7 +376,6 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
                     }
                 }).bounds(colBX, y, colW, ROW).build());
         y += STEP;
-        // 10. 24-hour clock (the sidebar's time line), 11. Date format (the lobby code's date).
         out.add(toggle("24h SkyBlock Time", cfg::isTime24h, cfg::setTime24h, x, y, colW));
         out.add(cycle(() -> "Date Format: §6" + cfg.getDateFormat().pattern,
                 cfg::getDateFormat, cfg::setDateFormat, colBX, y, colW));
@@ -441,7 +415,6 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
         out.add(toggle("Unknown Line Warning", cfg::isUnknownLinesWarning, cfg::setUnknownLinesWarning, x, y, colW));
         y += STEP;
 
-        // ---- box: grouped by what each row changes; the image rows moved to the top of this page ----
         out.add(label(x, y + 2, width, 12, heading("Box")));
         y += 16;
         y = subHeading(out, x, y, width, "Background");
@@ -449,7 +422,7 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
         out.add(colorButton("Background Color", cfg::getBackgroundColor, CustomScoreboardConfig.DEFAULT_BACKGROUND_COLOR,
                 cfg::setBackgroundColor, colBX, y, colW));
         y += STEP;
-        // Background opacity: the alpha of the background color, shown as a percentage (killer560, 2026-10-18).
+        // Background opacity: the alpha of the background color, as a percentage.
         out.add(slider(x, y, colW, (cfg.getBackgroundColor() >>> 24) * 100 / 255, 0, 100,
                 v -> "Background Opacity: " + v + "%",
                 v -> cfg.setBackgroundColor((Math.round(v * 255f / 100f) << 24) | (cfg.getBackgroundColor() & 0xFFFFFF))));
@@ -472,7 +445,7 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
         out.add(slider(colBX, y, colW, cfg.getBorderThickness(), 1, 5, v -> "Border Thickness: " + v,
                 cfg::setBorderThickness));
         y += STEP;
-        // Default: the menu's accent. Custom: the colors below (killer560, 2026-10-18).
+        // Default: the menu's accent. Custom: the colors below.
         out.add(cycle(() -> "Border Style: §6" + cfg.getBorderStyle().label,
                 cfg::getBorderStyle, cfg::setBorderStyle, x, y, colW));
         out.add(slider(colBX, y, colW, cfg.getBorderSoftness(), 0, 10, v -> "Border Softness: " + v, cfg::setBorderSoftness));
@@ -584,7 +557,6 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
         return null;
     }
 
-    // ---- test hooks (testkit drives the real mouse at these) ----
 
     /** Screen rectangle {x, y, w, h} of {@code entry}'s block on the board, or null when it is not on it. */
     public int[] blockRectOf(ScoreboardEntry entry) {
@@ -733,8 +705,7 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
             mouseX = mx;
             mouseY = my;
         }
-        // The menu theme (screen sweep, 2026-10-13): one panel over the window with the two help lines in its header
-        // bar, the board in a recessed well, the settings side on a raised box, every color from the theme.
+        // The menu theme: one panel over the window with the two help lines in its header bar, the board in a recessed well, the settings on a raised box.
         ScreenChrome.backdrop(g, this.width, this.height);
         themedBounds = new int[]{3, 3, this.width - 6, this.height - 6};
         ScreenChrome.frame(g, 3, 3, this.width - 6, this.height - 6);
@@ -938,7 +909,6 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
     private <E extends Enum<E>> AbstractWidget cycle(Supplier<String> label, Supplier<E> getter,
                                                      java.util.function.Consumer<E> setter, int x, int y, int w) {
         return SettingsButtonWidget.cycling(Component.literal(label.get()), (btn, dir) -> {
-                    // killer560, 2026-09-27: "if i right click then it goes back one".
                     setter.accept(SettingsButtonWidget.step(getter.get(), dir));
                     cfg.save();
                     btn.setMessage(Component.literal(label.get()));

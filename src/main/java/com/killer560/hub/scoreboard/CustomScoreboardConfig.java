@@ -13,14 +13,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Persisted Custom Scoreboard settings - see {@link CustomScoreboardFeature}. Every field survives a restart,
- * including which lines, events and chunked stats are on the board and their order ({@link EntryOrder}). Position/scale live in {@code HudConfig}
- * under {@link CustomScoreboardFeature#ELEMENT_ID}. Defaults mirror the CustomScoreboardConfig/DisplayConfig/
- * BackgroundConfig/InformationFilteringConfig (plus a few SkyBlock Custom Scoreboard options), with the colors swapped
- * to this mod's orange theme. Cached game data (Maxwell, cookie buff, quiver, mayor) lives in
- * {@link ScoreboardExtraData}'s own file.
- */
+/** Persisted Custom Scoreboard settings (see {@link CustomScoreboardFeature}); position and scale live in {@code HudConfig}. */
 public final class CustomScoreboardConfig {
 
     public enum Align {
@@ -53,8 +46,7 @@ public final class CustomScoreboardConfig {
         }
     }
 
-    /** Which screen edge the board is anchored to (2026-10-15): the board grows away from it, so a right-anchored board
-     *  that gets a longer line grows to the left instead of off the screen. */
+    /** Screen edge the board is anchored to; it grows away from it. */
     public enum Side {
         LEFT("Left"), RIGHT("Right");
 
@@ -75,7 +67,6 @@ public final class CustomScoreboardConfig {
         }
     }
 
-    /** The CustomScoreboardUtils.NumberDisplayFormat. */
     public enum NumberDisplayFormat {
         TEXT_COLOR_NUMBER("§fPurse: §6123"),
         COLOR_TEXT_NUMBER("§6Purse: 123"),
@@ -100,7 +91,7 @@ public final class CustomScoreboardConfig {
         }
     }
 
-    /** SkyBlock Custom Scoreboard's DateFormat (used by the Lobby Code line). */
+    /** Date format of the Lobby Code line. */
     public enum DateFormat {
         US_SLASH_MMDDYY("MM/dd/yy"),
         US_SLASH_MMDDYYYY("MM/dd/yyyy"),
@@ -125,7 +116,6 @@ public final class CustomScoreboardConfig {
         public String today() { return LocalDate.now().format(formatter); }
     }
 
-    /** The DisplayConfig.PowderDisplay. */
     public enum PowderDisplay {
         AVAILABLE("Available"), TOTAL("Total"), BOTH("Available/Total");
 
@@ -146,11 +136,7 @@ public final class CustomScoreboardConfig {
         }
     }
 
-    /**
-     * Where the border's color comes from (killer560, 2026-10-18: "make a custom border for it"). MENU ("Default"): the
-     * mod menu's accent color, so the border is there under the default theme. CUSTOM: the Border Color, Bottom Color and
-     * Gradient Border settings. The border thickness and Border On/Off apply to both; Chroma Border still overrides both.
-     */
+    /** Border color source: MENU = the menu accent, CUSTOM = the Border Color, Bottom Color and Gradient Border settings. Chroma Border overrides both. */
     public enum BorderStyle {
         MENU("Default"), CUSTOM("Custom");
 
@@ -161,11 +147,9 @@ public final class CustomScoreboardConfig {
         }
     }
 
-    /** A plain translucent black like the vanilla sidebar's (2026-10-15, "make the custom scoreboard simpler"); the title
-     *  row is drawn a little darker over it, as vanilla does. */
+    /** A plain translucent black like the vanilla sidebar; the title row is drawn a little darker. */
     public static final int DEFAULT_BACKGROUND_COLOR = 0x50000000;
-    /** The look before 2026-10-15 (orange-tinted box, 5 px padding, rounded corners, orange border). A saved config that
-     *  still holds one of these old defaults is moved to the new one once ({@link #LOOK_VERSION}); a value he changed is kept. */
+    /** The old defaults; a saved config still holding them moves to the new look once ({@link #LOOK_VERSION}). */
     private static final int OLD_DEFAULT_BACKGROUND_COLOR = 0xAA1A1108;
     private static final int OLD_DEFAULT_PADDING = 5;
     private static final int LOOK_VERSION = 2;
@@ -192,13 +176,11 @@ public final class CustomScoreboardConfig {
     private Align footerAlignment = Align.LEFT;
     private boolean textShadow = true;
     private int lineSpacing = 1;
-    /** Before 2026-10-15 the board was placed by the snap (Snap X / Snap Y / Screen Margin) or, once dragged,
-     *  by an absolute HudConfig x. Read only to convert an old save into the anchor below; never written again. */
+    /** Legacy snap placement; read only to convert an old save to the anchor below. */
     private HorizontalSnap horizontalSnap = HorizontalSnap.RIGHT;
     private VerticalSnap verticalSnap = VerticalSnap.CENTER;
-    /** Where the board sits (2026-10-15): against this edge, {@link #edgeGap} pixels in, with its middle
-     *  {@link #centerOffsetY} pixels below the screen's middle - so it stays against the right edge, vertically
-     *  centered like the vanilla sidebar, at every GUI scale and window size. Set by dragging it in Edit HUD. */
+    /** Placement: against this edge, {@link #edgeGap} px in, with its middle {@link #centerOffsetY} px below the screen middle.
+     *  Set by dragging in Edit HUD. */
     private Side anchorSide = Side.RIGHT;
     private int edgeGap = DEFAULT_EDGE_GAP;
     private int centerOffsetY = 0;
@@ -221,17 +203,13 @@ public final class CustomScoreboardConfig {
     private boolean showPartyEverywhere = false;
     private int maxPartyMembers = 4;
     private boolean showAllActiveEvents = true;
-    // general (the reference DisplayConfig / CustomScoreboardConfig + SkyBlock Custom Scoreboard Config)
     private boolean hideWhenTab = false;
     private boolean hideWhenChat = false;
-    /** Hide the board whenever any menu or screen is open (killer560, 2026-10-18): on by default. */
+    /** Hide the board whenever any screen is open. */
     private boolean hideInMenus = true;
     private OutsideSkyblockMode outsideSkyblockMode = OutsideSkyblockMode.VANILLA;
     private boolean cacheOnIslandSwitch = false;
-    /** Chat note for an unknown sidebar line. Off by default since 2026-10-07 (killer560's dungeon screenshot:
-     *  "[Custom Scoreboard] Unknown scoreboard line: Solo" in chat mid-run): it is a debugging aid, and every unknown
-     *  line is written to the log once regardless. Saved under a NEW key, "unknownLinesChat", so the old key's saved
-     *  true (written by every save before this, whether or not he ever touched it) does not keep it on. */
+    /** Chat note for an unknown sidebar line (a debug aid; every one is logged anyway). Own key so an old saved true does not keep it on. */
     private boolean unknownLinesWarning = false;
     private boolean lineActions = true;
     private boolean showNumberDifference = false;
@@ -240,7 +218,6 @@ public final class CustomScoreboardConfig {
     private boolean time24h = false;
     private boolean timeExactMinutes = false;
     private boolean separatorBetweenEvents = false;
-    // line options
     private boolean showMayorPerks = true;
     private boolean showMayorTime = true;
     private boolean showMinister = true;
@@ -370,9 +347,7 @@ public final class CustomScoreboardConfig {
                 if (obj.has("borderStyle")) {
                     cfg.borderStyle = ConfigJson.getEnum(obj, "borderStyle", BorderStyle.class, cfg.borderStyle);
                 } else {
-                    // A file from before Border Style (or a key that was never written): it takes the new default, Custom,
-                    // which draws the Border Color and Bottom Color. Those are the colors such a file already had, so
-                    // its border looks the same as before. A saved borderStyle is never overwritten here.
+                    // A file with no borderStyle takes Custom, the colors it already had.
                     cfg.borderStyle = BorderStyle.CUSTOM;
                 }
                 cfg.chromaBorder = ConfigJson.getBool(obj, "chromaBorder", cfg.chromaBorder);
@@ -401,8 +376,7 @@ public final class CustomScoreboardConfig {
                 } else {
                     cfg.positionPending = true;
                 }
-                // New keys first; a save from before the add/trash editor (only "entries"/"events"/"chunkedStats",
-                // each row with an on/off flag) migrates to the same lines in the same order - see EntryOrder.
+                // New keys first; an old save (on/off flags under entries/events/chunkedStats) migrates in order, see EntryOrder.
                 cfg.loadedFrom = cfg.entries.load(obj.get("lineOrder"), ConfigJson.getArray(obj, "entries"))
                         + "/" + cfg.events.load(obj.get("eventOrder"), ConfigJson.getArray(obj, "events"))
                         + "/" + cfg.chunkedStats.load(obj.get("statOrder"), ConfigJson.getArray(obj, "chunkedStats"));
@@ -575,13 +549,13 @@ public final class CustomScoreboardConfig {
 
     public void setLineSpacing(int v) { lineSpacing = clamp(v, 0, 10); }
 
-    /** The pre-2026-10-15 Snap X, for converting an old save ({@link #isPositionPending}). */
+    /** Legacy Snap X, for converting an old save ({@link #isPositionPending}). */
     HorizontalSnap legacyHorizontalSnap() { return horizontalSnap; }
 
-    /** The pre-2026-10-15 Snap Y, for converting an old save ({@link #isPositionPending}). */
+    /** Legacy Snap Y, for converting an old save ({@link #isPositionPending}). */
     VerticalSnap legacyVerticalSnap() { return verticalSnap; }
 
-    /** The pre-2026-10-15 Screen Margin, for converting an old save ({@link #isPositionPending}). */
+    /** Legacy Screen Margin, for converting an old save ({@link #isPositionPending}). */
     int legacyMargin() { return margin; }
 
     public Side getAnchorSide() { return anchorSide; }

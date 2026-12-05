@@ -17,27 +17,18 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * One set of sim room filters: the rows of the Filters panel ({@link SimRoomFilterScreen}) and the one test that
- * decides whether a room passes them.
- *
- * <p>killer560 (2026-10-07), with a mockup: "for the room filters it should look kind of like this [...] the single
- * room should have the same filter option." There are three of these - the Map Designer's, the Load a Room picker's
- * and All Rooms' (held in {@link SimRoomFilters}) - each saved in its own file, but all three are this class, edited
- * by the same panel and tested by the same {@link #matches}, so the places cannot drift apart. What differs is
- * written down once, as the {@link Use}:
+ * One set of sim room filters: the rows of the Filters panel ({@link SimRoomFilterScreen}) and the one test
+ * ({@link #matches}) that decides whether a room passes. The designer's, the picker's and All Rooms' filters are all
+ * this class, differing only in {@link Use}:
  * <ul>
- *   <li>{@link Use#DESIGNER}: puzzle rooms answer to Kind and the Puzzles row only (every puzzle is a 1x1 with no
- *       secrets and no route, so "4 or more secrets" would otherwise silently zero the Puzzles slider).</li>
+ *   <li>{@link Use#DESIGNER}: puzzle rooms answer to the Kind and Puzzles rows only (they are 1x1 with no secrets).</li>
  *   <li>{@link Use#PICKER}: every row applies to every room.</li>
- *   <li>{@link Use#CYCLE}: as the picker, plus All Rooms' standing exclusion, kept as the default: with no Kind
- *       chosen, puzzles, Blood, Entrance and Fairy are left out, and with no Kind and Secrets on Any, 0-secret rooms
- *       are too - exactly {@link SimRoomRoutes#isEligible}. Choosing a Kind or a Secrets bucket replaces that part of
- *       the default, so the filters can bring those rooms back.</li>
+ *   <li>{@link Use#CYCLE}: as the picker, plus All Rooms' default exclusion ({@link SimRoomRoutes#isEligible}); choosing
+ *       a Kind or a Secrets bucket replaces that part of the default.</li>
  * </ul>
  *
- * <p>Multi-select rows (Size, Kind, Puzzles) list what is CHOSEN, and an empty row means any. Every field comes from
- * the room database: Kind is its type (RARE read as Normal, and Old/New Trap as Trap the way the generator reads them),
- * Rare room is its RARE type, Champion is its CHAMPION type (the four miniboss rooms) and Fairy its FAIRY type.
+ * <p>Multi-select rows list what is chosen; empty means any. Kind is the database type (RARE read as Normal, Old/New
+ * Trap as Trap).
  */
 public final class SimRoomFilter {
 
@@ -131,8 +122,7 @@ public final class SimRoomFilter {
         if (d == null) {
             d = new Data();
         }
-        // A file written by hand, or by the designer's first filter build (hiddenTypes etc., 2026-10-06), leaves
-        // these null; that older file's rules are not carried over and read as no filter.
+        // Null from a hand-written or older file: read as no filter.
         d.sizes = d.sizes == null ? new TreeSet<>() : new TreeSet<>(d.sizes);
         d.kinds = d.kinds == null ? new TreeSet<>() : new TreeSet<>(d.kinds);
         d.puzzles = d.puzzles == null ? new TreeSet<>() : new TreeSet<>(d.puzzles);
@@ -219,11 +209,7 @@ public final class SimRoomFilter {
         return n;
     }
 
-    /**
-     * How many chips are chosen, the number a Filters button shows: each Size, Kind and (while it can matter) Puzzle chip
-     * on its own, plus one for each single-choice row off Any. Two Size chips lit read "Filters (2)", not "(1)"
-     * (killer560, 2026-10-15: the count should match what is visibly selected).
-     */
+    /** How many chips are chosen, the number a Filters button shows. */
     public synchronized int selectedCount() {
         Data d = data();
         int n = d.sizes.size() + d.kinds.size() + (puzzlesInPlay() ? d.puzzles.size() : 0);
@@ -298,10 +284,7 @@ public final class SimRoomFilter {
     /** The Rare room row: the database's RARE type. */
     public static boolean isRare(String name) { return "RARE".equals(typeKey(name)); }
 
-    /**
-     * The room's shape as the database writes it, or one worked out from the capture's footprint when the database
-     * does not know the room (an L cannot be told from a capture, which is its 2x2 bounding box).
-     */
+    /** The room's shape as the database writes it, else worked out from the capture's footprint (an L reads as its 2x2 box). */
     public static String shapeKey(String name) {
         String shape = SimFloorGen.shapeOf(name);
         if (shape != null && SIZES.contains(shape)) return shape;

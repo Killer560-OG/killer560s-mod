@@ -8,38 +8,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/**
- * What room is where, for a floor the sim built.
- *
- * <p>killer560 (2026-09-29): "Then the secret waypoints need to show in rooms."
- *
- * <p>Secret Waypoints asks {@code LiveMapFeature} which rooms have been identified and where each one's clay
- * corner is, and {@code LiveMapFeature} works that out by reading the dungeon map ITEM off the real server.
- * The sim has no map item, so that list was always empty and the waypoints had nothing to draw - not because
- * the feature was off, but because it was asking a question only Hypixel can answer.
- *
- * <p>The sim already knows the answer exactly - it placed the rooms - so it records them here in the shape
- * Secret Waypoints already consumes. No new transform: the clay corner is computed by the same code
- * {@link SimSecrets} uses to put the secrets there in the first place, so a waypoint cannot end up somewhere
- * the secret is not. That is the whole reason the sim shares the transform rather than owning a second one.
- */
+/** What room is where, for a floor the sim built, in the shape Secret Waypoints consumes; positions use the same transform as {@link SimSecrets}. */
 public final class SimRoomIndex {
 
     /**
      * One placed room.
      *
      * @param clayX the corner the room database's relative coordinates are measured from, at this rotation
-     * @param rotation the DATABASE rotation, not the rotation the room was pasted at - the paste rotation
-     *                 decides the footprint, but everything downstream of this record is translating database
-     *                 coordinates, and those two numbers differ by the capture's own turn
-     *                 ({@link RoomCaptureRotation}) in 88 of his 122 identifiable rooms
-     * @param cells the 11x11 grid cells this room covers, so "am I in it" is a lookup
-     * @param gridX the 11x11 grid coordinates of the room's top-left cell - kept because
-     *              {@link SimRoomPuzzles} has to recompute the clay corner at a DIFFERENT rotation when it
-     *              checks a puzzle's own furniture against the room, and {@code clayX}/{@code clayZ} alone
-     *              cannot be turned back into a corner
-     * @param pasteRotation the rotation the room was physically pasted at, which is what decides its
-     *                      footprint - {@code rotation} above is that plus the capture's own turn
+     * @param rotation the DATABASE rotation, not the paste rotation: they differ by the capture's own turn ({@link RoomCaptureRotation})
+     * @param cells the 11x11 grid cells this room covers
+     * @param gridX grid coordinates of the top-left cell; {@link SimRoomPuzzles} recomputes the clay corner from it at another rotation
+     * @param pasteRotation the rotation the room was pasted at, which decides its footprint
      */
     public record Placed(String name, int clayX, int clayZ, int rotation, int[] cells,
                          int gridX, int gridZ, int pasteRotation) {
@@ -61,28 +40,13 @@ public final class SimRoomIndex {
     /** Changes whenever the placed rooms do. */
     public static int version() { return version; }
 
-    /**
-     * Records a placed room.
-     *
-     * @param gridX the 11x11 grid coordinates of the room's top-left cell
-     */
+    /** Records a placed room. */
     public static void add(RoomLibrary.Room room, int gridX, int gridZ, int rotation) { add(room, gridX, gridZ, rotation, null); }
 
-    /**
-     * Records a placed room on the tile cells the MAP gives it.
-     *
-     * <p>An L is not its bounding box. Recording all four tiles of an L's 2x2 capture put the quarter the map leaves
-     * out inside the room for every lookup here (SimScore.roomAt, Secret Waypoints, SimWhere) while the map and the
-     * sidebar said it was outside - one room, two answers. The builder passes the cells it published: a full floor's
-     * flood-filled footprint, a single room's {@code SimBuilder.singleRoomCells}.
-     *
-     * @param tileCells the grid cells of the room's tiles (connector cells are ignored), or null for the whole
-     *                  bounding box at this rotation
-     */
+    /** Records a placed room on the tile cells the MAP gives it (an L is not its bounding box); null tileCells means the whole box. */
     public static void add(RoomLibrary.Room room, int gridX, int gridZ, int rotation, int[] tileCells) {
         if (room == null) return;
-        // Must match what SimSecrets actually did, or the waypoints point at where the secrets are not -
-        // and the waypoints are the thing being practiced against.
+        // Must match what SimSecrets did, or the waypoints point where the secrets are not.
         int dbRotation = Math.floorMod(rotation + RoomCaptureRotation.of(room), 360);
         int[] clay = SimSecrets.clayCorner(room, gridX, gridZ, rotation, dbRotation);
         int tilesX = (rotation == 90 || rotation == 270)
@@ -121,19 +85,8 @@ public final class SimRoomIndex {
     public static List<Placed> placed() { return List.copyOf(ROOMS); }
 
     /**
-     * Re-records one room's corner and rotation, because its own FURNITURE disagreed with the recovered turn.
-     *
-     * <p>{@link RoomCaptureRotation} is recovered rather than recorded, and {@code docs/SIM.md} puts that
-     * recovery at 120 of 135 rooms - so for a handful of rooms the turn this class computed is wrong.
-     * {@link SimRoomPuzzles#bestAnchor} already catches exactly those: it scores a puzzle's own blocks at all
-     * four rotations against the room as it stands in the world and logs a warning when the winner is not the
-     * recorded one. The blocks are the harder evidence (they are the thing being bound to), and until now only
-     * the PUZZLE followed them - the live map, and therefore every solver, Secret Waypoints, Auto Routes and
-     * the interactive map, carried on using the rotation that had just been shown to be wrong. One room, two
-     * answers.
-     *
-     * <p>Called during {@link SimRoomPuzzles#armFloor}, which runs before the floor is published, so the
-     * correction reaches the map in the same build rather than the next one.
+     * Re-records one room's corner and rotation when its own furniture disagreed with the recovered turn
+     * ({@link SimRoomPuzzles#bestAnchor}); called during {@link SimRoomPuzzles#armFloor}, before the floor is published.
      *
      * @return whether a room at that cell was found and updated
      */
@@ -195,10 +148,6 @@ public final class SimRoomIndex {
 
     private static final List<Placed> VIEW = java.util.Collections.unmodifiableList(ROOMS);
 
-    /**
-     * The placed rooms without a copy, for a per-tick reader (fps-sim-1015). Iterate it with for-each: a
-     * {@link CopyOnWriteArrayList}'s iterator walks a snapshot, so a rebuild clearing the list mid-loop is safe; do
-     * not index into it.
-     */
+    /** The placed rooms without a copy, for a per-tick reader. Iterate with for-each (snapshot iterator); never index. */
     public static List<Placed> placedView() { return VIEW; }
 }

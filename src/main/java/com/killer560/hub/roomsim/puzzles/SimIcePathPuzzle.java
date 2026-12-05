@@ -32,81 +32,23 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The real Hypixel dungeon "Ice Path" puzzle, playable inside the room sim: a silverfish on a 17x17 sheet of
- * ice, knocked one shove at a time until it slides out of the gap in the far wall.
+ * The Hypixel "Ice Path" puzzle, playable inside the room sim: a silverfish on a 17x17 sheet of ice, shoved one slide at
+ * a time until it leaves through the gap in the far wall. The rules are {@code IcePathSolverFeature}'s: a cell is a WALL
+ * when the block at room-relative {@code (23 - col, 67, 24 - row)} is not air, the fish sits on the ice a block lower, a
+ * shove slides it until the next cell is a wall or the board ends ({@link #slide}), and it is solved when it rests on row
+ * {@value #EXIT_ROW}, columns {@value #EXIT_COL_MIN} to {@value #EXIT_COL_MAX}.
  *
- * <p>killer560 (2026-09-30): "Ice path is missing the silverfish that i punch and it travels to complete the
- * puzzle." {@code SimRoomPuzzles} named the room and logged "Ice Path has no sim puzzle class yet - not armed";
- * this is that class.
+ * <p>A bound room is identified by its border ring ({@link #bindAt}) and nothing is written to it: the maze, ice and exit
+ * are already in the capture, so arming only reads the board and spawns the fish. Only the standalone arena writes
+ * blocks, and {@link #reset} takes exactly those away.
  *
- * <h2>The rules are read off the live solver, not invented</h2>
+ * <p>A punch arrives on {@link AttackEntityCallback} (client side, work handed to the server) and returns
+ * {@link InteractionResult#FAIL}, so the fish is shoved and never hurt. An arrow against the resting fish is picked up
+ * by {@link #pollForArrow}, so Auto Ice Path can drive it. The direction is snapped to the nearest of the four board
+ * directions against the world offsets of the board's neighbors, so it holds at every rotation.
  *
- * {@code puzzlesolvers/IcePathSolverFeature} is the ported, working the reference solver, and every number below is its
- * number rather than a fresh guess:
- *
- * <ul>
- *   <li>The board is {@value #BOARD_SIZE}x{@value #BOARD_SIZE}. A cell is a WALL when the block at
- *       room-relative {@code (23 - col, 67, 24 - row)} is not air, and the silverfish sits on the ice a block
- *       lower, at {@code (23 - col, 66, 24 - row)} - the y the solver draws its path at.</li>
- *   <li>A shove makes the silverfish <b>slide until the next cell is a wall or the board ends</b>. That is
- *       exactly the move the solver's BFS enumerates, so a sim silverfish stops where the solver's green line
- *       says it will. {@link #slide} is that inner loop, copied.</li>
- *   <li>The puzzle is solved when the silverfish comes to rest on row {@value #EXIT_ROW}, column
- *       {@value #EXIT_COL_MIN} to {@value #EXIT_COL_MAX} - the solver's own goal test.</li>
- * </ul>
- *
- * <p>Decoding the shipped capture {@code assets/killer560smod/rooms/Ice_Path.json} confirms all of it rather
- * than taking it on trust. At database rotation 180 - which is also what {@code RoomCaptureRotation} recovers
- * from that capture's {@code blue_terracotta} roof marker, sitting on the high-x/high-z corner - all 289 board
- * cells have {@code packed_ice} under them, the border ring is 65 of 65 {@code polished_andesite}, and the
- * three cells the ring is missing are precisely columns {@value #EXIT_COL_MIN}-{@value #EXIT_COL_MAX} of row
- * -1: the solver's exit is a real hole in a real wall. The other three rotations put 33, 5 and 4 of those 65,
- * so the ring is what {@link #bindAt} identifies the room by.
- *
- * <h2>What is this file's own invention, and what it is not</h2>
- *
- * <p><b>Where the silverfish starts.</b> A silverfish is an entity, so it cannot be in a block capture, and
- * nothing in this repo bundles a spawn position for it - {@code IcePathSolverFeature} finds the live one and
- * has no table. So the start cell is chosen, and it is chosen by rule rather than picked: <b>the open cell that
- * needs the most shoves to get out, of those that can get out at all</b>, ties broken by the lowest row then
- * the lowest column. That rule is worth the arithmetic for two reasons. It cannot produce an unsolvable arena,
- * because a cell with no solution is never eligible. And it cannot produce a one-shove arena, which a fixed
- * guess easily can: the obvious choice of "the middle of the entry side", cell (16, 8), slides straight to
- * (0, 8) in a single push on this very capture. On the shipped Ice Path the rule picks cell (9, 0) and a
- * 16-shove solution.
- *
- * <p><b>The maze itself is not invented.</b> {@link #WALLS} is the 17 interior wall cells decoded out of that
- * capture, so the standalone {@code /simpuzzle icepath} arena is the real room's maze and not a made-up one. A
- * bound room does not use {@link #WALLS} at all - it reads its own walls out of the world.
- *
- * <h2>Nothing is written to a bound room</h2>
- *
- * Alone among the sim's puzzles, arming this one places no blocks: the maze, the ice and the exit are all
- * already in the capture, so {@link #bindAt} reads the board and spawns one entity. The only block writes in
- * this file build the standalone arena, and {@link #reset} takes exactly those away again.
- *
- * <h2>How a shove arrives</h2>
- *
- * <p>A punch comes in on {@link AttackEntityCallback}, which needs no mixin and fires before any damage logic -
- * so returning {@link InteractionResult#FAIL} means the silverfish is shoved and <b>never hurt</b>, rather than
- * being knocked around a 8-HP health bar until it dies. It is handled on the client side only and the work is
- * handed to the integrated server, the same split {@code AutoCroesusFeature}'s {@code UseEntityCallback} uses,
- * because in singleplayer these callbacks fire on both threads.
- *
- * <p>An arrow is picked up separately, by looking for an {@link AbstractArrow} against the silverfish while it
- * is at rest. That is there so <b>Auto Ice Path drives this puzzle</b>: it shoots straight down (pitch 90) from
- * on top of the silverfish with the yaw pointing at the next stop, so the shove direction is the yaw the SHOT WAS
- * AIMED with (not the arrow entity's own yaw - see {@link #pollForArrow}), which is the one reading that works for
- * a shot fired from directly overhead as well as one fired across the room.
- *
- * <p>Either way the direction is snapped to the nearest of the four board directions by comparing the shove
- * vector against the world offsets of the board's own four neighbors, so it stays correct at every rotation
- * without re-deriving the room transform here.
- *
- * <p>There is no failure state, and so no {@link SimPuzzles#reportFail} call: a badly aimed shove in the real
- * puzzle costs time and nothing else. Gated on {@link SimState#canAct} throughout, and every write to the world
- * or to the silverfish happens on the integrated server inside {@code server.execute(...)}, matching
- * {@code SimMobs} and {@link SimBlazePuzzle}.
+ * <p>There is no failure state, so no {@link SimPuzzles#reportFail}. Gated on {@link SimState#canAct}; world and fish
+ * writes run on the server thread.
  */
 public final class SimIcePathPuzzle {
 
@@ -136,20 +78,9 @@ public final class SimIcePathPuzzle {
     private static final double SLIDE_SPEED = 0.45;
 
     /**
-     * The 16 interior wall cells of the real Ice Path, as {row, col}. <b>Verified against a live room.</b>
-     *
-     * <p>Decoded from {@code assets/killer560smod/rooms/Ice_Path.json} and then checked block by block by
-     * killer560 on 2026-10-01 against a real Catacombs run, on a grid he marked up himself. The capture was
-     * right about fifteen of the sixteen and carried ONE wall the real room does not have, at {@code (15,16)}.
-     *
-     * <p>That one block was not cosmetic. With it, 26 of the board's open cells cannot reach the exit at all;
-     * without it, every one of the 273 can. A real Hypixel puzzle has no dead cells, so the corrected board is
-     * self-evidently the right one and the capture had picked up a stray.
-     *
-     * <p>killer560 also settled the orientation: <b>he enters from row 16</b> and the chest alcove is past row
-     * 0, which is the way {@code IcePathSolverFeature} already indexes it. So there is one true layout, and
-     * this is it - which is why {@link #bindAt} now CONFORMS a bound room to this list rather than taking
-     * whatever its capture happens to hold.
+     * The 16 interior wall cells of the real Ice Path, as {row, col}, verified against a live room: the capture carries one
+     * extra wall at {@code (15,16)} that leaves 26 cells unable to reach the exit. The player enters from row 16, as
+     * {@code IcePathSolverFeature} indexes it, and {@link #bindAt} conforms a bound room to this list.
      */
     private static final int[][] WALLS = {
             {0, 5}, {1, 1}, {2, 4}, {2, 12}, {3, 0}, {3, 16}, {9, 15}, {10, 1},
@@ -157,11 +88,8 @@ public final class SimIcePathPuzzle {
     };
 
     /**
-     * Where the silverfish starts, given by killer560 on 2026-10-01 against the real room.
-     *
-     * <p>Ten shoves to the exit on the corrected board. Used whenever it is open and solvable, which is checked
-     * rather than assumed - a board that has drifted falls back to {@link #furthestSolvable} rather than
-     * spawning a silverfish that can never get out.
+     * Where the silverfish starts (ten shoves to the exit on the corrected board). Checked rather than trusted: a board
+     * that has drifted falls back to {@link #furthestSolvable}.
      */
     private static final int[] SPAWN = {15, 15};
 
@@ -180,17 +108,9 @@ public final class SimIcePathPuzzle {
     private static volatile UUID fishId = null;
 
     /**
-     * The cell this arm started the silverfish on, so a lost one can be put back even before it has moved.
-     *
-     * <p>killer560 (2026-10-02): "sometimes icepath generates without the silverfish." The fish is spawned from
-     * the build's completion callback, wherever he happens to be - and the tick below asked
-     * {@code level.getEntity(fishId)} every tick from then on. That lookup only sees entities in sections the
-     * server is currently tracking, so while Ice Path sat beyond his entity range it answered null, and the
-     * old "gone for a reason this class did not cause" branch then dropped {@code fishId} and {@code cell} for
-     * good. Whether that happened depended on how far Ice Path landed from where he stood when the floor
-     * finished - "sometimes". A spawn the level refused outright ended the same way, as an unarmed room.
-     * Now a missing fish is only acted on when he is close enough that it would certainly be loaded, and then
-     * it is put back on its last resting cell.
+     * The cell this arm started the silverfish on, so a lost one can be put back even before it has moved. A missing fish
+     * is only acted on when the player is close enough that it would certainly be loaded ({@code level.getEntity} only
+     * sees tracked sections).
      */
     private static volatile int[] startCell = null;
 
@@ -242,11 +162,9 @@ public final class SimIcePathPuzzle {
     }
 
     /**
-     * THE REWARD CHEST (2026-10-15). killer560: "Auto ice path ... do not claim there chest once it finishes" - so the
-     * real room has one once the silverfish is out, and the sim had none, so no auto could ever be seen claiming it.
-     * Where it stands on Hypixel is NOT measured: this puts it in the alcove past the exit gap (row -1, columns 7-9),
-     * on the first cell of the center column behind the gap that has floor under it and air at the wall layer. Placed
-     * on the solve, removed by a reset, dropped by {@link #forget}. Not a secret ({@code SimMimic.markPuzzleReward}).
+     * The reward chest: where Hypixel puts it is not measured, so it goes in the alcove past the exit gap (row -1, columns
+     * 7-9), on the first cell of the center column with floor under it and air at the wall layer. Placed on the solve,
+     * removed by a reset, dropped by {@link #forget}. Not a secret ({@code SimMimic.markPuzzleReward}).
      */
     private static volatile BlockPos rewardChest = null;
     private static volatile boolean rewardOpened = false;
@@ -280,12 +198,7 @@ public final class SimIcePathPuzzle {
         return id != null && entity != null && id.equals(entity.getUUID());
     }
 
-    /**
-     * Clears any previous arena and builds a fresh Ice Path centered on {@code origin}.
-     *
-     * <p>The real room's own maze, ice and exit gap, laid around the player rather than read out of a capture -
-     * see {@link #WALLS}. Same rules as a bound room.
-     */
+    /** Clears any previous arena and builds a fresh Ice Path centered on {@code origin}, with the real room's maze and the same rules as a bound room. */
     public static void build(Minecraft client, BlockPos origin) {
         if (!SimState.canAct(client) || origin == null) return;
         MinecraftServer server = client.getSingleplayerServer();
@@ -312,9 +225,7 @@ public final class SimIcePathPuzzle {
                 }
             }
         }
-        // The border ring, corners included so the arena reads as a closed box, minus the exit gap. The slide
-        // rule already stops at the board's edge, so the ring is there to be SEEN; the hole in it is the part
-        // that matters, and it is the solver's own three columns.
+        // The border ring, corners included so the arena reads as a closed box, minus the solver's three exit columns.
         for (int i = -1; i <= BOARD_SIZE; i++) {
             for (int[] rc : new int[][]{{-1, i}, {BOARD_SIZE, i}, {i, -1}, {i, BOARD_SIZE}}) {
                 if (rc[0] == -1 && rc[1] >= EXIT_COL_MIN && rc[1] <= EXIT_COL_MAX) continue;
@@ -323,9 +234,7 @@ public final class SimIcePathPuzzle {
         }
         int[] start = chooseStart(built);
         if (start == null) {
-            // Cannot happen with WALLS as it stands - the bundled maze has 246 solvable cells - but a future
-            // edit to that table could break it, and a silent arena with no silverfish in it is the one
-            // outcome that reads exactly like "the puzzle does nothing".
+            // Cannot happen with WALLS as it stands (246 solvable cells), but a silent arena with no silverfish reads like a puzzle that does nothing.
             LOGGER.warn("Sim ice path: the bundled maze has no cell the silverfish can escape from - not built");
             forget();
             return;
@@ -351,18 +260,10 @@ public final class SimIcePathPuzzle {
     }
 
     /**
-     * Arms this puzzle inside a REAL captured Ice Path room.
-     *
-     * <p>Identified by its border ring: 65 {@code polished_andesite} cells at {@value #WALL_Y}, the full
-     * rectangle around the board minus the exit gap, which the shipped capture holds 65 of 65 of at database
-     * rotation 180 and at most 33 of at any other. The maze is then read out of the room the way
-     * {@code IcePathSolverFeature} reads it, so the sim's silverfish and the solver's green line agree by
-     * construction.
-     *
-     * <p>No block is written. The room already contains the whole puzzle; the only thing missing was the
-     * silverfish.
-     *
-     * <p>Server thread only; called from {@code SimBuilder}'s post-build block.
+     * Arms this puzzle inside a real captured Ice Path room, identified by its border ring (65 {@code polished_andesite}
+     * cells at {@value #WALL_Y} minus the exit gap, 65 of 65 at database rotation 180 and at most 33 at any other). The
+     * maze is read the way {@code IcePathSolverFeature} reads it. No block is written. Server thread only; called from
+     * {@code SimBuilder}'s post-build block.
      *
      * @return whether the puzzle was armed
      */
@@ -377,21 +278,12 @@ public final class SimIcePathPuzzle {
         SimRoomPuzzles.Anchor anchor = SimRoomPuzzles.bestAnchor(level, p, ring,
                 SimRoomPuzzles.is(Blocks.POLISHED_ANDESITE), new int[]{0}, ring.size() * 3 / 4);
         if (anchor == null) return false;
-        // forget(), never clearPlaced(): clearPlaced would queue air writes at the PREVIOUS arena's absolute
-        // positions for the next server tick, and on a rebuild those land inside the floor just pasted.
+        // forget(), never clearPlaced(): clearPlaced would queue air writes at the previous arena's positions, inside the floor just pasted.
         forget();
         boundAnchor = anchor;
 
-        // CONFORMED to the verified layout, not taken as the capture left it.
-        //
-        // There is one true Ice Path - killer560, 2026-10-01 - and WALLS is it, checked against a real room.
-        // The shipped capture carries one wall the real room does not have, at (15,16), and that single block
-        // makes 26 of the board's cells unable to reach the exit. Reading the room as captured would hand him a
-        // maze that is not the one he practices on, and sometimes an unsolvable one.
-        //
-        // Only the maze layer inside the 17x17 is touched - nothing outside the board, nothing at any other
-        // height - and the count is logged, so a capture that has drifted says how far rather than silently
-        // being papered over.
+        // Conformed to the verified layout (WALLS), not taken as the capture left it: only the maze layer inside the 17x17
+        // is touched, and the count is logged so a drifted capture says how far.
         boolean[][] read = new boolean[BOARD_SIZE][BOARD_SIZE];
         for (int[] wall : WALLS) {
             read[wall[0]][wall[1]] = true;
@@ -421,8 +313,7 @@ public final class SimIcePathPuzzle {
         cell = new int[]{start[0], start[1]};
         spawn(level, start);
         if (fishId == null) {
-            // Armed anyway: the tick puts a fish back on this cell as soon as he is near enough for the level
-            // to take it. Refusing to arm here is what left a silverfish-less Ice Path for the rest of the run.
+            // Armed anyway: the tick puts a fish back on this cell once the level can take it.
             LOGGER.warn("Sim ice path: the level refused the silverfish at arm time - it will be placed when the "
                     + "player comes within {} blocks", (int) RESPAWN_RANGE);
         }
@@ -436,18 +327,9 @@ public final class SimIcePathPuzzle {
     public static boolean isComplete() { return complete; }
 
     /**
-     * Drops this puzzle's bookkeeping WITHOUT touching the world.
-     *
-     * <p>Same reason as every other puzzle's: {@code SimRoomPuzzles.armFloor} has to drop the last floor's
-     * state, and the positions held here are absolute ones the next floor is built over. The silverfish itself
-     * is an entity in a level about to be wiped and rebuilt, so it goes with it - nothing is discarded here,
-     * which is the whole point of {@code forget()}.
-     *
-     * <p>{@link #placedBlocks} goes too, and that is the part worth saying out loud. It is a list of absolute
-     * positions a STANDALONE arena wrote, and {@code armFloor} calls this for every puzzle a new floor does not
-     * hold - so keeping the list would leave a later {@code /simpuzzle reset} queueing air at 350-odd positions
-     * that now sit inside a freshly built floor. Every caller that still wants those blocks taken away calls
-     * {@link #clearPlaced} first, which queues the writes and empties the list itself.
+     * Drops this puzzle's bookkeeping WITHOUT touching the world, for a floor about to be rebuilt; the silverfish goes with
+     * the level. {@link #placedBlocks} goes too; a caller that still wants those blocks taken away calls
+     * {@link #clearPlaced} first.
      */
     public static void forget() {
         BlockPos chest = rewardChest;
@@ -516,13 +398,7 @@ public final class SimIcePathPuzzle {
     }
 
 
-    /**
-     * The world block of a room-relative coordinate, whichever way this puzzle is standing.
-     *
-     * <p>A bound room goes through the anchor, which is the one transform {@code SimSecrets},
-     * {@code SimRoomIndex} and every other bind already use. A standalone arena is the same relative grid
-     * offset from the block the player was standing on, which is what {@code SimIceFillPuzzle} does.
-     */
+    /** The world block of a room-relative coordinate: through the anchor for a bound room, else the same offset from the standalone origin. */
     private static BlockPos rel(int rx, int ry, int rz) {
         SimRoomPuzzles.Anchor anchor = boundAnchor;
         if (anchor != null) return anchor.world(rx, ry, rz);
@@ -540,10 +416,8 @@ public final class SimIcePathPuzzle {
     private static boolean inBounds(int row, int col) { return row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE; }
 
     /**
-     * Where a shove from {@code (row, col)} in direction {@code (dRow, dCol)} comes to rest.
-     *
-     * <p>{@code IcePathSolverFeature.solve}'s inner loop, unchanged: keep going while the NEXT cell is on the
-     * board and not a wall. Returns the starting cell when the shove is straight into a wall.
+     * Where a shove from {@code (row, col)} in direction {@code (dRow, dCol)} comes to rest: {@code IcePathSolverFeature.solve}'s
+     * inner loop, returning the start cell when the shove is straight into a wall.
      */
     private static int[] slide(boolean[][] b, int row, int col, int dRow, int dCol) {
         while (inBounds(row + dRow, col + dCol) && !b[row + dRow][col + dCol]) {
@@ -557,12 +431,7 @@ public final class SimIcePathPuzzle {
         return c != null && c[0] == EXIT_ROW && c[1] >= EXIT_COL_MIN && c[1] <= EXIT_COL_MAX;
     }
 
-    /**
-     * How many shoves the shortest solution from {@code from} takes, or -1 when there is none.
-     *
-     * <p>The same breadth-first search over slide moves that {@code IcePathSolverFeature} runs, counting
-     * instead of collecting, so the number this class logs is the number that solver would show him.
-     */
+    /** How many shoves the shortest solution from {@code from} takes (the solver's breadth-first search), or -1 when there is none. */
     private static int shoveCount(boolean[][] b, int[] from) {
         if (isExit(from)) return 0;
         Set<Integer> seen = new HashSet<>();
@@ -582,12 +451,8 @@ public final class SimIcePathPuzzle {
     }
 
     /**
-     * The cell to start the silverfish on: {@link #SPAWN} when it works on this board, otherwise the rule.
-     *
-     * <p>The fixed cell is killer560's, read off the real room. It is still CHECKED rather than trusted,
-     * because a fixed cell cannot be safe on a board that has drifted - his first reading of it, {@code (14,16)},
-     * turned out to be one of the 26 cells that could not reach the exit at all, and a silverfish that can never
-     * escape is a worse failure than one in the wrong corner, since nothing about it looks broken.
+     * The cell to start the silverfish on: {@link #SPAWN} when it works on this board, otherwise the rule. Checked because
+     * a fixed cell can be one that cannot reach the exit, and a silverfish that can never escape does not look broken.
      *
      * @return {row, col}, or null when no cell on this board has a solution at all
      */
@@ -599,12 +464,7 @@ public final class SimIcePathPuzzle {
         return furthestSolvable(b);
     }
 
-    /**
-     * The open cell needing the most shoves to escape, of those that can escape at all.
-     *
-     * <p>The fallback for a board {@link #SPAWN} does not fit. It cannot produce an unsolvable arena, because a
-     * cell with no solution is never eligible, and it cannot produce a one-shove arena either.
-     */
+    /** The open cell needing the most shoves to escape, of those that can escape at all: the fallback for a board {@link #SPAWN} does not fit. */
     private static int[] furthestSolvable(boolean[][] b) {
         int[] best = null;
         int bestShoves = 0;
@@ -622,11 +482,8 @@ public final class SimIcePathPuzzle {
     }
 
     /**
-     * The board direction a shove of this yaw pushes in.
-     *
-     * <p>Snapped by comparing the shove vector against the WORLD offsets of the board's own four neighbors,
-     * rather than by turning the yaw by the room's rotation here. The board transform is a rigid rotation, so
-     * one cell's neighbor offsets are every cell's, and the center cell is used for all of them.
+     * The board direction a shove of this yaw pushes in, snapped against the WORLD offsets of the board's neighbors (the
+     * transform is rigid, so the center cell's offsets serve every cell).
      */
     private static int[] directionFor(float yaw) {
         double rad = Math.toRadians(yaw);
@@ -649,11 +506,8 @@ public final class SimIcePathPuzzle {
     }
 
     /**
-     * The world yaw a silverfish traveling in board direction {@code d} should face.
-     *
-     * <p>Derived from the same neighbor offsets {@link #directionFor} snaps against, so the fish faces the way
-     * it is actually going at every room rotation. Minecraft's yaw convention: 0 looks along +Z, and the look
-     * vector is {@code (-sin yaw, cos yaw)}, which inverts to {@code atan2(-x, z)}.
+     * The world yaw a silverfish traveling in board direction {@code d} should face, from the same neighbor offsets
+     * {@link #directionFor} snaps against. Minecraft yaw: the look vector is {@code (-sin yaw, cos yaw)}, so {@code atan2(-x, z)}.
      */
     private static Float facingYaw(int[] d) {
         BlockPos from = iceOf(8, 8);
@@ -669,8 +523,7 @@ public final class SimIcePathPuzzle {
         if (ice == null) return;
         SimSilverfish fish = new SimSilverfish(McEntities.SILVERFISH, level);
         fish.setPersistenceRequired();
-        // Stationary until something shoves it, and never hurt by the shove - see the class doc. Invulnerable
-        // as well as the canceled punch, because an arrow reaches it on a path no callback can refuse.
+        // Stationary until shoved and never hurt: invulnerable too, because an arrow reaches it on a path no callback can refuse.
         fish.setNoAi(true);
         com.killer560.hub.compat.McEntities.setInvulnerable(fish, true);
         // The slide is driven by position, one step a tick, so vanilla physics must not also be moving it.
@@ -691,16 +544,8 @@ public final class SimIcePathPuzzle {
     private static final String NO_PUSH_TEAM = "k560_icepath_fish";
 
     /**
-     * Puts the silverfish in a team whose collision rule is NEVER, which the CLIENT obeys too.
-     *
-     * <p>killer560 (2026-10-04): "make it so the silverfish cannot push me around" - after {@link SimSilverfish}
-     * already overrode {@code pushEntities} and {@code isPushable}. Those overrides only exist on the SERVER: the
-     * client builds a plain {@code Silverfish} from the spawn packet, and the push that moves him is the client's,
-     * because the local player's movement is client-side. Read in the 26.1.2 bytecode of
-     * {@code EntitySelector.pushableBy}: on the client a non-player entity's {@code pushEntities} only ever
-     * selects the LOCAL player, so it was the client copy of the fish shoving him every tick. The same method
-     * returns "push nothing" outright when the pusher's team rule is NEVER, and a team, unlike a subclass
-     * override, is synced to the client.
+     * Puts the silverfish in a team whose collision rule is NEVER: the client builds a plain {@code Silverfish} whose
+     * {@code pushEntities} shoves the local player, and unlike a subclass override a team is synced to the client.
      */
     private static void noPushTeam(ServerLevel level, Entity fish) {
         var board = level.getServer().getScoreboard();
@@ -805,9 +650,8 @@ public final class SimIcePathPuzzle {
     }
 
     /**
-     * Puts a missing silverfish back on its last resting cell, once he is near enough that "not found" can only
-     * mean missing. Any stray sim silverfish on the board is cleared first, so a fish that was merely out of
-     * range and is found again later can never end up beside a second one.
+     * Puts a missing silverfish back on its last resting cell, once the player is near enough that "not found" can only
+     * mean missing. Strays on the board are cleared first so a fish found again later is never doubled.
      */
     private static void respawnIfNear(ServerLevel level) {
         int[] at = cell != null ? cell : startCell;
@@ -838,11 +682,8 @@ public final class SimIcePathPuzzle {
         if (fishId == null) {
             respawnCooldown = 40;
         } else {
-            // A cooldown after a SUCCESSFUL put-back too. A fish added to a section the server is not yet showing
-            // is accepted but stays invisible to getEntity - so with no wait this put a fresh one back every tick
-            // while a newly opened sim world's chunks came up: 361 silverfish on one cell in the 93-solve run of
-            // 2026-10-04, all of which appeared together once the section did. The last one is found when it
-            // shows, and clearStrays then removes any that were added before it.
+            // A cooldown after a successful put-back too: a fish added to a section the server is not yet showing stays
+            // invisible to getEntity, so without a wait one would be added every tick while chunks load.
             respawnCooldown = RESPAWN_SETTLE_TICKS;
             strayCheck = true;
             LOGGER.info("Sim ice path: the silverfish was missing with a player within {} blocks - put back on "
@@ -875,18 +716,10 @@ public final class SimIcePathPuzzle {
     }
 
     /**
-     * An arrow against a resting silverfish is a shove, in the direction the SHOT WAS AIMED.
-     *
-     * <p>Auto Ice Path shoots straight down from on top of it, so the arrow's flight says nothing about which way to
-     * push and the aim's yaw says everything - that is the reading the auto relies on, on Hypixel. The aim is
-     * NOT {@code arrow.getYRot()}: that is the projectile's own yaw, which is mirrored against a look yaw, near
-     * meaningless for a vertical shot, and turned ~180 degrees when the arrow bounces off this invulnerable fish -
-     * so the shove went backward along one board axis or the other, usually into a wall where nothing moves and
-     * nothing is said (2026-10-04, "auto ice path isn't working"). A Terminator arrow carries its aim
-     * ({@link com.killer560.hub.roomsim.SimTerminator#shotYaw}); any other arrow uses its shooter's current yaw.
-     *
-     * <p>Every arrow at the fish is discarded, not just the one read: a shot is three arrows, and the other two
-     * would otherwise bounce on the fish and shove it again once the first slide ends.
+     * An arrow against a resting silverfish is a shove in the direction the SHOT WAS AIMED, not {@code arrow.getYRot()}
+     * (mirrored, meaningless for a vertical shot, and turned when the arrow bounces). A Terminator arrow carries its aim
+     * ({@link com.killer560.hub.roomsim.SimTerminator#shotYaw}); any other uses its shooter's current yaw. Every arrow at
+     * the fish is discarded, since a shot is three arrows.
      */
     private static void pollForArrow(ServerLevel level, Silverfish fish) {
         List<AbstractArrow> arrows = level.getEntitiesOfClass(AbstractArrow.class,
@@ -916,12 +749,7 @@ public final class SimIcePathPuzzle {
         shove(level, yaw);
     }
 
-    /**
-     * Plain {@link Silverfish} minus the peaceful-discard half of {@code checkDespawn()} - same reasoning and
-     * same fix as {@code SimMobs}'s {@code SimZombie}/{@code SimSkeleton} and {@link SimBlazePuzzle}'s blaze:
-     * {@code Mob.checkDespawn()} discards any hostile mob not allowed in peaceful before it ever looks at
-     * persistence, and the sim world runs on {@code Difficulty.PEACEFUL}.
-     */
+    /** Plain {@link Silverfish} minus the peaceful-discard half of {@code checkDespawn()}, as {@code SimMobs}' SimZombie does. */
     private static final class SimSilverfish extends Silverfish {
         SimSilverfish(EntityType<? extends Silverfish> type, Level level) {
             super(type, level);
@@ -932,16 +760,8 @@ public final class SimIcePathPuzzle {
         }
 
         /**
-         * It shoves nobody and nobody shoves it.
-         *
-         * <p>killer560 (2026-10-01): "make it so the silver fish cannot push me when I walk into it but it is
-         * working great." Walking into it was nudging him off the tile he was standing on, which in a puzzle
-         * where the tile you are on is the whole state is worse than annoying.
-         *
-         * <p>Both halves are needed and they are different methods. {@code pushEntities} is what a living entity
-         * does TO its neighbors each tick - {@code setNoAi} does not stop it, because it runs from
-         * {@code LivingEntity.aiStep} rather than from any goal - and {@code isPushable} is what lets neighbors
-         * do it back. The slide is driven by {@code setPos}, so this entity has no need of either.
+         * It shoves nobody and nobody shoves it: {@code pushEntities} (what it does to neighbors, from
+         * {@code LivingEntity.aiStep}, so {@code setNoAi} does not stop it) and {@code isPushable} (what they do back).
          */
         @Override
         protected void pushEntities() {

@@ -16,43 +16,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Catacombs sidebar, inside the sim.
- *
- * <p>killer560 (2026-09-29): "Make this feel like I am in dungeons." A real run has a sidebar telling you the
- * floor, the secrets, the keys and the room you are standing in, and the sim had nothing.
- *
- * <p>What this does NOT do is switch the mod's dungeon features on - I assumed it would and that was wrong.
- * {@code DungeonState.isInDungeon()} is already true inside the sim because {@code SimState.enter} calls
- * {@code setRoomSim(true)}, by a deliberate earlier decision ("they would every one of them sit out"). The
- * gates were open before this existed.
- *
- * <p>What it adds is the sidebar TEXT, which several things read rather than infer: {@code sidebarRoomName}
- * for the room he is in, and the secrets count (the clock, keys and floor lines went on 2026-10-04 - see
- * {@link #compose}). It is an ordinary scoreboard on the integrated server, which is ours, so anything that
- * reads a Hypixel sidebar reads this one the same way.
- *
- * <p>The lines are TEAM PREFIXES on short holder names, not the holder names themselves, because a score
- * holder name cannot contain a space - the same trick the anticheat harness uses for the same reason.
+ * The Catacombs sidebar inside the sim: an ordinary scoreboard on the integrated server, so anything that reads a
+ * Hypixel sidebar ({@code sidebarRoomName}, the secrets count) reads it the same way. Lines are TEAM PREFIXES on short
+ * holder names, because a holder name cannot contain a space. It does not switch the dungeon features on
+ * ({@code SimState.enter} does that).
  */
 public final class SimSidebar {
 
     private static final String OBJECTIVE = "k560sim";
 
-    /**
-     * The holder names the sidebar used before 2026-10-04. A holder name is DRAWN after the team prefix, so these
-     * showed up on every line as "k560l4" and the like - killer560: "there still shows a lot of stuff like time,
-     * keys, k560l4". The sim world's scoreboard is saved with the world, so the old ones are cleared out once.
-     */
+    /** Holder names an older sidebar used; they were drawn after the team prefix and the sim world's scoreboard is saved with the world, so they are cleared out once. */
     private static final String OLD_HOLDER = "k560l";
 
     /** Team name per line. Teams carry the visible text as a prefix. */
     private static final String TEAM = "k560t";
 
-    /**
-     * Line {@code i}'s holder: a color code and a reset and nothing else, which draws as nothing - what Hypixel
-     * does. {@code ScoreboardData.lineText} already drops an owner that is blank once formatting is stripped,
-     * so the Custom Scoreboard and every sidebar reader see the prefix alone.
-     */
+    /** Line {@code i}'s holder: a color code and a reset, which draws as nothing as on Hypixel ({@code ScoreboardData.lineText} drops it as blank). */
     private static String holder(int i) { return "\u00a7" + "0123456789abcdef".charAt(i & 15) + "\u00a7r"; }
 
     /** Top line of the sidebar and the tab list header. */
@@ -90,13 +69,7 @@ public final class SimSidebar {
         lastLines = List.of();
     }
 
-    /**
-     * Takes the sim's header and footer back off the tab list. Called as the sim world unloads.
-     *
-     * <p>The header and footer themselves are sent by the integrated server as a tab-list packet, with the rest
-     * of the Hypixel-shaped tab list, by {@link SimTabList}; this only makes sure they cannot follow him onto a
-     * server that sends none of its own.
-     */
+    /** Takes the sim's header and footer back off the tab list as the sim world unloads, so they cannot follow him onto a server ({@link SimTabList} sends them). */
     public static void clearTabInfo(Minecraft client) {
         if (client == null || client.gui == null) return;
         var tab = com.killer560.hub.compat.McCompat.tabList(client);
@@ -108,8 +81,7 @@ public final class SimSidebar {
         if (!SimState.canAct(client)) return;
         MinecraftServer server = client.getSingleplayerServer();
         if (server == null) return;
-        // Compose only when one of its three inputs changed (fps-sim-1015): building the seven lines every tick was
-        // ~6 KB a tick for a sidebar that changes when a secret is found or he walks into another room.
+        // Compose only when one of its three inputs changed: composing every tick cost ~6 KB a tick.
         String floor = SimState.floorLabel();
         int found = SimScore.secretsFound();
         int total = SimScore.secretsTotal();
@@ -129,20 +101,13 @@ public final class SimSidebar {
         List<String> lines = compose(floor, found, total, room, team);
         if (lines.equals(lastLines)) return;
         lastLines = lines;
-        // On the server thread: the scoreboard belongs to the server, and touching it from the render thread
-        // is the kind of cross-thread write that works until it does not.
+        // On the server thread: the scoreboard belongs to the server.
         server.execute(() -> apply(server, lines));
     }
 
     /**
-     * The sidebar text, top line first.
-     *
-     * <p>killer560 (2026-10-04): "For the sim scoreboard there still shows a lot of stuff like time, keys,
-     * k560l4 and stuff like that." So: who this world belongs to, the two things worth glancing at while
-     * practicing - secrets and the room he is in - and the Discord link. No clock, no keys/doors, no "not
-     * Hypixel" line (the tab list footer still says that). The Catacombs line STAYS: the floor change it
-     * produces in {@code DungeonState} is what starts the run timer, Score Calc's run and the Live Map's grid
-     * reset (his 2026-10-04 log, the three lines right after "Dungeon floor changed"), and Hypixel shows it too.
+     * The sidebar text, top line first: owner, secrets, the room he is in and the Discord link. The Catacombs line stays:
+     * the floor change it produces in {@code DungeonState} starts the run timer, Score Calc and the Live Map reset.
      * {@code SkyblockGate} reads only the objective TITLE, which stays "SKYBLOCK".
      */
     private static List<String> compose(String floor, int found, int total, String room, List<String> team) {
@@ -151,9 +116,7 @@ public final class SimSidebar {
         lines.add("");
         lines.add("The Catacombs (" + floor + ")");
         lines.add("Secrets: " + found + "/" + total);
-        // Hypixel's "Cleared: X%": the Score Calculator works the floor's room total and the skill and room score out of
-        // it, and without it read 0% and 246 for a floor with every room but Blood done (testkit 1020-sim-300,
-        // autoclear-speed-1020). The rooms the sim has counted completed over the rooms it built.
+        // Hypixel's "Cleared: X%": the Score Calculator works the room total and room score out of it (rooms completed over rooms built).
         int roomsTotal = SimScore.roomsTotal();
         if (roomsTotal > 0) {
             lines.add("Cleared: " + Math.min(100, SimScore.roomsCleared() * 100 / roomsTotal) + "%");
@@ -179,13 +142,12 @@ public final class SimSidebar {
                     Component.literal("SKYBLOCK"), ObjectiveCriteria.RenderType.INTEGER, true,
                     net.minecraft.network.chat.numbers.BlankFormat.INSTANCE);
         }
-        // No red score numbers down the right - they are only the line order. Set every time, because an
-        // objective saved with the world before this existed has none.
+        // No red score numbers down the right; set every time because an older saved objective has them.
         objective.setNumberFormat(net.minecraft.network.chat.numbers.BlankFormat.INSTANCE);
         board.setDisplayObjective(DisplaySlot.SIDEBAR, objective);
 
         if (!built) {
-            // The visible "k560l0".."k560l15" holders and their teams, from sidebars saved before 2026-10-04.
+            // The visible "k560l0".."k560l15" holders and their teams from older saved sidebars.
             for (int i = 0; i < 16; i++) {
                 board.resetAllPlayerScores(net.minecraft.world.scores.ScoreHolder.forNameOnly(OLD_HOLDER + i));
                 PlayerTeam old = board.getPlayerTeam(OLD_HOLDER + i);

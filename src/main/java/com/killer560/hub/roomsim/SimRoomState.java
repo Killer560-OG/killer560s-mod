@@ -4,35 +4,16 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Per-room map states the sim decides for itself - today, "this puzzle was failed".
- *
- * <h2>Why this exists</h2>
- *
- * <p>On Hypixel a failed puzzle turns its room RED on the dungeon map, and that red square is how you notice
- * from across the floor that someone needs an Architect's First Draft. The mod already draws that color: it
- * comes from {@code DungeonMapScanner.STATE_FAILED}, which the scanner reads off the vanilla dungeon map ITEM.
- *
- * <p>A singleplayer sim has no map item, so the scanner is never calibrated and every room paints as plain
- * "discovered" - there was no way for a failed sim puzzle to show at all. killer560 asked for it on the Quiz
- * ("the map image for the room should turn red to show that I failed the puzzle. If i then use an
- * archetechs draft itll fix it and restart it"), and the same thing is wanted of any puzzle that can be
- * failed, so it lives here rather than inside one puzzle.
- *
- * <p>Keyed by room NAME, not by grid cell, because that is what the puzzles know about themselves and because
- * a room occupies several cells - {@code MapPainter} already resolves a whole {@code RoomGroup} to one
- * {@code RoomEntry}, so the name is the natural join. A floor cannot hold two rooms of the same name.
- *
- * <p>Read on the render thread and written from puzzle logic on the client tick, hence the concurrent map.
- * Cleared whenever a floor is built, by {@link SimRoomPuzzles}.
+ * Per-room map states the sim decides for itself, today "this puzzle was failed" (painted red as on Hypixel's map).
+ * Keyed by room NAME since a room spans several cells; read on the render thread and written on the client tick, hence
+ * the concurrent map. Cleared by {@link SimRoomPuzzles} when a floor is built.
  */
 public final class SimRoomState {
 
     /** Room name to a {@code DungeonMapScanner.STATE_*} value. */
     private static final Map<String, Integer> STATES = new ConcurrentHashMap<>();
 
-    /** {@code DungeonMapScanner.STATE_FAILED}. Duplicated as a literal because that class is package-private
-     *  to {@code livemap}; the one place the two must agree is {@link #stateFor}'s contract, and the map
-     *  feature's own test of this value is right beside it. */
+    /** {@code DungeonMapScanner.STATE_FAILED}, a literal because that class is package-private to {@code livemap}. */
     private static final int STATE_FAILED = 3;
 
     private SimRoomState() {
@@ -43,9 +24,7 @@ public final class SimRoomState {
 
     /** This room's puzzle was failed: paint it red. */
     public static void markFailed(String roomName) {
-        // Ice Fill and Ice Path have no failed state on Hypixel - a slip regenerates or the fish just stops -
-        // so they are never painted red, whoever asks. killer560 (2026-10-02): "ice fill should never be red
-        // on the map."
+        // Ice Fill and Ice Path have no failed state on Hypixel, so they are never painted red.
         if ("Ice Fill".equalsIgnoreCase(roomName) || "Ice Path".equalsIgnoreCase(roomName)) return;
         if (roomName != null && !roomName.isBlank()) {
             STATES.put(roomName, STATE_FAILED);
@@ -74,9 +53,8 @@ public final class SimRoomState {
     private static final int STATE_CLEARED = 1;
 
     /**
-     * Every starred mob of this room is dead: paint its checkmark, as Hypixel's map does the moment the room's last
-     * starred mob dies. A failed puzzle room stays failed. Called by {@link SimMobs}; until 2026-10-06 nothing in the sim
-     * ever cleared a room, so a clear (Auto Clear, the score's room count) had nothing to see.
+     * Every starred mob of this room is dead: paint its checkmark (a failed puzzle room stays failed). Called by
+     * {@link SimMobs}.
      *
      * @return true when this call is what cleared it
      */
@@ -101,18 +79,10 @@ public final class SimRoomState {
     public static int stateFor(String roomName) {
         if (roomName == null) return -1;
         int state = STATES.getOrDefault(roomName, -1);
-        // A SOLVED PUZZLE IS A GREEN CHECKMARK, as on Hypixel's map. killer560 (2026-10-15): "make ice fill on sim show
-        // as complete once it reaches the end" - the tab line already read the puzzle's own isComplete, but nothing
-        // ever painted a sim puzzle room past the white checkmark it gets on entry, whichever puzzle it was. Asked of
-        // the puzzle itself (SimPuzzles.isRoomComplete) every time, so a reset or an Architect's First Draft puts it back.
+        // A solved puzzle is a green checkmark, asked of the puzzle each time (SimPuzzles.isRoomComplete) so a reset puts it back.
         if (state != STATE_FAILED && com.killer560.hub.roomsim.puzzles.SimPuzzles.isRoomComplete(roomName)) return STATE_GREEN;
-        // A CLEARED ROOM WITH EVERY SECRET FOUND IS A GREEN CHECKMARK, as on Hypixel's map item, wherever he is when the
-        // last one registers. killer560 (2026-10-16): "the map does not register secrets I get if I leave the room too
-        // fast". The room's "x/y Secrets" action bar line (SimActionBar) is only sent for the room he stands in, every ten
-        // server ticks, so a secret counted on the tick he warped or walked out never reached the map: ten rooms of his
-        // run were left short (Dip 0/2, Doors 1/5...). On Hypixel the map item's green check is what fills such a room in
-        // (MapPainter.secretsText reads green as every secret found). The count is the SERVER's, per the secret's own
-        // room (SimScore.foundInRoom, keyed by where the secret was, not where he is).
+        // A cleared room with every secret found is green wherever he is when the last registers: the action bar count only
+        // covers the room he stands in, so this uses the server's per-room count (SimScore.foundInRoom).
         return state == STATE_CLEARED && roomComplete(roomName) ? STATE_GREEN : state;
     }
 

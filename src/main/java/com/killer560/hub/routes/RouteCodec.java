@@ -15,13 +15,12 @@ import java.util.List;
 import java.util.zip.GZIPInputStream;
 
 /**
- * Clipboard import/export. Formats confirmed from the real the reference 7.22.0 and the reference 6.4.1 jars (javap):
+ * Clipboard import/export:
  * <ul>
- * <li><b>ColeWeight / Soopy ordered</b> (the reference
- * {@code fromColeweightJson}): {@code [{"x":int,"y":int,"z":int,"r":0-1,"g":0-1,"b":0-1,"options":{"name":"1"}}]}.
- * The reference orders by {@code Integer.parseInt(options.name)}, so export always writes the 1-based index there.</li>
- * <li><b>Skytils</b> ({@code SkytilsWaypointFormat}): {@code <Skytils-Waypoint-Data>(V1):} + base64(gzip(json)),
- * json being {@code {"categories":[{"name","island","waypoints":[{"name","x","y","z","color"}]}]}} or a bare array.</li>
+ * <li><b>ColeWeight / Soopy ordered</b>: {@code [{"x":int,"y":int,"z":int,"r":0-1,"g":0-1,"b":0-1,"options":{"name":"1"}}]},
+ * ordered by {@code Integer.parseInt(options.name)}, so export always writes the 1-based index there.</li>
+ * <li><b>Skytils</b>: {@code <Skytils-Waypoint-Data>(V1):} + base64(gzip(json)), json being
+ * {@code {"categories":[{"name","island","waypoints":[{"name","x","y","z","color"}]}]}} or a bare array.</li>
  * </ul>
  * The {@code [Skyblocker-Waypoint-Data-V1]} codec format is not supported.
  */
@@ -158,7 +157,7 @@ public final class RouteCodec {
             return 0xFF000000 | (ri << 16) | (gi << 8) | bi;
         }
         if (o.has("color") && o.get("color").isJsonPrimitive()) {
-            // Review fix (2026-09-15): a non-numeric color (e.g. "#ff0000") used to throw and fail the whole import.
+            // A non-numeric color (e.g. "#ff0000") must not fail the whole import.
             try {
                 return 0xFF000000 | (o.get("color").getAsInt() & 0xFFFFFF);
             } catch (RuntimeException ignored) {
@@ -196,8 +195,7 @@ public final class RouteCodec {
     private static String gunzipBase64(String data) throws Exception {
         byte[] bytes = Base64.getDecoder().decode(data.replaceAll("\\s", ""));
         try (InputStream in = new GZIPInputStream(new ByteArrayInputStream(bytes))) {
-            // Review fix (2026-09-15): cap the inflated size so a hostile/garbage clipboard gzip can't OOM the
-            // client on the render thread (the import button runs there).
+            // Cap the inflated size so a hostile clipboard gzip cannot OOM the client on the render thread.
             byte[] out = in.readNBytes(MAX_INFLATED_BYTES + 1);
             if (out.length > MAX_INFLATED_BYTES) throw new IllegalArgumentException("Waypoint data too large");
             return new String(out, StandardCharsets.UTF_8);

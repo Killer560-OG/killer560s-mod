@@ -13,15 +13,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * One finished dungeon run, exactly as {@link RunSummaryFeature} assembled it - the only thing that ever
- * gets written to {@code config/killer560/dungeons/runs/killer560smod-runs/history.json}.
- * <p>
- * Everything here is COLLECTED, never computed a second time: the per-phase splits come from
- * {@code splittimers/SplitTimersFeature}'s public segment getters, the score estimate from
- * {@code scorecalc/ScoreCalculatorFeature.currentResult()}, the class/party from
- * {@code leapmenu/PartyTracker}. Fields that were never observed keep an explicit "unknown" value
- * ({@code -1} for counts/scores, {@code null} for strings, empty lists) instead of a fake zero, so the
- * summary view can say "-" rather than claim a real 0.
+ * One finished dungeon run, as {@link RunSummaryFeature} assembled it: the only thing written to the run history. Everything
+ * is collected (splits from {@code SplitTimersFeature}, the score estimate from {@code ScoreCalculatorFeature.currentResult()},
+ * the party from {@code leapmenu/PartyTracker}), never computed twice. Fields never observed keep an explicit "unknown"
+ * ({@code -1} for counts/scores, {@code null} for strings, empty lists) instead of a fake zero.
  */
 public record RunRecord(
         long startedAtMs,
@@ -78,8 +73,7 @@ public record RunRecord(
         }
     }
 
-    /** Tick time (server ticks / 20 = real time minus lag; -1 unknown) of the run, and the party size when the run started
-     *  and ended (-1 unknown) and whether it changed in between. */
+    /** Tick time (server ticks / 20 = real time minus lag; -1 unknown) of the run, the party size at start and end (-1 unknown) and whether it changed. */
     public record Share(long totalTickMs, int partyStart, int partyEnd, boolean partyChanged) {
         public static final Share NONE = new Share(UNKNOWN_LONG, UNKNOWN_INT, UNKNOWN_INT, false);
 
@@ -95,12 +89,8 @@ public record RunRecord(
     }
 
     /**
-     * One party member of a logged run, for the {@code /log} run log.
-     * <p>
-     * <b>Keyed on {@link #uuid}, never on the IGN</b> - killer560's standing rule, so a name change never
-     * loses history. {@link #name} is only what they were called at the time; the run log resolves the
-     * CURRENT name from the UUID when that player is online and falls back to this one otherwise.
-     * {@code -1} in any count means "not tracked" (Run Stats was off, or the API never answered).
+     * One party member of a logged run, for the run log. Keyed on {@link #uuid}, never the IGN, so a name change never
+     * loses history; {@link #name} is what they were called at the time. {@code -1} in any count means "not tracked".
      */
     public record PartyMember(String uuid, String name, String dungeonClass, int classLevel,
                               int soloRooms, int stackedRooms, int secrets, int deaths,
@@ -117,7 +107,7 @@ public record RunRecord(
             deathCauses = deathCauses == null ? List.of() : List.copyOf(deathCauses);
         }
 
-        /** A member as runs before 2026-10-15 recorded them: counts only, no room names or death causes. */
+        /** A member as older runs recorded them: counts only, no room names or death causes. */
         public PartyMember(String uuid, String name, String dungeonClass, int classLevel,
                            int soloRooms, int stackedRooms, int secrets, int deaths) {
             this(uuid, name, dungeonClass, classLevel, soloRooms, stackedRooms, secrets, deaths, null, null, null);
@@ -131,11 +121,8 @@ public record RunRecord(
     }
 
     /**
-     * One room of a {@link MapSnapshot}: its name, its room-database type ("puzzle", "trap", ...) and the rotation the
-     * live map read for it in that run - the DATABASE rotation (0/90/180/270, the one {@code LiveMapFeature}'s
-     * {@code clayAndRotation} gives every solver), or {@link #UNKNOWN_ROTATION} when it never read one. Runs before
-     * 2026-10-15 never stored it, which is why a replayed floor came back with every room at rotation 0 and doors
-     * that did not meet (killer560: "those saved rooms did not save the proper orientation from the real run").
+     * One room of a {@link MapSnapshot}: its name, its room-database type ("puzzle", "trap", ...) and the DATABASE rotation
+     * (0/90/180/270) the live map read for it, or {@link #UNKNOWN_ROTATION} when it never read one.
      */
     public record MapRoom(String name, String type, int rotation) {
 
@@ -145,13 +132,9 @@ public record RunRecord(
     }
 
     /**
-     * The dungeon map as it stood at the end of the run - killer560, 2026-09-20: "This should log the map
-     * that was shown".
-     * <p>
-     * An 11x11 grid, the same one {@code livemap/DungeonLayout} works in: {@link #roomOfCell} holds a room
-     * index (or -1) per cell and {@link #doorOfCell} the door type, with bit 8 set when the door was still
-     * locked. Room scanning only runs while some consumer of it is enabled (Live Map, Secret Waypoints, a
-     * puzzle solver...), so a run done with all of those off has no map and this is null.
+     * The dungeon map as it stood at the end of the run: an 11x11 grid as in {@code livemap/DungeonLayout}, {@link #roomOfCell}
+     * holding a room index (or -1) per cell and {@link #doorOfCell} the door type (bit 8 set when still locked). Null when
+     * nothing ever scanned it (room scanning only runs while some consumer is enabled).
      */
     public record MapSnapshot(int[] roomOfCell, int[] doorOfCell, List<MapRoom> rooms) {
 
@@ -208,10 +191,8 @@ public record RunRecord(
     }
 
     /**
-     * True when this run was actually FINISHED: the boss was defeated (Hypixel's "Defeated X in ..." line was seen,
-     * so {@link #hypixelTime} is set) and Hypixel's own Team Score arrived and reached {@code minScore}. A wipe, a
-     * death-ended run, a warp out or a run with only the mod's estimate never qualifies (2026-10-15: a solo F7 that
-     * ended in a wipe, score 2 (D), announced "Personal best! Fastest time").
+     * True when this run was actually FINISHED: the boss was defeated ({@link #hypixelTime} set) and Hypixel's own Team
+     * Score arrived and reached {@code minScore}. A wipe, a warp out or a run with only the mod's estimate never qualifies.
      */
     public boolean countsForPb(int minScore) { return hypixelTime != null && !hypixelTime.isBlank() && hypixelScore >= minScore; }
 
@@ -221,8 +202,7 @@ public record RunRecord(
         return DATE.format(Instant.ofEpochMilli(endedAtMs > 0 ? endedAtMs : startedAtMs).atZone(ZoneId.systemDefault()));
     }
 
-    /** "12m 34.56s" - the same shape SplitTimersFeature prints, kept here so the GUI and the chat summary
-     *  never format a duration two different ways. */
+    /** "12m 34.56s", the shape SplitTimersFeature prints, so the GUI and chat summary never format a duration two ways. */
     public static String formatTime(long timeMs) {
         if (timeMs <= 0L) return "-";
         long remaining = timeMs;
@@ -321,8 +301,7 @@ public record RunRecord(
         }
         if (map != null && !map.isEmpty()) {
             JsonObject m = new JsonObject();
-            // Comma-joined rather than 121-element JSON arrays: the history file is pretty-printed, and two
-            // arrays per run would be 250 lines of single digits each.
+            // Comma-joined rather than 121-element JSON arrays: the history file is pretty-printed.
             m.addProperty("roomCells", joinInts(map.roomOfCell()));
             m.addProperty("doorCells", joinInts(map.doorOfCell()));
             JsonArray roomArray = new JsonArray();
@@ -413,8 +392,7 @@ public record RunRecord(
         return out;
     }
 
-    /** Never throws: a malformed field falls back to "unknown" for that field only (the same per-key rule
-     *  {@link ConfigJson} exists for), so one bad entry can't take the whole history file down. */
+    /** Never throws: a malformed field falls back to "unknown" for that field only (as {@link ConfigJson}), so one bad entry cannot take the history file down. */
     public static RunRecord fromJson(JsonElement element) {
         if (element == null || !element.isJsonObject()) return null;
         JsonObject o = element.getAsJsonObject();

@@ -27,20 +27,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-/** When enabled, copies whatever screenshot vanilla's own screenshot key just took to the system
- *  clipboard as an image, in addition to the normal save-to-disk vanilla already does. Triggered via
- *  {@link com.killer560.hub.screenshotcopy.mixin.ScreenshotMixin}, which wraps the real completion
- *  callback {@code Screenshot.grab} hands back once the PNG is actually written.
+/** When enabled, copies the screenshot vanilla's own screenshot key just took to the system clipboard as an image, via {@link com.killer560.hub.screenshotcopy.mixin.ScreenshotMixin}
+ *  (which wraps the completion callback {@code Screenshot.grab} hands back once the PNG is written).
  *  <p>
- *  Real bug found and fixed (2026-09-08), after killer560 reported this never worked at all: doesn't
- *  use {@code java.awt.Toolkit}/{@code Clipboard} - confirmed via javap that
- *  {@code net.minecraft.client.main.Main}'s own static initializer unconditionally calls
- *  {@code System.setProperty("java.awt.headless", "true")}, so any AWT clipboard access inside a
- *  Minecraft client process throws {@code HeadlessException} every single time, no exceptions. The
- *  real error only surfaced once proper logging replaced the original silent catch-and-ignore.
- *  Windows-only for now (shells out to PowerShell's {@code System.Windows.Forms.Clipboard}, the
- *  standard workaround for image-clipboard access from a headless-forced JVM) - killer560's own setup
- *  is Windows, and {@link ScreenshotCopyConfig} ships disabled by default regardless. */
+ *  Does not use {@code java.awt.Toolkit}/{@code Clipboard}: Minecraft's {@code Main} sets {@code java.awt.headless}, so AWT clipboard access always throws {@code HeadlessException}.
+ *  Windows-only: shells out to PowerShell's {@code System.Windows.Forms.Clipboard}. */
 public final class ScreenshotCopyFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-screenshotcopy");
@@ -50,9 +41,8 @@ public final class ScreenshotCopyFeature {
     private ScreenshotCopyFeature() {
     }
 
-    /** Called from {@link com.killer560.hub.screenshotcopy.mixin.ScreenshotMixin} the moment vanilla
-     *  itself confirms a screenshot finished writing - runs on vanilla's own IO worker thread, not the
-     *  render thread, but everything done here (file IO, spawning a process) is safe off-thread. */
+    /** Called from {@link com.killer560.hub.screenshotcopy.mixin.ScreenshotMixin} once vanilla confirms the screenshot is written; runs on vanilla's IO worker thread,
+     *  so file IO and spawning a process are safe here. */
     public static void onVanillaScreenshotSaved() {
         if (!ScreenshotCopyConfig.getInstance().isEnabled()) return;
         // own thread: PowerShell takes a second or more, and this is one of vanilla's shared IO pool threads
@@ -127,8 +117,7 @@ public final class ScreenshotCopyFeature {
     }
 
     private static void notifySuccess(String fileName) {
-        // Per killer560's request (2026-09-09), the center-screen overlay message was removed - the
-        // chat message below is the only confirmation now. Clicking it opens the Screenshot Editor.
+        // The chat message below is the only confirmation; clicking it opens the Screenshot Editor.
         Minecraft.getInstance().execute(() -> {
             var player = Minecraft.getInstance().player;
             if (player != null) {

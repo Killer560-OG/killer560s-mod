@@ -8,11 +8,8 @@ import com.killer560.hub.util.SkyblockGate;
 import java.nio.file.Path;
 
 /**
- * Persisted Run Stats settings ({@link RunStatsFeature}). Everything defaults to off / conservative: the
- * feature itself is off, the two options that talk to the server (auto {@code /showextrastats} and the party
- * announcement) are off, and the Hypixel lookup for per-player secrets is off until the user opts in.
- *
- * <p>Reloaded by {@code ProfileManager.reloadAllConfigs()} - add {@code RunStatsConfig.load();} there.
+ * Persisted Run Stats settings ({@link RunStatsFeature}). The feature, the options that talk to the server (auto
+ * {@code /showextrastats}, the party announcement) and the Hypixel lookup for per-player secrets all default off.
  */
 public final class RunStatsConfig {
 

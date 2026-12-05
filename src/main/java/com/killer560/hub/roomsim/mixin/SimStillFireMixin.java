@@ -13,8 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Sim fire stands still, as Hypixel's does: no aging, spreading or burning out (bossfloor-1104, the F7 boss's captured
- * fires burned its wool and coal). {@code FireBlock.tick} has the same descriptor in 26.3 and 26.2 (javap, 2026-11-04).
+ * Sim fire stands still, as Hypixel's does: no aging, spreading or burning out.
  */
 @Mixin(FireBlock.class)
 public abstract class SimStillFireMixin {

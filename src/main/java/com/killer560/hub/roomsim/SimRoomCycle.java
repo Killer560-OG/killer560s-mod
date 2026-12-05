@@ -19,42 +19,13 @@ import com.killer560.hub.compat.McCompat;
 /**
  * Route practice: one room at a time out of a chosen set, stepped with {@code /next} and {@code /back}.
  *
- * <p>killer560 (2026-10-06): "change the all rooms thing, make it only have one room at a time excluding any with 0
- * secrets or puzzles, then make the command /next take me to the next room and /back take me back a room. also make
- * it so when I select it then it goes to a new menu that says rooms without routes or all rooms or rooms with auto
- * routes." This replaces the old All Rooms preset, which pasted every captured room in one line across the grid.
- *
- * <p><b>The set.</b> Every room {@link SimRoomRoutes#isEligible} accepts - the same rule as the picker's Routes
- * filter, so the two cannot disagree about which rooms are worth routing: not PUZZLE, BLOOD, ENTRANCE or FAIRY, and
- * at least one secret (which also drops every CHAMPION room, all 0 secrets). Then, per choice, the picker's own
- * {@link SimRoomRoutes#matches} test: {@code NONE} for "without routes", {@code HAS} for "with Auto Routes". Order
- * is the picker's ({@link RoomLibrary#names}, alphabetical).
- *
- * <p><b>Frozen when chosen.</b> The list is taken once, when he picks the set, and does not change under him: in
- * "Rooms Without Routes" the room he has just routed would otherwise fall out of the list and shift every index
- * after it, so "Room 3/41" would stop meaning anything. Pick the set again to refresh it.
- *
- * <p><b>Stops at the ends</b> rather than wrapping: a progress count that jumps from 41/41 back to 1/41 hides that
- * he has finished the set. {@code /next} on the last room (and {@code /back} on the first) says so and loads
- * nothing.
- *
- * <p>Each step loads through {@link SimBuilder#buildSingleRoom}, the picker's path, which wipes the grid first - so
- * exactly one room exists at a time, and secrets, waypoints, Auto Routes and room detection behave as they do for
- * a picked room.
- *
- * <p><b>Filters (2026-10-07).</b> The set is also narrowed by All Rooms' own {@link SimRoomFilters#CYCLE}, edited
- * from the All Rooms page with the same Filters panel as the designer and the picker. With no filter it is exactly
- * the set above; see {@link SimRoomFilter} for how choosing a Kind or a Secrets bucket replaces the exclusion.
- *
- * <p><b>Only in All Rooms (2026-10-07).</b> killer560: "If i load a single room by itself without doing the one that
- * goes through all rooms [...] it shouldnt have the next room [...] work or the menu thing for it." So {@code /next},
- * {@code /back}, their keys and the pause menu's next-room button act only while {@link #isActive}: the room standing
- * was loaded BY this cycle and is one of its set. A room loaded from the picker ends the cycle, and so does a floor.
+ * <p>The set is {@link SimRoomFilters#CYCLE} plus the choice's routes test. It is frozen when picked (so indexes do
+ * not shift as rooms get routed) and stops at both ends instead of wrapping. The commands and keys act only
+ * while {@link #isActive}.
  */
 public final class SimRoomCycle {
 
-    /** The three sets the menu offers, in the order it lists them (killer560, 2026-10-15: "Have the order be all rooms
-     *  no routes with routes."). */
+    /** The sets the menu offers, in menu order. */
     public enum Choice {
         ALL("All Rooms"),
         WITHOUT_ROUTES("Rooms Without Routes"),
@@ -77,7 +48,6 @@ public final class SimRoomCycle {
 
     private SimRoomCycle() {
     }
-
 
     /**
      * The rooms a choice covers right now, in the picker's order: All Rooms' filter ({@link SimRoomFilters#CYCLE},
@@ -118,11 +88,7 @@ public final class SimRoomCycle {
      */
     static synchronized void noteSingleRoomLoad(boolean fromCycle) { cycling = fromCycle; }
 
-    /**
-     * Whether All Rooms is running: the room standing was loaded by this cycle and is in its set. False on a room
-     * loaded by itself and on a generated floor - which is when {@code /next}, {@code /back}, their keys and the
-     * pause menu's next-room button do nothing.
-     */
+    /** Whether All Rooms is running: the room standing was loaded by this cycle and is in its set. */
     public static boolean isActive() {
         List<String> list;
         synchronized (SimRoomCycle.class) {
@@ -143,12 +109,7 @@ public final class SimRoomCycle {
                 ModChat.dim(" - Dungeon Sim > Route Practice"));
     }
 
-
-    /**
-     * Picks a set and loads its first room. Works from the main menu (the world is opened) and from inside the sim.
-     *
-     * @return true when a room started loading
-     */
+    /** Picks a set and loads its first room. Works from the main menu and from inside the sim. */
     public static boolean start(Minecraft client, Choice c) {
         if (!SimState.canOpen(client)) {
             ModChat.send("Sim", ModChat.text("The dungeon sim only runs in its own world."));
@@ -173,8 +134,7 @@ public final class SimRoomCycle {
             return false;
         }
         if (c == Choice.WEAK && !SimMobFloor.isEnabled()) {
-            // A drill is timed by its mobs dying. The Mobs choice is remembered (SimMenuPrefs) because the Map Designer
-            // re-applies it every time it opens, which would otherwise turn them off again.
+            // Mobs is remembered in SimMenuPrefs because the Map Designer re-applies it every time it opens.
             SimMenuPrefs prefs = SimMenuPrefs.load();
             prefs.mobs = true;
             prefs.save();
@@ -193,11 +153,7 @@ public final class SimRoomCycle {
         return true;
     }
 
-    /**
-     * {@code /next} ({@code delta} 1) and {@code /back} ({@code delta} -1).
-     *
-     * @return true when a room started loading
-     */
+    /** {@code /next} ({@code delta} 1) and {@code /back} ({@code delta} -1). */
     public static boolean step(Minecraft client, int delta) {
         if (!SimState.canAct(client)) {
             ModChat.send("Sim", ModChat.text("Only works inside the dungeon sim."));
@@ -232,12 +188,7 @@ public final class SimRoomCycle {
         return true;
     }
 
-    /**
-     * {@code /simbuild noroutes}: the next room of the set, after the one standing, with no Auto Routes nodes. Like
-     * {@code /next}, only in All Rooms.
-     *
-     * @return the room it started loading, or null when it loaded nothing
-     */
+    /** {@code /simbuild noroutes}: loads the next room of the set without Auto Routes nodes; only in All Rooms. */
     public static String nextWithoutRoutes(Minecraft client) {
         if (!SimState.canAct(client)) {
             ModChat.send("Sim", ModChat.text("Only works inside the dungeon sim."));
@@ -293,7 +244,6 @@ public final class SimRoomCycle {
                         + (routed ? "yes" : "no") + ")"));
         SimBuilder.buildSingleRoom(client, name, true);
     }
-
 
     /** Raw-polled keys like {@code AutoRoutesKeybinds}: never vanilla KeyMappings. Unbound by default. */
     private static final java.nio.file.Path KEYS_FILE = ModPaths.config("killer560smod-sim-roomcycle-keys.txt");
@@ -389,10 +339,9 @@ public final class SimRoomCycle {
     }
 
 
-    /** Call once from {@code Killer560ModClient#onInitializeClient}, beside the other sim registrations. */
+    /** Registers {@code /next}, {@code /back} and the key poll. */
     public static void register() {
-        // Gated with requires(), like /goto and /c: outside the sim the names do not exist, do not tab-complete,
-        // and whatever a server does with /next or /back still happens.
+        // Gated with requires(): outside the sim the names do not exist and a server's own /next or /back still works.
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> {
             dispatcher.register(ClientCommands.literal("next")
                     .requires(src -> SimState.canAct(Minecraft.getInstance()))

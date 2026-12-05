@@ -9,11 +9,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * The sim's server takes the look a use packet arrives under - the last movement packet's - before vanilla snaps the
- * player to the use packet's own rotation ({@code absSnapRotationTo}, javap 26.1.2), because Hypixel's 1.8 server traces
- * the use's pairing ray along that heard look ({@code SimAbilities.takenAsClickHalf}, util/RightClick). {@code public void
- * handleUseItem(ServerboundUseItemPacket)} - javap on the 26.1.2 and 26.2 merged jars, the same on both. Entered first on
- * the network thread (which reschedules it) and then on the server thread; only the second is read. Read-only.
+ * Takes the look a use packet arrives under (the last movement packet's) before vanilla snaps to the packet's own
+ * rotation, because Hypixel traces the use's pairing ray along that heard look (util/RightClick). Entered on the network
+ * thread and again on the server thread; only the second is read. Read-only.
  */
 @Mixin(ServerGamePacketListenerImpl.class)
 public abstract class SimUseLookMixin {

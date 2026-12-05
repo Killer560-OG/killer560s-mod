@@ -15,13 +15,8 @@ import java.util.Map;
 import java.util.function.BiConsumer;
 
 /**
- * One place to build and reset the sim's puzzles, and the command that does it.
- *
- * <p>Each puzzle owns its own rules and its own arena; this only knows their names. That split is deliberate -
- * adding a puzzle should mean writing one file and adding one line here, not touching a switch in five places.
- *
- * <p>{@code /simpuzzle <name>} builds one where the player is standing, which is how a puzzle gets practiced in
- * isolation before it ever appears in a generated map.
+ * One place to build and reset the sim's puzzles, and the {@code /simpuzzle <name>} command that builds one in front of
+ * the player. Each puzzle owns its own rules and arena; this only knows their names.
  */
 public final class SimPuzzles {
 
@@ -73,12 +68,9 @@ public final class SimPuzzles {
     }
 
     /**
-     * THE "puzzle solved" signal, one per puzzle - what the tab list reads and what a test should read.
-     *
-     * <p>Takes either a {@link #names()} key ({@code "icepath"}) or the ROOM's name as the live map gives it
-     * ({@code "Ice Path"}, {@code "Lower Blaze"}). The two blaze rooms share one puzzle class, so a blaze room name
-     * is only complete when the armed arena is THAT room and it is complete - "Higher Blaze" never reads true off a
-     * solved Lower Blaze. False for an unknown name, and never throws.
+     * The "puzzle solved" signal, one per puzzle: takes a {@link #names()} key ({@code "icepath"}) or the room's name as
+     * the live map gives it ({@code "Ice Path"}). The two blaze rooms share one class, so a blaze room name is only
+     * complete when the armed arena is THAT room. False for an unknown name, never throws.
      */
     public static boolean isComplete(String rawName) {
         if (rawName == null) return false;
@@ -97,18 +89,10 @@ public final class SimPuzzles {
     }
 
     /**
-     * Whether the puzzle in the room of this NAME is solved - the per-room signal tests read by reflection, so a
-     * scenario never has to know which class runs which room or what each one counts as solved.
-     *
-     * <ul>
-     *   <li>Boulder: its reward chest opened, or the boxes leave a way from the near row to the far one
-     *       ({@code SimBoulderPuzzle.isComplete}; Hypixel completes Boulder on the chest). The board alone is
-     *       {@code isPathOpen}, the chest alone {@code isRewardChestOpened}.</li>
-     *   <li>Three Weirdos / Quiz: the right chest or answer, in THAT room - both run on {@code SimQuizPuzzle}, so
-     *       its plain {@code isComplete} cannot say which.</li>
-     *   <li>Water Board: every gate click and every timed click made; Tic Tac Toe: a game finished without the AI
-     *       winning; Teleport Maze: the end pad reached; the rest: their own {@code isComplete}.</li>
-     * </ul>
+     * Whether the puzzle in the room of this NAME is solved, the per-room signal tests read by reflection. Boulder: chest
+     * opened or a way open ({@code isComplete}); Three Weirdos / Quiz: the right answer in THAT room (both run on
+     * {@code SimQuizPuzzle}); Water Board: every click made; Tic Tac Toe: finished without the AI winning; Teleport Maze:
+     * the end pad reached; the rest: their own {@code isComplete}.
      *
      * @return false for an unknown room name, or a room whose puzzle is not solved
      */
@@ -163,10 +147,7 @@ public final class SimPuzzles {
     public static java.util.List<String> names() { return java.util.List.copyOf(BUILDERS.keySet()); }
 
     /**
-     * Builds one puzzle at a chosen spot, for tests.
-     *
-     * <p>{@link #build} puts it four blocks in front of the player, which is right for him and useless for a
-     * scenario that needs to know exactly where to look. This is the same builder with the origin handed in.
+     * Builds one puzzle at a chosen origin, for tests ({@link #build} puts it four blocks in front of the player).
      *
      * @return false when there is no puzzle by that name
      */
@@ -189,7 +170,7 @@ public final class SimPuzzles {
                     ModChat.dim(String.join(", ", BUILDERS.keySet())));
             return;
         }
-        // Built where he is standing, a few blocks ahead, so it appears in front rather than on top of him.
+        // Built a few blocks ahead so it appears in front rather than on top of the player.
         BlockPos origin = client.player.blockPosition()
                 .relative(client.player.getDirection(), 4);
         builder.accept(client, origin);
@@ -197,41 +178,27 @@ public final class SimPuzzles {
     }
 
     /**
-     * A puzzle just failed.
-     *
-     * <p>killer560 asked that the Architect's First Draft feature he already has - the one that fetches a draft
-     * from his sack when a puzzle fails - work in here too. On Hypixel it triggers off the server's own
-     * "PUZZLE FAIL!" broadcast, which no local world sends, so the sim tells it directly instead of faking a
-     * chat line. The SETTINGS are the same ones; only where the draft comes from differs, because there is no
-     * sack to pull from in a world this mod made.
+     * A puzzle just failed: tells Architect's First Draft directly, since the server's "PUZZLE FAIL!" broadcast it
+     * normally triggers off is not sent by a local world. The settings are the same.
      */
     public static void reportFail(String puzzleName) { reportFail(puzzleName, null); }
 
     /**
-     * The same, for a puzzle that knows which ROOM it is bound to.
-     *
-     * <p>On Hypixel a failed puzzle also turns its room red on the dungeon map, which killer560 asked for in
-     * here ("the map image for the room should turn red to show that I failed the puzzle"). The map cannot
-     * work that out for itself in a sim - there is no map item for it to read - so the puzzle says so. Room
-     * name rather than puzzle name because the two are not always the same: Three Weirdos is run by
-     * {@code SimQuizPuzzle}, and it is the room that gets painted.
+     * The same, for a puzzle that knows which ROOM it is bound to, so the room turns red on the dungeon map. Room name,
+     * not puzzle name: Three Weirdos runs on {@code SimQuizPuzzle}.
      */
     public static void reportFail(String puzzleName, String roomName) {
         if (roomName != null) {
             com.killer560.hub.roomsim.SimRoomState.markFailed(roomName);
-            // Hypixel's fail line names the player; the sim has one player and no line, so it says so directly.
+            // Hypixel's fail line names the player; the sim has one player and no line.
             com.killer560.hub.autopuzzles.AutoPuzzleActivity.simFailed(roomName);
         }
         com.killer560.hub.roomsim.SimArchitect.onPuzzleFail(puzzleName);
     }
 
     /**
-     * Drops one puzzle's bookkeeping by name, WITHOUT touching the world.
-     *
-     * <p>Needed because {@link com.killer560.hub.roomsim.SimRoomPuzzles} arms only the puzzles a floor actually
-     * holds and has to drop the last floor's state for the ones it does not - without also dropping what it has
-     * just armed, which is what {@link #resetAll} would do, and without writing anything, because those blocks
-     * belonged to a floor that has already been built over. See any puzzle's own {@code forget()}.
+     * Drops one puzzle's bookkeeping by name WITHOUT touching the world: {@link com.killer560.hub.roomsim.SimRoomPuzzles}
+     * drops the last floor's state for puzzles the new floor lacks, which {@link #resetAll} would do to the armed ones too.
      *
      * @return false when there is no puzzle by that name
      */
@@ -264,10 +231,8 @@ public final class SimPuzzles {
     }
 
     /**
-     * The player's reset (an Architect's First Draft or {@code /simpuzzle reset}), by killer560's rules
-     * (2026-10-06): "you shouldnt be able to reset completed puzzles only failed ones", Water Board can never be
-     * reset, and Boulder can be reset whether or not it failed. Failed rooms come from {@link
-     * com.killer560.hub.roomsim.SimRoomState}, which is what paints them red.
+     * The player's reset (an Architect's First Draft or {@code /simpuzzle reset}): only failed puzzles reset, Water Board
+     * never, Boulder whether or not it failed. Failed rooms come from {@link com.killer560.hub.roomsim.SimRoomState}.
      *
      * @return how many puzzles were reset (0 = nothing to reset, so a draft is not used up)
      */
@@ -301,8 +266,7 @@ public final class SimPuzzles {
 
     /** Clears every puzzle's state, for leaving the sim or restarting a run. */
     public static void resetAll() {
-        // An Architect's First Draft comes through here, and the whole point of one is that the room stops
-        // being failed - so the red square goes with the reset.
+        // An Architect's First Draft comes through here and the room stops being failed, so the red square goes too.
         com.killer560.hub.roomsim.SimRoomState.clear();
         for (Runnable r : RESETS.values()) {
             try {

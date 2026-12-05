@@ -7,14 +7,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * One rendered Custom Scoreboard line (legacy {@code §} text) and its alignment - the {@code ScoreboardLine},
- * plus the number helpers from its {@code CustomScoreboardUtils}. Optional extras:
- * <ul>
- * <li>{@code hover}/{@code command} - SkyBlock Custom Scoreboard's {@code LineActions}: tooltip lines and a command run
- * when the line is clicked while chat is open ("Clickable Lines");</li>
- * <li>{@code popup}/{@code popupUntilMs} - the "(+N)" number-change text drawn after the line, fading out
- * ({@link NumberChangeTracker}).</li>
- * </ul>
+ * One rendered Custom Scoreboard line (legacy {@code §} text) and its alignment, plus the number helpers. Optional extras:
+ * {@code hover}/{@code command} (tooltip and a command run on click while chat is open) and {@code popup}/{@code popupUntilMs}
+ * (the fading "(+N)" text, see {@link NumberChangeTracker}).
  */
 public record ScoreboardLine(String text, Align align, List<String> hover, String command, String popup, long popupUntilMs) {
 
@@ -55,7 +50,6 @@ public record ScoreboardLine(String text, Align align, List<String> hover, Strin
         return out;
     }
 
-    /** The {@code CustomScoreboardUtils.formatNumberDisplay}. */
     public static String formatNumberDisplay(String text, String number, String color) {
         return switch (CustomScoreboardConfig.getInstance().getNumberDisplayFormat()) {
             case TEXT_COLOR_NUMBER -> "§f" + text + ": " + color + number;
@@ -65,8 +59,7 @@ public record ScoreboardLine(String text, Align align, List<String> hover, Strin
         };
     }
 
-    /** The {@code formatStringNum}: re-formats a scoreboard number (long = separators, short = 1.2M).
-     *  Anything that doesn't parse is returned unchanged. */
+    /** Re-formats a scoreboard number (long = separators, short = 1.2M); anything that doesn't parse is returned unchanged. */
     public static String formatStringNum(String raw) {
         if (raw == null) return "0";
         Double value = parse(raw);

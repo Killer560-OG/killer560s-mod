@@ -22,23 +22,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The sim's Filters panel: one widget for every room filter the sim has (the Map Designer's, Load a Room's and All
- * Rooms'), so the three cannot look or behave differently. The rules live in {@link SimRoomFilter}; this only edits
- * one.
+ * The sim's Filters panel: one widget for every room filter the sim has, so they cannot look or behave differently.
+ * The rules live in {@link SimRoomFilter}; this only edits one.
  *
- * <p>killer560 (2026-10-07), with a mockup: a panel titled "Filters", and one row per category - a label on the left,
- * chips on the right. Rows: Size, Kind, Rare room, Secrets and Your routes from the mockup, then Puzzles and Crypts,
- * which the designer's filters already had.
- *
- * <p>Drawn in the mod's own style, not the mockup's (killer560, 2026-10-07: "make sure that the filter section for
- * creating the map is in our mods style and not a direct copy"): the panel, header bar, title and "N of M rooms" are
- * Design a Map's ({@link SimMapEditorScreen}), in the menu theme ({@link ScreenChrome}, screen sweep 2026-10-13); a chip
- * is the menu's value pill, lit in the accent when chosen; Clear all and Done are the menu's raised buttons.
- *
- * <p>The chips flow: they wrap onto as many lines as the width needs, and on a narrow window the labels go on a line
- * of their own above their chips. When that is taller than the window the rows scroll (mouse wheel) between the
- * header and the footer, so nothing is ever drawn over anything else - testkit 75 and 97-sim-roomcycle check every
- * chip's box against every other at several window sizes.
+ * <p>Styled like Design a Map ({@link SimMapEditorScreen}) in the menu theme ({@link ScreenChrome}). Chips wrap onto as
+ * many lines as the width needs; when that is taller than the window the rows scroll between the header and footer.
  */
 public class SimRoomFilterScreen extends Screen implements MenuThemedScreen {
 
@@ -109,8 +97,7 @@ public class SimRoomFilterScreen extends Screen implements MenuThemedScreen {
     protected void init() {
         panelW = Math.min(this.width - 16, 480);
         layout(Math.min(this.height - 16, 340));
-        // Shrink the panel to its rows when they need less than the window gives, as the mockup's panel does; the
-        // second pass lays everything out again at the new height, so nothing is moved after the fact.
+        // Shrink the panel to its rows when they need less than the window gives; the second pass lays out at that height.
         int fitted = HEADER + contentHeight + FOOTER + 2;
         if (fitted < panelH) {
             clearWidgets();
@@ -129,8 +116,7 @@ public class SimRoomFilterScreen extends Screen implements MenuThemedScreen {
         contentTop = panelY + HEADER;
         contentBottom = panelY + panelH - FOOTER;
 
-        // Footer: Clear all and Done bottom-right, the mod's own buttons, outside the scrolling band so they are
-        // always reachable. The header bar keeps "N of M rooms" on the right (Design a Map dropped its own, 2026-10-15).
+        // Clear all and Done sit outside the scrolling band so they stay reachable.
         int buttonW = footerButtonW();
         int by = panelY + panelH - BUTTON_H - 6;
         addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Done"), b -> onClose())
@@ -237,10 +223,7 @@ public class SimRoomFilterScreen extends Screen implements MenuThemedScreen {
         return y + CHIP_H + ROW_GAP + 4;
     }
 
-    /**
-     * The note at this width: whole, else its leading sentences that fit, else trimmed with an ellipsis - never cut
-     * mid-word, which is what a plain trim did beside the footer's two buttons.
-     */
+    /** The note whole, else its leading sentences that fit, else trimmed with an ellipsis; never cut mid-word. */
     private String fitNote(String text, int maxW) {
         if (this.font.width(text) <= maxW) return text;
         for (int cut = text.lastIndexOf(". "); cut > 0; cut = text.lastIndexOf(". ", cut - 1)) {
@@ -290,8 +273,7 @@ public class SimRoomFilterScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        // Design a Map's frame (SimMapEditorScreen.extractRenderState): the menu theme's panel and header bar, the title,
-        // and the room count right-aligned in the bar.
+        // Design a Map's frame: theme panel and header bar, title, room count right-aligned.
         ScreenChrome.backdrop(g, this.width, this.height);
         themedBounds = new int[]{panelX, panelY, panelW, panelH};
         ScreenChrome.frame(g, panelX, panelY, panelW, panelH);
@@ -334,11 +316,7 @@ public class SimRoomFilterScreen extends Screen implements MenuThemedScreen {
     @Override
     public boolean isPauseScreen() { return false; }
 
-    /**
-     * One chip: a toggle in a row, drawn as a {@link SettingsButtonWidget} box. Its message is the bare label, so a
-     * test can find it by name; {@link #row()} says which row it is in. The color is added only when drawing: §6 when
-     * chosen, §8 when the row is switched off, as the mod's tabs color a chosen or disabled value.
-     */
+    /** One chip: a toggle drawn as a {@link SettingsButtonWidget} box; its message is the bare label (colored only when drawn). */
     public static final class Chip extends AbstractWidget {
         private final String label;
         private final String row;
@@ -361,7 +339,7 @@ public class SimRoomFilterScreen extends Screen implements MenuThemedScreen {
 
         @Override
         protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-            // The menu's value pill: recessed when not chosen, lit in the accent when chosen (screen sweep, 2026-10-13).
+            // The menu's value pill: recessed when not chosen, lit in the accent when chosen.
             boolean hover = isHovered && active;
             GuiRects r = GuiRects.begin(g);
             MenuStyle.pill(r, getX(), getY(), getWidth(), getHeight(), selected && active, hover);

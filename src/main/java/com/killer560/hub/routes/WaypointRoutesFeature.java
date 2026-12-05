@@ -385,9 +385,8 @@ public final class WaypointRoutesFeature {
         }
     }
 
-    /** Billboard text - camera rotation then (+s, -s, +s), the 26.1.2 nametag transform (see
-     *  SimonSaysFeature.renderNumber / BloodCampFeature for why not (-s, -s, s)). SEE_THROUGH so the
-     *  numbers show through terrain. Grows with distance so far points stay readable. */
+    /** Billboard text: camera rotation then (+s, -s, +s), the nametag transform. SEE_THROUGH so numbers show through
+     *  terrain; grows with distance so far points stay readable. */
     private static void renderText(LevelRenderContext context, double x, double y, double z,
                                    String line1, int color1, String line2, int color2, float scaleMul) {
         if ((line1 == null && line2 == null)) return;
@@ -412,7 +411,7 @@ public final class WaypointRoutesFeature {
                 McRender.drawText(context, font, line2, -McRender.textWidth(font, line2) / 2f, yOff, color2, false, poseStack, Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
             }
         } finally {
-            // Review fix (2026-09-15): never leave the shared level PoseStack unbalanced if a draw throws.
+            // Never leave the shared level PoseStack unbalanced if a draw throws.
             poseStack.popPose();
         }
     }

@@ -14,18 +14,9 @@ import com.killer560.hub.util.ModLog;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Opens the singleplayer world the dungeon sim is built in.
- *
- * <p>killer560 wants the sim joined from the Multiplayer screen and "all client side". Those two are only
- * compatible one way: the entry looks like a server, and what it actually opens is a local world this mod owns.
- * Nothing connects anywhere.
- *
- * <p>Flat, not normal. A generated overworld would put terrain through the rooms and cost a lot of generation
- * time for scenery nobody sees - every dungeon room is pasted in at fixed coordinates on the (-185, -185) grid,
- * so the world underneath only has to be empty and quick.
- *
- * <p>The save is reused rather than recreated. Rebuilding it every time would throw away anything placed in the
- * last session, and rooms are pasted over whatever is there anyway.
+ * Opens the singleplayer world the dungeon sim is built in: a local void world this mod owns, entered from the
+ * Multiplayer screen; nothing connects anywhere. Every room is pasted at fixed coordinates on the (-185, -185) grid,
+ * and the save is reused since rooms are pasted over whatever is there.
  */
 public final class SimWorld {
 
@@ -38,29 +29,16 @@ public final class SimWorld {
     private SimWorld() {
     }
 
-    /**
-     * Hooks the world coming and going.
-     *
-     * <p>JOIN fires for a singleplayer world too - the client still connects to the integrated server - so it is
-     * the right place to learn that the sim world has actually arrived, and DISCONNECT is what guarantees the
-     * flag cannot outlive the session however the world ends.
-     */
+    /** Hooks the world coming and going: JOIN (fires for singleplayer too) learns the sim world arrived, and DISCONNECT guarantees the flag cannot outlive the session. */
     public static void register() {
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
                 (handler, sender, client) -> onWorldLoaded(client));
-        // Keeps the sim's own loading screen up for as long as the build is running.
-        //
-        // Showing it once is not enough and that is why killer560 never saw one: opening a world REPLACES the
-        // screen with vanilla's own progress and receiving-level screens, and then clears it to null when the
-        // level arrives. Re-asserting it every tick while a build is outstanding is the only thing that
-        // survives that, and it costs a null check on the ticks when nothing is building.
+        // Keeps the sim's loading screen up while a build runs: opening a world REPLACES the screen and clears it to null on arrival, so it is re-asserted every tick.
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
             drainUnload(client);
             SimArrival.clientTick(client);
             if (!buildInProgress) return;
-            // Only once the level is actually here. While it is still loading, vanilla owns the screen -
-            // fighting it for that every tick means replacing its receiving-level screen over and over, which
-            // is its own way to hang the client. Vanilla covers the world load; this covers the build after it.
+            // Only once the level is here: while it loads vanilla owns the screen, and fighting it every tick can hang the client.
             if (client.level != null && !(McCompat.screen(client) instanceof SimLoadingScreen)) {
                 loadingScreen = SimLoadingScreen.show(client, loadingLabel);
             }
@@ -72,17 +50,10 @@ public final class SimWorld {
                         + "If the map looks wrong, the log has the detail."));
             }
         });
-        // DISCONNECT runs on the NETTY thread (Connection.channelInactive; see docs/LESSONS.md and ChunkCacheManager),
-        // concurrently with the render thread's own teardown in Minecraft.disconnect. The two queues are thread-safe
-        // (synchronized) and are emptied right here, as early as possible, so the integrated server stops stepping
-        // jobs that hold the dying ServerLevel. Everything else - the sim flag, the per-map state the client tick
-        // hooks iterate, the tab list, the loading screen - belongs to the render thread and is handed to it.
-        //
-        // Handed over as a FLAG the render thread's own tick drains, not only as a client.execute task: leaving
-        // from the pause menu closes the channel (ClientLevel.disconnect) and THEN calls Minecraft.disconnect, whose
-        // first act is dropAllTasks() (javap, 26.1.2) - so a task queued from this event in between is thrown away.
-        // 97-sim-leave-build lost all five of its resets that way. The task stays for promptness; whichever runs
-        // first takes the flag.
+        // DISCONNECT runs on the NETTY thread, concurrently with the render thread's teardown. The two queues are synchronized
+        // and emptied here so the integrated server stops stepping jobs that hold the dying ServerLevel; everything else
+        // belongs to the render thread and is handed over as a FLAG its tick drains (not only a client.execute task, which
+        // Minecraft.disconnect's dropAllTasks() can throw away). Whichever runs first takes the flag.
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
                 (handler, client) -> {
                     SimBuildQueue.clear();
@@ -104,22 +75,7 @@ public final class SimWorld {
         }
     }
 
-    /**
-     * A world made of nothing at all.
-     *
-     * <p>killer560 (2026-09-28): "For the sim world make it so it is literally pure void with only the room i
-     * want in it." It was a superflat, so every direction outside the room was grass and stone to the horizon -
-     * and a room standing in a field does not read like a dungeon. Clearing a margin around it helped and could
-     * never finish the job, because the ground goes on forever and wiping it is unbounded work.
-     *
-     * <p>Generating nothing is the version that costs nothing: a flat generator with an EMPTY layer list and
-     * the void biome. The room is then the only thing in the world, which is exactly what he asked for, and it
-     * also makes the earlier clearing pass almost free - there is nothing left to clear.
-     *
-     * <p>Built by replacing the overworld generator on the flat preset rather than assembling a WorldDimensions
-     * by hand, so the nether and end stems stay whatever vanilla says they should be. Nothing goes there, but
-     * a world missing a dimension is the kind of thing that breaks much later and somewhere else.
-     */
+    /** A world made of nothing: a flat generator with an EMPTY layer list and the void biome, built by replacing the overworld generator on the flat preset so the nether and end stems stay vanilla's. */
     private static net.minecraft.world.level.levelgen.WorldDimensions voidWorldDimensions(
             net.minecraft.core.HolderLookup.Provider registries) {
         var biomes = registries.lookupOrThrow(net.minecraft.core.registries.Registries.BIOME);
@@ -129,20 +85,14 @@ public final class SimWorld {
                 .getDefault(biomes, structures, features)
                 .withBiomeAndLayers(java.util.List.of(), java.util.Optional.empty(),
                         biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.THE_VOID));
-        // createNormalWorldDimensions, not createFlatWorldDimensions: 26.2 deleted the flat one, and the
-        // two differ only in the overworld generator - which the very next call replaces with the void
-        // settings above. So this is the same world on both versions, not a substitute for it.
+        // createNormalWorldDimensions, not createFlatWorldDimensions (26.2 deleted it): they differ only in the overworld generator, which the next call replaces.
         return WorldPresets.createNormalWorldDimensions(registries).replaceOverworldGenerator(
                 registries, new net.minecraft.world.level.levelgen.FlatLevelSource(settings));
     }
 
     /**
-     * Throws the sim world away so the next open regenerates it.
-     *
-     * <p>A world's generator is fixed when it is created, so the void setting above does nothing to the
-     * superflat one already on disk. This is safe in a way deleting a world usually is not: everything in the
-     * sim world is rebuilt from the room library on demand, so there is nothing in it that is not also
-     * somewhere else. The room library itself lives in the config folder and is not touched.
+     * Throws the sim world away so the next open regenerates it (a world's generator is fixed at creation); safe since
+     * everything in it is rebuilt from the room library.
      *
      * @return whether a world was actually removed
      */
@@ -160,16 +110,7 @@ public final class SimWorld {
         }
     }
 
-    /**
-     * Drops the overworld's saved entities before the sim world is reopened to build a new floor.
-     *
-     * <p>Sim mobs are persistent, so the last session's starred zombies and their star stands were written to disk
-     * with their chunks and came back with them. The build's own sweep ({@code SimBuilder.clearFloorMobs}) only
-     * sees entities already loaded, and entity sections load after the blocks, so they survived it: on 2026-10-07
-     * 98-sim-insta-clear-live's pinned floor found two starred mobs in Rare Overgrown and Water Board, rooms it
-     * never spawned anything in - the previous scenario's floor had put them at those coordinates. A Hypixel
-     * floor starts with only its own mobs, and every floor build places its own, so nothing saved is wanted.
-     */
+    /** Drops the overworld's saved entities before the sim world is reopened for a new floor: sim mobs are persistent and came back with their chunks, past the build's own sweep (which sees only loaded entities). */
     private static void forgetSavedEntities(Minecraft client) {
         try (var access = client.getLevelSource().createAccess(LEVEL_ID)) {
             java.nio.file.Path dir = access.getDimensionPath(net.minecraft.world.level.Level.OVERWORLD)
@@ -199,37 +140,20 @@ public final class SimWorld {
         }
     }
 
-    /**
-     * Opens the sim world, creating it the first time.
-     *
-     * <p>{@link SimState#enter} is deliberately NOT called here. The flag is what allows this mod to write
-     * positions, and setting it before the world is actually open would leave a window where it is true and the
-     * player is still on whatever server they were on. It is set once the world is loaded - see
-     * {@link #onWorldLoaded}.
-     */
+    /** Opens the sim world, creating it the first time. {@link SimState#enter} is deliberately NOT called here: the flag allows position writes, so it is set only once the world is loaded ({@link #onWorldLoaded}). */
     public static void open(Minecraft client, String mapCode) { open(client, mapCode, null, null); }
 
     /**
-     * Opens the sim world and builds something into it before handing it over.
-     *
-     * <p>killer560 (2026-09-28): "Make sure the room loads before I am actually put into the workd." Callers
-     * used to have to be in a world already, and the one that was not - picking a room off the main menu -
-     * opened an empty sim and asked him to run a command to finish the job. Now the work is queued here and run
-     * the moment the world exists, behind {@link SimLoadingScreen}, so what he walks into is already built.
+     * Opens the sim world and builds something into it before handing it over: the work is queued and run once the
+     * world exists, behind {@link SimLoadingScreen}.
      *
      * @param build what to build, handed the client once the world is real; may be null for an empty sim
      * @param label what to show on the loading screen while it happens
      */
     public static void open(Minecraft client, String mapCode, java.util.function.Consumer<Minecraft> build,
                             String label) {
-        // NEVER while connected to a real server. killer560 (2026-09-29): "be sure that SIM commands do not
-        // fill or work on any server besides being in the sim."
-        //
-        // This is the one chokepoint for it, on purpose. Every way into the sim ends here, so one check covers
-        // all of them - the same reasoning as the reach check that belonged at the single place an interaction
-        // is sent rather than in each of four callers. SimState.canAct cannot be used here: it requires a
-        // singleplayer server to already exist, and the whole job of this method is to create one. The
-        // question at this point is only "am I attached to someone else's server", and the answer must be no.
+        // NEVER while connected to a real server. This is the one chokepoint (every way into the sim ends here);
+        // SimState.canAct cannot be used because it requires a singleplayer server to exist already.
         if (client.getCurrentServer() != null || client.getConnection() != null
                 && client.getSingleplayerServer() == null) {
             com.killer560.hub.util.ModChat.send("Sim",
@@ -238,9 +162,7 @@ public final class SimWorld {
             LOGGER.warn("[SimPhase] refused to open the sim world while connected to a server");
             return;
         }
-        // The sim world is generated, so rebuilding it costs nothing but the seconds it takes - and a world
-        // made before the void change is still a superflat, which is the whole complaint. Done once, tracked
-        // by a flag next to the other sim settings rather than by guessing at the world's generator.
+        // A world made before the void change is still a superflat: rebuilt once, tracked by a flag next to the other sim settings.
         if (!SimWorldVersion.isVoidWorld()) {
             long t0 = System.currentTimeMillis();
             deleteWorld(client);
@@ -249,24 +171,12 @@ public final class SimWorld {
         }
         long phaseStart = System.currentTimeMillis();
 
-        // Already in the sim? Then there is nothing to open.
-        //
-        // Every generate went through a full world close-and-reopen, even when he was standing in the sim
-        // world at the time - which is what "Create a New Map" and "Change Room" both do. That is several
-        // seconds of vanilla level loading on the render thread for a world he was already in, and it is the
-        // largest single cost in the whole operation by a wide margin: the build behind it takes one second.
+        // Already in the sim? Then there is nothing to open (a full close-and-reopen cost seconds of level loading).
         if (SimState.canAct(client) && client.getSingleplayerServer() != null) {
             LOGGER.info("[SimPhase] already in the sim world - building without reopening it");
-            // Per-MAP state, cleared here as well as on a fresh world load.
-            //
-            // This shortcut exists because reopening the world costs seconds, and it skipped every reset that
-            // onWorldLoaded does. So Change Room / Create New Map / Load a Room from inside the sim kept the
-            // old map's state: mimic candidates pointing at chests that no longer exist, the score's secret
-            // total inflated by the last map's chests, starred mobs from the old floor still alive so the
-            // last-starred-dead key drop never fired, and an armed run left over from before.
+            // Per-MAP state, cleared here as well as on a fresh world load: this shortcut skips onWorldLoaded's resets.
             resetPerMapState(client);
-            // The NEW map's code. The world-load path sets it through SimState.enter; this path never did, so
-            // every room lookup (trap rule, sidebar Room line) kept answering from the previous floor.
+            // The NEW map's code (the world-load path sets it through SimState.enter).
             SimState.replaceMapCode(mapCode);
             showLoading(client, label == null ? "Building" : label);
             if (build != null) {
@@ -280,8 +190,7 @@ public final class SimWorld {
         pendingCode = mapCode == null ? "" : mapCode;
         pendingBuild = build;
         openRequestedAt = System.currentTimeMillis();
-        // Held from here until the builder reports done. The tick hook above is what actually keeps it on
-        // screen through the world load; this call just gets it up for the frames before that starts.
+        // Held until the builder reports done; the tick hook keeps it on screen through the world load, this gets it up before.
         showLoading(client, label == null ? "Opening the sim" : label);
         try {
             if (exists(client)) {
@@ -298,17 +207,11 @@ public final class SimWorld {
             }
             LevelSettings settings = new LevelSettings(
                     LEVEL_NAME,
-                    // killer560 (2026-09-28): "make my gamemode survival not creative." Survival is also the
-                    // mode the thing being practiced happens in - creative flight would let a route cheat past
-                    // exactly the jumps and drops it exists to rehearse.
+                    // Survival, the mode the thing being practiced happens in (creative flight would skip its jumps and drops).
                     GameType.SURVIVAL,
-                    // EASY, not PEACEFUL (2026-10-05). On 26.2 EntityType.canSpawn refuses any type that is not
-                    // allowed in peaceful when the level reads PEACEFUL, and the CLIENT calls it for every add-entity
-                    // packet ("Skipping Entity with id entity.minecraft.silverfish"; javap 26.2), so every sim
-                    // zombie, skeleton, blaze and silverfish existed on the server and never on his screen - Ice
-                    // Path's solver found no silverfish. Nothing wanders in or fights back regardless: monster
-                    // spawning is off (freezeWorld), every sim mob is NoAI, SimSurvival keeps him fed and refuses
-                    // fall/fire damage, and a death puts him back in the room.
+                    // EASY, not PEACEFUL: on 26.2 the CLIENT's EntityType.canSpawn refuses types not allowed in peaceful, so sim
+                    // mobs existed on the server and never on screen. Nothing fights back regardless: monster spawning is off,
+                    // every sim mob is NoAI and SimSurvival refuses fall/fire damage.
                     new LevelSettings.DifficultySettings(Difficulty.EASY, false, false),
                     true,
                     WorldDataConfiguration.DEFAULT);
@@ -346,24 +249,10 @@ public final class SimWorld {
     /** Client ticks the loading screen has been up for, for the watchdog below. */
     private static int loadingTicks;
 
-    /**
-     * Longest the loading screen may stay up before it is taken down regardless.
-     *
-     * <p>Sixty seconds, and it exists because the contract "every builder remembers to report completion" is one
-     * a builder WILL eventually break - {@code buildFlatTest} broke it immediately, and the symptom was being
-     * stuck on the loading screen with no way off it, since it deliberately ignores Escape. A screen that
-     * outstays a slow build by a few seconds is a much smaller failure than one that never leaves, so the
-     * watchdog is generous rather than tight: it is there to bound the worst case, not to time the build.
-     */
+    /** Longest the loading screen may stay up before it is taken down regardless (60 s): a builder that forgets to report completion must not leave him stuck, since the screen ignores Escape. */
     private static final int LOADING_WATCHDOG_TICKS = 20 * 60;
 
-    /**
-     * Called by whatever finished building, to take the loading screen down.
-     *
-     * <p>The builders report completion rather than this class guessing at it: the paste runs on the server
-     * thread and only the thing doing it knows when the last block landed. A timer here would have to be longer
-     * than the biggest room to be safe, and would then make every small room feel broken.
-     */
+    /** Called by whatever finished building, to take the loading screen down; only the builder knows when the last block landed. */
     public static void buildFinished(Minecraft client, String summary) {
         if (buildInProgress) {
             LOGGER.info("[SimPhase] build reported done {} ms after the loading screen went up",
@@ -378,11 +267,7 @@ public final class SimWorld {
         }
     }
 
-    /**
-     * Puts the loading screen up for a build inside the world he is already in (a single room from the menu, the
-     * room cycle, the boss from the floor), held until {@link #buildFinished}. Those paths used to show nothing, or
-     * a screen the per-tick hook did not keep up.
-     */
+    /** Puts the loading screen up for a build inside the world he is already in (single room from the menu, room cycle, boss from the floor), held until {@link #buildFinished}. */
     public static void showLoading(Minecraft client, String label) {
         loadingLabel = label == null ? "Building" : label;
         buildInProgress = true;
@@ -393,11 +278,7 @@ public final class SimWorld {
         loadingScreen = SimLoadingScreen.show(client, loadingLabel);
     }
 
-    /**
-     * The bar, 0..1, as the screen draws it: the build queue's own work to 90%, then the landing's chunks reaching his
-     * client to 100%. Never moves back within one load (between jobs, and after the queue empties while the doors,
-     * secrets and puzzles go in, the queue alone read 0 - the "loading bar never updates" of 2026-11-04).
-     */
+    /** The bar, 0..1, as the screen draws it: the build queue's work to 90%, then the landing's chunks reaching his client to 100%. Never moves back within one load. */
     public static float progress() {
         float raw;
         if (SimBuildQueue.isBusy()) {
@@ -442,13 +323,7 @@ public final class SimWorld {
         }
     }
 
-    /**
-     * Called once the client is actually in a world.
-     *
-     * <p>This is the moment the sim is real, so it is the moment the flag goes on. If the world that arrived is
-     * not a local one, the flag stays off and the pending code is dropped - a sim session must never be able to
-     * begin on a server.
-     */
+    /** Called once the client is actually in a world: the moment the flag goes on. If the world is not a local one the flag stays off and the pending code is dropped. */
     public static void onWorldLoaded(Minecraft client) {
         // Every world join lands here, Hypixel's server changes included; only a pending sim request does anything.
         if (pendingCode == null) return;
@@ -464,31 +339,23 @@ public final class SimWorld {
             return;
         }
         SimState.enter(code);
-        // Only once this is known to be the sim. It ran at the top of this method, before the pending-code
-        // check, so ANY singleplayer world he joined had its random ticks, clock, weather - and now its drops -
-        // switched off as well.
+        // Only once this is known to be the sim: running earlier switched off random ticks, clock, weather and drops in ANY singleplayer world.
         freezeWorld(client);
-        // Forced every time, not just at creation: the sim world was made in creative before he asked for
-        // survival, and a level that already exists keeps the mode it was made with.
+        // Forced every time, not just at creation: an existing level keeps the mode it was made with.
         var server = client.getSingleplayerServer();
         if (server != null) {
             server.execute(() -> {
                 for (var sp : server.getPlayerList().getPlayers()) {
                     sp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
                 }
-                // A boss fight left before 2026-11-05 saved its arena forced: loaded at every open, and on 26.2 the
-                // landing chunks then never reached his client (simspawn-1104).
+                // An older build saved the boss arena forced-loaded; on 26.2 the landing chunks then never reached his client.
                 for (var lvl : server.getAllLevels()) com.killer560.hub.bosssim.BossFight.releaseForced(lvl);
             });
         }
         SimAbilities.reset();
-        // A new session has not started a run. SimRun is per-map state, reset by resetPerMapState on an unload - but
-        // only while SimState is still active there, and a leave that turned the sim off first (every testkit
-        // cleanup does) skipped it, so the last session's GO carried into this one and Wither Doors drew before
-        // /start (1721 on merged main, 2026-10-15).
+        // A new session has not started a run: SimRun's reset on unload is skipped when SimState was already off, so the last session's GO would carry in.
         SimRun.reset();
-        // Score starts blank for every session. Totals come from the map once it is built; until then they are
-        // zero, which reads as "unknown" rather than as a perfect run.
+        // Score starts blank for every session; totals come from the map once built (zero reads as unknown).
         SimScore.reset(0, 0);
         SimMimic.reset();
         SimRoomLevers.forget();
@@ -500,12 +367,9 @@ public final class SimWorld {
         SimSurvival.reset();
         // His speed back, every time - see SimSpeed.saved().
         SimSpeed.applySaved(client);
-        // The saved hotbar goes back every time a dungeon opens - muscle memory for a route is partly muscle
-        // memory for which slot things are in.
+        // The saved hotbar goes back every time a dungeon opens.
         SimLoadout.onSimEntered(client);
-        // NO wither key drop on the last starred death. killer560 (2026-10-04): "Remove the wither key dropped
-        // item, we have nothing that should be dropping it right now." The floor never builds a wither door (see
-        // docs/SIM.md), and the blood door opens on a plain right-click in SimDoors, so nothing needs a key.
+        // NO wither key drop on the last starred death: the floor builds no wither door and the blood door opens on a right click.
         if (build != null) {
             // The world is real and the sim flag is on, so the builder can do its work. It takes the loading
             // screen down itself when the last block lands.
@@ -521,8 +385,7 @@ public final class SimWorld {
     /**
      * Called on the RENDER thread when the player leaves a world, so the flag can never outlive the session.
      *
-     * @param closed the connection that went away; when the client already holds a different one, a new world
-     *               arrived before this ran and its session must not be ended by the old world's leave
+     * @param closed the connection that went away; a different one held already means a new world arrived and must not be ended by the old leave
      * @param firedOn the thread Fabric fired DISCONNECT on, for the log
      */
     static void onWorldUnloaded(Minecraft client, Object closed, String firedOn) {
@@ -535,38 +398,22 @@ public final class SimWorld {
                 Thread.currentThread().getName());
         pendingCode = null;
         if (SimState.isActive()) {
-            // Everything per-map FIRST, then leave().
-            //
-            // leave() was called first, and SimMobs.clear returned early when canAct was false - so it never
-            // ran. Its SPAWNED/STARRED sets survived into the next session, where the first tick
-            // saw "starred mobs all dead" and dropped a Wither Key at his feet in a fresh map. SimMobs.clear now
-            // forgets its sets whatever canAct says, which matters here: on the render thread, after the
-            // disconnect, client.level is usually already null.
+            // Everything per-map FIRST, then leave(): canAct is usually false after the disconnect (client.level is null), and SimMobs.clear forgets its sets regardless.
             resetPerMapState(client);
             SimAbilities.reset();
             SimSidebar.clearTabInfo(client);
             SimState.leave();
         }
-        // Outside the isActive() branch: a build abandoned mid-flight leaves jobs holding the OLD ServerLevel,
-        // and the integrated server would keep stepping them in whatever world is opened next - including a
-        // singleplayer world that is not the sim. The loading screen could reassert itself there too.
+        // Outside the isActive() branch: a build abandoned mid-flight leaves jobs holding the OLD ServerLevel that the integrated server would keep stepping in the next world.
         SimBuildQueue.clear();
-        // The same for the Dungeon Breaker's blocks waiting to regrow: each holds the OLD ServerLevel, and if the sim
-        // was left without this branch running (SimState already off), the next world's server tried to put them
-        // back into a level that no longer runs and its loading screen never finished (found 2026-10-05, 96-ar).
+        // Likewise the Dungeon Breaker's blocks waiting to regrow: each holds the OLD ServerLevel.
         SimBreakerState.reset();
         buildInProgress = false;
         loadingScreen = null;
         loadingTicks = 0;
     }
 
-    /**
-     * Forgets everything that belongs to ONE map.
-     *
-     * <p>Called from three places that all used to do different subsets of it: a fresh world load, a rebuild
-     * inside the sim, and leaving. Having one list is the point - the bugs here were all "that path forgot to
-     * reset this one thing".
-     */
+    /** Forgets everything that belongs to ONE map: the one list for a fresh world load, a rebuild inside the sim and leaving. */
     private static void resetPerMapState(Minecraft client) {
         SimDoors.clear();
         SimMobs.clear(client);
@@ -580,23 +427,12 @@ public final class SimWorld {
         SimBuilder.clearEntranceDoor();
         com.killer560.hub.roomsim.puzzles.SimPuzzles.resetAll();
     }
-    /**
-     * Stops the sim world changing itself underneath him.
-     *
-     * <p>killer560 (2026-09-30): "Make it so ice cannot unfreeze." Ice melts on a RANDOM TICK, not on a timer
-     * the puzzle controls, so the Ice Fill path could quietly rot while he was still crossing it - and the
-     * same ticks grow and spread everything else in a room that is supposed to be a fixed reproduction of a
-     * dungeon. Setting the random tick rate to zero stops all of it at the source, rather than special-casing
-     * ice and waiting to discover the next thing that moved.
-     *
-     * <p>The clock and the weather are pinned for the same reason: a practice room should look the same every
-     * session, and rain in a dungeon is simply wrong.
-     */
+    /** Stops the sim world changing itself underneath him: random tick rate zero (ice melts on a random tick) and the clock and weather pinned. */
     private static void freezeWorld(Minecraft client) {
         var server = client.getSingleplayerServer();
         if (server == null) return;
         server.execute(() -> {
-            // A sim world created before 2026-10-05 is stored as PEACEFUL; see the LevelSettings comment above.
+            // An older sim world is stored as PEACEFUL: set EASY (see the LevelSettings comment above).
             server.setDifficulty(Difficulty.EASY, true);
             var rules = server.getGameRules();
             rules.set(net.minecraft.world.level.gamerules.GameRules.RANDOM_TICK_SPEED, 0, server);
@@ -604,19 +440,13 @@ public final class SimWorld {
             rules.set(net.minecraft.world.level.gamerules.GameRules.ADVANCE_WEATHER, false, server);
             rules.set(net.minecraft.world.level.gamerules.GameRules.SPAWN_MOBS, false, server);
             rules.set(net.minecraft.world.level.gamerules.GameRules.SPAWN_MONSTERS, false, server);
-            // No loot. killer560 (2026-10-04): "Make it so mobs and things no longer drop loot on the sim."
-            // MOB_DROPS is vanilla's doMobLoot and gates BOTH the death loot and the XP orbs (LivingEntity.
-            // dropExperience reads it - checked in the 26.1.2 bytecode). ENTITY_DROPS covers non-mob entities
-            // and BLOCK_DROPS anything broken by hand. The sim's own items (secret drops, the wither key) are
-            // spawned directly as ItemEntity and are not touched by any of these rules.
+            // No loot: MOB_DROPS gates both death loot and XP orbs, ENTITY_DROPS non-mob entities, BLOCK_DROPS hand-broken
+            // blocks. The sim's own items (secret drops, wither key) are spawned directly and unaffected.
             rules.set(net.minecraft.world.level.gamerules.GameRules.MOB_DROPS, false, server);
             rules.set(net.minecraft.world.level.gamerules.GameRules.ENTITY_DROPS, false, server);
             rules.set(net.minecraft.world.level.gamerules.GameRules.BLOCK_DROPS, false, server);
-            // No lava, fire or fall damage. killer560 (2026-10-04): "Make it so lava doesn't do damage and there
-            // is no fall damage". Player.isInvulnerableTo reads FIRE_DAMAGE for anything in the IS_FIRE damage
-            // tag - which holds minecraft:lava as well as in_fire/on_fire - and FALL_DAMAGE for IS_FALL
-            // (checked in the 26.1.2 bytecode and tag data; both rules exist in 26.2 too). SimSurvival refuses
-            // the same damage per hit as well, so this holds even before these rules have been applied.
+            // No lava, fire or fall damage: Player.isInvulnerableTo reads FIRE_DAMAGE for the IS_FIRE tag (lava included) and
+            // FALL_DAMAGE for IS_FALL. SimSurvival refuses the same damage per hit as well.
             rules.set(net.minecraft.world.level.gamerules.GameRules.FIRE_DAMAGE, false, server);
             rules.set(net.minecraft.world.level.gamerules.GameRules.FALL_DAMAGE, false, server);
             rules.set(net.minecraft.world.level.gamerules.GameRules.DROWNING_DAMAGE, false, server);

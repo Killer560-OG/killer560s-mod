@@ -11,12 +11,10 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * The relay's co-op sim room list ({@code /simrooms/*}, relay src/simrooms.ts; contract in docs/SIM-COOP.md "Room list").
- * Game bytes go through the relay's stateless proxy ({@link SimProxy}, relay /simproxy); no answer here names a
- * player's address except a Share My IP room's join with {@code direct: true} (coopproxy-1120). Every create and join
- * carries {@code net: 3}; an older mod is answered 426. The call is
- * {@link RelayCalls#call} (bearer token, the relay takes name and uuid from it). Service key {@code simrooms-relay}
- * points just these at a fake.
+ * The relay's co-op sim room list ({@code /simrooms/*}, contract in docs/SIM-COOP.md "Room list"). Game bytes go through
+ * the relay's stateless proxy ({@link SimProxy}); no answer names a player's address except a Share My IP room's join
+ * with {@code direct: true}. Every create and join carries {@code net: 3} (an older mod is answered 426). Service key
+ * {@code simrooms-relay} points just these at a fake.
  */
 public final class SimRooms {
 

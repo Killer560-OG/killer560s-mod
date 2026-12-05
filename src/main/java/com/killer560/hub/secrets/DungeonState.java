@@ -17,46 +17,18 @@ import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Real dungeon-floor and boss-phase detection - killer560's explicit "dungeons only" / "boss only"
- *  request (2026-09-09), grounded in two references (decompiled 2026-09-09):
+/** Dungeon-floor and boss-phase detection.
  *  <ul>
- *  <li>Floor detection: the {@code LocationUtils} reads the Hypixel sidebar scoreboard for
- *  a line containing "The Catacombs (" (excluding a "Queue" line, to avoid the party-finder screen),
- *  then takes the text between the parens as the floor string (e.g. "F7", "M7") - the "M" prefix means
- *  Master Mode. This mod already has real, working scoreboard-reading code for the exact same sidebar
- *  ({@link com.killer560.hub.rngmeter.LocationTracker}) - this mirrors that same technique rather than
- *  inventing a new one.
- *  <li>Boss-phase detection: the {@code DungeonBossApi} tracks it via real boss chat lines
- *  (not world coordinates - the reference uses a per-floor {@code AABB} bounding-box approach instead, but
- *  that needs real boss-room coordinate data this mod doesn't have verified for Master Mode specifically,
- *  so the chat-message approach was used here as the safer, simpler-to-verify option). The real F7/M7
- *  boss fight always opens with the line {@code [BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!}
- *  (confirmed via the {@code maxorStartPattern}) - only the fight's opening line is needed
- *  here since Levers/Buttons expansion just needs "is the boss phase active right now", not which exact
- *  sub-phase. Ends when the floor is no longer F7/M7 (leaving the dungeon, or - defensively - if the
- *  scoreboard ever reports something else). Matched on the plain text with formatting stripped first -
- *  an earlier version required an exact match on hardcoded color codes, which silently never matched a
- *  real boss fight (killer560's report: Boss Only never enabled full-block even during a real F7 fight). */
+ *  <li>Floor: the Hypixel sidebar line containing "The Catacombs (" (excluding a "Queue" line, to avoid the party-finder screen); the text between the parens is the floor string
+ *  (e.g. "F7", "M7"), the "M" prefix meaning Master Mode. Mirrors {@link com.killer560.hub.rngmeter.LocationTracker}.
+ *  <li>Boss phase: the F7/M7 fight's opening line {@code [BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!}, matched on plain text with formatting stripped (hardcoded color codes
+ *  never matched a real fight); only "is the boss phase active" is needed, not the sub-phase. Ends when the floor is no longer F7/M7. */
 public final class DungeonState {
 
     private static final Pattern CATACOMBS_FLOOR_PATTERN = Pattern.compile("The Catacombs \\(([^)]+)\\)");
-    // Real bug found and fixed (2026-09-09, round after the Dungeons Only fix) - killer560 reported Boss
-    // Only still never enabled full-block even during a real F7 boss fight. This pattern required an
-    // EXACT match on hardcoded color codes (§4, §r, §c) - a single real formatting difference (extra/
-    // missing reset code, a slightly different color) would silently never match, and unlike the floor
-    // pattern above there was no logging on this path to catch it. Matching on the plain text instead
-    // (formatting stripped first) is far more robust - color codes are cosmetic, the words are what
-    // actually identify the line.
     /**
-     * ANCHORED, because this is matched with find() against any chat line he can see.
-     *
-     * <p>Unanchored, {@code [VIP] Bob: [BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!} typed by a stranger
-     * in any channel started the boss phase for the rest of the run - which switches OFF every clear-phase
-     * feature (the puzzle solvers, Auto Puzzles, Door Helpers, Wither Doors) and arms the boss-only ones
-     * during the clear. It only clears when the floor changes, so one message ruined the run.
-     *
-     * <p>A real server line begins with the bracket; a player's message always has their name and a colon in
-     * front of it, so anchoring at the start is the whole fix.
+     * ANCHORED, because this is matched with find() against any chat line he can see: unanchored, a stranger's {@code [VIP] Bob: [BOSS] Maxor: WELL!...} started the boss phase
+     * for the rest of the run (it only clears when the floor changes). A real server line begins with the bracket; a player's message has their name and a colon in front.
      */
     private static final Pattern BOSS_START_PATTERN =
             Pattern.compile("^\\[BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!");
@@ -65,28 +37,10 @@ public final class DungeonState {
 
     // volatile: the sim's boss fight sets it from the integrated server thread (simBossBegins).
     private static volatile boolean bossPhaseActive = false;
-    // "/killer560 sim" (2026-09-14) - killer560's own request, since p3sim.net's real sidebar/chat
-    // format was unknown and this session had no way to connect and observe it directly. Rather than
-    // guess at matching p3sim's real text (this class's own history above is full of real, hard-won
-    // lessons about guessing at Hypixel's exact text/formatting instead of confirming it), this is a
-    // manual escape hatch: killer560 tells the mod directly "I am in the F7 boss fight right now"
-    // instead of the mod trying to detect it automatically. Purely manual - only clears when killer560
-    // toggles it off himself, or when the world unloads entirely (server switch/disconnect). A real
-    // p3sim.net test (2026-09-14) proved auto-clearing on "any real floor detected" was wrong - real
-    // detection can succeed for one signal (floor) while the override is still doing real work for
-    // another (e.g. boss-phase state that hasn't caught up yet), so that auto-clear was removed.
-    // The command was removed on 2026-11-01 (killer560); the override stays as the testkit's F7-boss switch.
+    // The sim's F7-boss override, kept as the testkit's F7-boss switch. Purely manual: cleared only by toggling it off or when the world unloads
+    // (auto-clearing on "any real floor detected" cancelled it too early).
     private static boolean simOverrideActive = false;
-    // Per killer560's "relook through the other mods... otherwise put some sort of logging into my game"
-    // request (2026-09-09, round 12) - re-checked the LocationUtils (decompiled) for how it
-    // tracks the same dungeon state; its approach is architecturally different (a one-shot "detect
-    // entering" flag flipped by a specific packet event, reset on leaving) rather than this class's
-    // continuous re-parse-every-call approach, but nothing in it points to a concrete bug in this class's
-    // own logic. Since Secrets/#passesDungeonsOnlyGate is real, HIGH RISK collision code, guessing at a
-    // fix without being able to verify it isn't worth the risk - so instead this now recomputes the
-    // floor ONCE per tick (not on every #isInDungeon()/#isF7OrM7() call, which can be very frequent - a
-    // real block's getShape() is queried often) and logs every time it actually CHANGES, so a real
-    // dungeon run's log can show exactly what this class saw and when.
+    // The floor is recomputed ONCE per tick (not on every isInDungeon()/isF7OrM7() call, which a block's getShape() makes very often) and every change is logged.
     private static String cachedFloor;
     /** The world the floor was last read in from the sidebar, and whether the held floor was logged this run. */
     private static Object floorLevel;
@@ -108,11 +62,8 @@ public final class DungeonState {
     }
 
     public static void register() {
-        // ChatObserver covers both Fabric channels (signed player-chat and system-message paths - an NPC/boss
-        // line can arrive through either) AND lines another mod canceled via
-        // ALLOW_GAME and re-added straight to ChatComponent, which Fabric listeners never see. The boss-phase
-        // trigger is Maxor's full, exact opening sentence, so this mod's own client-side messages (also
-        // delivered by ChatObserver) can't start the boss phase. Overlay (action bar) lines are not delivered - none needed here.
+        // ChatObserver covers both Fabric channels and lines another mod canceled via ALLOW_GAME and re-added straight to ChatComponent. The boss-phase trigger is
+        // Maxor's full, exact opening sentence, so this mod's own client-side messages can't start it. Overlay (action bar) lines are not delivered.
         ChatObserver.subscribe(DungeonState::onChatMessage);
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("DungeonState", client -> {
             if (client.level == null && simOverrideActive) {
@@ -126,10 +77,8 @@ public final class DungeonState {
             } else if (bossPhaseActive && client.level != null && client.level == floorLevel
                     && ("F7".equals(cachedFloor) || "M7".equals(cachedFloor)) && client.player != null
                     && client.player.getX() >= 0 && client.player.getZ() >= 0 && !showsOtherArea(readSidebarText())) {
-                // Hypixel's M7 P5 sidebar has no "The Catacombs (M7)" line (killer560's 2026-11-06 log: floor
-                // 'M7' -> 'null' at "Wither King: You... again?" in every run), which ended the boss phase, so
-                // Wither Dragons, King Relics and the end-of-run splits never ran. The floor holds in that boss until the world
-                // changes, he leaves the boss arena (x/z >= 0, the rooms are at negative x/z) or the sidebar names another area.
+                // Hypixel's M7 P5 sidebar has no "The Catacombs (M7)" line, which would end the boss phase (Wither Dragons, King Relics and the end-of-run splits never ran).
+                // The floor holds in that boss until the world changes, he leaves the boss arena (x/z >= 0, the rooms are at negative x/z) or the sidebar names another area.
                 if (!floorHeldLogged) {
                     floorHeldLogged = true;
                     String text = readSidebarText();
@@ -140,14 +89,8 @@ public final class DungeonState {
             } else if (client.level != floorLevel) {
                 floorLevel = null; // never keep an old world alive
             }
-            // Real bug found and fixed (2026-09-14): this used to auto-clear the override the instant
-            // ANY real floor was detected, on the theory that real detection had "taken over" - but a
-            // real p3sim.net test showed real floor detection succeeding within the same second the
-            // override was toggled on, self-canceling it almost immediately even though the override
-            // might still have been needed for something else (e.g. boss-phase state that hadn't
-            // caught up yet). Floor detection alone isn't sufficient evidence the override is no longer
-            // needed - only a real disconnect/world-unload (handled above) does that now. The override
-            // is purely manual again: on until killer560 turns it off himself.
+            // The override is purely manual: floor detection alone is no evidence it is no longer needed (auto-clearing on it self-canceled within a second);
+            // only a disconnect/world-unload (handled above) clears it.
             if (!Objects.equals(floor, cachedFloor)) {
                 LOGGER.info("[Secrets] Dungeon floor changed: '{}' -> '{}'", cachedFloor, floor);
                 cachedFloor = floor;
@@ -179,15 +122,8 @@ public final class DungeonState {
     }
 
     /**
-     * The dungeon sim is running a CLEAR.
-     *
-     * <p>Separate from {@link #simOverrideActive} on purpose, and the difference is the whole point. That one
-     * forces floor, F7 and BOSS PHASE on together, so it shuts the gate on every feature that requires not being
-     * in the boss - which is most of the clear features, and exactly the ones the sim exists to practice with.
-     * This one says "in a dungeon, on F7, not in the boss", which is what a clear actually is.
-     *
-     * <p>killer560 asked that "configuring secret routes or auto routes and whatnot works in this sim". Those
-     * all gate on {@link #isInDungeon()}, and without this they would every one of them sit out.
+     * The dungeon sim is running a CLEAR. Separate from {@link #simOverrideActive}, which forces floor, F7 and BOSS PHASE on together and so shuts the gate on every
+     * feature that needs not being in the boss; this one says "in a dungeon, on F7, not in the boss", which is what a clear is. Features gating on {@link #isInDungeon()} work in the sim through it.
      */
     private static boolean roomSimActive;
 
@@ -228,10 +164,8 @@ public final class DungeonState {
 
     public static boolean isInDungeon() { return simOverrideActive || roomSimActive || cachedFloor != null; }
 
-    /** @return the raw floor string (e.g. "F7", "M3"), or null outside a dungeon run - added for
-     *  {@link com.killer560.hub.splittimers.SplitTimersFeature}, which needs to pick the right split
-     *  list per floor rather than just the boolean F7/M7 check the rest of this mod uses. Forced to
-     *  "F7" while {@link #isSimOverrideActive()}. */
+    /** @return the raw floor string (e.g. "F7", "M3"), or null outside a dungeon run; Split Timers picks its split list per floor from it.
+     *  Forced to "F7" while {@link #isSimOverrideActive()}. */
     public static String getFloor() {
         if (simOverrideActive) return "F7";
         // M7 for the sim: the clear features he practices with are the M7 ones, and Auto Debuff is M7-only. The sim's
@@ -240,9 +174,8 @@ public final class DungeonState {
         return roomSimActive ? "M7" : cachedFloor;
     }
 
-    /** Master Mode as the server shows it: the sidebar's floor (Hypixel's, or the sim's own "The Catacombs (M7)" for a
-     *  generated Master Mode floor), or a sim boss started in Master Mode. Not {@link #getFloor()}, which reads every sim
-     *  clear as M7 (sim-crypt-prince-1129: Skip Kills then skipped every crypt node in a single-room sim). */
+    /** Master Mode as the server shows it: the sidebar's floor (Hypixel's, or the sim's "The Catacombs (M7)"), or a sim boss started in Master Mode.
+     *  Not {@link #getFloor()}, which reads every sim clear as M7. */
     public static boolean isMasterMode() {
         if (simBoss) return simBossMaster;
         String f = cachedFloor;
@@ -261,20 +194,15 @@ public final class DungeonState {
 
     public static boolean isSimOverrideActive() { return simOverrideActive; }
 
-    /** The F7-boss override: was {@code /killer560 sim}, killer560's manual override for testing on p3sim.net, until he
-     *  removed the command on 2026-11-01. Now only the testkit flips it, to put a client in the F7 boss without a
-     *  real run. @return the new state. */
+    /** The F7-boss override; only the testkit flips it now, to put a client in the F7 boss without a real run. @return the new state. */
     public static boolean toggleSimOverride() {
         simOverrideActive = !simOverrideActive;
         LOGGER.info("[Secrets] F7 sim override toggled {}", simOverrideActive ? "ON" : "OFF");
         return simOverrideActive;
     }
 
-    /** @return the floor string (e.g. "F7", "M7", "E") from the sidebar scoreboard, or null if not
-     *  currently in a Catacombs run - same "contains the title, not on the queue/party screen" logic
-     *  the {@code LocationUtils} uses. Only called once per tick (see {@link #register}) -
-     *  {@link #isInDungeon()}/{@link #isF7OrM7()} read the cached result instead of re-parsing the
-     *  scoreboard on every call. */
+    /** @return the floor string (e.g. "F7", "M7", "E") from the sidebar scoreboard, or null if not in a Catacombs run. Only called once per tick (see {@link #register});
+     *  {@link #isInDungeon()}/{@link #isF7OrM7()} read the cached result. */
     private static String computeCurrentFloor() {
         String sidebar = readSidebarText();
         if (sidebar.isEmpty()) return null;
@@ -291,35 +219,16 @@ public final class DungeonState {
     private static String floorFromSidebarResult;
 
     private static String floorFrom(String sidebar) {
-        // Real bug found and fixed (2026-09-09, round 23) - killer560's own log from AFTER the round-22
-        // fix proved the sidebar text itself was now being read correctly, but Hypixel embeds literal
-        // color codes MID-WORD (e.g. "The Catac§combs §7(F7)"), which the plain CATACOMBS_FLOOR_PATTERN
-        // can't match through. Stripped first, the same way BOSS_START_PATTERN already handles it above.
+        // Hypixel embeds literal color codes MID-WORD (e.g. "The Catac§combs §7(F7)"), so strip first, as BOSS_START_PATTERN does.
         String plain = com.killer560.hub.util.ChatObserver.stripCodes(sidebar);
         if (plain == null || plain.contains("Queue")) return null;
         Matcher matcher = CATACOMBS_FLOOR_PATTERN.matcher(plain);
         return matcher.find() ? matcher.group(1) : null;
     }
 
-    /** Real bug found and fixed (2026-09-09, round 22) - your own log from a real F7 clear (Maxor's
-     *  opening chat line included) showed the actual root cause: {@code DisplaySlot.SIDEBAR} WAS
-     *  populated the whole time (round 13's "wrong slot" theory was a red herring), but every line came
-     *  back as literal garbage like {@code "§j"}/{@code "§t"} - no visible text at all. Hypixel's real
-     *  anti-scraping technique: {@link PlayerScoreEntry#owner()} is just a per-line unique INVISIBLE
-     *  color-code key, not real text - the actual visible line is rendered from that owner's registered
-     *  {@link PlayerTeam}'s prefix + suffix instead. This mod's code was reading {@code entry.display()}
-     *  (null - Hypixel doesn't set it) falling back to {@code entry.owner()} (the invisible key itself),
-     *  so it could never have matched real text. Confirmed against the real, working
-     *  {@code ScoreboardCompatKt.getPlayerNames} (decompiled 2026-09-09), which reconstructs each line
-     *  from {@code scoreboard.getPlayersTeam(entry.owner())}'s prefix/suffix - this mirrors that exactly. */
-    /**
-     * The room name off the sidebar's {@code Room: X} line, or null.
-     *
-     * <p>the single-room practice worlds put up a sidebar reading {@code Practice Room / Room: Tombstone}
-     * with no {@code The Catacombs} line, so {@link #isInDungeon()} is correctly false there and the Live Map
-     * never builds a layout. That name is then the only thing identifying the room, which is what the Room
-     * Recorder's single-room capture runs on.
-     */
+    /** Hypixel's SIDEBAR entries have no visible owner text: {@link PlayerScoreEntry#owner()} is an invisible unique color-code key, and the visible line is the owner's
+     *  registered {@link PlayerTeam} prefix + suffix. */
+    /** The room name off the sidebar's {@code Room: X} line, or null (single-room practice worlds have no {@code The Catacombs} line, so this names the room). */
     public static String sidebarRoomName() {
         String raw = readSidebarText();
         if (raw == null || raw.isBlank()) return null;
@@ -397,14 +306,11 @@ public final class DungeonState {
         }
         if (sidebar == null) return "";
         java.util.Collection<PlayerScoreEntry> entries = scoreboard.listPlayerScores(sidebar);
-        // Read every tick in every world (floor detection), so the text is rebuilt only when something it is made of
-        // changed. Every input is compared by identity - a team's prefix/suffix and an entry's display are replaced,
-        // never edited, when the server updates them - plus the owner names and their order. Same inputs, same text
-        // (FPS sweep, 2026-10-07: this flattening was the largest always-on tick cost in a dungeon after Dungeon Info).
+        // Read every tick in every world, so the text is rebuilt only when something it is made of changed: each input is compared by identity
+        // (a team's prefix/suffix and an entry's display are replaced, never edited), plus the owner names and their order.
         boolean onClientThread = client.isSameThread();
         Object[] key = null;
-        // Compared in place against the last key first: the usual tick (nothing changed) allocates no key array
-        // (fps-idle-1015: ~330 B a tick in a dungeon, with every feature off).
+        // Compared in place against the last key first: the usual tick (nothing changed) allocates no key array.
         if (onClientThread && sameAsLastKey(scoreboard, sidebar, entries)) return sidebarText;
         if (onClientThread) {
             key = new Object[3 + entries.size() * 5];
@@ -474,10 +380,7 @@ public final class DungeonState {
         return true;
     }
 
-    /** @return the real visible text for one sidebar line - see {@link #readSidebarText()}'s doc comment
-     *  for why this can't just be {@code entry.display()}/{@code entry.owner()}. Falls back to those only
-     *  if the entry's owner has no registered team at all (shouldn't normally happen on Hypixel, but
-     *  cheaper/safer than returning nothing). */
+    /** @return the visible text for one sidebar line, see {@link #readSidebarText()}; falls back to {@code entry.display()}/{@code entry.owner()} only if the owner has no registered team. */
     private static String realLineText(Scoreboard scoreboard, PlayerScoreEntry entry) {
         PlayerTeam team = scoreboard.getPlayersTeam(entry.owner());
         if (team == null) return entry.display() != null ? entry.display().getString() : entry.owner();

@@ -9,9 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Secrets settings - see {@link SecretsFeature}. Each block type has its own independent
- *  toggle per killer560's explicit request (2026-09-09) - no single master switch. Ships disabled by
- *  default, same as every other new feature added going forward per killer560's standing instruction. */
+/** Persisted Secrets settings - see {@link SecretsFeature}. Each block type has its own toggle; ships disabled. */
 public final class SecretsConfig {
 
     private static final Path CONFIG_PATH =
@@ -19,15 +17,13 @@ public final class SecretsConfig {
 
     private static SecretsConfig instance;
 
-    // Per killer560's explicit request (2026-09-09): a single master switch on top of every per-block
-    // toggle below - when off, nothing expands regardless of the individual toggles' own state.
+    // A single master switch on top of every per-block toggle: when off, nothing expands.
     private boolean masterEnabled = false;
     private boolean leversEnabled = false;
     private boolean buttonsEnabled = false;
-    // false = "Flat" (another mod's real "Expanded" mode - a wider but still thin, face-hugging shape, ported
-    // 1:1 from another mod's own hardcoded per-face shapes). true = "Full Box" (the entire 1x1x1 cube).
+    // false = "Flat" (a wider but still thin, face-hugging shape). true = "Full Box" (the entire 1x1x1 cube).
     private boolean buttonsFullBox = false;
-    /** Custom button hitbox (killer560, 2026-09-21): each axis 0 = vanilla button size, 100 = a full block along it. */
+    /** Custom button hitbox: each axis 0 = vanilla button size, 100 = a full block along it. */
     public enum Shape { FLAT, FULL, CUSTOM }
     /** Buttons: Flat / Full / Custom. Levers, Chests, Essence: Full / Custom (they never had a Flat option). */
     private Shape buttonShape = Shape.FLAT;
@@ -39,16 +35,11 @@ public final class SecretsConfig {
     private int chestWidthPct = 0, chestHeightPct = 0, chestLengthPct = 0;
     private int essenceWidthPct = 0, essenceHeightPct = 0, essenceLengthPct = 0;
     private boolean chestsEnabled = false;
-    // Wither Essence, per killer560's own naming (2026-09-09) - a skull-family block (SkullBlock or
-    // WallSkullBlock depending on placement) in real dungeon rooms.
+    // Wither Essence: a skull-family block (SkullBlock or WallSkullBlock depending on placement) in real dungeon rooms.
     private boolean essenceEnabled = false;
-    // Per killer560's explicit request (2026-09-09): restricts every block type above to only expand
-    // while actually inside a real Catacombs/Master Mode run, not just anywhere on hypixel.net/p3sim.net.
+    // Restricts every block type above to expanding only inside a real Catacombs/Master Mode run, not anywhere on hypixel.net/p3sim.net.
     private boolean dungeonsOnly = false;
-    // Per killer560's explicit request (2026-09-09): Levers and Buttons specifically (not Chests/
-    // Essence) can be restricted further to ONLY the F7/M7 boss phase - see DungeonState's own doc for
-    // why (avoids interfering with precision puzzle levers elsewhere in the dungeon, the same real edge
-    // case the per-floor lever blacklist exists for).
+    // Levers and Buttons (not Chests/Essence) can be restricted further to ONLY the F7/M7 boss phase, so precision puzzle levers elsewhere are left alone (see DungeonState).
     private boolean bossOnly = false;
 
     private SecretsConfig() {
@@ -132,14 +123,8 @@ public final class SecretsConfig {
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
-    /** Gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED} (2026-09-10) - per
-     *  killer560's explicit "cheat variant should have hitbox's auto etable and auto terms" request,
-     *  matching the exact same pattern {@link com.killer560.hub.experiments.ExperimentsConfig
-     *  #isAutonomousMode} and {@link com.killer560.hub.terminals.TerminalSolverConfig
-     *  #isAutoTerminalsEnabled} already use: gated HERE, the single real source every Full Block call
-     *  site already checks through (see {@link com.killer560.hub.secrets.SecretsFeature}), so the legit
-     *  jar can never expand hitboxes even from a copied config.json - the raw field is never what gets
-     *  read. */
+    /** Gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED}: the single place every Full Block call site checks (see {@link SecretsFeature}),
+     *  so the legit jar can never expand hitboxes even from a copied config.json. */
     public boolean isMasterEnabled() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && masterEnabled && com.killer560.hub.util.SkyblockGate.allows();
     }

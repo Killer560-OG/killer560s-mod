@@ -10,14 +10,10 @@ import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A Shadow Assassin's leap, as Hypixel's server does it to the client: the assassin (a {@link SimMiniboss} named
- * "Shadow Assassin") is put behind him, and a {@link ClientboundInitializeBorderPacket} goes to him whose border leaves
- * him and the room outside it - the red flash Shadow Assassin Alert reads, and the reason vanilla refuses every block
- * click until it lifts ({@code util/ShadowAssassinLeap}). When the leap lands, the level's own border is sent back.
- * <p>
- * Only the CLIENT's border changes: the server's is untouched, so nothing in the world (collisions, damage) differs.
- * For the testkit's Auto Routes leap case (killer560, 2026-10-20: a leap while a chest was being clicked froze the route).
- * Everything goes through {@link SimState#canAct}, like the rest of the sim.
+ * A Shadow Assassin's leap as Hypixel's server does it to the client: the assassin (a {@link SimMiniboss} named "Shadow
+ * Assassin") is put behind him and a {@link ClientboundInitializeBorderPacket} leaves him and the room outside the border -
+ * the red flash Shadow Assassin Alert reads, and why vanilla refuses block clicks until it lifts
+ * ({@code util/ShadowAssassinLeap}). Landing sends the level's own border back. Only the CLIENT's border changes.
  */
 public final class SimShadowAssassinLeap {
 
@@ -43,7 +39,7 @@ public final class SimShadowAssassinLeap {
         java.util.UUID self = client.player.getUUID();
         server.execute(() -> {
             ServerLevel level = server.overworld();
-            // Him by id, not the first in the list: a co-op guest can be first (coopsim-p5).
+            // Him by id, not the first in the list: a co-op guest can be first.
             ServerPlayer player = server.getPlayerList().getPlayer(self);
             if (player == null) return;
             double yaw = Math.toRadians(player.getYRot());

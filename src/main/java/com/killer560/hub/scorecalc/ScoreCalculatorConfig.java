@@ -10,15 +10,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted settings for {@link ScoreCalculatorFeature}. Everything that does something ships OFF; per-key
- *  {@link ConfigJson} readers so one bad value never resets the rest; the tab saves after every change.
- *  <p>
- *  Reorg 2026-09-21 (killer560's "score hud that has all the send messages and the score display"): the
- *  mimic/prince/bat KILL party-alert settings moved here from {@code DungeonInfoConfig} - the DETECTION
- *  itself already lived in {@link ScoreCalculatorFeature} independently (needed for the score formula), so
- *  {@code DungeonInfoFeature} keeping its own second copy just to fire a chat message was pure overlap; see
- *  {@link #migrateLegacyDungeonInfoSettings} for the one-time carry-over of anything killer560 already had
- *  configured there. */
+/** Persisted settings for {@link ScoreCalculatorFeature}. Everything that does something ships OFF; per-key {@link ConfigJson} readers so one bad value never resets the rest.
+ *  The mimic/prince/bat kill party alerts live here; {@link #migrateLegacyDungeonInfoSettings} carries over the old {@code DungeonInfoConfig} ones once. */
 public final class ScoreCalculatorConfig {
 
     private static final Path CONFIG_PATH =
@@ -46,13 +39,12 @@ public final class ScoreCalculatorConfig {
     // HUD content (only matters once the master toggle is on)
     private boolean showBreakdown = false;
     private boolean showSecretsNeeded = true;
-    // Crypts and Deaths were one switch ("Crypts & Deaths") until 2026-10-18 (killer560: "make crypts and deaths two
-    // separate toggles"); an old file's single value is carried into both.
+    // Crypts and Deaths were one switch; an old file's single value is carried into both.
     private boolean showCrypts = true;
     private boolean showDeaths = true;
     private boolean showMimicPrince = false;
     private boolean textShadow = true;
-    // HUD colors, RGB (killer560, 2026-10-18: "Make it so they can custom color the stuff"). Defaults are the menu's.
+    // HUD colors, RGB. Defaults are the menu's.
     private int labelColor = com.killer560.hub.util.ModChat.ORANGE;
     private int subLabelColor = com.killer560.hub.util.ModChat.LIGHT_ORANGE;
     private int valueColor = com.killer560.hub.util.ModChat.TEXT;
@@ -74,41 +66,35 @@ public final class ScoreCalculatorConfig {
     private String party300Message = "300 Score!";
     private boolean chatNote = false;
     private boolean alertSound = true;
-    // Score Warning (2026-10-25, its own tab): the pre-boss warning and the crypt reminder, both OFF.
-    // killer560, 2026-11-01: "make crypt reminder by default go off at 45s. Make the timer go in increments of 5s from
-    // 5s to 2 minutes." A saved 180 (the old default) loads as 45; anything over 2:00 loads as 2:00.
+    // Score Warning (its own tab): the pre-boss warning and the crypt reminder, both OFF. A saved crypt reminder of 180 loads as 45; anything over 2:00 loads as 2:00.
     public static final int MIN_CRYPT_REMINDER_SECONDS = 5;
     public static final int MAX_CRYPT_REMINDER_SECONDS = 120;
     public static final int CRYPT_REMINDER_STEP = 5;
     public static final int DEFAULT_CRYPT_REMINDER_SECONDS = 45;
     private static final int OLD_DEFAULT_CRYPT_REMINDER_SECONDS = 180;
     private boolean preBossWarning = false;
-    /** Pre-Boss Warning only while you are playing Mage (2026-11-01). */
+    /** Pre-Boss Warning only while you are playing Mage. */
     private boolean preBossMageOnly = false;
-    /** Permanent (2026-11-01): from the Watcher's line until the boss, a title that stays up and follows the score -
-     *  "DO NOT ENTER PORTAL" while anything is missing, a green "ENTER THE PORTAL" once nothing is. */
+    /** Permanent: from the Watcher's line until the boss, a title that follows the score - "DO NOT ENTER PORTAL" while anything is missing, a green "ENTER THE PORTAL" once nothing is. */
     private boolean preBossPermanent = false;
     /** With Permanent: list what is missing under DO NOT ENTER PORTAL (ON) or show that line alone (OFF). */
     private boolean preBossListMissing = true;
-    /** Color Portal (killer560, 2026-11-03): tints the boss portal red under 270, yellow from 270, green from 300. */
+    /** Color Portal: tints the boss portal red under 270, yellow from 270, green from 300. */
     private boolean preBossPortalColor = true;
-    /** Hide Portal Particles (killer560, 2026-11-04): drops the nether portal's particles around the portal while it is colored. */
+    /** Hide Portal Particles: drops the nether portal's particles around the portal while it is colored. */
     private boolean preBossHidePortalParticles = false;
     private boolean cryptReminder = false;
     private int cryptReminderSeconds = DEFAULT_CRYPT_REMINDER_SECONDS;
     private boolean cryptReminderParty = false;
     private boolean scoreWarningSound = true;
-    // Bonus-kill party alerts (moved from DungeonInfoConfig 2026-09-21 - see class doc). Same default
-    // messages as before the move; detection stays in ScoreCalculatorFeature (self-kill only - a kill
-    // another mod already announced in party chat is never re-announced, same as before the move).
+    // Bonus-kill party alerts (self-kill only; a kill another mod already announced in party chat is never re-announced).
     private boolean mimicAlertEnabled = false;
     private String mimicAlertMessage = "Mimic Killed!";
     private boolean princeAlertEnabled = false;
     private String princeAlertMessage = "Prince Killed!";
     private boolean batAlertEnabled = false;
     private String batAlertMessage = "Bat Killed!";
-    /** Guards {@link #migrateLegacyDungeonInfoSettings} to exactly one carry-over, ever - once true (and
-     *  saved), killer560 turning these back off/blank on purpose must stick, not get re-migrated. */
+    /** Guards {@link #migrateLegacyDungeonInfoSettings} to one carry-over ever: once saved true, turning these off on purpose sticks. */
     private boolean legacyAlertsMigrated = false;
 
     private ScoreCalculatorConfig() {
@@ -173,20 +159,15 @@ public final class ScoreCalculatorConfig {
         if (!cfg.legacyAlertsMigrated) {
             migrateLegacyDungeonInfoSettings(cfg);
             instance = cfg;
-            // Persist the migration result (and the guard flag) immediately - otherwise, if killer560 never
-            // touches a Score Calculator setting before his next restart, legacyAlertsMigrated never reaches
-            // disk and this harmless-but-pointless re-read happens on every launch.
+            // Persist the result and the guard flag now, or the re-read repeats every launch until a setting is touched.
             cfg.save();
             return;
         }
         instance = cfg;
     }
 
-    /** One-time carry-over (2026-09-21 reorg) of whatever killer560 already had set for the mimic/prince/bat
-     *  kill alerts and the manual 270/300 messages in the old {@code killer560smod-dungeoninfo.json} - read
-     *  only, never written back to that file. Runs at most once per install: {@link #legacyAlertsMigrated}
-     *  is set and saved here so a later intentional "turn it back off" is never overwritten again. Missing
-     *  or unparseable legacy file just means there was nothing to carry over - defaults stand. */
+    /** One-time carry-over of the mimic/prince/bat kill alerts and manual 270/300 messages from the old {@code killer560smod-dungeoninfo.json} (read only).
+     *  Sets and saves {@link #legacyAlertsMigrated}; a missing or unparseable file leaves the defaults. */
     private static void migrateLegacyDungeonInfoSettings(ScoreCalculatorConfig cfg) {
         cfg.legacyAlertsMigrated = true;
         if (!Files.exists(LEGACY_DUNGEON_INFO_CONFIG_PATH)) return;
@@ -198,16 +179,9 @@ public final class ScoreCalculatorConfig {
             cfg.princeAlertMessage = ConfigJson.getString(legacy, "princeMessage", cfg.princeAlertMessage);
             cfg.batAlertEnabled = ConfigJson.getBool(legacy, "batMessageEnabled", cfg.batAlertEnabled);
             cfg.batAlertMessage = ConfigJson.getString(legacy, "batMessage", cfg.batAlertMessage);
-            // The old manual 270/300 "Send Now" text only carries over into the (now shared) party message
-            // if killer560 actually customized it away from its own old default - otherwise the party
-            // message's own text (customized or not) wins, same idea as DungeonInfoConfig's own
-            // migrateOldDefault used to apply to the mimic/prince/bat text.
-            // These alerts used to fire from Dungeon Info on their own; here they only fire while the Score
-            // Calculator is on. If any was switched on before the move, switch the Score Calculator on too so
-            // the move does not silently mute an alert he had set up. Only the LEGACY file's own keys count:
-            // this used to test the Score Calculator's current alert fields, which already hold whatever this
-            // file says when the old keys are missing, so a run of this migration on a config with no legacy
-            // alerts at all turned "enabled" on behind his back (testkit 310, 2026-10-07).
+            // The old manual 270/300 "Send Now" text carries over only if customized away from its old default.
+            // These alerts used to fire from Dungeon Info; here they need the Score Calculator on, so switch it on if any legacy alert was on.
+            // Only the LEGACY file's own keys count: the current alert fields already hold the defaults when old keys are missing.
             boolean legacyAlertOn = ConfigJson.getBool(legacy, "mimicMessageEnabled", false)
                     || ConfigJson.getBool(legacy, "princeMessageEnabled", false)
                     || ConfigJson.getBool(legacy, "batMessageEnabled", false);
@@ -331,7 +305,6 @@ public final class ScoreCalculatorConfig {
 
     public void setChatPuzzleDone(boolean v) { chatPuzzleDone = v; }
 
-    // ---- alerts (action toggles are gated like the master) ----
 
     public boolean isTitle270() { return title270 && SkyblockGate.allows(); }
 
@@ -422,7 +395,6 @@ public final class ScoreCalculatorConfig {
 
     public void setAlertSound(boolean v) { alertSound = v; }
 
-    // ---- bonus-kill party alerts (moved from DungeonInfoConfig 2026-09-21) ----
 
     public boolean isMimicAlertEnabled() { return mimicAlertEnabled && SkyblockGate.allows(); }
 

@@ -11,18 +11,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 
 /**
- * {@code /speed <n>} - sets movement speed on the Hypixel scale, inside the sim.
- *
- * <p>killer560 (2026-09-28): "Make a command for /speed ___ and let me set it to whatever I want." It matters
- * more than it sounds: he plays at 550 to 600, every route he practices is timed at that speed, and a sim stuck
- * at a normal walk would teach spacing that does not transfer.
- *
- * <p>100 is a normal walk, which is vanilla's 0.1 - so the attribute is simply the number over a thousand, the
- * same conversion the anticheat harness uses.
- *
- * <p>Sim only. This writes an attribute on the player, and doing that anywhere near a real server is the kind
- * of thing that ends an account - so it refuses outside the sim rather than trusting the command not to be
- * typed there.
+ * {@code /speed <n>}: sets movement speed on the Hypixel scale (100 is a normal walk, vanilla's 0.1, so the attribute is
+ * the number over a thousand) inside the sim only; it refuses elsewhere because writing the attribute near a real
+ * server could end an account.
  */
 public final class SimSpeed {
 
@@ -35,13 +26,7 @@ public final class SimSpeed {
     /** What the sim opens at before he has ever set one - a normal walk. */
     private static final int DEFAULT_SPEED = 100;
 
-    /**
-     * The last speed he set, kept across restarts.
-     *
-     * <p>killer560 (2026-09-28): "Make sure it saves my speed on reboot." Every route he practices is timed at
-     * 550 to 600, so a sim that comes back at 100 is not merely inconvenient - the first run after every
-     * restart is at the wrong speed, and a route rehearsed at walking pace is a different route.
-     */
+    /** The last speed he set, kept across restarts. */
     private static final java.nio.file.Path FILE = ModPaths.config("killer560smod-sim-speed.txt");
 
     private static int savedSpeed = -1;
@@ -71,9 +56,7 @@ public final class SimSpeed {
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) ->
                 dispatcher.register(ClientCommands.literal("speed")
-                        // Sim-only, like /map, /fly and /start. Without this the client command claims the
-                        // name globally and swallows the server's own /speed - Hypixel Housing has one - to
-                        // answer "only works inside the dungeon sim".
+                        // Sim-only, like /map, /fly and /start: otherwise the client command claims the name globally and swallows a server's own /speed (Housing has one).
                         .requires(src -> SimState.canAct(Minecraft.getInstance()))
                         .then(ClientCommands.argument("amount", IntegerArgumentType.integer(MIN, MAX))
                                 .executes(ctx -> {

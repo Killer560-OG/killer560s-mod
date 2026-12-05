@@ -12,42 +12,25 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Levers that are not secrets and open nothing: the one list every lever reader asks, so no reader can disagree with
- * another about which levers are real.
- *
- * <p>killer560 (2026-10-17), standing in Red Blue's iron-bar cage: "in red blue dont have secret aura ever grab these
- * two levers they are dummy levers. Only the one outside of the cage". The two are the wall levers either side of the
- * nook's chest; the real one is the floor lever outside the cage.
- *
- * <p>Positions are room-relative in the room database's own frame (the frame {@code secretCoords} use), resolved through
- * each identified room's clay corner and rotation with {@link RoomDatabase#toRealCoord}, exactly as Secret Waypoints
- * places a chest, plus the sim's floor shift. So the rule holds at every rotation, on Hypixel (rooms from the live map)
- * and in the sim (rooms from {@code SimRoomIndex}, which the sim server can read too).
- *
- * <p>Red Blue, read off the capture ({@code rooms/Red_Blue.json}, capture = database + 1 in x and z, checked on both of
- * the database's chests: capture 58,70,6 and 40,90,27 are database 57,70,5 and 39,90,26): wall levers facing south at
- * capture 57,70,6 and 60,70,6 (database 56,70,5 and 59,70,5) flank the chest at capture 58,70,6; the real lever is the
- * floor lever at capture 55,69,6 (database 54,69,5), which is also the only Red Blue lever in the secret list
- * (center-relative 39,69,-10). Pressure Plates' cauldron levers and Mines' wool lever were added 2026-11-01 (his to-do Doc);
- * add one here and every reader has it.
- *
- * <p>Readers: Secret Aura (and so Auto Secret's "still being taken" wait), Secret Waypoints, Secret Triggerbot, Secret
- * Sound, and Auto Routes' {@code AwaitEvents} (its await count and the run memory Auto Secret counts from).
+ * Levers that are not secrets and open nothing: the one list every lever reader asks, so no reader can disagree about which levers are real.
+ * <p>
+ * Positions are room-relative in the room database's own frame (the frame {@code secretCoords} use), resolved through each identified room's clay corner and rotation with
+ * {@link RoomDatabase#toRealCoord}, plus the sim's floor shift, so the rule holds at every rotation on Hypixel (rooms from the live map) and in the sim ({@code SimRoomIndex}).
+ * <p>
+ * Red Blue: the two wall levers either side of the nook's chest are dummies, the floor lever outside the cage is the real one. Pressure Plates' cauldron levers and Mines'
+ * upper wool lever are listed too; add one here and every reader has it. Capture = database + 1 in x and z.
+ * <p>
+ * Readers: Secret Aura (and so Auto Secret's "still being taken" wait), Secret Waypoints, Secret Triggerbot, Secret Sound, and Auto Routes' {@code AwaitEvents}.
  */
 public final class DummyLevers {
 
     /** Room name -> database-relative positions of its dummy levers. */
     private static final Map<String, List<BlockPos>> BY_ROOM = Map.of(
             "Red Blue", List.of(new BlockPos(56, 70, 5), new BlockPos(59, 70, 5)),
-            // killer560, 2026-11-01, at the top of Pressure Plates: "There looks to be 3 sets of 4 levers that are
-            // highlighted and they shouldnt be" - the only real ones are the lever by the item and the one on an oak log.
-            // The capture (rooms/Pressure_Plates.json, capture = database + 1 in x and z, checked on the database's lever
-            // at capture 22,83,16 on the oak log) holds sixteen wall levers on cauldrons at y 97, a pair either side of
-            // each of eight cauldrons at capture x 17,18,25,26,38,39,46,47 and z 16 (levers at z 15 and 17).
+            // Pressure Plates: only the lever by the item and the one on an oak log are real; sixteen wall levers on eight cauldrons at y 97 are dummies
+            // (capture x 17,18,25,26,38,39,46,47, levers at z 15 and 17).
             "Pressure Plates", pressurePlatesCauldrons(),
-            // killer560, 2026-11-01, in Mines where a crypt sits on top of two levers: "Only one lever should be
-            // highlighted and that is the lower one." The lower is the database's floor lever (capture 15,80,4); the upper
-            // is a wall lever on red wool at capture 15,81,5.
+            // Mines: only the lower (floor) lever is real; the upper one is a wall lever on red wool at capture 15,81,5.
             "Mines", List.of(new BlockPos(14, 81, 4)));
 
     /** Pressure Plates' sixteen cauldron levers, database frame. */

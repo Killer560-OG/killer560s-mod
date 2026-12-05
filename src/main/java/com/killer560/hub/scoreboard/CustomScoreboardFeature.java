@@ -34,24 +34,16 @@ import static com.killer560.hub.scoreboard.ScoreboardData.nextAfter;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Custom Scoreboard - a port of the Custom Scoreboard ({@code features/gui/customscoreboard/}), which the reference
- * deprecated in 2026 in favor of the standalone "SkyBlock Custom Scoreboard" mod (meowdding/CustomScoreboard). Hides
- * the vanilla sidebar ({@code CustomScoreboardGuiMixin}) and draws a rebuilt one from the parsed sidebar, tab list,
- * action bar and {@link ScoreboardExtraData}: an ordered, toggleable list of {@link ScoreboardEntry} lines, with
- * {@link ScoreboardEvent}s inside the Events line. Sidebar lines no pattern recognizes are shown unmodified by the
- * "Unknown Lines" entry (the UnknownLinesHandler), so nothing silently disappears.
+ * Custom Scoreboard: hides the vanilla sidebar ({@code CustomScoreboardGuiMixin}) and draws a rebuilt one from the parsed sidebar, tab list, action bar and
+ * {@link ScoreboardExtraData}: an ordered list of {@link ScoreboardEntry} lines, with {@link ScoreboardEvent}s inside the Events line. Sidebar lines no
+ * pattern recognizes are shown unmodified by the "Unknown Lines" entry, so nothing silently disappears.
  * <p>
- * The full board is only active on Skyblock / p3sim ({@link SkyblockGate#isOnSkyblock()}). Elsewhere the vanilla
- * sidebar is always left alone; "Outside Skyblock: Minimal Board" only adds a small extra board next to it. Rebuilt
- * every 5 ticks (the reference rebuilds every 250ms), but a rebuild that reads the same keeps the old list, so the frames
- * re-measure nothing ({@link #publish}). Drawn through its own Fabric HUD layer like {@code InventoryHudFeature};
- * {@link Element#render} is the HUD-editor preview only. Since 2026-10-15 the board is anchored to a screen edge (the
- * right one by default, vertically centered, like the vanilla sidebar) and can never be drawn or dragged off screen -
- * see the position section below. It also dropped the orange box for a plain vanilla-like one (the old look is all
- * still under the editor's Advanced section).
+ * The full board is only active on Skyblock / p3sim ({@link SkyblockGate#isOnSkyblock()}); elsewhere the vanilla sidebar is left alone and "Outside Skyblock:
+ * Minimal Board" only adds a small extra board next to it. Rebuilt every 5 ticks, but a rebuild that reads the same keeps the old list so frames re-measure
+ * nothing ({@link #publish}). Drawn through its own Fabric HUD layer; {@link Element#render} is the HUD-editor preview only. The board is anchored to a screen
+ * edge (right by default, vertically centered) and can never be drawn or dragged off screen, see the position section.
  * <p>
- * "Clickable Lines" (SkyBlock Custom Scoreboard's line actions): while chat is open, hovering a line with actions
- * shows its tooltip and clicking runs its command.
+ * "Clickable Lines": while chat is open, hovering a line with actions shows its tooltip and clicking runs its command.
  */
 public final class CustomScoreboardFeature {
 
@@ -94,10 +86,8 @@ public final class CustomScoreboardFeature {
     public static void register() {
         CustomScoreboardConfig.getInstance();
         ScoreboardExtraData.register();
-        // Only register the blur pipeline when the user has actually switched blur on. RenderPipelines.register
-        // puts it in the static list ShaderManager precompiles on every resource reload, and a GLSL compile
-        // failure there is a hard crash - so an untested shader must never load for someone who isn't using it.
-        // Turning blur on therefore takes effect on the next launch (the tab says so).
+        // Register the blur pipeline only when blur is on: RenderPipelines.register puts it in the static list ShaderManager precompiles on every reload, and a GLSL compile
+        // failure there is a hard crash. Turning blur on takes effect on the next launch (the tab says so).
         if (CustomScoreboardConfig.getInstance().isBackgroundBlur()) {
             ScoreboardBlur.register();
         }
@@ -137,9 +127,7 @@ public final class CustomScoreboardFeature {
 
     /** Checked by {@code CustomScoreboardGuiMixin} before vanilla draws the sidebar. */
     public static boolean shouldHideVanilla() {
-        // Only on Skyblock, and only with something to draw: if the rebuild failed or produced nothing, keep the
-        // vanilla sidebar rather than leaving the player with no scoreboard at all. The minimal off-Skyblock board
-        // never hides it.
+        // Only on Skyblock with something to draw: if the rebuild produced nothing keep the vanilla sidebar. The minimal off-Skyblock board never hides it.
         return isActive() && CustomScoreboardConfig.getInstance().isHideVanillaScoreboard()
                 && !currentIsMinimal && !current.isEmpty();
     }
@@ -161,8 +149,7 @@ public final class CustomScoreboardFeature {
         tickCounter = 0;
         boolean onSkyblock = SkyblockGate.isOnSkyblock();
         if (!cfg.isEnabled()) {
-            // The sidebar and tab list readings (island, tab widgets) are shared: the staged Farming, Islands and Auto
-            // GFS features read them with Custom Scoreboard off, which is the default (staging-farming-3, 2026-10-25).
+            // The sidebar and tab list readings (island, tab widgets) are shared: other features read them with Custom Scoreboard off, the default.
             if (onSkyblock) {
                 try {
                     ScoreboardData.refresh(client);
@@ -212,10 +199,8 @@ public final class CustomScoreboardFeature {
     }
 
     /**
-     * Makes {@code lines} the board - unless it reads exactly as the board already does, in which case the old list
-     * object is kept. Every per-frame cache (the measured width, the anchored position, the hover layout) is keyed on the
-     * list's identity, so a rebuild that changes nothing (most of them: the board is rebuilt every 5 ticks, the data
-     * behind it changes far less often) costs the frames nothing (2026-10-15, perf report: 30-37 us a frame).
+     * Makes {@code lines} the board, unless it reads exactly as the board already does: then the old list object is kept. Every per-frame cache (measured width,
+     * anchored position, hover layout) is keyed on the list's identity, so a rebuild that changes nothing costs the frames nothing.
      */
     private static void publish(List<ScoreboardLine> lines, int titleRows, boolean minimal) {
         currentIsMinimal = minimal;
@@ -235,13 +220,8 @@ public final class CustomScoreboardFeature {
     }
 
     private static void rebuild(CustomScoreboardConfig cfg) {
-        // THE DUNGEON SIM gets its own board. killer560 (2026-10-04): in the sim the HUD should say this is his
-        // personal testing sim with his Discord link, "nothing actually skyblock related". The sim's sidebar
-        // (SimSidebar) already carries that block plus the sim lines worth keeping - secrets and room since
-        // 2026-10-04, when time, keys, the floor line and the visible "k560l4" holder names went - so it is shown
-        // as it is, under a plain title. Gated on SimState only: on Hypixel this branch never runs and the board
-        // below is built from the real sidebar exactly as before. The configured entries (purse, bits,
-        // location, the hypixel footer ...) are Skyblock data that a singleplayer world can only show as filler.
+        // The dungeon sim gets its own board: its sidebar (SimSidebar) already carries the sim lines worth keeping and is shown as is under a plain title.
+        // Gated on SimState only; on Hypixel this branch never runs. The configured entries are Skyblock data a singleplayer world can only show as filler.
         if (com.killer560.hub.roomsim.SimState.isActive()) {
             unknown = Collections.emptyList();
             List<ScoreboardLine> sim = new ArrayList<>();
@@ -297,7 +277,7 @@ public final class CustomScoreboardFeature {
         if (cfg.isUseCustomTitle() && cfg.isUseCustomTitleOutsideSkyblock()) {
             title = ScoreboardEntry.TITLE.lines(cfg);
         } else {
-            // The reference ScoreboardElementTitle: outside SkyBlock the server's own title unless "Custom Title Outside SkyBlock".
+            // Outside SkyBlock the server's own title unless "Custom Title Outside SkyBlock".
             net.minecraft.world.scores.Objective objective = ScoreboardData.sidebarObjective(client);
             String text = objective == null ? "" : ScoreboardData.formatted(objective.getDisplayName(), false);
             title = text.isEmpty() ? List.of() : List.of(new ScoreboardLine(text, cfg.getTitleAlignment()));
@@ -317,12 +297,8 @@ public final class CustomScoreboardFeature {
         return trimmed;
     }
 
-    /**
-     * The "Unknown Lines warning", made a debug notice (2026-10-07): every unknown line is written to the log
-     * ONCE per shape (its digits folded, so a line carrying a changing number is one line, not one per value), and the
-     * chat note - also once per shape, rate limited, Hypixel only - comes only with Unknown Line Warning on, which is
-     * off by default. Normal play never prints it.
-     */
+    /** The "Unknown Lines warning", a debug notice: every unknown line is logged ONCE per shape (digits folded); the chat note (once per shape, rate limited,
+     *  Hypixel only) needs Unknown Line Warning on, off by default. */
     private static void warnUnknownLines(CustomScoreboardConfig cfg) {
         if (unknown.isEmpty() || !ScoreboardData.islandKnown()) return;
         for (String line : unknown) {
@@ -394,7 +370,6 @@ public final class CustomScoreboardFeature {
         return allPatterns;
     }
 
-    /** The {@code UnknownLinesHandler.handleUnknownLines}, minus its error reporting. */
     private static List<String> computeUnknownLines() {
         List<String> sidebar = ScoreboardData.sidebar();
         // A pure function of the sidebar, which reads the same on most rebuilds: skip the ~100 patterns per line (twice)
@@ -463,8 +438,7 @@ public final class CustomScoreboardFeature {
 
 
     /**
-     * The board (or, with Custom Scoreboard off, vanilla's sidebar) drawn by the Bazaar screen right after its backdrop
-     * (bzscore-1104, killer560: "dont hide my scoreboard in the /bz menu"). Hide In Menus does not apply here.
+     * The board (or, with Custom Scoreboard off, vanilla's sidebar) drawn by the Bazaar screen right after its backdrop; Hide In Menus does not apply here.
      * @return the box it took on screen {x, y, w, h} in GUI pixels, or null when nothing was drawn
      */
     public static int[] drawOverBazaar(GuiGraphicsExtractor graphics) {
@@ -534,8 +508,7 @@ public final class CustomScoreboardFeature {
         int[] pos;
         float scale;
         try {
-            // The same anchored, clamped spot the HUD editor shows (Element#layoutPosition), memoized: no allocation
-            // while nothing about the board, its scale or the window changed.
+            // The same anchored, clamped spot the HUD editor shows (Element#layoutPosition), memoized: no allocation while nothing changed.
             pos = com.killer560.hub.hud.HudElementRegistry.resolvePosition(Element.INSTANCE);
             scale = com.killer560.hub.hud.HudElementRegistry.resolveScale(Element.INSTANCE);
         } catch (RuntimeException e) {
@@ -637,15 +610,9 @@ public final class CustomScoreboardFeature {
         return true;
     }
 
-    // ---- position (2026-10-15) ----
-    //
-    // killer560: "by default aligned on the right side of the screen where the normal scoreboard should be and not able
-    // to go off the right side of the screen." The board is stored as an ANCHOR (CustomScoreboardConfig.anchorSide,
-    // edgeGap, centerOffsetY), not an absolute x: x is worked out from the edge it is anchored to every time the screen,
-    // the scale or the board's own width changes, so a longer line grows the board AWAY from its edge, and a GUI scale or
-    // window change keeps it against the edge. Then it is clamped wholly on screen. Before this, the snap wrote an
-    // absolute x into HudConfig and the first drag in Edit HUD switched the snap off for good, leaving that x behind:
-    // a wider board, or a smaller window, then hung off the right edge.
+    // ---- position ----
+    // The board is stored as an ANCHOR (CustomScoreboardConfig.anchorSide, edgeGap, centerOffsetY), not an absolute x: x is worked out from the anchored edge whenever the
+    // screen, scale or board width changes, so a longer line grows the board AWAY from its edge; then it is clamped wholly on screen.
 
     private static int posScreenW = -1;
     private static int posScreenH = -1;
@@ -674,11 +641,8 @@ public final class CustomScoreboardFeature {
         cfg.save();
     }
 
-    /**
-     * An old save whose board was not at the old default (Snap X Right, Snap Y Center): where the old code drew it -
-     * the snap's spot, or, with snapping off, the absolute x/y Edit HUD left in HudConfig - becomes the anchor, pulled
-     * on screen if it was hanging off. Done once, on the first frame that knows the window and the board's size.
-     */
+    /** An old save not at the old default (Snap X Right, Snap Y Center): where the old code drew it (the snap's spot, or the absolute x/y in HudConfig) becomes the anchor,
+     *  pulled on screen. Done once, on the first frame that knows the window and the board's size. */
     private static void convertOldPosition(CustomScoreboardConfig cfg, int w, int h, int sw, int sh) {
         int margin = cfg.legacyMargin();
         int[] own;
@@ -741,11 +705,8 @@ public final class CustomScoreboardFeature {
         return popup == null ? w : w + font.width(popup);
     }
 
-    /** {@link #contentWidth} of the last list measured: a frame asks it several times (position, box, inner width,
-     *  hover layout), each a font measure of every line - most of the board's own text cost (FPS sweep, 2026-10-07).
-     *  The same list object and font is the same answer, for as long as no line carries a number-change popup (those
-     *  expire by the clock, so a board with one is re-measured each millisecond). {@link #publish} keeps the list
-     *  object when a rebuild changed nothing, so this measures once per real change (2026-10-15). */
+    /** {@link #contentWidth} of the last list measured: a frame asks it several times, each a font measure of every line. The same list object and font is the same answer
+     *  while no line carries a number-change popup (those expire by the clock, so such a board is re-measured each millisecond); {@link #publish} keeps the list object when a rebuild changed nothing. */
     private static List<ScoreboardLine> widthLines;
     /** Each line's own width, for {@link #widthLines} (valid only while {@link #widthTimed} is false): a centered or
      *  right-aligned line (the title is centered by default) needs it every frame. */
@@ -790,18 +751,14 @@ public final class CustomScoreboardFeature {
         return lines.isEmpty() ? 0 : lines.size() * font.lineHeight + (lines.size() - 1) * cfg.getLineSpacing();
     }
 
-    /** Text area width: the widest line, widened to honor "Min Width" (SkyBlock Custom Scoreboard). */
+    /** Text area width: the widest line, widened to honor "Min Width". */
     private static int innerWidth(Font font, List<ScoreboardLine> lines, CustomScoreboardConfig cfg) {
         return Math.max(contentWidth(font, lines), cfg.getMinWidth() - 2 * (cfg.getPadding() + borderSize(cfg)));
     }
 
     /**
-     * How far right, in GUI pixels, to draw a right-anchored board from its element box's whole-pixel x, so that its
-     * right wall lands exactly on the box's right edge ({@code x + round(width * scale)}, which the anchor keeps at
-     * {@code screen - gap}). Without it the board was drawn from the rounded left x and its right wall sat at
-     * {@code x + width * scale}, which at any non-integer scale (Auto Scale and HUD Scale make nearly every real scale
-     * one) wandered up to a pixel as the width changed - 663 / 664 at 0.72, testkit 1668 (2026-10-15). 0 when
-     * left-anchored: the left wall is the whole-pixel x itself.
+     * How far right, in GUI pixels, to draw a right-anchored board from its element box's whole-pixel x so its right wall lands exactly on the box's right edge
+     * ({@code x + round(width * scale)}); drawn from the rounded left x it wandered up to a pixel at non-integer scales. 0 when left-anchored.
      */
     static float anchorShift(Font font, List<ScoreboardLine> lines, CustomScoreboardConfig cfg, float scale) {
         if (cfg.getAnchorSide() != CustomScoreboardConfig.Side.RIGHT) return 0f;
@@ -810,10 +767,8 @@ public final class CustomScoreboardFeature {
     }
 
     /**
-     * Where the text block starts inside the inner area: 0 on a left-anchored board, and on a right-anchored one the
-     * slack between a Min Width box and the widest line, so the block hugs the right wall and the furthest right point
-     * of any line never moves (killer560, 2026-10-15). Before, a Min Width wider than the text kept the block on the
-     * left, and on the right anchor the text's right end moved with every width change (581 -> 615, testkit 1668).
+     * Where the text block starts inside the inner area: 0 on a left-anchored board, and on a right-anchored one the slack between a Min Width box and the widest line,
+     * so the block hugs the right wall and the right end of any line never moves.
      */
     static int blockOffset(Font font, List<ScoreboardLine> lines, CustomScoreboardConfig cfg) {
         if (cfg.getAnchorSide() != CustomScoreboardConfig.Side.RIGHT) return 0;
@@ -833,8 +788,7 @@ public final class CustomScoreboardFeature {
     }
 
     /**
-     * @param titleRows how many first lines are the title: drawn on a slightly darker band, the vanilla sidebar's one
-     *                  piece of structure (2026-10-15). 0 for none.
+     * @param titleRows how many first lines are the title: drawn on a slightly darker band, the vanilla sidebar's one piece of structure. 0 for none.
      * @param inGame    true for the real HUD (background blur only exists there, never in the HUD editor preview)
      */
     static void drawBoard(GuiGraphicsExtractor g, Font font, int x, int y, List<ScoreboardLine> lines, int titleRows,
@@ -849,9 +803,8 @@ public final class CustomScoreboardFeature {
         if (inGame && cfg.isBackgroundBlur()) {
             ScoreboardBlur.submit(g, x, y, w, h, radius, cfg.getBlurStrength());
         }
-        // Menu Theme (killer560, 2026-10-18): Default is the mod menu's theme, so the background, title band and border take
-        // its colors; a theme he picked overrides that. The Box's Background Color keeps only its alpha (how solid the box
-        // is), and the image background is his own Box setting, so it still shows on Default (never over a picked theme).
+        // Menu Theme: Default takes the mod menu's theme for the background, title band and border; a picked theme overrides. The Box's Background Color keeps only its alpha,
+        // and the image background is the Box setting, so it still shows on Default (never over a picked theme).
         com.killer560.hub.gui.OverlayPalette menu = menuPalette();
         if (cfg.isBackgroundEnabled()) {
             Identifier image = cfg.isImageBackground() && !themed() ? ScoreboardBackgroundImage.texture() : null;
@@ -989,15 +942,11 @@ public final class CustomScoreboardFeature {
         int innerW = w - 2 * t;
         int innerH = h - 2 * t;
         int innerR = Math.max(0, r - t);
-        // Each row is one full-width span (top/bottom band) or a left and a right span (the sides), and consecutive
-        // rows with the same spans and color are merged into one taller fill: the same pixels, but the straight
-        // sides of a solid border are now two fills instead of two per pixel row. Every fill is a GUI element with
-        // its own matrix copy and intersection test, and this border was 6% of the render thread in a dungeon with
-        // the HUD on (95-fps-bench JFR, 2026-10-05) - about 300 fills a frame for a default board.
+        // Each row is one full-width span (top/bottom band) or a left and right span (sides); consecutive rows with the same spans and color merge into one taller fill
+        // (every fill is a GUI element with its own matrix copy: about 300 fills a frame for a default board before).
         int runStart = -1;
         int runA = 0, runB = 0, runColor = 0;
-        // Only a gradient border changes color from row to row; the others are one color, looked up once (the menu
-        // palette lookup is synchronized and was repeated for every one of the border's rows, every frame).
+        // Only a gradient border changes color per row; the others look the color up once (the menu palette lookup is synchronized).
         boolean rowColours = cfg.getBorderStyle() != CustomScoreboardConfig.BorderStyle.MENU && cfg.isBorderGradient();
         int flatColour = rowColours ? 0 : borderColor(cfg, 0, h, now);
         for (int row = 0; row < h; row++) {
@@ -1043,12 +992,8 @@ public final class CustomScoreboardFeature {
     private static final int CHROMA_SIDE_ROWS = 4;
 
     /**
-     * The chroma border (killer560, 2026-10-13): the shared waterfall ({@link ChromaWave}), sampled at each piece's
-     * real GUI position, so the color bands run diagonally across the board top-left to bottom-right instead of the
-     * whole border changing color at once. The top/bottom bands are {@link #CHROMA_PIECE}-wide solid pieces, the sides
-     * {@link #CHROMA_SIDE_ROWS}-row vertical gradients with the waterfall's color at each piece's top and bottom edge,
-     * and everything is one {@link GuiRects} element: about 150 pieces for a default board, where the old per-row
-     * chroma color broke every run into two fills per row (~300 elements).
+     * The chroma border: the shared waterfall ({@link ChromaWave}) sampled at each piece's real GUI position, so color bands run diagonally across the board.
+     * Top/bottom bands are {@link #CHROMA_PIECE}-wide solid pieces, the sides {@link #CHROMA_SIDE_ROWS}-row vertical gradients, all one {@link GuiRects} element (~150 pieces).
      */
     private static void drawChromaBorder(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int t,
                                          CustomScoreboardConfig cfg, float alphaMul) {
@@ -1113,9 +1058,8 @@ public final class CustomScoreboardFeature {
         }
     }
 
-    /** Board content for a preview with no live board of its own (HUD editor, {@link ScoreboardEditorScreen}):
-     *  the real current board when one exists, otherwise each line on the board's own sample text, in board order. Package-private
-     *  so both editors share exactly one "what would this look like" implementation. */
+    /** Board content for a preview with no live board (HUD editor, {@link ScoreboardEditorScreen}): the real current board when one exists, else each line on its sample text.
+     *  Package-private so both editors share one implementation. */
     static List<ScoreboardLine> previewLines() {
         if ((isActive() || minimalActive()) && !current.isEmpty()) {
             previewTitleRows = currentTitleRows;
@@ -1152,8 +1096,7 @@ public final class CustomScoreboardFeature {
 
     public static boolean backgroundImageExists() { return ScoreboardBackgroundImage.fileExists(); }
 
-    /** HUD-editor entry: movable and scalable. Its scale lives in {@code HudConfig}; its position is the edge anchor in
-     *  {@link CustomScoreboardConfig} (2026-10-15), served by {@link #layoutPosition()} and kept wholly on screen. */
+    /** HUD-editor entry: movable and scalable. Its scale lives in {@code HudConfig}; its position is the edge anchor in {@link CustomScoreboardConfig}, served by {@link #layoutPosition()} and kept wholly on screen. */
     public static final class Element implements HudElement {
 
         public static final Element INSTANCE = new Element();

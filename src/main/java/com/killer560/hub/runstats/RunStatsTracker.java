@@ -21,25 +21,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Collects the per-player numbers for one dungeon run.
- *
- * <p><b>What Hypixel actually gives you.</b> The end-of-run chat block (the "{@code > EXTRA STATS <}" page, and
- * what {@code /showextrastats} re-prints) contains <i>no per-player stats at all</i> - on current Hypixel it is
- * the floor header, Team Score, the "Defeated ... in ..." line, then bits and class experience. Verified against
- * this machine's own dungeon logs (see the feature's README note). The only per-player things the client sees
- * are: the tab list (class + level + who is dead), the death messages, and the dungeon map item. So:
+ * Collects the per-player numbers for one dungeon run. The end-of-run chat block has no per-player stats; the client only
+ * sees the tab list, the death messages and the dungeon map item.
  *
  * <ul>
- * <li><b>Rooms cleared</b> - derived, not given. A room that flips to cleared/green on the map is credited to
- *     whoever is standing in it at that moment ({@link RunStatsBridge}). One player inside -> a certain ("solo")
- *     clear; several inside -> a "stacked" clear that counts as <i>possible</i> for each of them, which is why
- *     the summary prints a range like {@code 4-7}. This is the same mechanism the reference uses
- *     ({@code ClearInfoUpdater.checkSplits}); rooms cleared while the room is off the map's discovered set, or
- *     while the clearer has already walked out, are missed.
- * <li><b>Secrets</b> - the Stats block's "Secrets Found: N" is the viewer's OWN count (exact); everyone else is the
- *     delta of the lifetime secret count in the selected SkyBlock profile between run start and run end, shown only once
- *     it adds up to the tab list's team total (see {@link SecretRun}). Off by default because it hits the network.
- * <li><b>Deaths</b> - real per-player data, straight from the run's "{@code ☠}" chat lines.
+ * <li><b>Rooms cleared</b> - derived: a room that turns green on the map is credited to whoever stands in it
+ *     ({@link RunStatsBridge}). One player inside is a certain ("solo") clear, several a "stacked" one counted as
+ *     possible for each, printed as a range like {@code 4-7}. Rooms cleared off the map's discovered set or after the
+ *     clearer walked out are missed.
+ * <li><b>Secrets</b> - the Stats block's "Secrets Found: N" is the viewer's own count (exact); everyone else is the delta
+ *     of the lifetime secret count between run start and end, shown only once it adds up to the tab list's team total
+ *     (see {@link SecretRun}). Off by default because it hits the network.
+ * <li><b>Deaths</b> - straight from the run's "{@code ☠}" chat lines.
  * </ul>
  */
 public final class RunStatsTracker {

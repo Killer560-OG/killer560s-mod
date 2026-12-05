@@ -27,16 +27,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Raw Skyblock data the Custom Scoreboard is built from, refreshed on the client tick:
- * <ul>
- * <li>sidebar lines in legacy {@code §} form - same construction
- * ({@code team prefix + team suffix}, highest score first, duplicate color codes at the prefix/suffix seam removed)
- * and the same formatted-text conversion;</li>
- * <li>the tab list in vanilla display order (unformatted + formatted) and its footer;</li>
- * <li>the latest action bar text (captured by {@code CustomScoreboardGuiMixin}).</li>
- * </ul>
- */
+/** Raw Skyblock data the Custom Scoreboard is built from, refreshed on the client tick: sidebar lines in legacy {@code §} form, the tab list (plain and formatted) with its footer, and the latest action bar text. */
 public final class ScoreboardData {
 
     private static final Comparator<PlayerScoreEntry> SCORE_DISPLAY_ORDER = Comparator
@@ -120,8 +111,7 @@ public final class ScoreboardData {
         return objective != null ? objective : scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR);
     }
 
-    /** The level and game tick of the last sidebar read: {@link #sidebarNow} callers (Carnival, Cold, low health, the Bazaar
-     *  frame: each tick, or each frame) share one rebuild per tick instead of sorting and formatting the board each time. */
+    /** Level and game tick of the last sidebar read: {@link #sidebarNow} callers share one rebuild per tick. */
     private static Object readLevel;
     private static long readTick = Long.MIN_VALUE;
 
@@ -156,10 +146,8 @@ public final class ScoreboardData {
         if (team == null) return entry.owner();
         String start = formatted(team.getPlayerPrefix(), true);
         String owner = entry.owner();
-        // Hypixel's owners are invisible code-only names; only keep a real, visible owner (other servers). They are
-        // NOT valid codes: Hypixel uses "§i", "§p", "§s"... (his logs, 2026-10-13), which stripFormatting leaves in place
-        // but vanilla's renderer swallows. Kept, that owner sat between the 16-character prefix and the suffix, inside
-        // any number crossing the seam - "Copper: §c114,25§i0" read as 114,25 and showed 11,425.
+        // Hypixel's owners are invisible code-only names ("§i", "§p"...), not valid codes: stripFormatting leaves them but vanilla's renderer swallows them,
+        // so a kept one inside a number crossing the prefix/suffix seam misreads it ("§c114,25§i0" showed 11,425). Only a real, visible owner is kept.
         if (hasVisibleText(owner)) {
             start = start + owner;
         }
@@ -167,8 +155,7 @@ public final class ScoreboardData {
         return joinPrefixSuffix(start, end);
     }
 
-    /** True when {@code s} draws anything: vanilla's renderer ({@code StringDecomposer}) skips '§' and the character
-     *  after it whether or not that is a real formatting code, so "§i§r" is as invisible as "§1§r". */
+    /** True when {@code s} draws anything: vanilla skips '§' and the next character whether or not it is a real code. */
     static boolean hasVisibleText(String s) {
         if (s == null) return false;
         for (int i = 0; i < s.length(); i++) {
@@ -182,8 +169,7 @@ public final class ScoreboardData {
         return false;
     }
 
-    /** The {@code ScoreboardData.formatLines}: strip color codes from the start of the suffix that the
-     *  prefix already ended with, so e.g. {@code §8- §c§aApex Dra§agon} matches the dragon regex. */
+    /** Strips color codes from the start of the suffix that the prefix already ended with, so {@code §8- §c§aApex Dra§agon} matches the dragon regex. */
     static String joinPrefixSuffix(String start, String end) {
         String lastColor = lastColorCode(start);
         if (lastColor != null) {
@@ -201,9 +187,8 @@ public final class ScoreboardData {
         return start + end;
     }
 
-    /** The last run of consecutive color/format codes in {@code s} - what the last {@code find()} of
-     *  {@link #COLOR_CODES} returns - or null. A scan, not a Matcher: this runs for every team-built sidebar line on
-     *  every refresh, and its Matcher was the scoreboard's largest allocation (95-perf JFR, 2026-10-15). */
+    /** The last run of consecutive color/format codes in {@code s} (what the last {@code find()} of {@link #COLOR_CODES} returns), or null.
+     *  A scan, not a Matcher: it runs for every sidebar line on every refresh. */
     static String lastColorCode(String s) {
         int n = s.length();
         int lastStart = -1;
@@ -282,10 +267,7 @@ public final class ScoreboardData {
     }
 
 
-    /**
-     * Component to legacy {@code §} text, the {@code computeFormattedTextCompat(noExtraResets = true)}: each
-     * styled run is prefixed with its color + decoration codes, except a leading plain {@code §f}.
-     */
+    /** Component to legacy {@code §} text: each styled run is prefixed with its color and decoration codes, except a leading plain {@code §f}. */
     public static String formatted(Component component, boolean lessResets) {
         if (component == null) return "";
         StringBuilder sb = new StringBuilder(50);
@@ -343,19 +325,14 @@ public final class ScoreboardData {
 
     public static String removeResets(String s) {
         if (s == null) return "";
-        // RESETS can only match where a "§r" is; without one replaceAll would hand back the same text after building a
-        // Matcher for it - for every tab entry, every refresh (most of the Custom Scoreboard's allocation, 95-fps-bench).
+        // RESETS can only match where a "§r" is; skip building a Matcher otherwise (it ran for every tab entry every refresh).
         return s.contains("§r") ? RESETS.matcher(s).replaceAll("") : s;
     }
 
 
     public static List<String> sidebar() { return sidebarLines; }
 
-    /**
-     * The sidebar read right now, for callers that must not depend on the Custom Scoreboard: {@link #sidebar()} is
-     * only refreshed by its tick while that feature is on and the player is on Skyblock, so with it off the Bazaar
-     * flipper read no purse and refused to start (2026-10-11). Render thread only.
-     */
+    /** The sidebar read right now, for callers that must not depend on the Custom Scoreboard ({@link #sidebar()} only refreshes while it is on). Render thread only. */
     public static List<String> sidebarNow(Minecraft client) {
         if (client == null || client.level == null || client.player == null) return Collections.emptyList();
         if (client.level != readLevel || client.level.getGameTime() != readTick) {
@@ -397,7 +374,6 @@ public final class ScoreboardData {
         return false;
     }
 
-    // ---- list helpers (the reference RegexUtils / CollectionUtils equivalents) ----
 
     public static boolean matches(Pattern pattern, String line) { return line != null && pattern.matcher(line).matches(); }
 
@@ -448,10 +424,7 @@ public final class ScoreboardData {
         return new ArrayList<>(lines.subList(i + 1, Math.min(lines.size(), i + 1 + amount)));
     }
 
-    /**
-     * A tab widget: the header line (unindented, matching {@code header}) plus the
-     * indented lines under it. Returns indices into {@link #tabPlain()}/{@link #tabFormatted()}; empty if absent.
-     */
+    /** A tab widget: its unindented header line (matching {@code header}) plus the indented lines under it, as indices into {@link #tabPlain()}/{@link #tabFormatted()}; empty if absent. */
     public static List<Integer> tabWidget(Pattern header) {
         List<Integer> out = new ArrayList<>();
         List<String> lines = tabPlain;

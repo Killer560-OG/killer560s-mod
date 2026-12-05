@@ -13,18 +13,10 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * Vanilla's right click in the sim sends both halves Hypixel gets from it. On Hypixel, a right click on stone with a
- * sword or shovel (every ability item is one) PASSes on the client, so {@code Minecraft.startUseItem} sends the click
- * on the block and then the use, in the same tick, and the 1.8 server pairs them. The sim's client hook claims such a
- * click for its ability ({@code SimAbilities.onClientUse}, SUCCESS so vanilla predicts nothing for a reskinned block
- * item), which ended {@code startUseItem} after the block half; util/RightClick then held that click unpaired for good,
- * and every later warp whose heard look met a wall waited a tick (96-ar-chain after a crypt node's Hyperion click). When
- * the hook claimed the click, this hands {@code startUseItem} a PASS so it goes on to {@code gameMode.useItem} - the use
- * half - exactly as on Hypixel; the block half has already gone (Fabric sent it for the SUCCESS). Only vanilla's own right
- * click: a feature calling {@code gameMode.useItemOn} itself sends what it sends.
- * <p>
- * Target: {@code private void startUseItem()} calling {@code MultiPlayerGameMode.useItemOn(LocalPlayer, InteractionHand,
- * BlockHitResult)} - javap on the 26.1.2 and 26.2 merged jars, the same on both.
+ * On Hypixel a right click on stone with an ability item PASSes on the client, so {@code startUseItem} sends the block
+ * click and then the use in the same tick, and the server pairs them. The sim's hook claims such a click (SUCCESS), which
+ * ended {@code startUseItem} after the block half and left util/RightClick holding it unpaired. When the hook claimed
+ * the click this returns PASS so the use half goes out as on Hypixel. Only vanilla's own right click.
  */
 @Mixin(Minecraft.class)
 public abstract class SimUseHalfMixin {

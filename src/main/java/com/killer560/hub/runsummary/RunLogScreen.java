@@ -15,19 +15,10 @@ import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * The run log, opened with {@code /log} (killer560, 2026-09-20: "can you add a run log section. This should
- * log the map that was shown, who was in the party, each players stats and whatnot/class, and the splits of
- * the run. Adapt this from the run summary essentially and make it its own custom menu from doing /log. Make
- * a selection button for kuudra or dungeons, then in dungeons have it split between all the floors and make
- * the kuudra one in development.")
- * <p>
- * Adapted from the run summary rather than duplicating it: every run shown here is a {@link RunRecord} out of
- * {@link RunHistoryStore}, the same records the Run Summary tab lists, and the text lines come from
- * {@link RunSummaryFeature#summaryLines} so the two can never describe a run differently. The map and the
- * per-player party rows are the two things this view adds, and they are stored on the record itself.
- * <p>
- * Party rows are keyed on UUID and show the CURRENT IGN (see {@link RunSummaryFeature#currentIgn}), so a name
- * change never orphans a logged run.
+ * The run log, opened with {@code /runlog}: every run shown is a {@link RunRecord} out of {@link RunHistoryStore}, the
+ * same records the Run Summary tab lists, with text lines from {@link RunSummaryFeature#summaryLines}. The map and the
+ * per-player party rows are stored on the record itself. Party rows are keyed on UUID and show the CURRENT IGN (see
+ * {@link RunSummaryFeature#currentIgn}), so a name change never orphans a logged run.
  */
 public class RunLogScreen extends Screen implements MenuThemedScreen {
 
@@ -173,7 +164,7 @@ public class RunLogScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        // In the menu's theme (sweep-b, 2026-10-13); every control keeps its place.
+        // In the menu's theme; every control keeps its place.
         ScreenChrome.backdrop(graphics, this.width, this.height);
         ScreenChrome.frame(graphics, panelX, panelY, panelW, panelH);
         ScreenChrome.header(graphics, panelX, panelY, panelW, "Run Log");

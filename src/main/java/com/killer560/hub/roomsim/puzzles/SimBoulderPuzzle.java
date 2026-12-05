@@ -38,41 +38,13 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * The dungeon "Boulder" puzzle, for the room sim: a random one of the eight known arrangements of 3x3x3 plank
- * boxes, with a button on every face that can be pushed, and a press that really moves the box.
+ * The dungeon "Boulder" puzzle for the room sim: a random one of the eight bundled arrangements of 3x3x3 plank boxes,
+ * with a button on every face that can be pushed. A press moves its box ONE cell away from the button; if that cell is
+ * off the grid or holds a box, the box disappears instead (half the bundled solutions rely on it, so it cannot fail).
  *
- * <h2>The rule, and how it was settled</h2>
- *
- * <p>killer560 (2026-10-02): "Boulder is still very wrong. It should have those boulders randomly generated, then
- * by pushing the buttons they move in that direction." The wiki (hypixelskyblock.minecraft.wiki, Catacombs
- * Puzzle Rooms) gives the shape: the room "is filled with 'boxes' (3x3x3 blocks of wood planks with buttons)",
- * the buttons move a box in the opposite direction from where it was pressed, and "if the box is at the very
- * back and you press the button, the box will disappear."
- *
- * <p>The bundled {@code boulder-solutions.json} pins down the rest, and it was checked against all of it rather
- * than read off the wiki alone. Model: a press moves its box ONE cell away from the button; if that cell is off
- * the grid or already holds a box, the box disappears instead. Played out over all eight patterns, every one of
- * the 18 solution steps finds its box where the step says, its button in an empty cell, and each pattern goes
- * from no path of empty cells between grid rows z=9 and z=24 to an open one. Pure "push one cell" fails 6 of the
- * 18 steps (the destination is occupied) and "pull towards the button" fails 4, so the disappearing box is not a
- * corner case: it is how half the solutions open the path.
- *
- * <h2>Geometry</h2>
- *
- * <p>The grid is {@code BoulderSolverFeature}'s own: cell centers at x 24..6 and z 24..9 in steps of 3, the
- * arrangement sampled at y 66. Decoding {@code Boulder.json} at database rotation 270 shows each box is the full
- * 3x3 around its center on y 64, 65 and 66, and each button is a wall button at y 65 on a face center, one block
- * out into the neighboring cell - which is exactly the {@code [renderX, renderZ, clickX, clickZ]} pair the
- * solver's data gives (render = the face, click = the button). The capture's 31 buttons are the faces whose
- * neighboring cell is on the grid and empty, so that is the rule the buttons are placed by, and they are placed
- * again after every move.
- *
- * <p>The old version wrote a one-block-wide column per cell (a box is three wide), always used the same pattern,
- * rolled a pushed column until it hit something, and failed the puzzle on a second press of a button - none of
- * which is the real room. The puzzle cannot be failed now: a box that disappears is the mechanic, not a mistake.
- *
- * <p>Same safety story as the rest of {@code roomsim}: gated on {@link SimState#canAct}, and every world write
- * happens on the integrated server's own thread.
+ * <p>The grid is {@code BoulderSolverFeature}'s own: cell centers at x 24..6 and z 24..9 in steps of 3, sampled at y 66.
+ * Each button is a wall button at y 65 on a face center whose neighboring cell is on the grid and empty, and they are
+ * placed again after every move. Gated on {@link SimState#canAct}; world writes run on the server thread.
  */
 public final class SimBoulderPuzzle {
 
@@ -127,10 +99,7 @@ public final class SimBoulderPuzzle {
     public static void register() {
         if (registered) return;
         registered = true;
-        // THE SERVER presses the box, from the use-on packet, like Hypixel's. Until 2026-10-04 this listened on the
-        // CLIENT copy of the callback, which only a client-side useItemOn reaches; Fabric's server copy fires inside
-        // ServerPlayerGameMode.useItemOn for the ServerPlayer, so a real click, an auto's useItemOn and a raw packet
-        // all push the box (docs/SIM.md, "The sim answers packets").
+        // The server presses the box from the use-on packet, like Hypixel (docs/SIM.md, "The sim answers packets").
         UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
             if (level.isClientSide() || !(level instanceof ServerLevel server) || grid == null
                     || !SimState.isActive()) {
@@ -154,23 +123,13 @@ public final class SimBoulderPuzzle {
 
 
     /**
-     * Arms the puzzle on a REAL captured Boulder room: identifies the room by its own button row, clears the
-     * captured boxes and buttons off the 42-cell grid, and lays a random bundled arrangement in their place.
-     *
-     * <p>The capture's own arrangement is not one of the eight, so it has no known solution - and he asked for a
-     * random one each time anyway.
-     *
-     * <p>Server thread only; called from {@code SimBuilder}'s post-build block.
+     * Arms the puzzle on a real captured Boulder room: identifies the room by its button row, clears the captured boxes
+     * and buttons off the 42-cell grid and lays a random bundled arrangement. Server thread only; called from
+     * {@code SimBuilder}'s post-build block.
      */
     public static boolean bindAt(ServerLevel level, com.killer560.hub.roomsim.SimRoomPuzzles.Placement p) {
-        // THE ROOM'S FIXED GEOMETRY is the fingerprint, never its boxes. This used to be the seven buttons along
-        // one row of the capture's own arrangement - but every Boulder capture holds whatever arrangement Hypixel
-        // dealt that run, so another capture of the same room failed it outright: Mod Only Test's (turned a
-        // quarter, a different arrangement, 15 buttons) scored "best 1 of 7" at every rotation and the room was
-        // never armed (93-solve, 2026-10-04). Decoded, both captures agree on what does not move: the diorite
-        // squares under every other grid cell (a checkerboard - 21 of the 42 cell centers at y 63) and the far
-        // staircase under the reward alcove (stone brick stairs at (13..17, 64, 27), the barrier over it at
-        // y 68). A wrong rotation puts stone under half the diorite and the stairs into a wall.
+        // The room's fixed geometry is the fingerprint, never its boxes (each capture holds whatever arrangement
+        // Hypixel dealt): the diorite checkerboard under the grid and the stairs under the reward alcove.
         List<int[]> fixed = new ArrayList<>();
         for (int row = 0; row < ROWS; row++) {
             for (int col = 0; col < COLS; col++) {
@@ -198,16 +157,8 @@ public final class SimBoulderPuzzle {
     }
 
     /**
-     * Where the reward chest goes, ROOM-RELATIVE: the back middle of the little staircase past the far edge of the
-     * box grid. killer560 (2026-10-04): "Boulder is now great just missing the chest. It should go kind of in the
-     * back middle of that staircase on the opposite side of the entrance."
-     *
-     * <p>Decoded from {@code Boulder.json}: three steps at relative z 27..29 across x 13..17 (stairs at y 64 and 65,
-     * stone bricks at 65 against the back wall at z 30), air over them up to the barrier at y 68 - so "back middle"
-     * is standing on the top step, relative (15, 66, 29). This used to be the capture-local (30, 66, 16), which is
-     * only that spot in a capture taken at the shipped turn; Mod Only Test's is turned a quarter, where (30, 66, 16)
-     * is somewhere else. Through the bind's own anchor it is the same block in every capture. The chest faces one
-     * block toward the room, relative (15, 66, 28).
+     * Where the reward chest goes, ROOM-RELATIVE: the back middle of the staircase past the far edge of the grid, on the
+     * top step at relative (15, 66, 29), facing relative (15, 66, 28). Room-relative so every capture turn gets the same block.
      */
     private static final int[] CHEST_SPOT = {15, 66, 29};
     private static final int[] CHEST_FRONT = {15, 66, 28};
@@ -217,9 +168,8 @@ public final class SimBoulderPuzzle {
     private static volatile boolean rewardOpened = false;
 
     /**
-     * Places the reward chest, turned with the room. Server thread, at bind. Only written into air, and the outcome
-     * is logged either way - a re-captured Boulder that moved the staircase reports it instead of burying a chest in
-     * a wall (the Ice Fill reward chests' rule).
+     * Places the reward chest, turned with the room. Server thread, at bind. Only written into air, and the outcome is
+     * logged either way so a moved staircase is reported instead of burying a chest in a wall.
      */
     private static void placeRewardChest(ServerLevel level, com.killer560.hub.roomsim.SimRoomPuzzles.Anchor anchor) {
         BlockPos spot = anchor.world(CHEST_SPOT);
@@ -436,11 +386,8 @@ public final class SimBoulderPuzzle {
 
     /**
      * Whether Boulder counts as done: its reward chest was opened, or the boxes were pushed so a way runs from the near
-     * row to the far one. On Hypixel opening the chest behind the boxes is what completes Boulder, however he got to it
-     * (killer560, 2026-10-15: "boulder should finish after grabbing that chest on sim, not actually if you do the puzzle
-     * or not") - Auto Boulder with Secret Aura on runs along the roof and never presses a button, and the sim kept the
-     * tab line and the map's tick off for that whole run. The tab list ({@code SimTabList}) and the map
-     * ({@code SimRoomState}) both read this. The pushes still stop at {@link #complete}, the board's own state.
+     * row to the far one. On Hypixel opening the chest completes Boulder however it was reached. The tab list and the
+     * map read this; the pushes still stop at {@link #complete}.
      */
     public static boolean isComplete() { return complete || rewardOpened; }
 
@@ -450,10 +397,7 @@ public final class SimBoulderPuzzle {
     /** Whether the reward chest has been opened (right-clicked) since the board was laid. */
     public static boolean isRewardChestOpened() { return rewardOpened; }
 
-    /**
-     * Drops this puzzle's bookkeeping WITHOUT touching the world - for a floor about to be rebuilt, where the
-     * positions held here are absolute and would land inside the new floor.
-     */
+    /** Drops this puzzle's bookkeeping WITHOUT touching the world, for a floor about to be rebuilt. */
     public static void forget() {
         BlockPos chest = rewardChest;
         if (chest != null) {

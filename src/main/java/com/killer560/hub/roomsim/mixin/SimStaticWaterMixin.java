@@ -16,10 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Holds sim water still outside the Water Board, and all sim lava - see {@link SimStaticWater}.
- *
- * <p>{@code FlowingFluid.tick(ServerLevel, BlockPos, BlockState, FluidState)} is the scheduled fluid tick that
- * spreads, drains and converts water; {@code WaterFluid} does not override it. Same descriptor in 26.1.2 and 26.2
- * (javap, 2026-10-13), so one copy serves both.
+ * {@code FlowingFluid.tick} is the scheduled fluid tick; {@code WaterFluid} does not override it.
  */
 @Mixin(FlowingFluid.class)
 public abstract class SimStaticWaterMixin {

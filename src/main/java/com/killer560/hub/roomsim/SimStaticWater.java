@@ -13,24 +13,13 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Dungeon water stands still in the sim, except in the Water Board.
+ * Dungeon water stands still in the sim, except in the Water Board: Hypixel's pasted falls and pools never spread, drain
+ * or grow, while vanilla water did all three. The Water Board is the one room whose puzzle IS the water flowing
+ * ({@code SimWaterPuzzle}), so it is left alone.
  *
- * <p>killer560 (2026-10-13): "make it so if there is water it will not update its flow path outside of water board
- * in sim." Hypixel's dungeon water is static - a pasted room's falls and pools are exactly as captured and never
- * spread, drain or grow a new flowing block. Vanilla water in the sim did all three: a fall without its source
- * drained, a pool with an open side ran across the floor, a wall the Dungeon Breaker opened let it out. The Water
- * Board is the one room whose puzzle IS the water flowing ({@code SimWaterPuzzle} lets it down the maze with real
- * fluid ticks), so it is the one room left alone.
- *
- * <p>How: {@code SimStaticWaterMixin} cancels {@code FlowingFluid.tick} for WATER on the integrated server's
- * overworld while {@link SimState#isActive()}, unless the position is inside a placed Water Board room's paste box.
- * A canceled tick is simply consumed - nothing spreads, nothing drains, nothing reschedules - and a later neighbor
- * update that schedules another gets canceled the same way. A normal singleplayer world (SimState inactive) and
- * Hypixel (no integrated server ticks fluids for it) are untouched.
- *
- * <p>The Water Board's area is its PASTE box - the same anchor {@code RoomPlacer.PasteJob} pastes from
- * ({@code cellCenter - TILE/2 - margin}) and the room's own size, turned by its paste rotation - read from
- * {@link SimRoomIndex}, so it exists whether or not the puzzle itself armed. Every y is included.
+ * <p>{@code SimStaticWaterMixin} cancels {@code FlowingFluid.tick} for WATER on the integrated server's overworld while
+ * {@link SimState#isActive()}, unless the position is inside a placed Water Board room's paste box (read from
+ * {@link SimRoomIndex}, every y). A normal singleplayer world and Hypixel are untouched.
  */
 public final class SimStaticWater {
 
@@ -52,10 +41,7 @@ public final class SimStaticWater {
     private SimStaticWater() {
     }
 
-    /**
-     * Whether a water tick at this position must be canceled. Called from the mixin on the server thread, once per
-     * scheduled water tick in any level - so the cheap tests come first.
-     */
+    /** Whether a water tick at this position must be canceled; called from the mixin once per scheduled water tick in any level, so the cheap tests come first. */
     public static boolean shouldFreeze(ServerLevel level, BlockPos pos) {
         if (!SimState.isActive() || level != level.getServer().overworld()) return false;
         for (Box box : currentBoxes()) {
@@ -73,10 +59,7 @@ public final class SimStaticWater {
         return true;
     }
 
-    /**
-     * Whether a lava or fire tick must be canceled: all sim lava and fire stand still, as Hypixel's do (bossfloor-1104:
-     * the F7 boss's captured lava falls ran and spread, and its fires aged and burned the wool). No room needs either to move.
-     */
+    /** Whether a lava or fire tick must be canceled: all sim lava and fire stand still, as Hypixel's do. */
     public static boolean holdsStill(ServerLevel level) {
         if (!SimState.isActive() || level != level.getServer().overworld()) return false;
         frozen++;

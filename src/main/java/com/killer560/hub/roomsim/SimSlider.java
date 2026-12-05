@@ -6,20 +6,9 @@ import net.minecraft.network.chat.Component;
 import java.util.function.IntConsumer;
 
 /**
- * A whole-number slider for the generate panel.
- *
- * <p>killer560 (2026-09-28): "Max rooms to blood should be 8 and it should be a sliding bar between 2-8 [...]
- * Make puzzles a bar as well from 2-5."
- *
- * <p>Built on vanilla's own slider (through {@link ThemedSliderButton}, which only draws it in the menu theme), so it drags, keyboards and narrates like every other
- * slider in the game. The only thing added is that it snaps to integers and reports them: vanilla's slider is a
- * 0..1 double, and a "3.4 puzzles" is not a thing a floor can have.
- *
- * <p>The far right is RANDOM. killer560 (2026-09-29): "have it so if i go all the way right for a slider then
- * it is on random. but still uses the min and max values and cannot go beyond them." So the track carries ONE
- * EXTRA STOP past {@code max} rather than stealing the top value for it - "all the way right" is random, and
- * {@code max} itself is still reachable, one notch in. Whoever resolves {@link #RANDOM} draws inside
- * {@code min..max}, so random can never produce a floor the slider could not have asked for directly.
+ * A whole-number slider for the generate panel, built on vanilla's slider through {@link ThemedSliderButton}, snapping
+ * to integers. The far right is RANDOM: the track has ONE EXTRA STOP past {@code max}, so {@code max} stays reachable,
+ * and whoever resolves {@link #RANDOM} draws inside {@code min..max}.
  */
 public final class SimSlider extends ThemedSliderButton {
 

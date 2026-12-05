@@ -12,16 +12,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Score Warning (2026-10-25): two once-a-run reminders read off the Score Calculator's own numbers, so they can never
- * disagree with its HUD.
- * <ul>
- * <li><b>Pre-Boss Warning</b> (Dungeons Guide "Score Warning on Watcher portal"): the moment the Watcher says "You may
- * pass" (the Portal Entry split's start), it lists what is still missing - crypts under 5, rooms not cleared, secrets
- * short of S+ - before you take the portal. Silent when nothing is missing. Optionally Mage only, and Permanent: a title
- * held up until the boss, "DO NOT ENTER PORTAL" (with or without the list) or a green "ENTER THE PORTAL".</li>
- * <li><b>Crypt Reminder</b> (the crypts message, on a timer instead of a score): once the run's clock passes
- * the set time with fewer than 5 crypts, outside the boss, a title and a chat line; optionally the count to party.</li>
- * </ul>
+ * Score Warning: two once-a-run reminders read off the Score Calculator's own numbers, so they never disagree with its HUD.
+ * Pre-Boss Warning: when the Watcher says "You may pass", lists what is missing (crypts under 5, rooms not cleared, secrets short of S+); silent when nothing is.
+ * Optionally Mage only, and Permanent: a title held until the boss ("DO NOT ENTER PORTAL" with or without the list, or a green "ENTER THE PORTAL").
+ * Crypt Reminder: once the run's clock passes the set time with fewer than 5 crypts, outside the boss, a title and a chat line; optionally the count to party.
  */
 public final class ScoreWarnings {
 
@@ -53,8 +47,7 @@ public final class ScoreWarnings {
         portalScans = 0;
     }
 
-    // ---- Color Portal (killer560, 2026-11-03: "make it red if you shouldnt enter, yellow if it is 270 and green if it is
-    // 300"). From the Watcher's line until the boss, the nether portal blocks near him are tinted by the calculator's score.
+    // Color Portal: from the Watcher's line until the boss, the nether portal blocks near him are tinted by the calculator's score.
     static final int PORTAL_RED = 0xFFFF3030;
     static final int PORTAL_YELLOW = 0xFFFFD700;
     static final int PORTAL_GREEN = 0xFF30FF30;
@@ -68,10 +61,8 @@ public final class ScoreWarnings {
     }
 
     /**
-     * Up to 200 nether portal blocks in the loaded chunks within 12 chunks of the player, sections asked by palette first,
-     * none in the floor's boss area: F7's boss arena holds 86 decorative portal blocks (y 162-229, sim-bossarena.bin) within
-     * 12 chunks of the blood room, and the scan at the Watcher's line, ~4 s before Hypixel places his portal, took those
-     * and kept them (portaltint-1130: his portal stayed plain purple on F7).
+     * Up to 200 nether portal blocks within 12 chunks of the player (palette-first section asks), none in the floor's boss area: F7's boss arena holds 86 decorative
+     * portal blocks that the scan at the Watcher's line would otherwise take and keep.
      */
     private static void scanPortal(net.minecraft.client.multiplayer.ClientLevel level, net.minecraft.world.level.ChunkPos at,
                                    int floor, java.util.Set<net.minecraft.core.BlockPos> out) {
@@ -115,10 +106,8 @@ public final class ScoreWarnings {
         portalColor = portalColorFor(portalScore);
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
-        // The portal never moves: keep the blocks found so far while they still read as portal (or their chunk is out of
-        // view). The old scan sat 24 blocks around the player, so a player farther from the Watcher's portal than that (or
-        // one who ran off) got no tint at all. Look again every 2 s even with blocks known: a room's own portal (Mushroom)
-        // found before Hypixel places the Watcher's must not stop the search for his.
+        // The portal never moves: keep blocks found so far while they still read as portal (or their chunk is out of view). Look again every 2 s even with blocks known:
+        // a room's own portal (Mushroom) found before Hypixel places the Watcher's must not stop the search for his.
         java.util.Set<net.minecraft.core.BlockPos> found = new java.util.LinkedHashSet<>();
         for (net.minecraft.core.BlockPos q : portalBlocks) {
             if (!com.killer560.hub.util.ClientChunks.isLoaded(mc.level, q.getX() >> 4, q.getZ() >> 4)
@@ -167,8 +156,7 @@ public final class ScoreWarnings {
         java.util.List<net.minecraft.core.BlockPos> blocks = portalBlocks;
         if (color == 0 || blocks.isEmpty()) return;
         float[] k = com.killer560.hub.util.WorldRenderUtils.argbToFloats(color);
-        // One flat pane per connected portal, not a box per block (killer560, 2026-11-03: "dont have those block things in
-        // between ... it should be one static color throughout"): the inner faces of per-block boxes drew as lines.
+        // One flat pane per connected portal, not a box per block: the inner faces of per-block boxes drew as lines.
         java.util.Set<net.minecraft.core.BlockPos> left = new java.util.HashSet<>(blocks);
         while (!left.isEmpty()) {
             net.minecraft.core.BlockPos seed = left.iterator().next();
@@ -189,13 +177,8 @@ public final class ScoreWarnings {
             }
             // The portal's thin axis: the one it spans a single block on (its pane sits in the block's middle).
             boolean thinX = x0 == x1 && z1 > z0;
-            // A hair OUTSIDE the portal's own faces (0.375 / 0.625): exactly on them the portal texture z-fought the pane
-            // (owner 2026-11-03: half the portal tinted, split on a diagonal).
-            // Only the slab's two big faces are drawn, not its four rim faces: those lay exactly on the obsidian frame's inner
-            // faces and z-fought them, so the edges changed with the view angle (owner 2026-11-03 23:13, "on the very edges it
-            // changes a lot if I change how I am looking"; testkit 1103-preboss-portal-pixels' rim check). The faces run to the
-            // frame: a face edge meeting a frame face at a right angle cannot z-fight, and an inset showed as an obsidian sliver
-            // at grazing angles.
+            // A hair OUTSIDE the portal's own faces (0.375 / 0.625): exactly on them the portal texture z-fought the pane.
+            // Only the slab's two big faces are drawn: the rim faces lay on the obsidian frame's inner faces and z-fought them; the faces run to the frame, where a right-angle meeting cannot z-fight.
             double m = 0.03;
             net.minecraft.world.phys.AABB slab = thinX
                     ? new net.minecraft.world.phys.AABB(x0 + 0.375 - m, y0, z0, x0 + 0.625 + m, y1 + 1, z1 + 1)
@@ -236,8 +219,7 @@ public final class ScoreWarnings {
             return;
         }
         updatePortal(cfg, result);
-        // From the Watcher's "You have proven yourself" line - the second the Portal Entry split starts (killer560,
-        // 2026-11-01) - no longer after blood's clear has counted: missing() counts blood as cleared until it has.
+        // From the Watcher's "You have proven yourself" line (the Portal Entry split starts), not after blood's clear has counted: missing() counts blood as cleared until it has.
         if (cfg.isPreBossWarning() && watcherDoneTick >= 0 && (!cfg.isPreBossMageOnly() || playingMage())) {
             List<String> missing = missing(in, result);
             String detail = String.join(", ", missing);
@@ -275,12 +257,8 @@ public final class ScoreWarnings {
         }
     }
 
-    /**
-     * What still keeps the run from its best score before the boss: crypts under 5, rooms not cleared, secrets short of
-     * S+. Rooms count as the calculator does: blood is cleared until Hypixel's "Cleared" line has counted it, and
-     * the boss room once entered - so right on the Watcher's line, before blood's clear reaches the sidebar, a fully
-     * cleared run reads 100%.
-     */
+    /** What still keeps the run from its best score before the boss: crypts under 5, rooms not cleared, secrets short of S+.
+     *  Rooms count as the calculator does (blood cleared until Hypixel's "Cleared" line counts it, the boss room once entered). */
     static List<String> missing(ScoreCalculator.Inputs in, ScoreCalculator.Result result) {
         List<String> missing = new ArrayList<>();
         if (in.crypts() < 5) {

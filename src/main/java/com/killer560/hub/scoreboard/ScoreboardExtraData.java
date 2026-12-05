@@ -41,21 +41,10 @@ import java.util.regex.Pattern;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Game data the Custom Scoreboard needs beyond the sidebar/tab list, cached and persisted to
- * {@code config/killer560/interface/customscoreboard/killer560smod-customscoreboard/data.json} so it survives restarts (the reference keeps these in its
- * profile storage; one global cache here):
- * <ul>
- * <li><b>Mayor / Minister</b> - Hypixel's keyless {@code /v2/resources/skyblock/election} (the
- * {@code ElectionApi.hypixelElectionApiStatic}), refetched every 10 minutes while the Mayor line is on;</li>
- * <li><b>Cookie Buff</b> - {@code EffectsAPI} (SkyBlockAPI) / {@code BitsApi}: the tab footer's "Cookie Buff"
- * block, the Active Effects tab widget, the SkyBlock Menu's Booster Cookie item and the "You consumed a Booster
- * Cookie!" chat line;</li>
- * <li><b>Maxwell power, Magical Power and tunings</b> - {@code MaxwellApi}: the "Your Bags" menu's Accessory Bag item,
- * the "Accessory Bag Thaumaturgy" and "Stats Tuning" menus, and the power-selected chat lines;</li>
- * <li><b>Quiver</b> - {@code QuiverApi}: the "Active Arrow: X (N)" / "Arrows Remaining: N" lore Hypixel puts on the
- * quiver preview item in your inventory. {@code quiver/QuiverDisplayFeature} scans the same lore but keeps its values
- * private, so the scan is mirrored here instead of reaching into it.</li>
- * </ul>
+ * Game data the Custom Scoreboard needs beyond the sidebar/tab list, cached and persisted to {@code data.json} in the board's config folder (one global cache):
+ * Mayor/Minister (Hypixel's keyless election endpoint, refetched every 10 minutes while the Mayor line is on), Cookie Buff (tab footer, Active Effects widget,
+ * SkyBlock Menu Booster Cookie item, consume chat line), Maxwell power, Magical Power and tunings (Accessory Bag and tuning menus, power chat lines) and the
+ * Quiver ("Active Arrow"/"Arrows Remaining" lore; {@code quiver/QuiverDisplayFeature} keeps its values private, so the scan is mirrored here).
  */
 public final class ScoreboardExtraData {
 
@@ -64,7 +53,6 @@ public final class ScoreboardExtraData {
     private static final Path DATA_PATH = CustomScoreboardConfig.DATA_DIR.resolve("data.json");
     private static final URI ELECTION_URI = ModNet.uri("hypixel", "https://api.hypixel.net/v2/resources/skyblock/election");
 
-    // ---- SkyBlock calendar (the reference SkyBlockTime) ----
     private static final long SKYBLOCK_EPOCH_MS = 1559829300000L;
     private static final long SKYBLOCK_YEAR_MS = 124L * 60 * 60 * 1000;
     private static final long SKYBLOCK_MONTH_MS = SKYBLOCK_YEAR_MS / 12;
@@ -75,7 +63,6 @@ public final class ScoreboardExtraData {
     private static final long ELECTION_REFRESH_MS = 10 * 60 * 1000L;
     private static final long ELECTION_RETRY_MS = 2 * 60 * 1000L;
 
-    // ---- patterns (plain text unless noted) ----
     private static final Pattern DURATION_PART = Pattern.compile(
             "(?<![\\d,])(\\d{1,6})\\s*(years?|y|days?|d|hours?|h|minutes?|mins?|m|seconds?|secs?|s)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern COOKIE_WIDGET = Pattern.compile("\\s*Cookie Buff: (?<duration>.*)");
@@ -102,16 +89,12 @@ public final class ScoreboardExtraData {
     private static final Pattern ARROWS_REMAINING = Pattern.compile("Arrows Remaining: (?<amount>[\\d,]+)");
     private static final Pattern ARROW_RAN_OUT = Pattern.compile("QUIVER! You have run out of (?<type>.+)s!");
     private static final Pattern QUIVER_CLEARED = Pattern.compile("Cleared your quiver!|Your quiver is now completely empty!");
-    /** BitsApi.bitsAvailableMenuPattern (plain). */
     private static final Pattern BITS_AVAILABLE_LORE = Pattern.compile("\\s*Bits Available: (?<amount>[\\d,]+).*");
-    /** BitsApi.bitsFromFameRankUpChatPattern (plain). */
     private static final Pattern BITS_AVAILABLE_CHAT = Pattern.compile("You gained (?<amount>[\\d,]{1,15}) Bits Available compounded from all your previously eaten cookies!.*");
     private static final Pattern FAME_RANK_MENU_TITLE = Pattern.compile("Community Shop|Booster Cookie");
-    /** HotmData heart/reset item names and HotmApi.PowderType heartPattern/resetPattern (plain). */
     private static final Pattern HOTM_TITLE = Pattern.compile("Heart of the Mountain");
     private static final Pattern HOTM_HEART_POWDER = Pattern.compile(".*?(?<type>Mithril|Gemstone|Glacite) Powder: (?<powder>[\\d,]+).*");
     private static final Pattern HOTM_RESET_POWDER = Pattern.compile("\\s*- (?<powder>[\\d,]+) (?<type>Mithril|Gemstone|Glacite) Powder.*");
-    /** CalendarApi.calendarGuiPattern / ElectionApi.mayorHeadPattern / perkpocalypsePerksPattern (plain). */
     private static final Pattern CALENDAR_TITLE = Pattern.compile("Calendar and Events");
     private static final Pattern PERKPOCALYPSE_PERKS = Pattern.compile("\\s*Perkpocalypse Perks:\\s*");
     static final String[] POWDER_TYPES = {"Mithril", "Gemstone", "Glacite"};
@@ -198,7 +181,6 @@ public final class ScoreboardExtraData {
         }
     }
 
-    // ---- bits available / powder totals (the reference BitsApi.updateBits / HotmApi.PowderType.setAmount) ----
 
     /** Bits gained on the sidebar come out of "Bits Available" (claimed from the cookie buff). */
     private static void trackBits() {
@@ -292,7 +274,6 @@ public final class ScoreboardExtraData {
         return -1;
     }
 
-    // ---- Perkpocalypse mayor (the reference ElectionApi.jerryExtraMayor) ----
 
     /** Calendar's "Mayor Jerry" item: the first Perkpocalypse perk (2 lines under the header) names the extra mayor. */
     private static void readCalendar(List<Slot> slots) {
@@ -324,7 +305,7 @@ public final class ScoreboardExtraData {
         }
     }
 
-    /** The reference {@code ElectionCandidate.getMayorFromPerk} for the mayors Perkpocalypse can pick. */
+    /** Mayor from a Perkpocalypse perk, for the mayors it can pick. */
     static String mayorFromPerk(String perk) {
         return switch (perk) {
             case "SLASHED Pricing", "Slayer XP Buff", "Pathfinder" -> "Aatrox";
@@ -416,11 +397,8 @@ public final class ScoreboardExtraData {
     }
 
     /**
-     * A reading of the buff's time left, {@code resolutionMs} the step of its smallest unit (0 = exact, the menu's lore).
-     * A reading replaces the countdown only when it is at least as precise as the one that set it, or the countdown
-     * falls outside the reading's own window (plus or minus one step). The footer's "3 Days" is read every second, and
-     * it used to restart the countdown at 3d each time, so the line pulsed between "3d" and "2d 23h" on a private
-     * island, where the tab has no Cookie Buff widget (killer560, 2026-11-04).
+     * A reading of the buff's time left ({@code resolutionMs} = step of its smallest unit, 0 = exact). It replaces the countdown only when at least as precise as the one
+     * that set it, or when the countdown falls outside the reading's own window (plus or minus one step); else the footer's "3 Days" would restart it every second.
      */
     private static void offerCookieDuration(long durationMs, long resolutionMs) {
         long expires = System.currentTimeMillis() + durationMs;
@@ -460,9 +438,7 @@ public final class ScoreboardExtraData {
         long total = 0;
         boolean any = false;
         while (m.find()) {
-            // At most six digits per part, and never the tail of a longer run (DURATION_PART's lookbehind), so
-            // even 999999 years is ~3.2e16 ms and the sum cannot overflow; the clamp below also keeps the
-            // caller's currentTimeMillis() + duration safe.
+            // At most six digits per part and never the tail of a longer run (DURATION_PART's lookbehind): the sum cannot overflow.
             long n = parseLong(m.group(1));
             if (n < 0) continue;
             char unit = Character.toLowerCase(m.group(2).charAt(0));
@@ -486,7 +462,7 @@ public final class ScoreboardExtraData {
         String plain = ChatObserver.strip(message);
         if (plain == null) return;
         plain = plain.trim();
-        // matches() of six patterns that all begin with a literal 'Y', 'Q' or 'C' (fps-idle-1015).
+        // matches() of six patterns that all begin with a literal 'Y', 'Q' or 'C': check the first char first.
         char c0 = plain.isEmpty() ? 0 : plain.charAt(0);
         if (c0 != 'Y' && c0 != 'Q' && c0 != 'C') return;
         Matcher m;
@@ -668,7 +644,6 @@ public final class ScoreboardExtraData {
         }
     }
 
-    // ---- inventory (quiver) ----
 
     private static void readInventory(Player player) {
         boolean bow = false;

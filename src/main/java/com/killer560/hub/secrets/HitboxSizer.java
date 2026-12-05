@@ -5,7 +5,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * Builds Full Block's "Custom" hitboxes (killer560, 2026-09-21): every block type gets Width / Height / Length
+ * Builds Full Block's "Custom" hitboxes: every block type gets Width / Height / Length
  * sliders running from its normal vanilla size (0) to a full block along that axis (100). Axes are relative to the
  * block, not the world, so one set of sliders works whichever way it faces:
  * <ul>

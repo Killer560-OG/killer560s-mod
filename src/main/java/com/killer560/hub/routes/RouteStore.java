@@ -17,8 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Saved routes, in their own file ({@code killer560smod-waypointroutes-routes.json}) separate from the
- *  feature's settings. Every mutation is followed by {@link #save()} from the caller. */
+/** Saved routes, in their own file ({@code killer560smod-waypointroutes-routes.json}) separate from the feature's
+ *  settings. Every mutation is followed by {@link #save()} from the caller. */
 public final class RouteStore {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-routes");
@@ -106,8 +106,7 @@ public final class RouteStore {
             LOGGER.warn("[WaypointRoutes] Failed to load routes file ({} route(s) recovered)", routes.size(), e);
         }
         if (damaged) {
-            // Review fix (2026-09-15): every later mutation calls save(), which would silently overwrite the
-            // unreadable file with only what parsed so far - keep a copy of the original first.
+            // Keep a copy of the unreadable file: a later save() would overwrite it with only what parsed.
             try {
                 Files.copy(PATH, PATH.resolveSibling("killer560smod-waypointroutes-routes.broken-"
                         + System.currentTimeMillis() + ".json"));

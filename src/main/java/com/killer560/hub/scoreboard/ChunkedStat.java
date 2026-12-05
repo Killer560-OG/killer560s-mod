@@ -11,10 +11,8 @@ import static com.killer560.hub.scoreboard.ScoreboardLine.formatStringNum;
 import static com.killer560.hub.scoreboard.ScoreboardLine.isZero;
 
 /**
- * The stats grouped by the "Chunked Stats" line - the {@code ChunkedStatsLine} / SkyBlock Custom Scoreboard's
- * {@code ChunkedStat}. Each stat is only shown where its own line would be ({@link ScoreboardEntry#visible}) and, with
- * "Hide Empty Lines", only when non-zero. Also holds the raw value readers shared with the matching
- * {@link ScoreboardEntry} lines.
+ * The stats grouped by the "Chunked Stats" line. Each stat shows only where its own line would ({@link ScoreboardEntry#visible})
+ * and, with "Hide Empty Lines", only when non-zero. Also holds the raw value readers shared with the matching {@link ScoreboardEntry} lines.
  */
 public enum ChunkedStat {
     PURSE("Purse", ScoreboardEntry.PURSE, "§6") {
@@ -122,9 +120,8 @@ public enum ChunkedStat {
     private Object lastLevel;
 
     /**
-     * For a Garden stat: a value just read is kept (with its time and island, for bug reports); with no source this tick,
-     * the last one read in this world is used while the island is the Garden, so a line the server drops for a moment
-     * (or a tab widget reshuffle) never blanks the stat. Left alone, the value is never used outside the Garden.
+     * For a Garden stat: a value just read is kept (with its time and island, for bug reports); with no source this tick the
+     * last one read in this world is used while on the Garden, so a dropped line never blanks the stat.
      */
     String remember(String found) {
         Object level = net.minecraft.client.Minecraft.getInstance().level;

@@ -1,26 +1,14 @@
 package com.killer560.hub.scorecalc;
 
 /**
- * Pure Catacombs score formula - no Minecraft state, so it can be reasoned about (and unit-tested) on its own.
+ * Pure Catacombs score formula, with no Minecraft state: room/skill/secret/bonus math (completed rooms get +1 blood, +1 boss room; total rooms
+ * {@code floor(completed / (cleared% / 100) + 0.4)}, 36-room fallback; puzzle penalty {@code (puzzleCount - completed) * 10}; first-death spirit-pet
+ * assumption {@code max(0, deaths * 2 - 1)}; bonus = crypts (max 5) + mimic 2 + prince 1 + bat 1 per player (max {@link #BAT_BONUS_CAP}) + Paul 10),
+ * the "min secrets" formula {@code ceil(totalSecrets * req * (40 - bonus + deathPenalty) / 40)}, per-floor time limits with the percentage-over-limit speed
+ * deduction, secret score from the tab-list percentage ({@code floor(pct / req / 100 * 40)}), and rank letters
+ * (D &lt;100, C &lt;160, B &lt;230, A &lt;270, S &lt;300, S+) with the Entrance x0.7 scaling.
  * <p>
- * Ported from, in order of precedence:
- * <ul>
- * <li><b>Room math</b> ({@code updateScore} +
- * {@code Floor.requiredPercentage}): room/skill/secret/bonus math, the "+1 blood, +1 boss room
- * not yet counted" completed-room fudge, total-room estimate {@code floor(completed / (cleared% / 100) + 0.4)}
- * with a 36-room fallback, puzzle penalty {@code (puzzleCount - completed) * 10}, first-death spirit-pet
- * assumption {@code max(0, deaths * 2 - 1)}, bonus = crypts(max 5) + mimic 2 + prince 1 + bat 1 per player (max {@link #BAT_BONUS_CAP}) + Paul 10, and
- * the "min secrets" formula {@code ceil(totalSecrets * req * (40 - bonus + deathPenalty) / 40)}.</li>
- * <li><b>Time and secrets</b> ({@code ScoreCalculation}): the per-floor time
- * limits and the percentage-over-limit speed deduction ({@code getSpeedDeduction}), and secret score taken
- * straight from the tab-list percentage ({@code floor(pct / req / 100 * 40)}).</li>
- * <li><b>Ranks</b> ({@code ScoreCalculation}): rank letters
- * (D &lt;100, C &lt;160, B &lt;230, A &lt;270, S &lt;300, S+) and the Entrance x0.7 scaling.</li>
- * <li>Hypixel SkyBlock Wiki (hypixelskyblock.minecraft.wiki/w/Dungeon_Score): same secret % table (F1 30% ...
- * F6 85%, F7/Master 100%) and time limits (F1-3/F5 10m, F4/F6 12m, F7 14m, M1-5 8m, M6 10m, M7 14m). The
- * wiki's skill section ("-14 per failed puzzle") and tier-based speed table disagree with all three mods; the
- * mods' values are used because they are what players tune against in real runs.</li>
- * </ul>
+ * The values match the three reference mods rather than the wiki's skill section ("-14 per failed puzzle") and tier speed table.
  */
 public final class ScoreCalculator {
 
@@ -62,13 +50,8 @@ public final class ScoreCalculator {
     }
 
     /**
-     * The most the Murkbat bonus adds to one run. Hypixel's Murkbat shard gives the Rekindle attribute: "Killing a Bat
-     * has a +10%-100% chance to add 1 Bonus Score to your Dungeon Run", "Limit of +1 Score per run"
-     * (hypixelskyblock.minecraft.wiki/w/Murkbat_Shard), and Hypixel says "A Bat has been slain. +1 Bonus Score" when it
-     * does. The wiki's Dungeon Score page adds that in practice the limit is one per PLAYER per run, up to 5 in all
-     * ("possibly due to a bug"), and the reference counts it that way since 2026-10-05 (commit 833e0533, a set of bat killers).
-     * So each player who gets the line is worth one point, up to this many. If Hypixel ever makes it one per run like
-     * the Prince, this is the one number to set to 1.
+     * The most the Murkbat bonus adds to one run: Hypixel's Rekindle says one per run, but in practice it is one per PLAYER who gets "A Bat has been slain. +1 Bonus Score",
+     * up to 5 in all. If Hypixel makes it one per run like the Prince, set this to 1.
      */
     public static final int BAT_BONUS_CAP = 5;
 
@@ -79,8 +62,7 @@ public final class ScoreCalculator {
                          int totalRooms, int totalSecrets, int secretsNeeded, int secretsRemaining, String rank) {
     }
 
-    /** The reference {@code Floor.requiredPercentage}: E 0.3, F1 0.3, F2 0.4, F3 0.5, F4 0.6, F5 0.7, F6 0.85, F7 and every
-     *  Master Mode floor 1.0. */
+    /** Required secret percentage: E/F1 0.3, F2 0.4, F3 0.5, F4 0.6, F5 0.7, F6 0.85, F7 and every Master Mode floor 1.0. */
     public static double requiredSecretFraction(String floor) {
         if (floor == null) return 1.0;
         return switch (floor) {
@@ -94,7 +76,7 @@ public final class ScoreCalculator {
         };
     }
 
-    /** The reference {@code timeLimit} (seconds before speed score starts dropping). */
+    /** Seconds before the speed score starts dropping. */
     public static int timeLimitSeconds(String floor) {
         if (floor == null) return 600;
         return switch (floor) {
@@ -111,9 +93,7 @@ public final class ScoreCalculator {
         return Character.isDigit(last) ? last - '0' : 0;
     }
 
-    /** The reference {@code ScoreCalculation.getSpeedDeduction}: points lost for being {@code percentageOver}% past
-     *  the limit - first 20% at 1 per 2%, next 20% at 1 per 3.5%, next 10% at 1 per 4%, next 10% at 1 per 5%,
-     *  then 1 per 6%. */
+    /** Points lost for being {@code percentageOver}% past the limit: first 20% at 1 per 2%, next 20% at 1 per 3.5%, next 10% at 1 per 4%, next 10% at 1 per 5%, then 1 per 6%. */
     static float speedDeduction(float percentageOver) {
         float over = percentageOver;
         float deduction = 0f;
@@ -136,7 +116,6 @@ public final class ScoreCalculator {
         return Math.max(0, (int) (100 - speedDeduction(over)));
     }
 
-    /** The reference {@code ScoreCalculation.rank}. */
     public static String rank(int score) {
         if (score < 100) return "D";
         if (score < 160) return "C";
@@ -158,7 +137,7 @@ public final class ScoreCalculator {
         int roomsForMath = totalRooms != 0 ? totalRooms : 36;
         double clearFraction = (double) completed / roomsForMath;
 
-        // The reference totalSecrets: floor(100 / pct * found + 0.5).
+        // totalSecrets: floor(100 / pct * found + 0.5).
         int totalSecrets = (in.secretsFound() > 0 && in.secretsPercent() > 0)
                 ? (int) Math.floor(100.0 / in.secretsPercent() * in.secretsFound() + 0.5)
                 : 0;
@@ -211,11 +190,8 @@ public final class ScoreCalculator {
                 secretsNeeded, secretsRemaining, rank(total));
     }
 
-    /**
-     * Secrets an S+ needs once every room and puzzle is done (extended): room score
-     * 60, skill 100 less deaths and failed puzzles, speed and bonus as they are now. {@link Integer#MAX_VALUE} when
-     * secrets alone cannot get there. {@code deathPenalty} is already the spirit-pet-adjusted one.
-     */
+    /** Secrets an S+ needs once every room and puzzle is done: room score 60, skill 100 less deaths and failed puzzles, speed and bonus as now;
+     *  {@link Integer#MAX_VALUE} when secrets alone cannot get there. {@code deathPenalty} is the spirit-pet-adjusted one. */
     public static int secretsNeededFor(String floor, int totalSecrets, int bonus, int deathPenalty, int puzzlesFailed,
                                        int speed) {
         int failedPenalty = Math.max(0, puzzlesFailed) * 10;

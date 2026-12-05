@@ -4,14 +4,8 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Regexes ported 1:1 (beta branch, 2026-09) plus the handful of scoreboard patterns that Custom Scoreboard borrows from other
- * APIs ({@code PurseApi.coinsPattern}, {@code BitsApi.bitsScoreboardPattern}, {@code MiningApi.heatPattern/coldPattern},
- * {@code ServerRestartTitle.restartingGreedyPattern}, {@code RiftBloodEffigies.heartsPattern},
- * {@code HypixelData.skyblockAreaPattern}) and the tab-widget headers from {@code data/model/TabWidget.kt}.
- * <p>
- * Every scoreboard pattern is matched with {@link java.util.regex.Matcher#matches()} (whole line) against the
- * sidebar line in legacy {@code §}-formatted form, exactly. Tab
- * patterns are matched against the unformatted tab line.
+ * Regexes ported 1:1 from the reference, plus the scoreboard patterns it borrows from other APIs and the tab-widget headers.
+ * Scoreboard patterns are matched whole-line ({@link java.util.regex.Matcher#matches()}) against the legacy {@code §}-formatted sidebar line; tab patterns against the unformatted tab line.
  */
 public final class ScoreboardPattern {
 
@@ -51,13 +45,10 @@ public final class ScoreboardPattern {
     public static final Pattern TIME_LEFT = p("(?:§.)*Time Left: (?:§.)*[\\w:,.\\s]+");
 
     public static final Pattern M7_DRAGONS = p("§cNo Alive Dragons|§8- (?:§.)+[\\w\\s]+Dragon§a [\\w,.]+(?:§." + HEALTH_ICON + "?)?");
-    // Looser than the "Keys: §.■ §.[✗✓] §.■ §a.x" (2026-10-07): his dungeon board draws the blood-key mark as an
-    // "x", and a wither-key count past 9 is two digits; any color codes may sit between the parts.
+    // Looser than "Keys: §.■ §.[✗✓] §.■ §a.x": the blood-key mark may be an "x", the wither-key count may be two digits, and color codes may sit between the parts.
     public static final Pattern KEYS = p("(?:§.)*Keys: (?:§.)*■ (?:§.)*[✗✓✘✔xX] (?:§.)*■ (?:§.)*\\d{1,3}x(?:§.)*");
     public static final Pattern CLEARED = p("(?:§.)*Cleared: (?:§.)*(?<percent>[\\w,.]+)% (?:§.)*\\((?:§.)*(?<score>[\\w,.]+)(?:§.)*\\)");
-    // The reference is the exact "§3§lSolo"; killer560's board on 2026-10-07 showed it bold dark aqua and still reported
-    // "Unknown scoreboard line: Solo", so the codes round it are not exactly those (repeated, or another order). Any
-    // codes before or after the word.
+    // The board draws it bold dark aqua with codes before or after the word, not exactly "§3§lSolo".
     public static final Pattern SOLO = p("(?:§.)*Solo(?:§.)*");
     public static final Pattern TEAMMATES = p("(?:§.)*(?<classAbbv>\\[\\w]) (?:§.)*(?<username>\\w{2,16}) (?:(?:§.)*(?<classLevel>\\[Lvl?(?<level>[\\w,.]+)?]?)|(?:§(?<color>.))*(?<health>[\\w,.]+)(?:§.)*.?)");
     public static final Pattern FLOOR3_GUARDIANS = p("§. - §.(?:Healthy|Reinforced|Laser|Chaos)§a [\\w,.]*(?:§c" + HEALTH_ICON + ")?");
@@ -168,22 +159,15 @@ public final class ScoreboardPattern {
             p("\\s*Starting in: §a0 §c[\\d:]+"),
             p("(?:§.)*᠅ §.(?<type>Gemstone|Mithril|Glacite)(?: Powder)?.*"));
 
-    /** PurseApi.coinsPattern */
     public static final Pattern COINS = p("(?:§.)*(?:Piggy|Purse): §6(?<coins>[\\d,.]+)(?: ?(?:§.)*\\([+-](?<earned>[\\d,.]+)\\)?|.*)?$");
-    /** BitsApi.bitsScoreboardPattern */
     public static final Pattern BITS = p("^Bits: §b(?<amount>[\\d,.]+).*$");
-    /** MiningApi.heatPattern */
     public static final Pattern HEAT = p("^Heat: (?<scoreboard>§.(?<heat>\\d+|IMMUNE)♨?)$");
-    /** MiningApi.coldPattern */
     public static final Pattern COLD = p("(?:§.)*Cold: §.(?<cold>-?\\d+)❄");
-    /** ServerRestartTitle.restartingGreedyPattern */
     public static final Pattern SERVER_CLOSING = p("§cServer closing.*");
-    /** RiftBloodEffigies.heartsPattern */
     public static final Pattern EFFIGIES = p("Effigies: (?<hearts>(?:(?:§[7c])?⧯)*)");
-    /** HypixelData.skyblockAreaPattern (restricted to the area symbols so profile-type lines don't count). */
+    /** The area symbols only, so profile-type lines don't count. */
     public static final Pattern SKYBLOCK_AREA = p("\\s*§\\d(?<symbol>[⏣ф]) §(?<color>.)(?<area>.*)");
 
-    // ---- tab list (unformatted) ----
     public static final Pattern TAB_EVENT_TIME_ENDS = p("\\s+Ends In: (?<time>.*)");
     public static final Pattern TAB_EVENT_TIME_STARTS = p("\\s+Starts In: (?<time>.*)");
     public static final Pattern TAB_PLAYER_LIST = p("Players \\((?<amount>\\d+)\\)");
@@ -203,6 +187,5 @@ public final class ScoreboardPattern {
     /** TabWidget.PET header ("Pet:"), the pet and its level progress are the indented lines under it. */
     public static final Pattern TAB_PET = p("Pet:");
 
-    // ---- action bar (unformatted) ----
     public static final Pattern ACTION_BAR_SECRETS = p(".*?(?<found>\\d+)/(?<total>\\d+) Secrets.*");
 }

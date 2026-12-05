@@ -26,31 +26,12 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 
 /**
- * The Catacombs tab list, inside the sim, sent by the integrated server the way Hypixel sends it.
- *
- * <p>Hypixel's tab list is not a list of players. It is eighty fake profiles named so they sort into four
- * columns of twenty, each carrying a display name - "Secrets Found: 45.2%", "Crypts: 3", "Puzzles: (3)",
- * "[312] Name (Mage L)" - and the mod reads those display names in a dozen places. Until 2026-10-04 the sim had
- * no tab list at all, so Dungeon Info and Score Calc carried {@code SimState.isActive()} branches that read
- * {@link SimScore} directly. That is the opposite of what the sim is for: a client feature that behaves one way
- * in here and another on Hypixel is not being tested in here. So the sim now sends the same shape of packets
- * (player-info ADD/UPDATE_DISPLAY_NAME for the fake entries, plus a header/footer packet) and every reader
- * reads them exactly as it does on Hypixel.
- *
- * <p>Every line below is written to match the reader that consumes it, not from memory of Hypixel:
- * <ul>
- *   <li>{@code [100] Name (Mage L)} - {@code PartyTracker.TAB_REGEX} (and its copies in {@code Teammates},
- *       {@code ClassColors}, {@code PartyCommandsFeature}, {@code RunSummaryFeature.TAB_PARTY}) and
- *       {@code AutoUltFeature.TABLIST}</li>
- *   <li>{@code Secrets Found: N} and {@code Secrets Found: N.NN%} - {@code DungeonInfoFeature},
- *       {@code ScoreCalculatorFeature}, {@code RunSummaryFeature}</li>
- *   <li>{@code Crypts: N}, {@code Completed Rooms: N}, {@code Team Deaths: N}, {@code Puzzles: (N)} and the
- *       per-puzzle {@code Name: [✔|✖|✦] (player)} rows - {@code ScoreCalculatorFeature}, {@code RunSummaryFeature}</li>
- *   <li>{@code Dungeon: Catacombs} - {@code SkyblockArea}, {@code IslandDetector}, {@code ChatCommandsFeature}</li>
- * </ul>
- *
- * <p>The header and footer say what this world is (the sim's own identity, kept from {@link SimSidebar}) and
- * are sent as a {@link ClientboundTabListPacket} rather than written into the client's overlay.
+ * The Catacombs tab list inside the sim, sent by the integrated server the way Hypixel sends it: eighty fake profiles
+ * sorted into four columns of twenty, each carrying a display name ("Secrets Found: 45.2%", "Crypts: 3", "[312] Name
+ * (Mage L)"). The sim sends the same packets (player-info ADD/UPDATE_DISPLAY_NAME plus a header/footer) so every reader
+ * (Dungeon Info, Score Calc, party tracking, {@code SkyblockArea}...) reads them as on Hypixel, with no sim branches.
+ * Every line is written to match the reader that consumes it. The header and footer say what this world is
+ * (kept from {@link SimSidebar}) and are sent as a {@link ClientboundTabListPacket}.
  */
 public final class SimTabList {
 
@@ -71,8 +52,7 @@ public final class SimTabList {
 
     static {
         for (int i = 0; i < SLOTS; i++) {
-            // "!A-a" .. "!D-t": vanilla sorts the tab by profile name, so this is column-major order, and '!'
-            // sorts ahead of every real player name.
+            // "!A-a" .. "!D-t": vanilla sorts the tab by profile name, so this is column-major order, and '!' sorts ahead of every real name.
             String name = "!" + (char) ('A' + i / ROWS) + "-" + (char) ('a' + i % ROWS);
             IDS[i] = UUID.nameUUIDFromBytes(("killer560smod-simtab-" + i).getBytes(StandardCharsets.UTF_8));
             PROFILES[i] = new GameProfile(IDS[i], name);
@@ -113,7 +93,7 @@ public final class SimTabList {
             VISITED.add(room);
         }
         for (SimCoop.Spot g : SimCoop.guestSpots()) {
-            // A room a co-op guest has been in counts as visited for the party (coopsim-p5).
+            // A room a co-op guest has been in counts as visited for the party.
             String at = SimState.roomNameAt((int) Math.floor(g.x()), (int) Math.floor(g.z()));
             if (at != null && !at.isBlank()) VISITED.add(at);
         }
@@ -131,7 +111,7 @@ public final class SimTabList {
         server.execute(() -> publish(server, lines, header));
     }
 
-    // ---- what the last compose read (fps-sim-1015): compose only when one of these changed ----
+    // ---- what the last compose read: compose only when one of these changed ----
     private static String inSelf;
     private static int inCleared = -1;
     private static double inPercent = -1;
@@ -147,12 +127,7 @@ public final class SimTabList {
     /** Room name -> {@link SimRoomPuzzles#puzzleKey} ("" for none): the key is a pure function of the name. */
     private static final java.util.Map<String, String> PUZZLE_KEYS = new java.util.HashMap<>();
 
-    /**
-     * {@link #compose}'s eighty lines, rebuilt only when something it reads has changed since the last build, else
-     * the same list again (fps-sim-1015). Composing every tick was ~10 KB of strings and two String.formats a tick for
-     * a list that changes about once a second (the clock). Every input compose reads is compared here, the puzzle
-     * rows by the exact state compose would print for each, so the lines published are the same ones as before.
-     */
+    /** {@link #compose}'s eighty lines, rebuilt only when something it reads has changed (puzzle rows compared by the exact state compose would print), else the same list again: composing every tick was ~10 KB of strings. */
     private static List<String> composeIfChanged(Minecraft client) {
         String self = SimCoop.partyKey(client);
         int cleared = SimScore.roomsCleared();

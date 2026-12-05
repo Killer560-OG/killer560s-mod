@@ -5,34 +5,12 @@ import com.killer560.hub.util.ModChat;
 import java.util.Locale;
 
 /**
- * The score side of a sim clear: crypts, the prince, bats, secrets and rooms.
- *
- * <p>killer560 (2026-09-28): "make sure it has crypt and prince logic and bat logic for calcuating 300 score in
- * the non individual room test." So a full-map run has to be able to answer "is this 300" the same way a real
- * one does, because a route that clears fast and misses 300 is not a route worth practicing.
- *
- * <p><b>What is modeled and what is not.</b> Catacombs score is Skill + Explore + Time + Bonus. The parts a sim
- * can honestly reproduce are the ones that depend on what is IN the map and what the player did to it: crypts
- * blown, the mimic (prince) killed, bats killed, secrets found, rooms completed. Time is real because the run
- * clock is real. Skill's death penalty is real because deaths are real.
- *
- * <p>The parts it cannot are the ones that depend on Hypixel's own bookkeeping - puzzle fails it decides, and
- * the exact secret total it assigns a floor. Those are taken from the map that was generated rather than
- * guessed at, and where a number is not known it is reported as unknown rather than filled in. A score screen
- * that invents the half it cannot see is worse than one that says which half it can.
+ * The score side of a sim clear: crypts, the prince, bats, secrets and rooms. What depends on Hypixel's own bookkeeping
+ * (puzzle fails, the exact secret total) is taken from the generated map or reported unknown, never invented.
  */
 public final class SimScore {
 
-    /**
-     * Bonus scoring, taken from the wiki (checked 2026-09-28) rather than remembered.
-     *
-     * <p>ONE point per crypt, capped at five - not five points for reaching five, which is what this file had
-     * first and is wrong in the way that matters: it made four crypts worth nothing when they are worth four,
-     * so a run that was one crypt short of 300 would have read as five short.
-     *
-     * <p>The mimic is two, on Floor VI and above. Paul's EZPZ perk is ten more when the mayor is Paul, which is
-     * a real part of whether a run makes 300 and is therefore a switch rather than something left out.
-     */
+    /** Bonus scoring: one point per crypt capped at five, two for the mimic on Floor VI and above, ten for Paul's EZPZ (a switch). */
     private static final int MAX_CRYPT_BONUS = 5;
     private static final int MIMIC_BONUS = 2;
     private static final int PAUL_EZPZ_BONUS = 10;
@@ -51,14 +29,7 @@ public final class SimScore {
     private static int roomsTotal;
     private static int deaths;
 
-    /**
-     * The share of a floor's secrets needed for full marks.
-     *
-     * <p>Catacombs does not ask for every secret - the explore score divides by a REQUIREMENT that is a
-     * fraction of the total, which is why a 300 run does not mean a 100% secret run. Floor VII's is 100%;
-     * lower floors ask for less. Kept as a constant here because the sim only builds M7 today, and it is named
-     * so the day another floor matters it is one number to change rather than a formula to rediscover.
-     */
+    /** The share of a floor's secrets needed for full marks (Floor VII's is 100%); the sim only builds M7 today. */
     private static final double SECRET_REQUIREMENT = 1.0;
 
     private SimScore() {
@@ -85,18 +56,10 @@ public final class SimScore {
     /** The mimic - "prince" - killed. Worth two bonus points and nothing else. */
     public static synchronized void mimicKilled() { mimicKilled = true; }
 
-    /**
-     * A bat killed.
-     *
-     * <p>Bats count as SECRETS, not as their own score component - which is the whole reason they matter to a
-     * 300 run and the reason they are tracked separately here: a player who cannot tell a bat secret from a
-     * chest secret cannot tell why their secret count is short.
-     */
+    /** A bat killed; bats count as SECRETS, tracked separately. */
     public static synchronized void batKilled(net.minecraft.core.BlockPos at) {
         batsKilled++;
-        // Counted for the ROOM as well, like every other secret (2026-10-09, "bats aren't counting toward the secret
-        // total in sim"): the room's "x/y Secrets" action bar line, which Auto Routes' await and the map read, is the
-        // per-room count, and a bat only ever reached the run total.
+        // Counted for the ROOM as well, like every secret: the per-room "x/y Secrets" line reads that count.
         secretFound(at);
     }
 
@@ -105,15 +68,10 @@ public final class SimScore {
         SimBreakerState.secretFound();
     }
 
-    /**
-     * A secret found AT {@code at}: counted for the run, and for the room standing there, which is the count
-     * Hypixel's action bar shows ("x/y Secrets") while you are in that room - {@link SimActionBar} sends it, and
-     * Auto Routes' {@code await:<n>} and the live map read it, as they do on Hypixel. Without the per-room count
-     * the sim sent no such line at all, so an {@code await} node waited forever in the sim (2026-10-05).
-     */
+    /** A secret found AT {@code at}: counted for the run and for the room standing there ({@link SimActionBar} sends that count; Auto Routes' await reads it). */
     public static synchronized void secretFound(net.minecraft.core.BlockPos at) {
         secretsFound++;
-        // Every secret gives the Dungeonbreaker 2 charges back (killer560, 2026-10-06) - see SimBreakerState.
+        // Every secret gives the Dungeonbreaker 2 charges back (SimBreakerState).
         SimBreakerState.secretFound();
         String room = roomAt(at);
         if (room != null) {
@@ -158,8 +116,7 @@ public final class SimScore {
     private static final java.util.Set<String> COUNTED_ONCE = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /**
-     * Counts {@code room} as a completed room once a floor (a solved puzzle, which no mob death or entry ever counted -
-     * so the sim's "Completed Rooms" never reached a floor's total and a Solo 300 could not be read; autoclear-speed-1020).
+     * Counts {@code room} as a completed room once a floor (a solved puzzle, which no mob death or entry counted).
      * @return true when this call counted it
      */
     public static synchronized boolean countRoomOnce(String room) {
@@ -170,10 +127,7 @@ public final class SimScore {
 
     public static synchronized void died() { deaths++; }
 
-    /**
-     * Per player in the run (co-op, coopsim-p5): {secrets, deaths}. The score counts the party's totals, as Hypixel's
-     * does; this says whose they were. Cleared with the run, so it holds one entry per party member.
-     */
+    /** Per player in the run (co-op): {secrets, deaths}. The score counts the party's totals. Cleared with the run. */
     private static final java.util.Map<java.util.UUID, int[]> BY_PLAYER = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** A death of player {@code who}: the team's count and his own. */
@@ -205,15 +159,7 @@ public final class SimScore {
     /** Secrets the generated map contains, or 0 before a map has been built. */
     public static int secretsTotal() { return secretsTotal; }
 
-    /**
-     * The rest of the run's counters, for the HUDs that normally read them off Hypixel's TAB LIST.
-     *
-     * <p>A singleplayer sim has no tab list - the integrated server lists one player and none of Hypixel's
-     * "Secrets Found"/"Crypts"/"Completed Rooms" display names exist - so the Dungeon Info HUD and the Score
-     * Calculator found nothing all run and reported "?" ({@code No tab-list 'Secrets Found' line matched} in
-     * his log). They read these instead while the sim is active. Same numbers this class already scores with,
-     * so the HUD and the sim's own score screen cannot disagree.
-     */
+    /** The rest of the run's counters, for the HUDs that read Hypixel's tab list, which a singleplayer sim lacks; the numbers the score uses. */
     public static int roomsCleared() { return roomsCleared; }
 
     public static int roomsTotal() { return roomsTotal; }
@@ -225,9 +171,8 @@ public final class SimScore {
 
     public static int exploreScore() {
         if (roomsTotal <= 0) return 0;
-        // The real formula (wiki, 2026-09-28): floor(60 x clearedRooms/totalRooms) + floor(40 x secretsFound /
-        // (secretRequirement x totalSecrets)), the secret half capped at 40. Floored SEPARATELY, because
-        // flooring the sum instead quietly hands back a point that Hypixel does not.
+        // floor(60 x clearedRooms/totalRooms) + floor(40 x secretsFound / (secretRequirement x totalSecrets)), the secret half
+        // capped at 40, floored separately.
         double roomPart = Math.min(1.0, (double) roomsCleared / roomsTotal);
         int roomScore = (int) Math.floor(60 * roomPart);
         int secretScore = 40;
@@ -264,12 +209,7 @@ public final class SimScore {
 
     public static boolean isMimicKilled() { return mimicKilled; }
 
-    /**
-     * What is still missing for the bonus, in words.
-     *
-     * <p>The useful output of a score model is not the number, it is the sentence that tells you which thing to
-     * go and do. "289" is a result; "two more crypts and the mimic" is a plan.
-     */
+    /** What is still missing for the bonus, in words ("two more crypts and the mimic"). */
     public static String whatIsMissing() {
         StringBuilder sb = new StringBuilder();
         if (cryptsBlown < MAX_CRYPT_BONUS) {

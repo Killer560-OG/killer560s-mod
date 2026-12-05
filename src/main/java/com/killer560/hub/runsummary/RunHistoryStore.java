@@ -22,27 +22,16 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The persisted run history: {@code config/killer560/dungeons/runs/killer560smod-runs/history.json}.
- * <p>
- * A SUBFOLDER, deliberately - exactly the reason {@code pathfinding/FairySoulStore} lives in
- * {@code config/killer560/skyblock/pathfinding/killer560smod-pathfinding/}: {@code profiles/ProfileManager} snapshots, applies and
- * overwrites every {@code killer560smod-*.json} file, and a run history is real run data, not a
- * setting. A file inside a folder never matches that pattern, so applying or importing a settings profile
- * can't wipe it (unlike the Croesus/Experiments logs, which had to be hand-added to ProfileManager's
- * {@code EXCLUDED_FILES} to survive).
- * <p>
- * Newest run first. The list is trimmed to {@link RunSummaryConfig#getMaxRuns()} on every add, and again
- * on load if the setting was lowered while the game was closed. Personal bests are DERIVED from the
- * stored runs (fastest {@code totalMs}, highest score, per floor key) rather than stored separately, so
- * lowering the keep-count or deleting the file can never leave a "best" nothing in the file can back up.
- * Writes go through a tmp file + atomic move on a daemon thread, the same way
- * {@code croesus/CroesusProfitLog} writes its own log.
+ * The persisted run history, in the shared store. Newest run first, trimmed to {@link RunSummaryConfig#getMaxRuns()} on
+ * every add and again on load. Personal bests are DERIVED from the stored runs (fastest {@code totalMs}, highest score,
+ * per floor key), so lowering the keep-count or deleting the file never leaves a "best" the file cannot back up. Writes go
+ * through a tmp file + atomic move on a daemon thread.
  */
 public final class RunHistoryStore {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-runsummary");
 
-    /** Was {@code config/killer560/dungeons/runs/killer560smod-runs/history.json}; now the shared store (SharedRecords). */
+    /** The shared store holds the history now (SharedRecords). */
     /** The shared file the history was loaded from (the account signed in then). */
     private static SharedFile file;
 
@@ -89,7 +78,7 @@ public final class RunHistoryStore {
         RUNS.clear();
         loaded = true;
         try {
-            // This account's runs from every instance (shared-stats-1101); the old per-instance file is folded in.
+            // This account's runs from every instance; the old per-instance file is folded in.
             file = SharedRecords.file(RecordCatalog.RUN_HISTORY);
             JsonObject root = SharedRecords.load(file);
             JsonArray runs = ConfigJson.getArray(root, "runs");
@@ -116,9 +105,8 @@ public final class RunHistoryStore {
     private static int pbMin() { return RunSummaryConfig.getInstance().getPbMinScore(); }
 
     /**
-     * One-time self-repair (2026-10-15): clears the stored "*PB*" marks on any run that was never completed or scored
-     * below S (270) - a wiped run once saved itself as a fastest time. The runs stay in the history; they simply stop
-     * counting, since bests are derived from {@link RunRecord#countsForPb}. Idempotent, so it just runs on every load.
+     * Self-repair: clears the stored "*PB*" marks on any run that was never completed or scored below S (270). The runs stay;
+     * bests derive from {@link RunRecord#countsForPb}. Idempotent, so it runs on every load.
      *
      * @return true when something was cleared and the file needs rewriting
      */
@@ -155,12 +143,7 @@ public final class RunHistoryStore {
         }
     }
 
-    /**
-     * Stores one finished run, newest first, and returns what it beat.
-     * <p>
-     * The bests are read BEFORE the run is inserted, so a run is never compared against itself; the
-     * returned flags are written into the stored copy so the history browser can still mark it later.
-     */
+    /** Stores one finished run, newest first, and returns what it beat. Bests are read before insertion so a run never beats itself. */
     public static synchronized BestFlags add(RunRecord record) {
         ensureLoaded();
         if (record == null) return new BestFlags(false, false);
@@ -279,8 +262,7 @@ public final class RunHistoryStore {
     }
 
     private static void saveAsync() {
-        // Callers hold the class lock. Only the list is copied here (records are immutable); building and printing
-        // up to 500 runs' JSON happens on the writer thread, not on the client tick that finished the run.
+        // Callers hold the class lock. Only the list is copied here (records are immutable); building and printing the JSON happens on the writer thread.
         List<RunRecord> snapshot = List.copyOf(RUNS);
         SharedFile target = file != null ? file : SharedRecords.file(RecordCatalog.RUN_HISTORY);
         WRITER.submit(() -> {
@@ -292,7 +274,7 @@ public final class RunHistoryStore {
                     array.add(r.toJson());
                 }
                 root.add("runs", array);
-                // Merged onto the shared file, so another instance's runs since are kept (shared-stats-1101).
+                // Merged onto the shared file, so another instance's runs since are kept.
                 SharedRecords.save(target, root);
             } catch (Exception e) {
                 LOGGER.warn("[RunSummary] Failed to write the run history", e);

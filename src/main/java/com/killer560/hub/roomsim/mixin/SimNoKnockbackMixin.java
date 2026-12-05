@@ -12,9 +12,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * The sim player takes no knockback (SimLaunch): every packet his sim server sends goes through {@link SimLaunch#filter}.
- * {@code send(Packet, ChannelFutureListener)} is the one both {@code send} overloads end in; same descriptor on 26.3 and
- * 26.2 (javap, 2026-11-05).
+ * The sim player takes no knockback: every outgoing packet goes through {@link SimLaunch#filter}.
+ * {@code send(Packet, ChannelFutureListener)} is the one both {@code send} overloads end in.
  */
 @Mixin(ServerCommonPacketListenerImpl.class)
 public abstract class SimNoKnockbackMixin {

@@ -6,13 +6,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.minecraft.client.Minecraft;
 
-/**
- * {@code /simscore} - where a sim run stands, and what is still missing for 300.
- *
- * <p>The number on its own is not the useful part. "289" tells him the run failed; "two more crypts and the
- * mimic" tells him which of those to go and do, and that is the whole reason the score is modeled rather than
- * just timed.
- */
+/** {@code /simscore}: where a sim run stands, and what is still missing for 300. */
 public final class SimScoreCommand {
 
     private SimScoreCommand() {
