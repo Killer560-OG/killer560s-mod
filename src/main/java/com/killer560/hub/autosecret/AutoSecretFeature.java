@@ -874,6 +874,20 @@ public final class AutoSecretFeature {
         if (aura != null || all) {
             return aura;
         }
+        // The route's last warp is still in flight (his Chains 12-04: the final PATH node ended with the chest 4.4 from its
+        // landing, the first warp out went the same tick, and the aura saw the chest two ticks later, from a room he had
+        // left): the chests in reach of that landing are waited for too, as the aura holds the warp once he stands there.
+        net.minecraft.world.phys.Vec3 land = RouteExecutor.endLandingUnreached();
+        if (land != null && waited < TAKE_TIMEOUT_TICKS && client.player.position().distanceTo(land) > 0.5
+                && com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance().isAuraChests()) {
+            String chest = chestInReachOf(land, client.player.getEyeHeight(),
+                    com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance().getAuraRange(),
+                    com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomChestSecrets(),
+                    com.killer560.hub.cheatutils.SecretAuraFeature::isDone);
+            if (chest != null) {
+                return chest;
+            }
+        }
         // Still falling at the route's end (playtest-1127am, his Cages 11-27 10:43:48: the last Dungeon Breaker node broke
         // the floor and dropped him onto the room's last chest, which was out of reach the tick the route ended): waited
         // until he lands, while an uncounted chest or item secret is near his feet; the aura's scan above then holds it.
@@ -916,6 +930,19 @@ public final class AutoSecretFeature {
                     new net.minecraft.world.phys.AABB(centre, centre).inflate(2.5)).isEmpty();
             if (lying || waited < ITEM_APPEAR_TICKS) {
                 return "the item at " + at.toShortString() + (lying ? "" : " (not there yet)");
+            }
+        }
+        return null;
+    }
+
+    /** The first chest of {@code chests} not yet taken that Secret Aura reaches (to its box) from a landing at {@code land}, as the wait's text; null when none. */
+    static String chestInReachOf(net.minecraft.world.phys.Vec3 land, double eyeHeight, double range,
+                                 List<net.minecraft.core.BlockPos> chests,
+                                 java.util.function.Predicate<net.minecraft.core.BlockPos> done) {
+        net.minecraft.world.phys.Vec3 eye = land.add(0, eyeHeight, 0);
+        for (net.minecraft.core.BlockPos at : chests) {
+            if (com.killer560.hub.util.BlockHits.boxDistanceSq(eye, at) <= range * range && !done.test(at)) {
+                return "the chest at " + at.toShortString() + " (in reach of the landing)";
             }
         }
         return null;
@@ -3988,6 +4015,16 @@ public final class AutoSecretFeature {
         walkWarps = 0;
         routeStartClock = com.killer560.hub.autoroutes.RouteRunMemory.clock();
         routeFoundAtStart = Math.max(0, r.secrets() - r.unfound());
+        // Nothing of the route ran (his Pipes 12-04: all 23 nodes missed): the visit starts at the route's own start node, whose
+        // landing the planner aims at exactly, not at the nearest node - #9's block only took a landing 5 blocks off and the
+        // route never armed, twice.
+        Route whole = RouteStore.getInstance().forRoom(r.name());
+        if (whole != null && whole.startNode() != null && redo.size() >= whole.nodes().size()
+                && AutoRoutesFeature.warpToStartNode(layout, r.room())) {
+            LOGGER.info("[AutoSecret] {}: none of its route ran - the go-back starts at its start node", r.name());
+            beginTravel(Trip.START_NODE);
+            return true;
+        }
         if (!AutoRoutesFeature.warpOntoMissed(layout, r.room(), redo)) {
             secreted.add(r.name());
             LOGGER.info("[AutoSecret] {}: no node it missed can be warped onto - skipped", r.name());

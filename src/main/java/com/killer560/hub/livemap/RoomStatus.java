@@ -60,11 +60,24 @@ public final class RoomStatus {
             int found = g.entry != null && secrets > 0 ? MapPainter.foundSecretsCount(g) : 0;
             // The arrays are the group's own, shared: no caller writes to them (they only iterate), and a new group is
             // built whenever the layout changes, so copying them on every call bought nothing.
-            out.add(new Room(gid, name, type, secrets, Math.max(0, secrets - found),
+            int[] count = countFor(type, secrets, found);
+            out.add(new Room(gid, name, type, count[0], count[1],
                     state == DungeonMapScanner.STATE_GREEN || state == DungeonMapScanner.STATE_CLEARED,
                     state == DungeonMapScanner.STATE_FAILED, g.mainIdx, g.tiles, g.cells));
         }
         return out;
+    }
+
+    /**
+     * {secrets, unfound} as the planners count a room (killer560, 12-04: "only count it as a 1 secret room for both styles of
+     * trap"): a trap room is one secret whatever its chest count, done once any of them is found, so Autopilot never stays or
+     * comes back for the others.
+     */
+    public static int[] countFor(String type, int secrets, int found) {
+        if ("TRAP".equalsIgnoreCase(type) && secrets > 0) {
+            return new int[]{1, found > 0 ? 0 : 1};
+        }
+        return new int[]{secrets, Math.max(0, secrets - found)};
     }
 
     /** True when a teammate (not him) stands in any of these cells - the map's own player markers. */

@@ -1293,6 +1293,15 @@ final class Autopilot {
     /** What the last decide left to teammates, so the line is logged once per change. */
     private static Set<String> lastLoopSkipped = Set.of();
 
+    /**
+     * What a room with a route is offered as: a secret pick, or - its rotation not known yet - one visit to load it. Visited for
+     * it and still without one (his Pipes 12-04 3:42:38, found 5 s later) it is offered as nothing: it was picked, "could not
+     * warp to its start node" and the room counted as done; it comes back the moment the map names the rotation.
+     */
+    static AutopilotPlanner.Kind secretKind(boolean noRotation, boolean explored) {
+        return !noRotation ? AutopilotPlanner.Kind.SECRET : explored ? null : AutopilotPlanner.Kind.EXPLORE;
+    }
+
     private static List<AutopilotPlanner.Candidate> candidates(DungeonLayout layout, List<RoomStatus.Room> rooms,
                                                                Map<Integer, Integer> dist, Set<String> secreted,
                                                                Set<String> clearsDone, Set<String> puzzlesDone,
@@ -1391,11 +1400,12 @@ final class Autopilot {
                     }
                     // Its rotation is not known yet (a tile not loaded: Pipes with 3 of 4, ap-unknown-rotation-1202): no start
                     // node to warp to, so go there once to load it - this pick is then a plain trip, the secret comes next.
-                    boolean unknownRot = layout.clayRotation(r.room()) == null && !explored.contains(r.mainTile());
-                    into.add(new AutopilotPlanner.Candidate(unknownRot ? AutopilotPlanner.Kind.EXPLORE
-                            : AutopilotPlanner.Kind.SECRET, key,
-                            AutopilotScore.secretGain(s, r.unfound(), party) + AutopilotScore.cryptGain(s, crypts),
-                            unknownRot ? travel : secs, mate, rushIndex));
+                    AutopilotPlanner.Kind kind = secretKind(layout.clayRotation(r.room()) == null, explored.contains(r.mainTile()));
+                    if (kind != null) {
+                        into.add(new AutopilotPlanner.Candidate(kind, key,
+                                AutopilotScore.secretGain(s, r.unfound(), party) + AutopilotScore.cryptGain(s, crypts),
+                                kind == AutopilotPlanner.Kind.EXPLORE ? travel : secs, mate, rushIndex));
+                    }
                 }
             }
             // A room whose route ran short of its secrets: weighed like any other secret room, priced by only the nodes

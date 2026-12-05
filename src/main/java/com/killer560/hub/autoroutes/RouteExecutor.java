@@ -1180,6 +1180,14 @@ public final class RouteExecutor {
         return lastCompletedTick;
     }
 
+    /** Where the warp that ended the last route lands, while he has not landed yet (null when he already stands there). */
+    private static Vec3 endLanding;
+
+    /** {@link #endLanding} of the route that completed at {@link #lastCompletedTick()}: Auto Secret's last-node wait reads the room from there. */
+    public static Vec3 endLandingUnreached() {
+        return endLanding;
+    }
+
     private static void complete() {
         endSecretGap("the route completed");
         justFinished = true;
@@ -1197,6 +1205,9 @@ public final class RouteExecutor {
         }
         LOGGER.info("[AutoRoutes] Route \"{}\" complete", route.roomName());
         RouteTimes.completed(route, execTicks);
+        net.minecraft.client.player.LocalPlayer ender = Minecraft.getInstance().player;
+        endLanding = warpLanding != null && ender != null && ender.position().distanceTo(warpLanding) > LANDING_TOLERANCE
+                ? warpLanding : null;
         stop(null); // logged above, never said (killer560, 2026-10-16: "remove the auto routes ... complete lines")
     }
 
