@@ -340,6 +340,7 @@ public final class ModPaths {
         // Cosmetics: Cape and Mod Tag (killer560smod-cape.json, -modusers.json); Misc: Zoom (-zoom.json). Each was in
         // other/ until 2026-10-26.
         t.put("cape", "interface/cape");
+        t.put("hide-armor", "interface/hidearmor");
         t.put("modusers", "interface/modusers");
         t.put("zoom", "interface/zoom");
 

@@ -22,7 +22,8 @@
      "Clear Wither Doors now shows all three layers of every wither door and the green room door as glass, keeps the glass when you left or right click a door block, and Auto Clear and Dungeons Autopilot now turn your camera to the wither or blood door when they click it.",
      "Dungeons Auto Boulder no longer gets pushed off the stairs at the last step on its way to a button, and the Boulder Solver rereads the floor until your first click so a board that changes just after the room loads is not solved from the old one.",
      "Auto Blaze, Creeper Beams and Ice Path: a shot the server refused for coming too soon is no longer forgiven by the next arrow, so shots stop missing every second time on a shortbow with a real cooldown.",
-     "Dungeons Auto Teleport Maze keeps walking on to the start pad once your keys rest in the entrance and stops at the first spot that reaches the center chest, and Auto Boulder's run into and out of its room is one straight line; Auto Boulder, Auto Tic Tac Toe and Auto Three Weirdos stop their walks at once when you press a movement key."
+     "Dungeons Auto Teleport Maze keeps walking on to the start pad once your keys rest in the entrance and stops at the first spot that reaches the center chest, and Auto Boulder's run into and out of its room is one straight line; Auto Boulder, Auto Tic Tac Toe and Auto Three Weirdos stop their walks at once when you press a movement key.",
+     "New Hide Armor card in Cosmetics (off by default): stops drawing worn armor, and a player skull helmet, on yourself, other players or everyone, with a switch for helmet, chestplate, leggings and boots. Only the drawing changes."
     ]
    }
   ]

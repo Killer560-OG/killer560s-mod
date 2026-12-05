@@ -269,6 +269,7 @@ final class CardBlurbsData {
         d.put("ProfileViewerTab", "/pv shows any Skyblock profile.");
         d.put("CustomItemsTab", "Client-side item recolors.");
         d.put("HeldOutlineTab", "Outlines your held item.");
+        d.put("HideArmorTab", "Hides worn armor so you see the skin.");
         d.put("NickhiderTab", "Fake names for other players.");
         d.put("CosmeticsTab", "Name, size, trail and mob looks.");
         d.put("RibbonTrailTab", "A smooth band trailing behind you.");
