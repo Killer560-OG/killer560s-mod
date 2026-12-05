@@ -161,23 +161,37 @@ public final class PlaceRotationGuard {
      * returns the yaw it had, or NaN. Only a yaw change vanilla sends anyway is moved: no look packet is added.
      */
     private static float nudge(LocalPlayer self, float yRotLast) {
-        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            return Float.NaN; // a legit jar never touches what his own mouse sends; the automation it guards is cheat-only
-        }
         float yaw = self.getYRot();
-        float from = sentKnown ? sentYaw : yRotLast; // a teleport accept can have moved what the server heard
-        float turn = Math.abs(yaw - from);
-        if (yaw == yRotLast || turn <= MIN_TURN || !repeats(turn)) return Float.NaN;
-        float step = yaw >= from ? NUDGE : -NUDGE;
-        float nudged = yaw + step;
-        for (int k = 2; k <= 2 * CLICK_TURN.length + 1 && repeats(Math.abs(nudged - from)); k++) nudged = yaw + k * step;
+        if (yaw == yRotLast) return Float.NaN;
+        float nudged = steer(yaw, sentKnown ? sentYaw : yRotLast); // a teleport accept can have moved what the server heard
+        if (nudged == yaw) return Float.NaN;
         self.setYRot(nudged);
         nudges++;
         if (nudges <= 20 || nudges % 100 == 0) {
-            ModLog.get("killer560smod-rightclick").info("[PlaceRotationGuard] yaw turn {} would repeat a turn before a recent "
-                    + "block click (GrimAC DuplicateRotPlace) - sent {} instead of {} (nudge #{})", turn, nudged, yaw, nudges);
+            ModLog.get("killer560smod-rightclick").info("[PlaceRotationGuard] yaw {} would repeat a turn before a recent "
+                    + "block click (GrimAC DuplicateRotPlace) - sent {} (nudge #{})", yaw, nudged, nudges);
         }
         return yaw;
+    }
+
+    /**
+     * The yaw to aim at instead of {@code yaw} when the turn to it would repeat a click turn, else {@code yaw}. For a
+     * feature that sends its own {@code use_item} with an aim (the Interactive Map's hop): that use is judged by its own
+     * turn, nothing can move it afterwards (BadPacketsJ), and when GrimAC drops the clicks between two hops unjudged
+     * (a click over 15 ms before its movement packet) the two hops' equal aim turns flag (flake-hopclick-use1-exp-1204).
+     */
+    public static float steer(float yaw, float from) {
+        float turn = Math.abs(yaw - from);
+        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || turn <= MIN_TURN || !repeats(turn)) return yaw; // legit: never touch what his own mouse sends
+        float step = yaw >= from ? NUDGE : -NUDGE;
+        float nudged = yaw + step;
+        for (int k = 2; k <= 2 * CLICK_TURN.length + 1 && repeats(Math.abs(nudged - from)); k++) nudged = yaw + k * step;
+        return nudged;
+    }
+
+    /** {@link #steer(float, float)} from the yaw the server last heard. */
+    public static float steer(float yaw) {
+        return sentKnown ? steer(yaw, sentYaw) : yaw;
     }
 
     /** An item use went out since the last movement packet or tick end: this tick's movement packet must report its look. */
