@@ -1424,7 +1424,8 @@ final class Autopilot {
                     AutopilotPlanner.Kind kind = secretKind(layout.clayRotation(r.room()) == null, explored.contains(r.mainTile()));
                     if (kind != null) {
                         into.add(new AutopilotPlanner.Candidate(kind, key,
-                                AutopilotScore.secretGain(s, r.unfound(), party) + AutopilotScore.cryptGain(s, crypts),
+                                AutopilotScore.secretGain(s, com.killer560.hub.autoroutes.SecretCoverage.reachable(r.name(), route,
+                                r.secrets(), r.unfound()), party) + AutopilotScore.cryptGain(s, crypts),
                                 kind == AutopilotPlanner.Kind.EXPLORE ? travel : secs, mate, rushIndex));
                     }
                 }

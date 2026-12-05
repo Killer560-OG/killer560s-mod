@@ -880,6 +880,9 @@ public final class AutoSecretFeature {
         int[] counted = roomCount(room);
         String taking = takingHere(client, room, counted, 0);
         if (taking == null) {
+            if (counted != null) {
+                com.killer560.hub.autoroutes.SecretCoverage.learn(room, RouteStore.getInstance().forRoom(room), counted[1], counted[0]);
+            }
             if (counted == null || counted[0] >= counted[1]) {
                 LOGGER.info("[AutoSecret] {}: every secret counted at the route's end{} - leaving this tick", room,
                         counted == null ? " (no secrets to count)" : " (" + counted[0] + "/" + counted[1] + ": "

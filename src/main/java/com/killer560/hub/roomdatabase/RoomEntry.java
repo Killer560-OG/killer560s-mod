@@ -29,6 +29,7 @@ public final class RoomEntry {
         public List<Pos> bat;
         public List<Pos> item;
         public List<Pos> chest;
+        public List<Pos> lever;
     }
 
     public static final class Pos {
