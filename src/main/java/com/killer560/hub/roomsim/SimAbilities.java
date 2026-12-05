@@ -475,6 +475,9 @@ public final class SimAbilities {
             sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("There are blocks in the way!"));
         }
         witherBlast(sp);
+        // Wither Shield's healing (on Hypixel half the shield turns into health when it ends): a tenth of max health at once
+        // here, so a Hide When Low wait heals in the sim as Wither Impacts heal him there (ac-hide-low-1129).
+        sp.heal(sp.getMaxHealth() * 0.1f);
         return true;
     }
 

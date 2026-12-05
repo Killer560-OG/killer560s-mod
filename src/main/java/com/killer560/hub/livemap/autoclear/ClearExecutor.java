@@ -235,6 +235,11 @@ public final class ClearExecutor {
         return active;
     }
 
+    /** A hop of this path is out and the server has not put him on its landing yet (Hide When Low never lets go then). */
+    public static boolean warpInFlight() {
+        return issued.size() > confirmed;
+    }
+
     /** True while a path is being searched, queued, executed or waiting for its completion sync. */
     public static boolean isBusy() {
         return pathPending || (nodes != null && !nodes.isEmpty()) || syncDelay != 0 || pendingCompletion != null

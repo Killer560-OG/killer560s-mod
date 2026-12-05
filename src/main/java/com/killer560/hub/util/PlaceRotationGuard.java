@@ -60,6 +60,7 @@ public final class PlaceRotationGuard {
             lastUseTick = ActionGate.currentTick();
         } else if (p instanceof ServerboundMovePlayerPacket || p instanceof net.minecraft.network.protocol.game.ServerboundClientTickEndPacket) {
             useSinceMove = false;
+            acceptSinceMove = false;
         }
         if (p instanceof ServerboundMovePlayerPacket move && move.hasRotation()) {
             heard(move.getYRot(sentYaw));
@@ -83,6 +84,7 @@ public final class PlaceRotationGuard {
      * Connection itself, so the send tap never sees it.
      */
     static void onTeleportAnswered(float yaw) {
+        acceptSinceMove = true;
         long now = System.nanoTime();
         for (int i = Math.max(0, clicks - CLICK_AT.length); i < clicks; i++) {
             if (now - CLICK_AT[i % CLICK_AT.length] < TELEPORT_WINDOW_NS) CLICK_DROPPABLE[i % CLICK_AT.length] = true;
@@ -187,6 +189,11 @@ public final class PlaceRotationGuard {
 
     /** An item use went out since the last movement packet or tick end: this tick's movement packet must report its look. */
     public static boolean useSinceMove() { return useSinceMove; }
+
+    private static boolean acceptSinceMove;
+
+    /** A teleport accept (26.3: it carries a look, a turn to GrimAC) went since the last movement packet / tick end. */
+    public static boolean acceptSinceMove() { return acceptSinceMove; }
 
     private static long lastUseTick = Long.MIN_VALUE / 2;
 

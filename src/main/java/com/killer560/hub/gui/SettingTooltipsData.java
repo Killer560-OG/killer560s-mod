@@ -518,6 +518,9 @@ final class SettingTooltipsData {
         d.put("dungeons autopilot/mob timeout", "How long one starred mob is attacked without dying before it is skipped.");
         d.put("dungeons autopilot/status hud", "One small HUD showing what Dungeons Autopilot is doing, hidden while nothing runs; move it in the HUD editor.");
         d.put("dungeons autopilot/chat feedback", "Chat lines for each room it goes to or skips. Stops and server corrections are always said.");
+        d.put("dungeons autopilot/hide when low", "When your health drops under Hide Below during a run, the step lets go at its next safe point and you are taken to the nearest safe room (the Entrance or a cleared room) to heal with Wither Impact (as Healer also sneak and Healing Circle), then it carries on.");
+        d.put("dungeons autopilot/hide below", "The health share that starts a hide.");
+        d.put("dungeons autopilot/wait until", "The health share it waits for before it carries on (always at least 5% above Hide Below).");
     }
 
     private static void part1(Map<String, String> d) {

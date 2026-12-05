@@ -17,6 +17,8 @@ public final class AutoSecretConfig {
 
     public static final int MIN_PUZZLE_WAIT_S = 0;
     public static final int MAX_PUZZLE_WAIT_S = 120;
+    /** Hide When Low's two sliders, in percent of max health (killer560 2026-11-29: Wait Until "from 20% to 100%"). */
+    public static final int MIN_HIDE_BELOW = 5, MAX_HIDE_BELOW = 90, MIN_HIDE_UNTIL = 20, MAX_HIDE_UNTIL = 100;
     public static final int MIN_STALL_S = 5;
     public static final int MAX_STALL_S = 60;
 
@@ -195,6 +197,10 @@ public final class AutoSecretConfig {
     private boolean greenRoomWarp = false;
     /** Switch Dungeons Autopilot on as a dungeon is entered. Off by default. */
     private boolean autoEnable = false;
+    /** Hide When Low (HideWhenLow; killer560, 2026-11-29): under hideBelow % health it heals in a safe room until hideUntil %. Off by default. */
+    private boolean hideWhenLow = false;
+    private int hideBelow = 30;
+    private int hideUntil = 80;
     /** Treat puzzles like rooms (only those whose Auto Puzzles auto is on). */
     private boolean doPuzzles = true;
     /** The one Status HUD every auto clear shares (AutoStatusHud, 2026-10-15) - Auto Clear, Auto Secret, Autopilot. */
@@ -243,6 +249,9 @@ public final class AutoSecretConfig {
             cfg.faceDoorOnArrival = ConfigJson.getBool(o, "faceDoorOnArrival", cfg.faceDoorOnArrival);
             cfg.greenRoomWarp = ConfigJson.getBool(o, "greenRoomWarp", cfg.greenRoomWarp);
             cfg.autoEnable = ConfigJson.getBool(o, "autoEnable", cfg.autoEnable);
+            cfg.hideWhenLow = ConfigJson.getBool(o, "hideWhenLow", cfg.hideWhenLow);
+            cfg.setHideBelowPercent(ConfigJson.getInt(o, "hideBelow", cfg.hideBelow));
+            cfg.setHideUntilPercent(ConfigJson.getInt(o, "hideUntil", cfg.hideUntil));
             String so = ConfigJson.getString(o, "secretOrder", cfg.secretOrder.name());
             for (SecretOrder m : SecretOrder.values()) {
                 if (m.name().equals(so)) {
@@ -325,6 +334,9 @@ public final class AutoSecretConfig {
         o.addProperty("faceDoorOnArrival", faceDoorOnArrival);
         o.addProperty("greenRoomWarp", greenRoomWarp);
         o.addProperty("autoEnable", autoEnable);
+        o.addProperty("hideWhenLow", hideWhenLow);
+        o.addProperty("hideBelow", hideBelow);
+        o.addProperty("hideUntil", hideUntil);
         o.addProperty("secretOrder", secretOrder.name());
         o.addProperty("roomPlan", getRoomPlan().name());
         o.addProperty("skipUnneededSecrets", skipUnneededSecrets);
@@ -401,6 +413,12 @@ public final class AutoSecretConfig {
     public void setGreenRoomWarp(boolean v) { greenRoomWarp = v; }
     public boolean isAutoEnable() { return autoEnable; }
     public void setAutoEnable(boolean v) { autoEnable = v; }
+    public boolean isHideWhenLow() { return hideWhenLow; }
+    public void setHideWhenLow(boolean v) { hideWhenLow = v; }
+    public int getHideBelowPercent() { return hideBelow; }
+    public void setHideBelowPercent(int v) { hideBelow = Math.max(MIN_HIDE_BELOW, Math.min(MAX_HIDE_BELOW, v)); }
+    public int getHideUntilPercent() { return hideUntil; }
+    public void setHideUntilPercent(int v) { hideUntil = Math.max(MIN_HIDE_UNTIL, Math.min(MAX_HIDE_UNTIL, v)); }
 
     public SecretOrder getSecretOrder() { return secretOrder; }
     public void setSecretOrder(SecretOrder v) { secretOrder = v == null ? SecretOrder.LEAST_ETHERWARPS : v; }

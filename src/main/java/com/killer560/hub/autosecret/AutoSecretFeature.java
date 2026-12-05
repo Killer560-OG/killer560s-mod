@@ -429,6 +429,43 @@ public final class AutoSecretFeature {
         return true;
     }
 
+    /**
+     * Hide When Low: lets go of the step at a safe point - never with a warp of the map's in flight, a route running, or a
+     * puzzle, Quiz or door step mid-way - and leaves the run in DECIDE, held while it hides, so it decides again from the
+     * safe room. @return true when it let go (or nothing of it runs)
+     */
+    static boolean yieldForHide() {
+        if (phase == Phase.IDLE) {
+            return true;
+        }
+        if (ClearExecutor.warpInFlight() || RouteExecutor.isRunning() || phase == Phase.ROUTE || phase == Phase.ICE_FILL
+                || phase == Phase.PUZZLE_WAIT || phase == Phase.QUIZ || phase == Phase.DOOR
+                || com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking()) {
+            return false;
+        }
+        if (phase == Phase.TRAVEL) {
+            if (ClearExecutor.isBusy()) {
+                ClearExecutor.cancel();
+            }
+            ClearExecutor.setExternalOwner(false);
+        }
+        if (phase == Phase.AUTO_CLEAR && AutoClearFeature.isBusy()) {
+            AutoClearFeature.cancel();
+        }
+        if (leaveWaitRoom != null) {
+            leaveWaitRoom = null;
+            ClearExecutor.setHold(false);
+        }
+        keyTarget = null;
+        if (pilot) {
+            Autopilot.dropCurrent("Hide When Low: low health");
+        }
+        LOGGER.info("[AutoSecret] let go of {} {} for Hide When Low", phase, target);
+        setPhase(Phase.DECIDE);
+        status = "Hiding: low health";
+        return true;
+    }
+
     /** Why it last stopped (Dungeon Autopilot's "off:" line names it). */
     private static String lastStopReason = "";
 
@@ -543,7 +580,7 @@ public final class AutoSecretFeature {
 
     private static void tick(Minecraft client) {
         endTicks++;
-        if (phase == Phase.IDLE || stopChecks(client) || playerTookOver(client)) {
+        if (phase == Phase.IDLE || stopChecks(client) || playerTookOver(client) || HideWhenLow.holding()) {
             return;
         }
         goBackIfStepMissed();
@@ -735,11 +772,12 @@ public final class AutoSecretFeature {
      * and a first warp held for the room's last secrets is let go the tick they count.
      */
     private static void tickStart(Minecraft client) {
+        HideWhenLow.tickStart();
         if ((WalkOut.active() || PocketBreakOut.active()) && (phase != Phase.TRAVEL || trip != Trip.RECOVER)) {
             WalkOut.end(client.player, "Auto Secret moved on");
             PocketBreakOut.end(client.player, "Auto Secret moved on");
         }
-        if (phase == Phase.IDLE || client.player == null) {
+        if (phase == Phase.IDLE || client.player == null || HideWhenLow.holding()) {
             return;
         }
         if (WalkOut.active()) {

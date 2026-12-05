@@ -130,6 +130,22 @@ public class AutoClearTab extends BaseTab {
                 v -> clear.setMobTimeoutTicks((int) Math.round(AutoClearConfig.MIN_MOB_TIMEOUT_TICKS + v * mSpan)), saveClear);
         y[0] += ROW;
 
+        header(w, contentX, y, contentWidth, "Hide When Low");
+        // ac-hide-low-1129: the switch, then its two sliders only while it is on (rebuilt on a flip; kept while off).
+        w.add(onOffButton("Hide When Low", cfg::isHideWhenLow, cfg::setHideWhenLow, save, requestRebuild, contentX, y[0],
+                contentWidth, 20));
+        y[0] += ROW;
+        if (cfg.isHideWhenLow() || isSearchScan()) {
+            int bSpan = AutoSecretConfig.MAX_HIDE_BELOW - AutoSecretConfig.MIN_HIDE_BELOW;
+            slider(w, contentX, y[0], half, () -> "Hide Below: " + cfg.getHideBelowPercent() + "%",
+                    (cfg.getHideBelowPercent() - AutoSecretConfig.MIN_HIDE_BELOW) / (double) bSpan,
+                    v -> cfg.setHideBelowPercent((int) Math.round(AutoSecretConfig.MIN_HIDE_BELOW + v * bSpan)), save);
+            int uSpan = AutoSecretConfig.MAX_HIDE_UNTIL - AutoSecretConfig.MIN_HIDE_UNTIL;
+            slider(w, colB, y[0], right, () -> "Wait Until: " + cfg.getHideUntilPercent() + "%",
+                    (cfg.getHideUntilPercent() - AutoSecretConfig.MIN_HIDE_UNTIL) / (double) uSpan,
+                    v -> cfg.setHideUntilPercent((int) Math.round(AutoSecretConfig.MIN_HIDE_UNTIL + v * uSpan)), save);
+            y[0] += ROW;
+        }
         header(w, contentX, y, contentWidth, "Party");
         // Share this pilot's state with mod teammates who have it on, and plan around theirs.
         toggle(w, contentX, y[0], contentWidth, "Party Inner Loop", cfg::isPartyInnerLoop, cfg::setPartyInnerLoop, save);

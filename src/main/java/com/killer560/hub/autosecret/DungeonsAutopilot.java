@@ -35,6 +35,8 @@ public final class DungeonsAutopilot {
     private static Object level;
     /** Why it last switched off (the "off:" log line; read by the testkit). */
     private static String lastOffReason = "";
+    /** The Blood Rush step that was running (rush or doors), started again after a Hide When Low wait. */
+    private static Runnable rushStep;
 
     private DungeonsAutopilot() {
     }
@@ -136,6 +138,7 @@ public final class DungeonsAutopilot {
             AutoSecretFeature.stop(why, true);
         }
         AutoClearFeature.cancel();
+        HideWhenLow.cancel(Minecraft.getInstance(), why);
         if (was) {
             LOGGER.info("[DungeonsAutopilot] off: {}", why);
         }
@@ -169,7 +172,10 @@ public final class DungeonsAutopilot {
 
     private static void tick(Minecraft client) {
         autoEnable(client);
-        if (!on) {
+        // Hide When Low: only while a part runs in this world; any other answer ends a hide, and the checks below then run.
+        boolean live = on && next == null && client.level == level;
+        if (HideWhenLow.tick(client, live && phase == Phase.RUSH ? HideWhenLow.Part.RUSH : live && phase == Phase.SECRETS
+                && AutoSecretFeature.isRunning() ? HideWhenLow.Part.SECRETS : HideWhenLow.Part.NONE) || !on) {
             return;
         }
         if (client.level != level) {
@@ -189,7 +195,9 @@ public final class DungeonsAutopilot {
                 }
             }
             case RUSH -> {
-                if (!AutoClearFeature.isBusy()) {
+                if (HideWhenLow.takeRushResume() && rushStep != null) {
+                    rushStep.run();
+                } else if (!AutoClearFeature.isBusy()) {
                     stop("Auto Clear was canceled");
                 }
             }
@@ -215,6 +223,7 @@ public final class DungeonsAutopilot {
             return;
         }
         phase = Phase.RUSH;
+        rushStep = DungeonsAutopilot::rush;
         if (b == AutoSecretConfig.BloodRush.CLEAR && AutoClearFeature.startRun(AutoClearConfig.Mode.BLOOD_RUSH_SPLIT, false,
                 () -> after(null, DungeonsAutopilot::doors), r -> after(r, DungeonsAutopilot::doors))) {
             return;
@@ -223,6 +232,7 @@ public final class DungeonsAutopilot {
     }
 
     private static void doors() {
+        rushStep = DungeonsAutopilot::doors;
         if (!AutoClearFeature.startRun(AutoClearConfig.Mode.ANY_MOB_ROOM, true,
                 () -> after(null, DungeonsAutopilot::rushDone), r -> after(r, DungeonsAutopilot::rushDone))) {
             rushDone();   // the Blood door is already open

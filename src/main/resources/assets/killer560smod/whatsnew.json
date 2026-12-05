@@ -13,7 +13,8 @@
      "Auto Clear: a Hyperion hop toward a mob walking across your line now goes the tick after its turn instead of turning after the mob tick after tick (17 ticks lost in one room)",
      "Fast/Auto Leap: each P3 leap (I3, S1 to S2, S2 to S3, S3 to S4, S4 to Core) now has its own Off / Fast / Auto button in the Fast/Auto column, the same as every other leap.",
      "Clear Wither Doors now shows all three layers of every wither door and the green room door as glass, and Auto Clear and Dungeons Autopilot now turn your camera to the wither or blood door when they click it, then you keep looking at it.",
-     "Dungeons Autopilot: new Predict Doors switch (cheat build, off by default): with nothing left it can reach and 300 not reached, it goes to look at a door the rooms seen so far prove, once per door, and goes on from what is really there."
+     "Dungeons Autopilot: new Predict Doors switch (cheat build, off by default): with nothing left it can reach and 300 not reached, it goes to look at a door the rooms seen so far prove, once per door, and goes on from what is really there.",
+     "Dungeons Autopilot: new Hide When Low switch (cheat build, off by default). When your health drops under Hide Below (5-90%, default 30%) during a run, the current step lets go at its next safe point and you are taken to the nearest safe room (the Entrance or a cleared room), where it casts Wither Impact straight down every second and, as Healer, holds sneak and casts Healing Circle, until your health reaches Wait Until; then it carries on where it was. It waits while you click every tick."
     ]
    }
   ]
