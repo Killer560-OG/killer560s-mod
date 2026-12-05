@@ -21,7 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Legit GFS (killer560, 2026-10-19): {@code /k gfs pearl}, {@code boom}, {@code leap} or {@code jerry} refills that item from
+ * Legit GFS:{@code /k gfs pearl}, {@code boom}, {@code leap} or {@code jerry} refills that item from
  * your sacks, and each item can have its own keybind. It sends the same {@code /gfs <sack> <amount>} the game's own command
  * does, one request at a time, and never clicks anything. Auto GFS (cheat) is a separate feature.
  */
@@ -57,7 +57,7 @@ public final class LegitGfs {
     private static final Map<Item, Integer> KEYS = new EnumMap<>(Item.class);
     private static final Map<Item, Boolean> WAS_DOWN = new EnumMap<>(Item.class);
     private static boolean loaded;
-    /** The main switch: off stops the keybinds and /k gfs (killer560, 2026-10-19: "legit gfs should have a main toggle"). */
+    /** The main switch: off stops the keybinds and /k gfs. */
     private static boolean enabled = false;
 
     private LegitGfs() {
@@ -116,7 +116,7 @@ public final class LegitGfs {
         if (client.player == null) {
             return;
         }
-        // Only what it takes to top the stack off (killer560, 2026-10-19: "it should only get enough to top off the stack").
+        // Only what it takes to top the stack off.
         int missing = topOffAmount(item.stack, carriedCount(client, item));
         if (missing == 0) {
             ModChat.send(FEATURE, ModChat.text(item.label + " is already full"));
@@ -159,7 +159,7 @@ public final class LegitGfs {
         }
     }
 
-    /** Reads the file again, defaults first (a profile applied: ProfileManager.reloadAllConfigs, 2026-11-02). */
+    /** Reads the file again, defaults first (a profile applied: ProfileManager.reloadAllConfigs). */
     public static synchronized void reload() {
         loaded = false;
         enabled = false;

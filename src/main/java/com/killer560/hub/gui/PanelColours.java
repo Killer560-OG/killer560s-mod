@@ -2,7 +2,7 @@ package com.killer560.hub.gui;
 
 /**
  * The colors the Storage Overlay and the Inventory Theme draw in, as plain values: one of the {@link PanelTheme} looks
- * (Amber, Dark, Light) or the menu's palette ({@link #fromMenu}, when the overlay's Menu Theme is not Default - 2026-10-15).
+ * (Amber, Dark, Light) or the menu's palette ({@link #fromMenu}, when the overlay's Menu Theme is not Default).
  * The drawing code reads these and neither knows nor cares which it was given. Field meanings are {@link PanelTheme}'s.
  *
  * @param amber true only for PanelTheme.AMBER, whose active page label keeps its gold "§6" code exactly

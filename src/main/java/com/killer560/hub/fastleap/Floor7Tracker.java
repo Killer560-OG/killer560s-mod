@@ -10,10 +10,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * F7/M7 boss phase + P3 stage tracking,
- * {@code enums/Phase.kt} and {@code enums/Stage.kt} (and {@code Dungeon.getBoss()} for "in boss"). Chat-driven phase
- * ({@link #getPhase}), position-driven phase/stage ({@link #getPhaseAt}, {@link #getStageAt}), and the
- * {@code DungeonEvent.StageComplete} / {@code StageComplete.Full} events delivered to a {@link Listener}.
+ * F7/M7 boss phase + P3 stage tracking: chat-driven phase ({@link #getPhase}), position-driven phase/stage ({@link #getPhaseAt}, {@link #getStageAt}), and the StageComplete / StageComplete.Full events delivered to a {@link Listener}.
  */
 public final class Floor7Tracker {
 
@@ -28,9 +25,7 @@ public final class Floor7Tracker {
         // The reference REGEX_TERM_COMPLETED, plus an optional trailing suffix so a line annotated by another mod still matches.
         // The name group is a REAL username, not any 16 characters.
         //
-        // ".{1,16}" is anchored but still matches "[VIP] Bob: a" - twelve characters - so any player typing
-        // "a completed a terminal! (7/7)" forged a stage completion. For Fast Leap that means an automated leap
-        // in P3; for Lever Aura it advances or ends the section counter and levers get clicked out of sequence.
+        // ".{1,16}" would match "[VIP] Bob: a", so a player typing "a completed a terminal! (7/7)" could forge a stage completion.
         // A Minecraft name is letters, digits and underscore, which no chat prefix can be.
         private static final Pattern TERM_COMPLETED =
                 Pattern.compile("^([A-Za-z0-9_]{1,16}) (activated|completed) a (terminal|lever|device)! \\((\\d)/(\\d)\\)(?:\\s.*)?$");
@@ -176,7 +171,7 @@ public final class Floor7Tracker {
             case "[BOSS] Goldor: Who dares trespass into my domain?" -> {
                 Stage.resetAll();
                 // On Hypixel P3 always opens at S1; the mod's boss sim can start a fight at any section, with the
-                // player already standing in it (simgates-1105).
+                // player already standing in it.
                 Stage at = DungeonState.isSimBoss() ? getStageAt() : Stage.UNKNOWN;
                 updateState(Phase.P3, at.number >= 1 && at.number <= 5 ? at : Stage.S1);
             }
@@ -190,10 +185,7 @@ public final class Floor7Tracker {
                 }
             }
         }
-        // Goldor's opening line can be missed (p3sim skips it; on Hypixel a dialogue-skip perk, a late join, or a
-        // changed line): with the chat phase still before P3, the first terminal/lever/device line while standing in
-        // P3 starts P3 at the section you're in (not in the reference). Terminals, levers and devices exist only in P3, so a
-        // completion line is proof. Used to require "no boss line at all", which a heard Maxor/Storm line defeated.
+        // Goldor's opening line can be missed (p3sim skips it; on Hypixel a dialogue-skip perk, a late join or a changed line): with the chat phase still before P3, the first terminal/lever/device line while standing in P3 starts P3 at the section you're in (these exist only in P3, so a completion line is proof).
         if (beforeP3(phase) && getPhaseAt() == Phase.P3 && Stage.TERM_COMPLETED.matcher(unformatted).matches()) {
             inferP3("a completion line");
         }
@@ -206,11 +198,7 @@ public final class Floor7Tracker {
     }
 
     /**
-     * The start of Phase 5: Necron's death line, or the Wither King's first line. Since SkyBlock 0.27.2 sped boss
-     * dialogue up (Celestial_Milk perk), the reference mods stopped trusting Necron's line for M7 P5:
-     * 8562102f ("fix: p5 start not registering", 2026-10-06) switched to "[BOSS] The Wither King: Ohh?" / "You... again?",
-     * and the reference 1cf58050 (2026-10-03) moved its last split to "^\[BOSS] The Wither King: You\.\.\. again\?$". Either line
-     * counts, whichever arrives first. Anchored and bounded: a player's chat line cannot start with "[BOSS]".
+     * The start of Phase 5: Necron's death line, or the Wither King's first line ("Ohh?" / "You... again?"); since SkyBlock 0.27.2 sped boss dialogue up, Necron's line is no longer trusted for M7 P5. Either line counts, whichever arrives first. Anchored and bounded: a player's chat line cannot start with "[BOSS]".
      */
     public static final Pattern P5_START = Pattern.compile(
             "^(?:\\[BOSS\\] Necron: All this, for nothing\\.\\.\\.|\\[BOSS\\] (?:The )?Wither King: .{1,160})$");
@@ -229,16 +217,11 @@ public final class Floor7Tracker {
 
     /** Ticks in a row the player has stood in the P3 band while the chat phase still said before P3. */
     private static int p3BandTicks;
-    /** One second in the band: falling through it from P2 to P4 is not possible (P3's floor is in between), so a full
-     *  second there is being in P3. */
+    /** One second in the band: P3's floor lies between P2 and P4, so a full second there is being in P3. */
     private static final int P3_BAND_TICKS = 20;
 
     /**
-     * Position fallback for a missed Goldor line on Hypixel (2026-10-08, "auto terminal is broken, probably because they
-     * changed all boss dialogue"): Terminal Aura, AP3 and Fast Leap's P3 parts all wait for the chat phase to say P3.
-     * If it still says P1, P2 or nothing after the player has stood in P3's height band for {@link #P3_BAND_TICKS}
-     * ticks, P3 starts at the section he is in. Players reach that band only once Storm is dead, so this never runs
-     * early; a heard Goldor line still sets P3 the moment it arrives.
+     * Position fallback for a missed Goldor line: Terminal Aura, AP3 and Fast Leap's P3 parts all wait for the chat phase to say P3. If it still says P1, P2 or nothing after the player has stood in P3's height band for {@link #P3_BAND_TICKS} ticks, P3 starts at the section he is in. A heard Goldor line still sets P3 the moment it arrives.
      */
     static void tick() {
         if (!beforeP3(phase) || !inF7Boss() || getPhaseAt() != Phase.P3) {
@@ -252,12 +235,7 @@ public final class Floor7Tracker {
     }
 
     /**
-     * p3sim.net prints Maxor's opening line on every spawn and restart even though the sim IS Phase 3, and most sim
-     * modes never print Goldor's line after it. Taking that line as P1 (as Hypixel's is) left the chat phase at P1 for
-     * the whole sim session, so every feature gated on "chat says P3, or nothing heard yet" (AP3, Fast Leap's P3 leaps,
-     * the section name) was inert there. killer560: "make sure AP3 works in the dungeon sim server, all of their
-     * coordinates are the exact same as main so it's useful for configging AP3." Only reached when the server address
-     * contains "p3sim" - Hypixel's handling of the same lines is untouched.
+     * p3sim.net prints Maxor's opening line on every spawn and restart even though the sim IS Phase 3, and most sim modes never print Goldor's line; treating it as P1 would leave the chat phase at P1 for the whole session and every feature gated on P3 inert. Only reached when the server address contains "p3sim"; Hypixel's handling is untouched.
      */
     private static void onSimRestart(String who) {
         simRestarts++;
@@ -276,8 +254,7 @@ public final class Floor7Tracker {
         FastLeapFeature.LOGGER.info("[FastLeap] p3sim {} line = sim (re)start -> phase={} stage={}", who, phase, stage);
     }
 
-    /** How many p3sim (re)starts have been heard since the mod loaded - a counter, so a feature can notice one
-     *  happened (killer560: a running AP3 chain must stop on a restart, "the fight reset") without a listener. */
+    /** How many p3sim (re)starts have been heard since the mod loaded, so a feature (a running AP3 chain must stop on a restart) can notice one without a listener. */
     public static int simRestartCount() {
         return simRestarts;
     }

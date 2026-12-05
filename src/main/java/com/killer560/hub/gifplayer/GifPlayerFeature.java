@@ -30,13 +30,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Loads every .gif in the killer560smod-gifs folder that's toggled on and loops each of them on
- * screen at once, independently, as its own draggable/resizable HUD overlay (reusing the same
- * HudElement system the RNG Meter overlay uses for position/scale - each gif gets its own element id
- * so they can each be positioned separately in the HUD editor). Each loaded gif keeps one
- * {@link DynamicTexture} for its whole animation - a frame advance overwrites its
- * {@link NativeImage}'s pixels in place (via the ABGR-packed setPixelABGR, verified against the real
- * 26.1.2 jar) and re-uploads, rather than allocating a new texture per frame.
+ * Loops every enabled GIF of the shared GIF folder on screen at once, each as its own draggable/resizable HUD element (one element id per GIF). Each keeps one {@link DynamicTexture} for its whole animation: a frame advance overwrites its {@link NativeImage}'s pixels in place and re-uploads, instead of allocating a texture per frame.
  */
 public final class GifPlayerFeature {
 
@@ -47,18 +41,13 @@ public final class GifPlayerFeature {
     public static final Path CACHE_FOLDER = ModPaths.config("killer560smod-gifs-cache");
 
     /**
-     * The GIF every install ships with (killer560, 2026-10-04: "take my gif for the dancing catgirl on my dungeons
-     * instance and make that show by default on every mod as a gif they have preinstalled"). It is read from the jar,
-     * not copied into the folder, so nothing on disk is ever written or overwritten. Its key is the filename of his
-     * own copy, so the HUD position and scale he already saved for that file apply to it, and a folder file of the
-     * same name takes its place rather than showing twice. It is toggled like any folder file (absent = on), and its
-     * frames were downscaled from 500px to 256px / 128 colors to keep the jar small (871 KB).
+     * The GIF every install ships with, read from the jar and never written to disk. Its key is the filename of the original copy, so a saved HUD position and scale apply to it, and a folder file of the same name replaces it instead of showing twice. It is toggled like any folder file (absent = on); its frames are downscaled to 256px / 128 colors to keep the jar small.
      */
     public static final String BUILTIN_NAME = "cute-anime-cat-girl-dancing-qb6oo9cgljjixtqf.gif";
     private static final String BUILTIN_RESOURCE = "/assets/killer560smod/gifs/dancing-catgirl.gif";
-    /** His own HUD scale for it in the Dungeons instance (0.4 of 256px, about 102 GUI px). */
+    /** Default HUD scale for it (0.4 of 256px, about 102 GUI px). */
     private static final float BUILTIN_DEFAULT_SCALE = 0.4f;
-    /** His own position: 18px down, about 11px in from the right edge. */
+    /** Default position: 18px down, about 11px in from the right edge. */
     private static final int BUILTIN_DEFAULT_Y = 18;
     private static final int BUILTIN_RIGHT_MARGIN = 11;
     private static volatile GifDecoder.GifImage builtinDecoded;
@@ -66,9 +55,7 @@ public final class GifPlayerFeature {
     /** Filename -> its loaded/playing state. Only present here while enabled and successfully decoded. */
     private static final Map<String, LoadedGif> loaded = new LinkedHashMap<>();
 
-    // register() runs during Fabric client init, before RenderSystem's GPU device exists yet - a
-    // real crash seen in the field ("Can't getDevice() before it was initialized"). The first load
-    // is deferred to the first actual HUD render call instead, by which point it's always ready.
+    // register() runs before RenderSystem's GPU device exists ("Can't getDevice() before it was initialized"), so the first load waits for the first HUD render call.
     private static boolean audioInitDone = false;
     /** The GIFs are not decoded until the feature first draws (switch on, Skyblock gate open) or reload() is called. */
     private static boolean gifsRequested = false;
@@ -112,7 +99,7 @@ public final class GifPlayerFeature {
     }
 
     public static void register() {
-        // The folder is not made here (2026-10-26: one empty folder per boot for everyone who never adds a GIF); the
+        // The folder is not made here (it would leave an empty folder for everyone who never adds a GIF); the
         // tab's Open Folder button makes it (ExternalOpen.path), and a missing folder lists as empty.
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("GifPlayerFeature",
                 client -> GifAudioFeature.tickSkyblockGate()));
@@ -260,7 +247,7 @@ public final class GifPlayerFeature {
         NativeImage image = new NativeImage(decoded.width(), decoded.height(), false);
         GifTextureUtil.writeFrame(image, decoded.frames().get(0).argb());
         // DynamicTexture's own (Supplier, NativeImage) constructor already creates the GPU texture
-        // and calls upload() internally (confirmed via javap) - no need to upload again here.
+        // and calls upload() internally - no need to upload again here.
         entry.texture = new DynamicTexture(() -> "killer560smod gif player: " + name, image);
         Minecraft.getInstance().getTextureManager().register(entry.textureId, entry.texture);
 
@@ -349,8 +336,8 @@ public final class GifPlayerFeature {
         if (!ready.isEmpty()) {
             drainReady();
         }
-        // killer560, 2026-10-11: "make it so gifs and dvds and whatnot dont show in the storage or any inventory".
-        // The switch first: it is off for nearly everyone, and the container test reads the screen (2026-10-15).
+        // GIFs and DVDs are not drawn over a storage or inventory screen.
+        // The switch first: it is off for nearly everyone, and the container test reads the screen.
         if (!GifPlayerConfig.getInstance().isEnabled() || com.killer560.hub.hud.GuiOverlays.containerOpen()) {
             return;
         }
@@ -365,7 +352,7 @@ public final class GifPlayerFeature {
         for (Map.Entry<String, LoadedGif> mapEntry : loaded.entrySet()) {
             LoadedGif entry = mapEntry.getValue();
             advanceFrame(entry, now, speed);
-            // byId, not a Stream: this loop runs for every loaded GIF every frame (2026-09-20, FPS pass).
+            // byId, not a Stream: this loop runs for every loaded GIF every frame.
             HudElement element = HudElementRegistry.byId(entry.elementId);
             if (element == null) {
                 continue;
@@ -410,7 +397,7 @@ public final class GifPlayerFeature {
             entry.lastFrameChangeAtMs = now;
         }
         entry.frameIndex = index;
-        // Every skipped frame used to be written and uploaded in turn - up to a full loop's worth after closing a chest.
+        // Writing and uploading every skipped frame in turn would cost up to a full loop's worth after closing a chest.
         GifTextureUtil.writeFrame(entry.texture.getPixels(), frames.get(index).argb());
         entry.texture.upload();
     }
@@ -496,8 +483,7 @@ public final class GifPlayerFeature {
 
     /**
      * Decodes a GIF by the name {@link #listedFileNames()} gives it: the built-in from the jar when no folder file has
-     * its name, otherwise the folder file. DVD uses this so the built-in Dancing Cat Girl can bounce too (killer560,
-     * 2026-10-11: "it doesn't show up for dvd").
+     * its name, otherwise the folder file. DVD uses this so the built-in Dancing Cat Girl can bounce too.
      */
     public static GifDecoder.GifImage decodeListed(String name) throws IOException {
         if (isBuiltinLoaded(name)) {

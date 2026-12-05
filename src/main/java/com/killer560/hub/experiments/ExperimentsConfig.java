@@ -13,25 +13,19 @@ import java.nio.file.Path;
 /** Persisted Experimentation Table solver settings. */
 public final class ExperimentsConfig {
 
-    /** Bumped when a saved file needs rewriting under new meaning. 1 = the 2026-09-30 split of the solver
-     *  from the automation (see {@link #enabled} and {@link #isAutonomousMode()}). Written by every
-     *  {@link #save()}; a file without it is pre-split and gets the one-time fix-up in {@link #load()}.
-     *  No setting's KEY changed in that split - only which of two now-independent toggles owns it. */
+    /** Bumped when a saved file needs rewriting under new meaning; written by every {@link #save()}. A file without it predates the
+     *  solver/automation split and gets the one-time fix-up in {@link #load()} (no key changed, only which toggle owns it). */
     private static final int CURRENT_CONFIG_VERSION = 3;
 
     /** Floor of Random Delay (max): 0 turns the jitter off. */
     public static final int MIN_DELAY_MS = 0;
     public static final int MAX_DELAY_MS = 1000;
-    /** Floor of Click Delay and First Click Delay, enforced by the setters, the loader and the sliders alike
-     *  (2026-10-15). Until then both went down to 0, which clicks every client tick (20 a second); nothing in the
-     *  click path itself stops a config from asking for that. 150 ms is three ticks, and the testkit's own fast
-     *  Auto E-Table runs have always used it. */
+    /** Floor of Click Delay and First Click Delay, enforced by the setters, the loader and the sliders alike: below it the click path
+     *  would click every client tick (20 a second). 150 ms is three ticks, what the testkit's fast Auto E-Table runs use. */
     public static final int MIN_CLICK_DELAY_MS = 150;
 
-    // killer560's own settings (2026-10-15: "make sure these are the default settings for anyone when they use auto
-    // etable"). A fresh install, a missing key and a profile reset all give these; see load() for older files. Except
-    // (killer560, same day): the three Superpairs skips and the Titanic purchase stay OFF by default, and an older file
-    // keeps whatever it says for them.
+    // The owner's own settings are the defaults for a fresh install, a missing key and a profile reset (see load() for older files).
+    // The three Superpairs skips and the Titanic purchase stay OFF by default, and an older file keeps what it says for them.
     public static final boolean DEFAULT_SUPERPAIRS_VALUABLE_ONLY = false;
     public static final boolean DEFAULT_SKIP_GRAND_EXP_BOTTLES = false;
     public static final boolean DEFAULT_SKIP_GUARDIAN_PETS = false;
@@ -45,16 +39,14 @@ public final class ExperimentsConfig {
     public static final int MAX_AUTO_RENEW_COUNT = 3;
     public static final double MIN_TITANIC_MAX_PRICE = 0;
     public static final double MAX_TITANIC_MAX_PRICE = 3_000_000;
-    // killer560, 2026-10-19: Explore Before Claiming, its value threshold, and T7 Drops First. All off by default,
-    // so a default install plays Superpairs exactly as before.
+    // Explore Before Claiming, its value threshold and T7 Drops First: all off by default, so a default install plays Superpairs as before.
     public static final boolean DEFAULT_SUPERPAIRS_EXPLORE_FIRST = false;
     public static final boolean DEFAULT_SUPERPAIRS_T7_FIRST = false;
     public static final double MIN_SUPERPAIRS_SKIP_VALUE = 0;
     public static final double MAX_SUPERPAIRS_SKIP_VALUE = 3_000_000;
     public static final double SUPERPAIRS_SKIP_VALUE_STEP = 100_000;
     public static final double DEFAULT_SUPERPAIRS_SKIP_VALUE = 1_000_000;
-    /** First Click Delay had no ceiling while it was a typed box; the slider that replaced it (2026-10-04)
-     *  needs one. 3s is three times the default, and a saved value above it loads clamped. */
+    /** The First Click Delay slider needs a ceiling: 3 s is three times the default, and a saved value above it loads clamped. */
     public static final int MAX_FIRST_CLICK_DELAY_MS = 3000;
     /** Every delay slider in the Auto E-Table section moves in steps of this many ms. */
     public static final int DELAY_STEP_MS = 50;
@@ -64,98 +56,64 @@ public final class ExperimentsConfig {
 
     private static ExperimentsConfig instance;
 
-    /** The SOLVER: slot highlighting, the solver's own game-state observation, click protection. Since
-     *  the 2026-09-30 split (killer560: "The solver should be its own setting") this is no longer a master
-     *  switch over the automation as well - {@link #isAutonomousMode()} is now independent of it, so the
-     *  solver can be run with no automation (the old "Solver Only" mode), the automation with no
-     *  highlights, or both. Same {@code "enabled"} JSON key and same default as before the split. */
+    /** The SOLVER: slot highlighting, game-state observation, click protection. Independent of {@link #isAutonomousMode()}, so the solver
+     *  can run with no automation, the automation with no highlights, or both. */
     private boolean enabled = false;
     private boolean superpairsEnabled = true;
-    /** Superpairs Overview HUD (killer560, 2026-11-01: "show how many things are left for superpairs ... like
-     *  another mod's"): found rewards and powerups, undiscovered pairs and powerups, beside the board. ON by default. */
+    /** Superpairs Overview HUD: found rewards and powerups, undiscovered pairs and powerups, beside the board. ON by default. */
     private boolean superpairsHudEnabled = true;
-    /** false (default) = pair every revealed match; true = skip the plain "Experience" reward tiles
-     *  (always a dye-family item - see {@link ExperimentSolver#isValuablePair}) and pair everything
-     *  else - useful since Superpairs clicks are a limited resource (base amount plus whatever bonus
-     *  Chronomatron/Ultrasequencer earned), so killer560 may want to spend them on the non-plain-XP
-     *  pairs instead. */
+    /** false (default) = pair every revealed match; true = skip the plain "Experience" reward tiles (a dye-family item, see
+     *  {@link ExperimentSolver#isValuablePair}), since Superpairs clicks are limited, so they go to the other pairs. */
     private boolean superpairsValuableOnly = DEFAULT_SUPERPAIRS_VALUABLE_ONLY;
-    /** Never pair a Grand Experience Bottle (Titanics still paired) - killer560, 2026-10-05. */
+    /** Never pair a Grand Experience Bottle (Titanics still paired). */
     private boolean skipGrandExpBottles = DEFAULT_SKIP_GRAND_EXP_BOTTLES;
-    /** Never pair a Guardian pet, any rarity - killer560, 2026-10-05. */
+    /** Never pair a Guardian pet, any rarity. */
     private boolean skipGuardianPets = DEFAULT_SKIP_GUARDIAN_PETS;
-    /** Never pair a Metaphysical Serum - killer560, 2026-10-18 ("dodge just like it does for the other dodge settings"). */
+    /** Never pair a Metaphysical Serum. */
     private boolean skipMetaphysicalSerums = DEFAULT_SKIP_METAPHYSICAL_SERUMS;
-    /** Superpairs leaves every reward worth no more than {@link #superpairsSkipValueCoins} until the board is known
-     *  (the same point the skipped kinds wait for), then goes back for them - killer560, 2026-10-19. */
+    /** Superpairs leaves every reward worth no more than {@link #superpairsSkipValueCoins} until the board is known (the point the
+     *  skipped kinds wait for), then goes back for them. */
     private boolean superpairsExploreFirst = DEFAULT_SUPERPAIRS_EXPLORE_FIRST;
     /** With {@link #superpairsExploreFirst}: a reward worth more than this is claimed at once. 0-3,000,000 in steps
      *  of 100,000. */
     private double superpairsSkipValueCoins = DEFAULT_SUPERPAIRS_SKIP_VALUE;
-    /** A T7 book (an enchant at its true max of VII, Enchant Colors' Perfect tier) is claimed before anything but the
-     *  Nadeshiko Dye, and nothing else is claimed until it is - killer560, 2026-10-19. The dye itself always comes
-     *  first, with this on or off ({@code ExperimentSolver#isPriorityDye}). */
+    /** A T7 book (an enchant at its true max of VII, Enchant Colors' Perfect tier) is claimed before anything but the Nadeshiko Dye,
+     *  and nothing else is claimed until it is. The dye always comes first, on or off ({@code ExperimentSolver#isPriorityDye}). */
     private boolean superpairsT7First = DEFAULT_SUPERPAIRS_T7_FIRST;
     private int delayMs = DEFAULT_DELAY_MS;
-    /** The AUTOMATION ("Auto E-Table"): the mod opens Chronomatron/Ultrasequencer, picks the highest tier
-     *  itself, clicks the puzzles, claims rewards and buys renews, so the whole thing can be left running
-     *  AFK. Until 2026-09-30 this was one half of a two-way Mode switch under {@link #enabled} - the other
-     *  half being "Solver Only" - which made the solver unreachable as a setting of its own. It is now an
-     *  independent toggle: same {@code "autonomousMode"} JSON key, same default (off), but no longer
-     *  requires {@code enabled}. */
+    /** The AUTOMATION ("Auto E-Table"): opens Chronomatron/Ultrasequencer, picks the highest tier, clicks the puzzles, claims rewards
+     *  and buys renews, so it can run AFK. An independent toggle (JSON key {@code "autonomousMode"}, default off); does not require {@code enabled}. */
     private boolean autonomousMode = false;
-    /** Extra one-time wait before the first click of EACH newly-revealed round inside Chronomatron/
-     *  Ultrasequencer specifically (see {@link ExperimentSolver}) - every other click, and every
-     *  menu-navigation click, is unaffected by this setting. */
+    /** Extra one-time wait before the first click of EACH newly revealed round in Chronomatron/Ultrasequencer only (see
+     *  {@link ExperimentSolver}); no other click is affected. */
     private int firstClickDelayMs = DEFAULT_FIRST_CLICK_DELAY_MS;
     private ExperimentStopStrategy stopStrategy = ExperimentStopStrategy.MAX_CLICKS;
-    /** Only takes effect while autonomousMode is also on - blocks killer560's own mouse/keyboard input
-     *  to container screens while autonomous mode is running, so an accidental click/keypress can't
-     *  interfere with it. Never affects the mod's own synthetic clicks, which go straight through
-     *  MultiPlayerGameMode.handleContainerInput(...) rather than the screen's input handlers. */
+    /** Only while autonomousMode is on: blocks the player's own mouse/keyboard input to container screens so a stray click cannot interfere.
+     *  The mod's synthetic clicks go through MultiPlayerGameMode.handleContainerInput(...) and are never affected. */
     private boolean blockInputEnabled = false;
-    /** How many "Renew Experiments" charge-purchases to make per day, 0-3, matching Hypixel's own
-     *  real "You've renewed N/3 charges today!" cap - 0 (default) means never auto-buy. */
+    /** How many "Renew Experiments" charges to buy per day, 0-3 (Hypixel's "You've renewed N/3 charges today!" cap); 0 (default) never buys. */
     private int autoRenewCount = DEFAULT_AUTO_RENEW_COUNT;
-    /** Max Bazaar buy price (coins) autonomous mode will pay to instantly buy a Titanic Experience
-     *  Bottle when the table's own "Missing experience?" prompt shows up - 0 means never auto-buy
-     *  (the default was 0 from 2026-10-15 to 2026-11-24, 1,000,000 since: killer560, 11-24). No practical minimum beyond 0; capped at
-     *  3,000,000 per killer560's own limit. */
+    /** Max Bazaar buy price (coins) autonomous mode pays to instantly buy a Titanic Experience Bottle when the table's "Missing experience?"
+     *  prompt shows; 0 never buys. Default 1,000,000, capped at 3,000,000. */
     private double titanicMaxPriceCoins = DEFAULT_TITANIC_MAX_PRICE;
-    /** Random extra delay (0-1000ms) added on top of whatever fixed delay already decided it was
-     *  time to click - applies to every click the mod performs (solver clicks, menu navigation,
-     *  claiming rewards, buying charges/bottles), per killer560's explicit "added onto any click it
-     *  performs." 0 disables it; 50 ms by default since 2026-10-15. It only ever ADDS time: the gap
-     *  between two clicks is at least Click Delay whatever the jitter draws (see ExperimentsFeature). */
+    /** Random extra delay (0-1000 ms) added on top of the fixed delay of every click the mod performs; 0 disables it, default 50 ms.
+     *  It only ever ADDS time: the gap between two clicks is at least Click Delay whatever the jitter draws (see ExperimentsFeature). */
     private int randomDelayMaxMs = DEFAULT_RANDOM_DELAY_MAX_MS;
-    /** Autonomous mode only: before starting/resuming a run, back out to {@code /pets} and equip the
-     *  best owned Guardian (highest rarity, then highest level), then reopen the table - once per
-     *  run. ON by default since 2026-10-04 (killer560: "For auto etable have auto swap to guardian pet on by
-     *  default"); a saved file keeps whatever it already says. */
+    /** Autonomous mode only: before starting or resuming a run, back out to {@code /pets}, equip the best owned Guardian (highest
+     *  rarity, then level), then reopen the table, once per run. ON by default; a saved file keeps what it says. */
     private boolean autoSwapGuardianPet = true;
-    /** Solver Only mode only: while on (default), a manual click on the wrong Chronomatron/
-     *  Ultrasequencer slot is swallowed instead of reaching the game, per
-     *  {@link ExperimentsFeature#shouldBlockManualMisclick}. Holding Shift always bypasses the block
-     *  regardless of this setting; this toggle only controls whether the protection exists at all for
-     *  a plain (non-Shift) click. Previously always-on with no way to disable - promoted to a real
-     *  setting per killer560's request (2026-09-08). */
+    /** Solver Only mode only: while on (default), a manual click on the wrong Chronomatron/Ultrasequencer slot is swallowed (see
+     *  {@link ExperimentsFeature#shouldBlockManualMisclick}); Shift always bypasses it. This toggle controls whether the protection exists. */
     private boolean clickProtectionEnabled = true;
-    /** Solver Only mode only: sends a real client-side chat message once the max-clicks threshold
-     *  (the same "Chain of N:"/"Series of N:" lore auto-detection Autonomous mode's MAX_CLICKS stop
-     *  strategy uses) is reached, since Solver Only never stops or announces anything on its own.
-     *  Per killer560's request (2026-09-08). Extended (2026-09-15 roadmap) to fire in BOTH Solver Only
-     *  and Autonomous mode, and to Superpairs when its "Remaining Clicks" counter hits 0. Still purely
-     *  a local chat message + UI sound, hence still default ON. */
+    /** Sends a client-side chat message once the max-clicks threshold (the same "Chain of N:"/"Series of N:" lore detection as
+     *  Autonomous mode's MAX_CLICKS stop) is reached, in Solver Only and Autonomous mode, and for Superpairs when "Remaining Clicks"
+     *  hits 0. Local chat plus a UI sound only, so default ON. */
     private boolean notifyMaxClicksReached = true;
-    /** Experimentation Table profit tracker (see {@link ExperimentsProfitTracker}) - purely
-     *  observational logging of claimed rewards/XP/Bits, independent of the solver toggle. ON by
-     *  default since 2026-10-04 (killer560: "Make all profit trackers on by default"). */
+    /** Experimentation Table profit tracker (see {@link ExperimentsProfitTracker}): observational logging of claimed rewards/XP/Bits,
+     *  independent of the solver toggle. ON by default. */
     private boolean profitTrackerEnabled = false;
-    /** Superpairs' flat 1000ms confirm-timeout is extended by however long the server stalls while a
-     *  click waits (see {@code ExperimentSolver#superpairsConfirmTimeoutMs} and {@link com.killer560.hub.util.ServerLag}).
-     *  With no lag it changes nothing. The fixed "Timeout Margin" it used to carry was removed on
-     *  2026-10-04 (killer560: "that shouldn't have a margin"); an old file's {@code superpairsTimeoutMarginMs}
-     *  key is simply no longer read. */
+    /** Superpairs' flat 1000 ms confirm timeout is extended by however long the server stalls while a click waits (see
+     *  {@code ExperimentSolver#superpairsConfirmTimeoutMs} and {@link com.killer560.hub.util.ServerLag}); with no lag it changes nothing. */
     private boolean superpairsAdaptiveTimeout = false;
 
     private ExperimentsConfig() {
@@ -201,9 +159,8 @@ public final class ExperimentsConfig {
             String json = Files.readString(CONFIG_PATH, StandardCharsets.UTF_8);
             JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
             int version = ConfigJson.getInt(obj, "configVersion", 0);
-            // Each key is read on its own and falls back to its default when it is missing or not a value of the
-            // right kind. Until 2026-10-15 one bad value (a hand-edited "delayMs": "fast") threw out of the whole
-            // read and every setting in the file was lost to the defaults.
+            // Each key is read on its own and falls back to its default when missing or not a value of the right kind, so one bad hand-edited
+            // value (e.g. "delayMs": "fast") cannot throw out the whole file.
             ExperimentsConfig cfg = new ExperimentsConfig();
             BOOLS.load(cfg, obj);
             cfg.superpairsValuableOnly = ConfigJson.getBool(obj, "superpairsValuableOnly", DEFAULT_SUPERPAIRS_VALUABLE_ONLY);
@@ -222,19 +179,14 @@ public final class ExperimentsConfig {
             double titanic = ConfigJson.getDouble(obj, "titanicMaxPriceCoins", DEFAULT_TITANIC_MAX_PRICE);
             cfg.titanicMaxPriceCoins = Math.max(MIN_TITANIC_MAX_PRICE, Math.min(MAX_TITANIC_MAX_PRICE, titanic));
             cfg.randomDelayMaxMs = clampInt(obj, "randomDelayMaxMs", DEFAULT_RANDOM_DELAY_MAX_MS, MIN_DELAY_MS, MAX_DELAY_MS);
-            // One-time fix-up for a file written before the 2026-09-30 solver/automation split. Back then
-            // "enabled: false" meant the WHOLE Experimentation Table feature was off and "autonomousMode"
-            // was a dead leftover underneath it; now the two are independent, so that file would otherwise
-            // come back with the automation newly live. Keyed off the version so it can only ever happen
-            // once - applying it on every load would permanently couple the two toggles back together and
-            // silently undo "solver off, automation on".
+            // One-time fix-up for a file written before the solver/automation split: "enabled: false" then meant the WHOLE feature was off and
+            // "autonomousMode" a dead leftover, so it would come back with the automation newly live. Keyed off the version so it runs once;
+            // every load would couple the two toggles again and undo "solver off, automation on".
             if (version < 1 && !cfg.enabled) {
                 cfg.autonomousMode = false;
             }
-            // Version 2 (2026-10-15): killer560's delays became the defaults. A file written before then gets the
-            // new default for every delay still at the OLD default (it was never chosen), and keeps every one its
-            // owner changed. The skips are not migrated: their defaults did not change. The
-            // delay floor needs no step here: clampInt already raised anything below MIN_CLICK_DELAY_MS.
+            // Version 2: the owner's delays became the defaults. A file below it gets the new default for every delay still at the OLD default
+            // (never chosen) and keeps the ones its owner changed. Skips are not migrated; the delay floor is enforced by clampInt.
             if (version < 2) {
                 if (clampInt(obj, "delayMs", OLD_DEFAULT_DELAY_MS, 0, MAX_DELAY_MS) == OLD_DEFAULT_DELAY_MS) {
                     cfg.delayMs = DEFAULT_DELAY_MS;
@@ -247,8 +199,8 @@ public final class ExperimentsConfig {
                     cfg.randomDelayMaxMs = DEFAULT_RANDOM_DELAY_MAX_MS;
                 }
             }
-            // Version 3 (2026-11-24): the price defaults to 1,000,000. A file below version 3 holding 0 got it from the
-            // old default, never chosen, so it moves once; a 0 set on the version-3 file stays.
+            // Version 3: the price defaults to 1,000,000. A file below it holding 0 got that from the old default, so it moves once; a 0 set on
+            // the version-3 file stays.
             if (version < 3 && ConfigJson.getDouble(obj, "titanicMaxPriceCoins", 0) <= 0) {
                 cfg.titanicMaxPriceCoins = DEFAULT_TITANIC_MAX_PRICE;
             }
@@ -258,12 +210,12 @@ public final class ExperimentsConfig {
         }
     }
 
-    /** The defaults before 2026-10-15, for {@link #load()}'s version-2 step only. */
+    /** The delay defaults before version 2, for {@link #load()}'s version-2 step only. */
     private static final int OLD_DEFAULT_DELAY_MS = 200;
     private static final int OLD_DEFAULT_FIRST_CLICK_DELAY_MS = 1000;
 
-    /** An int setting clamped to {@code [min, max]}; {@code def} when missing, not a number, or NaN. Read as a
-     *  double so an out-of-range number clamps instead of overflowing an int. */
+    /** An int setting clamped to {@code [min, max]}; {@code def} when missing, not a number, or NaN. Read as a double so an
+     *  out-of-range number clamps instead of overflowing an int. */
     private static int clampInt(JsonObject obj, String key, int def, int min, int max) {
         double v = ConfigJson.getDouble(obj, key, def);
         return (int) Math.max(min, Math.min(max, Math.round(v)));
@@ -289,8 +241,7 @@ public final class ExperimentsConfig {
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
-    /** @return whether the SOLVER (highlights, observation, click protection) is on. Since 2026-09-30 this
-     *  no longer gates the automation - see {@link #isAutonomousMode()}. */
+    /** @return whether the SOLVER (highlights, observation, click protection) is on; it does not gate the automation, see {@link #isAutonomousMode()}. */
     public boolean isEnabled() {
         return enabled && com.killer560.hub.util.SkyblockGate.allows();
     }
@@ -389,18 +340,9 @@ public final class ExperimentsConfig {
         this.delayMs = Math.max(MIN_CLICK_DELAY_MS, Math.min(MAX_DELAY_MS, delayMs));
     }
 
-    /** Gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED} - per killer560's explicit
-     *  split (2026-09-08) between a "legit" public build (everything except Autonomous auto-clicking,
-     *  which is a real macro against Hypixel's rules) and a "cheat" build (everything, including it).
-     *  Deliberately gated HERE, the single real source every autonomous code path already checks
-     *  through {@code isAutonomousMode()}, rather than at each individual call site - means the legit
-     *  jar can never run Autonomous mode even if a saved config.json has {@code autonomousMode: true}
-     *  in it (e.g. copied from a cheat-build install), since the raw field is never what gets read.
-     *  <p>
-     *  The Skyblock gate moved INTO this method on 2026-09-30, when the automation stopped hanging off
-     *  {@link #isEnabled()}: it used to inherit that gate for free because every autonomous code path went
-     *  through {@code isEnabled()} first, and an independent toggle would otherwise have been able to run
-     *  off Skyblock entirely. Same reason it is gated here and not at each call site. */
+    /** Gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED} HERE, the one source every autonomous path checks, so the legit
+     *  jar can never run Autonomous mode even with {@code autonomousMode: true} in a copied config. Also gated on Skyblock, since this toggle
+     *  no longer inherits that gate from {@link #isEnabled()}. */
     public boolean isAutonomousMode() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && autonomousMode
                 && com.killer560.hub.util.SkyblockGate.allows();
@@ -490,8 +432,7 @@ public final class ExperimentsConfig {
         this.profitTrackerEnabled = profitTrackerEnabled; com.killer560.hub.util.FeatureBits.changed();
     }
 
-    /** Gated like {@link #isAutonomousMode()} - the confirm-timeout only ever applies to Autonomous
-     *  Superpairs auto-clicking, which the legit build can never run. */
+    /** Gated like {@link #isAutonomousMode()}: the confirm timeout only applies to Autonomous Superpairs auto-clicking. */
     public boolean isSuperpairsAdaptiveTimeout() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && superpairsAdaptiveTimeout;
     }

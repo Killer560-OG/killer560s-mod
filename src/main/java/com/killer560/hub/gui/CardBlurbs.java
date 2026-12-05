@@ -6,8 +6,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The one-line description on each feature card (killer560, 2026-10-15: "the descriptions are very short and do not have
- * ... to show the description is too long to fit"). Keyed by the tab class's simple name. Each must word-wrap into the card
+ * The one-line description on each feature card.
+ * ... Keyed by the tab class's simple name. Each must word-wrap into the card
  * at its narrowest ({@link FeatureCards#CARD_MIN_W}) without a cut: about 40 characters when the card's name takes one
  * line, 28 when it takes two. The long text is the hover tooltip ({@link FeatureCards#longDescription}). The testkit's
  * 1060 measures every card.

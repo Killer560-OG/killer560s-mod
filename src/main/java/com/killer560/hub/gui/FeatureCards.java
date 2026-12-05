@@ -11,7 +11,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * What a feature card shows for a tab (Option A menu, 2026-10-12): its master switch and its one-line description.
+ * What a feature card shows for a tab: its master switch and its one-line description.
  *
  * <p>Both come from the tab's own widgets, built off-screen the way the menu search always has ({@code BaseTab
  * #widgetsMatchSearch}): the switch is the button {@link BaseTab#masterToggle} picks, and pressing it on a card runs that
@@ -48,7 +48,7 @@ public final class FeatureCards {
      * <p>Kept per tab until one of its inputs changes - the card's size, the switch, the Show In Menu setting, the
      * description, the font object or the Fonts setting (and every {@link #clear}, which the menu's {@code init} runs on
      * a resize or reload). Word-wrapping every visible card every frame was about a fifth of the menu's allocation
-     * (95-perf-screens JFR, fps-gui-1015): {@code String.split} with a regex, a candidate string per word, a width each.
+     * (String.split with a regex, a candidate string per word, a width each).
      */
     public static CardText cardText(BaseTab tab, int w, int h, boolean hasSwitch) {
         boolean show = DescriptionConfig.getInstance().menuShown();

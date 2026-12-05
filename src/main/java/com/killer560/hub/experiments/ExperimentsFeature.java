@@ -49,35 +49,12 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.ThemeAccent;
 
 /**
- * Runs off the client tick, reads whatever container screen is open, and does two completely different
- * things that are, since 2026-09-30, two INDEPENDENT settings rather than the two halves of one Mode
- * switch (killer560: "The solver should be its own setting"). {@link ExperimentsConfig#isEnabled()} owns
- * the solver, {@link ExperimentsConfig#isAutonomousMode()} owns the automation, and either, both or
- * neither can be on:
- * <ul>
- *   <li><b>Autonomous</b> - the real auto-clicking bot: clicks the required slot via the CLONE (Pick
- *   Block) interaction, which doesn't move/consume items, and also auto-navigates menus, claims
- *   rewards, and buys renews/XP bottles (see {@link ExperimentNavigator}). This is real automated
- *   input with no human action behind each click, the kind of thing Hypixel's rules on macros/
- *   autoclickers target directly.</li>
- *   <li><b>Solver</b> - per killer560's explicit correction (2026-09-06): this must never click
- *   anything. It only calls {@link ExperimentSolver#observe} (the same tested game-state tracking the
- *   bot itself relies on) and highlights the correct slot(s) on screen - the exact same idea as
- *   the "Next Click Helper." A human using only this mode is doing 100% manual clicking; the
- *   mod just tells them where to click.</li>
- * </ul>
+ * Runs off the client tick on open container screens. Solver ({@link ExperimentsConfig#isEnabled()}) only highlights and never clicks; Autonomous ({@link ExperimentsConfig#isAutonomousMode()}) auto-clicks via CLONE clicks and navigates menus (see {@link ExperimentNavigator}). Independent settings.
  */
 public final class ExperimentsFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-experiments");
-    // Real Hypixel reward caps, confirmed by killer560 directly (2026-09-06): the maximum Enchanting Exp
-    // reward is paid out once you pass 15 notes on Chronomatron or 20 numbers on Ultrasequencer -
-    // going further gives literally nothing more, regardless of tier (e.g. Metaphysical caps at
-    // 90,000 XP for Chronomatron / 140,000 XP for Ultrasequencer specifically, but the ROUND count
-    // that triggers the cap - 15/20 - is the same across every tier). An earlier "no cap, reward
-    // scales forever" conclusion drawn from a single completed run (140,000 XP at round 35) was wrong -
-    // that number IS the real Metaphysical Ultrasequencer cap, it just doesn't prove anything about
-    // whether stopping earlier at round 20 would have paid the same (it does).
+    // Hypixel pays the max Enchanting Exp once you pass these round counts; more rounds give nothing, whatever the tier.
     private static final int CHRONOMATRON_REWARD_CAP = 15;
     private static final int ULTRASEQUENCER_REWARD_CAP = 20;
 
@@ -85,10 +62,7 @@ public final class ExperimentsFeature {
     private static final ExperimentNavigator NAVIGATOR = new ExperimentNavigator();
     private static final GuardianPetSwapper GUARDIAN_SWAPPER = new GuardianPetSwapper();
     private static String lastTitle = "";
-    /** When the last PUZZLE click (Chronomatron/Ultrasequencer) actually went out - the solver paces its next click
-     *  from here. It was the time the click was DECIDED until 2026-10-15, while Random Delay sends it up to that many
-     *  ms later: one click decided at t and sent at t+jitter, the next decided at t+delay and sent with no jitter,
-     *  were Click Delay minus the jitter apart (or reversed outright when the jitter beat Click Delay). */
+    /** When the last PUZZLE click actually went out (not when it was decided); the solver paces its next click from here. */
     private static long lastClickAtMs = 0L;
     /** When the last automated click of any kind actually went out; see {@link #gateGatedClick}'s spacing. */
     private static long lastClickSentAtMs = 0L;
@@ -96,28 +70,15 @@ public final class ExperimentsFeature {
      *  nothing else until it goes, so two puzzle clicks can never be queued at once. */
     private static boolean puzzleClickInFlight = false;
     private static long puzzleClickDecidedAtMs = 0L;
-    /** A click in flight longer than this was lost somewhere (it cannot be: every path sends or abandons it); stop
-     *  waiting on it rather than stall the round. Covers the longest jitter, the spacing wait and the gate budget. */
+    /** A click in flight longer than this was lost; stop waiting rather than stall the round. */
     private static final long PUZZLE_CLICK_STALE_MS = 5_000L;
     private static long lastExitAttemptAtMs = 0L;
-    /** Rounds needed for max bonus on the CURRENT game, read off real "Chain of N:"/"Series of N:"
-     *  lore by the navigator on the way in - -1 means none was seen, fall back to the configured
-     *  default. */
+    /** Rounds for max bonus on the current game, read from "Chain of N:"/"Series of N:" lore; -1 = use the configured default. */
     private static int activeRoundsNeeded = -1;
-    /** Solver Only's max-clicks chat notification only ever fires once per round - reset alongside
-     *  {@link #activeRoundsNeeded} whenever {@link #logModeChangeIfAny} sees the puzzle mode change. */
+    /** Solver Only's max-clicks chat notice fires once per round; reset with {@link #activeRoundsNeeded}. */
     private static boolean maxClicksNotifiedThisRound = false;
-    /** The entity killer560 himself last right-clicked - captured passively via {@link UseEntityCallback}
-     *  (never our own synthetic clicks, which go through {@code handleContainerInput} and never fire
-     *  this), so this stays pinned to the real Experimentation Table entity for as long as killer560
-     *  doesn't manually right-click something else while autonomous mode runs. Used to simulate
-     *  right-clicking it again after claiming rewards closes the menu - see {@link #maybeReopenTable}. */
     /**
-     * The table entity, remembered so the reopen can right-click it.
-     *
-     * <p>Cleared on a world change. Holding an Entity holds its whole ClientLevel, so leaving it set kept the
-     * last world in memory for as long as the session lasted - and the reopen could also fire at an entity
-     * from a different world entirely.
+     * The table entity the player last right-clicked (passively via {@link UseEntityCallback}), kept to reopen the table; cleared on world change since an Entity pins its whole ClientLevel.
      */
     private static Entity lastInteractedEntity = null;
 
@@ -132,108 +93,63 @@ public final class ExperimentsFeature {
             lastInteractedEntity = null;
         }
     }
-    /** 0 = no reopen pending; otherwise the timestamp at/after which {@link #maybeReopenTable} should
-     *  fire, set to "now + 1s" the moment a claim closes the table - per killer560's "have it right click
-     *  again a short amount of time after maybe 1s to reopen the menu." */
+    /** 0 = none pending; else when {@link #maybeReopenTable} fires (1 s after a claim closes the table). */
     private static long pendingReopenAtMs = 0L;
-    /** Actions awaiting their (optionally jittered) fire time - see {@link #scheduleAction}. Almost
-     *  always 0-1 entries; a List keeps the rare same-tick double-action (e.g. a claim click AND a
-     *  nav click landing together) from clobbering each other the way a single pending slot would.
-     *  Generalized (2026-09-06) from a click-only list to arbitrary actions per killer560's "make sure
-     *  the random delay is actually working on everything" - screen closes and /pets command sends
-     *  previously fired synchronously with no jitter at all, unlike real container clicks. */
+    /** Actions awaiting their (jittered) fire time; a list so a same-tick claim and nav click do not clobber each other. */
     private static final List<PendingAction> pendingActions = new ArrayList<>();
-    /** The most recent cell snapshot taken while a puzzle mode was active - cached so the highlight
-     *  renderer (a separate call, from the Gui mixin hook) can reuse it without re-reading the menu,
-     *  and so Superpairs highlighting can confirm a remembered match is still currently valid. Empty
-     *  whenever no puzzle is active. */
+    /** Latest cell snapshot while a puzzle mode is active, reused by the highlight renderer; empty otherwise. */
     private static List<ExperimentSolver.Cell> lastCells = List.of();
-    /** Whether the menu's carried item was already non-empty last tick, for the accidental-pickup guard
-     *  in {@link #tickUnsafe} - so it only fires the corrective clear once per pickup (the rising edge)
-     *  instead of re-sending it every tick the cursor happens to still be non-empty. */
+    /** Carried item was non-empty last tick; makes the accidental-pickup clear fire once per pickup. */
     private static boolean wasHoldingCarriedItem = false;
-    /** Real item snapshot of every Superpairs slot the instant it's genuinely visible (uncovered),
-     *  keyed by slot - per killer560's "show everything as the default item texture... instead of the
-     *  glass pane for that box." A known-but-currently-recovered tile (flipped back to its covering
-     *  glass pane, the normal memory-game behavior) still needs SOMETHING to render, since the real
-     *  vanilla item render only ever shows what's ACTUALLY in the slot right now. Mirrors the
-     *  {@code superpairsSlotMap: MutableMap<Int, SafeItemStack>}. Slot keys are a small fixed range
-     *  (9-44) that just get overwritten round after round, so this never grows unbounded. */
+    /** Real item of every visible Superpairs slot (keys 9-44, bounded), so a re-covered known tile can still render. */
     private static final Map<Integer, ItemStack> superpairsIconCache = new HashMap<>();
     private static final int HIGHLIGHT_SEQUENCE_COLOR = 0xFF00FF00;
-    /** The slot to click AFTER the next one (Chronomatron/Ultrasequencer) - shown one step ahead in
-     *  orange, per killer560's explicit "highlight the one i should click now in green and the next one in
-     *  order orange" (2026-09-06). */
+    /** The click after the next (Chronomatron/Ultrasequencer), shown one step ahead in orange. */
     private static final int HIGHLIGHT_FOLLOWING_CLICK_COLOR = 0xFFFFA500;
-    /** A Superpairs pair the solver knows matches (both slots' identities remembered) but hasn't
-     *  actually been linked/found yet - see {@link #HIGHLIGHT_CONFIRMED_MATCH_COLOR} for once it has. */
+    /** A Superpairs pair known to match but not yet linked; see {@link #HIGHLIGHT_CONFIRMED_MATCH_COLOR}. */
     private static final int HIGHLIGHT_MATCH_COLOR = 0xFFFFD700;
-    /** A known-but-not-yet-matched Superpairs single (its partner hasn't turned up yet) - distinct from
-     *  a known pair (gold)/confirmed pair (green) so it's visually obvious at a glance which is which. */
+    /** A known Superpairs single whose partner has not turned up. */
     private static final int HIGHLIGHT_KNOWN_SINGLE_COLOR = 0xFF00BFFF;
-    /** A Superpairs pair that's actually been linked together and found (both tiles currently revealed
-     *  at once - see {@link ExperimentSolver#superpairsConfirmedMatches}), not just known - per
-     *  killer560's request (2026-09-08) to tell the two states apart visually. Same green as
-     *  {@link #HIGHLIGHT_SEQUENCE_COLOR} - unrelated features, just reusing the same "done/correct"
-     *  color. */
+    /** A Superpairs pair actually linked (both tiles revealed, see {@link ExperimentSolver#superpairsConfirmedMatches}). */
     private static final int HIGHLIGHT_CONFIRMED_MATCH_COLOR = 0xFF00FF00;
     private static final int SLOT_SIZE = 16;
-    /** Per killer560's explicit request: autonomous mode never starts clicking into games on its own the
-     *  instant the table opens - it waits for a real click on the "Start ETable" overlay button
-     *  first (see {@link #shouldShowStartButton()}), so the Guardian-pet swap always gets to run
-     *  first and killer560 always gets a deliberate say in when the macro portion begins. Reset only on
-     *  world change, same lifecycle as the navigator's own "done this run" flags - once armed, it
-     *  stays armed for the rest of the session unless something actually interrupts that (leaving/
-     *  rejoining the world). */
+    /** Autonomous mode waits for a real click on "Start ETable" so the Guardian-pet swap runs first; reset only on world change. */
     private static boolean armed = false;
 
     private record PendingAction(Runnable action, long fireAtMs) {
     }
 
-    // Diagnostic-only state, not used by the solver itself - just tracked so log lines only fire on
-    // an actual change instead of once per tick (20/sec).
+    // Only so log lines fire on a change, not every tick.
     private static ExperimentSolver.Mode lastLoggedMode = ExperimentSolver.Mode.NONE;
 
     public static void register() {
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("ExperimentsFeature", client -> tick()));
-        // Escape and the Emergency Cancel Key stop a run, nothing else (killer560, 2026-11-01); the press that stops it
-        // is swallowed, so it lands on nothing and the board stays open to finish by hand.
+        // Escape and the Emergency Cancel Key stop a run; the press is swallowed so the board stays open.
         com.killer560.hub.macrostop.MacroStop.register("Auto E-Table", com.killer560.hub.macrostop.MacroStop.Kind.CLICK,
                 () -> armed, ExperimentsFeature::stopRun, com.killer560.hub.macrostop.MacroStop.SWALLOW_STOP);
         // Superpairs' Adaptive Timeout extends its confirm wait by however long the server stalls.
         com.killer560.hub.util.ServerLag.register();
-        // Profit tracker (2026-09-15 roadmap) - its own tick/chat hooks, gated only on its own toggle
-        // (not the solver's master toggle), since logging claimed rewards needs no solver at all.
+        // Profit tracker: own hooks, gated on its own toggle (logging rewards needs no solver).
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("ExperimentsProfitTracker.tick", com.killer560.hub.util.FeatureBits.register("Experiments Profit Tracker tick", () -> ExperimentsConfig.getInstance().isProfitTrackerEnabledRaw()), ExperimentsProfitTracker::tick));
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (!overlay) {
                 ExperimentsProfitTracker.onGameMessage(message);
             }
         });
-        // Autonomous mode's "done" flags reset only here (leaving/rejoining a world), NOT every
-        // time a container screen merely closes - field-tested bug (2026-09-06): resetting on every
-        // close meant closing and reopening the table after finishing Chronomatron made the
-        // navigator think it still needed to be done, instead of moving on to Ultrasequencer.
+        // Done flags reset only on a world change, not on every screen close (that made the navigator redo finished games).
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> {
             NAVIGATOR.reset();
             GUARDIAN_SWAPPER.reset();
             armed = false;
         });
-        // Purely observational - never cancels (always PASS) - just remembers whatever entity killer560
-        // himself right-clicked, so autonomous mode can simulate the same right-click later to reopen
-        // the table after claiming rewards closes it.
+        // Never cancels; remembers the entity the player right-clicked so autonomous mode can reopen the table.
         UseEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> {
             lastInteractedEntity = entity;
             lastEntityLevel = entity.level();
             return InteractionResult.PASS;
         });
 
-        // Per killer560's request: the Start ETable button (and, in its place once armed, the Guardian
-        // Swap countdown) is now a real HUD-editable element - draggable/resizable via the same "Edit
-        // HUD Positions" flow every other overlay uses, instead of being hardcoded to always sit just
-        // below the container. Registered here but drawn from renderStartButtonOverContainer (called
-        // from the container screen's OWN render pass, not this HUD-level one) - see that method's
-        // doc for why the render pass matters.
+        // Start button (the Guardian Swap countdown once armed) is a HUD-editable element, drawn from renderStartButtonOverContainer in the container's own render pass.
         SuperpairsHud.register();
         HudElementRegistry.markContainerOnly(START_BUTTON_ELEMENT_ID);
         HudElementRegistry.register(new HudElement() {
@@ -249,12 +165,7 @@ public final class ExperimentsFeature {
 
             @Override
             public int defaultX() {
-                // killer560 (2026-09-27, from his list): "the Start Croesus button's position ... should
-                // act as the default for other HUD buttons of that kind" - Start ETable is that other
-                // button, so its default now comes from Croesus's own resolved position (dragged or not)
-                // instead of duplicating the centered-below-center formula here. Only consulted when THIS
-                // element has no saved position of its own (see HudElementRegistry#resolvePosition) - once
-                // killer560 drags Start ETable specifically, that saved position wins over this every time.
+                // Defaults to Croesus's start button position; used only when this element has no saved position.
                 return com.killer560.hub.croesus.AutoCroesusFeature.sharedStartButtonPosition()[0];
             }
 
@@ -275,11 +186,7 @@ public final class ExperimentsFeature {
 
             @Override
             public boolean isEnabledInSettings() {
-                // Setting only. This button is only ever drawn inside the Experimentation Table menu, which
-                // can't be open while the HUD editor is - so it becomes editable by opening the table and
-                // then the editor within HudSeen.GRACE_MS, which is exactly the case killer560 described.
-                // Automation only - this button exists to arm the macro, so it follows the automation
-                // toggle rather than the solver one (2026-09-30 split).
+                // Only drawn inside the table menu: open the table, then the HUD editor within HudSeen.GRACE_MS, to edit it. Follows the automation toggle.
                 return ExperimentsConfig.getInstance().isAutonomousMode();
             }
 
@@ -290,51 +197,21 @@ public final class ExperimentsFeature {
         });
     }
 
-    /** Called every frame from {@link com.killer560.hub.hud.GuiOverlays}. Real
-     *  bug found and fixed (2026-09-07), per killer560's report that "chronomatron still never shows any
-     *  type of solver at all" (same for Ultrasequencer/Superpairs): this used to draw the highlight
-     *  overlay directly, but that's the SAME early {@code Gui}-level HUD pass already found and fixed
-     *  for the Start ETable button (see {@link #renderStartButtonOverContainer}'s doc) - it runs BEFORE
-     *  the container screen draws its own darkened background over the whole viewport, so every
-     *  highlight tint got drawn and then immediately covered, invisible, even though the underlying
-     *  solver logic (SOLVER.observe(), the known-item tracking, etc.) was working correctly the whole
-     *  time. Now a no-op - the highlight call moved to {@link #renderStartButtonOverContainer}, the
-     *  same later container-screen pass the button already uses. Left in place (rather than removing
-     *  the mixin registration) since {@code GuiOverlays} still calls this every frame. */
+    /** Now a no-op: highlights moved to {@link #renderStartButtonOverContainer}, because this early Gui pass is covered by the container's dark background. Still called by GuiOverlays. */
     public static void renderOverlay(GuiGraphicsExtractor graphics) {
     }
 
     private static final String START_BUTTON_ELEMENT_ID = "experiments_start_button";
-    // Base size used to be its own tuned 100x20 - now just reads Croesus's, per killer560's 2026-09-27
-    // "the Start Croesus button's position and size should act as the default for other HUD buttons of
-    // that kind" (see the javadoc on AutoCroesusFeature.START_BUTTON_WIDTH for the full note). There is
-    // no saved per-element size override in this codebase to lose by doing this - only the scale
-    // multiplier, which stays independently persisted per element exactly as before.
+    // Size comes from Croesus's start button; only the scale is stored per element.
     private static final int START_BUTTON_WIDTH = com.killer560.hub.croesus.AutoCroesusFeature.sharedStartButtonWidth();
     private static final int START_BUTTON_HEIGHT = com.killer560.hub.croesus.AutoCroesusFeature.sharedStartButtonHeight();
 
     /**
-     * Called every frame from {@link com.killer560.hub.experiments.mixin.ExperimentsContainerRenderMixin},
-     * AFTER the container screen has drawn its own background/box - real bug found and fixed
-     * (2026-09-06): this used to be called from the earlier {@code Gui}-level HUD render pass, which
-     * runs BEFORE the container screen draws its own darkened background over the whole viewport, so
-     * the button was getting dimmed by that overlay and looked grayed-out/disabled even though it was
-     * actually fully functional. Drawing it from the container screen's own render pass instead means
-     * nothing draws over it afterward - same reason {@code RngMeterOverlay} does the same thing.
-     * <p>
-     * Per killer560's request, its position/scale are now real HUD-editable state (see the
-     * {@code experiments_start_button} registration in {@link #register()}) rather than hardcoded
-     * relative to the container's frame - drag it wherever via "Edit HUD Positions" like any other
-     * overlay. The Guardian-swap countdown renders in the exact same spot once armed, since the two
-     * are mutually exclusive by definition (the button only shows before arming).
+     * Called from ExperimentsContainerRenderMixin after the container draws its background (the earlier Gui pass gets dimmed). Position and scale are HUD-editable; the Guardian-swap countdown takes the same spot once armed.
      */
     public static void renderStartButtonOverContainer(GuiGraphicsExtractor graphics) {
         ExperimentsConfig cfg = ExperimentsConfig.getInstance();
-        // Moved here (2026-09-07) from the old renderOverlay - see that method's doc for the real
-        // z-order bug this fixes (highlights were drawing, then getting covered by the container's own
-        // darkened background, invisible the whole time).
-        // The highlights ARE the solver, so they follow the solver toggle; the Start button follows the
-        // automation toggle (2026-09-30 split) and each is now drawn independently of the other.
+        // Highlights follow the solver toggle, the Start button the automation toggle.
         if (cfg.isEnabled()) {
             renderHighlights(graphics, cfg);
         }
@@ -361,10 +238,7 @@ public final class ExperimentsFeature {
         }
     }
 
-    // Per killer560's "make the start button fit the mod's aesthetic a bit better" request (2026-09-09)
-    // - was a plain green box with a white outline, matching nothing else in the mod. Reuses
-    // SettingsButtonWidget's own established colors (dark background, amber/orange border) instead of a
-    // one-off scheme, so this reads as part of the same UI as everywhere else.
+    // Same dark background and amber border as SettingsButtonWidget.
     private static final int START_BUTTON_BG = 0xFF1A1A1A;
     private static final int START_BUTTON_BORDER = 0xFFCC6600;
 
@@ -389,15 +263,7 @@ public final class ExperimentsFeature {
         return element == null ? 1.0f : HudElementRegistry.resolveScale(element);
     }
 
-    /** @return whether the "Start ETable" button should currently be shown/clickable: the automation
-     *  (Auto E-Table) is on, the run hasn't been armed yet, and the open screen is
-     *  actually the table's own main menu. Per killer560's explicit correction, this does NOT wait on
-     *  the Guardian-pet swap - that only starts AFTER this button is pressed (see {@link #armed}),
-     *  so it's never a reason to hide the button itself, only a reason to hold off on macro clicking
-     *  once armed. Also per killer560's explicit request, this must never show at all when the automation
-     *  is off - {@code cfg.isAutonomousMode()} below is exactly that gate. It no longer also requires the
-     *  solver toggle (2026-09-30 split): running the macro with the highlights switched off is a real
-     *  combination now, and the button has to stay reachable in it. */
+    /** Start ETable shows when Auto E-Table is on, the run is not armed yet and the table's main menu is open. Independent of the solver toggle; does not wait on the Guardian swap (that starts after the press). */
     static boolean shouldShowStartButton() {
         ExperimentsConfig cfg = ExperimentsConfig.getInstance();
         if (!cfg.isAutonomousMode() || armed) {
@@ -407,11 +273,6 @@ public final class ExperimentsFeature {
                 && screen.getTitle().getString().equals("Experimentation Table");
     }
 
-    /** Called from {@link com.killer560.hub.experiments.mixin.ExperimentsInputBlockMixin} on every
-     *  real mouse click to a container screen - arms the run and consumes the click if it landed on
-     *  the Start ETable button, otherwise leaves the click alone. Hit-test uses the same resolved
-     *  HUD position/scale the render call uses, mirroring how {@code RngMeterOverlay.handleScroll}
-     *  hit-tests its own draggable overlay. */
     /** The Start ETable button's box {x, y, w, h} in the screen coordinates {@link #tryClickStartButton} tests (testkit). */
     public static int[] startButtonBounds() {
         int[] pos = resolveStartButtonPosition();
@@ -435,9 +296,7 @@ public final class ExperimentsFeature {
     public static volatile long superpairsHighlightFrames;
     public static volatile long superpairsHighlightsHiddenFrames;
 
-    /** Solver-Only mode's whole visible effect: colored tints over the correct slot(s), numbered for
-     *  Chronomatron/Ultrasequencer's ordered sequence, matched-pair colored for Superpairs - never a
-     *  click. See the class doc for why this exists as a mode of its own. */
+    /** Solver-Only's visible effect: tints over the correct slot(s), never a click. */
     private static void renderHighlights(GuiGraphicsExtractor graphics, ExperimentsConfig cfg) {
         if (!(McCompat.screen(Minecraft.getInstance()) instanceof ContainerScreen screen)) {
             return;
@@ -446,45 +305,20 @@ public final class ExperimentsFeature {
         if (mode == ExperimentSolver.Mode.NONE) {
             return;
         }
-        // Real bug found and fixed (2026-09-06), per killer560's report that "the solver still doesnt
-        // show the item for superpairs": this whole method used to be skipped entirely whenever
-        // Autonomous Mode was on (see renderOverlay) - but killer560 has been testing the actual
-        // Autonomous macro this whole time, not Solver-Only, so the Superpairs item-name labels never
-        // had a chance to render at all, even though the underlying tracking (SOLVER.observe(), called
-        // from inside nextClick()) was already running correctly during Autonomous mode the whole time.
-        // Originally only Superpairs was exempted from the Autonomous-mode skip (Chronomatron/
-        // Ultrasequencer's numbered-sequence highlight seemed redundant once the bot is already
-        // clicking them in order on its own) - per killer560's explicit "can you have both of those work
-        // as well in autonomouse mode just becaused," all three now render unconditionally, regardless
-        // of mode.
         AbstractContainerScreenAccessor accessor = (AbstractContainerScreenAccessor) screen;
         int left = accessor.killer560smod$getLeftPos();
         int top = accessor.killer560smod$getTopPos();
         ChestMenu menu = screen.getMenu();
 
-        // Per killer560's report (2026-09-07): the Superpairs ghost icon (see #superpairsGhostIcon) was
-        // still showing the real covering glass pane underneath/around it even though this whole method
-        // already runs after the container's own slot items are extracted (see the z-order doc on
-        // renderStartButtonOverContainer above). Root cause: Minecraft's GUI render-state is organized
-        // into "strata" that composite back-to-front, and item icons render with real depth (the 3D-ish
-        // isometric look) - drawing a second item at the same screen position within the SAME stratum as
-        // the vanilla one can still lose a depth test to it despite being submitted later. Starting a
-        // fresh stratum here guarantees everything drawn below (the border, ghost icon, and label) fully
-        // composites on top of the vanilla-rendered pane, the same fix category as the button's own
-        // earlier z-order bug.
+        // Start a fresh stratum: item icons render with depth and would lose to the vanilla item drawn at the same spot.
         graphics.nextStratum();
 
         switch (mode) {
-            // Per killer560's explicit request (2026-09-06): show only the next click (green) and the one
-            // after it (orange), not the whole accumulated sequence with numbers - a clean "click this,
-            // then this" indicator matching what the bot itself is about to do.
+            // Show only the next click (green) and the one after (orange).
             case CHRONOMATRON -> {
                 int next = SOLVER.chronomatronNextClickSlot();
                 int following = SOLVER.chronomatronFollowingClickSlot();
-                // Per killer560's report (2026-09-08): when the sequence repeats the same note back-to-
-                // back, "next" and "following" share the exact same colored slots - whichever draws
-                // LAST wins that overlap. Following (orange) drawn first, next (green) drawn last, so a
-                // repeated note always shows as the correct-right-now green, never orange.
+                // A repeated note makes next and following share slots; draw following first so next (green) wins.
                 for (int[] step : new int[][]{{following, HIGHLIGHT_FOLLOWING_CLICK_COLOR}, {next, HIGHLIGHT_SEQUENCE_COLOR}}) {
                     if (step[0] >= 0) {
                         highlightSlot(graphics, menu, step[0], left, top, step[1], null);
@@ -499,29 +333,21 @@ public final class ExperimentsFeature {
                 if (following >= 0) highlightSlot(graphics, menu, following, left, top, HIGHLIGHT_FOLLOWING_CLICK_COLOR, null);
             }
             case SUPERPAIRS -> {
-                // The highlights follow Auto E-Table's "Auto-Solve Superpairs" click switch (killer560, 2026-10-21:
-                // off means no Superpairs highlights either). The switch exists only in the cheat build; a legit
-                // build has no control for it, so there the highlights always show.
+                // Follows Auto E-Table's "Auto-Solve Superpairs" switch (cheat build only; a legit build always shows them).
                 if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && !cfg.isSuperpairsEnabled()) {
                     superpairsHighlightsHiddenFrames++;
                     return;
                 }
                 superpairsHighlightFrames++;
-                // Per killer560's request: label every known tile with what's actually under it (not just
-                // confirmed pairs) - "tell me what is under it in case I manually have to take over to
-                // get a super rare or something." Covered-but-known singles get their own color
-                // (HIGHLIGHT_KNOWN_SINGLE_COLOR) so it's visually obvious they're not a confirmed match
-                // yet, but the name is shown either way.
-                // Read from the per-tick view (see superpairsView): the matches, names and labels only change
-                // when the board is re-read, so they are no longer rebuilt - regexes and all - every frame.
+                // Label every known tile with what is under it; known singles get their own color.
+                // Read from the per-tick view: matches and labels change only when the board is re-read.
                 SuperpairsView view = superpairsView();
                 List<int[]> matches = view.matches;
                 Set<Integer> confirmedSlots = view.confirmedSlots;
                 Set<Integer> matchedSlots = view.matchedSlots;
                 Map<Integer, String> knownNames = view.labels;
                 for (int[] match : matches) {
-                    // Green once actually linked/found (both tiles currently revealed together), gold
-                    // while just known - per killer560's request (2026-09-08).
+                    // Green once linked (both tiles revealed), gold while only known.
                     int color = confirmedSlots.contains(match[0]) && confirmedSlots.contains(match[1])
                             ? HIGHLIGHT_CONFIRMED_MATCH_COLOR : HIGHLIGHT_MATCH_COLOR;
                     highlightSlot(graphics, menu, match[0], left, top, color, knownNames.get(match[0]));
@@ -531,15 +357,7 @@ public final class ExperimentsFeature {
                     if (matchedSlots.contains(entry.getKey())) continue;
                     highlightSlot(graphics, menu, entry.getKey(), left, top, HIGHLIGHT_KNOWN_SINGLE_COLOR, entry.getValue());
                 }
-                // Per killer560's request: always show SOMETHING once the board is visible, the same way
-                // The Next Click Helper does, instead of going blank whenever nothing at all
-                // is known yet (right at the very start of a board) - suggests the next exploration
-                // click instead. No name to show for this one - its contents are genuinely unknown.
-                // Per killer560's follow-up (2026-09-08): "remove the green box that always outlines the
-                // very first block during the manual mode" - Solver Only no longer shows this fallback
-                // suggestion at all (it was correctly re-evaluating each frame, not stuck - killer560 just
-                // doesn't want it there once he's the one actually clicking); Autonomous mode keeps it,
-                // since it still communicates what the bot itself is about to explore next.
+                // With nothing known yet, Autonomous mode suggests the next exploration click; Solver Only shows none.
                 if (cfg.isAutonomousMode() && matches.isEmpty() && knownNames.isEmpty()) {
                     int suggested = view.suggested;
                     if (suggested >= 0) {
@@ -552,18 +370,7 @@ public final class ExperimentsFeature {
         }
     }
 
-    /** Strips real Minecraft "§x" color codes. No longer truncates: the old 5-character cap turned
-     *  every book into "Encha" (killer560, 2026-10-04: "If the name it needs is too long, list the whole
-     *  name and scale the text"), so {@link #drawSlotLabel} now wraps and shrinks the whole label to fit
-     *  the slot instead, and a book's label is its enchant (see {@code ExperimentSolver#itemLabel}). */
-    // Real bug found and fixed (2026-09-09) from killer560's screenshot: the plain XP reward (a
-    // dye-family tile, see isValuablePair's doc) is real-named like "46k Enchanting Exp" (confirmed
-    // from a real log - NOT "Experience" as first assumed, which is why the first attempt at this fix
-    // still left "46k E" showing up on some tiles) - blind 5-char truncation chopped that down to
-    // "46k E", a stray dangling letter that looked broken/glitched rather than intentional. These
-    // tiles' amount prefix ALONE is exactly as informative as the other numeric-only labels (e.g.
-    // "131k") already shown elsewhere on the board, so this is matched first and shown as just the
-    // amount, skipping the generic truncation entirely for this one case.
+    // The plain XP reward ("46k Enchanting Exp") shows as just its amount; truncation left a stray "46k E".
     private static final Pattern XP_AMOUNT_LABEL = Pattern.compile("^([\\d,.]+[kKmM]?)\\s+Enchanting Exp$");
 
     private static String shortLabel(String name) {
@@ -586,10 +393,7 @@ public final class ExperimentsFeature {
     /** Largest label scale - the size every label was drawn at before it could shrink. */
     private static final float LABEL_MAX_SCALE = 0.5f;
 
-    /** Draws {@code label} inside the 16px slot at (x0, y0), bottom-aligned. Tries it on one line and
-     *  word-wrapped onto two or three, and keeps whichever layout allows the biggest text, capped at
-     *  {@link #LABEL_MAX_SCALE}; so a short label looks exactly as before and a long one shrinks rather
-     *  than spilling into the next slot. */
+    /** Draws {@code label} in the 16px slot at (x0, y0), bottom-aligned, in whichever one-to-three-line wrap allows the biggest text (max {@link #LABEL_MAX_SCALE}). */
     private static void drawSlotLabel(GuiGraphicsExtractor graphics, String label, int x0, int y0) {
         net.minecraft.client.gui.Font font = Minecraft.getInstance().font;
         // The layout depends only on the text, and a board shows the same few labels every frame.
@@ -661,27 +465,7 @@ public final class ExperimentsFeature {
         return out;
     }
 
-    /** Per killer560's report (2026-09-07): Hypixel renders each Chronomatron note as a run of identical-
-     *  colored blocks taller than one row - the solver only ever records ONE slot of that run (see
-     *  {@code ExperimentSolver#observeChronomatron}, which always takes the ascending-order-first
-     *  foiled cell), so the highlight needs to light up the REST of the run too, or only part of a
-     *  multi-block note looks highlighted. Originally assumed a fixed "always exactly 9 slots apart,
-     *  always exactly 2 tall" pairing, which killer560's 2026-09-08 report and screenshot showed is wrong -
-     *  the very first tier's blocks are 3 tall, not 2. Fixed by not assuming any fixed height/offset at
-     *  all: reads the real item at {@code primarySlot} and highlights every OTHER slot on the board
-     *  showing that exact same item (color), whatever the real run length turns out to be.
-     *  <p>
-     *  Real bug found and fixed (2026-09-08), per killer560's report of the highlight/tracker getting
-     *  confused ("wanted me to immediately click it twice") whenever the SAME note color reappeared
-     *  later in the sequence with a gap (other colors) in between: matching by color across the WHOLE
-     *  board, with no column restriction at all, also lit up a completely different, unrelated note
-     *  that just happens to reuse the same block color for a different sequence position - not an
-     *  actual multi-block run of the CURRENT note. {@link ExperimentSolver#confirmManualChronomatronClick}
-     *  matches the same way (by color, not exact slot), so clicking that unrelated note was also
-     *  silently accepted as fulfilling the current step, desyncing the tracked index. Fixed by
-     *  restricting the "run" to the SAME COLUMN as {@code primarySlot} (a real note's multi-row run
-     *  never spans columns in this GUI layout - only its height varies between tiers), so a
-     *  same-colored note in a different column is never treated as part of the same run. */
+    /** Lights the rest of a multi-block Chronomatron note: every other slot in the SAME column as {@code primarySlot} showing the same item (the solver records one slot per run; other columns may reuse the color for another note). */
     private static void highlightMatchingChronomatronSlots(GuiGraphicsExtractor graphics, ChestMenu menu, int primarySlot, int left, int top, int color) {
         String itemId = lastCells.stream().filter(c -> c.slot() == primarySlot).findFirst().map(ExperimentSolver.Cell::itemId).orElse(null);
         if (itemId == null || itemId.isEmpty()) {
@@ -697,35 +481,16 @@ public final class ExperimentsFeature {
         }
     }
 
-    /** @return the cached real item icon for a known Superpairs slot, but ONLY if that slot is
-     *  currently covered again - if it's genuinely visible right now, the real vanilla render already
-     *  shows it correctly and drawing a second copy on top would be redundant.
-     *  <p>
-     *  Also called from {@link com.killer560.hub.experiments.mixin.ExperimentsSlotItemMixin} (hence
-     *  {@code public}) - per killer560's real-log report (2026-09-07) that the covering glass pane was
-     *  STILL visible behind this ghost icon even after the {@code graphics.nextStratum()} draw-order fix
-     *  attempt, the real fix substitutes the item at the SOURCE (what {@code Slot.getItem()} returns
-     *  during {@code AbstractContainerScreen.extractSlot}) instead of trying to draw a second item on top
-     *  of the vanilla one and relying on z-order/compositing to hide the first - that approach already
-     *  failed once, so this one doesn't depend on draw order at all. */
+    /** The cached item for a known Superpairs slot that is covered again, else null. Used by ExperimentsSlotItemMixin, which substitutes it at the source (Slot.getItem) because a second item drawn on top lost the depth test. */
     public static ItemStack superpairsGhostIcon(int slot) {
-        // Real bug found and fixed (2026-09-08), per killer560's screenshot of stray Superpairs items
-        // showing up around the border of Chronomatron's own blocks: this had no mode gate at all, so a
-        // covered/blank-named Chronomatron slot (isRevealedPair is false for a blank name, same as an
-        // actual Superpairs cover) matched just as easily as a real Superpairs one, pulling a STALE
-        // cached icon left over from the last Superpairs round. superpairsIconCache is also cleared on
-        // leaving Superpairs (see logModeChangeIfAny) as defense in depth, but the real fix is this mode
-        // check - the cache being stale should never matter once it can't be read outside Superpairs.
+        // Mode gate: a blank covered Chronomatron slot would otherwise show a stale Superpairs icon.
         if (lastLoggedMode != ExperimentSolver.Mode.SUPERPAIRS || !com.killer560.hub.util.SkyblockGate.allows()) {
             return null;
         }
         return superpairsView().ghosts.get(slot);
     }
 
-    /** What the Superpairs overlay needs from one board read, worked out once per read instead of once per frame
-     *  (and, for the ghost icons, once per slot per frame): the solver's matches, the label of each known tile,
-     *  and which covered tiles show a remembered icon. The old per-frame version ran a pattern match for every
-     *  slot and rebuilt the names with several regexes each, 60+ times a second. */
+    /** One board read's Superpairs overlay data (matches, labels, ghost icons), built once per read instead of per frame. */
     private static final class SuperpairsView {
         List<int[]> matches = List.of();
         final Set<Integer> confirmedSlots = new HashSet<>();
@@ -769,13 +534,7 @@ public final class ExperimentsFeature {
         return view;
     }
 
-    /** Real bug found and fixed (2026-09-07): this used to also draw the Superpairs ghost icon here
-     *  (see {@link #superpairsGhostIcon}) on top of whatever the container's own render already showed
-     *  for the slot - killer560 confirmed via real testing that once {@link com.killer560.hub.experiments.mixin.ExperimentsSlotItemMixin}
-     *  started substituting the ghost icon at the SOURCE (what the container actually renders for that
-     *  slot), this second manual draw became a redundant duplicate, visible as two slightly-offset
-     *  copies of the same item/text layered on top of each other. Now this only draws the colored
-     *  border and label - the item icon itself is handled entirely by the mixin. */
+    /** Draws the colored border and label only; the ghost icon comes from ExperimentsSlotItemMixin (drawing it here doubled it). */
     private static void highlightSlot(GuiGraphicsExtractor graphics, ChestMenu menu, int slotIndex, int left, int top, int color, String label) {
         menu.slots.stream().filter(slot -> slot.index == slotIndex).findFirst().ifPresent(slot -> {
             int x0 = left + slot.x;
@@ -792,13 +551,9 @@ public final class ExperimentsFeature {
 
     private static void tick() {
         TURN.tick(Minecraft.getInstance().player); // first, always: a turned body is given back the tick after
-        // Either half can keep this ticking on its own since the 2026-09-30 split - the solver for its
-        // highlights and observation, the automation for its clicking and menu navigation.
         ExperimentsConfig gate = ExperimentsConfig.getInstance();
         if (!gate.isEnabled() && !gate.isAutonomousMode()) {
-            // Switched off (or left Skyblock) with a board open: the tick that would have noticed the screen
-            // closing never runs, so the mode, the board read and the Superpairs ghost icons stayed as they were
-            // and kept drawing remembered items into any container opened afterward.
+            // Switched off with a board open: the closing tick never runs, so clear the mode, board and ghost icons.
             if (lastLoggedMode != ExperimentSolver.Mode.NONE) {
                 SOLVER.select("");
                 logModeChangeIfAny(ExperimentSolver.Mode.NONE, "");
@@ -823,13 +578,9 @@ public final class ExperimentsFeature {
             logModeChangeIfAny(ExperimentSolver.Mode.NONE, "");
             lastCells = List.of();
             if (cfg.isAutonomousMode()) {
-                // Per killer560's explicit correction (2026-09-06): closing the table and sending /pets
-                // are two separate 1s-paced steps now (see GuardianPetSwapper's WAITING_TO_SEND_PETS
-                // state), and the gap between them has no container screen open at all - the swapper
-                // needs to keep ticking through that gap too, not just while a screen is open.
+                // The Guardian swapper must keep ticking in the gap (no screen open) between closing the table and sending /pets.
                 if (McCompat.screen(client) != null) {
-                    // He opened chat or a menu mid-run: that no longer stops it (only Escape and the Emergency Cancel
-                    // Key do, 2026-11-01), so the run waits instead of re-opening the table over what he is doing.
+                    // A chat or menu opened mid-run does not stop it (only Escape / Emergency Cancel Key do); it waits.
                 } else if (armed && cfg.isAutoSwapGuardianPet() && GUARDIAN_SWAPPER.isPending()) {
                     GuardianPetSwapper.Result swap = GUARDIAN_SWAPPER.tick("", null, now);
                     if (swap.action() != GuardianPetSwapper.Action.NONE) {
@@ -846,9 +597,7 @@ public final class ExperimentsFeature {
         ExperimentSolver.Mode mode = SOLVER.select(title);
         logModeChangeIfAny(mode, title);
         if (!title.equals(lastTitle)) {
-            // No longer zeroes lastClickAtMs (2026-10-15): 0 read as "the last click was long ago", so a title change
-            // let the next click of a sequence go out at once. A round's first click is paced from the round's own
-            // reveal (First Click Delay), so nothing needed the reset.
+            // lastClickAtMs is not reset on a title change: 0 would let the next click go out at once.
             lastTitle = title;
         }
 
@@ -860,21 +609,8 @@ public final class ExperimentsFeature {
             if (mode == ExperimentSolver.Mode.SUPERPAIRS) {
                 updateSuperpairsIconCache(menu, cells);
             }
-            // Real bug found and fixed (2026-09-08): a real item could still end up in killer560's
-            // cursor during Solver Only click protection even with every real client click already
-            // redirected through ContainerInput.CLONE (a genuine no-op for real item movement in
-            // survival) AND mouseDragged/mouseReleased fully blocked - confirmed via a real log to
-            // happen even while this mod never sent a click type that should cause it, so it's most
-            // likely Hypixel's own server briefly granting/echoing the note item into the cursor as
-            // click feedback, which nothing client-side about HOW a click is sent can prevent. Rather
-            // than keep chasing prevention, this reacts instead: the instant a carried item is detected
-            // while click protection is active, it's immediately cleared the same real way clicking
-            // outside any inventory slot does (ContainerInput.PICKUP at slot -999 - well-established
-            // vanilla behavior, not Hypixel-specific) - fast enough that it can't be seen. */
-            // Gate kept identical to shouldBlockManualMisclick's - this only exists to clean up after that
-            // block, so the two must agree on when it is active. cfg.isEnabled() added 2026-09-30 with the
-            // solver/automation split: the tick can now run with the solver off, and this reacted to a
-            // carried item in that state while the block itself never applied.
+            // Hypixel may echo the note item into the cursor despite blocked drags and CLONE clicks; clear it once on pickup (PICKUP at slot -999, like clicking outside the inventory).
+            // Same gate as shouldBlockManualMisclick: this only cleans up after that block.
             if ((mode == ExperimentSolver.Mode.CHRONOMATRON || mode == ExperimentSolver.Mode.ULTRASEQUENCER)
                     && cfg.isEnabled() && cfg.isClickProtectionEnabled() && !runDriving(cfg)) {
                 ItemStack carried = menu.getCarried();
@@ -885,23 +621,10 @@ public final class ExperimentsFeature {
                 wasHoldingCarriedItem = holdingNow;
             }
 
-            // Real bug found and fixed (2026-09-06), per killer560's report: "i did press my stop key
-            // and that didnt stop it during this phase" - this branch used to be gated on
-            // cfg.isAutonomousMode() alone, completely independent of armed. emergencyCancel() only
-            // ever resets armed (and the navigator/swapper) - it never touches this config toggle - so
-            // pressing the emergency-stop keybind while actively mid-puzzle (Chronomatron/
-            // Ultrasequencer/Superpairs) did nothing at all to this loop: it kept observing and
-            // clicking every tick regardless, since armed was never part of its gate. Only the
-            // NAVIGATOR's own menu-navigation/claim/Titanic-purchase logic further below was ever
-            // actually stopped by emergency cancel, since that block already gated on "&& armed".
-            // Requiring armed here too means the moment emergency cancel clears it, this loop falls
-            // through to the same observe()-only, never-clicks path Solver-Only mode already uses.
+            // Requires armed so the emergency-cancel key also stops puzzle clicking (it falls through to the observe-only path).
             ExperimentsProfitTracker.noteRounds(mode, SOLVER.currentChainLength(), activeRoundsNeeded);
             if (cfg.isAutonomousMode() && armed) {
-                // Per the 2026-09-15 roadmap ("in both Autonomous and Solver-Only mode"): the max-clicks
-                // chat message used to be Solver-Only. Checked here BEFORE the max-chain exit below,
-                // which returns early every tick once the threshold is hit - otherwise the message could
-                // never fire in Autonomous. Still once per round (maxClicksNotifiedThisRound).
+                // Checked before the max-chain exit below, which returns early every tick once the threshold is hit.
                 maybeNotifyMaxClicksReached(mode, cfg);
                 if (superpairsBoardFinished(mode)) {
                     escapeFinishedSuperpairs(screen, now, cfg);
@@ -931,33 +654,20 @@ public final class ExperimentsFeature {
                     }
                 }
             } else {
-                // Not clicking right now (the automation is off, or on but not yet armed): observe the
-                // exact same tested game state so the highlight overlay (renderHighlights) is accurate,
-                // but NEVER click anything - per killer560's explicit "that mode shouldn't click at all
-                // inside of the exp table. It should only highlight the correct blocks the exact same way
-                // another mod does." Observation still runs while the automation is on-but-unarmed even with
-                // the solver's highlights switched off, exactly as it did before the 2026-09-30 split -
-                // only the DRAWING is what the solver toggle now controls.
+                // Not clicking (automation off or not yet armed): observe so the highlights are accurate, never click.
                 SOLVER.observe(cells, cfg.isSuperpairsValuableOnly(), now);
                 maybeNotifyMaxClicksReached(mode, cfg);
             }
         } else {
             lastCells = List.of();
-            // Solver Only has no navigator of its own driving it to the tier-pick screen - killer560
-            // clicks a tier himself - so this passively scans whatever screen is open for the same
-            // rounds-needed lore Autonomous mode's navigator would have discovered while picking a
-            // tier itself. No-op unless a real tier-pick screen is actually showing right now.
+            // Solver Only has no navigator, so passively scan tier-pick screens for the rounds-needed lore.
             if (!runDriving(cfg)) {
                 NAVIGATOR.peekTierScreenForRoundsNeeded(menu, title);
             }
         }
 
         if (cfg.isAutonomousMode() && armed) {
-            // Per killer560's explicit correction (2026-09-06): the Guardian-pet swap must NOT run on
-            // its own the instant the table opens - it only starts after the "Start ETable" button
-            // is actually pressed (armed), same as the macro clicking it gates below. While it's
-            // still pending, normal navigation is held off entirely so the swap always finishes
-            // first once it does begin.
+            // The Guardian swap starts only after Start ETable is pressed; navigation is held off until it finishes.
             boolean guardianPending = cfg.isAutoSwapGuardianPet() && GUARDIAN_SWAPPER.isPending();
             if (guardianPending) {
                 GuardianPetSwapper.Result swap = GUARDIAN_SWAPPER.tick(title, menu, now);
@@ -965,28 +675,13 @@ public final class ExperimentsFeature {
                     applyGuardianSwapAction(swap, menu, now, cfg);
                 }
             } else if (looksLikeExperimentationTableScreen(title)) {
-                // Real bug found and fixed (2026-09-06): killer560 manually closing the table mid-run,
-                // then opening something unrelated (Pets, Auction House, ...) used to still trigger
-                // navigation clicks - neither tryClaimIfAvailable() nor the navigator's own tier-pick
-                // fallback ever checked that the open screen was actually part of the Experimentation
-                // Table at all, so ANY open container with mode==NONE (true for basically every
-                // screen that isn't literally one of the three puzzles) fell into "must be a stakes/
-                // tier picker, try to click a tier" or "scan for anything claim-like." Both are now
-                // gated behind this title check.
+                // Only touch Experimentation Table screens; any other container (Pets, Auction House...) would get tier-pick or claim clicks.
                 tryClaimIfAvailable(menu, now);
                 int navSlot = NAVIGATOR.nextNavigationClick(screen, mode, now, cfg.getAutoRenewCount(), cfg.getTitanicMaxPriceCoins());
                 if (navSlot >= 0) {
                     scheduleClick(menu.containerId, navSlot, now, cfg);
                 } else if (navSlot == ExperimentNavigator.CLOSED_SIGNAL) {
-                    // Per killer560's explicit request (2026-09-07): "it should almost never close the
-                    // menu unless it is swapping pet" - backing out of a sub-screen (e.g. Bottles of
-                    // Enchanting after buying/failing to buy a Titanic bottle, or a Stakes screen
-                    // locked by "Not enough experience!") used to fully close the whole GUI and
-                    // re-open the table via a real entity right-click a second later. Hypixel's own
-                    // menus already have a real "Go Back" item for this exact purpose (confirmed from
-                    // killer560's screenshot) - clicking that instead stays entirely within the menu, no
-                    // close/reopen round trip needed. Falls back to the old close+reopen only if no
-                    // Go Back item is found on the current screen, so this can't get the run stuck.
+                    // Click Hypixel's "Go Back" item instead of closing and reopening; fall back to close+reopen if none is found.
                     int goBackSlot = findGoBackSlot(menu);
                     if (goBackSlot >= 0) {
                         scheduleClick(menu.containerId, goBackSlot, now, cfg);
@@ -994,15 +689,10 @@ public final class ExperimentsFeature {
                         scheduleAction(ExperimentsFeature::closeAndReopen, now, cfg);
                     }
                 } else if (navSlot == ExperimentNavigator.DONE_SIGNAL) {
-                    // Per killer560's explicit "it should stop on this screen and flash an alert... to
-                    // tell me that it is done for the day" - deliberately instant, same reasoning as
-                    // emergencyCancel(): never routed through scheduleAction's jitter, and never
-                    // touches whatever screen is currently open (stays exactly where it is).
+                    // Done: instant (no jitter, like emergencyCancel) and leaves the open screen alone.
                     String doneReason = NAVIGATOR.takeDoneReason();
                     resetRunState();
-                    // Per killer560's request (2026-09-09) - the center-screen overlay popup is gone,
-                    // matching the same "chat message is the only confirmation" pattern Screenshot Copy
-                    // already uses (see ScreenshotCopyFeature#notifySuccess).
+                    // Chat message only, no overlay popup.
                     var player = Minecraft.getInstance().player;
                     if (player != null) {
                         player.sendSystemMessage(ModChat.line("Killer560's Mod",
@@ -1014,13 +704,7 @@ public final class ExperimentsFeature {
         }
     }
 
-    /** Translates a {@link GuardianPetSwapper} step into the real client actions it needs: closing
-     *  the table, running {@code /pets} (the same real chat-command send path {@code TranslateFeature}
-     *  already uses), clicking the best Guardian slot found (or the "Next Page" item, same
-     *  mechanism), flashing a "not found" message, or closing the Pets screen and reopening the table
-     *  via the same entity-right-click mechanism claiming rewards already uses. Every branch goes
-     *  through {@link #scheduleAction}/{@link #scheduleClick} so the random-delay setting applies
-     *  here exactly like every other action in this feature. */
+    /** Turns a {@link GuardianPetSwapper} step into client actions, all through {@link #scheduleAction}/{@link #scheduleClick} so Random Delay applies. */
     private static void applyGuardianSwapAction(GuardianPetSwapper.Result swap, ChestMenu menu, long now, ExperimentsConfig cfg) {
         Minecraft client = Minecraft.getInstance();
         switch (swap.action()) {
@@ -1058,10 +742,7 @@ public final class ExperimentsFeature {
         armReopenAfterClaim(System.currentTimeMillis());
     }
 
-    /** @return whether {@code title} looks like any screen the Experimentation Table flow can show:
-     *  the main menu, the XP-bottle shop, the natural-end reward screen, or a puzzle/stakes screen
-     *  for one of the three games - anything else (Pets, Auction House, Wardrobe, ...) is deliberately
-     *  NOT touched by autonomous mode, even while mode tracking elsewhere is momentarily NONE. */
+    /** Whether {@code title} is any screen of the table flow; anything else (Pets, Auction House...) is left alone. */
     private static boolean looksLikeExperimentationTableScreen(String title) {
         return title.equals("Experimentation Table")
                 || title.equals("Bottles of Enchanting")
@@ -1072,13 +753,7 @@ public final class ExperimentsFeature {
     }
 
     /**
-     * Field-tested (2026-09-06): when Ultrasequencer played all the way to its own natural end (no
-     * early exit - see {@link #chainLengthAtOrOverMax}), the resulting "Experiment Over" screen never
-     * got its "Click to claim rewards!" item clicked, because that screen's mode is NONE (not a
-     * puzzle) so {@link #tryExitFinishedRound} never runs, AND the navigator itself refuses to click
-     * anything once it thinks the whole run is complete. Claiming a finished reward screen has nothing
-     * to do with whether the autonomous RUN is "done," so it's checked unconditionally here, every
-     * tick, independent of mode/run-complete state.
+     * Claims a finished reward screen (mode NONE, so {@link #tryExitFinishedRound} never runs, and the navigator refuses once the run looks complete); checked every tick regardless of run state.
      */
     private static void tryClaimIfAvailable(ChestMenu menu, long now) {
         if (now - lastExitAttemptAtMs < 1000) {
@@ -1094,19 +769,13 @@ public final class ExperimentsFeature {
     }
 
     /**
-     * Field-tested (2026-09-06): claiming Chronomatron/Ultrasequencer rewards closes the whole table
-     * menu instead of returning to the main menu, which stopped autonomous mode cold since nothing
-     * else re-opens it. Per killer560's request, this schedules a real right-click-equivalent interact
-     * on the table entity ~1s later, exactly like actually walking up and right-clicking it again.
+     * Claiming Chronomatron/Ultrasequencer rewards closes the whole menu; schedule a right-click on the table about 1 s later.
      */
     private static void armReopenAfterClaim(long now) {
         pendingReopenAtMs = now + 1000;
     }
 
-    /** Simulates right-clicking whatever entity killer560 last actually interacted with (see
-     *  {@link #lastInteractedEntity}) - real {@code MultiPlayerGameMode.interact(...)} call, verified
-     *  via javap to send the same {@code ServerboundInteractPacket} a genuine right-click does, not
-     *  just client-side prediction. */
+    /** Right-clicks the remembered table entity (a real interact packet). */
     private static void maybeReopenTable(Minecraft client, long now) {
         if (pendingReopenAtMs == 0 || now < pendingReopenAtMs) {
             return;
@@ -1118,12 +787,7 @@ public final class ExperimentsFeature {
             LOGGER.warn("Wanted to reopen the table but no valid remembered entity to right-click");
             return;
         }
-        // Distance and hit vector, neither of which this had.
-        //
-        // It remembered an entity and right-clicked it a second later with no range check at all, and with
-        // EntityHitResult(entity), whose hit point is the entity's FEET - a point no ray from the eye
-        // produces. A second is long enough to have walked away, so this could fire an out-of-range
-        // interaction at a point that cannot exist.
+        // Range-check and aim at a point on the box: EntityHitResult(entity) puts the hit at the feet, which no eye ray produces, and a second is long enough to walk away.
         net.minecraft.world.phys.Vec3 eye = client.player.getEyePosition();
         net.minecraft.world.phys.AABB box = entity.getBoundingBox();
         if (com.killer560.hub.util.BlockHits.boxDistanceSq(eye, box) > com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH * com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH) {
@@ -1137,8 +801,7 @@ public final class ExperimentsFeature {
             LOGGER.warn("Wanted to reopen the table but no ray from the eye reaches the entity's box");
             return;
         }
-        // Behind him by now (he walked or turned in that second): the BODY is turned to it first and the click goes
-        // next tick (util/TurnFirst) - an interact the reported look misses is GrimAC Hitboxes (testkit 415/418).
+        // Behind him by now: turn the body first and click next tick (util/TurnFirst); a look-missing interact is GrimAC Hitboxes.
         if (!TURN.readyBox(client.player, box, aim, eye.distanceTo(aim) + 1.0)) {
             pendingReopenAtMs = now; // retried next tick
             return;
@@ -1149,56 +812,29 @@ public final class ExperimentsFeature {
 
     private static boolean chainLengthAtOrOverMax(ExperimentSolver.Mode mode, ExperimentsConfig cfg) {
         if (cfg.getStopStrategy() == ExperimentStopStrategy.MAX_XP) {
-            // Confirmed directly by killer560 (2026-09-06), correcting an earlier wrong conclusion: the
-            // 140,000 XP paid out for a real round-35 Ultrasequencer completion is NOT proof of an
-            // uncapped reward - it's exactly the real Metaphysical-tier cap, reached the moment you
-            // pass 20 numbers (15 notes for Chronomatron); going further pays nothing more regardless
-            // of tier. So MAX_XP means exactly what it always should have: stop once that real cap is
-            // reached, since continuing is pure wasted time.
+            // MAX_XP: stop at Hypixel's real reward cap (20 numbers, 15 notes); more pays nothing.
             int cap = mode == ExperimentSolver.Mode.CHRONOMATRON ? CHRONOMATRON_REWARD_CAP
                     : mode == ExperimentSolver.Mode.ULTRASEQUENCER ? ULTRASEQUENCER_REWARD_CAP : Integer.MAX_VALUE;
             return SOLVER.currentChainLength() >= cap;
         }
-        // MAX_CLICKS: only stop once real "Chain of N:"/"Series of N:" lore was actually found -
-        // no manual fallback number, per killer560's explicit "I want another mod's format of auto
-        // detection not manual choice." If it's never found, this strategy just never backs out.
+        // MAX_CLICKS: only with real "Chain of N:"/"Series of N:" lore found; if never found this never backs out.
         return roundsAtOrOverMaxClicksThreshold(mode);
     }
 
-    /** The lore-based "Chain of N:"/"Series of N:" auto-detect threshold itself, independent of
-     *  {@link ExperimentStopStrategy} - Solver Only's max-clicks chat notification (see
-     *  {@link #maybeNotifyMaxClicksReached}) always uses this specific detection regardless of the
-     *  configured stop strategy, since Solver Only doesn't expose or use that setting at all (it's an
-     *  Autonomous-only concept - see {@code ExperimentsTab}). Threshold mirrors the
-     *  comparison exactly (SuperpairsClicksAlert.kt): Chronomatron checks round > roundsNeeded,
-     *  Ultrasequencer checks round > roundsNeeded - 1 (a documented Hypixel bug makes Ultrasequencer
-     *  need one fewer round) - both rewritten here as >= so they compose with currentChainLength()
-     *  cleanly. */
+    /** The lore-based max-clicks threshold, independent of the stop strategy (Solver Only's notice always uses it). Ultrasequencer needs one fewer round (Hypixel quirk); both compare as >= currentChainLength(). */
     private static boolean roundsAtOrOverMaxClicksThreshold(ExperimentSolver.Mode mode) {
         if (activeRoundsNeeded <= 0) {
             return false;
         }
         if (mode == ExperimentSolver.Mode.CHRONOMATRON) {
-            // killer560, 2026-10-27: "every time after getting its 9th click it'll wait for the full 10th to go off
-            // ... it says 10/9". The chain only reaches roundsNeeded + 1 when the NEXT round's playback has ended,
-            // a whole sequence after the round that earned the clicks was accepted. Stop the moment the server
-            // accepts round roundsNeeded's last click (the next playback starting); the chain check stays as the
-            // fallback for a glowstone tick that was never seen.
+            // Stop when the server accepts round roundsNeeded's last click; the chain only reaches roundsNeeded + 1 a whole playback later (kept as the fallback).
             return SOLVER.chronomatronRoundsCompleted() >= activeRoundsNeeded
                     || SOLVER.currentChainLength() >= activeRoundsNeeded + 1;
         }
         return SOLVER.currentChainLength() >= activeRoundsNeeded;
     }
 
-    /** Solver Only has no stop condition of its own - it never backs out of anything - so per
-     *  killer560's request (2026-09-08), this sends a real client-side chat message (not the action-bar
-     *  {@link ModOverlayMessage} popup - a message that stays in the chat log) the first time the same
-     *  max-clicks threshold Autonomous mode would have stopped at is reached, gated behind
-     *  {@link ExperimentsConfig#isNotifyMaxClicksReached()} so it's fully optional. Only ever fires
-     *  once per round - {@link #maxClicksNotifiedThisRound} is reset in {@link #logModeChangeIfAny}.
-     *  <p>
-     *  2026-09-15 roadmap: now called from BOTH the Solver Only and the armed Autonomous branch of
-     *  {@link #tickUnsafe}, and also covers Superpairs (its "Remaining Clicks" counter reaching 0). */
+    /** Sends the once-per-round chat notice and ding when the max-clicks threshold is reached (Solver Only and armed Autonomous; Superpairs at 0 Remaining Clicks). Optional via {@link ExperimentsConfig#isNotifyMaxClicksReached()}. */
     private static void maybeNotifyMaxClicksReached(ExperimentSolver.Mode mode, ExperimentsConfig cfg) {
         if (mode == ExperimentSolver.Mode.SUPERPAIRS) {
             trackSuperpairsRemainingClicks();
@@ -1207,9 +843,7 @@ public final class ExperimentsFeature {
             return;
         }
         if (mode == ExperimentSolver.Mode.SUPERPAIRS) {
-            // 2026-09-15 roadmap: Superpairs has a real click budget of its own - the board's slot-4
-            // "Remaining Clicks: N" item. Only fires once a positive
-            // count was seen on THIS board first, so a stale/ended board can't trigger it on open.
+            // Superpairs' own click budget is the slot-4 "Remaining Clicks: N" item; fires only after a positive count was seen on this board.
             if (superpairsMaxRemainingClicksSeen > 0 && superpairsLastRemainingClicks == 0) {
                 notifySuperpairsClicksUsedUp();
             }
@@ -1224,18 +858,11 @@ public final class ExperimentsFeature {
         maxClicksNotifiedThisRound = true;
         var player = Minecraft.getInstance().player;
         if (player != null) {
-            // Per killer560's explicit request (2026-09-08): the whole line in orange (§6/GOLD - the
-            // closest vanilla color code to true orange, matching this mod's own amber/orange theme
-            // elsewhere), plus a real sound so it's noticed even if chat isn't being watched right now -
-            // same play(SimpleSoundInstance.forUI(...)) pattern already used for the /killer560 command.
+            // Gold line (closest vanilla color to orange) plus a sound.
             player.sendSystemMessage(ModChat.line("Killer560's Mod",
                     ModChat.text("You've reached the max rounds needed for max clicks (round "),
                     ModChat.value(String.valueOf(activeRoundsNeeded)), ModChat.text(").")));
-            // Per killer560's follow-up "make it play a sound a few times and be noticeable" (2026-09-08):
-            // one ding wasn't attention-grabbing enough. Three, spaced 220ms apart via the same
-            // pendingActions timer this class already uses for jittered clicks (just with fixed delays
-            // instead of random jitter), reads as a clear, deliberate alert rather than a single blip
-            // easy to miss.
+            // Three dings 220 ms apart through pendingActions are hard to miss.
             queueTripleDing();
         }
     }
@@ -1261,11 +888,7 @@ public final class ExperimentsFeature {
     }
 
     /**
-     * killer560, 2026-10-11: "For auto etable once it finishes superpairs it should press escape once to leave the
-     * menu. this puts it to the claim menu but its far more consistent then having it click somewhere." Exactly
-     * one Escape per board ({@code screen.onClose()}, what the Escape key runs), after the usual jittered delay so
-     * the last pair's reveal lands first; Hypixel then opens Superpairs Rewards and {@link #tryClaimIfAvailable}
-     * claims it as before. No clicks at all on a finished board.
+     * One Escape per finished Superpairs board (after the jittered delay so the last reveal lands); Hypixel then opens Superpairs Rewards and {@link #tryClaimIfAvailable} claims it. No clicks on a finished board.
      */
     private static void escapeFinishedSuperpairs(ContainerScreen screen, long now, ExperimentsConfig cfg) {
         if (superpairsEscapeSent) {
@@ -1300,8 +923,7 @@ public final class ExperimentsFeature {
         }
     }
 
-    /** Superpairs counterpart of the Chronomatron/Ultrasequencer max-clicks message - same toggle, same
-     *  once-per-round latch, same local-only chat line + sound. */
+    /** Superpairs counterpart of the max-clicks message: same toggle, latch, chat line and sound. */
     private static void notifySuperpairsClicksUsedUp() {
         maxClicksNotifiedThisRound = true;
         var player = Minecraft.getInstance().player;
@@ -1315,75 +937,18 @@ public final class ExperimentsFeature {
         queueTripleDing();
     }
 
-    /** Whether killer560's own mouse/keyboard input to a container screen should be swallowed right
-     *  now - only ever true while autonomous mode AND this specific toggle are both on, so it can
-     *  never activate on its own (per killer560's "this will only be able to be enabled if the auto
-     *  solver is on"), and only once the run is actually armed (the "Start ETable" button must stay
-     *  clickable beforehand, and there's nothing to protect against interfering with before then
-     *  anyway). Checked from {@link com.killer560.hub.experiments.mixin.ExperimentsInputBlockMixin},
-     *  which only targets {@code AbstractContainerScreen} in the first place - this mod's own menu
-     *  screens aren't container screens, so they're never affected regardless. */
+    /** Whether the player's own container input is swallowed: only with Autonomous on, Block Input on and the run armed (the Start button must stay clickable before). Used by ExperimentsInputBlockMixin, which targets only AbstractContainerScreen. */
     public static boolean shouldBlockInput() {
         ExperimentsConfig cfg = ExperimentsConfig.getInstance();
-        // No longer also requires the solver toggle (2026-09-30 split) - this protects the AUTOMATION's
-        // clicks, so the automation being armed is the whole condition.
+        // Protects the automation's clicks, so armed is the whole condition.
         return cfg.isAutonomousMode() && cfg.isBlockInputEnabled() && armed;
     }
 
-    /** Per killer560's explicit request (2026-09-08): in Solver Only mode, prevent clicking anything
-     *  except the exact slot(s) the solver currently says are correct for Chronomatron/Ultrasequencer -
-     *  real Shift-held override still lets a click through regardless. Gated on
-     *  {@link ExperimentsConfig#isClickProtectionEnabled()} (added 2026-09-08 per killer560's request -
-     *  previously always-on with no way to disable it). Deliberately never applies to Superpairs - that
-     *  puzzle's whole mechanic is clicking still-covered tiles to explore them, so almost any click is
-     *  legitimate, not a misclick. Also doubles as the mechanism that advances
-     *  {@link ExperimentSolver#confirmManualChronomatronClick}/{@code confirmManualUltrasequencerClick}
-     *  when the click IS correct - Solver Only never routes through the autonomous decide-and-advance
-     *  path, so without this the highlight would freeze on the same slot forever regardless of what
-     *  killer560 actually clicked.
-     *  <p>
-     *  Real bug found and fixed (2026-09-08), per killer560's report that Shift-held did not actually
-     *  override the block: the old code returned early on {@code event.hasShiftDown()} BEFORE ever
-     *  calling {@code confirmManualChronomatronClick}/{@code confirmManualUltrasequencerClick} - so a
-     *  Shift-click on the genuinely correct slot got let through to the game (unblocked, as intended)
-     *  but never advanced the solver's own tracked index, desyncing the highlight/tracker from what had
-     *  actually been clicked. Every click AFTER that one then looked wrong too, since the tracker was
-     *  still expecting the slot from before the Shift-click - indistinguishable from "the override
-     *  doesn't work" even though the click itself did go through. Fixed by always attempting to confirm
-     *  the click first (a click on the wrong slot never advances anything either way - see
-     *  {@code confirmManualChronomatronClick}'s own early-return), and only using Shift to decide
-     *  whether an incorrect click should still be let through.
-     *  <p>
-     *  Real bug found and fixed (2026-09-08), per killer560's report that clicking the correct block,
-     *  then the next one in order, then the next, could still fail partway through a legitimate fast
-     *  sequence: this used to also enforce a hard 50ms lockout after EVERY click attempt (not just
-     *  confirmed-correct ones), which ended up blocking a genuinely correct SECOND click whenever it
-     *  landed within that window - indistinguishable, from a pure timer's perspective, from a
-     *  duplicate/misclick. Removed entirely per killer560's own suggestion to check how the reference does
-     *  this: its real (decompiled) ExperimentsAddonsHelper.handleChronomatronClick/
-     *  handleUltrasequencerClick uses no timing gate anywhere - purely comparing each click against
-     *  {@code expected[userProgress.size()]}, so a genuine duplicate naturally fails to match once the
-     *  index has already advanced. {@code confirmManualChronomatronClick}/
-     *  {@code confirmManualUltrasequencerClick} already work exactly that way underneath, so this
-     *  function no longer needs (or has) any timing logic of its own either.
-     *  <p>
-     *  Real bug found and fixed (2026-09-08), per killer560's report that moving items between his
-     *  inventory and storage "picks up the pane" when clicking a correct block: a correct click here
-     *  used to just return false and let the REAL click through unmodified - a genuine left-click, which
-     *  sends {@code ContainerInput.PICKUP} and (since these panes are real items) actually picks the
-     *  note up into his cursor. The autonomous auto-clicker never had this problem, since
-     *  {@link #clickSlot} has always sent {@code ContainerInput.CLONE} (pick-block) instead - a no-op
-     *  for real item movement in survival exactly. A
-     *  correct click here now gets the same treatment: canceled and redirected through
-     *  {@code clickSlot} instead of being let through as-is, so it registers with Hypixel exactly like
-     *  before but never actually picks anything up.
+    /** Solver Only: swallows clicks except on the slot the solver says is correct (Shift overrides). A correct click is redirected through clickSlot (CLONE) so it never picks the pane up, and is always confirmed first so the tracker advances even with Shift. No timing lockout (a duplicate fails to match once the index advanced). Never applies to Superpairs (exploring covered tiles is its mechanic).
      *  @return true if the click should be BLOCKED (canceled). */
     public static boolean shouldBlockManualMisclick(MouseButtonEvent event) {
         ExperimentsConfig cfg = ExperimentsConfig.getInstance();
-        // His own clicks are followed whenever a run is not driving the board - Solver Only, or Auto E-Table on but not
-        // started or stopped mid-puzzle. It used to test the Auto E-Table SWITCH, so after he stopped a run and finished
-        // the 1-6 by hand the solver never moved on (killer560, 2026-11-01). Click protection only decides whether a
-        // wrong click is swallowed; with it off his clicks still go through as they are, and a right one is still counted.
+        // His own clicks are followed whenever a run is not driving the board; protection only decides whether a wrong click is swallowed, a right one is always counted.
         if ((!cfg.isEnabled() && !cfg.isAutonomousMode()) || runDriving(cfg)) {
             return false;
         }
@@ -1403,10 +968,7 @@ public final class ExperimentsFeature {
         if (slot < 0 || slot >= containerSlotCount) {
             return false;
         }
-        // Re-snapshotting live at the exact moment of the click (real bug found and fixed 2026-09-08,
-        // see git history) rather than reusing lastCells (a per-tick cache, up to 50ms stale) removes a
-        // staleness window that could read a momentarily wrong/blank item for a slot that's actually
-        // correct right now.
+        // Re-snapshot at click time; lastCells can be up to 50 ms stale.
         boolean correct = lastLoggedMode == ExperimentSolver.Mode.CHRONOMATRON
                 ? SOLVER.confirmManualChronomatronClick(slot, snapshot(menu))
                 : SOLVER.confirmManualUltrasequencerClick(slot, snapshot(menu));
@@ -1417,34 +979,13 @@ public final class ExperimentsFeature {
             return false;
         }
         if (correct || event.hasShiftDown()) {
-            // Real bug found and fixed (2026-09-08), per killer560's report that Shift-held still
-            // didn't let the click through: un-blocking the click here isn't enough on its own, because
-            // vanilla's OWN mouseClicked branches on hasShiftDown() itself - verified via javap that
-            // AbstractContainerScreen sends a ContainerInput.QUICK_MOVE action whenever Shift is held,
-            // never a normal click. Hypixel's custom Chronomatron/Ultrasequencer menu doesn't treat a
-            // quick-move as "click this note," so the override never actually did anything even though
-            // it wasn't being blocked. Canceling vanilla's handling unconditionally and sending the
-            // real click ourselves via the same clickSlot mechanism the autonomous auto-clicker already
-            // uses successfully sidesteps vanilla's shift-specific branching entirely.
+            // Cancel vanilla's handling and send the click ourselves: vanilla sends QUICK_MOVE when Shift is held, which Hypixel's menu ignores.
             clickSlot(menu.containerId, slot);
         }
         return true;
     }
 
-    /** Real bug found and fixed (2026-09-08), per killer560's report that clicking "incredibly fast"
-     *  could still pick a pane up despite {@link #shouldBlockManualMisclick} redirecting every real
-     *  click through {@code ContainerInput.CLONE} - same root cause class as a bug already found and
-     *  fixed in the Storage Overlay feature: a genuine click is really a press-hold-release sequence,
-     *  and at high enough speed a tiny bit of cursor movement between press and release can register as
-     *  a real {@code mouseDragged}/{@code mouseReleased} pair, neither of which this mixin's own
-     *  {@code mouseClicked} redirect touches at all - they ran vanilla's own unblocked handling the
-     *  whole time, which is what could still pick the item up. Checked from
-     *  {@link com.killer560.hub.experiments.mixin.ExperimentsInputBlockMixin}'s existing
-     *  mouseDragged/mouseReleased hooks (previously gated only on {@link #shouldBlockInput}, the
-     *  separate autonomous-mode toggle) - neither is a legitimate gesture on a Chronomatron/
-     *  Ultrasequencer screen in the first place, so both are blocked outright whenever click
-     *  protection is actually active here, the same screen-level gate {@link #shouldBlockManualMisclick}
-     *  itself checks before ever hit-testing a specific slot. */
+    /** Blocks drag and release on Chronomatron/Ultrasequencer while click protection is active (a fast click can register as a drag and pick the pane up). Used by ExperimentsInputBlockMixin. */
     public static boolean shouldBlockManualDragOrRelease() {
         ExperimentsConfig cfg = ExperimentsConfig.getInstance();
         if (!cfg.isEnabled() || !cfg.isClickProtectionEnabled() || runDriving(cfg)) {
@@ -1453,9 +994,7 @@ public final class ExperimentsFeature {
         return lastLoggedMode == ExperimentSolver.Mode.CHRONOMATRON || lastLoggedMode == ExperimentSolver.Mode.ULTRASEQUENCER;
     }
 
-    /** @return the slot index whose real screen rectangle contains ({@code mouseX}, {@code mouseY}), or
-     *  -1 if it lands on none of them - the reverse of what {@link #highlightSlot} does with a known
-     *  slot index. */
+    /** The slot index whose screen rectangle contains the point, or -1. */
     private static int hitTestSlot(ChestMenu menu, int left, int top, double mouseX, double mouseY) {
         for (Slot slot : menu.slots) {
             int x0 = left + slot.x;
@@ -1467,14 +1006,12 @@ public final class ExperimentsFeature {
         return -1;
     }
 
-    /** A run is clicking the board right now: Auto E-Table on AND started (Start ETable pressed, not stopped or
-     *  finished). Anything else - Solver Only, or a run he stopped - leaves the board to him, and his clicks move the
-     *  solver on (shouldBlockManualMisclick). */
+    /** A run is clicking the board: Auto E-Table on and started. Otherwise the board is his and his clicks move the solver on (shouldBlockManualMisclick). */
     private static boolean runDriving(ExperimentsConfig cfg) {
         return cfg.isAutonomousMode() && armed;
     }
 
-    /** Correct clicks of his own the solver followed (testkit: the resume path, 2026-11-01). */
+    /** Correct clicks of his own the solver followed (testkit: the resume path). */
     private static volatile int manualClicksFollowed = 0;
 
     public static int manualClicksFollowed() {
@@ -1505,11 +1042,7 @@ public final class ExperimentsFeature {
         return armed;
     }
 
-    /** Shared by {@link #stopRun} (Escape or the Emergency Cancel Key, via MacroStop) and the natural DONE_SIGNAL stop (see the navigator branch
-     *  in {@link #tickUnsafe()}) - un-arms the run and resets everything back to idle, without touching
-     *  whatever screen is currently open. Extracted (2026-09-06) once a second caller needed the exact
-     *  same reset, per killer560's "it should stop on this screen" - a natural stop should leave the
-     *  screen alone exactly like an emergency cancel already does. */
+    /** Shared by {@link #stopRun} and the natural DONE_SIGNAL stop: un-arms and resets to idle without touching the open screen. */
     private static void resetRunState() {
         if (puzzleClickInFlight) {
             // A click the solver had decided (and counted) but that never went out: give it back, so his own next click
@@ -1525,12 +1058,7 @@ public final class ExperimentsFeature {
     }
 
     /**
-     * Once the configured max chain length is reached, autonomous mode backs out instead of
-     * continuing to grind: looks for an item whose lore says to claim rewards (same real text
-     * The claim-detection uses - "Click to claim rewards!") and clicks it if present,
-     * otherwise presses escape (via the screen's own onClose(), exactly what the Escape key does -
-     * verified via javap that this is what actually notifies the server the container closed,
-     * unlike just blanking the screen). Paced the same fixed 1s as menu navigation.
+     * At the max chain length, back out: click the "Click to claim rewards!" item if present, else press Escape via onClose() (what notifies the server). Paced like navigation (1 s).
      */
     private static void tryExitFinishedRound(ContainerScreen screen, ChestMenu menu, long now) {
         if (now - lastExitAttemptAtMs < 1000) {
@@ -1573,30 +1101,21 @@ public final class ExperimentsFeature {
         return -1;
     }
 
-    /** @return the slot of the real "Go Back" item Hypixel's own sub-menus (Bottles of Enchanting, the
-     *  Stakes tier-pick screens) show for returning to the Experimentation Table, or -1 if the current
-     *  screen doesn't have one - matched on the item's real display name per killer560's screenshot
-     *  ("Go Back" name, "To Experimentation Table" lore). See the {@code CLOSED_SIGNAL} handling in
-     *  {@link #tickUnsafe} for why this replaced closing and re-opening the whole menu. */
+    /** The slot of Hypixel's "Go Back" item (lore "To Experimentation Table") in sub-menus, or -1. */
     private static int findGoBackSlot(ChestMenu menu) {
         return findContainerSlot(menu, stack -> stack.getHoverName().getString().toLowerCase(Locale.US).contains("go back"));
     }
 
     private static void logModeChangeIfAny(ExperimentSolver.Mode mode, String title) {
         if (mode != lastLoggedMode) {
-            // Defense in depth alongside the mode gate in superpairsGhostIcon - clears stale cached
-            // icons the instant Superpairs is left, rather than trusting the gate alone to keep them
-            // from ever being read again.
+            // Defense in depth with the mode gate in superpairsGhostIcon: clear stale icons on leaving Superpairs.
             if (lastLoggedMode == ExperimentSolver.Mode.SUPERPAIRS && mode != ExperimentSolver.Mode.SUPERPAIRS) {
                 superpairsIconCache.clear();
                 superpairsView = null;
                 superpairsViewFor = null;
-                // If the board jumped straight to its reward screen on the last click, the "0" may
-                // never have been rendered for a tick - treat "last seen <= 1, then the reward screen"
-                // as the clicks being used up (reward-screen title repo pattern).
+                // The board may jump to its reward screen with the 0 never rendered: last seen <= 1 then the reward screen counts as clicks used up.
                 ExperimentsConfig cfg = ExperimentsConfig.getInstance();
-                // Its own setting, not a sub-setting of the solver: it fires in both halves, so after the
-                // 2026-09-30 split it asks for either half rather than for the solver specifically.
+                // Its own setting; it fires in both halves.
                 if ((cfg.isEnabled() || cfg.isAutonomousMode()) && cfg.isNotifyMaxClicksReached()
                         && !maxClicksNotifiedThisRound
                         && superpairsMaxRemainingClicksSeen > 0
@@ -1613,12 +1132,7 @@ public final class ExperimentsFeature {
             lastLoggedMode = mode;
             maxClicksNotifiedThisRound = false;
             if (mode == ExperimentSolver.Mode.CHRONOMATRON || mode == ExperimentSolver.Mode.ULTRASEQUENCER) {
-                // Real bug found and fixed (2026-09-08), per killer560's report that the max-clicks
-                // notification fired "very early": prefer the per-tier-name lookup (matches whatever
-                // tier the puzzle's own title actually names) over the old single "best tier" value,
-                // which only ever really matched autonomous mode's own choice (see
-                // ExperimentNavigator#peekTierScreenForRoundsNeeded's own doc for the full story). Falls
-                // back to the old mechanism only if nothing was scanned for this specific tier name.
+                // Prefer the per-tier-name lookup (the puzzle title's tier) over the single best-tier value; fall back only if nothing was scanned for it.
                 int discovered = NAVIGATOR.getRoundsNeededForTitle(title);
                 if (discovered <= 0) {
                     discovered = NAVIGATOR.takePendingRoundsNeeded();
@@ -1631,15 +1145,7 @@ public final class ExperimentsFeature {
     }
 
     /**
-     * Queues {@code action} to run after an optional random jitter (0..{@code randomDelayMaxMs}),
-     * added on top of whatever fixed delay already decided it was time to act - per killer560's "added
-     * onto any click it performs" (2026-09-06 clarified to "make sure the random delay is actually
-     * working on everything"), applying uniformly to every real client-visible action this feature
-     * performs: container clicks (via {@link #scheduleClick}), closing a screen, and sending the
-     * {@code /pets} command. Bookkeeping fields like {@code lastClickAtMs} are still updated
-     * immediately at the call site, exactly as before jitter existed - only the actual action is
-     * deferred, so none of the solver's/navigator's/swapper's own pacing logic needs to know jitter
-     * exists at all.
+     * Queues {@code action} after an optional random jitter (0..randomDelayMaxMs) on top of the fixed delay, for every client-visible action (clicks, closing, /pets). Bookkeeping like lastClickAtMs is updated at the call site; only the action is deferred.
      */
     private static void scheduleAction(Runnable action, long now, ExperimentsConfig cfg) {
         int maxJitter = cfg.getRandomDelayMaxMs();
@@ -1651,84 +1157,38 @@ public final class ExperimentsFeature {
         pendingActions.add(new PendingAction(action, fireAtMs));
     }
 
-    /** How long a decided-but-not-yet-fired click keeps retrying against {@link ActionGate} before it
-     *  gives up on it - see {@link #gateGatedClick}'s doc for why giving up silently is not an option.
-     *  Long enough to ride out the gate's worst realistic stand-down window ({@code WORLD_SETTLE_TICKS}
-     *  = 20 ticks = 1000ms at 20 ticks/sec) with margin, short enough that a genuinely dead screen
-     *  doesn't spend the whole round retrying into nothing. */
+    /** How long a decided click keeps retrying against {@link ActionGate} before giving up (see {@link #gateGatedClick}); covers the gate's worst settle window (1000 ms). */
     private static final long GATE_RETRY_BUDGET_MS = 1_200L;
     /** Retry cadence while waiting on the gate - one tick, the same floor the gate itself enforces. */
     private static final long GATE_RETRY_STEP_MS = 50L;
 
     private static void scheduleClick(int containerId, int slot, long now, ExperimentsConfig cfg) {
-        // Real gap found (2026-09-21): ActionGate.Actor.EXPERIMENTS has existed since the gate was
-        // written ("Auto Quiz / Weirdos / experiment solvers clicking in their GUI") but nothing in this
-        // file ever called ActionGate.tryAct - every click here went straight to clickSlot with none of
-        // the gate's one-per-tick/settle/focus protection every other automated actor in the mod gets.
-        // Captured here (decide time) rather than read fresh inside gateGatedClick, since the whole
-        // point is to catch the screen having changed OUT from under a click that hasn't fired yet.
+        // Captured at decide time to catch the screen changing before the click fires.
         Screen ownScreen = McCompat.screen(Minecraft.getInstance());
         scheduleAction(gateGatedClick(containerId, slot, ownScreen, now + GATE_RETRY_BUDGET_MS, false), now, cfg);
     }
 
-    /** Real bug found (2026-09-21) diagnosing killer560's "sometimes the autoetable misses some of the
-     *  enchants": every one of {@code ExperimentSolver}'s {@code decide*} methods commits to a click the
-     *  instant it decides on one, before that click has actually been sent - {@code
-     *  chronomatronClickIndex++} (ExperimentSolver.java:573) advances past a slot right there, and
-     *  Superpairs' {@code decideSuperpairsClick} refuses to decide anything else at all while {@code
-     *  superpairsAwaitingConfirmSlot} stays set (ExperimentSolver.java:768). Both assume the deferred
-     *  click this method schedules always eventually fires. The first ActionGate wiring here didn't
-     *  honor that: it treated a denied gate check as "log a warning and drop it," which for
-     *  Chronomatron silently skips a click in the exact repeated-sequence Hypixel is validating - an
-     *  instant round fail that looks identical to "it didn't recognize the enchant" - and for Superpairs
-     *  leaves {@code superpairsAwaitingConfirmSlot} stuck forever, since its own confirm-timeout clock
-     *  (ExperimentSolver.java:657) only starts once {@link ExperimentSolver#superpairsClickSent} is
-     *  actually called, which a dropped click never does. ActionGate's own doc says it "only ever
-     *  delays" an action and "never invents" one - dropping the click outright breaks that contract from
-     *  this side, not the gate's. Fix: retry the SAME click against the gate every tick for up to
-     *  {@link #GATE_RETRY_BUDGET_MS} as long as its screen is still the focused one (a real screen change
-     *  is the one case a stale click genuinely must not fire - see the containerId comment below), and
-     *  only past that budget fall back to feeding {@link ExperimentSolver#superpairsClickSent} anyway so
-     *  Superpairs' already-working confirm-timeout recovery reclaims the slot instead of hanging - the
-     *  same recovery path a click Hypixel itself silently drops already goes through. This is a distinct
-     *  bug from, and was found alongside, the enchant-lore-name pricing fix in
-     *  ExperimentsProfitTracker#enchantIdToken - that one only ever affected the coin estimate shown for
-     *  a handful of renamed enchants (Gravity/Drain/Woodsplitter/...), never whether they got clicked. */
+    /** Sends a decided click through {@link ActionGate}, retrying the SAME click every tick up to {@link #GATE_RETRY_BUDGET_MS} while its screen is still focused. The solver counted the click when it decided it, so dropping it would skip a Chronomatron step or leave Superpairs' superpairsAwaitingConfirmSlot stuck; past the budget it still calls {@link ExperimentSolver#superpairsClickSent} so the confirm-timeout recovery frees the slot. */
     private static Runnable gateGatedClick(int containerId, int slot, Screen ownScreen, long giveUpAtMs, boolean puzzle) {
         return () -> {
             long sentAtMs = System.currentTimeMillis();
-            // Never two automated clicks closer than Click Delay, whatever asked for them (2026-10-15). The solver
-            // and the navigator pace themselves, but this is the one place every click passes, so a First Click
-            // Delay shorter than Click Delay, a claim straight after a puzzle click, or anything added later cannot
-            // undercut it. The wait is added to the give-up budget: spacing is not the gate being stuck.
+            // Never two automated clicks closer than Click Delay: every click passes here, so this backstops all pacing. The wait is added to the give-up budget.
             long earliest = lastClickSentAtMs + ExperimentsConfig.getInstance().getDelayMs();
             if (sentAtMs < earliest && McCompat.screen(Minecraft.getInstance()) == ownScreen) {
                 pendingActions.add(new PendingAction(gateGatedClick(containerId, slot, ownScreen,
                         giveUpAtMs + (earliest - sentAtMs), puzzle), earliest));
                 return;
             }
-            // The real click only happens once this jittered action actually fires, which can be well
-            // after it was decided - Superpairs' confirm-timeout clock needs to start from that real
-            // send time, not the moment this click was decided (see ExperimentSolver#superpairsClickSent).
-            // Harmless no-op for Chronomatron/Ultrasequencer/navigation/claim clicks, which never arm
-            // that gate at all.
+            // Superpairs' confirm-timeout clock must start at the real send time, not the decide time (no-op for other clicks).
             boolean denied = sentAtMs < earliest || !ActionGate.tryAct(ActionGate.Actor.EXPERIMENTS, ownScreen);
             if (denied) {
                 if (McCompat.screen(Minecraft.getInstance()) == ownScreen && sentAtMs < giveUpAtMs) {
-                    // Denied for a transient reason (spacing, a world aura mid cross-class cooldown, a
-                    // settle window) and still aimed at the right menu - the gate only ever delays, so
-                    // retry the SAME click rather than treating a denial as "never happened".
+                    // Transient denial (spacing, settle window) on the right menu: the gate only delays, so retry the same click.
                     pendingActions.add(new PendingAction(
                             gateGatedClick(containerId, slot, ownScreen, giveUpAtMs, puzzle), sentAtMs + GATE_RETRY_STEP_MS));
                     return;
                 }
-                // Either the screen this click was aimed at is gone - firePendingActions runs
-                // "regardless of what screen is open" (see its own doc), so the menu this was aimed at
-                // can close or get replaced before the retry budget above even runs out, and
-                // clickSlot's containerId would then be stale, with the server silently dropping a
-                // container-click packet whose id doesn't match its current menu - or the gate stayed
-                // saturated for the whole retry budget. Either way this click is never going to fire;
-                // see this method's doc for why superpairsClickSent still gets called below.
+                // The screen was replaced (clickSlot's containerId would be stale and the server drops it) or the gate stayed saturated: this click never fires; see this method's doc for superpairsClickSent.
                 LOGGER.warn("Experiments click on slot {} abandoned - ActionGate never freed up within {}ms "
                         + "of it being decided (or its screen closed first)", slot, GATE_RETRY_BUDGET_MS);
             } else {
@@ -1743,18 +1203,7 @@ public final class ExperimentsFeature {
         };
     }
 
-    /** Fires any scheduled actions whose jittered time has arrived - checked every tick regardless of
-     *  what screen (if any) is currently open, since a jittered action can outlive the screen change
-     *  that queued it.
-     *  <p>
-     *  Real bug found (2026-09-21) while fixing {@link #gateGatedClick}: that method's retry path calls
-     *  {@code pendingActions.add(...)} from inside the very Runnable this method invokes. Running actions
-     *  directly off the live {@code Iterator} the way this used to (remove, then immediately
-     *  {@code pending.action().run()} while still mid-iteration) throws {@link
-     *  java.util.ConcurrentModificationException} the moment a retried action re-adds itself - silently
-     *  dropping every action still left in this pass along with it, since the exception unwinds straight
-     *  out of this method. Collecting the due actions first and only running them after the iterator is
-     *  done removing (and therefore done being iterated) sidesteps that entirely. */
+    /** Fires scheduled actions whose time has come, on any screen. Collects them first and runs them after iterating: a retry re-adds itself and would throw ConcurrentModificationException mid-iteration. */
     private static void firePendingActions(long now) {
         if (pendingActions.isEmpty()) {
             return;
@@ -1795,12 +1244,7 @@ public final class ExperimentsFeature {
         return cells;
     }
 
-    /** Snapshots the real {@link ItemStack} of every currently-visible (uncovered) Superpairs slot into
-     *  {@link #superpairsIconCache}, so a slot that later flips back to its covering glass pane can
-     *  still render its actual item icon instead of just a text label - see that field's doc. Uses the
-     *  exact same reveal classification ({@link ExperimentSolver#isRevealedPair}) the solver itself
-     *  relies on for identity-tracking, so this stays consistent with what the highlight overlay
-     *  considers "known." */
+    /** Snapshots the item of every visible Superpairs slot into {@link #superpairsIconCache}, so a re-covered slot can still render its icon; uses the solver's own reveal test. */
     private static void updateSuperpairsIconCache(ChestMenu menu, List<ExperimentSolver.Cell> cells) {
         for (ExperimentSolver.Cell cell : cells) {
             if (!ExperimentSolver.isRevealedPair(cell)) continue;
@@ -1814,10 +1258,7 @@ public final class ExperimentsFeature {
         }
     }
 
-    /** All lore lines joined with newlines, for the solver to keyword-match against (e.g. the real
-     *  Superpairs bonus tile's "Powerup" text) without needing an exact display-name match, which
-     *  field-tested (2026-09-06) turned out to vary between instances ("Powerup for next click!" vs
-     *  "Instant powerup!"). */
+    /** All lore lines joined with newlines, for keyword matching (the Powerup tile's text varies between instances). */
     private static String loreText(ItemStack stack) {
         ItemLore lore = stack.get(DataComponents.LORE);
         if (lore == null) return "";

@@ -12,8 +12,7 @@ import net.minecraft.world.item.ItemStack;
  * item centered and scaled to about 80% of the cell, its count and durability bar scaled and placed with it.
  * <p>
  * A cell of 18 (a vanilla slot) draws the item at exactly 16, unscaled. Bigger cells scale the item so its edge lands
- * on whole framebuffer pixels (the pose's own scale times the GUI scale), which keeps it crisp. killer560, 2026-11-02:
- * "in /invsort the items dont fit. also if i have item rarity boxes on those should show here too".
+ * on whole framebuffer pixels (the pose's own scale times the GUI scale), which keeps it crisp.
  */
 public final class ItemCell {
 

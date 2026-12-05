@@ -7,17 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 /**
- * Auto Correct's "Correct Commands" hook (2026-09-15 roadmap). Lives in the experiments mixin package
- * only so it can register through the existing experiments mixins json without a new fabric.mod.json
- * entry - it has nothing to do with the Experimentation Table itself.
- * <p>
- * Verified via javap against the 26.1.2 merged jar: {@code ChatScreen.handleChatInput(String, boolean)}
- * normalizes the text, adds it to chat history, then for a leading "/" calls
- * {@code ClientPacketListener.sendCommand(message.substring(1))} (otherwise {@code sendChat}). This
- * rewrites only that one call's argument, so only commands the player actually typed are affected
- * (never commands mods send directly), and it runs after Chat Translate's own HEAD inject in the same
- * method has already declined to handle the line. {@code require = 0}: if the target ever moves, the
- * feature silently no-ops instead of crashing the game.
+ * Auto Correct's "Correct Commands" hook; lives in this mixin package only to reuse the experiments mixins json. Rewrites the argument of the {@code sendCommand(message.substring(1))} call in {@code ChatScreen.handleChatInput}, so only typed commands are affected, after Chat Translate's HEAD inject declined the line. {@code require = 0}: if the target moves the feature no-ops instead of crashing.
  */
 @Mixin(ChatScreen.class)
 public abstract class AutoCorrectCommandMixin {

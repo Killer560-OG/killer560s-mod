@@ -18,34 +18,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Persisted F7 Spots settings - {@code killer560smod-f7spots.json}. Everything ships OFF and both coordinate lists
- * ship EMPTY. Every feature getter ANDs {@link SkyblockGate#allows()}; the tab reads the {@code *Raw} getters.
- * Saved on every GUI change, reloaded by {@code ProfileManager.reloadAllConfigs()}.
- *
- * <h2>Hand-editing the file</h2>
- * <b>Walk-to waypoints</b> - {@code "walkWaypointList"}:
- * <pre>
- * "walkWaypointList": [
- *   { "x": 56, "y": 12, "z": 125, "label": "Purple stand", "phase": "P5", "floor": "M7", "color": 0 }
- * ]
- * </pre>
- * {@code x/y/z} are block coordinates (the box is drawn on the block at floor(x), floor(y), floor(z)).
- * {@code phase} is "ANY" or "P1".."P5". {@code floor} is "F7", "M7" or "BOTH". {@code color} is 0xAARRGGBB as a
- * decimal or negative int - use {@code 0} to follow the tab's "Waypoint Color". Missing keys fall back
- * (label "", phase "ANY", floor "BOTH", color 0); an entry without a usable x/y/z is skipped on its own and the
- * rest of the list still loads.
- * <p>
- * <b>Aim spots</b> - {@code "aimSpotList"}:
- * <pre>
- * "aimSpotList": [
- *   { "x": 56.5, "y": 17.5, "z": 125.5, "label": "LB purple", "situation": "P5_PURPLE", "class": "ARCHER", "color": 0 }
- * ]
- * </pre>
- * {@code x/y/z} here are exact positions, not blocks (a crosshair is drawn on the point). {@code situation} is one
- * of {@link AimSituation}'s names: ANY, P2_STORM, P3_TERMS, P5_RED, P5_ORANGE, P5_GREEN, P5_BLUE, P5_PURPLE.
- * {@code class} is ANY / MAGE / ARCHER / HEALER / BERSERKER / TANK.
- * <p>
- * Hand-edited files load on the next game start or when a settings profile is applied.
+ * Persisted F7 Spots settings ({@code killer560smod-f7spots.json}); everything ships OFF and both lists EMPTY. Feature getters AND {@link SkyblockGate#allows()}; the tab reads the {@code *Raw} getters. Hand-edited lists ({@code walkWaypointList}, {@code aimSpotList}; walk-to x/y/z are block coordinates, aim x/y/z exact points, color 0xAARRGGBB with 0 = the tab's color) load on the next start or profile apply, and an entry without a usable x/y/z is skipped alone.
  */
 public final class F7SpotsConfig {
 
@@ -77,7 +50,7 @@ public final class F7SpotsConfig {
     private boolean aimAllSituations = false;
     private boolean aimArrowStack = false;
     private boolean aimDevonianLb = false;
-    // Storm Bow (cheat build, stormm5-1111): releases a held Last Breath at its charge tick. Default OFF.
+    // Storm Bow (cheat build): releases a held Last Breath at its charge tick. Default OFF.
     public static final float MIN_RELEASE_TICKS = 20f;
     public static final float MAX_RELEASE_TICKS = 40f;
     public static final float DEFAULT_RELEASE_TICKS = 34.25f;
@@ -133,9 +106,7 @@ public final class F7SpotsConfig {
             }
         }
         if (obj != null) {
-            // An "F7 Spots as a whole" switch (2026-10-13) sat over Walk Waypoints and Aim Spots and is gone (2026-10-15):
-            // they are independent. A file saved with it OFF had both standing down, so they load OFF (see below); the
-            // key is not written back.
+            // The old "F7 Spots as a whole" switch is gone; a file saved with it OFF loads both parts OFF (key not written back).
             boolean legacyWholeOff = obj.has("f7SpotsEnabled") && !ConfigJson.getBool(obj, "f7SpotsEnabled", true);
             cfg.walkWaypoints = ConfigJson.getBool(obj, "walkWaypoints", false);
             BOOLS.load(cfg, obj);

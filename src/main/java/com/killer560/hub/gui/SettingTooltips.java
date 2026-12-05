@@ -7,8 +7,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Hover descriptions for settings in the mod menu (2026-09-15, killer560: "if I hover a setting ... it'll show a
- * text box explaining what it does briefly").
+ * Hover descriptions for settings in the mod menu: a short text box explaining what a setting does.
  * <p>
  * Keyed by the widget's label with formatting stripped, cut at the first ':' (so "Depth Check: ON" and
  * "Depth Check: OFF" share one entry), trimmed and lower-cased. A tab-specific entry ("tab name/label") wins over
@@ -35,7 +34,7 @@ public final class SettingTooltips {
             plain = label;
         }
         // FolderTab draws its accordion rows as "▶ <name>" / "▼ <name>", so drop that prefix - otherwise a
-        // category row's key is "▶ live map" and no description can ever match it (2026-09-16 tooltip sweep).
+        // category row's key is "▶ live map" and no description can ever match it.
         // Prefix only, and never the whole label: a button labeled just "▼" (Custom Scoreboard's old reorder
         // arrows were) would become the empty key under a blanket strip.
         if (plain.length() > 1 && (plain.charAt(0) == '▶' || plain.charAt(0) == '▼')) {
@@ -52,7 +51,7 @@ public final class SettingTooltips {
      * Which sub-tab built each widget, so a label can be scoped to the feature it belongs to rather than
      * only to the top-level folder. Identity-keyed and rebuilt every time the screen rebuilds.
      * <p>
-     * Added 2026-09-16 after killer560 hit the failure directly: Pack Disabler's "Mode" button was showing
+     * The failure this prevents: Pack Disabler's "Mode" button was showing
      * Auto Routes' Legit/Obvious description. Both tabs live in the New folder, so both wanted the key
      * {@code "new/mode"} - and the second {@code d.put} simply overwrote the first, silently, for every
      * "Mode" button in the whole folder. Scoping only by top-level tab makes that collision inevitable
@@ -75,7 +74,7 @@ public final class SettingTooltips {
     }
 
     /**
-     * Hovers worked out when shown: why a grayed-out control cannot work right now (Spotify Controls, 2026-10-26). The
+     * Hovers worked out when shown: why a grayed-out control cannot work right now (Spotify Controls). The
      * supplier's text, when it gives one, is shown instead of the widget's fixed description; null falls back to it.
      * Cleared with the scopes on every rebuild.
      */

@@ -4,8 +4,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.network.chat.Component;
 
-/** Section/feature header styling for the settings GUI (2026-09-15, killer560: "if something is added in the cheat
- *  variant that isnt in the regular make the main title for it red"). Legit features keep the bold orange header;
+/** Section/feature header styling for the settings GUI.
+ *  Legit features keep the bold orange header;
  *  anything that only exists in the cheat jar (whole cheat tabs, cheat-only sections inside legit tabs) gets a bold
  *  red header. Only the header changes - the controls under it keep the normal theme. Use these instead of
  *  hardcoding "§6§l" so the rule stays in one place. */

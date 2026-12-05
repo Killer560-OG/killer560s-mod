@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The color picker's "Recent" row (killer560, 2026-10-13): the last {@link #MAX} colors picked, copied or pasted in any
+ * The color picker's "Recent" row: the last {@link #MAX} colors picked, copied or pasted in any
  * picker, newest first, so a color moves between menus without the OS clipboard. Saved as {@code #RRGGBB} /
  * {@code #AARRGGBB} strings in {@code killer560smod-colours.json}.
  */

@@ -34,41 +34,16 @@ import java.util.regex.Pattern;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Experimentation Table profit tracker (roadmap item, 2026-09-15): logs each finished experiment
- * (Superpairs / Chronomatron / Ultrasequencer) - which game and tier, rounds reached vs rounds needed
- * for max Superpairs clicks (Chronomatron/Ultrasequencer) or clicks used vs clicks available
- * (Superpairs), the rewards claimed, their live coin value, and Enchanting Exp gained - plus running
- * totals and the Bits spent on bonus charges. Persisted to {@code killer560smod-experiments-profit.json}
- * so it survives restarts; totals shown in the Experiments tab, a summary posted via {@link ModChat}
- * the moment a session's rewards are claimed.
- * <p>
- * Purely observational - never clicks, never sends anything. Every real text matched below is taken
- * from the reference 7.48.0's own {@code ExperimentationTableApi} repo patterns (read out of the real jar's
- * constant pool with javap, 2026-09-15), not guessed:
- * <ul>
- *   <li>puzzle title {@code (?<type>Superpairs|Chronomatron|Ultrasequencer) \((?<tier>.*)\)}</li>
- *   <li>reward screen title {@code Experiment [Oo]ver|Superpairs Rewards}</li>
- *   <li>the claim item's lore: {@code §7Stakes: ...}, then {@code §7Rewards:}, one
- *   {@code §8 +<reward> (Stakes|Pairs)} line per reward, ending at {@code §eClick to claim rewards!}</li>
- *   <li>chat {@code You claimed the \S+ rewards!} - the session-end trigger</li>
- *   <li>chat drop lines {@code  +<reward>} (fallback if the reward screen was never seen)</li>
- *   <li>chat {@code You bought a bonus charge for the Experimentation Table! (N/3)} - the reference prices
- *   charge 1/2/3 at 150/300/500 Bits ({@code ExperimentsProfitTracker.kt})</li>
- *   <li>{@code (?<amount>(?:\d+|\d+,\d+)[MBk]?) Enchanting Exp}</li>
- * </ul>
- * Superpairs' remaining clicks come from the board's slot-4 item name {@code Remaining Clicks: N}
- * .
+ * Experimentation Table profit tracker: logs each finished experiment (game, tier, rounds vs rounds needed or clicks used, rewards claimed with live coin value, Enchanting Exp, Bits spent on bonus charges) into running totals in {@code killer560smod-experiments-profit.json}. Purely observational. The text matched here (puzzle and reward screen titles, the claim item's Stakes/Rewards lore, "You claimed the X rewards!" chat, "+reward" drop lines, bonus-charge chat at 150/300/500 Bits, "N Enchanting Exp") follows the reference mod's patterns; Superpairs' remaining clicks come from the slot-4 item name.
  */
 public final class ExperimentsProfitTracker {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-experiments-profit");
     private static final String CHAT_FEATURE = "Experiments";
     private static final int MAX_LOGGED_SESSIONS = 1000;
-    /** A reward-screen snapshot older than this when the claim message arrives is treated as stale
-     *  (left over from an earlier, unclaimed experiment) and ignored in favor of the chat fallback. */
+    /** A reward-screen snapshot older than this at claim time is stale (an earlier unclaimed experiment); the chat fallback is used. */
     private static final long SNAPSHOT_MAX_AGE_MS = 60_000L;
-    /** How long after "You claimed the X rewards!" to keep collecting "+reward" chat lines when there
-     *  was no reward-screen snapshot to use instead. */
+    /** How long after the claim message to keep collecting "+reward" chat lines when there was no usable snapshot. */
     private static final long CHAT_REWARD_WINDOW_MS = 2_000L;
 
     private static final Pattern PUZZLE_TITLE = Pattern.compile("^(Superpairs|Chronomatron|Ultrasequencer) \\((.+)\\)$");
@@ -85,8 +60,7 @@ public final class ExperimentsProfitTracker {
     private static final Pattern ROMAN_SUFFIX = Pattern.compile("^(.+?) ([IVXLC]+)$");
     private static final Pattern ENCHANTED_BOOK_WRAPPER = Pattern.compile("^Enchanted Book \\((.+)\\)$");
 
-    /** One in-progress experiment, from the moment its puzzle screen is seen until its rewards are
-     *  claimed. */
+    /** One in-progress experiment, from its puzzle screen until its rewards are claimed. */
     private static final class Pending {
         final String game;
         String tier;
@@ -113,9 +87,7 @@ public final class ExperimentsProfitTracker {
     private static long chatWindowEndsAtMs = 0L;
     private static final List<String> chatWindowLines = new ArrayList<>();
 
-    /** Running totals for one Minecraft account + Skyblock profile + mod profile ({@link ProfitScope.Key}).
-     *  killer560, 2026-10-11: each of the three is "tracked individually", and the /profit screen sums the
-     *  buckets its switches select. */
+    /** Running totals for one Minecraft account + Skyblock profile + mod profile ({@link ProfitScope.Key}); the /profit screen sums the buckets its switches select. */
     private static final class Bucket {
         long sessions;
         final Map<String, Long> sessionsPerGame = new LinkedHashMap<>();
@@ -234,9 +206,7 @@ public final class ExperimentsProfitTracker {
                     return;
                 }
             }
-            // matches(), not find(): these are Hypixel's own whole lines, and another player's chat line that merely
-            // contains the text must not log a bonus charge or a claim.
-            // Color codes off first: a leading code on Hypixel's line would make matches() miss it.
+            // matches(), not find(): another player's chat line containing the text must not log a charge or claim; color codes are stripped first so a leading code does not make matches() miss.
             String whole = com.killer560.hub.util.ChatObserver.strip(text);
             Matcher charge = BONUS_CHARGE.matcher(whole);
             if (charge.matches()) {
@@ -260,8 +230,7 @@ public final class ExperimentsProfitTracker {
         }
     }
 
-    /** Pushed from {@link ExperimentsFeature}'s tick (only runs while the solver itself is enabled) -
-     *  the solver is the only thing that actually knows the Chronomatron/Ultrasequencer chain length. */
+    /** Pushed from {@link ExperimentsFeature}'s tick (solver enabled only); the solver alone knows the chain length. */
     static void noteRounds(ExperimentSolver.Mode mode, int chainLength, int roundsNeeded) {
         if (pending == null || !ExperimentsConfig.getInstance().isProfitTrackerEnabled()) {
             return;
@@ -375,8 +344,7 @@ public final class ExperimentsProfitTracker {
                 }
             }
             if (!sawHeader) {
-                // Header text not seen (Hypixel wording drift) - fall back to every "+" line above
-                // the claim prompt, which is still bounded to this one claim item's lore.
+                // Header not seen: fall back to every "+" line above the claim prompt (still bounded to this claim item's lore).
                 rewards = plusLinesAnywhere;
             }
             if (!rewards.isEmpty()) {
@@ -607,8 +575,7 @@ public final class ExperimentsProfitTracker {
             return "EXP_BOTTLE";
         }
         if (lower.equals("guardian")) {
-            // Pet auctions are keyed "PET_<TYPE>" by HypixelMarketPrices regardless of rarity, so this
-            // is the lowest BIN across every Guardian rarity - an underestimate for a rarer drop.
+            // Pet auctions are keyed "PET_<TYPE>" regardless of rarity, so this is the lowest BIN over every Guardian rarity (an underestimate for a rarer drop).
             return "PET_GUARDIAN";
         }
         String mapped = RngItemNames.BY_NAME.get(name);
@@ -641,9 +608,7 @@ public final class ExperimentsProfitTracker {
         return toIdToken(name);
     }
 
-    /** The coin value of one of the Superpairs reward named {@code name} (color codes stripped; a book as its enchant,
-     *  "Power VII"), priced exactly as a claimed reward is, or null when it cannot be priced (prices not loaded yet,
-     *  an XP tile, an unknown name). For {@link ExperimentSolver}'s Explore Before Claiming threshold. */
+    /** The coin value of a Superpairs reward named {@code name} (color codes stripped; a book as its enchant, "Power VII"), priced like a claimed reward, or null when unpriceable (prices not loaded, an XP tile, an unknown name). For {@link ExperimentSolver}'s Explore Before Claiming threshold. */
     static Double unitPriceOf(String name) {
         if (name == null) {
             return null;
@@ -677,20 +642,7 @@ public final class ExperimentsProfitTracker {
         return name.toUpperCase(Locale.US).replace("'", "").replaceAll("[^A-Z0-9]+", "_").replaceAll("^_+|_+$", "");
     }
 
-    /** Real bug found (2026-09-21) from killer560's "sometimes the autoetable misses some of the
-     *  enchants": for a handful of enchants Hypixel's lore prints under a DIFFERENT name than the
-     *  enchant's own internal id, {@code toIdToken} alone builds the wrong bazaar product id from the
-     *  printed name - e.g. "Gravity VI" (the id is really {@code dragon_hunter}) built
-     *  "ENCHANTMENT_GRAVITY_6", which is never a real product, so {@link #priceOf} always came back null
-     *  for that one specific enchant while every other book on the same board priced fine. That made the
-     *  session summary look like it "didn't recognize" Gravity/Drain/Woodsplitter/Pyroclasm books as
-     *  enchants at all, next to correctly-priced books of every other kind - the exact same root cause
-     *  (a name GUESSED from the id instead of matched against Hypixel's real one) already found and
-     *  fixed for tooltip coloring in {@code EnchantColorsFeature#ID_TO_LORE_NAME} (id -&gt; printed name).
-     *  This is that table's inverse (printed name -&gt; id), rebuilt here rather than reused because
-     *  {@code ID_TO_LORE_NAME} is package-private to {@code enchantcolors} and out of scope for this file
-     *  to touch - same source list (the repo constants), so the two stay in sync by construction,
-     *  not by import. */
+    /** Printed name to id for enchants whose lore name differs from their internal id (e.g. "Gravity VI" is {@code dragon_hunter}), where {@code toIdToken} alone builds a nonexistent bazaar product. Inverse of {@code EnchantColorsFeature#ID_TO_LORE_NAME} (package-private there), from the same source list. */
     private static final Map<String, String> ENCHANT_LORE_NAME_TO_ID = buildEnchantLoreNameToId();
 
     private static Map<String, String> buildEnchantLoreNameToId() {
@@ -712,8 +664,7 @@ public final class ExperimentsProfitTracker {
         return m;
     }
 
-    /** Like {@link #toIdToken} but checks the real id-alias table first, for enchants whose printed
-     *  name doesn't match their internal id (see {@link #ENCHANT_LORE_NAME_TO_ID}'s doc). */
+    /** Like {@link #toIdToken} but checks {@link #ENCHANT_LORE_NAME_TO_ID} first. */
     private static String enchantIdToken(String loreName) {
         String alias = ENCHANT_LORE_NAME_TO_ID.get(loreName.trim().toLowerCase(Locale.US));
         return alias != null ? alias : toIdToken(loreName);
@@ -915,7 +866,7 @@ public final class ExperimentsProfitTracker {
         loaded = true;
         trackingSinceMs = System.currentTimeMillis();
         try {
-            // Every instance's sessions in one shared file (shared-stats-1101), this one's old file folded in.
+            // Every instance's sessions in one shared file, this one's old file folded in.
             JsonObject root = SharedRecords.load(SharedRecords.file(RecordCatalog.EXPERIMENTS));
             JsonObject totals = root.has("totals") ? root.getAsJsonObject("totals") : new JsonObject();
             trackingSinceMs = totals.has("trackingSinceMs") ? totals.get("trackingSinceMs").getAsLong() : trackingSinceMs;
@@ -947,9 +898,7 @@ public final class ExperimentsProfitTracker {
         migrateAccounts();
     }
 
-    /** Gives every bucket and logged session without an account UUID (or mod profile) one, as
-     *  {@link ProfitScope#migrated} decides, once the current account is known - the single pot from before accounts
-     *  were kept becomes the current account's. Saves when anything changed. */
+    /** Gives every bucket and logged session without an account UUID (or mod profile) one, as {@link ProfitScope#migrated} decides, once the current account is known. Saves when anything changed. */
     private static void migrateAccounts() {
         if (accountsMigrated || !ProfitScope.canMigrate()) {
             return;

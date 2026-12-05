@@ -49,7 +49,7 @@ public final class MenuCloseFade {
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             // Only ModScreen (and the closing fade) advanced the animation clock, so a knob or switch glide started on
             // a menu-themed screen (the Visual Editor, the editors, the trackers) never got a frame and stayed at its
-            // 'from' value (2026-10-18). Such a screen samples the clock once after each of its draws; the draw itself
+            // 'from' value . Such a screen samples the clock once after each of its draws; the draw itself
             // uses the frame before, a one-frame lag. AccountSwitcherScreen samples it itself.
             if (screen instanceof MenuThemedScreen && !(screen instanceof AccountSwitcherScreen)
                     && CLOCK_HOOKED.add(screen)) {

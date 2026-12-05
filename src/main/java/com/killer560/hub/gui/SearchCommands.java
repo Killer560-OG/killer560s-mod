@@ -11,8 +11,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * The chat commands the menu search finds a card by (killer560, 2026-11-02: "i search invsort and the inventory sorter
- * doesnt show up even tho it is the command"). Every root command registered on the client dispatcher whose handler is
+ * The chat commands the menu search finds a card by.
+ * Every root command registered on the client dispatcher whose handler is
  * this mod's code gets an owner card: by the command's name first ({@link #BY_COMMAND}), then by the class that declared
  * its handler ({@link #BY_CLASS}: a whole command family such as the /f7-style shortcuts or /ar and /autoroutes), then by
  * that class's package ({@link #BY_PACKAGE}). {@link #NO_CARD} lists the commands with no card on purpose. Typing a command,

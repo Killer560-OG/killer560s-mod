@@ -4,10 +4,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-/** Exposes the container GUI's own top-left screen position (verified via javap: both fields are
- *  {@code protected int}, not otherwise reachable) - needed to convert a {@code Slot}'s own
- *  container-relative x/y (public fields) into real screen coordinates for drawing the Solver-Only
- *  highlight overlay over the correct slot. */
+/** Exposes the container GUI's protected top-left screen position, to convert slot x/y into screen coordinates for the highlights. */
 @Mixin(AbstractContainerScreen.class)
 public interface AbstractContainerScreenAccessor {
 

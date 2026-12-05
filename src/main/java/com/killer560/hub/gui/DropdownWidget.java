@@ -17,8 +17,8 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
- * A drop-down you pick from (killer560, 2026-10-22: the Custom Party Finder's buttons should be "drop-downs you select
- * from, not buttons you toggle between"). The closed button shows the current choice and a ▼; a click opens the list of
+ * A drop-down you pick from, not a button you toggle between.
+ * The closed button shows the current choice and a ▼; a click opens the list of
  * choices under it (above it when there is no room below); a click on a choice selects it and closes the list; a click
  * anywhere else, or Escape, closes it and changes nothing. Opening and closing happen on the click itself - nothing here
  * waits or animates.

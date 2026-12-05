@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The mod menu's look ("Option A", killer560 2026-10-12): the palette and the drawing pieces every part of the menu shares -
+ * The mod menu's look ("Option A"): the palette and the drawing pieces every part of the menu shares -
  * beveled panels (light top-left edge, dark bottom-right edge, black outline), recessed wells, drop shadows, the orange
  * glow, the switch, the value pill, the raised button and the slider track. Values come from the approved mockup
  * ({@code menu-option-a.html}, its "depth pass" block). Everything is plain fills and vertical gradients, batched through
@@ -579,7 +579,7 @@ public final class MenuStyle {
     };
 
     /** {@code Component.literal(s).withStyle(BOLD)}, the same object for the same text (render thread): a Component keeps
-     *  its visual order, so a heading drawn every frame runs ICU's Bidi once instead of every frame (fps-gui-1015). */
+     *  its visual order, so a heading drawn every frame runs ICU's Bidi once instead of every frame. */
     public static Component bold(String s) {
         return BOLD.computeIfAbsent(s, k -> Component.literal(k).withStyle(net.minecraft.ChatFormatting.BOLD));
     }
@@ -603,8 +603,8 @@ public final class MenuStyle {
         }
         int w = f.width(s);
         // The whole text in the middle color first: under a non-integer scale the band scissors round to whole pixels and
-        // could leave a one-pixel row between two bands, showing the shadow through as a line across the name (killer560,
-        // 2026-10-17, "there is a line through Full Toggle"). The bands are drawn over it, so a rounded seam shows text.
+        // could leave a one-pixel row between two bands, showing the shadow through as a line across the name.
+        // The bands are drawn over it, so a rounded seam shows text.
         g.text(f, s, 0, 0, mix(top, bottom, 0.5f), false);
         int[] cuts = {0, 3, 6, 9};
         for (int i = 0; i < 3; i++) {

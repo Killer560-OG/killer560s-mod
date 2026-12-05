@@ -1,9 +1,8 @@
 package com.killer560.hub.gui;
 
 /**
- * The mod menu's theme for code that used to draw in fixed amber (killer560, 2026-11-04: "all parts of my mod should match
- * the theme of the mod. so if someone has the green theme and has my crystal hollows map the border shouldnt be orange it
- * should be green"). Each call takes the amber literal the code drew before: on Amber it comes back unchanged, so the
+ * The mod menu's theme for code that used to draw in fixed amber, so every part of the mod follows the chosen theme.
+ * Each call takes the amber literal the code drew before: on Amber it comes back unchanged, so the
  * default look does not move by a pixel; on any other theme it is that theme's color with the literal's alpha byte kept
  * (an RGB-only literal stays RGB-only). The palette is {@link OverlayThemes#menu()}, re-derived only when
  * {@link MenuConfig#version()} moves, so a per-frame call allocates nothing.

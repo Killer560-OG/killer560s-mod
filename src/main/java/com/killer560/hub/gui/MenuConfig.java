@@ -16,12 +16,11 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The mod menu's own settings (2026-10-12, Option A menu): the features starred as Favorites, in the order they were
+ * The mod menu's own settings: the features starred as Favorites, in the order they were
  * starred. A feature is named by its tab class's simple name ({@code HealthAndManaBarsTab}), the same id the testing
  * build's Mark tested uses, so renaming a label never loses a star. Saved in {@code killer560smod-menu.json}; profiles
  * carry it like every other setting file.
- * <p>Saved themes (killer560, 2026-10-13: "Make it so each custom menu you save you can rename. Also they should be
- * saved."): any number of named Custom color sets. Using one makes it the Custom set the menu draws; while one is in
+ * <p>Saved themes: any number of named, renamable Custom color sets. Using one makes it the Custom set the menu draws; while one is in
  * use, changing a Custom color changes that saved theme too.
  */
 public final class MenuConfig {
@@ -31,11 +30,11 @@ public final class MenuConfig {
     private static MenuConfig instance;
 
     private final Set<String> favourites = new LinkedHashSet<>();
-    /** The color preset the menu draws in (killer560, 2026-10-12): Amber by default. */
+    /** The color preset the menu draws in: Amber by default. */
     private MenuTheme theme = MenuTheme.AMBER;
-    /** The menu's Animations setting (killer560, 2026-10-15): Smooth by default. */
+    /** The menu's Animations setting: Smooth by default. */
     private MenuAnim.Mode animations = MenuAnim.Mode.SMOOTH;
-    /** Animation Speed (killer560, 2026-10-15): Fast, today's timing, by default. */
+    /** Animation Speed: Fast, today's timing, by default. */
     private MenuAnim.Speed animationSpeed = MenuAnim.Speed.FAST;
     /** The preset the Custom colors were started from (what Reset puts back). */
     private MenuTheme customBase = MenuTheme.AMBER;
@@ -258,8 +257,8 @@ public final class MenuConfig {
         return theme;
     }
 
-    /** Picks a theme. Choosing Custom from a preset starts Custom from that preset's colors (killer560's
-     *  "a Custom option starting from the active preset"); Custom keeps its own colors after that. */
+    /** Picks a theme. Choosing Custom from a preset starts Custom from that preset's colors;
+     *  Custom keeps its own colors after that. */
     public void setTheme(MenuTheme t) {
         MenuTheme next = t == null ? MenuTheme.AMBER : t;
         if (next == MenuTheme.CUSTOM && theme != MenuTheme.CUSTOM) {

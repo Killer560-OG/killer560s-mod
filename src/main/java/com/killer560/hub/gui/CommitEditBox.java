@@ -15,9 +15,8 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * The mod's text box: an {@link EditBox} where Enter commits what was typed (killer560, 2026-11-01: "any text box I type
- * into if i press enter should save that value. Wether it has a set button or not. If it doesnt have a set button add it
- * as well."). Enter runs the box's commit action - the same one its Set (or Save, Add...) button runs - then the box lets
+ * The mod's text box: an {@link EditBox} where Enter commits what was typed.
+ * Enter runs the box's commit action - the same one its Set (or Save, Add...) button runs - then the box lets
  * go of the cursor and its edge flashes green for a moment, so a box that already saved on every keystroke still shows
  * that Enter took it.
  *

@@ -1,8 +1,8 @@
 package com.killer560.hub.gui;
 
 /**
- * The mod menu's color presets (killer560, 2026-10-12): Amber (the orange look, the default), Dark (neutral grays),
- * Light (light panels, dark text), Ocean (teal on navy), Green (forest green) and Custom (five colors of his own, started from a preset). Every color the menu
+ * The mod menu's color presets: Amber (the orange look, the default), Dark (neutral grays),
+ * Light (light panels, dark text), Ocean (teal on navy), Green (forest green) and Custom (five colors of their own, started from a preset). Every color the menu
  * draws is derived from five base colors - accent, panel background, card background, text and the on-switch - by
  * {@link MenuStyle#use}, so a custom set gets the same bevels, wells, shadows and hover shades as a preset; a panel
  * lighter than mid gray gets the light treatment (gray outlines, soft shadows, no text shadow).
@@ -12,11 +12,10 @@ public enum MenuTheme {
     AMBER("Amber", 0xFFFF8A1F, 0xFF1C1712, 0xFF251E17, 0xFFE9E2D8, 0xFFFF8A1F),
     DARK("Dark", 0xFFC9CED8, 0xFF18181B, 0xFF242428, 0xFFE6E6EA, 0xFF8A9BB0),
     LIGHT("Light", 0xFF2A63A3, 0xFFE4E1DC, 0xFFF8F6F3, 0xFF25221F, 0xFF2F6DB0),
-    /** Teal on navy, the Custom set from the menu-a screenshots (killer560, 2026-10-13: "make that blue one also a
-     *  custom preset"). */
+    /** Teal on navy. */
     OCEAN("Ocean", 0xFF2EC4B6, 0xFF101820, 0xFF1B2733, 0xFFE8F1F2, 0xFF2EC4B6),
-    /** Leaf green on deep forest green, with a gradient panel (killer560, 2026-10-15; greener and graded at its designer's
-     *  request the same day, {@link GreenTheme}). The shown name is {@link GreenTheme#NAME}; the
+    /** Leaf green on deep forest green, with a gradient panel ({@link GreenTheme}).
+     *  The shown name is {@link GreenTheme#NAME}; the
      *  saved id stays GREEN whatever it is renamed to. */
     GREEN(GreenTheme.NAME, GreenTheme.ACCENT, GreenTheme.PANEL, GreenTheme.CARD, GreenTheme.TEXT, GreenTheme.SWITCH_ON),
     CUSTOM("Custom", 0, 0, 0, 0, 0);

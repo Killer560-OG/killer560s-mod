@@ -21,35 +21,7 @@ import com.killer560.hub.util.ModLog;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Wither Boss Triggerbot (Goldor Triggerbot until 2026-11-01; "All Wither Bosses" widens it past Goldor, and it works
- * from any range) - killer560, 2026-09-21: "Create goldore triggerbot with cps range". While the crosshair is
- * actually on the F7/M7 P3 boss wither (Goldor), click him at a rate rolled inside the configured delay range.
- * Cheat build only, default OFF.
- * <p>
- * The same shape as {@code SecretTriggerbotFeature} / {@code TerminalTriggerbotFeature} - it only ever acts on what
- * you are already aiming at and never moves the camera - with two differences:
- * <ul>
- * <li><b>Rate, not delay.</b> Instead of one fixed Delay slider the gap before every single click is rolled fresh
- * between the two ends of the delay range (see {@link #rollIntervalMs}). Rolling once and reusing the value would put
- * a constant interval on the wire, which is the machine signature this whole subsystem exists to avoid - it is the
- * same reason {@code ActionGate} jitters its own one-tick floor. With the two ends set equal there is nothing left
- * to roll and only the gate's jitter varies the spacing, which is the player asking for a fixed rate.
- * <li><b>Aim is ray-traced, not read off {@code Minecraft#hitResult}.</b> The vanilla crosshair target stops at
- * entity interaction reach, so it can only ever see Goldor in melee; P3 is normally shot from across the arena.
- * The test here is the same {@code AABB#clip} against the boss's own hitbox that {@code TerminalStands#raycast}
- * and Blood Camp's {@code aimedAt} use, out to the Range setting - the hitbox itself, never inflated, so "on him"
- * means on him.
- * </ul>
- * Every click goes through {@link ActionGate}, which allows one automated interaction per client tick mod-wide and
- * refuses a world action outright while a container screen is open. A refused tick changes nothing here: the rolled
- * interval is not consumed, so the click simply lands on the next tick the gate allows.
- * <p>
- * Clicks at the START of the client tick, like every clean trigger bot. It used to click from the world-render hook
- * for sub-tick spacing, and a click sent from a frame follows that tick's movement packet: GrimAC Post on every
- * attack (testkit 787, 2026-10-11). The Aim Delay is now whole ticks, rounded up ({@link ActionGate#delayTicks}).
- * The delay range still holds on average: each click is scheduled from the previous one's DUE tick (fractional), not
- * from the tick it went out on, so a 63 ms roll (1.25 ticks) comes out as gaps of 1 and 2 ticks averaging 63 ms, not a
- * flat 10. At most one click a tick, so nothing under 50 ms (the gate's cap anyway).
+ * Wither Boss Triggerbot (cheat only, default OFF): while the crosshair is actually on a selected F7/M7 boss wither, click it at a gap rolled fresh between the two ends of the delay range (one rolled value reused would put a constant interval on the wire). The aim is ray-traced against the boss's own hitbox, never inflated, because the vanilla crosshair target stops at reach and P3 is shot from across the arena. Every click goes through {@link ActionGate}; a refused tick consumes nothing, so the click lands on the next allowed tick. Clicks go out at the START of the client tick (a click sent from a frame follows that tick's movement packet: GrimAC Post), the delay is whole ticks ({@link ActionGate#delayTicks}), and each click is scheduled from the previous one's fractional DUE tick, so a 63 ms roll comes out as gaps of 1 and 2 ticks averaging 63 ms. At most one click a tick.
  */
 public final class GoldorTriggerbotFeature {
 
@@ -112,10 +84,9 @@ public final class GoldorTriggerbotFeature {
         if (now < nextClickDueTick) {
             return;
         }
-        // An ATTACK only reaches about 3 blocks (a Reach violation names the distance past that, 2026-09-28), but a left
+        // An ATTACK only reaches about 3 blocks (a Reach violation past that), but a left
         // click is not only an attack: from range it is what a vanilla miss sends - the swing alone - and that is what
-        // a Terminator, a mage's beam and Hypixel's other left-click weapons fire on (killer560, 2026-11-01: "i cranked
-        // range to 50 and on goldore it only worked if i could mele him ... I could be holding a bow or my mage beam").
+        // a Terminator, a mage's beam and Hypixel's other left-click weapons fire on.
         // So in reach it attacks, out of reach it swings; and where vanilla would hit a BLOCK under the crosshair (and
         // start digging it) nothing is sent, because the swing alone is not what that click would have been.
         boolean melee = true;
@@ -136,7 +107,7 @@ public final class GoldorTriggerbotFeature {
         }
         // The one-interaction-per-tick gate, checked after the interval has elapsed and before anything is sent
         // or rolled: a denied tick must leave the aim and the due time exactly where they are.
-        // His right click goes after us this tick: an attack before it is PacketOrderJ (1105-same-witherbot-use).
+        // His right click goes after us this tick: an attack before it is PacketOrderJ.
         // His own left click queued this tick (Hold Left Click, a press on the boss) goes alone: one attack a tick.
         boolean attack = cfg.getClickType() == GoldorTriggerbotConfig.ClickType.ATTACK;
         if ((attack && melee && ActionGate.hisUseGoesThisTick(client))
@@ -189,7 +160,7 @@ public final class GoldorTriggerbotFeature {
     }
 
     /**
-     * Wither Aimbot (witheraim-1111): while the boss of a picked phase is up (Maxor P1 .. Necron P4; the chat phase, else
+     * Wither Aimbot: while the boss of a picked phase is up (Maxor P1 .. Necron P4; the chat phase, else
      * the height band, so joining mid-run works), and with Hold Left Click only while he holds attack, turns the view
      * onto the nearest real boss wither's body through {@link ViewAim} (eased per frame, running yaw, pitch within
      * -90..90). His mouse wins: a turn of his own releases the aim for {@link #TAKEOVER_TICKS}. Returns the boss being

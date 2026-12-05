@@ -17,7 +17,7 @@ final class FeatureDescriptions {
     private static final Map<String, String> BY_TAB = new HashMap<>();
 
     static {
-        // Filled from the feature sources, 2026-10-12 (Option A menu): only tabs whose master toggle has no tooltip, or
+        // Filled from the feature sources: only tabs whose master toggle has no tooltip, or
         // that have no master toggle at all.
         BY_TAB.put("HomeMainTab", "Update notice, Skyblock Only, the Edit HUD key, HUD Scale, Auto Scale and the HUD editor's snapping.");
         BY_TAB.put("WitherDoorsTab", "Highlights the wither, blood and fairy doors your dungeon map shows, green once you hold a key.");
@@ -39,7 +39,7 @@ final class FeatureDescriptions {
         BY_TAB.put("DisplayOptionsTab", "Borderless fullscreen, the themed main menu and Fullbright.");
         BY_TAB.put("PackDisablerTab", "SkyBlock items drawn with their pre-resource-pack look.");
         BY_TAB.put("ThornTab", "F4/M4 Thorn: Spirit Bear HUD and ESP, stun spots and overkill messages.");
-        // Tabs whose card switch stands for several independent features (killer560, 2026-10-14; see MasterSwitch).
+        // Tabs whose card switch stands for several independent features (see MasterSwitch).
         BY_TAB.put("DungeonQueueTab", "Re-queues the dungeon after a run, and the Party Finder overlay: joinable highlight, counts, stats.");
         BY_TAB.put("AutoAcceptInvitesTab", "Accepts a party invite while you are not in a party: every invite, or only one from the party you just left.");
         BY_TAB.put("CustomPartyFinderTab", "Our own party finder for Dungeons, Diana and Fishing: list a party, ask to join one, and the leader's invite is accepted for you.");

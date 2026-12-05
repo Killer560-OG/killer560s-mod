@@ -28,24 +28,7 @@ import java.util.regex.Pattern;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Fast Leap + Auto Leap - a faithful Java port of (the I4 leap lives in
- * {@link I4LeapFeature}). Every leap has an enable switch, an "Auto" child and a target:
- * <ul>
- * <li><b>Fast leap</b>: left-clicking while holding a Spirit Leap / Infinileap (in a dungeon, no screen open) is
- * canceled and leaps to the target for where you are ({@link #attemptFastLeap()}), falling back to the P3 stage leap.
- * Rate-limited by "Fast leap click delay".</li>
- * <li><b>Auto</b>: the triggers - door opened (outside boss), your own Energy Crystal pickup line (P1), Storm's lightning line
- * (predev), 1st/2nd Storm crush (pads), teammate reaching the PY healer spot, Storm's death line, P3 section complete
- * (or gate blown), Necron's "impressive trick" line (middle), 2nd Necron ARGH (P4), picking up a relic (P5).</li>
- * <li><b>Target</b>: each leap's own pick, a class (first alive teammate of that class, Leap Order's class picks
- * applied) or a name; or, in Posmsg mode, whoever announced the spot (see {@link PosmsgTargets}), with the pick as backup.</li>
- * <li><b>Class Targets</b> (2026-10-27): a leap can have its own pick per class YOU play this run; that class's pick
- * replaces the Target, and a class with none uses it ({@link #leapToConfigured}).</li>
- * <li><b>Fast / Auto</b> (2026-10-13, v2): two switches per leap, each on or off by itself. An Auto leap swaps to the
- * leap item if it is not held, uses it, clicks the target's head and swaps to Return To ({@link LeapManager}).</li>
- * </ul>
- * One {@link #register()} call wires this, {@link I4LeapFeature}, {@link LeapManager}, {@link Floor7Tracker},
- * {@link Teammates} and {@link PosmsgTargets}.
+ * Fast Leap + Auto Leap (the I4 leap is {@link I4LeapFeature}). Each leap has a Fast switch (left click holding a Spirit Leap / Infinileap in a dungeon with no screen open: canceled, leaps to the target, rate-limited by Fast leap click delay) and an Auto switch (its trigger: door open, crystal pickup, Storm lightning, crushes, PY healer spot, Storm death, P3 section complete, Necron lines, relic pickup). Target: the leap's class or name, or in Posmsg mode whoever announced the spot ({@link PosmsgTargets}) with the pick as backup; a per-class pick for the class you play replaces it ({@link #leapToConfigured}). An Auto leap swaps to the leap item, uses it, clicks the target's head and swaps to Return To ({@link LeapManager}). One {@link #register()} wires this with {@link I4LeapFeature}, {@link LeapManager}, {@link Floor7Tracker}, {@link Teammates} and {@link PosmsgTargets}.
  */
 public final class FastLeapFeature {
 
@@ -255,7 +238,7 @@ public final class FastLeapFeature {
             }
         }
 
-        // Crystal leap (killer560, 2026-11-12: "it should leap the second i pick up a crystal"): HIS OWN pickup line only
+        // Crystal leap: only HIS OWN pickup line.
         Matcher pickup = CRYSTAL_PICKUP_REGEX.matcher(unformatted);
         if (pickup.matches() && cfg.isLeapAuto(LeapGroup.P1) && pickup.group(1).equalsIgnoreCase(Teammates.selfName())
                 && isInP1()) {
@@ -326,8 +309,7 @@ public final class FastLeapFeature {
         if (now - lastClick < cfg.getClickDelayMs()) {
             return true;
         }
-        // One press, one leap (crystalleap-1112): a click landing within the click delay after a leap finished is the
-        // same press arriving late; it only produced "Failed to leap! On cooldown".
+        // One press, one leap: a click within the click delay after a leap finished is the same press arriving late.
         if (now - LeapManager.lastLeapMs() < cfg.getClickDelayMs()) {
             return true;
         }
@@ -400,14 +382,7 @@ public final class FastLeapFeature {
     }
 
     /**
-     * A completed section's auto leap goes to the target of the section he STANDS in (fastleap-sim-1120: "have the leaps
-     * be off of where i am not what section it actively is"), not the one that just finished; outside S1-S4 it does not leap.
-     */
-    /**
-     * I3 Leap (leap-p3-labels-i3-1124, killer560: "only ever be able to leap while s1 is active but you are in s3"):
-     * standing anywhere in the S3 area (the box {@link Floor7Tracker#getStageAt} uses) while P3 has started and section 1
-     * is the active, unfinished section. Never before P3 starts, never once S1 is done. It only picks a different
-     * target, and falls back to the S3 pick while I3 Leap has none set.
+     * A completed section's auto leap goes to the target of the section he STANDS in, not the one that just finished; outside S1-S4 it does not leap. I3 Leap: standing in the S3 area (the box {@link Floor7Tracker#getStageAt} uses) while P3 has started and section 1 is the active, unfinished one; it falls back to the S3 pick while I3 Leap has none set.
      */
     private static boolean isEarlyI3(Stage at) {
         P3SectionTracker.register();
@@ -424,7 +399,7 @@ public final class FastLeapFeature {
     private static void handleP3Leap(Stage completedStage, boolean earlyI3, LeapMode need) {
         FastLeapConfig cfg = FastLeapConfig.getInstance();
         Stage currentStage = Floor7Tracker.getStageAt();
-        // Each row has its own switch and mode (leap-p3-rowswitch-1124): a row that is not on in `need` never leaps.
+        // Each row has its own switch and mode: a row that is not on in `need` never leaps.
         // Early I3 needs I3's own switch; its fallback to the S3 pick does not depend on S3's.
         LeapTarget row = switch (currentStage) {
             case S1 -> LeapTarget.S1;
@@ -458,11 +433,8 @@ public final class FastLeapFeature {
         String name = cfg.getTargetName(target);
         DungeonClass clazz = cfg.getTargetClass(target);
         boolean byClass = cfg.isTargetByClass(target);
-        // Per-class target (2026-10-27): the class YOU play this run, from the dungeon tab list with Leap Order's class
-        // pick for your own name applied (PartyTracker.selfClass), replaces the pick when that class has one set. In
-        // Posmsg mode it replaces the backup pick; an announced position still goes first.
+        // Per-class target: the class YOU play this run (dungeon tab list, Leap Order's class pick applied) replaces the pick when that class has one set, only with Targets on Set Class. In Posmsg mode it replaces the backup; an announced position still goes first.
         DungeonClass mine = com.killer560.hub.leapmenu.PartyTracker.selfClass();
-        // Only with Targets on Set Class (2026-11-02); on Universal every class uses the Universal target.
         FastLeapConfig.ClassPick pick = cfg.isUseClassTargets() ? cfg.getClassTarget(target, mine) : null;
         lastSelfClass = mine == null ? "" : mine.name();
         lastUsedClassTarget = pick != null;

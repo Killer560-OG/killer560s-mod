@@ -9,9 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Fast Leap left-click cancel + input blocking (see {@link FastLeapInput}). Targets verified with javap on the 26.1.2
- *  jar: {@code private void onButton(long, MouseButtonInfo, int)}, {@code private void onScroll(long, double, double)},
- *  {@code private void turnPlayer(double)}. Same HEAD-cancel approach own MouseHandlerMixin. */
+/** Fast Leap left-click cancel + input blocking (see {@link FastLeapInput}): HEAD-cancels {@code onButton}, {@code onScroll} and {@code turnPlayer}. */
 @Mixin(MouseHandler.class)
 public class FastLeapMouseHandlerMixin {
 

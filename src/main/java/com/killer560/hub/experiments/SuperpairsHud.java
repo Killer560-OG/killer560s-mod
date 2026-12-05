@@ -13,20 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Superpairs Overview (killer560, 2026-11-01: "add a hud option to show how many things are left for superpairs. It
- * should look like skyhannis where it shows found stuff undiscovered pairs and undiscovered powers"). A panel beside the
- * Superpairs board, drawn in the container's own render pass (like the Start ETable button, so the menu's dark
- * background never covers it), movable in Edit HUD Positions. The numbers are {@link ExperimentSolver#superpairsSummary}:
- * <ul>
- *   <li><b>Found</b>: every reward seen, green once claimed, white with both tiles known, gray with one ("1/2").</li>
- *   <li><b>Powerups</b>: every powerup turned over.</li>
- *   <li><b>Undiscovered pairs</b>: the half-found ones (partner certainly still covered), plus "up to N new" pairs
- *       neither of whose tiles has been seen.</li>
- *   <li><b>Undiscovered powerups</b>: exact once the board forces it (0 or 1), otherwise "up to N": Hypixel does not
- *       publish how many powerups a board has, so the count is never guessed.</li>
- * </ul>
- * Shown whenever the Superpairs Overview setting is on, a Superpairs board is open and the Experiments solver or Auto
- * E-Table is on (either one reads the board each tick; it never clicks anything itself).
+ * Superpairs Overview: a panel beside the board, drawn in the container's own render pass (like the Start ETable button, so the dark background never covers it), movable in Edit HUD Positions. Numbers come from {@link ExperimentSolver#superpairsSummary}. Undiscovered powerups are exact only once the board forces it, else "up to N" (Hypixel does not publish the count). Shown when the setting is on, a Superpairs board is open and the solver or Auto E-Table is on; never clicks.
  */
 public final class SuperpairsHud {
 
@@ -47,7 +34,7 @@ public final class SuperpairsHud {
         HudElementRegistry.markContainerOnly(ELEMENT_ID);
         HudElementRegistry.register(new BasicHud(ELEMENT_ID, "Superpairs Overview", 4, 40) {
 
-            // The editor's box is the preview's own size (testkit 394: it was 170x94 around a 190x84 preview).
+            // The editor's box is the preview's own size.
             @Override
             public int width() {
                 return panelWidth(PREVIEW);

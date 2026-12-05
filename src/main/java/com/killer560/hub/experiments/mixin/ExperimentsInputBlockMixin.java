@@ -10,22 +10,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Swallows killer560's own mouse/keyboard input to any container screen while
- * {@link ExperimentsFeature#shouldBlockInput()} says so - targeting {@code AbstractContainerScreen}
- * directly (rather than the base {@code Screen}, plus a runtime instanceof check) means this mod's
- * own menu screens are never in scope at all, since none of them are container screens. Only ever
- * intercepts REAL input events; the solver/navigator's own synthetic clicks go straight through
- * {@code MultiPlayerGameMode.handleContainerInput(...)} and never pass through these methods, so
- * they're completely unaffected by this mixin either way.
+ * Swallows the player's real input to container screens while {@link ExperimentsFeature#shouldBlockInput()} says so. Targets {@code AbstractContainerScreen} so the mod's own menus are never in scope; the solver's synthetic clicks bypass these methods.
  */
 @Mixin(AbstractContainerScreen.class)
 public abstract class ExperimentsInputBlockMixin {
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void killer560smod$blockMouseClicked(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
-        // Checked first, even ahead of the general input block below - the Start ETable button must
-        // stay clickable regardless of Block Input's own setting, since nothing is armed yet for it
-        // to protect against interfering with.
+        // Checked first: the Start ETable button must stay clickable whatever Block Input says.
         if (ExperimentsFeature.tryClickStartButton(event.x(), event.y())) {
             cir.setReturnValue(true);
             return;
@@ -41,10 +33,7 @@ public abstract class ExperimentsInputBlockMixin {
 
     @Inject(method = "mouseReleased", at = @At("HEAD"), cancellable = true)
     private void killer560smod$blockMouseReleased(MouseButtonEvent event, CallbackInfoReturnable<Boolean> cir) {
-        // Real bug found and fixed (2026-09-08), per killer560's report that clicking "incredibly fast"
-        // could still pick a pane up: see ExperimentsFeature#shouldBlockManualDragOrRelease's own doc
-        // for the full story - neither this nor mouseDragged below were ever gated on Solver Only's
-        // click-protection state before, only on the separate autonomous-mode input-block toggle.
+        // Also gated on Solver Only's click protection (see ExperimentsFeature#shouldBlockManualDragOrRelease), not just the autonomous input-block toggle.
         if (ExperimentsFeature.shouldBlockInput() || ExperimentsFeature.shouldBlockManualDragOrRelease()) {
             cir.setReturnValue(true);
         }

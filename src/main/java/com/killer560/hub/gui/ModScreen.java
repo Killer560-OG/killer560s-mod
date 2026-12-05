@@ -35,19 +35,8 @@ import java.util.Set;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * The mod menu, "Option A" (killer560 approved the mockup on 2026-10-12): a header bar (the mod's name, version and
- * variant, a search box with a Ctrl F hint, and round Discord / GitHub / features-doc buttons), a sidebar of categories
- * with an icon and an on/total count, a grid of FEATURE CARDS (name, one line, the feature's own on/off switch; a
- * disabled feature's card is dimmed) and, when a card is clicked, a settings DRAWER on the right holding that feature's
- * tab exactly as it always was built. Depth everywhere: bevels, black outlines, recessed wells, drop shadows, the orange
- * glow on what is selected, the orange scrollbar ({@link MenuStyle}).
- *
- * <p>Nothing about a setting changed - only how the menu looks and how you reach a tab. A card's switch and the drawer's
- * switch press the tab's own master button ({@link FeatureCards}); the drawer's rows are the tab's own widgets, drawn as
- * rows by {@link SettingsButtonWidget}, {@link ThemedSliderButton} and {@link RangeSliderWidget} while this screen is
- * up. The categories are regrouped by {@link MenuCategories}; each leaf keeps its old category for tooltip lookups.
- *
- * <p>State that survives closing and reopening (static): the category, the open drawer, both scroll positions.
+ * The mod menu ("Option A"): a header bar (name, version, variant, search box, Discord / GitHub / features buttons), a category sidebar with
+ * on/total counts, a grid of FEATURE CARDS (name, one line, the feature's own switch) and, on a click, a settings DRAWER holding that feature's tab.
  */
 public class ModScreen extends Screen {
 
@@ -144,7 +133,7 @@ public class ModScreen extends Screen {
         }
     }
 
-    /** A section row's height and indent under its category (killer560, 2026-11-01 "MAIN MOD MENU SUBCATEGORIES"). */
+    /** A section row's height and indent under its category. */
     private static final int SUB_ROW_H = 13;
     private static final int SUB_INDENT = 10;
 
@@ -163,7 +152,7 @@ public class ModScreen extends Screen {
 
     // ---- links (the ones the mod already publishes) -----------------------------------------------------------------
     public static final String DISCORD_URL = "https://discord.gg/hkQMF5fE84";
-    /** killer560's channel (2026-10-14: "Add a button to this that will take you to my youtube channel"). */
+    /** The mod's YouTube channel. */
     public static final String YOUTUBE_URL = "https://www.youtube.com/@Killer560_iscool";
     static final String WEBSITE_URL = "https://killer560smod.pages.dev";
     static final String GITHUB_URL = "https://github.com/" + com.killer560.hub.autoupdate.AutoUpdater.REPO;
@@ -176,7 +165,7 @@ public class ModScreen extends Screen {
     private AbstractWidget flashWidget;
     private long flashUntil;
 
-    // ---- animation (gui/MenuAnim; killer560 2026-10-15: "make animations for it smooth") ---------------------------
+    // ---- animation (gui/MenuAnim) ---------------------------
     /** Per-card animation state, by feature (the grid's items are rebuilt on every change; this is not). */
     private static final class CardAnim {
         final MenuAnim.Tween hover = new MenuAnim.Tween(MenuAnim.HOVER_MS, false);
@@ -539,9 +528,8 @@ public class ModScreen extends Screen {
     }
 
     /**
-     * The selected category's sections, as rows under it in the sidebar (killer560, 2026-11-01: "If i click on something
-     * like dungeons ... below it it says something like cheat and legit. If i click on cheat it takes me to the start of
-     * the cheat category"). Read from the grid's own headers, so any category gets them (a new one included): a first
+     * The selected category's sections, as rows under it in the sidebar, so a click jumps the grid to that section.
+     * Read from the grid's own headers, so any category gets them (a new one included): a first
      * run of cards is "Legit", then one row per header the grid draws (a group such as Secrets, the red Cheat block).
      * A category with no header has nothing to jump between and gets none, and so does Home (its one header is the
      * page's own). Rows that would run past the sidebar's bottom are left out. @return the y under the rows
@@ -602,11 +590,7 @@ public class ModScreen extends Screen {
     private int jumpedScroll = -1;
 
     /**
-     * The section row that holds the grid's current scroll. killer560, 2026-11-02: "as you can see i am clearly in the
-     * secret area of the left tab yet it doesnt show i am" - the old rule (the last section whose header has passed the
-     * top) could never pick a last section shorter than the view, such as Dungeons' Cheat > Secrets. Now: the section
-     * just pressed while the grid has not moved since; at the end of the scroll, the last section; else the last
-     * section whose header is above the top third of the view (at the top of the scroll, the first).
+     * The section row that holds the grid's current scroll: the section just pressed while the grid has not moved since; at the end of the scroll, the last section (one shorter than the view would otherwise never win); else the last section whose header is above the top third of the view (at the top of the scroll, the first).
      */
     private SideEntry currentSection() {
         List<SideEntry> subs = side.stream().filter(SideEntry::sub).toList();
@@ -885,7 +869,7 @@ public class ModScreen extends Screen {
     }
 
     /**
-     * A slider dragged while the menu is laid out again (HUD Scale resizes this menu live, 2026-10-13) is rebuilt as a
+     * A slider dragged while the menu is laid out again (HUD Scale resizes this menu live) is rebuilt as a
      * new widget: give the drag to the new one, so the press that started it keeps moving it until the release.
      */
     private void resumeLiveDrag() {
@@ -939,7 +923,7 @@ public class ModScreen extends Screen {
             drawerMaster = MasterSwitch.of(tab.masterToggles(built));
             if (drawerMaster != null) {
                 FeatureCards.setKnownState(tab, drawerMaster.isOn());
-                // Every module's toggle key, as the drawer's very last row (killer560, 2026-11-01): ModuleKeybinds.
+                // Every module's toggle key, as the drawer's very last row: ModuleKeybinds.
                 int bottom = bottomOf(widgets, startY, true);
                 AbstractWidget keyRow = ModuleKeybinds.row(id(tab), contentX, bottom + 8, contentW);
                 SettingTooltips.scope(keyRow, tab.name);
@@ -1012,7 +996,7 @@ public class ModScreen extends Screen {
 
     /**
      * Puts side-by-side setting rows one under the other, each the drawer's full width, and moves everything below down
-     * to make room (killer560 left side-by-side vs stacked to us: in the narrow drawer a half-width row cut most labels
+     * to make room (in the narrow drawer a half-width row cut most labels
      * short). Only a line made purely of plain setting rows (buttons and sliders sharing one y, nothing else overlapping
      * it) is stacked; a line holding anything else (a text box and its Set button, a preview, a list) keeps its layout and
      * only moves down. Every widget keeps its own behavior - only its x, y and width change.
@@ -1041,9 +1025,8 @@ public class ModScreen extends Screen {
             }
             if (row.size() < 2) {
                 // A row with no partner (its partner hidden, or none planned) still sat at half width, so its switch
-                // stopped in the middle of the drawer while every stacked row's sat on the right edge (killer560,
-                // 2026-10-15: "Make the name holding leap button all the way to the right like they should be ...
-                // it happens in alot of spots"). It takes the full width like the rest; nothing moves down.
+                // stopped in the middle of the drawer while every stacked row's sat on the right edge.
+                // It takes the full width like the rest; nothing moves down.
                 AbstractWidget w = row.get(0);
                 if (w.getWidth() < width) {
                     w.setX(x);
@@ -1078,8 +1061,8 @@ public class ModScreen extends Screen {
     /**
      * In a drawer wide enough for side-by-side rows: a plain setting row with nothing beside it (its partner hidden by a
      * toggle, or none planned) takes the full width, so its switch or value sits on the drawer's right edge with the
-     * right-hand column's instead of stopping halfway (killer560, 2026-10-15, "Names Holding Leap" and "it happens in
-     * alot of spots"). Only x and width change.
+     * right-hand column's instead of stopping halfway.
+     * Only x and width change.
      */
     static void widenLoneRows(List<AbstractWidget> widgets, int x, int width) {
         for (AbstractWidget w : widgets) {
@@ -1154,7 +1137,7 @@ public class ModScreen extends Screen {
                 addCard(s);
             }
         }
-        // The groups killer560 asked to keep together (Secrets, Puzzle Solvers) follow as titled runs of cards.
+        // The groups kept together (Secrets, Puzzle Solvers) follow as titled runs of cards.
         for (FolderTab g : groups) {
             items.add(new Item(ItemKind.HEADER, g, g.name, cheatBlock || g.isCheatOnly(), null));
             boolean cheatHeader = cheatBlock || g.isCheatOnly();
@@ -1318,13 +1301,13 @@ public class ModScreen extends Screen {
         MenuAnim.input();
         KeyCaptureTab listening = findListeningKeyCaptureTab();
         if (listening != null) {
-            // One rule for every key row: Escape, Backspace and Delete clear the bind (Escape 2026-11-29), anything else binds.
+            // One rule for every key row: Escape, Backspace and Delete clear the bind, anything else binds.
             listening.onKeyCaptured(com.killer560.hub.util.KeyUtil.captured(com.killer560.hub.compat.McInput.key(keyEvent)));
             rebuild();
             return true;
         }
         int key = keyEvent.key();
-        // Ctrl F (killer560, 2026-10-13: "make the ctrl k become ctrl f to search"). A text box in the page or drawer
+        // Ctrl F. A text box in the page or drawer
         // that has focus is asked first, so it keeps any Ctrl shortcut of its own; vanilla's EditBox has none on F.
         if (key == InputConstants.KEY_F && keyEvent.hasControlDown()) {
             GuiEventListener typing = contentPane == null ? null : contentPane.getFocused();
@@ -1357,7 +1340,7 @@ public class ModScreen extends Screen {
                 }
             }
         }
-        // Escape closes the menu with the drawer left open (killer560, 2026-10-13: reopening the menu reopens the same
+        // Escape closes the menu with the drawer left open (reopening the menu reopens the same
         // drawer at the same scroll - openFeature and scrollOffset are static). The drawer's X closes the drawer.
         return super.keyPressed(keyEvent);
     }
@@ -1391,8 +1374,8 @@ public class ModScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         MenuAnim.input();
-        // A tab waiting for a bind eats the next mouse press too, so a bind can be a mouse button (killer560,
-        // 2026-09-20). Checked before anything else so the click doesn't also press what is under the cursor.
+        // A tab waiting for a bind eats the next mouse press too, so a bind can be a mouse button.
+        // Checked before anything else so the click doesn't also press what is under the cursor.
         KeyCaptureTab listening = findListeningKeyCaptureTab();
         if (listening != null && listening.supportsMouseCapture()) {
             listening.onMouseCaptured(com.killer560.hub.compat.McInput.button(event));
@@ -1445,8 +1428,7 @@ public class ModScreen extends Screen {
         return super.mouseClicked(event, doubleClick);
     }
 
-    // ---- scrollbar dragging (killer560, 2026-11-01: "the bar on the right side that moves when I scroll does not let
-    // me click on it to drag and scroll") -------------------------------------------------------------------------------
+    // ---- scrollbar dragging ----------------------------------------------------------------------------------------
 
     private enum Bar { GRID, CONTENT }
 
@@ -1577,7 +1559,7 @@ public class ModScreen extends Screen {
         if (button != 0) {
             return false;
         }
-        // The fourth round icon was the theme switch; killer560 (2026-10-14) had it replaced by his YouTube channel.
+        // The fourth round icon is the YouTube channel.
         // Themes are picked in the Themes tab.
         String[] urls = {DISCORD_URL, GITHUB_URL, FEATURES_URL, YOUTUBE_URL};
         for (int i = 0; i < 4; i++) {
@@ -1919,7 +1901,7 @@ public class ModScreen extends Screen {
         return results.stream().map(r -> MenuCategories.category(r.tab())).distinct().collect(java.util.stream.Collectors.toCollection(ArrayList::new));
     }
 
-    /** The search (killer560, 2026-11-02): every typed word, in any order, against each feature's name, description,
+    /** The search: every typed word, in any order, against each feature's name, description,
      *  rows and tooltips, with partial words, plurals and synonyms, best first - see {@link MenuSearch}. The text is read
      *  once per search and kept, so a keystroke does not rebuild every tab. */
     private void computeResults() {
@@ -1994,7 +1976,7 @@ public class ModScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         // The menu's String lines keep their visual order between frames (hud/HudTextCache: the same sequence vanilla
-        // computes, without an ICU Bidi per string per frame - about 45% of the menu's allocation, fps-gui-1015).
+        // computes, without an ICU Bidi per string per frame - about 45% of the menu's allocation).
         com.killer560.hub.hud.HudTextCache.begin();
         try {
             extractCounted(g, mouseX, mouseY, partialTick);
@@ -2059,8 +2041,7 @@ public class ModScreen extends Screen {
         }
     }
 
-    // ---- opened from the title screen (killer560, 2026-10-15: "add a button on the main menu to open my mod's settings")
-
+    // ---- opened from the title screen
     private static volatile String noWorldNotice;
     private static volatile long noWorldUntil;
 
@@ -2364,8 +2345,8 @@ public class ModScreen extends Screen {
             r.fill(ex + 1, ey + 1, ex + 3, ey + eh - 1, MenuStyle.OR);
         }
         // The section the grid is scrolled to: a short orange bar beside its row, the row's text lit.
-        // A cheat section gets the red theme instead (killer560, 2026-11-02: "dont have it be orange have it fit the red
-        // theme but be different"): a faint red band behind the row, a wider bright red bar and bright red text, while
+        // A cheat section gets the red theme instead:
+        // a faint red band behind the row, a wider bright red bar and bright red text, while
         // the other cheat rows are drawn a dimmer red.
         SideEntry cur = currentSection();
         if (cur != null) {
@@ -2410,7 +2391,7 @@ public class ModScreen extends Screen {
     }
 
     /** The small number beside a sidebar row: only Favorites has one (how many are starred). The categories' on/total
-     *  counts were taken out on killer560's request (2026-10-12: "HUD 7/12" became "HUD"). */
+     *  counts were taken out ("HUD 7/12" became "HUD"). */
     private static String sideCount(SideEntry e) {
         int n = e.favourites() ? MenuConfig.getInstance().getFavourites().size() : 0;
         return n == 0 ? "" : String.valueOf(n);
@@ -2807,7 +2788,7 @@ public class ModScreen extends Screen {
 
     /** A hovered card's (or category header's) tooltip text. {@link FeatureCards#longDescription} builds the tab's whole
      *  widget list to read its master toggle, so it is computed when the hovered card, its switch or Show In Menu
-     *  changes - not on every frame the mouse rests there (fps-gui-1015). */
+     *  changes - not on every frame the mouse rests there. */
     private String cardHoverText(Item it) {
         Boolean state = it.kind == ItemKind.CARD ? FeatureCards.state(it.tab) : null;
         boolean show = DescriptionConfig.getInstance().menuShown();
@@ -3022,7 +3003,7 @@ public class ModScreen extends Screen {
         return null;
     }
 
-    /** Home's version line (killer560, 2026-10-15): the mod version and the variant only - no Minecraft version, no build. */
+    /** Home's version line: the mod version and the variant only - no Minecraft version, no build. */
     public String versionLine() {
         if (homeVersion == null) { // fixed for the session: built once, not every frame Home is drawn
             homeVersion = "Version " + modVersion() + " · " + com.killer560.hub.autoupdate.BuildInfo.variant();
@@ -3053,9 +3034,7 @@ public class ModScreen extends Screen {
 
         private List<HomeButton> buttons() {
             List<HomeButton> b = new ArrayList<>();
-            // killer560 (2026-10-14): his channel at the top, and Sweat Mode right next to Check Updates. 2026-10-15: Reboot
-            // came off (the /reboot command stays), leaving eight - a 4x2 grid.
-            // 2026-10-16: tools on the top row (Edit HUD, Edit Bars, Check Updates, Sweat Mode), links below (YouTube,
+            // A 4x2 grid: tools on the top row (Edit HUD, Edit Bars, Check Updates, Sweat Mode), links below (YouTube,
             // Website, Discord, GitHub).
             b.add(editorButton("Edit HUD", com.killer560.hub.hud.HudEditorScreen::new));
             b.add(editorButton("Edit Bars", com.killer560.hub.hud.HudEditorScreen::forBars));
@@ -3136,14 +3115,13 @@ public class ModScreen extends Screen {
     }
 
     /** Home's Menu Theme row: the presets as chips (the active one lit), Customize, which opens the Menu Theme drawer with
-     *  Custom's colors, and the main menu's Fancy / Simple scene (killer560, 2026-10-16: "right by menu theme somewhere you
-     *  should have a button to toggle between the fancy or simple mode for main menu"; left click forward, right click back). */
+     *  Custom's colors, and the main menu's Fancy / Simple scene (left click forward, right click back). */
     private final class ThemeBlock implements Block {
 
         private static final String CUSTOMISE = "Customize...";
 
-        /** The theme chips' row, and under it the two editing buttons on a row of their own (killer560, 2026-10-22: the
-         *  two squeezed in beside the themes were cut off). Each editing button is half the theme row's width; when
+        /** The theme chips' row, and under it the two editing buttons on a row of their own (beside the themes they were cut off).
+         *  Each editing button is half the theme row's width; when
          *  the window is too narrow for "Main Menu: Simple" at half width they stack, each the row's full width. */
         @Override
         public int height(int width) {
@@ -3439,7 +3417,7 @@ public class ModScreen extends Screen {
 
         @Override
         public void setFocused(GuiEventListener guiEventListener) {
-            // Tell the old and new widgets, like vanilla's AbstractContainerEventHandler does (fixed 2026-09-21: a
+            // Tell the old and new widgets, like vanilla's AbstractContainerEventHandler does (a
             // clicked EditBox never learned it was focused, so no text box in the menu took typing).
             if (this.focused == guiEventListener) {
                 return;

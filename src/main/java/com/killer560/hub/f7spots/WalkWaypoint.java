@@ -5,10 +5,7 @@ import com.killer560.hub.fastleap.Floor7Tracker;
 import java.util.Locale;
 
 /**
- * One F7/M7 "walk to here" waypoint. Ships with NO built-in coordinates - killer560 adds his own with
- * "Add Waypoint Here" in the F7 Spots tab, or by hand-editing {@code killer560smod-f7spots.json}
- * ({@code "walkWaypointList"}), see {@link F7SpotsConfig} for the exact JSON shape.
- *
+ * One F7/M7 "walk to here" waypoint; ships with none (added via "Add Waypoint Here" or the JSON, see {@link F7SpotsConfig}).
  * @param x     block X (a box is drawn on the block at floor(x), floor(y), floor(z))
  * @param y     block Y
  * @param z     block Z

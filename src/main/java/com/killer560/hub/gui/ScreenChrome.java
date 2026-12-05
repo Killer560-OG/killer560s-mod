@@ -161,7 +161,7 @@ public final class ScreenChrome {
     // ---- sweep-b additions (profit, Croesus, Storage Search, Run Log, Inventory Sorter, Custom Items, Bazaar, AH) ----
 
     /** {@link #frame} with a drop shadow only 2 units deep, for the Bazaar and Auction House: their reskins keep a 4-8
-     *  unit margin whose outer 6 units must stay pure backdrop over the hotbar at Auto Scale 1.125 (testkit 496). */
+     *  unit margin whose outer 6 units must stay pure backdrop over the hotbar at Auto Scale 1.125. */
     public static void frameTight(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         GuiRects r = GuiRects.begin(g);
         for (int i = 2; i >= 1; i--) {
@@ -252,7 +252,7 @@ public final class ScreenChrome {
         });
     }
 
-    // ---- screen sweep C (2026-10-13): the pieces the sim / AP3 / editor screens add ------------------------------------
+    // ---- the pieces the sim / AP3 / editor screens add ------------------------------------
 
     /** A raised card; {@code selected} adds the accent glow and ring, a hover the dim accent ring. */
     public static void card(GuiRects r, int x, int y, int w, int h, boolean hover, boolean selected) {

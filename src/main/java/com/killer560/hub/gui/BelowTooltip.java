@@ -10,8 +10,8 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Overlays on a container screen that must draw UNDER the item tooltip (killer560, 2026-11-03: "make tooltips show above the
- * search bar"). {@code ScreenEvents.afterExtract} is fired by Fabric's GameRenderer wrap AFTER
+ * Overlays on a container screen that must draw UNDER the item tooltip.
+ * {@code ScreenEvents.afterExtract} is fired by Fabric's GameRenderer wrap AFTER
  * {@code Screen#extractRenderStateWithTooltipAndSubtitles} returns, i.e. after {@code extractDeferredElements} has moved to a
  * new stratum and run the deferred tooltip, so anything drawn there lands on top of the tooltip (javap 26.2 Screen,
  * GuiGraphicsExtractor, Fabric GameRendererMixin). This runs the callbacks from the TAIL of

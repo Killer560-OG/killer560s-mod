@@ -15,14 +15,14 @@ import java.util.function.IntConsumer;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * A real HSV color picker (hue bar + saturation/value square + alpha slider) - killer560's "click on
- * it then it opens a color wheel" request. Every color setting in the mod opens this one screen.
+ * A real HSV color picker (hue bar + saturation/value square + alpha slider).
+ * Every color setting in the mod opens this one screen.
  * <p>
  * Live-previews as you drag (calls {@code onChange} immediately, same as every other live-updating
  * setting in this mod) rather than only applying on "Done". "Set Default" resets to whatever default
  * ARGB the caller passed in, independent of Done/Cancel.
  * <p>
- * Moving colors between menus (killer560, 2026-10-13): a hex box that shows the color and takes a typed one, Copy
+ * Moving colors between menus: a hex box that shows the color and takes a typed one, Copy
  * (the color as {@code #RRGGBB}, or {@code #AARRGGBB} when it is translucent, onto the system clipboard) and Paste
  * (anything {@link ColourHex#parse} reads; anything else is refused with a red line and changes nothing), Ctrl+C /
  * Ctrl+V for both while the hex box is not focused, and a Recent row ({@link RecentColours}: the last eight colors
@@ -73,7 +73,7 @@ public class ColorPickerScreen extends Screen {
 
     private AbstractWidget tooltipWidget;
     private int tooltipSwatch = -1;
-    /** An optional full-width button above Set Default / Done (Custom Items' Hypixel Dyes, 2026-11-01), or null. */
+    /** An optional full-width button above Set Default / Done (Custom Items' Hypixel Dyes), or null. */
     private String extraLabel;
     private java.util.function.Consumer<ColorPickerScreen> extraAction;
     private long tooltipSinceMs;
@@ -119,7 +119,7 @@ public class ColorPickerScreen extends Screen {
     }
 
     /** While the square or hue bar is dragged, onChange (whose callers write a config file) runs at most every 150 ms;
-     *  the release, a close and a hex or slider edit apply the final value (scanblock-1104). */
+     *  the release, a close and a hex or slider edit apply the final value. */
     private long lastLiveMs;
     private boolean liveDirty;
 
@@ -363,7 +363,7 @@ public class ColorPickerScreen extends Screen {
         }
         r.submit();
 
-        // The title stops short of the swatch in the top right (killer560, 2026-11-01: a long item name ran over the
+        // The title stops short of the swatch in the top right (a long item name ran over the
         // swatch and off the panel); a cut title ends in "...".
         String title = this.title.getString();
         int titleW = previewX - 6 - (panelX + 10);

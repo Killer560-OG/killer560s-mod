@@ -10,8 +10,8 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /**
- * The Make Your Own cape designer (killer560, 2026-10-19: "make your own should be its own button ... it should open its own menu
- * for you to custom place each pixel"). The grid is the cape's back panel, one square per pixel of the 10 x 16 sheet. Left click
+ * The Make Your Own cape designer: its own menu for placing each pixel.
+ * The grid is the cape's back panel, one square per pixel of the 10 x 16 sheet. Left click
  * (or drag) paints with the brush; right click (or drag) clears a pixel back to the pattern color. Changes are saved when you
  * leave the screen and reach the cape at once.
  * <p>
@@ -72,20 +72,20 @@ public class CapeDesignerScreen extends Screen {
                 .bounds(panelX + 10, copyY, half, 20).build());
         this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Paste"), btn -> pasteDesign())
                 .bounds(panelX + 20 + half, copyY, half, 20).build());
-        // The pattern fills every pixel nobody has painted (Make Your Own's layout, killer560 2026-10-19).
+        // The pattern fills every pixel nobody has painted (Make Your Own's layout).
         this.addRenderableWidget(SettingsButtonWidget.cycling(patternText(), (btn, dir) -> {
                     CapeConfig.Pattern[] all = CapeConfig.Pattern.values();
                     cfg.setCustomPattern(all[SettingsButtonWidget.step(cfg.getCustomPattern().ordinal(), dir, all.length)]);
                     cfg.save();
                     btn.setMessage(patternText());
                 }).bounds(panelX + 10, copyY + 28, panelW - 20, 20).build());
-        // The two colors the pattern is drawn in (gaps-colors-1124): they were saved but never pickable.
+        // The two colors the pattern is drawn in.
         this.addRenderableWidget(patternColor("Pattern Color A", cfg::getCustomColourA, cfg::setCustomColourA, 0x2D6CDF,
                 panelX + 10, copyY + 56, half));
         this.addRenderableWidget(patternColor("Pattern Color B", cfg::getCustomColourB, cfg::setCustomColourB, 0xF2B134,
                 panelX + 20 + half, copyY + 56, half));
 
-        // Name it and save it; Load steps through the saved designs (killer560, 2026-10-19).
+        // Name it and save it; Load steps through the saved designs.
         nameBox = new CommitEditBox(this.font, panelX + 10, copyY + 84, panelW - 20 - 60, 20, Component.literal("Design name"));
         nameBox.setMaxLength(24);
         nameBox.setHint(Component.literal("Name this design"));

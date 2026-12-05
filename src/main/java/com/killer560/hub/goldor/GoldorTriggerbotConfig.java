@@ -13,9 +13,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Wither Boss Triggerbot (Goldor Triggerbot until 2026-11-01) settings - see {@link GoldorTriggerbotFeature}. Cheat build only; ships disabled.
+ * Persisted Wither Boss Triggerbot settings - see {@link GoldorTriggerbotFeature}. Cheat build only; ships disabled.
  * <p>
- * The rate is a <b>delay range in ms</b> (sliderunits-1118; it was a CPS range): the band, not a fixed delay, keeps the
+ * The rate is a <b>delay range in ms</b>: the band, not a fixed delay, keeps the
  * click spacing off a metronome. Every interval is rolled fresh between the two ends (see {@link GoldorTriggerbotFeature}).
  * {@link RateMs#MIN} is 50 on purpose: {@code ActionGate} allows one automated interaction per client tick plus
  * 0-20 ms of jitter, so anything faster is a number the gate would quietly refuse to honor.
@@ -29,9 +29,7 @@ public final class GoldorTriggerbotConfig {
     public static final int DEFAULT_DELAY_MIN = 59;
     public static final int DEFAULT_DELAY_MAX = 67;
 
-    /** How far down the crosshair a boss's hitbox is looked for. Not a setting since 2026-11-01 (killer560: "It
-     *  shouldnt have a range ... It should work from any range since i could be holding a bow or my mage beam"): far
-     *  past any render distance a boss can be drawn at, so in practice there is no range. */
+    /** How far down the crosshair a boss's hitbox is looked for: far past any render distance a boss can be drawn at, so in practice there is no range. */
     public static final double AIM_DISTANCE = 256.0;
     public static final int MAX_AIM_DELAY_MS = 500;
 
@@ -59,7 +57,7 @@ public final class GoldorTriggerbotConfig {
     private final java.util.EnumSet<com.killer560.hub.dungeonclass.DungeonClass> classes =
             java.util.EnumSet.allOf(com.killer560.hub.dungeonclass.DungeonClass.class);
 
-    /** Wither Aimbot (witheraim-1111): turns your view onto the boss wither of the phases picked below. Its own switch,
+    /** Wither Aimbot: turns your view onto the boss wither of the phases picked below. Its own switch,
      *  independent of the triggerbot's. */
     private boolean aimbot = false;
     /** The aimbot also clicks (the CPS band and Click Type above) while the crosshair is on the boss. */

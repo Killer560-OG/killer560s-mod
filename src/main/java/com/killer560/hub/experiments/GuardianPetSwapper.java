@@ -13,27 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Per killer560's request: before an autonomous run (re)starts, back out to {@code /pets} and equip
- * whichever owned Guardian pet is best, then reopen the table, since Guardian is the Enchanting pet
- * (bonus Enchanting Wisdom, a chance at extra Superpairs books). A small state machine of its own,
- * separate from {@link ExperimentNavigator}, since it deliberately reaches outside the table
- * entirely (a screen titled "Pets" would otherwise be completely ignored by everything else in this
- * package - see the screen-title gate in {@link ExperimentsFeature}).
- * <p>
- * Real bug found and fixed (2026-09-06) from an actual screenshot: the real /pets screen title is
- * "(1/2) Pets" (page indicator prefix) when the pets don't all fit on one page, not a bare "Pets" -
- * the original exact-match check against "Pets" alone meant the screen was never recognized at all,
- * so nothing downstream of that could ever have worked. {@link #PETS_TITLE_PATTERN} now matches both
- * the paginated and bare forms and reads off the current/total page numbers, which also drives
- * multi-page scanning (see {@link #findBestGuardianSlot}/{@link #findNextPageSlot}): if a Guardian
- * isn't found on the current page and more pages exist, the real "Next Page" navigation item
- * (confirmed from the same screenshot) is clicked and the next page is scanned the same way, until
- * either a Guardian is found or the last page is reached with none.
- * <p>
- * Per killer560's explicit simplification: "best" just means the first Guardian encountered scanning
- * top-left to bottom-right, since Hypixel's own /pets menu already sorts owned pets by rarity then
- * level - no rarity/level parsing needed (the real tooltip doesn't even reliably show a rarity line
- * at all, confirmed from a screenshot). See {@link #findBestGuardianSlot}.
+ * Before an autonomous run (re)starts, backs out to {@code /pets}, equips the first Guardian pet found (Hypixel sorts the menu by rarity then level, so no rarity parsing), then reopens the table. A state machine apart from {@link ExperimentNavigator} since it leaves the table; the Pets title can be "(1/2) Pets", which {@link #PETS_TITLE_PATTERN} matches and reads the page numbers from, so "Next Page" is clicked until a Guardian is found or the last page is reached.
  */
 final class GuardianPetSwapper {
 
@@ -51,9 +31,7 @@ final class GuardianPetSwapper {
         private static final Result NONE_RESULT = new Result(Action.NONE, -1);
     }
 
-    /** Per killer560's explicit correction: closing the table and sending {@code /pets} are two
-     *  separate 1s-paced steps now, not one bundled action - {@code WAITING_TO_SEND_PETS} is the gap
-     *  between "table just closed" and "command actually sent." */
+    /** Closing the table and sending {@code /pets} are two 1 s-paced steps; this is the gap between them. */
     private enum State { IDLE, WAITING_TO_SEND_PETS, AWAITING_PETS_SCREEN, CLICKED_PET }
 
     private State state = State.IDLE;
@@ -67,17 +45,12 @@ final class GuardianPetSwapper {
         lastActionAtMs = -1;
     }
 
-    /** @return whether this run still needs to swap to a Guardian pet - used by
-     *  {@link ExperimentsFeature} to hold off showing the "Start ETable" button until the swap (if
-     *  enabled) has actually finished. */
+    /** Whether this run still needs the Guardian swap; {@link ExperimentsFeature} holds back "Start ETable" until it is done. */
     boolean isPending() {
         return !doneThisRun;
     }
 
-    /** Called every tick (autonomous mode + this feature both on) with whatever screen title is
-     *  currently open ("" if no screen at all - the gap between closing the table and the Pets
-     *  screen opening is a real state this needs to keep ticking through). Returns the action
-     *  {@link ExperimentsFeature} should take this tick, or {@code NONE}. */
+    /** Called every tick with the open screen's title ("" if none; the gap between closing the table and the Pets screen must keep ticking). Returns the action to take this tick, or {@code NONE}. */
     Result tick(String title, ChestMenu menu, long now) {
         if (doneThisRun) {
             return Result.NONE_RESULT;
@@ -101,9 +74,7 @@ final class GuardianPetSwapper {
                 return new Result(Action.CLOSE_TABLE, -1);
             }
             case WAITING_TO_SEND_PETS -> {
-                // Per killer560's explicit correction: don't send /pets in the same instant the table
-                // closes - wait the same full 1s gap here too before actually sending it, regardless
-                // of what (if anything) is open right now.
+                // Wait the same full 1 s gap before sending /pets, whatever is open.
                 state = State.AWAITING_PETS_SCREEN;
                 lastActionAtMs = now;
                 return new Result(Action.RUN_PETS_COMMAND, -1);
@@ -111,9 +82,7 @@ final class GuardianPetSwapper {
             case AWAITING_PETS_SCREEN -> {
                 Matcher pageMatch = PETS_TITLE_PATTERN.matcher(title);
                 if (!pageMatch.matches() || menu == null) {
-                    // The table is already closed here, so a /pets that never opened anything (dropped, rate
-                    // limited, refused) used to leave the whole Auto E-Table run waiting forever with nothing on
-                    // screen. Found by the testkit's 226 case, whose server has no /pets (2026-10-05).
+                    // A /pets that opened nothing (dropped, rate limited, refused) would leave the run waiting forever with the table already closed.
                     if (elapsed >= PETS_SCREEN_TIMEOUT_MS) {
                         LOGGER.warn("[t={}] Pets menu did not open {} ms after /pets - running without the Guardian swap",
                                 now, elapsed);
@@ -129,12 +98,7 @@ final class GuardianPetSwapper {
                 GuardianScan scan = findBestGuardianSlot(menu);
                 lastActionAtMs = now;
                 if (scan.alreadyActive()) {
-                    // Real bug found and fixed (2026-09-06) from a real screenshot: clicking a pet in
-                    // /pets TOGGLES it - a Guardian that's already the summoned pet shows "Click to
-                    // despawn!" in its own lore, and clicking it again would despawn it instead of
-                    // leaving it active. Per killer560's exact diagnosis ("if it has that click to
-                    // despawn subtext then i already have it out"), nothing needs to be clicked at
-                    // all here - the goal (a Guardian active) is already satisfied.
+                    // Clicking a pet in /pets toggles it: a Guardian already out shows "Click to despawn!", so click nothing.
                     doneThisRun = true;
                     state = State.IDLE;
                     return new Result(Action.CLOSE_AND_REOPEN, -1);
@@ -167,22 +131,11 @@ final class GuardianPetSwapper {
         return Result.NONE_RESULT;
     }
 
-    /** @param slotToSummon the best currently-inactive Guardian's slot to click (-1 if none found),
-     *  {@code alreadyActive} whether ANY Guardian found is already the summoned pet (shows "Click to
-     *  despawn!" in its own lore) - when true, {@code slotToSummon} is meaningless and nothing should
-     *  be clicked at all, since a Guardian is already out. */
+    /** @param slotToSummon the best inactive Guardian's slot (-1 if none); {@code alreadyActive} is true when a Guardian is already summoned, and then nothing is clicked. */
     private record GuardianScan(int slotToSummon, boolean alreadyActive) {
     }
 
-    /** Real bug found and fixed (2026-09-06) from a screenshot: a pet's own lore ends in either
-     *  "Click to despawn!" (already the active/summoned pet) or "Left-click to summon!" (not active) -
-     *  clicking an ALREADY-active Guardian would toggle it off, so that's recognized and never clicked.
-     *  <p>
-     *  Per killer560's explicit simplification: picks the FIRST Guardian found scanning slots in plain
-     *  top-left-to-bottom-right order (standard chest-menu slot index order - already the order
-     *  {@code menu.slots} iterates in), rather than trying to parse rarity/level from lore that
-     *  doesn't reliably show rarity at all (see the class doc) - Hypixel's own /pets menu already
-     *  sorts by rarity then level, so the first Guardian encountered IS the best one owned. */
+    /** Picks the FIRST Guardian in slot order (the menu is sorted by rarity then level). A pet's lore ends in "Click to despawn!" (active; clicking would toggle it off, so it is never clicked) or "Left-click to summon!". */
     private GuardianScan findBestGuardianSlot(ChestMenu menu) {
         int containerSlotCount = menu.slots.size() - PLAYER_INVENTORY_SLOTS;
         for (Slot slot : menu.slots) {
@@ -202,8 +155,7 @@ final class GuardianPetSwapper {
         return new GuardianScan(-1, false);
     }
 
-    /** @return the slot of the real "Next Page" navigation item (confirmed from a real screenshot of
-     *  this exact screen), or -1 if not found. */
+    /** The slot of the "Next Page" item, or -1. */
     private int findNextPageSlot(ChestMenu menu) {
         int containerSlotCount = menu.slots.size() - PLAYER_INVENTORY_SLOTS;
         for (Slot slot : menu.slots) {

@@ -2,7 +2,7 @@ package com.killer560.hub.gui;
 
 import java.util.Map;
 
-/** Setting descriptions for the Mining tabs of staging-mining-3 (pulled to main 2026-11-04). Scoped "tab name/label" except
+/** Setting descriptions for the Mining tabs of the mining packages. Scoped "tab name/label" except
  *  each switch. */
 final class SettingTooltipsMining3 {
 

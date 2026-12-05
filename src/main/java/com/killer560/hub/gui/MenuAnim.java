@@ -1,8 +1,7 @@
 package com.killer560.hub.gui;
 
 /**
- * The mod menu's animation clock and easing (killer560, 2026-10-15: "for the mod menu can you make animations for it
- * smooth").
+ * The mod menu's animation clock and easing.
  *
  * <p>Every animation is a {@link Tween}: a value moving from where it was to a target over a fixed duration, read as a
  * pure function of the frame clock. Nothing steps per frame, so a hover, a switch or the drawer looks the same at 30 and
@@ -45,8 +44,7 @@ public final class MenuAnim {
         }
     }
 
-    /** The Animation Speed setting (killer560, 2026-10-15: "have that speed be fast, then make an extra fast, a normal
-     *  and a slow"): a multiplier on every duration. Fast is the original timing and the default. */
+    /** The Animation Speed setting: a multiplier on every duration. Fast is the original timing and the default. */
     public enum Speed {
         SLOW("Slow", 2.2f),
         NORMAL("Normal", 1.5f),
@@ -106,7 +104,7 @@ public final class MenuAnim {
     /**
      * Marks the moment of an input event (a click, a key, the wheel). A change it causes starts animating from THAT
      * moment, not from the next frame: at 30 FPS the next frame can be 33 ms later, and an animation that started there
-     * would be 33 ms behind the same one at 300 FPS (testkit 1590 measured exactly that before this existed).
+     * would be 33 ms behind the same one at 300 FPS.
      */
     public static void input() {
         eventNanos = clockNanos();

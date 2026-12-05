@@ -2,10 +2,8 @@ package com.killer560.hub.experiments;
 
 /** How autonomous mode decides when to back out of a Chronomatron/Ultrasequencer round. */
 public enum ExperimentStopStrategy {
-    /** Stops once auto-detection (reading the real "Chain of N:"/"Series of N:"
-     *  lore off a stakes screen) says the max click bonus has been reached - no manual number, per
-     *  killer560's explicit "I want another mod's format of auto detection not manual choice." If that
-     *  lore is never found, this mode simply never backs out on its own. */
+    /** Stops once auto-detection (the "Chain of N:"/"Series of N:" lore on a stakes screen) says the max click bonus is reached.
+     *  If that lore is never found, this mode never backs out on its own. */
     MAX_CLICKS("Max Clicks (auto-detect)"),
     /** Ignores the click-bonus entirely and just runs up to the Hypixel Wiki's documented reward
      *  cap (15 for Chronomatron, 20 for Ultrasequencer) - maximizes raw Enchanting XP instead. */

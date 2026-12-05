@@ -10,10 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * The Themes tab's Font setting (killer560, 2026-10-15: "For themes add a font option. There should be a few preloaded
- * custom fonts as well as some way for them to import their own fonts. They should have a way of making it work for just
- * things in the mod menu, or every line of text they see"). Saved in {@code killer560smod-fonts.json}; re-read by
- * {@code ProfileManager.reloadAllConfigs}. The font itself is built by {@link CustomFonts}.
+ * The Themes tab's Font setting, saved in {@code killer560smod-fonts.json} and re-read by {@code ProfileManager.reloadAllConfigs}. The font itself is built by {@link CustomFonts}.
  */
 public final class FontConfig {
 

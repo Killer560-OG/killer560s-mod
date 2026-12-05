@@ -9,10 +9,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Draws the "Start ETable" overlay button AFTER the container screen has rendered itself (real bug
- * found and fixed 2026-09-06: drawing it from the earlier {@code Gui}-level HUD render pass instead
- * meant the container screen's own darkened background drew over it afterward, making a fully
- * functional button look grayed-out/disabled).
+ * Draws the "Start ETable" button after the container screen rendered itself; the earlier Gui-level pass is covered by the screen's dark background.
  */
 @Mixin(AbstractContainerScreen.class)
 public abstract class ExperimentsContainerRenderMixin {

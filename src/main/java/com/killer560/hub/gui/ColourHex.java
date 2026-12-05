@@ -3,8 +3,7 @@ package com.killer560.hub.gui;
 import java.util.Locale;
 
 /**
- * Color text for the color picker's Copy / Paste / hex box (killer560, 2026-10-13: "a button to copy the hex id of that
- * color ... and an easy way to paste it between menus").
+ * Color text for the color picker's Copy / Paste / hex box.
  * <p>
  * An opaque color is written {@code #RRGGBB}; a translucent one {@code #AARRGGBB}, so a fill's alpha travels with it.
  * Read back: {@code #RRGGBB}, {@code RRGGBB}, {@code #RGB}, {@code 0xRRGGBB}, {@code #AARRGGBB} / {@code 0xAARRGGBB} /

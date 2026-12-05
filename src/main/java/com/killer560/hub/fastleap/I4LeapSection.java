@@ -25,7 +25,7 @@ public final class I4LeapSection {
             return y;
         }
         I4LeapConfig cfg = I4LeapConfig.getInstance();
-        // cheat-only section -> red header (SectionHeaders rule, 2026-09-15)
+        // cheat-only section -> red header (SectionHeaders rule)
         widgets.add(new StringWidget(x, y, width, 12, SectionHeaders.header("I4 Leap", true), Minecraft.getInstance().font));
         y += 14;
 

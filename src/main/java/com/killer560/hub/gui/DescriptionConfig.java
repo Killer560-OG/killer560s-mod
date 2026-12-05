@@ -7,10 +7,10 @@ import com.killer560.hub.util.ModPaths;
 import java.nio.file.Path;
 
 /**
- * Whether the short descriptions show (killer560, 2026-10-15: "Have a toggle to show those descriptions at all for the gui
- * editor as well"): the one-line blurb on every feature card in the mod menu, and the hint lines of the HUD editor.
- * Both are on by default. The long hover descriptions are not affected. The tab's own switch (killer560, 2026-10-20: "make
- * descriptions have a normal toggle for the whole setting as well") is over both: off hides every one-line description
+ * Whether the short descriptions show in the mod menu and the HUD editor:
+ * the one-line blurb on every feature card in the mod menu, and the hint lines of the HUD editor.
+ * Both are on by default. The long hover descriptions are not affected. The tab's own switch is over both:
+ * off hides every one-line description
  * and every editor hint, whatever the two rows say, and keeps their values for when it is turned back on. On by default.
  */
 public final class DescriptionConfig {

@@ -9,8 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Fast Leap / I4 Leap key blocking (see {@link FastLeapInput}). Target verified with javap on the 26.1.2 jar:
- *  {@code private void keyPress(long, int, KeyEvent)}. */
+/** Fast Leap / I4 Leap key blocking (see {@link FastLeapInput}); targets {@code private void keyPress(long, int, KeyEvent)}. */
 @Mixin(KeyboardHandler.class)
 public class FastLeapKeyboardHandlerMixin {
 

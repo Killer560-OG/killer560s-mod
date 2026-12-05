@@ -27,7 +27,7 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
     private static final int PRIMARY_BG = 0xFF4A2A08;
     private static final int PRIMARY_BG_HOVER = 0xFF63380B;
     /** The {@link Builder#danger(boolean)} style: a red box for a destructive action waiting on its confirming click
-     *  (killer560, 2026-10-11: "if i press the reset button it then turns red when it asks if you want to reset it"). */
+     *  (a Reset button turns red while it asks to confirm). */
     private static final int DANGER_BORDER = 0xFFCC2222;
     private static final int DANGER_BORDER_HOVER = 0xFFFF4444;
     private static final int DANGER_BG = 0xFF5A1010;
@@ -46,7 +46,7 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
     /**
      * A chip that is either chosen or not (the sim's filter chips, a nav entry): null for an ordinary button. In a themed
      * screen a chosen one is drawn lit in the accent with bright text, an unchosen one recessed with dim text, so which
-     * are on reads at a glance (killer560, 2026-10-15: "it is really hard to tell which filters are selected").
+     * are on reads at a glance.
      */
     private Boolean toggled;
     /** A cycling pill drawn alone across the whole widget, no label (a column of a grid row); the label stays in the
@@ -111,9 +111,8 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
     }
 
     /**
-     * A button that steps through a setting's values: left click forward, right click back, both wrapping (killer560,
-     * 2026-10-11: "for any setting that you click a few times to toggle through different things make it so if i left
-     * click it goes forward and right click it goes backward"). Every cycling setting is built through this, so
+     * A button that steps through a setting's values: left click forward, right click back, both wrapping.
+     * Every cycling setting is built through this, so
      * {@link #isCycling()} names them all (the testkit's 806 walks the menu by it).
      */
     public static Builder cycling(Component message, OnStep onStep) {
@@ -233,7 +232,7 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         }
     }
 
-    /** How the mod menu draws this button, read from its message and flags (2026-10-12, Option A menu). */
+    /** How the mod menu draws this button, read from its message and flags. */
     public enum Look {
         /** "Label: ON" / "Label: OFF" - a label and a switch. */
         SWITCH,
@@ -257,7 +256,7 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
     private String partsFor;
     private Parts parts;
     /** The message object {@link #parts} was last read from: the same object needs no {@code getString} (which builds a
-     *  new String every call - several per row per frame in the menu, fps-gui-1015). Messages are replaced with
+     *  new String every call - several per row per frame in the menu). Messages are replaced with
      *  {@code setMessage}, never edited in place, anywhere in the mod. */
     private Component partsMsg;
     private boolean partsCycling;
@@ -616,7 +615,7 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
      *
      * <p>Every color here was a hardcoded {@code 0xFF......}, so the widget drew fully opaque no matter what
      * {@link #setAlpha} had been told. That is why the Dungeon Sim button did not fade in with the rest of the
-     * title screen (killer560, 2026-09-28 and again 2026-09-30).
+     * title screen.
      *
      * <p>Checked against the mapped 26.1.2 jar rather than assumed, because the first look was misleading:
      * {@code TitleScreen} contains no {@code setAlpha} call at all. It calls {@code Screen.fadeWidgets(float)},
@@ -658,7 +657,7 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
     }
 
     /**
-     * In the mod menu a cycling row steps only from its value pill (killer560, 2026-10-13): a left click on the left
+     * In the mod menu a cycling row steps only from its value pill: a left click on the left
      * half (‹) goes back, on the right half (›) forward, and a right click anywhere on the pill goes back. A click on
      * the label does nothing, so a stray click on a row no longer changes it. Everywhere else (the plain box, no
      * arrows) left click forward and right click back on the whole button, as before.

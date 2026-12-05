@@ -8,8 +8,8 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-/** A two-handled integer range slider in the mod's theme (2026-09-14, killer560: "a cps range between 1-15 that has
- *  both ends of a slider"). Same look as {@link ThemedSliderButton}: dark track, dim-orange border (bright on hover),
+/** A two-handled integer range slider in the mod's theme.
+ *  Same look as {@link ThemedSliderButton}: dark track, dim-orange border (bright on hover),
  *  the span between the two handles filled, both handles solid orange. Clicking grabs the nearest handle; dragging
  *  moves it, and a handle pushed past the other drags it along so low &lt;= high always holds. */
 public abstract class RangeSliderWidget extends AbstractWidget implements MenuAnim.Animated {

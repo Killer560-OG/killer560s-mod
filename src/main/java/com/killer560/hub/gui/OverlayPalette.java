@@ -1,8 +1,8 @@
 package com.killer560.hub.gui;
 
 /**
- * The mod menu's colors as an overlay needs them (killer560, 2026-10-15: "other features like storage overlay ... need an
- * option for the new menu themes"). A snapshot of {@link MenuStyle}'s palette derived from one theme's five base colors,
+ * The mod menu's colors as an overlay needs them.
+ * A snapshot of {@link MenuStyle}'s palette derived from one theme's five base colors,
  * so an overlay drawing over the game (the Storage Overlay, the Inventory Theme, the Chest Profit panel...) can take the
  * same colors as the menu without being a screen of its own. Get one through {@link OverlayThemes#of}; null there means
  * the overlay's own look ("Default").

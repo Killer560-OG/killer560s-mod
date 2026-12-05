@@ -17,12 +17,11 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Each themed screen's own Theme setting (killer560, 2026-10-13: "have each theme option start on theme default which
- * copies it, then you can toggle through different selected themes for each menu"). A screen id maps to
+ * Each themed screen's own Theme setting: a screen id maps to
  * {@link #DEFAULT} ("Theme Default": follows the mod menu's theme, what every screen starts on) or to one of the menu's
  * presets, Custom being the menu's saved Custom colors. {@link MenuTheme#forScreen} resolves an id to its five base
  * colors and {@link MenuStyle#use} applies them while that screen is open, so nothing else changes per screen.
- * <p>The choices (killer560, 2026-10-15: "if i make a new custom theme it would show up there"): Theme Default, the four
+ * <p>The choices: Theme Default, the four
  * presets, Custom (the menu's live Custom colors), then every theme he has SAVED, read live from {@link MenuConfig} each
  * time the list is used - a theme saved a second ago is on the next press. A saved theme is stored by its stable id
  * ({@code SAVED:T2}), so renaming or deleting another one never moves it; one that has been deleted reads as Default.
@@ -45,8 +44,7 @@ public final class ScreenThemes {
     public static final String SAVED_PREFIX = "SAVED:";
 
     /**
-     * One Theme per mod section (killer560, 2026-10-18: "one theme specifically per mod section ... croeseus would have its
-     * own specific theme but not every single part of it would have its own. It should be this way for every mod"). A
+     * One Theme per mod section, shared by all its parts (Croesus has one theme, not one per part). A
      * section's screens and overlays all read and write the one choice stored under the section's id; the left side here
      * are the ids that used to have a Theme setting of their own (Croesus' chest panel and start button, Experiments'
      * start buttons, the Leap Menu overlay). Code keeps asking for its old id; this maps it.
@@ -232,7 +230,7 @@ public final class ScreenThemes {
     }
 
     /**
-     * The Menu Theme button of an overlay that draws over the game (killer560, 2026-10-15): "Menu Theme: Default" is the
+     * The Menu Theme button of an overlay that draws over the game: "Menu Theme: Default" is the
      * overlay's own look, then the presets, Custom and every saved theme. Left forward, right back, wrapping.
      */
     public static SettingsButtonWidget overlayButton(String overlayId, int x, int y, int w, int h) {

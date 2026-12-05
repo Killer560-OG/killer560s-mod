@@ -26,8 +26,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A toggle key for every module (killer560, 2026-11-01, "EVERY MODULE KEYBIND": "add a keybind option for every module to
- * set a keybind to turn it on and off. Have none bound by default. It should be at the very bottom of every mod option").
+ * A toggle key for every module, none bound by default, as the very last row of each feature's drawer.
  *
  * <p>Every feature tab with a card switch ({@link BaseTab#masterToggles}) gets a "Toggle Keybind" row as its drawer's
  * last row ({@link ModScreen}). A press of the bound key in game (no screen open) presses that same switch through
@@ -46,8 +45,7 @@ public final class ModuleKeybinds {
 
     /** A feature folded into another tab's drawer that keeps a toggle key of its own (no card, so no
      *  {@link FeatureCards#toggle}): its id is the bind's key in the saved file, so a bind made while it had its own card
-     *  carries over. Thorn Triggerbot was its own card until killer560, 2026-11-02 ("move thorn triggerbot under the thorn
-     *  stuff already built with that cheat build section"). */
+     *  carries over. Thorn Triggerbot was its own card until it moved under Thorn. */
     private record Extra(String name, String label, java.util.function.BooleanSupplier on,
                          java.util.function.Consumer<Boolean> set, Runnable save) {
     }
@@ -57,13 +55,13 @@ public final class ModuleKeybinds {
     /** The id and row label of Thorn Triggerbot's own toggle key, in the Thorn tab's cheat section. */
     public static final String THORN_TRIGGERBOT_ID = "ThornTriggerbotTab";
     public static final String THORN_TRIGGERBOT_LABEL = "Triggerbot Toggle Keybind";
-    /** Secret Triggerbot, merged into the Secret Aura card (killer560, 2026-11-09); its old card id keeps old binds. */
+    /** Secret Triggerbot, merged into the Secret Aura card; its old card id keeps old binds. */
     public static final String SECRET_TRIGGERBOT_ID = "SecretTriggerbotTab";
     public static final String SECRET_TRIGGERBOT_LABEL = "Triggerbot Toggle Keybind";
-    /** Structure Scanner, folded into the Crystal Hollows Map tab (killer560, 2026-11-05); its old card id keeps old binds. */
+    /** Structure Scanner, folded into the Crystal Hollows Map tab; its old card id keeps old binds. */
     public static final String STRUCTURE_SCANNER_ID = "StructureScannerTab";
     public static final String STRUCTURE_SCANNER_LABEL = "Scanner Toggle Keybind";
-    /** Map Cycler's run key (roomcycle-1118): starts or stops cycling, like /roomcycle; the card keeps its own switch key. */
+    /** Map Cycler's run key: starts or stops cycling, like /roomcycle; the card keeps its own switch key. */
     public static final String MAP_CYCLER_RUN_ID = "MapCyclerRun";
 
     static {
@@ -123,7 +121,7 @@ public final class ModuleKeybinds {
         }
         binds = m;
         wasDown.clear();
-        // apmenu-1121: the old Dungeon Autopilot / Auto Secret / Auto Clear / Blood Rush keys become Dungeons Autopilot's.
+        // the old Dungeon Autopilot / Auto Secret / Auto Clear / Blood Rush keys become Dungeons Autopilot's.
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && !m.containsKey("AutoClearTab")) {
             int old = com.killer560.hub.autosecret.DungeonsAutopilot.takeOldBind();
             if (old != KeyUtil.NONE) {

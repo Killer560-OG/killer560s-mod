@@ -39,7 +39,7 @@ public class ThemedEditBox extends CommitEditBox {
         return this;
     }
 
-    /** Draws the hint in the text color instead of the dim one (killer560's proxy fields: "make it all white"). */
+    /** Draws the hint in the text color instead of the dim one (the proxy fields). */
     public ThemedEditBox brightHint() {
         this.brightHint = true;
         return this;

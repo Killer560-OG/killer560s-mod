@@ -17,10 +17,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Dungeon teammates (name, class, dead) from the tab list - the reference {@code Dungeon.dungeonTeammates} equivalent. Uses the
- * same the reference tab regex as {@link com.killer560.hub.dungeonalerts.ClassColors} ("[lvl] [rank] Name... (Class
- * XL)"); a "(DEAD)" entry keeps the previously known class and marks the player dead, so class/name leaps skip
- * them filter. Polled every 10 client ticks while in a dungeon; cleared on world change.
+ * Dungeon teammates (name, class, dead) from the tab list, using the same tab regex as {@link com.killer560.hub.dungeonalerts.ClassColors}. A "(DEAD)" entry keeps the previously known class and marks the player dead, so class/name leaps skip them. Polled every 10 client ticks while in a dungeon; cleared on world change.
  */
 public final class Teammates {
 
@@ -48,7 +45,7 @@ public final class Teammates {
         for (PlayerInfo info : client.getConnection().getListedOnlinePlayers()) {
             String plain = com.killer560.hub.util.TabText.plain(info);
             // TAB_REGEX needs "[" first and ")" last once trimmed; most of the ~80 lines are neither, and skipping
-            // them spares a trim and a Matcher each (95-perf, 2026-10-15).
+            // them spares a trim and a Matcher each.
             if (plain == null || !com.killer560.hub.util.TabText.bracketedLine(plain)) {
                 continue;
             }
@@ -167,10 +164,7 @@ public final class Teammates {
         return null;
     }
 
-    /** The reference {@code dungeonTeammatesNoSelf.firstOrNull { !it.isDead && it.clazz == clazz }}, with the mod-wide
-     *  {@link ClassOverrides} applied to each teammate's class - so "leap to the berserk" goes to whoever killer560
-     *  has marked as doing berserk's terminal, not necessarily a real berserk. {@link #mageCooldownMultiplier()}
-     *  deliberately stays on the REAL tab-list class: the leap cooldown is a game mechanic, not a role. */
+    /** The first living teammate with class {@code clazz} (the reference's {@code dungeonTeammatesNoSelf.firstOrNull}), with {@link ClassOverrides} applied to each class, so "leap to the berserk" goes to whoever is marked as doing berserk's terminal. {@link #mageCooldownMultiplier()} stays on the REAL tab-list class: the leap cooldown is a game mechanic, not a role. */
     public static Teammate firstAliveOfClass(DungeonClass clazz) {
         if (clazz == null) {
             return null;

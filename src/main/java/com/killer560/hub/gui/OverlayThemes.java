@@ -9,8 +9,7 @@ import java.util.Map;
 
 /**
  * The overlays that draw over the game with a look of their own, and the one place their Menu Theme is resolved
- * (killer560, 2026-10-15: "for other features in the mod like storage overlay and things like that they also need an option
- * for the new menu themes and have it default to the default one").
+ * (it defaults to Default, the overlay's own look).
  * <p>
  * Each overlay has a setting stored in {@link ScreenThemes} under its id here: Default (its own look, exactly as before),
  * a menu preset, Custom, or any theme he saved ({@link ScreenThemes#overlayButton}; the list is read live, so a theme made

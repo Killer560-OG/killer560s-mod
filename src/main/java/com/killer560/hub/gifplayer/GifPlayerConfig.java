@@ -27,7 +27,7 @@ public final class GifPlayerConfig {
     private static GifPlayerConfig instance;
 
     private boolean enabled = false;
-    /** Separate master switch for the audio section - lets killer560 mute all audio while leaving the
+    /** Separate master switch for the audio section - lets the player mute all audio while leaving the
      *  gif(s) showing, or vice versa, without touching the per-file toggles. */
     private boolean audioEnabled = false;
     private float speedMultiplier = 1.0f;
@@ -139,9 +139,7 @@ public final class GifPlayerConfig {
     }
 
     public boolean isGifFileEnabled(String filename) {
-        // The built-in GIF ships with every install but stays OFF until switched on (killer560, 2026-10-04: "that gif
-        // should not be on by default, just automatically stored for every mod"). Folder GIFs default on as before,
-        // including a folder copy with the built-in's name (his own Dungeons instance has one).
+        // The built-in GIF ships with every install but stays OFF until switched on. Folder GIFs default on, including a folder copy with the built-in's name.
         boolean byDefault = !GifPlayerFeature.isBuiltinLoaded(filename);
         return gifFileEnabled.getOrDefault(filename, byDefault);
     }

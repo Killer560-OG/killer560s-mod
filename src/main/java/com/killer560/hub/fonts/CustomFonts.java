@@ -34,20 +34,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The chosen font, built through Minecraft's own font provider system (killer560, 2026-10-15).
- * <p>
- * A {@link TrueTypeGlyphProvider} is made from the font file exactly as vanilla's {@code ttf} provider definition makes
- * one (FreeType face from memory, unicode charmap), and put FIRST in a {@link FontSet} of its own whose remaining
- * providers are the default font's, so any character the font lacks (Hypixel's symbols, accents, CJK) still comes from
- * Minecraft's font. Glyphs are baked into that set's own atlas by vanilla's {@link GlyphStitcher}. Nothing per draw call:
- * {@code fonts.mixin.FontGlyphSourceMixin} swaps the glyph source {@code Font.getGlyphSource(FontDescription)} returns
- * for the default font description, which every width and every prepared glyph goes through, and only while
- * {@link #applies(Font)} - always for Everything, while one of the mod's screens is being built or drawn for Mod Menu Only
- * ({@link FontScope}). Fonts with another description (the enchanting table's, a resource pack's own) are left alone.
- * <p>
- * The set is rebuilt on the client thread at END_CLIENT_TICK when the choice, the size or the GUI scale changes (the
- * glyphs are oversampled to the GUI scale so they stay sharp), and dropped the moment the font manager reloads, because
- * the default providers it borrows are closed then.
+ * The chosen font, built through Minecraft's own font provider system: a {@link TrueTypeGlyphProvider} put FIRST in a {@link FontSet} of its own whose remaining providers are the default font's, so a character the font lacks still comes from Minecraft's font. {@code fonts.mixin.FontGlyphSourceMixin} swaps the glyph source for the default font description only while {@link #applies(Font)} (always for Everything, only inside the mod's screens for Mod Menu Only, see {@link FontScope}), so nothing runs per draw call. The set is rebuilt on the client thread at END_CLIENT_TICK when the choice, size or GUI scale changes (glyphs are oversampled to the GUI scale), and dropped when the font manager reloads, because the default providers it borrows are closed then.
  */
 public final class CustomFonts {
 
@@ -154,7 +141,7 @@ public final class CustomFonts {
         FontConfig cfg = FontConfig.getInstance();
         int scale = Math.max(1, (int) Math.ceil(mc.getWindow().getGuiScale()));
         everywhere = cfg.getScope() == FontConfig.Scope.EVERYTHING;
-        // The menu theme's own font, when it has one (Theme Extras, 2026-10-21); otherwise the Font setting's.
+        // The menu theme's own font, when it has one; otherwise the Font setting's.
         String want = com.killer560.hub.menuthemes.ThemeFonts.effective(cfg.getFont());
         if (!dirty && builtVersion == FontConfig.version() && builtScale == scale && want.equals(builtWant)) {
             return;

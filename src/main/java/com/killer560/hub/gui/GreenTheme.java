@@ -3,14 +3,11 @@ package com.killer560.hub.gui;
 import com.killer560.hub.hud.GuiRects;
 
 /**
- * The Green menu theme's name, five base colors and panel background (killer560, 2026-10-15: "make a default viridian
- * green style theme and call it green for now, we will rename it in a bit"). The shown name is {@link #NAME} and nothing
+ * The Green menu theme's name, five base colors and panel background. The shown name is {@link #NAME} and nothing
  * else: renaming the theme is one edit here. Its saved id is the enum constant {@code MenuTheme.GREEN}, so a rename never
  * breaks a saved setting.
  *
- * <p>Second pass, from the theme's designer (2026-10-15: "The color is more teal than green, I think making it more green
- * would be good. Also can you do gradients for the background or no?"): every color moved from hue ~160 (viridian, a
- * teal) to ~130 (forest green), and the menu's panel draws one of the {@link Gradient}s below instead of the plain
+ * <p>Every color sits at hue ~130 (forest green, moved from a viridian teal at ~160), and the menu's panel draws one of the {@link Gradient}s below instead of the plain
  * two-stop bevel. Only this theme draws one: {@link MenuStyle#derive} asks {@link #background} and gets null for any other
  * set of colors, and {@link MenuStyle#panel} then draws exactly the bevel it always did.
  */
@@ -30,7 +27,7 @@ public final class GreenTheme {
     /** Hue ~134: forest green, the switch when on. */
     public static final int SWITCH_ON = 0xFF3F8A50;
 
-    /** The panel backgrounds the designer is choosing between (screenshots in killer560s-mod-logs/theme-green-v2). */
+    /** The panel backgrounds the designer is choosing between. */
     public enum Gradient {
         /** A: deep forest green at the top fading to near black at the bottom. */
         FOREST_NIGHT,
@@ -40,7 +37,7 @@ public final class GreenTheme {
         CANOPY_GLOW
     }
 
-    /** The one shown. Not a setting: the designer picked C (2026-10-15: "the last gradient looks the best"); A and B stay
+    /** The one shown. Not a setting: C is shown; A and B stay
      *  for the testkit's comparison shots. */
     public static final Gradient DEFAULT_GRADIENT = Gradient.CANOPY_GLOW;
     private static Gradient gradient;

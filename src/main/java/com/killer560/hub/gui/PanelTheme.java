@@ -3,9 +3,7 @@ package com.killer560.hub.gui;
 import java.util.Locale;
 
 /**
- * The three looks the Storage Overlay and the Inventory Theme (screens and hotbar) can take - killer560, 2026-10-07:
- * "have the themes be light, dark and amber, where light and dark will need to be different to not really use much
- * orange at all, and amber is the current dark theme."
+ * The three looks the Storage Overlay and the Inventory Theme (screens and hotbar) can take: Light, Dark and Amber (Amber is the original dark look; Light and Dark use little orange).
  * <p>
  * {@link #AMBER} is, value for value, what the Storage Overlay's old "Dark" mode and the Inventory Theme drew before
  * this existed, so a saved old dark setting migrates to it with no visible change. {@link #DARK} keeps Amber's dark

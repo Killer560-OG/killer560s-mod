@@ -10,27 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 
 /**
- * Freelook (killer560, 2026-10-18: "add a custom f5 so you press f5 and it puts you in backward f5 if the setting is on.
- * You can have an option to hold it or to toggle it. In this f5 you can choose a button to hold and pan around you.").
- * "Freelook" is the name the mods that did this use (Freelook OG, Free Look UTI, Decent Freelook; Shoulder Check and
- * SimpleLook are the same idea).
- * <p>
- * <b>Rear view.</b> With the switch on, the game's perspective key (F5 by default) no longer cycles the three views: its
- * clicks are taken here at START_CLIENT_TICK, before vanilla's {@code Minecraft.handleKeybinds} reads them, and it goes
- * straight to the backward view ({@link CameraType#THIRD_PERSON_FRONT}, the camera in front of him looking back) and
- * back to whatever view he had. Hold keeps it while the key is held (the {@link KeyMapping}'s own down state, so it follows
- * whatever key he bound in Controls); Toggle switches on each press.
- * <p>
- * <b>Pan.</b> While the pan key is held the camera orbits him with the mouse: {@code mixin/FreelookMouseMixin} sends the
- * mouse's turn here instead of to the player, and {@code mixin/FreelookCameraMixin} hands {@code Camera.alignWithEntity}
- * this camera's yaw and pitch in place of his, so vanilla's own third-person placement (mirroring, distance, wall
- * collision) orbits around him. In first person a pan switches to the normal third-person view for as long as it is held.
- * On release the camera goes back behind him.
- * <p>
- * <b>Camera only.</b> His yaw, pitch and movement input are never touched and nothing is sent: the player's rotation is
- * not written (the mouse turn is simply not applied while panning), the crosshair pick still casts along his own look
- * ({@code Entity.getViewVector} is not the camera), and the camera pitch is clamped to -90..90. The camera yaw is never
- * wrapped. The perspective is a client option that no packet carries.
+ * Freelook: a rear view ({@link CameraType#THIRD_PERSON_FRONT}) on the Freelook key, held or toggled, taken at START_CLIENT_TICK before vanilla's {@code Minecraft.handleKeybinds} reads the keys, and a pan key that orbits the camera with the mouse ({@code mixin/FreelookMouseMixin} sends the turn here, {@code mixin/FreelookCameraMixin} hands {@code Camera.alignWithEntity} this yaw and pitch, so vanilla's own third-person placement orbits around the player). Camera only: the player's yaw, pitch and movement input are never touched and nothing is sent; camera pitch is clamped to -90..90 and its yaw never wrapped.
  */
 public final class FreelookFeature {
 
@@ -64,7 +44,7 @@ public final class FreelookFeature {
             rearActive = false;
         }
 
-        // The rear view is driven by the Freelook key (killer560, 2026-10-18), not F5: F5 keeps vanilla cycling. Toggle flips
+        // The rear view is driven by the Freelook key, not F5: F5 keeps vanilla cycling. Toggle flips
         // the view on each press of that key; Hold keeps it while the key is down.
         boolean panDown = panHeld(client, cfg);
         if (cfg.getMode() == FreelookConfig.Mode.TOGGLE) {

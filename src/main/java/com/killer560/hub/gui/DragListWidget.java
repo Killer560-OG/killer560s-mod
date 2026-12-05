@@ -13,7 +13,7 @@ import net.minecraft.network.chat.Component;
  * An ordered list editor in the shape the config uses for its Custom Scoreboard (MoulConfig's
  * {@code GuiOptionEditorDraggableList}): every row can be dragged to a new place, each row has a trash can that takes it
  * off the list, and the list's owner offers an Add control for what is not on it. Built for the Custom Scoreboard
- * (killer560, 2026-10-07) but knows nothing about it - the rows come from a {@link Model}.
+ * but knows nothing about it - the rows come from a {@link Model}.
  *
  * <ul>
  *   <li>DRAG: press anywhere on a row except its trash can and move more than {@value #DRAG_SLOP} units; the row
@@ -214,8 +214,7 @@ public final class DragListWidget extends AbstractWidget implements WheelTarget 
             return false;
         }
         // Over the list the wheel is the list's, even at its end: handing a turn past the top back to the page scrolled
-        // the whole mod menu (killer560, 2026-10-11: "if it is at the top and i go to scroll up itll scroll the mod menu,
-        // i want it in that instance to do nothing").
+        // the whole mod menu.
         state.scroll = clampScroll(state.scroll - (int) Math.round(scrollY * ROW_H * 2));
         return true;
     }
@@ -267,7 +266,7 @@ public final class DragListWidget extends AbstractWidget implements WheelTarget 
         Font font = Minecraft.getInstance().font;
         int x = getX();
         int w = getWidth();
-        // The menu theme's recessed well (screen sweep, 2026-10-13); MenuStyle already holds the open screen's theme.
+        // The menu theme's recessed well; MenuStyle already holds the open screen's theme.
         com.killer560.hub.hud.GuiRects well = com.killer560.hub.hud.GuiRects.begin(g);
         MenuStyle.well(well, x, getY(), w, getHeight(), MenuStyle.WELL);
         well.submit();

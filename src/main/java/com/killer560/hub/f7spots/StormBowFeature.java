@@ -15,20 +15,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 
 /**
- * Storm Bow (cheat build, default OFF; F7 Spots tab, stormm5-1111): while he charges a Last Breath (his own right click,
- * starred or not), the shot is released on the first client tick whose charge reaches Release At Tick (default 34.25,
- * so the 35th tick of the draw), then optionally the Terminator is put in hand and he walks forward for a few ticks.
- * <p>
- * The release is vanilla's own ({@code gameMode.releaseUsingItem}: the release packet and the client's arrow), sent at the
- * START of the tick where vanilla's handleKeybinds would send one. A held right button would start a new draw in that
- * same tick (a use after a release, which no vanilla tick sends), so the use delay is set to 4 as {@code startUseItem}
- * does; a held button then draws again 4 ticks later, so holding right click fires a full charge every time.
- * <p>
- * Same-tick rules (vanilla drops his attack and use clicks in a tick that releases, and reads hotbar keys before it): the
- * release waits a tick while his attack, use click or a hotbar key is queued, the Terminator swap waits out
- * {@link HotbarSelect#swapWouldFlag()} (never after the release in one server tick, GrimAC PacketOrderE), and the walk is
- * the real forward key held down, given back to the physical key when it ends (Escape, a movement key or the Emergency
- * Cancel Key end it early through {@link MacroStop}). Nothing writes a position, a velocity or a rotation.
+ * Storm Bow (cheat, default OFF): while he charges a Last Breath, releases the shot on the first tick whose charge reaches Release At Tick (default 34.25), then optionally swaps to the Terminator and walks forward a few ticks. The release is vanilla's {@code gameMode.releaseUsingItem}, sent at the START of the tick vanilla would send one; the use delay is set to 4 as {@code startUseItem} does, so a held right button cannot start a draw in the same tick. Same-tick rules: the release waits while his attack, use click or a hotbar key is queued; the swap waits out {@link HotbarSelect#swapWouldFlag()} (GrimAC PacketOrderE); the walk is the real forward key, given back when it ends (Escape, a movement key or the Emergency Cancel Key via {@link MacroStop}). Nothing writes a position, velocity or rotation.
  */
 public final class StormBowFeature {
 

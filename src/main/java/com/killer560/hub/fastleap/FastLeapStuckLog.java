@@ -12,12 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Owner evidence for Fast Leap's stuck state (to-do item 68, killer560 2026-11-01: "i will try to leap manually click
- * someone then my game doesnt freeze but i cant move my mouse or walk or anything"). Its cause was never seen in a log, so
- * whenever anything that can hold his inputs or a leap has lasted more than {@link #STUCK_MS} - a leap menu open with no
- * heads in it, a leap queued or running, Fast Leap's or I4 Leap's input block, the use or movement keys held up - one INFO
- * line says what (DEBUG never reaches his log), and one more when it ends. One line per stuck spell, at most one every
- * {@link #MIN_GAP_MS}. Logging only: it reads state and changes nothing.
+ * Evidence for Fast Leap's stuck state (inputs held or a leap that never ends): when a leap menu with no heads, a queued or running leap, Fast Leap's or I4 Leap's input block, or held-up use or movement keys lasts more than {@link #STUCK_MS}, one INFO line says what and one more when it ends, at most one every {@link #MIN_GAP_MS}. Logging only: it reads state and changes nothing.
  */
 public final class FastLeapStuckLog {
 

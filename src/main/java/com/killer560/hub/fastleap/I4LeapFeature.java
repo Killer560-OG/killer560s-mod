@@ -17,21 +17,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * I4 leap out - 's "I4 leap" (+ "Auto", "Leap Melody"), split into its own independent feature
- * (killer560, 2026-09-15). Options:
- * <ul>
- * <li><b>Auto</b>: your own "&lt;you&gt; completed a device!" line while standing in the pre4 box, in the
- * F7/M7 boss.</li>
- * <li><b>Fast Leap</b>: left-clicking a Spirit Leap while in the pre4 box (handled in
- * {@link FastLeapFeature#onLeftClick()}).</li>
- * <li><b>Target</b>: a Class (first alive teammate), a Player name, or Melody - the melody detection: the last
- * "Name:" in a party line containing a Melody progress token ("1/3", "2/3", "33%", "67%"; the old 4-row "1/4".."75%" too). Melody has a
- * Class/Player backup used when no melody player is known, they can't be leapt to, or they're not in the leap menu.</li>
- * <li><b>Prevent Inputs</b>: while Auto i4 is on and you're on the i4 pad (x 62-65, z 34-37, |y-127| &lt; 0.5) after the
- * device has started (a target block on the wall lit) and until it completes or you step off, movement keys are held up and mouse
- * clicks, scrolling and camera look are canceled; after an auto/fast i4 leap is requested the same block stays on
- * until the leap finishes, and the leap itself runs with {@link LeapManager}'s "block inputs".</li>
- * </ul>
+ * I4 leap out, an independent feature. Auto: your own "&lt;you&gt; completed a device!" line while standing in the pre4 box in the F7/M7 boss. Fast Leap: left-click a Spirit Leap in the pre4 box (see {@link FastLeapFeature#onLeftClick()}). Target: a Class, a Player name, or Melody (the last "Name:" in a party line with a Melody progress token such as "1/3" or "33%"), with a Class/Player backup when no melody player is known, they cannot be leapt to or are not in the leap menu. Prevent Inputs: while Auto i4 is on and you are on the i4 pad (x 62-65, z 34-37, |y-127| &lt; 0.5) after the device started, until it completes or you step off, movement keys are held up and mouse clicks, scrolling and camera look are canceled; after an auto/fast i4 leap is requested the block stays until the leap finishes, which runs with {@link LeapManager}'s "block inputs".
  */
 public final class I4LeapFeature {
 
@@ -41,22 +27,12 @@ public final class I4LeapFeature {
             new BlockPos(68, 130, 50), new BlockPos(66, 130, 50), new BlockPos(64, 130, 50),
             new BlockPos(68, 128, 50), new BlockPos(66, 128, 50), new BlockPos(64, 128, 50),
             new BlockPos(68, 126, 50), new BlockPos(66, 126, 50), new BlockPos(64, 126, 50));
-    // The 3-row Melody of 0.27.2 (2026-10-06) is announced as 1/3, 2/3, 33%, 66%/67% - both sets are accepted.
+    // The 3-row Melody of 0.27.2 is announced as 1/3, 2/3, 33%, 66%/67% - both sets are accepted.
     // "34%" is the reference 1.2.9 MelodyDisplay's ceil(1 * 33.33), which it accepts beside 33%/66%/67%.
     private static final Set<String> MELODY_PROGRESS = Set.of("1/3", "2/3", "33%", "34%", "66%", "67%",
             "1/4", "2/4", "3/4", "25%", "50%", "75%");
     /**
-     * The SENDER of a party line, anchored - not the last name-shaped token anywhere in it.
-     *
-     * <p>This was {@code ([A-Za-z0-9_]{3,16}):} matched unanchored, keeping the LAST match, which reads the
-     * message BODY rather than who sent it. The only two gates were "the line contains Party" and "the line
-     * contains a progress token", neither of which is a channel test - so anyone in public chat typing
-     * {@code Party is 50% done ask Healer_IGN:} set the melody target to whoever they named, and that target
-     * drives an automated Spirit Leap in P3. A stranger steering a leap is the same class of problem as the
-     * boss-phase and wither-key spoofs fixed earlier on 2026-09-29.
-     *
-     * <p>Anchored at the start of the line, with Hypixel's party prefix and an optional rank tag, so the name
-     * captured is the person who spoke.
+     * The SENDER of a party line, anchored at the line start with Hypixel's party prefix and an optional rank tag. Matching the last name-shaped token anywhere would read the message body, so anyone in public chat typing "Party is 50% done ask Healer_IGN:" could steer the melody target, which drives an automated Spirit Leap in P3.
      */
     private static final Pattern MELODY_PARTY_LINE = Pattern.compile(
             "^Party > (?:\\[[^\\]]+\\] )?([A-Za-z0-9_]{1,16}): (.*)$");
@@ -93,8 +69,7 @@ public final class I4LeapFeature {
         }
         if (cfg.getTargetType() == TargetType.MELODY) {
             Matcher party = MELODY_PARTY_LINE.matcher(unformatted);
-            // The reference 1.2.9 MelodyDisplay.parseMelodyMessage ignores a progress line ending in ")". Not copied here:
-            // this mod's own announcement ended in ")" until 70e8dec7, so friends on an older jar would stop counting.
+            // The reference ignores a progress line ending in ")"; not copied here, because this mod's own announcement used to end in ")" and friends on older jars would stop counting.
             if (party.matches()) {
                 String sender = party.group(1);
                 String body = party.group(2);
@@ -167,9 +142,7 @@ public final class I4LeapFeature {
         return cfg.isEnabled() && cfg.isFastLeap() && isAtPre4();
     }
 
-    /** "Prevent Inputs" state (movement keys, clicks, scroll, camera). The device-running part only applies while
-     *  Auto i4 is on: without it the player has to shoot (clicks) and could never finish the device or step off the pad
-     *  (movement) - a hard lock. */
+    /** "Prevent Inputs" state (movement keys, clicks, scroll, camera). The device-running part applies only while Auto i4 is on: otherwise the player must shoot and could never finish the device or leave the pad (a hard lock). */
     public static boolean blocksInput() {
         I4LeapConfig cfg = I4LeapConfig.getInstance();
         if (!cfg.isEnabled() || !cfg.isPreventInputs()) {

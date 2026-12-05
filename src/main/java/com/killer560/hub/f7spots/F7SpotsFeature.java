@@ -7,21 +7,7 @@ import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
 /**
- * F7 Spots - F7/M7 walk-to waypoints and Last Breath aim spots. Entry point; everything is default OFF
- * ({@link F7SpotsConfig}) and both coordinate lists ship empty.
- * <ul>
- * <li>{@link WalkWaypoint} - killer560's own "walk here" positions per phase/floor, box + beam + label + distance
- * ({@link F7SpotsRenderer}). Added in-game with "Add Waypoint Here" or by hand-editing the JSON.</li>
- * <li>{@link AimSpot} - aim markers per situation and per class; only the arrow-stack points ship
- * built in ({@link AimSpots}), everything else is killer560's to fill in.</li>
- * </ul>
- * <b>2026-09-21:</b> Storm's crush timer/pad highlight used to live here too ({@code CrushTimer}) - killer560
- * asked for it to move to Tick Timers ("One home per timer. F7 Spots keeps its waypoints; every countdown lives
- * on Tick Timers"), so it's now {@code ticktimers.CrushTimer}; this class no longer has a HUD element of its own.
- * <p>
- * Floor/phase detection is entirely reused: {@code DungeonState} for the floor, {@link Floor7Tracker} for the
- * boss phase (chat-driven, y-level fallback), and {@code witherdragons/P5State} for your dungeon class - so this
- * feature adds no detection of its own and works on p3sim.net wherever those already do.
+ * F7 Spots: F7/M7 walk-to waypoints ({@link WalkWaypoint}, drawn by {@link F7SpotsRenderer}) and aim spots ({@link AimSpot}; only the arrow-stack points ship built in, see {@link AimSpots}). All default OFF with empty lists. Floor and phase come from {@code DungeonState}, {@link Floor7Tracker} and {@code witherdragons/P5State}; no detection of its own.
  */
 public final class F7SpotsFeature {
 
