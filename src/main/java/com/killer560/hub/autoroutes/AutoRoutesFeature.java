@@ -986,6 +986,7 @@ public final class AutoRoutesFeature {
             }
             ClearExecutor.setExternalOwner(false);
             externalTeleport = false;
+            addedToFireNear = on != null; // the goal itself can sit a block off the node (no room on it), so any landing counts
             // Fired by the next tick past the interlocks, as a node just added is (tickAddedNode: still in its ring).
             addedToFire = gap.node();
             addedToFireRoute = gap.route();
@@ -1038,6 +1039,10 @@ public final class AutoRoutesFeature {
      *  {@link #fireAddedNode}), and its route. */
     private static RouteNode addedToFire;
     private static Route addedToFireRoute;
+    /** The queued node was warped onto only NEAR (the goal cannot be landed on): it fires from where he came down
+     *  (acrun-1204-secrets-rest: Pipes' go-back landed 5 off #9/#15 and the room was given up with its secrets). */
+    private static boolean addedToFireNear;
+    private static final double NEAR_FIRE_BLOCKS = 8;
 
     /**
      * {@code /ar add} placed {@code node} at his feet: it fires as if he had just walked onto it (killer560,
@@ -1053,6 +1058,7 @@ public final class AutoRoutesFeature {
      */
     static boolean fireAddedNode(Route route, RouteNode node) {
         latchedNode = node;
+        addedToFireNear = false;
         mapArrivalGuard = false; // see suppressAutoArm: adding a node ends a map arrival's start-only hold
         if (RouteExecutor.isRunning() || RouteRecorder.isRecording()) {
             LOGGER.info("[AutoRoutes] Added node #{} ({}) latched, not fired: running={} recording={}",
@@ -1088,7 +1094,10 @@ public final class AutoRoutesFeature {
             LOGGER.info("[AutoRoutes] Added node not fired: the route changed before the chat closed");
             return false;
         }
-        if (!node.contains(frame, RouteCoords.toReal(frame, node.relativePos()), cfg.getHeight(), player.getBoundingBox())) {
+        Vec3 nodeAt = RouteCoords.toReal(frame, node.relativePos());
+        boolean near = addedToFireNear && player.position().distanceToSqr(nodeAt) <= NEAR_FIRE_BLOCKS * NEAR_FIRE_BLOCKS;
+        addedToFireNear = false;
+        if (!near && !node.contains(frame, nodeAt, cfg.getHeight(), player.getBoundingBox())) {
             LOGGER.info("[AutoRoutes] Added node #{} not fired: you left it before the chat closed", route.indexOf(node) + 1);
             return false;
         }

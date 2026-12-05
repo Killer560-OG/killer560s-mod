@@ -761,9 +761,13 @@ public final class AwaitEvents {
      * Why a picked-up item is no item secret, or null when it is one (killer560, 2026-11-01, Secret Counter HUD: "I think an
      * item came out of a chest and it counted that dropped item as an item secret"): an item that is none of the dungeon's
      * secret drops (as Secret Sound), or one that came out of a chest he opened - made
-     * after his click on it, beside it. An item already gone from his world is counted as before.
+     * after his click on it, beside it. An item already gone from his world cannot be told from a Journal or a head, so it
+     * is no secret (acrun-1204-secrets-rest: Flags counted 7/7 from one such pickup while the map read 6/7).
      */
     static String notASecretItem(Entity item) {
+        if (item == null) {
+            return "its entity is already gone, so it cannot be told from a Journal or a head";
+        }
         if (!(item instanceof net.minecraft.world.entity.item.ItemEntity ie)) {
             return null;
         }

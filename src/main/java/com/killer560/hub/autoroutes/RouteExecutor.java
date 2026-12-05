@@ -3526,7 +3526,8 @@ public final class RouteExecutor {
      */
     private static boolean nothingInReachLetGo(Minecraft client, LocalPlayer player, RouteNode node, int have, long waitedMs) {
         long ticks = waitedMs / 50L;
-        if (!(autoSecretDrivesForTest || com.killer560.hub.autosecret.AutoSecretFeature.isRunning())) {
+        if (letGoTooSoon(ticks)
+                || !(autoSecretDrivesForTest || com.killer560.hub.autosecret.AutoSecretFeature.isRunning())) {
             return false;
         }
         String item = itemLetGo(client, player, ticks);
@@ -3557,6 +3558,15 @@ public final class RouteExecutor {
                 item != null ? item : "nothing in reach could count", AwaitEvents.BAT_SPAWN_RANGE);
         secretLeftThisRun = true;
         return true;
+    }
+
+    /** An await is never let go in the tick it began: Secret Aura reads {@link #secretAuraMayClick} at the START of a tick,
+     *  from the state the route left, so in the begin tick it still saw the node before and took nothing (Spider #12, his
+     *  12-04 run: let go at 0 ticks with the 9th chest 3.9 blocks away, which the same node's next tick clicked on a later run). */
+    static final int LETGO_MIN_TICKS = 1;
+
+    static boolean letGoTooSoon(long ticks) {
+        return ticks < LETGO_MIN_TICKS;
     }
 
     /** Vanilla's pickup box round his body (the server takes an item it touches), a quarter block wider to be safe. */
