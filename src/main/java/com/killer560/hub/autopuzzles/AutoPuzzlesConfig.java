@@ -23,12 +23,9 @@ public final class AutoPuzzlesConfig {
 
     public static final int MAX_DELAY_MS = 2000;
     public static final int DELAY_STEP_MS = 50;
-    // The reference PuzzleSolvers bow setting: slider("Shoot cooldown", 500L, 250L, 1000L, 50L).
-    // Miss cooldown removed (killer560, 2026-09-27: "For auto puzzles remove the miss cooldown.") - every shot is
-    // now paced by the Shoot cooldown alone, hit or miss (see AutoBeams/AutoBlaze/AutoIcePath).
-    public static final int SHOOT_CD_MIN = 250;
-    public static final int SHOOT_CD_MAX = 1000;
-    public static final int COOLDOWN_STEP_MS = 50;
+    // No Shoot cooldown setting (killer560, 2026-11-30: "There shouldn't be a blaze shot cooldown. It should just
+    // auto-detect how long I can go between shots based off of my current attack speed."): shots are paced by
+    // util/AttackCooldown.shotReady; an old saved "shootCooldownMs" is ignored and dropped on the next save.
     // The reference IceFillSolver: slider("Delay", 2, 1, 10, 1, unit = "t").
     public static final int ICE_FILL_DELAY_MIN = 1;
     public static final int ICE_FILL_DELAY_MAX = 10;
@@ -56,7 +53,6 @@ public final class AutoPuzzlesConfig {
     /** How Auto Creeper Beams hits a lantern (killer560's to-do item 29, 2026-10-18): SHOOT is the original shortbow auto
      *  and stays the default; MELEE etherwarps to a spot in reach of each lantern and left-clicks it. */
     private BeamsMode autoBeamsMode = BeamsMode.SHOOT;
-    private int shootCooldownMs = 500;
     // The reference Repositionable (etherwarp to a standing spot) - one opt-in toggle for every auto that uses it.
     private boolean etherwarpReposition = false;
 
@@ -132,7 +128,6 @@ public final class AutoPuzzlesConfig {
                 cfg.weirdosDelayMs = 0;
             }
             cfg.autoBeamsMode = BeamsMode.parse(ConfigJson.getString(obj, "autoBeamsMode", BeamsMode.SHOOT.name()));
-            cfg.shootCooldownMs = clamp(ConfigJson.getInt(obj, "shootCooldownMs", cfg.shootCooldownMs), SHOOT_CD_MIN, SHOOT_CD_MAX);
             cfg.boulderDelayMs = clampDelay(ConfigJson.getInt(obj, "boulderDelayMs", cfg.boulderDelayMs));
             cfg.iceFillDelayTicks = clamp(ConfigJson.getInt(obj, "iceFillDelayTicks", cfg.iceFillDelayTicks),
                     ICE_FILL_DELAY_MIN, ICE_FILL_DELAY_MAX);
@@ -149,7 +144,6 @@ public final class AutoPuzzlesConfig {
         obj.addProperty("weirdosDelayMs", weirdosDelayMs);
         obj.addProperty("weirdosDelayMigrated", true);
         obj.addProperty("autoBeamsMode", autoBeamsMode.name());
-        obj.addProperty("shootCooldownMs", shootCooldownMs);
         obj.addProperty("boulderDelayMs", boulderDelayMs);
         obj.addProperty("iceFillDelayTicks", iceFillDelayTicks);
         ConfigJson.write(CONFIG_PATH, obj);
@@ -319,14 +313,6 @@ public final class AutoPuzzlesConfig {
 
     public void setAutoBlazeSecretEnabled(boolean enabled) {
         this.autoBlazeSecretEnabled = enabled;
-    }
-
-    public int getShootCooldownMs() {
-        return shootCooldownMs;
-    }
-
-    public void setShootCooldownMs(int ms) {
-        this.shootCooldownMs = clamp(ms, SHOOT_CD_MIN, SHOOT_CD_MAX);
     }
 
     /** Etherwarp repositioning (hotbar swap + sneak + AOTV) - cheat-gated; only used by an enabled auto. */

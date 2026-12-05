@@ -59,7 +59,8 @@ public final class SimArchitect {
         Minecraft client = Minecraft.getInstance();
         if (!SimState.canAct(client)) return;
         long now = System.currentTimeMillis();
-        if (now - lastMs < COOLDOWN_MS) return;
+        // Auto Restart hands a draft for every fail: AutoPuzzleActivity already drops the same fail told twice.
+        if (!cfg.isAutoRestart() && now - lastMs < COOLDOWN_MS) return;
         lastMs = now;
 
         String label = puzzleName == null || puzzleName.isBlank() ? "A puzzle" : puzzleName;

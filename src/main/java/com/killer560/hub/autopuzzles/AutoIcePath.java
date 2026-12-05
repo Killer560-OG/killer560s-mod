@@ -2,6 +2,7 @@ package com.killer560.hub.autopuzzles;
 
 import com.killer560.hub.puzzlesolvers.IcePathSolverConfig;
 import com.killer560.hub.puzzlesolvers.IcePathSolverFeature;
+import com.killer560.hub.util.AttackCooldown;
 import com.killer560.hub.util.ModLog;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -182,8 +183,7 @@ final class AutoIcePath {
             }
             return;
         }
-        if (now - lastShotTime < cfg.getShootCooldownMs()) {
-            LOGGER.debug("[AutoIcePath] shoot cooldown: {} of {} ms", now - lastShotTime, cfg.getShootCooldownMs());
+        if (!AttackCooldown.shotReady(client, now - lastShotTime)) {
             return;
         }
         BlockPos fishPos = fish.blockPosition();
@@ -230,6 +230,7 @@ final class AutoIcePath {
             firstShotTick = com.killer560.hub.util.SessionRecorderSink.tick();
         }
         lastShotTime = now;
+        AttackCooldown.shotFired(client);
         shotThisVisit = true;
         stopsLeftAtShot = path.size() - 1;
         if (!currSpot.equals(shotCell)) {

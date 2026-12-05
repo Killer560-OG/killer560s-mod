@@ -47,8 +47,14 @@ public final class ArchitectDraftFeature {
     /** The sack item and count Auto Get asks for ({@code /gfs} arguments). */
     public static final String SACK_ARGS = "architect_first_draft 1";
     private static final String COMMAND = "gfs " + SACK_ARGS;
-    private static final long COOLDOWN_MS = 3000;
+    private static final long COOLDOWN_MS = 1000;
     private static long lastMs;
+    private static long askedMs;
+
+    /** Whether Auto Get From Sack sent its /gfs for the fail that just happened (Auto Restart then waits for it). */
+    public static boolean autoGetJustAsked() {
+        return System.currentTimeMillis() - askedMs < 5000;
+    }
 
     private ArchitectDraftFeature() {
     }
@@ -103,6 +109,7 @@ public final class ArchitectDraftFeature {
             // When it cannot send, the click message (if on) is still offered below.
             if (mine && cfg.isAutoGet()
                     && SackCommands.send(client, COMMAND.substring("gfs ".length()))) {
+                askedMs = now;
                 ModChat.send("Architect", ModChat.text("Puzzle failed - getting an "), ModChat.value("Architect's First Draft"),
                         ModChat.text(" from your sack."));
                 return;

@@ -20,7 +20,8 @@
      "Dungeons Autopilot: a room is now valued by the secrets your route can really take, so a room whose route skips a chest (Bridges) counts 5 of 6 and picks the right rooms",
      "Auto Blaze: when a step of a fraction of a block gives a clean shot it now walks there instead of ether warping, also right after a warp lands, and a shot that only just grazes the edge of the block he stands on is no longer taken (it missed) (cheat build).",
      "Clear Wither Doors now shows all three layers of every wither door and the green room door as glass, keeps the glass when you left or right click a door block, and Auto Clear and Dungeons Autopilot now turn your camera to the wither or blood door when they click it.",
-     "Dungeons Auto Boulder no longer gets pushed off the stairs at the last step on its way to a button, and the Boulder Solver rereads the floor until your first click so a board that changes just after the room loads is not solved from the old one."
+     "Dungeons Auto Boulder no longer gets pushed off the stairs at the last step on its way to a button, and the Boulder Solver rereads the floor until your first click so a board that changes just after the room loads is not solved from the old one.",
+     "Auto Blaze, Creeper Beams and Ice Path: a shot the server refused for coming too soon is no longer forgiven by the next arrow, so shots stop missing every second time on a shortbow with a real cooldown."
     ]
    }
   ]

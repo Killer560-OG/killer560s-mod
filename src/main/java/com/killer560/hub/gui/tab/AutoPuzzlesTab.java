@@ -89,15 +89,6 @@ public class AutoPuzzlesTab extends BaseTab {
         }
         y = toggle(widgets, contentX, y, contentWidth, "Auto Ice Path", cfg.isAutoIcePathEnabled(),
                 () -> cfg.setAutoIcePathEnabled(!cfg.isAutoIcePathEnabled()), cfg, requestRebuild);
-        if (cfg.isAutoBlazeEnabled() || cfg.isAutoBeamsEnabled() || cfg.isAutoIcePathEnabled()) {
-            widgets.add(rangeSlider(contentX, y, contentWidth, "Shoot Cooldown", cfg.getShootCooldownMs(),
-                    AutoPuzzlesConfig.SHOOT_CD_MIN, AutoPuzzlesConfig.SHOOT_CD_MAX, AutoPuzzlesConfig.COOLDOWN_STEP_MS, "ms",
-                    v -> {
-                        cfg.setShootCooldownMs(v);
-                        ThemedSliderButton.saveOnRelease(() -> cfg.save());
-                    }));
-            y += ROW_STEP;
-        }
 
         y = header(widgets, contentX, y, contentWidth, "Click Puzzles");
         y = toggle(widgets, contentX, y, contentWidth, "Auto Boulder", cfg.isAutoBoulderEnabled(),

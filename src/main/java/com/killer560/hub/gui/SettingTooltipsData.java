@@ -1894,7 +1894,6 @@ final class SettingTooltipsData {
         d.put("grab secret", "Cheat build: right after the first move, etherwarps as close to the room's secret chest as it can, lets Secret Aura take it (or opens it itself if the aura will not), then etherwarps back in front of the board.");
         d.put("auto teleport maze", "Cheat build: walks the Teleport Maze pads to the exit, then auras the nearest chest on the final pad.");
         d.put("auto ice fill", "Cheat build: walks the Ice Fill path for you.");
-        d.put("shoot cooldown", "Cheat build: minimum wait between bow shots for the bow puzzles.");
         d.put("boulder chest wait", "Cheat build: with Secret Aura on, how long Auto Boulder waits at the bars (on top of one second) for the aura before opening the chest itself.");
         d.put("ice fill delay", "Cheat build: wait in ticks between Auto Ice Fill's movement steps.");
         d.put("etherwarp reposition", "Cheat build: warps you onto each puzzle's standing spot before the auto starts.");

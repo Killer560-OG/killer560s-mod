@@ -248,9 +248,9 @@ final class AutoBlaze {
         if (!wasInRoom && player != null) {
             entryPos = player.position();
             LOGGER.info("[AutoPuzzles] Blaze: entered {} with the auto on at {} - {} blaze(s) listed, terminator {},"
-                            + " reposition {}, auto secret {}, shoot cooldown {} ms (tick {})", roomName,
+                            + " reposition {}, auto secret {}, shot interval {} t (tick {})", roomName,
                     fmt(entryPos), blazes.size(), AutoPuzzleUtil.hasTerminator(player), cfg.isEtherwarpReposition(),
-                    cfg.isAutoBlazeSecretEnabled(), cfg.getShootCooldownMs(),
+                    cfg.isAutoBlazeSecretEnabled(), com.killer560.hub.util.AttackCooldown.shotTicks(client),
                     com.killer560.hub.util.SessionRecorderSink.tick());
         }
         wasInRoom = true;
@@ -532,11 +532,8 @@ final class AutoBlaze {
             return; // shoot on a later tick, once the swap has gone through
         }
         loggedNotShortbow = false;
-        if (com.killer560.hub.util.ActionGate.currentTick() - lastShotTick
-                < com.killer560.hub.util.ActionGate.delayTicks(cfg.getShootCooldownMs())) {
-            LOGGER.debug("[AutoPuzzles] Blaze: shoot cooldown {} of {} tick(s)",
-                    com.killer560.hub.util.ActionGate.currentTick() - lastShotTick,
-                    com.killer560.hub.util.ActionGate.delayTicks(cfg.getShootCooldownMs()));
+        if (!com.killer560.hub.util.AttackCooldown.shotReady(client,
+                Math.min(com.killer560.hub.util.ActionGate.currentTick() - lastShotTick, 1000L) * 50L)) {
             return;
         }
         lastSaid = null;
@@ -549,6 +546,7 @@ final class AutoBlaze {
             return; // gate held this tick back - no shot, so lastShotTick / waitingForUpdate must not move
         }
         lastShotTick = com.killer560.hub.util.ActionGate.currentTick();
+        com.killer560.hub.util.AttackCooldown.shotFired(client);
         waitingForUpdate = true;
         movedAhead = false;
         movedAheadSaid = false;

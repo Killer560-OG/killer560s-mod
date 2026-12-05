@@ -81,6 +81,8 @@ public final class PuzzleRestart {
     /** He failed {@code roomName}'s puzzle (from {@link AutoPuzzleActivity}). */
     static void begin(Minecraft client, String roomName) {
         if (!ArchitectDraftConfig.getInstance().isAutoRestart()) {
+            LOGGER.info("[AutoPuzzles] Restart: '{}' failed - not restarted (Auto Restart Failed Puzzles is off, this is not"
+                    + " the cheat build, or Skyblock Only holds it)", roomName);
             return;
         }
         if (stage != Stage.IDLE) {
@@ -98,6 +100,14 @@ public final class PuzzleRestart {
                 roomName, AutoPuzzlesFeature.autoOn(roomName) ? "on, it solves the reset room" : "off, the reset is all");
         ModChat.send("Architect", ModChat.text("Puzzle failed - restarting "), ModChat.value(roomName),
                 ModChat.text(" with an Architect's First Draft."));
+    }
+
+    /** Hypixel said a draft reset {@code roomName}: a restart still fetching or using one has nothing left to do. */
+    static void handReset(String roomName) {
+        if ((stage == Stage.FETCH || stage == Stage.USE) && room.equals(roomName)) {
+            LOGGER.info("[AutoPuzzles] Restart: '{}' was reset by a draft already - nothing left to restart", roomName);
+            cancel();
+        }
     }
 
     private static void to(Stage next) {
@@ -178,8 +188,8 @@ public final class PuzzleRestart {
                     to(Stage.USE);
                 } else if (!asked) {
                     asked = true;
-                    // Auto Get From Sack has already asked for one on this fail; the sim hands it over (SimArchitect).
-                    boolean sent = !ArchitectDraftConfig.getInstance().isAutoGet()
+                    // Auto Get From Sack has just asked for one on this fail (its 1 s cooldown can skip a quick second fail); the sim hands it over (SimArchitect).
+                    boolean sent = !ArchitectDraftFeature.autoGetJustAsked()
                             && !com.killer560.hub.roomsim.SimState.canAct(client)
                             && SackCommands.send(client, ArchitectDraftFeature.SACK_ARGS);
                     ModChat.log("Architect", ModChat.text("Restart: no draft in the hotbar - "
@@ -207,6 +217,7 @@ public final class PuzzleRestart {
             case RESET -> {
                 if (drafts(inv) < draftsAtUse) {
                     restarts++;
+                    AutoPuzzleActivity.reset(room); // the next fail of this room is a new one, however soon
                     keepView = AutoPuzzlesFeature.autoOn(room); // an auto that is off never takes the view back
                     LOGGER.info("[AutoPuzzles] Restart: the draft was used up {} tick(s) after the click - '{}' is reset,"
                             + " its auto takes it again", AutoPuzzleActivity.clock() - since, room);

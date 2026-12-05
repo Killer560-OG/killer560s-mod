@@ -274,13 +274,24 @@ public final class BlazeSolverFeature {
             drawBlazes(context, cfg, forced);
             return;
         }
-        if (!cfg.isEnabled() || orderedBlazes.isEmpty()) return;
-        RoomEntry current = LiveMapFeature.currentRoomEntry();
-        if (current == null || (!"Lower Blaze".equals(current.name) && !"Higher Blaze".equals(current.name))) return;
-        orderedBlazes.removeIf(BlazeSolverFeature::isDead);
-        if (orderedBlazes.isEmpty()) return;
+        List<Entity> shown = visibleBlazes(cfg);
+        if (!shown.isEmpty()) drawBlazes(context, cfg, shown);
+    }
 
-        drawBlazes(context, cfg, orderedBlazes);
+    /** What the render draws: the live kill order in Lower / Higher Blaze, the dead dropped; empty anywhere else. */
+    private static List<Entity> visibleBlazes(BlazeSolverConfig cfg) {
+        if (!cfg.isEnabled() || orderedBlazes.isEmpty()) return List.of();
+        RoomEntry current = LiveMapFeature.currentRoomEntry();
+        if (current == null || (!"Lower Blaze".equals(current.name) && !"Higher Blaze".equals(current.name))) {
+            return List.of();
+        }
+        orderedBlazes.removeIf(BlazeSolverFeature::isDead);
+        return orderedBlazes;
+    }
+
+    /** For the testkit: how many blazes the render would draw this frame. */
+    public static int visibleCountForTest() {
+        return visibleBlazes(BlazeSolverConfig.getInstance()).size();
     }
 
     private static void drawBlazes(LevelRenderContext context, BlazeSolverConfig cfg, List<Entity> blazes) {

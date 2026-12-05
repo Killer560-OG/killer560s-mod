@@ -41,6 +41,7 @@ public final class AutoPuzzleActivity {
             solvedRooms.clear();
             endedRooms.clear();
             failedRooms.clear();
+            failTicks.clear();
             gaveUpRooms.clear();
             pendingConfirm = null;
             revokedRoom = null;
@@ -137,6 +138,10 @@ public final class AutoPuzzleActivity {
             }
             return;
         }
+        if (text != null && text.startsWith("You used the Architect's First Draft to reset ")) {
+            handReset();
+            return;
+        }
         if (text == null || !text.startsWith("PUZZLE SOLVED! ")) {
             return;
         }
@@ -159,15 +164,42 @@ public final class AutoPuzzleActivity {
 
     /** Rooms whose puzzle HE failed this world and that have not been reset since. */
     private static final java.util.Set<String> failedRooms = new java.util.HashSet<>();
+    /** The tick of each room's last fail, so one fail told twice is one, while the next real fail always counts. */
+    private static final java.util.Map<String, Integer> failTicks = new java.util.HashMap<>();
+    private static final int SAME_FAIL_TICKS = 40;
 
     /** He failed the puzzle of {@code room} (Hypixel's fail line naming him, or the sim saying so): the room is not
-     *  done, whatever its auto was about to call it, and Auto Restart Failed Puzzles may take it from here. */
+     *  done, whatever its auto was about to call it, and Auto Restart Failed Puzzles may take it from here. A fail
+     *  always counts unless the same room failed in the last two seconds: a room he reset by hand (or that was reset
+     *  with Auto Restart off) used to stay latched failed, and every later fail of it was dropped without a word
+     *  (blazereset-1203: three Lower Blaze fails, no restart, no solver after the last). */
     private static void puzzleFailed(Minecraft client, String room) {
-        if (room == null || !failedRooms.add(room)) {
+        if (room == null) {
             return;
         }
+        Integer last = failTicks.put(room, ticks);
+        if (last != null && ticks - last < SAME_FAIL_TICKS) {
+            return;
+        }
+        failedRooms.add(room);
         LOGGER.info("[AutoPuzzles] Activity: he failed the puzzle in '{}' (tick {})", room, ticks);
         PuzzleRestart.begin(client, room);
+    }
+
+    /** Hypixel's "You used the Architect's First Draft to reset ..." (he did, or the mod did): the room he stands in
+     *  is no longer failed, and a restart still fetching or using a draft is no longer needed. */
+    /** A draft reset {@code room}: its next fail always counts. */
+    static void reset(String room) {
+        failedRooms.remove(room);
+        failTicks.remove(room);
+    }
+
+    private static void handReset() {
+        com.killer560.hub.roomdatabase.RoomEntry in = com.killer560.hub.livemap.LiveMapFeature.currentRoomEntry();
+        if (in != null && in.name != null) {
+            reset(in.name);
+            PuzzleRestart.handReset(in.name);
+        }
     }
 
     /** The sim's fail (it sends no chat line), from any thread. */

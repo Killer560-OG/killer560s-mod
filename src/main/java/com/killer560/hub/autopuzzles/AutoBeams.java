@@ -4,6 +4,7 @@ import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.puzzlesolvers.BeamsSolverConfig;
 import com.killer560.hub.puzzlesolvers.BeamsSolverFeature;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
+import com.killer560.hub.util.AttackCooldown;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -141,8 +142,8 @@ public final class AutoBeams {
         if (!wasInRoom) {
             visitStartTick = com.killer560.hub.util.SessionRecorderSink.tick();
             LOGGER.info("[AutoPuzzles] Beams: entered with the auto on - mode {}, {} lit pair(s) listed, reposition {},"
-                            + " shoot cooldown {} ms (tick {})", cfg.isAutoBeamsMelee() ? "melee" : "shoot", pairs.size(),
-                    cfg.isEtherwarpReposition(), cfg.getShootCooldownMs(), visitStartTick);
+                            + " shot interval {} t (tick {})", cfg.isAutoBeamsMelee() ? "melee" : "shoot", pairs.size(),
+                    cfg.isEtherwarpReposition(), AttackCooldown.shotTicks(client), visitStartTick);
         }
         wasInRoom = true;
         if (finalHitTick >= 0 && !AutoPuzzleActivity.endPending() && !finalAnswered()) {
@@ -315,9 +316,7 @@ public final class AutoBeams {
                         : "swapping to the shortbow");
             }
         }
-        if (bow != AutoPuzzleUtil.BowState.HELD || now - lastShotTime < cfg.getShootCooldownMs()) {
-            LOGGER.debug("[AutoPuzzles] Beams: no shot this tick - bow {}, cooldown {} of {} ms", bow, now - lastShotTime,
-                    cfg.getShootCooldownMs());
+        if (bow != AutoPuzzleUtil.BowState.HELD || !AttackCooldown.shotReady(client, now - lastShotTime)) {
             return;
         }
         Vec3 eye = player.getEyePosition();
@@ -333,6 +332,7 @@ public final class AutoBeams {
         }
         long sinceLast = lastShotTime <= 0L ? -1L : now - lastShotTime;
         lastShotTime = now;
+        AttackCooldown.shotFired(client);
         lastSaid = null;
         LOGGER.info("[AutoPuzzles] Beams: shot at {} (pair stage {}) from {}, yaw {} pitch {}{}, holding {}, {} ms since"
                         + " the last shot, {} solved (tick {})", AutoPuzzleUtil.fmt(lantern),
@@ -989,9 +989,7 @@ public final class AutoBeams {
             return;
         }
         long ms = System.currentTimeMillis();
-        if (bow != AutoPuzzleUtil.BowState.HELD || ms - lastShotTime < AutoPuzzlesConfig.getInstance().getShootCooldownMs()) {
-            LOGGER.debug("[AutoPuzzles] Beams (melee): no shot this tick - bow {}, cooldown {} of {} ms", bow, ms - lastShotTime,
-                    AutoPuzzlesConfig.getInstance().getShootCooldownMs());
+        if (bow != AutoPuzzleUtil.BowState.HELD || !AttackCooldown.shotReady(client, ms - lastShotTime)) {
             return;
         }
         CAMERA.engage(player);
@@ -1000,6 +998,7 @@ public final class AutoBeams {
             return;
         }
         lastShotTime = ms;
+        AttackCooldown.shotFired(client);
         meleeClickTick = now;
         meleePair = pair;
         meleeStage = pair.stage;

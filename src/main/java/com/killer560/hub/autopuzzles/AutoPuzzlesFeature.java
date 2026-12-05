@@ -180,6 +180,9 @@ public final class AutoPuzzlesFeature {
     private static volatile boolean emergencyReset = false;
 
     public static void register() {
+        // The shot interval learns from the arrow's arrival, which comes a measured round trip after the shot.
+        com.killer560.hub.util.PingTracker.register();
+        com.killer560.hub.util.PingTracker.addDemand(com.killer560.hub.util.AttackCooldown::shotsPending);
         // Emergency Cancel Key (killer560, 2026-11-01): every puzzle auto lets go (keys, camera, its run) and none acts
         // while the hold is on (macrostop/MacroStop).
         com.killer560.hub.macrostop.MacroStop.onEmergency(() -> emergencyReset = true);
@@ -298,6 +301,7 @@ public final class AutoPuzzlesFeature {
         tickQuiz(client, QUIZ_ROOM.equals(roomName));
         AutoWeirdos.tick(client, WEIRDOS_ROOM.equals(roomName));
         // The reference puzzle autos (each gates on its own toggle + room name and never acts on pre-world solver data).
+        com.killer560.hub.util.AttackCooldown.learnFromShot(client);
         AutoBlaze.tick(client, roomName);
         AutoBeams.tick(client, roomName);
         AutoIcePath.tick(client, roomName);

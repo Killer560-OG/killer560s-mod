@@ -4,6 +4,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 
@@ -69,6 +72,161 @@ public final class AttackCooldown {
     public static boolean onHypixel(Minecraft client) {
         var server = client.getCurrentServer();
         return server != null && server.ip != null && server.ip.toLowerCase(Locale.ROOT).contains("hypixel.net");
+    }
+
+    /** Longest shot cooldown there is: the Spirit Shortbow's base 15 ticks at 0 Attack Speed (plus the back-off). */
+    private static final int SHOT_SKIP_TICKS = 15 + 4;
+    private static final int MAX_BACKOFF = 4;
+    /** Extra ticks learned from shots that made no arrow: a wrong read never jams (shotFired / shotReady). */
+    private static int backoff;
+    
+    /**
+     * Ticks between two shortbow shots for the held bow at his CURRENT Attack Speed ({@code ceil(base / (1 + AS/100))},
+     * base 10, the Spirit Shortbow 15: hypixelskyblock.minecraft.wiki/w/Attack_Speed), plus what shots without an arrow
+     * taught. Off Hypixel the same formula applies (a test server has no tab stat: the cap).
+     */
+    public static int shotTicks(Minecraft client) {
+        boolean spirit = client.player != null
+                && client.player.getMainHandItem().getHoverName().getString().contains("Spirit");
+        // On Hypixel one more tick: the server counts the cooldown in its own ticks, so a shot sent exactly the computed
+        // interval later is refused about every other time (his 12-04 Blaze: 4 of 10 shots made no arrow at AS 11, 14 ticks).
+        return shotTicks(attackSpeed(client), spirit) + backoff + (onHypixel(client) ? 1 : 0);
+    }
+
+    /** The shot cooldown alone: {@code ceil(base / (1 + AS/100))}, base 10 (Spirit Shortbow 15), AS 0-100. */
+    public static int shotTicks(int attackSpeed, boolean spirit) {
+        return Math.max(1, (int) Math.ceil((spirit ? 15.0 : 10.0) / (1.0 + clamp(attackSpeed) / 100.0) - 1e-9));
+    }
+
+    /**
+     * True when {@code sinceMs} since his last shot is at least {@link #shotTicks}. Also learns: a shot that showed no
+     * arrow within 2-6 ticks adds a tick to the interval (up to 4), one that did takes one off. Never fires faster.
+     */
+    public static boolean shotReady(Minecraft client, long sinceMs) {
+        return sinceMs >= SHOT_SKIP_TICKS * 50L || sinceMs >= shotTicks(client) * 50L;
+    }
+
+    /** A shot whose arrow has not shown yet ({@code expired}: judged as no arrow, kept in case the arrow is only late). */
+    private static final class Shot {
+        final long tick, mark;
+        final Vec3 eye, look;
+        boolean expired;
+
+        Shot(long tick, long mark, Vec3 eye, Vec3 look) {
+            this.tick = tick;
+            this.mark = mark;
+            this.eye = eye;
+            this.look = look;
+        }
+    }
+
+    private static final java.util.ArrayDeque<Shot> PENDING = new java.util.ArrayDeque<>();
+    private static final java.util.Set<Integer> SEEN_ARROWS = new java.util.HashSet<>();
+    /** Ticks an arrow may take on a server with no lag and no ping (the sim's is 3), before ping and server stalls are added. */
+    private static final int ARROW_BASE_TICKS = 5;
+    /** An arrow flies where the shot looked: within about 14 degrees (the Terminator's side arrows are 5 off). */
+    private static final double SAME_WAY = 0.97;
+
+    /** Call when a shot went out this tick. */
+    public static void shotFired(Minecraft client) {
+        if (client.player == null) return;
+        fire(ActionGate.currentTick(), ServerLag.mark(), client.player.getEyePosition(), client.player.getLookAngle());
+    }
+
+    public static void fire(long tick, long mark, Vec3 eye, Vec3 look) {
+        if (PENDING.size() >= 8) PENDING.pollFirst();
+        PENDING.addLast(new Shot(tick, mark, eye, look));
+    }
+
+    /** True while a shot waits for its arrow: the ping tracker keeps measuring then. */
+    public static boolean shotsPending() {
+        return !PENDING.isEmpty();
+    }
+
+    public static int backoffTicks() {
+        return backoff;
+    }
+
+    /** Per tick: new arrows near the oldest open shot are matched to shots by direction, one verdict per volley, then the deadlines. */
+    public static void learnFromShot(Minecraft client) {
+        Shot s = PENDING.peekFirst();
+        if (s == null || client.level == null || client.player == null) return;
+        if (SEEN_ARROWS.size() > 64) SEEN_ARROWS.clear();
+        java.util.List<Vec3> credited = new java.util.ArrayList<>(2);
+        for (AbstractArrow a : client.level.getEntitiesOfClass(AbstractArrow.class, new AABB(s.eye, s.eye).inflate(20), a -> a.tickCount <= 2)) {
+            Vec3 dir = a.getDeltaMovement();
+            if (!SEEN_ARROWS.add(a.getId()) || dir.lengthSqr() < 1.0E-6) continue;
+            dir = dir.normalize();
+            boolean sameVolley = false;
+            for (Vec3 d : credited) sameVolley |= d.dot(dir) >= SAME_WAY;
+            if (!sameVolley) {
+                credited.add(dir);
+                credit(dir);
+            }
+        }
+        step(ActionGate.currentTick(), PingTracker.automationMsLagFree(), ServerLag::ticksSince, ServerLag.stalled());
+    }
+
+    /**
+     * An arrow flying along {@code dir} appeared: it belongs to the oldest shot that has not run out of time and was aimed
+     * that way, else (a late one) to the oldest shot already judged that was aimed that way, which takes its verdict back.
+     * An arrow no shot was aimed along is nobody's.
+     */
+    public static void credit(Vec3 dir) {
+        for (int pass = 0; pass < 2; pass++) {
+            for (java.util.Iterator<Shot> it = PENDING.iterator(); it.hasNext(); ) {
+                Shot s = it.next();
+                if (s.expired == (pass == 1) && (s.look == null || s.look.dot(dir) >= SAME_WAY)) {
+                    it.remove();
+                    if (pass == 1) {
+                        backoff = Math.max(0, backoff - 1); // a late arrow takes back its own shot's verdict, nothing more
+                    } else {
+                        judge(true);
+                    }
+                    return;
+                }
+            }
+        }
+    }
+
+    /**
+     * One tick of deadlines. The server's arrow comes a round trip plus the server's ticks after the shot, so a shot is
+     * judged "no arrow" only after {@code ARROW_BASE_TICKS + ping + the server's stalls since the shot}, never while the
+     * server is stalled right now, and never when a stall hit that shot (its arrow may be in the burst after the stall).
+     */
+    public static void step(long now, int pingMs, java.util.function.LongToIntFunction lagSince, boolean stalled) {
+        for (java.util.Iterator<Shot> it = PENDING.iterator(); it.hasNext(); ) {
+            Shot s = it.next();
+            long age = now - s.tick;
+            long deadline = ARROW_BASE_TICKS + (Math.max(0, pingMs) + 49) / 50 + lagSince.applyAsInt(s.mark);
+            if (!s.expired && age > deadline) {
+                if (stalled) continue;
+                if (lagSince.applyAsInt(s.mark) > 0) {
+                    it.remove();
+                    continue;
+                }
+                judge(false);
+                s.expired = true;
+            } else if (s.expired && age > deadline + 20) {
+                it.remove();
+            }
+        }
+    }
+
+    /** Arrows in a row since the last refused shot. */
+    private static int streak;
+    /** Arrows in a row that bring one learned tick back: one arrow each undid the last miss's tick and the next shot missed again. */
+    private static final int RECOVER_STREAK = 4;
+
+    private static void judge(boolean arrow) {
+        streak = arrow ? streak + 1 : 0;
+        if (!arrow) {
+            backoff = Math.min(MAX_BACKOFF, backoff + 1);
+        } else if (streak >= RECOVER_STREAK) {
+            backoff = Math.max(0, backoff - 1);
+            streak = 0;
+        }
+        if (!arrow) LOGGER.info("[AttackCooldown] shot made no arrow: shot interval now +{} tick(s)", backoff);
     }
 
     /** His Attack Speed stat, 0-100: the tab list now, else the last tab reading, else the cap (see the class doc). */
