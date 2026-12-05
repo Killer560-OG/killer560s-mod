@@ -2056,6 +2056,9 @@ public final class AutoClearFeature {
      * @return the room to clear now, or -1
      */
     private static int comeBackRoom(DungeonLayout layout, AutoClearConfig cfg, int next) {
+        if (com.killer560.hub.autosecret.AutoSecretFeature.stcSecretsLeft()) {
+            return -1;   // Secret Then Clear still has secrets to get: come-backs wait for the clears phase
+        }
         int here = layout.currentRoom();
         String back = ChestClearRule.comeBackNear(layout, here, next,
                 r -> AutoClearTargets.allowedByMode(layout, cfg.getMode(), skippedRooms, r));

@@ -68,6 +68,11 @@ import java.util.Set;
  * from where the server put him.
  */
 public final class AutoSecretFeature {
+    /** Secret Then Clear still has a secret to get, so no clear may start but an insta clear (stcback-1202). */
+    public static boolean stcSecretsLeft() {
+        return Autopilot.stcSecretsLeft();
+    }
+
 
     static final String CHAT = "Auto Secret";
     private static final Logger LOGGER = ModLog.get("killer560smod-autosecret");
@@ -3399,8 +3404,8 @@ public final class AutoSecretFeature {
      */
     private static boolean comeBackFirst(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
                                          int here, Autopilot.Order o) {
-        if (!AutoClearFeature.isAvailable()) {
-            return false;
+        if (!AutoClearFeature.isAvailable() || Autopilot.stcSecretsLeft()) {
+            return false;   // Secret Then Clear: the come-back is a normal clear in the clears phase (stcback-1202)
         }
         int next = -1;
         if (o.room() != null) {

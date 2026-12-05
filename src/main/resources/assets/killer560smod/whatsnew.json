@@ -36,7 +36,8 @@
      "AP3: route 3 (crystal to predev arrows) now has Grim test cases on default and experimental GrimAC, its P1 to P2 drop has a Stop node so he lands on the bottom line every time, and the hall run now steers clear of the quartz block and the Storm shaft wall that stalled him.",
      "Auto Clear: with a Hyperion, a far room whose mob spawn spots are known is reached at the block those spots are cleared from before any of its mobs is in sight, and a far room with no warp way is retried instead of given up for the run.",
      "Auto Clear and Interactive Map: a path warp sent two ticks after the sneak now waits one tick when the standing eye would land it more than 3 blocks past its aim, instead of being cast from the wrong height and landing far off.",
-     "Auto Secret and Autopilot: a room's last chest is no longer left behind when the route ends on a warp that lands in reach of it (his Chains), Pipes is no longer counted done before its rotation is known, a go-back for a room whose route never ran starts at the route's start node, and New Trap and Old Trap count as one secret room for the planner."
+     "Auto Secret and Autopilot: a room's last chest is no longer left behind when the route ends on a warp that lands in reach of it (his Chains), Pipes is no longer counted done before its rotation is known, a go-back for a room whose route never ran starts at the route's start node, and New Trap and Old Trap count as one secret room for the planner.",
+     "Dungeons Autopilot Secret Then Clear now gets every secret needed for 300 score before it clears a single room: the chest rule's come-back and a missed insta clear wait for the clears phase"
     ]
    }
   ]

@@ -116,7 +116,21 @@ final class Autopilot {
     private Autopilot() {
     }
 
+    /**
+     * Secret Then Clear with a secret still needed for 300 (stcback-1202, his 12-02 evening: "secret then clear means that it
+     * will get every secret needed for 300 score before it goes and starts clearing a single room. Insta-clears are
+     * completely fine"): nothing but a real insta clear starts Auto Clear. The chest rule's come-back and a missed insta
+     * clear wait for the clears phase. Set by every candidate list.
+     */
+    private static boolean stcSecretsLeft;
+
+    /** True while Secret Then Clear still has a secret to get (open or behind a door): clears are held for later. */
+    static boolean stcSecretsLeft() {
+        return stcSecretsLeft;
+    }
+
     static void reset() {
+        stcSecretsLeft = false;
         bloodOpened = false;
         sweepLatch = false;
         princeFinalGiven = false;
@@ -1045,6 +1059,9 @@ final class Autopilot {
     private static AutopilotPlanner.Choice unflipped(AutopilotPlanner.Choice c, List<AutopilotPlanner.Candidate> cands) {
         String room = instaRouted;
         instaRouted = null;
+        if (stcSecretsLeft) {
+            return c;   // a missed insta clear waits for the clears phase (stcback-1202)
+        }
         AutopilotPlanner.Choice u = AutopilotPlanner.unflippedFirst(c, cands, room);
         if (u != c) {
             LOGGER.info("[Autopilot] insta clear: {} was not flipped by the end of its route - Auto Clear now", room);
@@ -1278,6 +1295,7 @@ final class Autopilot {
 
     /** Auto Secret stopped: close the action so the log has its time. */
     static void onStopped() {
+        stcSecretsLeft = false;
         closeCurrent();
     }
 
@@ -1501,6 +1519,7 @@ final class Autopilot {
                 holdBackPreBlood(out, later, preKey);
             }
         }
+        stcSecretsLeft = secretsLeft(party, cfg.getMode(), out, later);
         // A trip that found no warp chain out of the block he stands on is left out while anything else is still worth
         // trying from it (AutoSecretFeature.tripFailed): his 11-22 F7 gave up Hall after three tries from one block.
         if (out.stream().anyMatch(c -> !AutoSecretFeature.noPathFromHere(c.room()))) {
@@ -1634,6 +1653,14 @@ final class Autopilot {
                 return Math.max(travelByKey.getOrDefault(b, past.getOrDefault(b, 0.0)), 1.0) + door;
             }
         };
+    }
+
+    /** Secret Then Clear (not Party) with a secret still to get in {@code open} or {@code behindDoors}; a trap's are not counted. */
+    static boolean secretsLeft(boolean party, AutoSecretConfig.Mode mode, List<AutopilotPlanner.Candidate> open,
+                               List<AutopilotPlanner.Candidate> behindDoors) {
+        return !party && mode == AutoSecretConfig.Mode.SECRET_THEN_CLEAR
+                && java.util.stream.Stream.concat(open.stream(), behindDoors.stream()).anyMatch(c ->
+                c.kind() == AutopilotPlanner.Kind.SECRET && c.gain() > 0 && !trapModes.containsKey(c.room()));
     }
 
     /** Save For Last: {@code out} loses the secret visit of {@code preKey} while another secret (not a trap) is left, open or {@code later}. */
