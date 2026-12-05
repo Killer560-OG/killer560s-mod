@@ -44,17 +44,9 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Hypixel API inventory blobs ({@code {"type":0,"data":"<base64 gzipped NBT>"}}) -> modern ItemStacks.
- * <p>
- * The approach mirrors meowdding item-data-fixer's {@code LegacyDataFixer} (what skyblock-pv uses):
- * resolve the 1.8 numeric id + Damage to a modern item, then map the handful of legacy tag fields
- * Skyblock actually uses onto data components (name, lore, skull texture, leather color, glint,
- * ExtraAttributes as custom_data). Instead of hand-copying its 1000-line id table, the id resolution runs
- * vanilla's own DataFixer chain from 1.8 to this version ({@link #upgrade}), so every rename since is covered.
- * <p>
- * Since Hypixel's item-model packs a blob entry also carries {@code components."minecraft:item_model"} beside the
- * 1.8 id, and that id is often just paper (InfiniBoom TNT is paper drawn with {@code minecraft:tnt}): see
- * {@link #applyModel}.
+ * Hypixel API inventory blobs ({"type":0,"data":"<base64 gzipped NBT>"}) -> modern ItemStacks, mirroring item-data-fixer's
+ * LegacyDataFixer: the 1.8 id and Damage resolve through vanilla's own DataFixer chain (upgrade) and the legacy tag fields map onto
+ * data components. A blob's item_model component beside the (often paper) 1.8 id is applied by applyModel.
  */
 public final class LegacyItems {
 
@@ -64,8 +56,7 @@ public final class LegacyItems {
     /** "id.damage" -> the modern item ({@link Items#AIR} = none), so the DataFixer runs once per kind of item. */
     private static final Map<String, Item> ITEM_CACHE = new ConcurrentHashMap<>();
 
-    /** The numeric ids 1.8 added. Vanilla's numeric id table ends with 1.7 (1.8 worlds save items by name), but
-     *  Hypixel's blobs are numeric throughout, so these go through the fixer by their 1.8 name instead. */
+    /** The numeric ids 1.8 added: vanilla's id table ends at 1.7 but Hypixel's blobs are numeric throughout, so these go through the fixer by name. */
     private static final Map<Integer, String> IDS_1_8 = Map.ofEntries(
             Map.entry(165, "slime"), Map.entry(166, "barrier"), Map.entry(167, "iron_trapdoor"), Map.entry(168, "prismarine"),
             Map.entry(169, "sea_lantern"), Map.entry(179, "red_sandstone"), Map.entry(180, "red_sandstone_stairs"),
@@ -166,12 +157,7 @@ public final class LegacyItems {
         return out == null ? Map.of() : out;
     }
 
-    /**
-     * The look Hypixel names for the item ({@code components."minecraft:item_model"}; {@code tag.ItemModel} in older
-     * blobs). A vanilla model is the item it names, whatever the 1.8 base was (paper, a head, a spawn egg), unless this
-     * version has no such item. One of Hypixel's own renders as missing-texture without its pack, so it becomes the
-     * item's pre-pack look from the shared table (the answer Pack Disabler and the Bazaar give), else stays the base.
-     */
+    /** The look Hypixel names for the item ({@code minecraft:item_model}): a vanilla model is that item, else (a pack-only model) the pre-pack look from the shared table, else the base stays. */
     private static ItemStack applyModel(ItemStack stack, String model) {
         Identifier id = model.isEmpty() ? null : Identifier.tryParse(model);
         if (id == null) return stack;
@@ -190,9 +176,7 @@ public final class LegacyItems {
                 && java.util.Objects.equals(stack.get(DataComponents.ITEM_MODEL), item.components().get(DataComponents.ITEM_MODEL));
     }
 
-    /** A stack that decoded to a stand-in (paper: Hypixel's newer items keep a paper base and a pack model) gets the same look
-     *  everything else in the mod gives that SkyBlock id: the pre-pack look table, else the item catalog on disk, else the
-     *  look-alike of {@link ItemIcons#forId}. What none of them knows stays as it is and is counted. */
+    /** A stack that decoded to a stand-in (paper) gets the look the rest of the mod gives that SkyBlock id: the pre-pack look table, else the item catalog on disk, else {@link ItemIcons#forId}; what none knows stays and is counted. */
     private static ItemStack rescue(ItemStack stack) {
         if (!unresolved(stack)) return stack;
         String id = skyblockId(stack);
@@ -252,12 +236,7 @@ public final class LegacyItems {
         return upgrade(legacyName.contains(":") ? legacyName : "minecraft:" + legacyName, 0, damage);
     }
 
-    /**
-     * A 1.8 item (its name, else its numeric id) and damage value -> the modern item, through vanilla's own DataFixer
-     * chain: the same upgrade a 1.8 world's items get, so the numeric id table, the flattening (dye 3 = cocoa beans,
-     * spawn egg 50 = creeper spawn egg) and every later rename (melon_block = melon, snow = snow_block, sign = oak_sign)
-     * are vanilla's, not a copy that falls behind. Cached per id and damage; null when this version has no such item.
-     */
+    /** A 1.8 item (name, else numeric id) and damage value -> the modern item through vanilla's own DataFixer chain, so every rename is vanilla's. Cached per id and damage; null when this version has no such item. */
     private static Item upgrade(String name, int numeric, int damage) {
         String key = (name != null ? name : Integer.toString(numeric)) + '.' + damage;
         Item item = ITEM_CACHE.get(key);
@@ -321,8 +300,7 @@ public final class LegacyItems {
         stack.set(DataComponents.TOOLTIP_DISPLAY, HIDE_VANILLA_LINES);
     }
 
-    /** A resolved profile carrying just the texture blob - same mechanism as
-     *  {@code SkyblockItemStackFactory} and item-data-fixer's SkullTextureFixer. */
+    /** A resolved profile carrying just the texture blob, as {@code SkyblockItemStackFactory} does. */
     public static ResolvableProfile skullProfile(String textureValue) {
         if (PROFILE_CACHE.size() >= MAX_PROFILE_CACHE && !PROFILE_CACHE.containsKey(textureValue)) {
             PROFILE_CACHE.clear();

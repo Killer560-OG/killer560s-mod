@@ -24,31 +24,16 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
- * Real Hypixel dungeon "Three Weirdos" puzzle solver.
- * The 3 real NPCs each say one real line of dialogue that either definitively identifies which of their
- * chests has the reward (a fixed real "solution" line - ported verbatim) or definitively rules one out (a
- * fixed real "wrong" line); this listens for the real {@code [NPC] <name>: <message>} chat line, matches
- * it against both real line lists, and highlights the responsible NPC's chest.
- * <p>
- * The chest position is found by reading the NPC entity's own real live world position (no bundled
- * per-room data needed at all, unlike Boulder/Quiz/Ice Fill) and round-tripping it through
- * {@link RoomDatabase#toRelativeCoord}/{@link RoomDatabase#toRealCoord} to apply a real fixed
- * relative-space offset (the chest sits one relative block over from the NPC) - this only depends on this
- * mod's own already-shipped corner/rotation detection (already proven by Secret Waypoints), not on
- * matching any other mod's independently-captured data, so it doesn't carry Boulder/Quiz/Ice Fill's
- * cross-mod corner-convention risk.
+ * Three Weirdos solver. Each of the 3 NPCs says one line that identifies the rewarded chest (a "solution" line) or rules one out (a "wrong" line);
+ * this matches the {@code [NPC] <name>: <message>} chat line against both lists and highlights the responsible NPC's chest. The chest position comes
+ * from the NPC entity's own position plus a fixed one-relative-block offset, so no bundled per-room data is needed.
  */
 public final class WeirdosSolverFeature {
 
-    // Anchored to line start (2026-09-15, ChatObserver migration): ChatObserver also delivers this mod's own
-    // client-side lines, so an unanchored find() could pick an "[NPC] ..." quote out of the middle of one.
-    // Name group non-greedy and bounded, so a colon inside the dialogue cannot become part of the name.
+    // Anchored to line start: ChatObserver also delivers this mod's own client-side lines. Name group non-greedy and bounded.
     private static final Pattern NPC_LINE = Pattern.compile("^\\[NPC] ([^:]{1,32}?): (.{1,200})$");
 
-    // Punctuation is NOT fixed: Hypixel ends the same sentence with "." in one run and "!" in another, and joins two
-    // clauses with ". " or ", ". killer560, 2026-10-19: Hope said "They are both telling the truth, the reward is in
-    // Marshall's chest!" while this list wanted a "." there, so her chest was never marked red and Auto Three Weirdos
-    // waited for a second wrong chest that never came. So every sentence end is "[.!]?" and every clause join "[.,!]?".
+    // Punctuation is NOT fixed: Hypixel ends the same sentence with "." in one run and "!" in another, so every sentence end is "[.!]?" and every clause join "[.,!]?".
     // A SOLUTION is matched before a WRONG, so the looser ends cannot turn a solution line into a wrong one.
     private static final List<Pattern> SOLUTIONS = List.of(
             Pattern.compile("The reward is not in my chest[.!]?"),
@@ -92,21 +77,11 @@ public final class WeirdosSolverFeature {
     public static void register() {
         // Shared solver highlight pipelines must exist before the level renderer precompiles them.
         SolverEspRender.init();
-        // ChatObserver, not Fabric CHAT/GAME: other implementations can cancel a server line via
-        // ALLOW_GAME and re-add their own copy straight to ChatComponent, which Fabric listeners never see.
-        // Triggers here are exact/anchored server-format lines, so this mod's own client-side messages (which
-        // ChatObserver also delivers) can't match. Overlay (action bar) lines are not delivered - none needed.
+        // ChatObserver, not Fabric CHAT/GAME: other mods can cancel a server line and re-add their own copy, which Fabric listeners never see.
         ChatObserver.subscribe(WeirdosSolverFeature::onMessage);
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("WeirdosSolverFeature", com.killer560.hub.util.FeatureBits.register("Weirdos Solver tick", () -> WeirdosSolverConfig.getInstance().isEnabledRaw()), client -> {
-            // Boss check: the reference e42d3316 "reset when entering boss" (2026-09-14 port).
             boolean inBoss = LiveMapFeature.isInBoss();
-            // The ROOM INSTANCE, like every other solver in this package.
-            //
-            // This was the one solver with no room check, so a solved Three Weirdos stayed solved for the
-            // rest of the run: walk into a SECOND Three Weirdos and the highlight still pointed at the first
-            // room's chest, and Auto Three Weirdos read "two wrong answers already" the moment the new room's
-            // first line arrived and went for a chest thirty blocks away. Keyed on the instance rather than
-            // the name, because a floor can hold two rooms of the same name.
+            // The room INSTANCE, like every other solver here (keyed on it, not the name: a floor can hold two rooms of the same name).
             com.killer560.hub.roomdatabase.RoomEntry room = LiveMapFeature.currentRoomEntry();
             if (room != lastRoomEntry) {
                 if (hasState()) {
@@ -165,9 +140,7 @@ public final class WeirdosSolverFeature {
         String npc = matcher.group(1);
         String dialogue = matcher.group(2);
 
-        // Hypixel's refusal when a chest is clicked before all three have spoken: nothing opens and the puzzle is not
-        // failed (Mod Only Test log, 2026-10-19 16:13:52 - Auto Three Weirdos opened the right chest with two of three
-        // talked to and got this). Counted so the auto knows its click did nothing and goes back to talking.
+        // Hypixel's refusal when a chest is clicked before all three have spoken: nothing opens. Counted so the auto goes back to talking.
         if (TALK_FIRST.matcher(dialogue).matches()) {
             refusals++;
             LOGGER.info("[WeirdosSolver] \"{}\" refused the chest: \"{}\" ({} of 3 weirdos heard so far)", npc, dialogue,
@@ -214,10 +187,8 @@ public final class WeirdosSolverFeature {
     private static boolean deducedLogged = false;
 
     /**
-     * Two weirdos ruled their own chests out and nobody has said a solution line yet (it may be worded in a way neither
-     * list knows): the reward is in the third weirdo's chest. The third chest is the one beside another named stand in
-     * this room, found with the same relative offset {@link #findChestPos} uses, that is a chest and is not one of the
-     * two wrong ones. Only an answer when exactly one such chest exists.
+     * Two weirdos ruled their own chests out and nobody has said a solution line yet: the reward is in the third weirdo's chest (the chest beside another
+     * named stand in this room, via {@link #findChestPos}'s offset, not one of the two wrong ones). Only an answer when exactly one such chest exists.
      */
     private static void deduceThirdChest() {
         Minecraft client = Minecraft.getInstance();
@@ -260,19 +231,12 @@ public final class WeirdosSolverFeature {
         if (client.level == null) return null;
         int[] clayAndRotation = LiveMapFeature.currentRoomClayAndRotation();
         if (clayAndRotation == null) {
-            // The one path in here that used to fail SILENTLY, and the only one that fits his report:
-            // "It only shows the middle one as red the other two do not get highlights" (2026-09-24). The three
-            // weirdos speak within a moment of each other, so if the room's clay/rotation is not resolved for
-            // some of those lines, those NPCs get no chest and nothing is written down - one highlight, two
-            // missing, no evidence. Every other refusal in this class already says why; this one now does too,
-            // so the next run settles whether that is what happens rather than leaving it to be reasoned about.
+            // Said out loud: without the room's clay/rotation an NPC gets no chest..
             LOGGER.info("[WeirdosSolver] No chest for \"{}\" - the room's clay/rotation is not resolved yet"
                     + " (LiveMapFeature.currentRoomClayAndRotation() == null)", npcName);
             return null;
         }
-        // Real bug found and fixed (2026-09-14, code review): npcName comes from the color-stripped chat
-        // line, but this compared it against the RAW entity name, which can still carry section-sign
-        // color codes - so the NPC was never found and no chest was ever highlighted. Strip both sides.
+        // npcName is color-stripped, so strip the raw entity name too.
         String wanted = stripName(npcName);
         Entity npc = null;
         for (Entity entity : client.level.entitiesForRendering()) {
@@ -294,22 +258,13 @@ public final class WeirdosSolverFeature {
             LOGGER.info("[WeirdosSolver] No ArmorStand named \"{}\" (color-stripped); nearby named stands: [{}]", wanted, nearby.toString().trim());
             return null;
         }
-        // killer560, 2026-09-20: "each chest is exactly one block to the left of the NPC, off by -1 on
-        // one axis and +1 on the other". Root cause: the "-1, -1" below was applied to the NPC's REAL
-        // (world-space) x/z before ever rotating into the room's own relative space, while the "one
-        // relative block over" correction a few lines down IS applied post-rotation. Mixing a raw
-        // real-space nudge with a rotated relative-space nudge means the two only cancel out for one
-        // specific room orientation and combine into a diagonal miss for every other rotation - exactly
-        // the "off by -1 on one axis and +1 on the other" he saw. The class doc's own design is "the
-        // chest sits one relative block over from the NPC", so the fix is to do the ENTIRE offset in
-        // relative space (the existing `relative.x += 1` below) and nothing before it.
+        // The whole offset is done in relative space (the "relative.x += 1" below); a raw real-space nudge first only cancels for one room orientation.
         return chestPosFor(npc, clayAndRotation);
     }
 
     /** The chest of the weirdo standing at {@code npc}: one relative block over, on the dungeon floor's height. */
     private static BlockPos chestPosFor(Entity npc, int[] clayAndRotation) {
-        // 69 is Hypixel's dungeon floor; the sim shifts the whole map, so the literal has to move with it.
-        // Same DungeonLayout.simYOffset() every other height in this mod goes through, zero on a real run.
+        // 69 is Hypixel's dungeon floor; the sim shifts the whole map, so the literal moves with DungeonLayout.simYOffset() (zero on a real run).
         BlockPos npcBlockPos = new BlockPos((int) Math.floor(npc.getX()),
                 69 + com.killer560.hub.livemap.DungeonLayout.simYOffset(), (int) Math.floor(npc.getZ()));
         RoomEntry.Pos relative = RoomDatabase.toRelativeCoord(
@@ -323,7 +278,6 @@ public final class WeirdosSolverFeature {
         if (!cfg.isEnabled()) return;
         RoomEntry current = LiveMapFeature.currentRoomEntry();
         if (current == null || !"Three Weirdos".equals(current.name)) return;
-        // killer560, 2026-09-20: "make it a filled box rather than an outline".
         if (correctPos != null) {
             SolverEspRender.renderWaypoint(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.WEIRDOS, 0, context, new AABB(correctPos), 0.2f, 1.0f, 0.3f, 2f);
         }
@@ -349,14 +303,7 @@ public final class WeirdosSolverFeature {
     /** How many times a weirdo has said "Talk to all of us first!" in this room (a refused chest click each). */
     public static int getRefusalCount() { return refusals; }
 
-    /**
-     * Forgets this room's answer so a fresh set of three lines can be read.
-     *
-     * <p>The same {@link #reset} the room change does, exposed for the dungeon sim. A real Three Weirdos is
-     * answered once and never speaks again, so the solver has never had to cope with a second round in one
-     * room - but the sim's version hands out a new round after a wrong chest, and without this the previous
-     * round's correct chest and both its wrong chests were still highlighted alongside the new ones.
-     */
+    /** Forgets this room's answer so a fresh set of three lines can be read (the same {@link #reset}; for the dungeon sim's second round). */
     public static void clearForNewRound() {
         LOGGER.info("[WeirdosSolver] new round requested (sim): dropping answer {} wrong={} heard={} refusals={}",
                 correctPos == null ? "none" : correctPos.toShortString(), wrongPositions.size(), heardNpcs.size(), refusals);

@@ -21,18 +21,9 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Static tables for the extra pages.
- * <ul>
- *   <li>{@code extras.json} (bundled): meowdding-repo {@code repo/pv} crimson isle / rift / corpse / garden
- *   tables and skyblock-pv's HOTM/HOTF level thresholds.</li>
- *   <li>Collections: Hypixel's keyless {@code /v2/resources/skyblock/collections} (what skyblock-pv's
- *   {@code CollectionAPI} reads).</li>
- *   <li>Bestiary: meowdding-repo {@code repo/neu/bestiary.json} (skyblock-pv's {@code BestiaryCodecs}),
- *   NEU-REPO {@code constants/bestiary.json} as fallback.</li>
- *   <li>Museum categories: NEU-REPO {@code constants/museum.json}.</li>
- *   <li>Lowest BIN prices: Coflnet's keyless NEU-format price list.</li>
- * </ul>
- * Remote tables are fetched once per session on first use (retried after a minute on failure).
+ * Static tables for the extra pages: the bundled extras.json (crimson isle / rift / corpse / garden tables, HOTM/HOTF thresholds), and
+ * remote ones fetched once per session on first use (retried after a minute on failure): Hypixel's keyless collections, bestiary from
+ * meowdding-repo (NEU-REPO as fallback), NEU-REPO museum categories and Coflnet's lowest BIN prices.
  */
 public final class ExtraTables {
 

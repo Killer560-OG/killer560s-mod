@@ -19,22 +19,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Powder Chest Triggerbot (cheat build only; killer560, 2026-11-04: "add an auto swap to drill and drill triggerbot for
- * clicking on crystal hollows powder chests. make sure the triggerbot is limited to not click the same chest 1000 times a
- * second"). While the crosshair ({@code mc.hitResult}, so the look the server already has, within vanilla reach) is on a
- * treasure chest {@link TreasureChests} claimed, it right-clicks that exact hit: {@code gameMode.useItemOn} (vanilla's
- * {@code startPrediction}) and a swing, through {@link ActionGate}. Once {@link LockpickHelper} knows the lock's face, only
- * a hit on that face is clicked (a lock is picked on its spot; the wiki: five in a row).
- *
- * <p>Rate limit (killer560, 2026-11-04: "no more than once per tick on a chest. and let me set the cps slider as well"):
- * never two clicks on one chest in one client tick, paced to the Delay setting (50-1000 ms; 50 is a click every tick) by a credit
- * of 50/gap a tick, capped at one click. The per-chest map is forgotten on a world change and holds at most
- * {@link #MAX_CHESTS} chests.
- *
- * <p>Auto Swap: before a click the held slot (0-7) goes to the drill with the highest Gemstone Powder bonus. The wiki's
- * Treasure Chest loot modifiers list four drills (Ruby Drill TX-15 +5%, Gemstone Drill LT-522 +10%, Topaz Drill KGR-12
- * +15%, Jasper Drill X +20%); their lore reads "Grants +20% Gemstone Powder" (the reference repo). No such line: any drill. The swap
- * is one tick and the click the next, and it waits out {@link HotbarSelect#swapWouldFlag()} (PacketOrderE).
+ * Powder Chest Triggerbot (cheat only): while the crosshair is on a chest TreasureChests claimed, right-clicks that hit through
+ * ActionGate; with a known lock face only that face is clicked. One click per chest per tick, paced to the Delay setting.
+ * Auto Swap holds the drill with the highest Gemstone Powder bonus one tick before the click, waiting out swapWouldFlag().
  */
 public final class PowderChestTriggerbot {
 
@@ -116,12 +103,7 @@ public final class PowderChestTriggerbot {
         return com.killer560.hub.util.RateMs.roll(cfg.getChestTriggerbotMinDelayMs(), cfg.getChestTriggerbotMaxDelayMs());
     }
 
-    /**
-     * Swap Back When Mining: called from the attack-block callback, i.e. before the dig packet of the first dig start on
-     * a non-chest block. A slot change ahead of the dig is the vanilla order; one that would follow a use / click this
-     * server tick (PacketOrderE) waits for the next dig start. Gives up quietly when the old slot no longer holds the
-     * item he had.
-     */
+    /** Swap Back When Mining: from the attack-block callback before the first dig packet on a non-chest block; waits for the next dig start if swapWouldFlag(). */
     public static void onDigStart(BlockPos pos) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;

@@ -10,8 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import java.util.List;
 
 /**
- * Drops this mod's own pack from every language file stack (see {@link ModPresence}). {@code loadFrom} reads
- * each namespace's {@code lang/<code>.json} through its one {@code getResourceStack} call (javap 26.3 and 26.2).
+ * Drops this mod's own pack from every language file stack (see ModPresence); loadFrom reads each lang file through getResourceStack.
  */
 @Mixin(ClientLanguage.class)
 public abstract class ClientLanguageMixin {

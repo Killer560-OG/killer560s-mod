@@ -22,13 +22,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Hypixel dungeon "Teleport Maze" solver (a modified
- * common solver). The room has 7 cells of 4 end-portal-frame pads plus a start and end pad. Every
- * server teleport ({@link ClientboundPlayerPositionPacket}) to an x.5/69.5/z.5 position marks the pads touched as
- * visited, and the landing rotation is ray-tested (XZ, 32 blocks) against every unvisited pad's 1x4x1 column inflated
- * 0.75: the pads still intersecting the look ray are the candidates for the real exit. Candidates render green (one) /
- * gold (several), visited red, others white, plus an optional tracer to the best next pad in the current cell.
- * Never moves you - see AutoPuzzles for the auto. Position packets arrive via {@code PuzzlePacketMixin}.
+ * Teleport Maze solver. 7 cells of 4 end-portal-frame pads plus a start and end pad. Each server teleport to an x.5/69.5/z.5 position marks
+ * the pads touched as visited, and the landing rotation is ray-tested against every unvisited pad: pads still on the ray are the exit candidates.
+ * Candidates render green (one) / gold (several), visited red, others white, plus an optional tracer. Never moves you.
  */
 public final class TeleportMazeSolverFeature {
 
@@ -147,10 +143,7 @@ public final class TeleportMazeSolverFeature {
         Minecraft client = Minecraft.getInstance();
         if (!TeleportMazeSolverConfig.getInstance().isEnabled() || tpPads.isEmpty() || client.player == null) return;
         Vec3 pos = packet.change().position();
-        // 69.5 IS A ROOM-RELATIVE HEIGHT. Every maze teleport on Hypixel lands half a block over the chamber
-        // floor, and that floor is at the same y in every dungeon - so the bare literal is right there and
-        // nowhere else. The sim shifts the whole map (SimAltitude), so this test rejected every teleport it
-        // made and the solver never marked a pad visited or worked out a candidate. Zero outside the sim.
+        // 69.5 is a room-relative height: the sim shifts the whole map (SimAltitude), so the bare literal would reject every teleport there.
         if (pos.x % 0.5 != 0.0 || pos.z % 0.5 != 0.0
                 || pos.y != 69.5 + com.killer560.hub.livemap.DungeonLayout.simYOffset()) {
             LOGGER.info("[TeleportMaze] teleport ignored: landed {} - not a maze landing (needs x/z on a half block and"
@@ -160,12 +153,7 @@ public final class TeleportMazeSolverFeature {
             return;
         }
         float yaw = packet.change().yRot();
-        // The landing's own block, a quarter block either way. The box started AT the landing (x.5) and ran one
-        // block on, inflated by one: x-0.5 .. x+2.5 of the pad's block - which takes in the pad two blocks over in +x
-        // or +z. The maze has eleven such pairs, every one across a wall into the next chamber ((4,12)/(4,14),
-        // (10,20)/(10,22), ...), so landing on one marked its neighbor visited too and reported the wrong landing
-        // pad. 93-solve-teleportmaze-budget (2026-10-06): a landing on (4,12) logged as (4,14), and the auto then
-        // went round between two chambers following a link it had learned wrong.
+        // The landing's own block, a quarter block either way: a wider box took in the pad two blocks over across a wall and marked it visited too.
         AABB landing = new AABB(pos.x - 0.5, pos.y, pos.z - 0.5, pos.x + 0.5, pos.y + 1, pos.z + 0.5)
                 .inflate(0.25, 0.0, 0.25);
         AABB playerBox = client.player.getBoundingBox().inflate(1.0, 0.0, 1.0);
@@ -216,11 +204,7 @@ public final class TeleportMazeSolverFeature {
             if (visited.contains(it)) continue;
             AABB column = new AABB(it.getX(), it.getY(), it.getZ(), it.getX() + 1.0, it.getY() + 4.0, it.getZ() + 1.0)
                     .inflate(0.75, 0.0, 0.75);
-            // PITCH 0: the test is a horizontal one, and the room is up to 31 blocks across. With the landing's pitch
-            // the 32-block ray shrinks by cos(pitch) - looking down at the pad he walked to (40-60 degrees) it stopped
-            // 16-24 blocks out, short of a far exit pad, which then dropped out of the candidates for good and the
-            // solver never named it (2026-10-06, 93-solve-teleportmaze-budget: in the exit's chamber the auto took
-            // another pad). Every pad is at the same height, so nothing is lost by leveling it.
+            // Pitch 0: the test is horizontal; the landing's pitch would shrink the 32-block ray and drop a far exit pad.
             if (isXZInterceptable(column, 32.0, pos, yaw, 0f) &&!new AABB(it).inflate(0.5, 0.0, 0.5).intersects(playerBox)) {
                 next.add(it);
             }
@@ -332,10 +316,7 @@ public final class TeleportMazeSolverFeature {
         }
         BlockPos target = best;
         if (cfg.isShowTracer() && target != null) {
-            // Start a little IN FRONT of the camera, not at the eye (killer560, 2026-09-21: "the line that is supposed to
-            // take me to the tp pads ... doesn't really show up"): a line that begins exactly at the camera runs straight
-            // away from the viewer and collapses to a dot, so it only flickered into view at odd angles. Starting it
-            // half a block along the view direction makes it a proper line from the crosshair to the pad.
+            // Start half a block in front of the camera: a line beginning exactly at the camera collapses to a dot.
             Vec3 start = WorldRenderUtils.tracerOrigin(context);
             SolverEspRender.renderLineStrip(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.TELEPORT_MAZE, context, List.of(start,
                     new Vec3(target.getX() + 0.5, target.getY() + 0.8, target.getZ() + 0.5)),
@@ -345,11 +326,8 @@ public final class TeleportMazeSolverFeature {
     }
 
     /**
-     * The pads drawn for him standing at {@code feet} (killer560, 2026-11-01: "only see pads in the cell you are currently
-     * in. also make an option to only highlight the pad you should go to"). Best Pad Only: the pad the tracer goes to
-     * (the best next pad in his cell), or the one exit candidate when only one is left; nothing when neither is known.
-     * Current Cell Only: the four pads of the cell his nearest pad belongs to; at the start or end pad (no cell) every pad
-     * is drawn, as before. Both off: every pad.
+     * The pads drawn for him standing at {@code feet}. Best Pad Only: the tracer's pad, or the one exit candidate left. Current Cell Only: the four
+     * pads of his nearest pad's cell (every pad at the start or end pad). Both off: every pad.
      */
     public static List<BlockPos> padsToDraw(Vec3 feet) {
         TeleportMazeSolverConfig cfg = TeleportMazeSolverConfig.getInstance();

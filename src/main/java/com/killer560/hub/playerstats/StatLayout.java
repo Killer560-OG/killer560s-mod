@@ -21,39 +21,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The Predefined layout of Health and Mana Bars (killer560, 2026-10-07: "a setting that is predefined spots or fully
- * custom. Then for predefined look at how the reference has their snap-to-area kind of set up and use that").
- * <p>
- * <b>What the reference does</b> (Fancy Status Bars, 6.9.1, read with javap from {@code fancybars.BarPositioner} and
- * {@code FancyStatusBars.updatePositions}): nine anchors, each a point on the screen in GUI pixels - three round the
- * hotbar ({@code HOTBAR_TOP} at the hotbar's left edge, 23 above the screen bottom with its own XP bar on and 35 with
- * the vanilla one, which is the vanilla level number's top; {@code HOTBAR_LEFT}/{@code _RIGHT} 2 px outside the
- * hotbar's ends, 5 up) and six at the screen's corners and beside the crosshair. Each anchor holds rows, each row holds
- * bars side by side; rows grow away from the anchor, one bar height (9) plus 1 apart, and an empty row takes no room.
- * Above the hotbar a row always fills the hotbar's 182 px: each bar has a size in twelfths, the row's sizes are pushed
- * to sum to 12, and neighbors sit 2 px apart; with the vanilla hearts still drawn the row takes only the right half.
- * Elsewhere a bar is its own size (25 px a unit, 2 to 6 units). Bar text sits ON the bar. In its editor a picked-up bar
- * follows the mouse; touching another bar's side inserts it beside that bar, touching its top or bottom opens a new row,
- * and an empty anchor shows a white 20x20 square (the full width above the hotbar) that takes it. A disabled bar is
- * parked in a column at the screen's left. Everything is in GUI pixels, so it follows the window and GUI scale only.
- * <p>
- * <b>What this builds from it.</b> Four areas round the hotbar plus Hidden ({@link Area}). The two rows above the
- * hotbar are the HOTBAR_TOP as two layers: every readout in a row gets an equal share of the hotbar's width
- * ({@link #GAP} apart, keeping its order), and the rows stack upward from just above the highest vanilla row that is
- * still drawn - hearts (every heart row, vanilla's own row math), armor, hunger, air, the XP bar and its level - so
- * they never cover one, whichever of the hide settings are on. Left and Right of Hotbar stack readouts upward beside
- * the hotbar (clear of the offhand slot when it shows), each bar at its own length up to the room there is. The
- * corner and crosshair anchors were left out: the top right is where vanilla draws potion effects, the bottom left is
- * chat, and every area kept is one a dragged bar can reach next to the hotbar it is about. Hidden keeps a readout on
- * but undrawn, and lives in the HUD editor as a tray at the left.
- * <p>
- * Positions are in GUI pixels relative to the hotbar, so they follow the window size and GUI scale exactly as the
- * hotbar does. A readout's thickness and its text are drawn at its HUD scale (its own scale times HUD Scale times Auto
- * Scale, {@link HudElementRegistry#resolveScale}), like every other element, and the rows are stacked by those drawn
- * heights, so a scaled readout still never overlaps its neighbor. Text readouts are members of the areas like the
- * bars rather than being glued to one: a bar already carries its own number (Show Value, which is where the reference
- * puts text), three readouts (Overflow Mana, Intelligence, Effective Health) have no bar to follow, and a text stuck
- * to a bar in a two-row stack would have nowhere to go that is not the next row.
+ * The Predefined layout of Health and Mana Bars: four areas round the hotbar plus Hidden ({@link Area}). The two rows above
+ * the hotbar split its width equally ({@link #GAP} apart) and stack up from above the highest vanilla row still drawn
+ * (hearts, armor, hunger, air, XP bar and level), so they never cover one. Left and Right of Hotbar stack readouts upward
+ * (clear of the offhand slot). All positions are GUI pixels relative to the hotbar; sizes use the readout's HUD scale.
+ * Text readouts are area members like bars. Hidden keeps a readout on but undrawn (a tray in the HUD editor).
  */
 public final class StatLayout {
 
@@ -87,7 +59,7 @@ public final class StatLayout {
 
     /** Vanilla's hotbar (and XP bar) width. */
     public static final int HOTBAR_WIDTH = 182;
-    /** Between two readouts in a row, between rows, and between readouts in a column (2 in a row, 1 between rows). */
+    /** Between two readouts in a row, between rows, and between readouts in a column. */
     public static final int GAP = 2;
     /** From the hotbar's end to a side column. */
     public static final int SIDE_GAP = 4;
@@ -141,7 +113,7 @@ public final class StatLayout {
     public record Target(Area area, int index) {
     }
 
-    // ---- drag preview (HUD editor) -----------------------------------------------------------------------------------
+    // drag preview (HUD editor)
     private static Readout previewMoving;
     private static Area previewArea;
     private static int previewIndex;
@@ -176,8 +148,7 @@ public final class StatLayout {
         return null;
     }
 
-    /** The area a readout starts in: health and mana sharing the row above the hotbar (the default too), the
-     *  other bars on the row above that, health-side texts left of the hotbar and mana-side texts right of it. */
+    /** The area a readout starts in: health and mana share the row above the hotbar, other bars the row above that, health-side texts left, mana-side texts right. */
     public static Area defaultArea(Readout r) {
         return switch (r) {
             case HEALTH_BAR, MANA_BAR -> Area.ABOVE_HOTBAR;
@@ -199,8 +170,7 @@ public final class StatLayout {
         return out;
     }
 
-    // inOrder for every area, rebuilt only when the config's areas or orders can have changed (layoutVersion bumps on
-    // every move, order change and load): the layout is built each frame and used to sort five lists of map lookups.
+    // inOrder for every area, rebuilt only when areas or orders can have changed (layoutVersion), since the layout is built each frame.
     private static PlayerStatsConfig orderedCfg;
     private static int orderedVersion = -1;
     private static List<List<Readout>> ordered = List.of();
@@ -244,7 +214,7 @@ public final class StatLayout {
 
     /** Where {@code r} draws now, or null when the layout does not place it (Custom, off, nothing to show, Hidden). */
     public static Placed placed(Readout r) {
-        // A readout that is off is never placed (compute skips it), so it must not be the one that builds the layout.
+        // A readout that is off is never placed, so it must not be the one that builds the layout.
         if (!predefined() || !PlayerStatsConfig.getInstance().isReadoutOn(r)) return null;
         Layout l = current();
         return l == null ? null : l.placed.get(r);
@@ -288,11 +258,7 @@ public final class StatLayout {
         return compute(mc, window.getGuiScaledWidth(), window.getGuiScaledHeight(), true, moving, null, null, 0, true);
     }
 
-    /**
-     * Which area (and where in it) a readout dropped at (mx, my) goes to, judged on {@code zones}
-     * ({@link #zonesWithout}). The zone under the cursor, else the nearest within 16 px, else null (dropped nowhere:
-     * it stays where it was).
-     */
+    /** Which area (and index) a readout dropped at (mx, my) goes to, judged on {@code zones}: the zone under the cursor, else the nearest within 16 px, else null (stays). */
     public static Target targetAt(Layout zones, double mx, double my) {
         Zone best = null;
         double bestD = 16.0;
@@ -342,8 +308,7 @@ public final class StatLayout {
             List<Readout> list = new ArrayList<>();
             for (Readout r : orderedCached(cfg, a)) {
                 if (r == exclude || r == moving || !cfg.isReadoutOn(r)) continue;
-                // In game only what has something to show takes room (the reference drops a bar that is not visible
-                // the same way); the editor previews every readout that is on.
+                // In game only what has something to show takes room; the editor previews every readout that is on.
                 if (!editor && !StatElements.hasValue(r)) continue;
                 list.add(r);
             }
@@ -490,15 +455,7 @@ public final class StatLayout {
         return Math.max(1, Math.round(units * scale(r)));
     }
 
-    /**
-     * Top (GUI y) of the highest vanilla row drawn over the hotbar right now: the hotbar's own selection frame, the XP
-     * bar and its level number, every heart row, armor, hunger and air - each only while it is really drawn (game mode,
-     * this mod's hides and Object Hider's). Vanilla's numbers, javap of {@code Gui.extractPlayerHealth} (26.1.2) and
-     * {@code Hud.extractPlayerHealth} (26.2), identical: hearts at {@code guiHeight - 39}, rows
-     * {@code ceil((max(maxHealth, health) + absorption) / 2 / 10)}, row step {@code max(10 - (rows - 2), 3)}, armor
-     * 10 above the top heart row, hunger at -39, air at -49; the XP bar at {@code guiHeight - 24 - 5} and its level text
-     * at {@code guiHeight - 24 - 9 - 2}, outlined one pixel out (ContextualBarRenderer / ContextualBar).
-     */
+    /** Top (GUI y) of the highest vanilla row drawn over the hotbar now: selection frame, XP bar and level, heart rows, armor, hunger, air (only while really drawn). Constants follow {@code Gui/Hud.extractPlayerHealth}. */
     public static int vanillaTop(Minecraft mc, int w, int h) {
         int top = h - 23; // the hotbar (22) and its selection frame, one higher
         LocalPlayer p = mc.player;

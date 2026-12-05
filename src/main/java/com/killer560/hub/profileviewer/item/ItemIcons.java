@@ -15,10 +15,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.killer560.hub.compat.McItems;
 
 /**
- * Best-effort SkyBlock item id (Bukkit material names like {@code INK_SACK:3}, {@code LOG_2}, plus SkyBlock
- * ids like {@code ENCHANTED_DIAMOND}) -> a vanilla icon. Bukkit names are translated to their 1.8 item ids
- * and pushed through vanilla's own flattening fix; SkyBlock-only materials get a look-alike. Unknown ids
- * render as paper. Icons only - never used for anything but display.
+ * Best-effort SkyBlock item id (Bukkit names like INK_SACK:3, or SkyBlock ids) -> a vanilla icon: Bukkit names go through vanilla's
+ * flattening fix, SkyBlock-only materials get a look-alike, unknown ids render as paper. Display only.
  */
 public final class ItemIcons {
 
@@ -58,8 +56,7 @@ public final class ItemIcons {
 
     private static final Map<String, ItemStack> COLLECTION_CACHE = new ConcurrentHashMap<>();
 
-    /** A collection's icon: what Hypixel's own Collections menu draws, from the pre-pack look table (skull skins and
-     *  vanilla items, the one table Pack Disabler and the Bazaar read), else the look-alike of {@link #forId}. */
+    /** A collection's icon: what Hypixel's Collections menu draws, from the pre-pack look table, else the look-alike of {@link #forId}. */
     public static ItemStack collectionIcon(String id) {
         if (COLLECTION_CACHE.size() > 256) {
             COLLECTION_CACHE.clear();
@@ -81,10 +78,7 @@ public final class ItemIcons {
         return CACHE.computeIfAbsent(id, ItemIcons::resolve);
     }
 
-    /**
-     * The real catalog look of a SkyBlock id (skins, models) from whatever item catalog is already on disk, fetched only
-     * while the Item Browser is on; else the offline look-alike of {@link #forId}. Not cached: callers keep their result.
-     */
+    /** The real catalog look of a SkyBlock id from the item catalog already on disk (fetched only while the Item Browser is on), else the look-alike of {@link #forId}. Not cached. */
     public static ItemStack catalogIcon(String skyblockId) {
         try {
             com.killer560.hub.itembrowser.SkyblockItemEntry entry = com.killer560.hub.itembrowser.SkyblockItemRepository.findOnDisk(skyblockId);

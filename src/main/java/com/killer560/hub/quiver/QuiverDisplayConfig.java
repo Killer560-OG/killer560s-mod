@@ -9,9 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Quiver Display settings - see {@link QuiverDisplayFeature}'s class doc for the real
- *  lore-reading this is built on. Ships disabled by default, same as every other new
- *  feature in this mod. */
+/** Persisted Quiver Display settings, see {@link QuiverDisplayFeature}. Ships disabled by default. */
 public final class QuiverDisplayConfig {
 
     private static final Path CONFIG_PATH =
@@ -21,7 +19,7 @@ public final class QuiverDisplayConfig {
 
     private boolean enabled = false;
     private boolean showName = true;
-    /** Color of the whole HUD line (killer560, 2026-10-11: "add an option to change the text color"). */
+    /** Color of the whole HUD line. */
     private int textColor = DEFAULT_TEXT_COLOR;
     /** Low-arrow alert: a title plus a sound once the count drops below {@link #alertThreshold}. */
     private boolean alertEnabled = false;
@@ -31,7 +29,7 @@ public final class QuiverDisplayConfig {
 
     public static final int DEFAULT_TEXT_COLOR = 0xFFFFFFFF;
     public static final String DEFAULT_ALERT_TEXT = "&cLow on arrows! &f{count} left";
-    /** The threshold slider: 20 to 200 in steps of 20 (killer560's spec). */
+    /** The threshold slider: 20 to 200 in steps of 20. */
     public static final int MIN_THRESHOLD = 20;
     public static final int MAX_THRESHOLD = 200;
     public static final int THRESHOLD_STEP = 20;

@@ -18,20 +18,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Real Hypixel dungeon "Boulder" puzzle solver. The
- * puzzle's floor is a real 6x7 grid of pressure-plate-sized tiles at y=66 (relative room coordinates
- * z in {24,21,18,15,12,9}, x in {24,21,18,15,12,9,6}) that is either solid or air in one of 8 known real
- * patterns; each pattern maps to a fixed real solution list of {@code [renderX, renderZ, clickX, clickZ]}
- * quadruples at y=65 (bundled verbatim from the reference in {@code assets/killer560smod/puzzles/boulder-solutions.json}).
- * The player must click each listed position in any order; this only ever renders a box around the next
- * (or, if configured, every remaining) BUTTON to click - it never sends any packet or click itself.
- *
- * <p>Room-relative coordinates are translated to real world coordinates via
- * {@link com.killer560.hub.roomdatabase.RoomDatabase#toRealCoord}, the same real corner/rotation transform
- * already proven by Secret Waypoints. That transform's 4 rotation cases were hand-verified to be
- * mathematically identical to the {@code rotateAroundNorth}, but whether the two independently
- * written mods agree on which physical corner maps to which rotation VALUE is not provable from code
- * alone - see TESTING.md for the real live-test this still needs.
+ * Boulder solver. The floor is a 6x7 grid of tiles at y=66 that is solid or air in one of 8 known patterns; each pattern maps to a
+ * bundled solution list ({@code boulder-solutions.json}). Only draws a box around the next (or every remaining) button to click.
+ * Room-relative coordinates go to the world through {@link com.killer560.hub.roomdatabase.RoomDatabase#toRealCoord}.
  */
 public final class BoulderSolverFeature {
 
@@ -76,7 +65,6 @@ public final class BoulderSolverFeature {
     private static void tick(Minecraft client) { tickInner(client); }
 
     private static void tickInner(Minecraft client) {
-        // Boss check: the reference e42d3316 "reset when entering boss" (2026-09-14 port).
         if (!BoulderSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) {
             if (!"none".equals(LOG.roomKey)) {
                 LOG.room("none", "solver idle: enabled=" + BoulderSolverConfig.getInstance().isEnabled()
@@ -109,10 +97,7 @@ public final class BoulderSolverFeature {
             LOG.room(roomKey, "Boulder detected: clay=" + clayAndRotation[0] + "," + clayAndRotation[1]
                     + " rotation=" + clayAndRotation[2] + " knownPatterns=" + SOLUTIONS.size());
         }
-        // Real bug found and fixed (2026-09-14, code review): scannedThisRoom used to be set true even
-        // when the floor pattern matched NO known solution (e.g. scanned before the boulders' chunk
-        // finished loading), so the room was never rescanned and the solver stayed blank. Now only a
-        // real match marks the room scanned; misses retry once per second.
+        // Only a real match marks the room scanned; misses (e.g. chunk not loaded yet) retry once per second.
         long now = System.currentTimeMillis();
         if (now - lastScanAttemptMs < 1000) return;
         lastScanAttemptMs = now;
@@ -123,15 +108,7 @@ public final class BoulderSolverFeature {
     private static boolean scanFloor(Minecraft client, int clayX, int clayZ, int rotationDegrees) {
         Level level = client.level;
         if (level == null) return false;
-        // THROUGH PuzzleCoords, not RoomDatabase directly. killer560 (2026-10-01): "boulder is very broken
-        // looking" / "the buttons still dont push them."
-        //
-        // toRealCoord passes y straight through, so a room-relative 66 comes out as world 66 - correct on
-        // Hypixel, where the two are the same number, and wrong by the whole of SimAltitude.offset() in the
-        // dungeon sim. This solver read the arrangement out of empty air at y 66 (giving all-air, which matches
-        // no bundled pattern and so showed nothing) and would have drawn its boxes a hundred blocks under the
-        // room. PuzzleCoords.real is the shared transform that carries the shift, and every other solver in this
-        // package already goes through it; these three calls were the last ones that did not.
+        // Through PuzzleCoords, not RoomDatabase: toRealCoord keeps y, so the dungeon sim's floor shift would be missed.
         int[] cr = {clayX, clayZ, rotationDegrees};
         StringBuilder key = new StringBuilder(42);
         for (int z = 24; z >= 9; z -= 3) {
@@ -203,13 +180,8 @@ public final class BoulderSolverFeature {
     }
 
     /**
-     * killer560, 2026-09-20: "highlight the button itself, not the block it sits on". Each solution
-     * quadruple's first pair is the boulder tile, the second is the block you actually right-click - the
-     * stone button, the same position {@code AutoBoulder} interacts with and the one the
-     * {@code BoulderSolver} draws ({@code renderBlock(box.click, clickColor)}). We were boxing the first
-     * pair, which is the block behind/under the button. Drawing the button's own voxel shape rather than
-     * a whole cube keeps the highlight on the button; if the block isn't loaded or has no shape (or the
-     * cheat build's Full Block hitbox mixin has already widened it) it falls back to the full cube.
+     * The button to box: each solution quadruple's second pair is the block you right-click, drawn as its own voxel shape
+     * (full cube if the block is not loaded or has no shape).
      */
     private static void renderButton(LevelRenderContext context, Level level, BoxPosition pos) {
         BlockPos click = pos.click();

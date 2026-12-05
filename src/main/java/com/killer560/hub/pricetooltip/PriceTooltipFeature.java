@@ -23,18 +23,9 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Price Tooltip (killer560, 2026-10-15): appends price lines to a Skyblock item's tooltip -
- * "NPC Sell Price", "Bazaar Buy/Sell", "Lowest BIN Price", "3 Day Avg. Price", "Est. Item Value" (with a breakdown
- * while Shift is held), "Obtained" and "Museum (Combat): Donated". Yellow labels, aqua values, a red date.
- *
- * <p>Hooked at the RETURN of {@code Screen#getTooltipFromItem} and {@code AbstractContainerScreen#
- * getTooltipFromContainerItem} (the same two funnels the old Item Value line used), never on the item's own data.
- *
- * <p>Cost per frame: a hovered stack's lines are built once and kept against the identity of its custom-data tag, its
- * count, Shift, the price {@link PriceData#generation()} and the settings, so a frame that hovers the same item is a
- * few reference compares and one list copy - no NBT walking, JSON or I/O. Prices are fetched in the background
- * ({@link PriceData}); nothing here waits on them. Every entry point swallows its own throwables: a tooltip must never
- * fail because of this.
+ * Price Tooltip: appends price lines to a Skyblock item's tooltip, hooked at the RETURN of getTooltipFromItem and
+ * getTooltipFromContainerItem. A hovered stack's lines are built once and cached against its data tag, count, Shift, the price
+ * generation and the settings, so a frame is a few compares and a list copy. Every entry point swallows its throwables.
  */
 public final class PriceTooltipFeature {
 
@@ -54,10 +45,7 @@ public final class PriceTooltipFeature {
     /** Settings or the museum changed: every cached tooltip is rebuilt on its next frame. */
     public static void invalidate() { SETTINGS_STAMP.incrementAndGet(); }
 
-    /**
-     * {@code lines} with this feature's lines appended, or null to leave the tooltip as it is (off, not a Skyblock
-     * item, nothing known yet, or the lines are already there from the other hook).
-     */
+    /** {@code lines} with this feature's lines appended, or null to leave the tooltip as it is. */
     public static List<Component> append(ItemStack stack, List<Component> lines) {
         try {
             if (stack == null || stack.isEmpty() || lines == null || !PriceTooltipConfig.getInstance().isEnabled()) return null;
@@ -81,11 +69,7 @@ public final class PriceTooltipFeature {
     /** The lines of the last tooltip a mod screen drew through {@link #drawItemTooltip}; read by the testkit. */
     public static volatile List<Component> lastDrawnLines = List.of();
 
-    /**
-     * Draws {@code stack}'s tooltip for a mod screen that shows items itself (Storage Overlay, Storage Search, Bazaar,
-     * Profile Viewer...): vanilla's lines plus this feature's, once. The lines are built here and drawn through the list
-     * overload, so the price lines never depend on which tooltip hook a screen's draw call happens to reach.
-     */
+    /** Draws {@code stack}'s tooltip for a mod screen that shows items itself: vanilla's lines plus this feature's, once, built here so no hook is needed. */
     public static void drawItemTooltip(net.minecraft.client.gui.GuiGraphicsExtractor g, net.minecraft.client.gui.Font font,
                                        ItemStack stack, int x, int y) {
         Minecraft mc = Minecraft.getInstance();
@@ -212,10 +196,7 @@ public final class PriceTooltipFeature {
     private static final DateTimeFormatter SHOWN = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.US);
     private static final DateTimeFormatter LEGACY = DateTimeFormatter.ofPattern("M/d/yy h:mm a", Locale.US);
 
-    /**
-     * {@code timestamp} as "April 24, 2026" in this computer's time zone, or null. Real items carry epoch milliseconds
-     * as a long (checked on 867 auction items, 2026-10-15); very old ones a string "4/24/20 3:15 PM" in UTC.
-     */
+    /** {@code timestamp} as "April 24, 2026" in this computer's time zone, or null. Items carry epoch milliseconds as a long; very old ones a UTC string. */
     public static String obtainedDate(CompoundTag tag) {
         Tag t = tag.get("timestamp");
         Instant when = null;

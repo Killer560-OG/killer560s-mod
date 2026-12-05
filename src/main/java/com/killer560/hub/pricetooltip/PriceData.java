@@ -30,28 +30,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Every price and item fact the Price Tooltip reads, fetched off the render thread and swapped in as immutable maps,
- * so a tooltip only ever does map lookups (no JSON, no I/O).
- *
- * <p>Sources, all keyless (research 2026-10-15, see docs/FEATURES.md):
- * <ul>
- *   <li>Hypixel {@code /v2/resources/skyblock/items} ({@code hypixel}): {@code npc_sell_price},
- *       {@code museum_data.category} / {@code armor_set_donation_xp}, {@code upgrade_costs} (essence and items per
- *       star) and {@code gemstone_slots[].costs} (slot unlocks). Refetched every 12 hours.</li>
- *   <li>Hypixel {@code /v2/skyblock/bazaar} ({@code hypixel}): {@code quick_status.buyPrice/sellPrice}.</li>
- *   <li>the public price API ({@code hysky}): {@code /api/auctions/lowestbins} and
- *       {@code /api/auctions/lowestbins/average?days=1|3}, flat {@code id -> coins} maps in the id format
- *       ({@code LVL_1_LEGENDARY_GOLDEN_DRAGON}, {@code MUSIC_RUNE_3}, {@code SHINY_HYPERION}). moulberry.codes, the
- *       other well-known source, answered 525 on 2026-10-15.</li>
- *   <li>Coflnet's item-repo-format list ({@code coflnet}, already used by the Profile Viewer) only as the lowest-BIN
- *       fallback when hysky fails; its pet keys ({@code TYPE;4}) are rewritten to the hysky form.</li>
- * </ul>
- * Prices refresh every {@link PriceTooltipConfig#getRefreshMinutes()} minutes, and only while the feature is on and a
- * tooltip asked for one in the last 15 minutes. The last good copy of everything is kept on disk in
- * {@code killer560smod-pricetooltip-cache/} (left out of profiles), so prices show the moment the game starts.
- *
- * <p>Every URL is resolved through {@link ModNet#url} at fetch time, not class load, so a harness can point a service at
- * an in-process fake mid-run.
+ * Every price and item fact the Price Tooltip reads, fetched off the render thread and swapped in as immutable maps, so a tooltip
+ * only does lookups. Keyless sources: Hypixel's items resource (12 h) and Bazaar, hysky.de lowest BINs and averages, and Coflnet's
+ * list as the lowest-BIN fallback. Refreshes while the feature is on and a tooltip asked in the last 15 minutes; the last good copy is
+ * cached on disk (left out of profiles). URLs resolve through ModNet.url at fetch time so a harness can fake a service.
  */
 public final class PriceData {
 
@@ -121,7 +103,6 @@ public final class PriceData {
     private PriceData() {
     }
 
-    // ------------------------------------------------------------------ reads (any thread, cheap)
 
     /** Bumped whenever any map is swapped, so cached tooltip lines know to rebuild. */
     public static long generation() { return GENERATION.get(); }
@@ -143,11 +124,7 @@ public final class PriceData {
 
     public static Double average(String key, int days) { return key == null ? null : (days <= 1 ? average1 : average3).get(key); }
 
-    /**
-     * What one unit of {@code id} costs to buy for Est. Item Value: the Bazaar's instant-buy price (quick_status
-     * buyPrice, the tooltip's "Bazaar Buy"), else its
-     * instant-sell price, else the lowest BIN, else the average. 0 when nothing knows it.
-     */
+    /** What one unit of {@code id} costs to buy for Est. Item Value: Bazaar instant-buy, else instant-sell, else lowest BIN, else the average; 0 when unknown. */
     public static double unitPrice(String id) {
         if (id == null || id.isEmpty()) return 0;
         Pricing mode = MODE.get();
@@ -198,10 +175,7 @@ public final class PriceData {
     public static String lastError() { return lastError; }
 
 
-    /**
-     * Called by every tooltip that wants a price: notes the use and, the first time, loads the disk cache and starts
-     * the refresh loop. Never blocks.
-     */
+    /** Called by every tooltip that wants a price: notes the use and the first time loads the disk cache and starts the refresh loop. Never blocks. */
     public static void touch() {
         lastUseAt = System.currentTimeMillis();
         if (started.compareAndSet(false, true)) {
@@ -213,10 +187,7 @@ public final class PriceData {
         }
     }
 
-    /**
-     * {@link #touch()} for a feature other than the tooltip (the AH Price Buttons, 2026-11-03): keeps the refresh loop
-     * fetching for {@link #IDLE_AFTER_MS} even while the Price Tooltip itself is off.
-     */
+    /** {@link #touch()} for another feature (the AH Price Buttons): keeps the loop fetching for IDLE_AFTER_MS with the tooltip off. */
     public static void touchFromOtherFeature() {
         lastOtherUseAt = System.currentTimeMillis();
         touch();
@@ -244,10 +215,7 @@ public final class PriceData {
         EXEC.execute(() -> refreshNow(System.currentTimeMillis() - itemsFetchedAt >= ITEMS_TTL_MS || items.isEmpty()));
     }
 
-    /**
-     * Fetches everything on the CALLING thread; true when at least one source answered. The background loop calls it;
-     * the testkit calls it from its test thread against its fakes. Never call it on the render thread.
-     */
+    /** Fetches everything on the CALLING thread; true when at least one source answered. Never call it on the render thread. */
     public static boolean refreshNow(boolean includeItems) {
         if (!refreshing.compareAndSet(false, true)) return false;
         lastAttemptAt = System.currentTimeMillis();
@@ -580,8 +548,7 @@ public final class PriceData {
                 JsonObject wrap = JsonParser.parseString(Files.readString(itemsFile, StandardCharsets.UTF_8)).getAsJsonObject();
                 if (wrap.has("items") && wrap.get("items").isJsonArray()) {
                     items = parseItems(wrap.getAsJsonArray("items"));
-                    // A cache written before accessories (accadvisor-1113) or their Rift origin (pv0273-1117) were kept is
-                    // refetched on the next pass.
+                    // A cache written before accessories or their Rift origin were kept is refetched.
                     boolean hasAccessories = items.values().stream().anyMatch(i -> i.accessory() != null && i.accessory().rift());
                     itemsFetchedAt = hasAccessories ? (long) num(wrap.get("fetchedAt")) : 0;
                 }

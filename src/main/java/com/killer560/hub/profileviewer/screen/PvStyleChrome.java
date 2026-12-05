@@ -8,16 +8,8 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 /**
- * The /pv Styles other than Default, drawn 1-1 with the originals' own sprites (pvthemes-1108, killer560 2026-11-08:
- * "make sure they are exactly 1-1 of the other mods for how they look"). The sprites under
- * {@code textures/gui/sprites/pv/} are NotEnoughUpdates' (LGPL-3.0: pv_bg, pv_elements, pv_dung, pv_dropdown),
- * SkyBlockPv's (non-code CC BY 4.0: its default, darkmode and neu theme sprites) and Olympus' (MIT: the dark button);
- * THIRD-PARTY-NOTICES.md credits them. Layout numbers are theirs:
- * :279-282 (431 x 202, centered),:690-708 (28 px tabs from guiLeft at guiTop - 28, the
- * pressed one 32 tall over the panel, the item at +6,+9), :331-357 (100 x 20 dropdowns 3 px under the panel);
- * SkyBlockPv BaseWindowedPvScreen.kt:85-86 (height 65% of the screen, 16:9), :138 + :309-329 (20 x 31 tabs from
- * x + 20 at y - 22, 2 px apart, drawn over the panel), :505 (the profile dropdown under the panel's left corner),
- * :161 (the tab's name under the panel). Every Identifier is built once; textures load with the GUI atlas.
+ * The /pv Styles other than Default, drawn with the sprites under {@code textures/gui/sprites/pv/}
+ * (NotEnoughUpdates, SkyBlockPv and Olympus assets; THIRD-PARTY-NOTICES.md credits them). Every Identifier is built once.
  */
 final class PvStyleChrome {
 
@@ -56,8 +48,7 @@ final class PvStyleChrome {
         };
     }
 
-    /** The page overlays (pv_basic.png, pv_dung.png), drawn over pv_bg at the panel's corner (GuiProfileViewer's
-     *  per-page {@code Minecraft.getTextureManager().bindTexture(pv_*)} at guiLeft, guiTop). */
+    /** The page overlays (pv_basic, pv_dung), drawn over pv_bg at the panel's corner. */
     static final Identifier NEU_BASIC = id("neu/pv_basic");
     static final Identifier NEU_DUNG = id("neu/pv_dung");
     /** pv_invs.png and pv_elements' 20 x 20 selector cell (the selected one is the same cell turned over). */
@@ -191,9 +182,7 @@ final class PvStyleChrome {
         g.pose().popMatrix();
     }
 
-    /** NEU's skill bar (GuiProfileViewer.renderBar): vanilla's 182 x 5 boss bar, the left half of the width from the
-     *  sprite's left end and the right half from its right end, filled in 5% steps; a maxed one is gold all through
-     *  (NEU tints it gold with a shader; vanilla's yellow bar is the same shape). Both sprites are vanilla's own. */
+    /** NEU's skill bar: vanilla's 182 x 5 boss bar, filled in 5% steps; a maxed one is gold all through. */
     static void neuBar(GuiGraphicsExtractor g, int x, int y, int w, float done, boolean maxed) {
         int half = w / 2;
         int fill = maxed ? w : Math.round(Math.round(Math.max(0f, Math.min(1f, done)) * 20f) / 20f * w);
@@ -205,9 +194,7 @@ final class PvStyleChrome {
         }
     }
 
-    /** NEU's maxed bar (renderGoldBar + its make_gold shader): the boss bar's rows with the hue turned by
-     *  {@code amount + clipX * 4} and the saturation at 0.7, so a rainbow drifts across it once every 10 s. Drawn from one
-     *  4-cycle hue strip built once (1024 x 5, no disk), its start and stretch set from the bar's screen x. */
+    /** NEU's maxed bar: the boss bar's rows with a hue drifting across them, from one hue strip built once. */
     private static void neuMaxedBar(GuiGraphicsExtractor g, int x, int y, int w) {
         Identifier strip = rainbowStrip();
         int gw = Math.max(1, g.guiWidth());
@@ -318,8 +305,7 @@ final class PvStyleChrome {
     /** NEU's profile and second button text color (GuiProfileViewer :333-340, Color(63, 224, 208)). */
     static final int NEU_BUTTON_TEXT = 0xFF3FE0D0;
 
-    /** NEU's gamemode icons beside the profile button (pv_ironman, pv_bingo, pv_stranded; 16 x 16); any other game mode
-     *  (one newer than these) shows its pv_unknown icon, a normal profile none. */
+    /** NEU's gamemode icons beside the profile button; an unknown game mode shows pv_unknown, a normal profile none. */
     static Identifier neuGameMode(String mode) {
         return switch (mode == null ? "" : mode) {
             case "ironman" -> NEU_IRONMAN;
@@ -332,8 +318,7 @@ final class PvStyleChrome {
     private static final Identifier NEU_IRONMAN = id("neu/pv_ironman"), NEU_BINGO = id("neu/pv_bingo"), NEU_STRANDED = id("neu/pv_stranded"),
             NEU_UNKNOWN = id("neu/pv_unknown");
 
-    /** NEU's recent-player tab on the panel's right edge (pv_elements u 196-256, v 144-200: the top one, a lower one,
-     *  each selected or not), 32 x 28 drawn 3 px left of the edge. */
+    /** NEU's recent-player tab on the panel's right edge (32 x 28, drawn 3 px left of the edge). */
     static void neuRecentTab(GuiGraphicsExtractor g, int x, int y, boolean top, boolean selected) {
         g.blitSprite(RenderPipelines.GUI_TEXTURED, top ? (selected ? NEU_RT_TOP_ON : NEU_RT_TOP) : (selected ? NEU_RT_ON : NEU_RT), x - 3, y, 32, 28);
     }

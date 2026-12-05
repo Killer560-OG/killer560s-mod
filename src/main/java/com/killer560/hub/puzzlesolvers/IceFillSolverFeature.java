@@ -15,15 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Real Hypixel dungeon "Ice Fill" puzzle solver. The
- * puzzle has 3 real floors, each with several possible real ice layouts; each floor's layout is
- * identified by checking 2 fixed real relative positions (the first must be real air, the second must
- * NOT be air - a unique fingerprint for that layout own real
- * {@code identifier} data) and, once identified, that layout's known real safe walking path (a real,
- * pre-solved list of relative positions, {@code easy} or {@code hard} depending on
- * {@link IceFillSolverConfig#isOptimizedPath()}) is drawn as a connected line through all 3 floors. All
- * real position/path data is bundled verbatim from the reference in
- * {@code assets/killer560smod/puzzles/ice-fill-floors.json}. Never walks for you - only draws the path.
+ * Ice Fill solver. Each of 3 floors has several ice layouts, identified by two fixed relative positions; the matching layout's bundled
+ * path ({@code ice-fill-floors.json}, easy or hard per {@link IceFillSolverConfig#isOptimizedPath()}) is drawn as one line. Only draws.
  */
 public final class IceFillSolverFeature {
 
@@ -67,7 +60,6 @@ public final class IceFillSolverFeature {
     private static void tick(Minecraft client) { tickInner(client); }
 
     private static void tickInner(Minecraft client) {
-        // Boss check: the reference e42d3316 "reset when entering boss" (2026-09-14 port).
         if (!IceFillSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) {
             if (!"none".equals(LOG.roomKey)) {
                 LOG.room("none", "solver idle: enabled=" + IceFillSolverConfig.getInstance().isEnabled()
@@ -137,9 +129,7 @@ public final class IceFillSolverFeature {
                 }
             }
             if (!found) {
-                // The reference logs a per-floor failure and still draws whatever floors DID identify; simplified
-                // here to retry the whole scan next tick instead - self-healing once the real ice finishes
-                // spawning, and avoids ever showing a path that's missing a floor in the middle.
+                // Retry the whole scan next tick rather than draw a path missing a floor.
                 LOG.scan("miss " + floorIndex, "scan failed: floor " + (floorIndex + 1) + " matched none of its "
                         + floorIdentifiers.size() + " layouts (floors matched so far:" + patterns
                         + ") - ice not spawned/loaded yet or wrong clay/rotation; retrying every tick");
@@ -164,7 +154,6 @@ public final class IceFillSolverFeature {
         if (!IceFillSolverConfig.getInstance().isEnabled() || currentPath.isEmpty()) return;
         RoomEntry current = LiveMapFeature.currentRoomEntry();
         if (current == null || !"Ice Fill".equals(current.name)) return;
-        // killer560, 2026-09-20: "ice fill's line shouldn't be blue, hard to see - make it configurable".
         int argb = IceFillSolverConfig.getInstance().getLineColorArgb();
         float a = ((argb >>> 24) & 0xFF) / 255f;
         SolverEspRender.renderLineStrip(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.ICE_FILL, context, currentPath,
@@ -185,19 +174,11 @@ public final class IceFillSolverFeature {
     private static String lastVerdict = "none";
 
     /**
-     * Etherwarp Protection (killer560, 2026-11-01): "If i am on the ice and etherwarp and the etherwarp would put me to the
-     * propper next spot then it will allow it as long as the block below my feet is already updated to the packed or blue
-     * ice thing that it updates too. If the block i have chosen is wrong or the block below my feet isnt updated then it
-     * wont take the etherwarp. Also if i am not standing on ice at all but in the room then i should be able to etherwarp
-     * freely."
-     *
-     * <p>The tile under his feet decides: plain ICE (not registered yet) blocks every warp; packed or blue ice (registered)
-     * allows only a warp whose landing is the next tile of the drawn path (or the next tile still to fill, so a warp from
-     * the end of one floor onto the next floor's first tile is not refused); anything else (the stone around the floors,
-     * the stairs) allows everything. With no path known, nothing is refused.
+     * Etherwarp Protection: the tile under his feet decides. Plain ICE (not registered yet) blocks every warp; packed or blue ice allows only a
+     * warp landing on the next tile of the drawn path (or the next tile still to fill); anything else allows everything. With no path, nothing is refused.
      *
      * @param feet   where he stands
-     * @param target the block the etherwarp would land ON (the overlay's own trace), or null when it would fail
+     * @param target the block the etherwarp would land ON, or null when it would fail
      * @return "allow: ..." or "block: ..."
      */
     public static String etherwarpVerdict(Level level, Vec3 feet, BlockPos target, List<Vec3> path) {
@@ -265,9 +246,8 @@ public final class IceFillSolverFeature {
     }
 
     /**
-     * From {@code IceFillEtherwarpMixin} at the start of vanilla's right click: true to drop it (nothing is sent). Only
-     * his own right click (and Left Click Etherwarp, which goes through the same method); Auto Ice Fill's warps do not
-     * come this way, and Auto Routes / Auto Clear holding the use key are let through.
+     * From {@code IceFillEtherwarpMixin} at the start of vanilla's right click: true to drop it (nothing is sent). Only his own right click
+     * (and Left Click Etherwarp); Auto Ice Fill's warps and Auto Routes / Auto Clear are let through.
      */
     public static boolean shouldBlockRightClick(Minecraft client) {
         IceFillSolverConfig cfg = IceFillSolverConfig.getInstance();
@@ -281,12 +261,7 @@ public final class IceFillSolverFeature {
         double distance = com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.etherwarpDistance(client.player);
         if (distance <= 0) return false;
         Vec3 feet = client.player.position();
-        // Judged on the warp the SERVER will do, not the one the crosshair shows (icefill-1102): Hypixel traces the
-        // etherwarp along the look and sneak it last heard in a movement packet, from where that packet put him, and a
-        // right click made while the camera turns goes before this tick's movement packet. His run 2026-11-02 17:06:08
-        // was allowed on the crosshair's -121 70 -57 (the next tile) and landed on the heard look's -121 70 -56, diagonal:
-        // "Don't move diagonally! Bad!" - twice. A refused click is tried again next tick by vanilla (the use key's
-        // delay is only set by a click that goes), by when the server has heard the look, so holding it costs one tick.
+        // Judged on the warp the SERVER will do (the look and sneak it last heard), not the crosshair's. A refused click is retried next tick by vanilla.
         BlockPos aimed = com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.resolveTarget(client.level, feet,
                 client.player, distance);
         float[] heard = com.killer560.hub.util.RightClick.heardLook();

@@ -14,25 +14,15 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Powder Tracker: this session's treasure chests and what they gave (gemstone, mithril and glacite powder, and the other
- * drops), with per-hour rates over the time actually spent grinding, and whether a 2x Powder event is running.
- *
- * <p>Chests and items come from {@link PowderChat}'s read of Hypixel's loot block ("CHEST LOCKPICKED" / "LOOT CHEST
- * COLLECTED", then "REWARDS" and one line per reward, "Gemstone Powder x537"), so every chest is counted once. Powder comes
- * from the tab list's "Powders:" widget ({@link com.killer560.hub.mining.MiningIsland}'s twice-a-second read): each rise of
- * a total is a gain, so every buff (2x Powder, Sky Mall, HotM perks, Fallen Star) and every source (ores, goblins, the
- * first ore of the day) counts as the profile really got it (powdertrk-1104: the loot lines alone missed all of that). A
- * drop is spending and only moves the baseline; the baseline is forgotten when the widget goes (off the island, a profile
- * switch); a jump over {@link #MAX_STEP} in one read (a Heart of the Mountain reset's refund) is not a gain. A type the
- * widget does not show falls back to the loot lines, so no powder is counted twice. Grinding time is the time between
- * chest events and powder gains, with any gap over three minutes counted as a break, so the rates do not fall while he is
- * away. The session lives in memory; Reset in the tab (or a restart) starts a new one.
+ * Powder Tracker: this session's treasure chests, drops and per-hour rates over the time spent grinding, and whether 2x Powder runs.
+ * Chests and items come from PowderChat's loot block; powder gains from rises in the tab list's "Powders:" widget, so every buff
+ * counts, and the loot line is used only for a type the widget does not show. A drop is spending; a gap over three minutes is a break.
  */
 public final class PowderTracker {
 
     public static final String HUD_ID = "mining_powder_tracker";
     private static final long BREAK_MS = 180_000L;
-    /** The most one half-second read can gain: a 2x first-gemstone-of-the-day bonus is ~25k, a HotM reset refunds millions. */
+    /** The most one half-second read can gain; a larger jump (a HotM reset refund) is not a gain. */
     static final long MAX_STEP = 100_000L;
     private static final String[] TYPES = {"Mithril", "Gemstone", "Glacite"};
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-powdermining");

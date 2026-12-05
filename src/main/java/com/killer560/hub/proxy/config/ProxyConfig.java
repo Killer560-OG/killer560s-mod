@@ -16,12 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/**
- * Singleton holding the proxy configuration. Persisted as JSON in the Fabric
- * config directory ({@code config/killer560/system/proxy/proxyclient.json}) and used to build the
- * Netty {@link ProxyHandler} that is inserted into the client's outbound
- * channel pipeline.
- */
+/** Singleton holding the proxy configuration ({@code config/killer560/system/proxy/proxyclient.json}), used to build the Netty {@link ProxyHandler}. */
 public final class ProxyConfig {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -30,14 +25,10 @@ public final class ProxyConfig {
 
     private static ProxyConfig instance;
 
-    /** Universal proxy (2026-09-15, killer560: "if I select it then it'll use that proxy no matter what instance or
-     *  what the predefined one is"). Lives in Prism's shared data folder so every instance reads the same file;
-     *  re-read whenever the file changes so toggling it in one instance applies to the others' next connection. */
+    /** Universal proxy: lives in Prism's shared data folder so every instance reads the same file, re-read when it changes. */
     private static final Path UNIVERSAL_PATH = universalPath();
 
-    /** Prism's shared {@code prismaccountswitcher/universal-proxy.json}, or {@code -Dprismaccountswitcher.universalProxyFile}
-     *  (test hook, docs/TESTING-HOOKS.md: the testkit presses the Universal switch, which must never write the real
-     *  shared file every instance reads). */
+    /** Prism's shared {@code prismaccountswitcher/universal-proxy.json}, or {@code -Dprismaccountswitcher.universalProxyFile} (test hook, docs/TESTING-HOOKS.md). */
     private static Path universalPath() {
         String override = System.getProperty("prismaccountswitcher.universalProxyFile");
         if (override != null && !override.isBlank()) return java.nio.file.Paths.get(override);
@@ -91,9 +82,7 @@ public final class ProxyConfig {
 
     /** The proxy a new connection should use: the universal one when it's on, otherwise this instance's. */
     public static synchronized ProxyConfig effective() {
-        // One universal() read, tested on that same object: calling universal() twice (once for u, once inside
-        // isUniversalActive) could re-read the file in between and return a stale, disabled u while the new file is
-        // on - the netty thread would then connect with NO proxy. Synchronized so the choice is atomic vs the toggles.
+        // One universal() read, tested on that same object, so a re-read in between cannot return a stale disabled one. Synchronized against the toggles.
         ProxyConfig u = universal();
         return u.isEnabled() && u.hasValidAddress() ? u : getInstance();
     }
@@ -104,9 +93,7 @@ public final class ProxyConfig {
         return u.isEnabled() && u.hasValidAddress();
     }
 
-    // ---- Universal toggle (2026-09-15, killer560: "For universal that should just be a toggle on or off not open any
-    // menu. Remove the edit universal button.") There is no separate universal editor anymore: the universal file is
-    // always a published copy of an instance proxy. ----
+    // ---- Universal toggle: the universal file is always a published copy of an instance proxy. ----
 
     /**
      * Turns the universal proxy ON by publishing this instance's proxy settings (type/host/port/credentials) into the
@@ -132,10 +119,8 @@ public final class ProxyConfig {
     }
 
     /**
-     * Called after this instance's proxy is saved from its editor ("Set Universal Proxy" on Swap Accounts): while the universal proxy is
-     * ON, mirror the new settings into it so it can still be edited without a separate universal editor. Clearing the
-     * instance address therefore also switches universal off. No-op while universal is OFF. Deliberately NOT called
-     * from {@link #applyAccountProfile} - an account swap changes only this instance's proxy; universal still wins.
+     * Called after this instance's proxy is saved: while universal is ON, mirrors the settings into it (clearing the address switches it off).
+     * Not called from {@link #applyAccountProfile}: an account swap changes only this instance's proxy.
      */
     public static synchronized void syncUniversalFromInstance() {
         ProxyConfig u = universal();
@@ -163,9 +148,7 @@ public final class ProxyConfig {
         if (!Files.exists(file)) return fallback;
         try {
             String json = Files.readString(file, StandardCharsets.UTF_8);
-            // Per-key reads (2026-09-15 persistence audit) instead of GSON.fromJson(whole class): one
-            // malformed value (e.g. "port": "abc") used to throw and reset EVERY proxy field. Keys are
-            // the same field names Gson writes in save().
+            // Per-key reads, so one malformed value cannot reset every proxy field.
             JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
             ProxyConfig loaded = new ProxyConfig();
             loaded.type = ConfigJson.getEnum(obj, "type", ProxyType.class, ProxyType.SOCKS5);
@@ -281,17 +264,12 @@ public final class ProxyConfig {
 
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
 
-    /** Per killer560's "add a button to set a proxy by account... whenever i swap to that account it
-     *  should auto swap to that proxy" request (2026-09-10), with his explicit choice that swapping to
-     *  an account with no saved proxy should turn the active proxy OFF rather than leave whatever was
-     *  active before - so {@code profile == null} always disables, never just leaves things alone.
-     *  Called from {@code AccountSwitcherScreen#onAccountSelected} right after a successful swap. */
+    /** Applies an account's saved proxy; {@code profile == null} always disables the active proxy. */
     public void applyAccountProfile(AccountProxyProfile profile) {
         if (profile == null) {
             this.enabled = false;
             this.host = "";
-            // Also drop the previous account's credentials - otherwise they stay on disk in proxyclient.json
-            // after swapping to an account that has no proxy assigned (2026-09-16 audit).
+            // Also drop the previous account's credentials from disk.
             this.username = "";
             this.password = "";
             save();

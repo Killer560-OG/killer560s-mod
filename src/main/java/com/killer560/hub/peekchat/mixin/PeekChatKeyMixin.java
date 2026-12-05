@@ -9,9 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Peek Chat's keys while a peek is shown: Escape closes it (no pause menu), Page Up / Page Down / Home / End scroll
- *  ({@link PeekChatFeature#onKey}); every other key reaches the game. {@code private void keyPress(long, int, KeyEvent)}
- *  (javap, 26.3 and 26.2). */
+/** Peek Chat's keys while shown: Escape closes it, Page Up/Down/Home/End scroll ({@link PeekChatFeature#onKey}). */
 @Mixin(KeyboardHandler.class)
 public abstract class PeekChatKeyMixin {
 

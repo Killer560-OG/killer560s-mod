@@ -13,21 +13,9 @@ import java.util.Locale;
 import java.util.function.Predicate;
 
 /**
- * A short walk over the loaded blocks for an automation that otherwise etherwarps (Auto Clear, killer560 2026-10-19:
- * "make sure auto clear knows it can run and jump and stuff if needed if that is somehow faster"). CHEAT BUILD ONLY -
- * its one caller is behind {@code BuildVariant.CHEAT_FEATURES_ENABLED}.
- * <p>
- * Nothing new about the movement: the way is {@link LocalPlanner}'s A* (steps, jumps his real jump clears, drops), the
- * line ahead is {@link WalkTerrain#walkable}, the keys are {@link WalkPhysics}'s one-move-ahead choice of the nine key
- * combinations (sprint only with forward) braked to stop at the end, and the jump rule is {@link AutoWalker}'s (an
- * obstacle in front taller than his step and no taller than his jump). The keys reach the game the way Auto Walk Path's
- * do: {@code PathWalkInputMixin} rewrites the {@code Input} record {@code KeyboardInput#tick} built, so the physical
- * keys are never touched and nothing writes a position or a velocity. The caller turns the body (it owns the camera
- * hold); this class only says which yaw.
- * <p>
- * One walk at a time (one input mixin). Progress is judged on his real position every tick; no part of it waits a
- * fixed time. A walk that stops getting closer for {@link #STUCK_TICKS} (plus any server stall) ends as STUCK so the
- * caller can etherwarp instead.
+ * A short walk over loaded blocks for an automation that otherwise etherwarps. CHEAT BUILD ONLY. Reuses LocalPlanner,
+ * WalkTerrain, WalkPhysics and AutoWalker's jump rule; keys go through PathWalkInputMixin, never a position write.
+ * One walk at a time; a walk with no progress for {@link #STUCK_TICKS} ends STUCK so the caller can etherwarp.
  */
 public final class ShortWalk {
 
@@ -49,12 +37,7 @@ public final class ShortWalk {
     /** Extra ticks a jump up a step costs over flat ground (estimate only). */
     static final int JUMP_TICKS = 3;
 
-    /**
-     * A planned walk and its cost estimate. {@code doneAt} is the caller's "far enough" test (null: the whole way);
-     * {@code doneAtEnd} whether the way's last point passes it, in which case the walk is not ARRIVED until his feet do
-     * (the ARRIVED tolerance alone stopped him up to {@link #ARRIVED} short of it, outside the reach the estimate was
-     * priced for - 62-argrim-1019-acwalk, 2026-10-19: the walk "arrived" 5.15 blocks from the mob and then etherwarped).
-     */
+    /** A planned walk. {@code doneAt} is the caller's "far enough" test (null: the whole way); {@code doneAtEnd}: the last point passes it, so ARRIVED waits for his feet to pass it too. */
     public record Plan(List<Vec3> points, BlockPos goal, double length, double lengthToDone, int jumps,
                        double topSpeed, int ticks, Predicate<Vec3> doneAt, boolean doneAtEnd) {
         public String describe() {
@@ -81,7 +64,7 @@ public final class ShortWalk {
     private static boolean wantJump;
     private static boolean wantSprint;
     private static boolean sprintAllowed = true;
-    /** This walk's ticks with keys pressed, and of those the ticks he was sprinting (the walk end line says both). */
+    /** This walk's ticks with keys pressed, and of those the ticks he was sprinting. */
     private static int walkedTicks;
     private static int sprintTicks;
     /** For the testkit: the same over every walk, ever (only go up). */
@@ -105,14 +88,8 @@ public final class ShortWalk {
     }
 
 
-    /**
-     * Plans a walk from where he stands to feet block {@code goalFeet} and estimates its ticks: {@link #START_TICKS},
-     * the length up to the first point where {@code doneAt} accepts his feet (the whole length when null or never) at
-     * his real sprinting top speed on this ground ({@link WalkPhysics}), and {@link #JUMP_TICKS} for each step up before
-     * that point.
-     * @return null when there is no way on foot within {@link LocalPlanner#RADIUS}
-     */
-    /** Whether a way on foot leads from the feet block {@code fromFeet} to {@code goalFeet} ({@link #plan}'s planner). */
+    /** Whether a way on foot leads from the feet block {@code fromFeet} to {@code goalFeet}. */
+    /** Plans a walk to feet block {@code goalFeet} with a tick estimate; null when there is no way on foot within {@link LocalPlanner#RADIUS}. */
     public static boolean walkExists(Level level, LocalPlayer player, BlockPos fromFeet, BlockPos goalFeet) {
         return !LocalPlanner.plan(level, fromFeet, List.of(goalFeet), WalkTerrain.jumpHeight(player)).isEmpty();
     }
@@ -124,7 +101,7 @@ public final class ShortWalk {
         if (cells.isEmpty()) return null;
         List<BlockPos> withGoal = new ArrayList<>(cells);
         if (!withGoal.get(withGoal.size() - 1).equals(goalFeet) && LocalPlanner.cell(level, goalFeet)) {
-            withGoal.add(goalFeet);   // LocalPlanner's goal test takes a neighbor of it; finish on the block itself
+            withGoal.add(goalFeet);   // the goal test takes a neighbor; finish on the block itself
         }
         List<Vec3> points = LocalPlanner.toPoints(withGoal);
         points.remove(0);   // his own block
@@ -133,7 +110,7 @@ public final class ShortWalk {
         double k = model.friction * WalkPhysics.FRICTION_SCALE;
         double push = model.walkAttr * WalkPhysics.SPRINT_MULTIPLIER
                 * (WalkPhysics.GROUND_CONSTANT / (model.friction * model.friction * model.friction));
-        double top = push / (1.0 - k);   // the steady move a tick: v = (v + push) * k, moved v + push
+        double top = push / (1.0 - k);
         double length = 0;
         double toDone = -1;
         int jumps = 0;
@@ -164,10 +141,7 @@ public final class ShortWalk {
         start(plan, who, true);
     }
 
-    /**
-     * {@code sprint} false: the walk never sprints. A sprint key released in a tick he also attacks drew GrimAC Simulation
-     * .027 (ap-blood-melon-1129: Auto Secret's two-block walk out while he hit every tick); a short walk loses nothing.
-     */
+    /** {@code sprint} false: the walk never sprints (a sprint key released in a tick he attacks draws GrimAC Simulation). */
     public static void start(Plan plan, String who, boolean sprint) {
         sprintAllowed = sprint;
         active = plan;
@@ -225,17 +199,13 @@ public final class ShortWalk {
     /** Whether the input mixin has ever run (without it a walk would press nothing, so callers do not choose one). */
     public static boolean mixinApplied() { return mixinApplied; }
 
-    /**
-     * One START_CLIENT_TICK of the walk: picks the carrot, has {@code turnBody} turn the body to face it, then sets the
-     * keys for the move the same tick's input will make.
-     */
+    /** One START_CLIENT_TICK of the walk: picks the carrot, turns the body to it, sets the keys. */
     public static Status tick(Level level, LocalPlayer player, java.util.function.Consumer<Float> turnBody) {
         Plan plan = active;
         if (plan == null) return Status.ARRIVED;
         clearKeys();
         if (!pressed && player.tickCount == teleportTick) {
-            // A walk's first keys and turn wait out the tick that answers a teleport (its own cast's dash landing, or a
-            // correction): starting to sprint off the new spot in that same tick drew GrimAC Simulation 0.089 (acnohype-1125).
+            // The first keys and turn wait out the tick that answers a teleport (sprinting off the new spot draws Simulation).
             teleportHolds++;
             return Status.WALKING;
         }
@@ -262,7 +232,6 @@ public final class ShortWalk {
                 && (!plan.doneAtEnd() || plan.doneAt().test(pos))) {
             return Status.ARRIVED;
         }
-        // ---- progress, on his real position: a failsafe, extended by any server stall
         if (remaining < best - PROGRESS) {
             best = remaining;
             sinceProgress = 0;
@@ -276,7 +245,6 @@ public final class ShortWalk {
             if (offLine(pos, a, b) > OFF_ROUTE) return Status.OFF_ROUTE;
         }
         double jumpH = WalkTerrain.jumpHeight(player);
-        // ---- the carrot: the farthest of the next few points with a straight walk to it
         Vec3 carrot = pts.get(next);
         for (int i = Math.min(pts.size() - 1, next + CARROT_LOOKAHEAD); i > next; i--) {
             if (WalkTerrain.walkable(level, pos, pts.get(i), jumpH)) {
@@ -291,7 +259,6 @@ public final class ShortWalk {
             float yaw = (float) -Math.toDegrees(Math.atan2(dx, dz));
             turnBody.accept(player.getYRot() + Mth.wrapDegrees(yaw - player.getYRot()));
         }
-        // ---- the keys: braked so the move and its slide stop at the end of the walk
         double allowed = Math.max(0.05, WalkPhysics.speedToStopWithin(remaining, model.friction) + 0.04);
         double ux = horizontal < 1.0e-6 ? 0 : dx / horizontal;
         double uz = horizontal < 1.0e-6 ? 0 : dz / horizontal;
@@ -299,7 +266,6 @@ public final class ShortWalk {
         wantZ = uz * allowed;
         sprintOk = sprintAllowed && !player.isInWater() && remaining > 1.5;
         chooseKeys(model, player.getYRot(), wantX, wantZ, sprintOk);
-        // ---- a jump: AutoWalker's rule, an obstacle in front this jump clears
         double heading = Math.toRadians(player.getYRot());
         double hx = -Math.sin(heading);
         double hz = Math.cos(heading);
@@ -330,8 +296,7 @@ public final class ShortWalk {
     private static double wantX, wantZ;
     private static boolean sprintOk;
 
-    /** His own click turned the body after this tick's keys were picked (util/HandDigAim): the same move from the new yaw.
-     *  A jump waits a tick, since a sprint jump's push goes along the facing. */
+    /** His own click turned the body after this tick's keys were picked: the same move from the new yaw; a jump waits a tick. */
     public static void rekey(LocalPlayer player) {
         if (!isDriving() || !pressed) return;
         wantJump = false;
@@ -363,11 +328,7 @@ public final class ShortWalk {
     public static boolean wantJump() { return wantJump; }
     public static boolean wantSprint() { return wantSprint; }
 
-    /**
-     * The next input tick, if a walk drives it: KEYLESS (Inventory Walk holds his menu packet until vanilla has told the
-     * server the keys and sprint are up) or REPEAT (a stand-up input went out after this tick's end: the next input must
-     * send nothing, or GrimAC sees two in one tick, BadPacketsZ).
-     */
+    /** The next input tick, if a walk drives it: KEYLESS or REPEAT (a repeat sends nothing, or Grim sees two inputs in one tick). */
     public static void yieldInput(int mode) { yieldOnce = Math.max(yieldOnce, mode); }
 
     /** The input mixin, every input tick: this tick's yield (consumed whether a walk drives it or not). */

@@ -6,9 +6,7 @@ import com.killer560.hub.util.ConfigJson;
 
 import java.nio.file.Path;
 
-/** Persisted Boulder Solver settings - see {@link BoulderSolverFeature}'s class doc for the real
- *  puzzle-solution database this is built on. Ships disabled by default, same as every other
- *  new feature in this mod. */
+/** Persisted Boulder Solver settings, see {@link BoulderSolverFeature}. Ships disabled by default. */
 public final class BoulderSolverConfig extends SolverConfigBase {
 
     private static final Path CONFIG_PATH =

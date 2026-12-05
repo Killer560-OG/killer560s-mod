@@ -7,22 +7,9 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Keeps a server from learning that this mod is installed through text the client resolves and sends back.
- * <p>
- * A server can put a translatable or keybind component on a sign, an anvil item name or a book and read the
- * resolved string back (sign_update, rename_item). A client without the mod answers with the raw key; a
- * client whose language or key mappings know the key answers with the text, which names the mod. So:
- * <ul>
- *   <li>language: no resource from this mod's own pack is ever read into the language table
- *       ({@code privacy/mixin/ClientLanguageMixin}); a server resource pack's translations still load as on
- *       any client;</li>
- *   <li>key mappings: a mapping created by this mod's code answers a keybind component as if it did not
- *       exist ({@code privacy/mixin/KeyMappingPresenceMixin}); the Controls screen still shows its name,
- *       because it reads the mapping directly, not through the keybind resolver.</li>
- * </ul>
- * The build ({@code checkNoFingerprint} in build.gradle) and {@code tools/verify-artifact.py} refuse a jar
- * that ships a lang file or a {@code data/} folder, uses a mod-only translation key or registers a global
- * payload receiver; testkit 65-smoke-join-fingerprint probes the live client on the wire.
+ * Keeps a server from learning this mod is installed through text the client resolves and sends back (sign_update, rename_item).
+ * Language: this mod's own pack is never read into the language table. Key mappings: a mapping created by this mod's code answers
+ * a keybind component as if absent (the Controls screen still shows it). The build and tools/verify-artifact.py enforce the rest.
  */
 public final class ModPresence {
 

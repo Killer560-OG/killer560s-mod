@@ -6,9 +6,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/** Wraps each Fabric HUD layer a mod class adds in a {@link PerfProbe} timer (probe on only). javap,
- *  fabric-rendering-v1: the four adders are static and take exactly one {@code HudElement}. {@code replaceElement}
- *  (a Function over the old element) is not wrapped. */
+/** Wraps each Fabric HUD layer a mod class adds in a {@link PerfProbe} timer (probe on only). */
 @Mixin(targets = "net.fabricmc.fabric.impl.client.rendering.hud.HudElementRegistryImpl", remap = false)
 public abstract class HudLayerProbeMixin {
 

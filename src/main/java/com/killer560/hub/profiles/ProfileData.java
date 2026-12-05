@@ -23,47 +23,30 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * Everything a profile carries besides the flat {@code killer560smod-*.json} setting files: crosshair presets, the
- * scoreboard background image, the cringe lines, the sim's .txt settings, and any folder or file a future feature puts
- * beside its settings. Content the player builds (routes, waypoints, layouts, imports) is shared by every profile
- * instead: {@link #SHARED_NAMES}.
- *
- * <p>killer560 (2026-10-13): "make sure profiles also brings along everything including gifs and whatnot." So the rule
- * is INCLUDE BY DEFAULT: every {@code killer560smod-*} file or folder in a feature folder of {@code config/killer560/}
- * comes along, except what {@link #EXCLUDED_NAMES} / {@link #isExcludedFileName} keep out on purpose (secrets,
- * re-downloadable or huge caches, logs, run history, the profile system itself).
- *
- * <p>Stored under {@code <profile>/data/<legacy name>/...}, keyed by the entry's own name and restored through
- * {@link ModPaths#config(String)}, so a profile made when a feature's category folder was different still lands where
- * the running build reads it. Binary files are copied byte-for-byte with their timestamps.
- *
- * <p>{@code <profile>/profile.json} is the format stamp ({@link #FORMAT}, mod version, Minecraft version, variant).
- * A profile with neither a stamp nor a data folder is from before this class (format 1): loading it changes only
- * settings and leaves the live data alone, so an old profile can never wipe his GIFs or routes.
+ * Everything a profile carries besides the flat killer560smod-*.json setting files: crosshair presets, the scoreboard image, cringe
+ * lines, the sim's .txt settings and any other killer560smod-* entry (include by default; EXCLUDED_NAMES keeps out secrets, caches,
+ * logs and history). Stored under <profile>/data/<legacy name>/ and restored through ModPaths.config. profile.json is the format
+ * stamp; a profile without one and without data/ is format 1, and loading it never touches live data.
  */
 public final class ProfileData {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-profiles");
 
-    /** 1 = flat setting files only (before 2026-10-13). 2 = settings + {@code data/} + {@code profile.json}. */
+    /** 1 = flat setting files only. 2 = settings + {@code data/} + {@code profile.json}. */
     public static final int FORMAT = 2;
     public static final String DATA_DIR = "data";
     public static final String META_FILE = "profile.json";
 
-    /**
-     * Names (with {@link ModPaths#PREFIX} stripped) that never go in a profile, each for a reason:
-     */
+    /** Names (with PREFIX stripped) that never go in a profile. */
     static final Set<String> EXCLUDED_NAMES = Set.of(
             // The profile system itself.
             "profiles", "profiles-import", "profiles-share", "active-profile.txt",
-            // /reboot's work folder holds a class file the game launches with java (and a pid file): a profile must
-            // never carry or plant one. Downloads: Auto Update's staged jars, the speech model (~70 MB), the room database and the room library
-            // (~13 MB), pathfinding island graphs (with fairy-soul progress beside them - his game state, not a setup).
+            // /reboot's work folder (holds a class file the game launches, and a pid file) and downloads: Auto Update jars, the speech model,
+            // the room database and library, pathfinding island graphs with fairy-soul progress.
             "autoupdate-staging", "reboot", "voice-model", "roomdata", "rooms", "pathfinding", "communityroutes.json",
             // A Chromium profile (cookies, logins): huge and holds session data.
             "shorts-profile",
-            // Caches and diagnostics: GIF audio converted to WAV, the Pack Disabler's "missing models" list, sim map
-            // dumps, old sim measurement output, the sim world-version marker, the generated Spotify guide.
+            // Caches and diagnostics: converted GIF audio, Pack Disabler's missing-models list, sim dumps and measurements, the sim version marker, the Spotify guide.
             "gifs", "menu-themebackgrounds", "gifs-cache", "packdisabler-missing.txt", "quizsolver-learned.txt", "mapdumps", "measurements.txt", "sim-world.txt",
             // The sim's F7 boss room capture (dev capture): a few MB of Hypixel's blocks, re-captured in a boss.
             "sim-bossarena.bin", "sim-bossarena-p2.bin", "sim-bossarena-p3.bin", "sim-bossarena-p4.bin", "sim-bossarena-p5.bin",
@@ -73,44 +56,34 @@ public final class ProfileData {
             "loadout-cache.json",
             // Whether this install has seen the first-launch tour: about the install, not a setup to share.
             "intro.json",
-            // History, not setup: run history and the auto-tracked "best friends" play records (same reason the
-            // Croesus and Experiments logs were always left out).
+            // History, not setup: run history and the best-friends play records.
             "runs", "social",
-            // The Map Designer's list of floors he played (sim-designer-1015): history like the runs.
+            // The Map Designer's list of floors he played: history like the runs.
             "sim-map-history.json",
             // The Price Tooltip's downloaded prices and item facts (re-fetched every few minutes).
             "pricetooltip-cache",
             // Image Preview's downloaded pictures (fetched again on hover, size-capped).
             "imagepreview-cache",
-            // The Session Recorder's "never record here" marker: it belongs to one instance (his dungeon instance) and
-            // must not travel to, or be dropped from, another by a profile.
+            // The Session Recorder's "never record here" marker belongs to one instance.
             "session-recorder-disabled",
-            // The Performance HUD's stutter log and its rolled copy (stutter-1026): diagnostics of one PC.
+            // The Performance HUD's stutter log and its rolled copy: diagnostics of one PC.
             "lagdisplay-stutters.log", "lagdisplay-stutters.1.log",
-            // an old recording of Hypixel's Auction House menus (2026-11-02, command removed): a log.
+            // An old recording of Hypixel's Auction House menus (command removed): a log.
             "ahflip-menudump.txt",
-            // The Armor HUD's cache of the equipment it last saw in the equipment menu (2026-11-03): game state.
+            // The Armor HUD's cache of the equipment it last saw: game state.
             "armorhud-equipment.json"
     );
 
-    /**
-     * Content the player BUILDS, kept as ONE copy that every profile on the instance shares (profshare-1112, killer560
-     * 2026-11-12: "make things like auto routes ap3 and all those with configs shared between profiles"): a profile never
-     * saves it, and applying one never replaces or deletes it. Which route/config/preset is SELECTED stays a per-profile
-     * setting. Names are after {@link ModPaths#PREFIX}. {@link SharedContent} folds the copies older profiles saved
-     * into the live ones once.
-     */
+    /** Content the player BUILDS, kept as ONE copy shared by every profile: a profile never saves it and applying one never replaces it. Names are after PREFIX; SharedContent folds older profile copies in once. */
     static final Set<String> SHARED_NAMES = Set.of(
             // Recorded routes and picks: AP3 chains (and its pre-folder file), Auto Routes, Waypoint Routes, Etherwarp
             // Waypoints, Breaker Aura configs.
             "ap3", "ap3.json", "autoroutes.json", "waypointroutes-routes.json", "etherwarp-waypoints.json", "breakeraura",
-            // Inventory Sorter layouts. (Crosshair presets stay per profile: a preset is a crosshair's settings, and
-            // testkit 980 proves each profile keeps its own.)
+            // Inventory Sorter layouts (crosshair presets stay per profile).
             "invsort",
             // Files he imported: map check-mark sprites, fonts, menu click sounds, theme music.
             "livemap-checkmarks", "fonts", "menu-clicksounds", "menu-thememusic",
-            // Leap Order picks, pins and run memory (leaporder-reset-1123): data about teammates, not a setting; applying a
-            // profile put an old copy back mid-run and the run read as a party change (the Default Order is shared with it).
+            // Leap Order picks, pins and run memory: data about teammates; an old copy applied mid-run read as a party change.
             "leapmenu.json");
 
     /** Whether a top-level entry is shared content (a {@link #SHARED_NAMES} entry). */
@@ -297,12 +270,7 @@ public final class ProfileData {
         return live.size();
     }
 
-    /**
-     * The auto-save half: copies live data files that differ from the profile's copy, and deletes from the profile
-     * the files that were live on the previous poll ({@code previous}) and are gone now. Returns this poll's live set,
-     * or {@code previous} untouched when nothing could be listed. Counts are added to {@code counts[0]} (copied) and
-     * {@code counts[1]} (removed).
-     */
+    /** The auto-save half: copies live data files that differ from the profile's copy and deletes the ones live on the previous poll and gone now; adds counts to counts[0] (copied) and counts[1] (removed). Returns this poll's live set, or {@code previous} if nothing could be listed. */
     static Set<String> sync(Path profileDir, Set<String> previous, int[] counts) {
         Map<String, Path> live = liveFiles();
         Path data = profileDir.resolve(DATA_DIR);
@@ -347,11 +315,7 @@ public final class ProfileData {
         return Files.isDirectory(profileDir.resolve(DATA_DIR)) || Files.isRegularFile(profileDir.resolve(META_FILE));
     }
 
-    /**
-     * Replaces the live data with the profile's (Load): every carried live entry the profile does not have is
-     * removed, and every entry it has is put back exactly. Returns {copied files, removed entries, failures}, or null
-     * for a format-1 profile (nothing touched).
-     */
+    /** Replaces the live data with the profile's (Load). Returns {copied files, removed entries, failures}, or null for a format-1 profile (nothing touched). */
     static int[] apply(Path profileDir) {
         if (!carriesData(profileDir)) return null;
         int[] result = new int[3];

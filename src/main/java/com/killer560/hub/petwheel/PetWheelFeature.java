@@ -10,12 +10,8 @@ import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Entry point: polls the wheel's own keybind (same raw-poll style {@code AbilityKeybindsFeature} and
- * {@code StorageSearchFeature} already use for a keybind that opens a screen) and drives
- * {@link PetWheelScreen} open/closed for both interaction modes.
- * <p>
- * killer560's "do not open while another screen is open" is the {@code McCompat.screen(client) == null} check below -
- * this never steals focus from a menu, chat, or the mod's own settings screen.
+ * Entry point: polls the wheel keybind raw and drives {@link PetWheelScreen} open/closed for both modes; never opens
+ * over another screen.
  */
 public final class PetWheelFeature {
 
@@ -52,9 +48,7 @@ public final class PetWheelFeature {
             openWheel(client, cfg);
         } else if (releasedEdge && cfg.getMode() == PetWheelConfig.InteractionMode.HOLD_RELEASE
                 && McCompat.screen(client) instanceof PetWheelScreen wheel) {
-            // Fallback only. The release normally reaches PetWheelScreen.keyReleased/mouseReleased on the frame it
-            // happens, which picks the pet, sends /pets and closes the wheel before this poll runs; this catches a
-            // release the screen never saw.
+            // Fallback for a release the screen never saw.
             wheel.confirmSelection();
         }
     }

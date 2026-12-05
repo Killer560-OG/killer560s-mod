@@ -18,19 +18,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Real Hypixel dungeon "Creeper Beams" puzzle solver. A
- * fixed real list of candidate Sea Lantern position pairs is bundled
- * ({@code assets/killer560smod/puzzles/creeper-beams-solutions.json}); a pair is
- * "active" right now only when BOTH of its real positions currently hold a real Sea Lantern block (the
- * player redirects the real beam by rotating panes elsewhere in the room, which changes which lanterns
- * light up). Active pairs get matching-colored boxes and an optional connecting tracer line.
- * <p>
- * Unlike the block-update-event-triggered recalculation (which needs a real event this codebase
- * doesn't have yet), this simply re-scans the small fixed candidate list every tick while in the room -
- * self-healing the instant a pane rotation changes which lanterns are lit, at a fraction of the cost of
- * Boulder Solver's own per-tick floor scan, so no new mixin/event infrastructure was needed for this one.
- * Carries the same real cross-mod corner/rotation-convention risk as Boulder/Quiz/Ice Fill/Water Board
- * (see TESTING.md Round 76) since the candidate positions are the bundled fixed relative data.
+ * Creeper Beams solver. A bundled list of candidate Sea Lantern pairs ({@code creeper-beams-solutions.json}); a pair is active
+ * only when both its positions hold a Sea Lantern. Active pairs get matching-colored boxes and an optional tracer line.
+ * The small candidate list is re-scanned every tick in the room.
  */
 public final class BeamsSolverFeature {
 
@@ -41,12 +31,8 @@ public final class BeamsSolverFeature {
     }
 
     /**
-     * One color per pair, every one clearly apart from the others (killer560, 2026-11-01: "sometimes the beam colors can be
-     * very similar. Make sure they are not. I just had one with two yellows in it"). The old list had gold AND yellow, and
-     * a pair took {@code candidate index % 8}, so two pairs whose indices were 8 apart drew the same color. Now each pair
-     * in the room takes the first palette color no other pair in the room holds ({@link #colorFor}), and the palette is
-     * eight hues far apart; a room has four pairs, so the first four (yellow, green, cyan, magenta) are what is seen. Red
-     * is not in it: red only ever means a misaligned pair.
+     * One color per pair, far apart from each other: each pair in the room takes the first palette color no other pair holds
+     * ({@link #colorFor}). Red is not in it: red only means a misaligned pair.
      */
     static final float[][] COLORS = {
             {1.0f, 1.0f, 0.0f}, // yellow
@@ -121,7 +107,6 @@ public final class BeamsSolverFeature {
     private static void tick(Minecraft client) { tickInner(client); }
 
     private static void tickInner(Minecraft client) {
-        // Boss check: the reference e42d3316 "reset when entering boss" (2026-09-14 port).
         if (!BeamsSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) {
             if (!"none".equals(LOG.roomKey)) {
                 LOG.room("none", "solver idle: enabled=" + BeamsSolverConfig.getInstance().isEnabled()
@@ -176,10 +161,7 @@ public final class BeamsSolverFeature {
             if (litA && litB) {
                 found.add(new ActivePair(a, b, -1, false, i));
             } else if (litA != litB && (usedUp(level, a) || usedUp(level, b))) {
-                // Misaligned (killer560, 2026-09-21: "if I misshoot something and they are not aligned properly, then
-                // the blocks and line they make should be red"): one lantern of this solution pair was used up
-                // with the WRONG partner (it turned to prismarine) while its right partner is still lit - that
-                // lantern can no longer be finished correctly. Red box on both, red line.
+                // Misaligned: one lantern of this pair was used up with the wrong partner while its right partner is still lit. Red box and line.
                 found.add(new ActivePair(a, b, -1, true, i));
             }
         }
@@ -224,11 +206,8 @@ public final class BeamsSolverFeature {
     }
 
     /**
-     * The lit pairs to draw under the Show setting (killer560, 2026-11-01: "an option for one at a time where it only shows
-     * one beam at a time till you are done. Add a next option as well where itll only show 2"). All: every pair. One At A
-     * Time: one pair until it is done (its lanterns go out), then the next. Next: that pair and the one after it. A pair
-     * once shown stays shown until done; a new one is the lit pair nearest {@code eye}. Misaligned (red) pairs are always
-     * drawn: they are a mistake to see, not a step to take.
+     * The lit pairs to draw under the Show setting. A pair once shown stays shown until done; a new one is the lit pair nearest
+     * {@code eye}. Misaligned (red) pairs are always drawn.
      */
     static List<ActivePair> pairsToDraw(List<ActivePair> pairs, BeamsSolverConfig.ShowMode mode, Vec3 eye) {
         if (mode == BeamsSolverConfig.ShowMode.ALL) return pairs;
@@ -240,13 +219,11 @@ public final class BeamsSolverFeature {
             }
         }
         if (!openingUsed && creeperFeet == null) {
-            // Waiting for the creeper to load (at most CREEPER_WAIT_SCANS scans): draw no step yet, because the nearest
-            // pair shown now would be replaced by the creeper's pair a few ticks later (killer560, 2026-11-09).
+            // Waiting for the creeper to load (at most CREEPER_WAIT_SCANS scans): the nearest pair shown now would be replaced by the creeper's pair.
             lit.clear();
         }
         if (!openingUsed) {
-            // Until the creeper is found (or given up on) nothing is locked in: a pick made before it loaded would
-            // keep the nearest pair first for good (the 2026-11-08 "not the one below it every time" case).
+            // Until the creeper is found (or given up on) nothing is locked in.
             shownOrder.clear();
         }
         if (!openingUsed && !lit.isEmpty()) {
@@ -288,10 +265,8 @@ public final class BeamsSolverFeature {
     }
 
     /**
-     * The pair One At A Time / Next opens with (killer560, 2026-11-04: "have the first set always include the one that
-     * the creepers feet and about straight above it"): the lit pair whose lower lantern is at the creeper's feet and upper
-     * lantern about straight above it - both within {@link #OPENING_REACH} blocks sideways of the creeper, least total
-     * sideways distance wins. Null with no creeper seen or no such pair; then the nearest pair opens as before.
+     * The pair One At A Time / Next opens with: the lit pair whose lower lantern is at the creeper's feet and upper lantern about
+     * straight above, within {@link #OPENING_REACH} sideways, least distance wins. Null with no creeper or no such pair.
      */
     static ActivePair openingPair(List<ActivePair> lit, Vec3 feet) {
         if (feet == null) return null;
@@ -355,8 +330,7 @@ public final class BeamsSolverFeature {
         return state.is(Blocks.PRISMARINE) || state.is(Blocks.PRISMARINE_BRICKS) || state.is(Blocks.DARK_PRISMARINE);
     }
 
-    /** Its own copy of {@link PuzzleCoords#real}, now delegating: the shared one carries the sim's floor
-     *  shift, and four private copies of the same three lines is how three of them came to be missing it. */
+    /** Delegates to {@link PuzzleCoords#real}, which carries the sim's floor shift. */
     private static BlockPos realPos(int x, int y, int z, int[] clayAndRotation) {
         return PuzzleCoords.real(x, y, z, clayAndRotation);
     }

@@ -11,10 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Injects at the TAIL of the one real vanilla method invoked whenever the player right-clicks a block -
- *  by this point the real interact packet has already been sent, so this only ever removes a solved
- *  position from the solver's own tracked list, never anything sent to the server itself. See
- *  {@link BoulderSolverFeature}'s own class doc for the real puzzle this is built on. */
+/** Injects at the TAIL of the vanilla block-interact method, after the packet is sent: only removes a solved position from {@link BoulderSolverFeature}'s list. */
 @Mixin(MultiPlayerGameMode.class)
 public abstract class BoulderSolverMixin {
 

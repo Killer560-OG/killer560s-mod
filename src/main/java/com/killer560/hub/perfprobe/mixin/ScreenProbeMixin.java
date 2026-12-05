@@ -8,9 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Times the open screen's whole draw in {@link PerfProbe} (probe on only, fps-gui-1015). javap 26.1.2 and 26.2: the
- *  final {@code extractRenderStateWithTooltipAndSubtitles(GuiGraphicsExtractor, int, int, float)} is what GameRenderer
- *  calls for the screen, in both versions. */
+/** Times the open screen's whole draw in {@link PerfProbe} (probe on only). */
 @Mixin(Screen.class)
 public abstract class ScreenProbeMixin {
 

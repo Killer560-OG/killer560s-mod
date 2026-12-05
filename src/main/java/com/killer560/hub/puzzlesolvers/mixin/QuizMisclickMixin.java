@@ -12,9 +12,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Quiz "Block Wrong Answers" (2026-10-25). Same hook as {@code TicTacToeMisclickMixin}: every right-click on a block goes
- * through {@code MultiPlayerGameMode#useItemOn}, and failing it at HEAD sends nothing.
- * {@link QuizSolverFeature#shouldBlockClick} answers true only next to a wrong answer pillar once the right one is known.
+ * Quiz "Block Wrong Answers". Same hook as {@code TicTacToeMisclickMixin}: failing {@code MultiPlayerGameMode#useItemOn} at HEAD sends nothing.
+ * {@link QuizSolverFeature#shouldBlockClick} decides.
  */
 @Mixin(MultiPlayerGameMode.class)
 public abstract class QuizMisclickMixin {

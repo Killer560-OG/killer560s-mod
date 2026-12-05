@@ -5,25 +5,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The walker's model of what the game does with a key press, read off the player each tick (killer560, 2026-10-17: "it
- * was always overshooting not accounting for if it has jump boost or what its speed is"). The old walker pressed W at a
- * carrot up to 8 blocks ahead whenever it faced within 70 degrees of it, and let go only when the runner said "in
- * reach": at Skyblock speed 500-600 one sprinting tick carries ~1.7 blocks and letting go still slides ~2 more, so every
- * corner was run past and every soul approached at full speed.
- * <p>
- * Vanilla's player travel, the same constants AP3's align model uses ({@code ap3/Ap3AlignMath}), javap 26.1.2:
- * <ul>
- *   <li>the input is the key vector (each axis -1/0/1, normalized, x0.98), turned by the body yaw;</li>
- *   <li>on the ground it pushes {@code speed * 0.216 / f^3} (f = the block's friction, 0.6 for most blocks, so exactly
- *       the MOVEMENT_SPEED attribute - Skyblock speed, the Speed effect and the sprint modifier all live there); in the
- *       air 0.02, 0.026 sprinting;</li>
- *   <li>the tick moves by the carried velocity PLUS that push, then the horizontal velocity is multiplied by
- *       {@code f * 0.91} on the ground and 0.91 in the air, and the vertical by 0.98 after gravity 0.08;</li>
- *   <li>a jump sets the vertical speed to the jump strength plus Jump Boost, and a sprinting one adds 0.2 along the
- *       facing.</li>
- * </ul>
- * The walker decides at START_CLIENT_TICK and its keys are read by the same tick's input, so a choice made now is the
- * push of the very next move: the model predicts one move ahead, then the slide that follows with no keys at all.
+ * The walker's model of what the game does with a key press, read off the player each tick. Vanilla travel with the
+ * same constants as {@code ap3/Ap3AlignMath}: it predicts the next move's push, then the slide with no keys.
  */
 final class WalkPhysics {
 
@@ -48,11 +31,7 @@ final class WalkPhysics {
         double vz;
         double jumpVelocity;
         boolean sprinting;
-        /**
-         * What the input vector is scaled by before it pushes: 1, or the SNEAKING_SPEED attribute (0.3) while he
-         * crouches - {@code LocalPlayer.modifyInput} scales the key vector when {@code isMovingSlowly()} (javap 26.3 and
-         * 26.2), on the ground and in the air alike.
-         */
+        /** Scale on the input vector: 1, or SNEAKING_SPEED (0.3) while crouching ({@code LocalPlayer.modifyInput}). */
         double inputScale = 1.0;
         /** SNEAKING_SPEED, read once (the walker sets {@link #inputScale} to it on a tick it crouches). */
         double sneakScale = 0.3;
@@ -93,16 +72,11 @@ final class WalkPhysics {
         return m;
     }
 
-    // ---- the jump, flown tick by tick (vanilla LivingEntity.travel: y += v, then v = (v - 0.08) * 0.98)
 
     static final double GRAVITY = 0.08;
     static final double DRAG_Y = 0.98;
 
-    /**
-     * Client ticks until feet that are at {@code y} moving up {@code vy} a tick come down through {@code landY} (the tick
-     * whose move takes them to or below it), or, when the arc never gets that high, the ticks to its top as a negative
-     * number. Bounded at 80 ticks.
-     */
+    /** Client ticks until feet at {@code y} moving up {@code vy} come down through {@code landY}; the negated ticks to the top if never reached. Bounded at 80. */
     static int ticksToLand(double y, double vy, double landY) {
         double h = y;
         double v = vy;
@@ -116,7 +90,7 @@ final class WalkPhysics {
             }
             v = (v - GRAVITY) * DRAG_Y;
             if (!above && v <= 0) {
-                return -t; // never gets up there: this is its top
+                return -t;
             }
         }
         return 80;
@@ -141,10 +115,7 @@ final class WalkPhysics {
         }
     }
 
-    /**
-     * The world direction a key combination pushes, unit length x0.98 (or zero), for body yaw {@code yawDeg}. Vanilla's
-     * {@code Entity.getInputVector}: x = strafe*cos - forward*sin, z = forward*cos + strafe*sin.
-     */
+    /** The world direction a key combination pushes (unit length x0.98 or zero) for body yaw {@code yawDeg}. */
     static double[] keyDirection(int forward, int strafe, float yawDeg) {
         double len = Math.sqrt(forward * forward + strafe * strafe);
         if (len == 0) return new double[]{0, 0};
@@ -156,11 +127,7 @@ final class WalkPhysics {
         return new double[]{s * cos - f * sin, f * cos + s * sin};
     }
 
-    /**
-     * The key combination (index into {@link #KEYS}, shifted left one bit, with bit 0 set for sprint) whose move this
-     * tick comes closest to {@code (wantX, wantZ)}; AutoWalker and ShortWalk both press it. {@code lastCombo} is held a
-     * little, so the keys do not flutter.
-     */
+    /** The key combination (index into {@link #KEYS} shifted left one bit, bit 0 = sprint) whose move comes closest to {@code (wantX, wantZ)}; {@code lastCombo} is held a little so keys do not flutter. */
     static int chooseCombo(Model model, float bodyYaw, double wantX, double wantZ, boolean sprintOk, int lastCombo) {
         int bestCombo = 0;
         boolean bestSprint = false;
@@ -179,9 +146,7 @@ final class WalkPhysics {
                 double ex = mx - wantX;
                 double ez = mz - wantZ;
                 double score = ex * ex + ez * ez;
-                // Faster than wanted costs more than slower: at Skyblock 600 one key is a 0.6-block push, so a tie
-                // between "too fast" and "too slow" decided the wrong way slid him onto the soul (testkit
-                // 1017-fairy-overshoot: rest 0.05 from it, aiming for 1.6).
+                // Faster than wanted costs more than slower: a tie decided the wrong way slid him past the soul.
                 if (wantLen > 1.0e-6 && (mx * wantX + mz * wantZ) / wantLen > wantLen) {
                     score *= 3.0;
                 }
@@ -201,10 +166,7 @@ final class WalkPhysics {
         return bestCombo << 1 | (bestSprint ? 1 : 0);
     }
 
-    /**
-     * The fastest move (blocks this tick) from which he still stops within {@code distance}: the move itself plus the
-     * slide after it. On normal ground that is distance / 2.2.
-     */
+    /** The fastest move (blocks this tick) from which he still stops within {@code distance}: the move plus its slide. */
     static double speedToStopWithin(double distance, double friction) {
         double k = friction * FRICTION_SCALE;
         return Math.max(0.0, distance) * (1.0 - k);

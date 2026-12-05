@@ -13,15 +13,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * What the walker reads from the WORLD instead of from the graph's heights (killer560, 2026-10-11: "the path it follows
- * is typically a hair higher than where the player actually runs so they are just jumping the whole time"). The
- * graph positions are the feet block, and the path points sit half a block above them, so a jump rule keyed on "the
- * path is higher than me" fired on every rise. Jumps now come from the block in front: only an obstacle taller than the
- * step height and no taller than this player's real jump is jumped.
- * <p>
- * The jump height is the player's OWN: jump strength attribute plus the Jump Boost effect, flown through vanilla's
- * gravity and drag - so a God Potion's Jump Boost (which Hypixel applies as the vanilla effect, or the client could not
- * jump higher at all) is sensed without reading any menu, and a ledge only a boosted jump clears is jumped only with it.
+ * What the walker reads from the world instead of the graph heights: only an obstacle taller than the step height and no
+ * taller than this player's real jump (jump strength plus Jump Boost) is jumped.
  */
 final class WalkTerrain {
 
@@ -66,10 +59,7 @@ final class WalkTerrain {
         return shape.isEmpty() ? pos.getY() : pos.getY() + shape.max(Direction.Axis.Y);
     }
 
-    /**
-     * How far above {@code feetY} the ground is in the column at {@code (x, z)}: the top of the solid stack starting at
-     * the feet block. 0 or less means nothing to climb.
-     */
+    /** How far above {@code feetY} the ground is in the column at {@code (x, z)}: the top of the solid stack from the feet block. 0 or less means nothing to climb. */
     static double rise(Level level, double x, double z, double feetY) {
         int bx = (int) Math.floor(x);
         int bz = (int) Math.floor(z);
@@ -77,8 +67,7 @@ final class WalkTerrain {
         double surface = feetY;
         for (int i = 0; i < 5; i++) {
             BlockPos p = new BlockPos(bx, by + i, bz);
-            // Only what stands under his footprint here counts: an open door's panel at the edge of the column is
-            // beside him, not a two-block wall in front of him (before 2026-11-01 every doorway read as one).
+            // Only what stands under his footprint counts: an open door's panel at the column edge is beside him.
             if (!solid(level, p) || !underFootprint(level, p, x, z)) break;
             surface = Math.max(surface, top(level, p));
         }
@@ -142,12 +131,7 @@ final class WalkTerrain {
         return Double.MAX_VALUE;
     }
 
-    /**
-     * Can a player walk (stepping, jumping no more than {@code jumpHeight}, dropping no more than {@link #MAX_DROP})
-     * in a straight line from feet {@code from} to {@code to}? Checks the center line and both shoulders (0.3 either
-     * side) at body height, so a corner the player's box would catch is not called clear. A ladder on the way is
-     * trusted (the graph put the path up it).
-     */
+    /** Can a player walk (stepping, jumping up to {@code jumpHeight}, dropping up to {@link #MAX_DROP}) straight from {@code from} to {@code to}? Checks the center line and both shoulders; a ladder is trusted. */
     static boolean walkable(Level level, Vec3 from, Vec3 to, double jumpHeight) {
         double dx = to.x - from.x;
         double dz = to.z - from.z;
@@ -182,7 +166,6 @@ final class WalkTerrain {
                 if (solid(level, body) && collidesNear(level, body, sx, sz, 0.02)) return false;
             }
         }
-        // Arrived on a different level than the path point (under a bridge, on a roof): not the same place.
         return Math.abs(y - to.y) <= 1.6;
     }
 
@@ -210,10 +193,7 @@ final class WalkTerrain {
         return best;
     }
 
-    /**
-     * The yaw that faces INTO a ladder (toward the wall it hangs on), or NaN for a climbable block with no facing
-     * (vines, scaffolding) - then the caller faces the block itself.
-     */
+    /** The yaw that faces into a ladder, or NaN for a climbable block with no facing (vines, scaffolding). */
     static float ladderYaw(Level level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         if (!state.hasProperty(LadderBlock.FACING)) return Float.NaN;

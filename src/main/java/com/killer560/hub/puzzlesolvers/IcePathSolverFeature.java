@@ -21,12 +21,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Hypixel dungeon "Ice Path" (silverfish) solver
- * (modified). The 17x17 board is read every tick at room-relative y=67
- * ({@code (23 - col, 67, 24 - row)}, non-air = wall). Whenever the silverfish (searched in a 16-block box around
- * relative (15,66,16)) comes to rest on a new cell, or the board changes, a BFS over "slide until blocked" moves finds
- * the shortest push sequence to the exit (row 0, col 7..9). The path is drawn as a green line and the next stop is
- * outlined red. Never hits the silverfish - see AutoPuzzles for the auto.
+ * Ice Path (silverfish) solver. The 17x17 board is read every tick at room-relative y=67 (non-air = wall). When the silverfish comes to
+ * rest on a new cell, or the board changes, a BFS over "slide until blocked" moves finds the shortest push sequence to the exit.
+ * Drawn as a green line with the next stop outlined red. Never hits the silverfish.
  */
 public final class IcePathSolverFeature {
 
@@ -46,10 +43,8 @@ public final class IcePathSolverFeature {
     private static boolean moving = false;
     private static RoomEntry lastRoomEntry = null;
     /**
-     * The board has changed since the path was last solved. Kept across ticks rather than read off one tick's
-     * {@code updateBoard}: the board is read before the silverfish is looked for, and a tick on which the fish is not
-     * found (or is sliding) returns before solving - so a change seen on that tick used to be thrown away, and a board
-     * that first read all air (chunks not yet on the client) and then filled in was never solved again.
+     * The board has changed since the path was last solved. Kept across ticks: a tick that finds no silverfish returns before solving,
+     * so a change seen then would otherwise be lost.
      */
     private static boolean boardDirty = false;
 
@@ -72,14 +67,7 @@ public final class IcePathSolverFeature {
 
     private static void tick(Minecraft client) { tickInner(client); }
 
-    /**
-     * One line per reason, per room, so a solver that draws nothing says why.
-     *
-     * <p>killer560 (2026-10-01): "Ice path solver didnt showw up." There are four separate ways this class
-     * can decline - no room, no clay/rotation, no silverfish, no path from where it is standing - and all
-     * four look identical from in front of it. Rate-limited to one of each per room so a per-tick refusal
-     * cannot fill a log.
-     */
+    /** One line per reason, per room, so a solver that draws nothing says why. */
     private static String lastSaid = null;
 
     private static void sayOnce(String why) {
@@ -152,10 +140,7 @@ public final class IcePathSolverFeature {
                             + " silverfish is at rest", countWalls());
         }
 
-        // 20, not 16. The board is 17 cells across, so its far corners sit exactly 8 from this center - the
-        // edge of a 16-wide box - and whether a silverfish standing there was found at all came down to its
-        // own hitbox overlapping the boundary. A couple of blocks of slack costs nothing and removes a
-        // find/no-find that depends on which corner the puzzle happened to start in.
+        // 20, not 16: the board's far corners sit exactly 8 from this center, on the edge of a 16-wide box.
         AABB searchBox = AABB.ofSize(Vec3.atCenterOf(PuzzleCoords.real(15, 66, 16, cr)), 20.0, 20.0, 20.0);
         List<Silverfish> found = level.getEntitiesOfClass(Silverfish.class, searchBox, e -> !e.isRemoved());
         if (found.isEmpty()) {
@@ -178,8 +163,7 @@ public final class IcePathSolverFeature {
             moving = true;
         } else {
             stillTicks++;
-            // Two still ticks mean rest anywhere; one is enough on the stop the solved path says comes next, where a wall
-            // ends the slide (puzzle-audit-1130b: the second tick held every hit a tick on his 11-30 run).
+            // Two still ticks mean rest anywhere; one is enough on the stop the solved path says comes next, where a wall ends the slide.
             List<Vec3> p = path;
             Vec3 stop = p != null && p.size() > 1 ? p.get(1) : null;
             if (stillTicks > 1 || stop != null && fish.blockPosition().getX() == (int) stop.x

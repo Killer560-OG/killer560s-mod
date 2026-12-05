@@ -11,13 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Injects at the TAIL of the same real vanilla right-click-a-block method Boulder Solver's mixin uses -
- *  by this point the real interact packet has already been sent, so this only ever records which lever
- *  time has been consumed, never anything sent to the server itself. Only counts a click whose real
- *  result was {@code SUCCESS} - a non-SUCCESS result means the click either didn't register server-side
- *  or was a real Hypixel double-fire onto the off hand (a known real quirk), neither of which should be
- *  counted as a real lever flick. See {@link WaterSolverFeature}'s own class doc for the real puzzle this
- *  is built on. */
+/** Injects at the TAIL of the vanilla block-interact method, after the packet is sent: only records which lever time has been consumed, and only for a click whose result was {@code SUCCESS} (a non-SUCCESS result is a miss or a Hypixel off-hand double-fire). See {@link WaterSolverFeature}. */
 @Mixin(MultiPlayerGameMode.class)
 public abstract class WaterSolverMixin {
 

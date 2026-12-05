@@ -8,24 +8,9 @@ import net.minecraft.util.Mth;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * The walker's turning: the BODY's real yaw and pitch (what every movement packet reports), moved every render frame
- * by elapsed time. While Auto Fairy Souls runs, the camera is held on its own view ({@code util/ViewFreeze}, the free
- * camera Auto Routes and the auto puzzles use), so none of this is on his screen.
- * <p>
- * killer560, 2026-10-17: "don't have the turn speed as it should attempt to make it look as human as possible so it
- * should be more jittery sometimes and not always perfectly smooth". The old ease was one fixed curve (32% of what was
- * left per tick, capped by the Turn Speed setting), the same shape for every turn. Each turn is now its own movement:
- * <ul>
- *   <li>its peak speed grows with the size of the turn, as a hand's does, and is drawn afresh each time (a quarter
- *       turn peaks somewhere around 15-35 degrees a tick);</li>
- *   <li>it speeds up and slows down at a drawn acceleration, so the speed profile is a ramp, never a step;</li>
- *   <li>about a third of the larger turns overshoot by 3-10% and come back;</li>
- *   <li>a small wandering offset (a few tenths of a degree, now and then a twitch) rides on top, and a turn now and
- *       then stops for a tick or three before going on.</li>
- * </ul>
- * <b>Rotation rules:</b> the only write is {@code current + step}; the running yaw is never wrapped or clamped, pitch
- * stays within +-90. {@link #lock} holds the body perfectly still (no offset either) so a click can go out with the
- * rotation the last movement packet already reported.
+ * The walker's turning: the body's real yaw and pitch, moved every render frame with human-like variance (drawn peak
+ * speed, ramped acceleration, overshoot, wander, pauses). The only write is {@code current + step}: yaw is never wrapped
+ * or clamped, pitch stays within +-90. {@link #lock} holds the body still so a click can reuse the last reported rotation.
  */
 public final class WalkCamera {
 
@@ -150,10 +135,7 @@ public final class WalkCamera {
                 Math.abs(targetPitch - player.getXRot()));
     }
 
-    /**
-     * Per render frame. {@code paused} (an etherwarp the Interactive Map's executor is turning for) re-bases and writes
-     * nothing, so that turn is neither fought nor read as somebody else's.
-     */
+    /** Per render frame. {@code paused} (an etherwarp turn by the map executor) re-bases and writes nothing. */
     public static void frame(boolean paused) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (!active || player == null) {
@@ -170,7 +152,7 @@ public final class WalkCamera {
         long now = System.nanoTime();
         double dt = lastFrameNanos == 0L ? 1.0 : (now - lastFrameNanos) / 50_000_000.0;
         lastFrameNanos = now;
-        dt = Mth.clamp(dt, 0.0, 3.0); // an alt-tab or lag spike must not become one big jump
+        dt = Mth.clamp(dt, 0.0, 3.0); // an alt-tab or lag spike must not become one jump
         if (dt <= 0.0) return;
 
         float currentYaw = player.getYRot();

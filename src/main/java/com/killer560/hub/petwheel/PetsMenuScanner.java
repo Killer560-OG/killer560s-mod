@@ -22,17 +22,8 @@ import java.util.regex.Pattern;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Passively reads whatever page of the real {@code /pets} menu is currently open into
- * {@link PetWheelConfig#recordSeenPet}, so {@link PetWheelScreen}'s edit mode has real pets to choose from
- * (via a right-click into the real {@code /pets} menu - see {@link PetWheelEditor}) - killer560's
- * "read his pets the next time he opens /pets" - without this class ever clicking anything itself (that part
- * is {@link PetSummoner}, driven by a wheel selection, not by opening the menu).
- * <p>
- * Real title regex ported verbatim from this repo's own already-verified copies ({@code MaskSwapper.PETS_TITLE},
- * itself off a real screenshot via the deleted {@code i4sensors.I4AutoMask}, and independently
- * {@code experiments.GuardianPetSwapper.PETS_TITLE_PATTERN} off a real screenshot from 2026-09-06): the real
- * {@code /pets} screen is titled exactly {@code "Pets"} or {@code "(N/M) Pets"} (page prefix, not suffix) - not
- * re-derived here, reused because two independent real-screenshot checks in this codebase already agree on it.
+ * Passively reads the open real {@code /pets} page into {@link PetWheelConfig#recordSeenPet} so the edit mode has pets to
+ * choose from; never clicks. The title is exactly {@code "Pets"} or {@code "(N/M) Pets"}.
  */
 public final class PetsMenuScanner {
 
@@ -41,12 +32,10 @@ public final class PetsMenuScanner {
     private static final Pattern LEVEL_PREFIX = Pattern.compile("^\\[Lvl (\\d+)]\\s*(.*)$");
     private static final int PLAYER_INVENTORY_SLOTS = 36;
 
-    /** The container screen last judged, and whether its title said Pets. A screen's title never changes (a page
-     *  turn is a new screen object), so the regex runs once per screen instead of every tick in every chest. */
+    /** The container screen last judged and whether its title said Pets (run once per screen). */
     private static AbstractContainerScreen<?> judgedScreen = null;
     private static boolean judgedIsPets = false;
-    /** The stack each container slot held when it was last scanned: a slot whose stack is the same object has not
-     *  been touched by a slot packet, so its petInfo JSON and skin are not parsed again every tick. */
+    /** The stack each slot held when last scanned: the same object means no slot packet, so no re-parse. */
     private static ItemStack[] scannedStacks = new ItemStack[0];
 
     private PetsMenuScanner() {
@@ -60,8 +49,7 @@ public final class PetsMenuScanner {
         scannedStacks = new ItemStack[0];
     }
 
-    /** Called every client tick by {@link PetWheelFeature}; no-ops unless Pet Wheel is enabled and the real
-     *  Pets screen is the one currently open - this package touches nothing while the feature is off. */
+    /** Called every client tick by {@link PetWheelFeature}; no-ops unless Pet Wheel is on and the Pets screen is open. */
     public static void tick(Minecraft client) {
         if (!(McCompat.screen(client) instanceof AbstractContainerScreen<?> screen)) {
             if (judgedScreen != null) {
@@ -96,8 +84,7 @@ public final class PetsMenuScanner {
         }
     }
 
-    /** @return a {@link PetEntry} for a real pet head slot, or null (empty slot, not a pet head, or - Next
-     *  Page/other navigation item - no identifiable {@code ExtraAttributes.uuid}). */
+    /** @return a {@link PetEntry} for a real pet head slot, or null. */
     static PetEntry scanSlot(ItemStack stack) {
         if (stack.isEmpty() || !stack.is(Items.PLAYER_HEAD)) return null;
         String uuid = ItemProtect.itemUuid(stack);
@@ -123,8 +110,7 @@ public final class PetsMenuScanner {
                         tier = petInfo.get("tier").getAsString();
                     }
                 } catch (RuntimeException ignored) {
-                    // petInfo isn't always present/parseable (e.g. a non-pet head shouldn't reach here anyway,
-                    // but a malformed blob must never break the rest of the scan).
+                    // petInfo may be missing or malformed; never break the rest of the scan.
                 }
             }
         }
@@ -137,8 +123,7 @@ public final class PetsMenuScanner {
         return data == null ? null : data.copyTag();
     }
 
-    /** Same {@code PROFILE -> partialProfile() -> properties -> "textures"} chain {@code BloodCampFeature}
-     *  already uses for real skull identification, stopping at the texture string itself. */
+    /** The {@code PROFILE -> partialProfile() -> properties -> "textures"} chain, down to the texture string. */
     private static String skullTexture(ItemStack stack) {
         ResolvableProfile profile = stack.get(DataComponents.PROFILE);
         if (profile == null) return null;

@@ -12,27 +12,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import java.util.Locale;
 
 /**
- * The custom stat bars and text readouts under Health and Mana Bars (killer560, 2026-10-04: "make custom
- * health, intel, vitality, defense, true defense, and other such bars that a player may find useful ... make
- * options for custom text, custom bars and whatnot all scalable"). Every readout is its own {@link HudElement},
- * so each one moves and scales on its own in the HUD editor (the settings row's own scale slider was removed on
- * 2026-10-07; it wrote this same HudConfig scale), and is drawn in game by {@code HudInGameRenderer}.
- * <p>
- * Only what Hypixel actually puts on the action bar can be shown live: health, mana, defense, overflow mana,
- * vitality and one further "current/max" resource with its own icon (see {@link PlayerStatsFeature}). True Defense
- * never appears there - it is only in the /stats menu - so it has no bar. Intelligence is not on the action bar
- * either, but max mana is 100 + Intelligence, so it is derived from the mana segment. The Defense bar shows damage
- * reduction, defense / (defense + 100), since defense itself has no maximum.
- * <p>
- * Vitality and the XP readouts came on 2026-10-07 (killer560: "It needs to detect vitality ... it needs a dedicated
- * vitality one. Also there should be a custom XP bar one as well."). The XP bar and text read the client's own
- * experience level and progress ({@code Player.experienceLevel} / {@code experienceProgress}, the same public fields
- * on 26.1.2 and 26.2, javap) - whatever the server put there, which on Hypixel is not always experience (some areas
- * use it as a countdown), so nothing is assumed about its meaning. They are appended to the enum so no existing
- * readout's ordinal - and so its default row - moves.
- * <p>
- * Every bar is a {@link ResizableHudElement}: its length and thickness are dragged by the box's edges in the HUD
- * editor and stored per bar ({@link PlayerStatsConfig#getBarWidth(Readout)}).
+ * The custom stat bars and text readouts. Each readout is its own {@link HudElement} (moves and scales in the HUD editor,
+ * drawn by {@code HudInGameRenderer}); only what Hypixel puts on the action bar can be shown live (see
+ * {@link PlayerStatsFeature}). Max mana derives Intelligence; the Defense bar shows defense / (defense + 100); XP readouts
+ * show the client's own level and progress. New readouts are appended so no ordinal moves. Bars are
+ * {@link ResizableHudElement}s with per-bar length and thickness.
  */
 public final class StatElements {
 
@@ -56,7 +40,7 @@ public final class StatElements {
         XP_BAR("xp_bar", "statbar_xp", "XP Bar", true, 0xFF80FF20),
         VITALITY_TEXT("vitality_text", "stattext_vitality", "Vitality Text", false, 0xFFE0405A),
         XP_TEXT("xp_text", "stattext_xp", "XP Text", false, 0xFF80FF20),
-        /** Hypixel sends the fuel only while a drill is held, so the bar shows only then (drillfuel-1104). */
+        /** Hypixel sends the fuel only while a drill is held, so the bar shows only then. */
         DRILL_FUEL_BAR("drill_fuel_bar", "statbar_drillfuel", "Drill Fuel Bar", true, 0xFF00AA00);
 
         public final String key;
@@ -82,53 +66,33 @@ public final class StatElements {
     }
 
     /**
-     * Room round the number on a bar (2026-10-07, killer560: "I don't like how that text almost feels trapped by the
-     * boxes, they need to be a bit bigger"). A digit is 7 rows, the comma in "10,464" one row lower and its shadow
-     * one more, so the number is {@link #VALUE_ROWS} tall (measured: 18 px at GUI scale 2, testkit 444); a bar that shows it is at least {@link #MIN_VALUE_THICKNESS} thick, which leaves
-     * {@link #VALUE_PAD_Y} units above and below it, and the number is only drawn where {@link #VALUE_PAD_X} units are
-     * left at each end (else just the current value, else nothing). All in the bar's own units, so the room scales with
-     * the bar at every GUI scale, HUD scale and Auto Scale. Before this a Show Value bar was max(thickness, 9) tall
-     * with the default thickness 8: the number filled all but one row of it.
+     * Room round the number on a bar: the number is {@link #VALUE_ROWS} tall, a bar showing it is at least
+     * {@link #MIN_VALUE_THICKNESS} thick (leaving {@link #VALUE_PAD_Y} above and below), and it is drawn only where
+     * {@link #VALUE_PAD_X} units are left at each end (else the current value, else nothing). All in the bar's own units.
      */
     public static final int VALUE_ROWS = 9;
-    /** 1 since 2026-10-13 (was 2): killer560 asked for the default bars "a hair thinner", and with Show Value on (the
-     *  default) every bar is drawn at this floor, not at Bar Height - so the floor is what makes the default thinner
-     *  (14 -> 12). A Bar Height above it, or Show Value off, is drawn exactly as set. */
+    /** With Show Value on every bar is drawn at this floor, not at Bar Height; a larger Bar Height or Show Value off is drawn as set. */
     public static final int VALUE_PAD_Y = 1;
     public static final int VALUE_PAD_X = 4;
-    /** Even, so half of it is a whole GUI pixel at Auto Scale 0.5 (13 drew 6.5 units and edge drags in the HUD editor
-     *  moved by a pixel less than dragged, testkit 399): the digits' body centered, 2.5 units above it and below. */
+    /** Even, so half of it is a whole GUI pixel at Auto Scale 0.5 (edge drags stay exact). */
     public static final int MIN_VALUE_THICKNESS = VALUE_ROWS + 2 * VALUE_PAD_Y + 1;
 
-    /** Rows of a digit (and of the capital letters): the body the eye centers. The comma's tail and the shadow hang
-     *  below it, so centering the full {@link #VALUE_ROWS} put the digits a row high. */
+    /** Rows of a digit: the body the eye centers (the comma's tail and shadow hang below it). */
     public static final int DIGIT_ROWS = 7;
 
-    /** The number's outline (2026-10-12, killer560: "Can the text stand out a hair more ... I feel like it is a hair hard
-     *  to read"): a 1-unit ring in all eight directions round every glyph, so white digits read on the brightest fill,
-     *  the gloss band and the sky alike. Vanilla's drop shadow was one quarter-bright copy down-right only. */
+    /** The number's outline: a 1-unit ring in all eight directions so white digits read on any fill. */
     public static final int OUTLINE = 0xFF000000;
     private static final int[] OUT_DX = {-1, 0, 1, -1, 1, -1, 0, 1};
     private static final int[] OUT_DY = {-1, -1, -1, 0, 0, 1, 1, 1};
 
-    /**
-     * Draws {@code value} centered on the bar box {@code (x, top, w, h)} at text scale {@code s} (killer560, 2026-10-07:
-     * "Can you center the text for my custom health bars in their new slightly larger state"). Centered is the glyphs: the
-     * digits' 7 rows vertically (not the 9 the comma and shadow need, which sat them a row high), and their ink
-     * horizontally - a string's width ends in one unit of spacing after its last glyph, which is not ink. The outline
-     * is the same on every side, so it does not move the center.
-     */
+    /** Draws {@code value} centered on the bar box {@code (x, top, w, h)} at text scale {@code s}: the digits' 7 rows vertically and their ink horizontally. */
     static void drawCentred(GuiGraphicsExtractor g, Font font, String value, int x, int top, int w, int h, float s,
                             int color) {
         int ink = Math.max(0, font.width(value) - 1);
         drawAt(g, font, value, x + (w - ink * s) / 2f, top, h, s, color);
     }
 
-    /**
-     * Draws {@code value} with its left ink at {@code fx}, its digits centered on the rows {@code top..top+h}, at scale
-     * {@code s}, outlined. The position is snapped to the nearest screen pixel through the current pose, so the glyphs
-     * sit on whole pixels at every GUI scale.
-     */
+    /** Draws {@code value} with its left ink at {@code fx}, digits centered on {@code top..top+h}, outlined, snapped to a whole screen pixel. */
     static void drawAt(GuiGraphicsExtractor g, Font font, String value, float fx, int top, int h, float s, int color) {
         float fy = top + (h - DIGIT_ROWS * s) / 2f;
         var pose = g.pose();
@@ -149,13 +113,7 @@ public final class StatElements {
         }
     }
 
-    /**
-     * {@code text} at the current pose's origin with the one-unit outline all round it. A string with a non-ASCII
-     * character (Show Symbols' ❈, ✎, ♨) also gets a half-unit ring inside that one: those can come from Unifont, whose
-     * pixels are half a unit, and the one-unit ring steps over a half-unit gap between two strokes, so the bar's fill
-     * showed between the ❈'s arms right against its white (1.1:1 on green, testkit 895, 2026-10-22). For whole-unit
-     * glyphs the half ring lies under the whole one and changes nothing.
-     */
+    /** {@code text} at the pose origin with the one-unit outline; a string with a non-ASCII glyph (Unifont) also gets a half-unit ring inside it so the fill does not show between strokes. */
     static void outlined(GuiGraphicsExtractor g, Font font, String text, int color) {
         for (int k = 0; k < OUT_DX.length; k++) {
             g.text(font, text, OUT_DX[k], OUT_DY[k], OUTLINE, false);
@@ -182,11 +140,7 @@ public final class StatElements {
         return true;
     }
 
-    /**
-     * The number's scale: 1 for Normal; for Small about 0.85, rounded down so a font pixel is a whole number of screen
-     * pixels where that still leaves at least 0.6 (3 of 4 at 4 screen pixels a unit, 2 of 3 at 3). At 2 pixels a unit
-     * the only whole step is a half, too small, so Small is 0.85 there.
-     */
+    /** The number's scale: 1 for Normal; Small about 0.85, rounded down so a font pixel is a whole number of screen pixels where that leaves at least 0.6. */
     static float textScale(GuiGraphicsExtractor g, PlayerStatsConfig cfg) {
         if (cfg.getBarTextSize() != PlayerStatsConfig.TextSize.SMALL) return 1f;
         float p = g.pose().m00() * Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
@@ -198,7 +152,7 @@ public final class StatElements {
 
     static final float SMALL_SCALE = 0.85f;
 
-    // ---- Where the readouts drew this frame, in GUI units: the held-item name hides where it would cover one. ----
+    // Where the readouts drew this frame, in GUI units: the held-item name hides where it would cover one.
 
     private static final int MAX_DRAWN = 32;
     private static final float[] drawnRects = new float[MAX_DRAWN * 4];
@@ -234,24 +188,17 @@ public final class StatElements {
         return false;
     }
 
-    /** The thickness bar {@code r} is drawn at, in its own units: in Predefined every bar shares the tab's Bar Height
-     *  (killer560, 2026-10-07: "They are different scales when you use the predefined snap"); in Custom its own
-     *  HUD-editor size. A bar showing its number is never thinner than {@link #MIN_VALUE_THICKNESS}. */
+    /** The thickness bar {@code r} is drawn at: the tab's Bar Height in Predefined, its own HUD-editor size in Custom; never under {@link #MIN_VALUE_THICKNESS} while the number shows. */
     public static int thickness(Readout r) {
         PlayerStatsConfig cfg = PlayerStatsConfig.getInstance();
         int h = StatLayout.predefined() ? cfg.getBarHeight() : cfg.getBarHeight(r);
         return cfg.isBarShowValue() ? Math.max(h, MIN_VALUE_THICKNESS) : h;
     }
 
-    /** What fits on a bar {@code w} units long with {@link #VALUE_PAD_X} at each end: {@code value}, else its short
-     *  form ({@link #shortValue}), else null. */
+    /** What fits on a bar {@code w} units long: {@code value}, else its {@link #shortValue}, else null. */
     static String fitValue(Font font, String value, int w, float s) { return fitValue(font, value, null, w, s); }
 
-    /**
-     * {@link #fitValue(Font, String, int, float)} with the bar's symbol (Show Symbols, null for none) in front where it
-     * fits: the whole value with it, the whole value, the short form with it, the short form, else null. The number comes
-     * before the symbol, so a bar that showed its max before Show Symbols still does.
-     */
+    /** {@link #fitValue(Font, String, int, float)} with the bar's symbol in front where it fits: whole value with it, whole value, short form with it, short form, else null. */
     static String fitValue(Font font, String value, String symbol, int w, float s) {
         if (value == null) return null;
         String shortForm = shortValue(value);
@@ -263,12 +210,7 @@ public final class StatElements {
         return null;
     }
 
-    /**
-     * The value's short form, for a bar too short for all of it: the part before its slash (the current value), else
-     * the part before " (" - the Defense bar's "996 (90.9%)" and the XP bar's "Level 30 (45%)" have no slash, so until
-     * 2026-10-19 a short bar showed no number for them at all (killer560: "the defense bar is not filling in the defense
-     * number"). Null when there is no shorter form.
-     */
+    /** The value's short form: the part before its slash, else before " ("; null when there is none. */
     static String shortValue(String value) {
         int slash = value.indexOf('/');
         if (slash > 0) return value.substring(0, slash);
@@ -276,8 +218,7 @@ public final class StatElements {
         return paren > 0 ? value.substring(0, paren) : null;
     }
 
-    /** The symbol Show Symbols puts in front of bar {@code r}'s number - Hypixel's own stat glyphs, the ones the text
-     *  readouts already use - or null for a bar without one (the Other bar's number already ends in its icon). */
+    /** The symbol Show Symbols puts before bar {@code r}'s number, or null (the Other bar's number already ends in its icon). */
     static String symbol(Readout r) {
         return switch (r) {
             case HEALTH_BAR -> "❤ ";
@@ -288,12 +229,7 @@ public final class StatElements {
         };
     }
 
-    /**
-     * The absorption to show on the health bar, in health points: what Hypixel's action bar says is past max health
-     * (current over max), or the player's own absorption ({@code getAbsorptionAmount}, in vanilla half-hearts) as a
-     * share of the vanilla max health applied to the SkyBlock max, whichever is larger - they describe the same thing,
-     * so they are never added. 0 when there is none.
-     */
+    /** The absorption for the health bar in health points: the larger of what the action bar says is past max health and the player's own absorption scaled to the SkyBlock max (never added). 0 when none. */
     static long absorption() {
         long cur = PlayerStatsFeature.healthCur;
         long max = PlayerStatsFeature.healthMax;
@@ -320,9 +256,7 @@ public final class StatElements {
         return t == null ? 1 : measured(r, t);
     }
 
-    // The width of each text readout's string, measured once per string and font (a frame asks for it from the layout, the
-    // element's box and the noted draw rect, and an off readout in the editor's label path asks for it too). Strings
-    // are rebuilt only when a value changes (liveTextCached), so identity is the key. Render thread.
+    // Width of each text readout's string, measured once per string and font; strings are rebuilt only on a value change, so identity is the key. Render thread.
     private static final String[] widthSource = new String[Readout.values().length];
     private static net.minecraft.client.gui.Font widthFont;
     private static final int[] widthValue = new int[Readout.values().length];
@@ -358,8 +292,7 @@ public final class StatElements {
 
         @Override
         public int resizeHeight() {
-            // The thickness as drawn (never under MIN_VALUE_THICKNESS while the number shows), so an edge drag starts
-            // from the box he sees and moves it by exactly the dragged amount (testkit 399).
+            // The thickness as drawn, so an edge drag starts from the box he sees.
             return thickness(r);
         }
 
@@ -400,7 +333,7 @@ public final class StatElements {
         @Override
         public int width() {
             if (r.bar) return barWidthNow();
-            // The drawn readout (2026-10-07 box audit: it was a fixed 90); its label when there is no value yet.
+            // The drawn readout, or its label when there is no value yet.
             return textWidth(r, true);
         }
 
@@ -418,8 +351,7 @@ public final class StatElements {
 
         @Override
         public float layoutScale() {
-            // Predefined: one scale for every readout (the tab's Predefined Scale, which scrolling any of them in the
-            // HUD editor changes), so a row never mixes sizes. Custom: each one's own HUD-editor scale.
+            // Predefined: one scale for every readout (the tab's Predefined Scale). Custom: each one's own HUD-editor scale.
             return StatLayout.predefined() ? PlayerStatsConfig.getInstance().getPredefinedScale() : 0f;
         }
 
@@ -441,8 +373,7 @@ public final class StatElements {
         @Override
         public void render(GuiGraphicsExtractor graphics, int x, int y) {
             PlayerStatsConfig cfg = PlayerStatsConfig.getInstance();
-            // No "a screen is open" gate here (2026-10-07): the bars draw behind an open inventory like vanilla's hearts.
-            // HudInGameRenderer is the in-game caller and decides that; the HUD editor is the other.
+            // No screen gate: the bars draw behind an open inventory; HudInGameRenderer decides that.
             if (!cfg.isEnabled() || !cfg.isReadoutOn(r)) return;
             boolean preview = HudVisibility.editorOpen();
             if (!preview && StatLayout.predefined() && StatLayout.placed(r) == null) {
@@ -474,8 +405,7 @@ public final class StatElements {
             return true;
         }
 
-        /** Sleek / Bold ({@link BarPainter}): the overflow layer is absorption on the health bar and overflow mana on
-         *  the mana bar, each as a share of max; the number goes inside the track or beside it. */
+        /** Sleek / Bold ({@link BarPainter}): the overflow layer is absorption on health, overflow mana on mana. */
         private void drawStyled(GuiGraphicsExtractor g, PlayerStatsConfig cfg, PlayerStatsConfig.BarStyle style, int x,
                                 int y, int w, int h, long cur, long max, String value, boolean read, boolean preview) {
             float fill = max > 0 ? (float) Math.max(0.0, Math.min(1.0, (double) cur / max)) : 0f;
@@ -499,7 +429,7 @@ public final class StatElements {
             float ts = textScale(g, cfg);
             if (cfg.isBarShowValue()) {
                 Font font = Minecraft.getInstance().font;
-                // Show Symbols (killer560, 2026-10-19: "add an option to show symbols as well for the bars").
+                // Show Symbols.
                 String symbol = cfg.isBarSymbols() ? symbol(r) : null;
                 if (cfg.getBarValuePosition() == PlayerStatsConfig.ValuePosition.BESIDE) {
                     String full = withSymbol(r, value, symbol);
@@ -525,7 +455,7 @@ public final class StatElements {
         }
     }
 
-    // ---- Bar numbers, built only when what they show changes (bars draw every frame). Render thread. ----
+    // ---- Bar numbers, built only when what they show changes. Render thread. ----
 
     private static final int N = Readout.values().length;
     private static final long[] keyA = new long[N];
@@ -542,9 +472,7 @@ public final class StatElements {
     private static final String[] symOut = new String[N];
     private static final float[] fitScale = new float[N];
     private static final float[] reserveScale = new float[N];
-    // Beside numbers in one column (2026-10-12, left to us by killer560: bars stacked with the number beside them end at
-    // one length). Each bar records its left edge in GUI units and the room its own number needs; a bar takes the widest
-    // need among the bars drawn in the last quarter second whose left edges are within COLUMN_SLACK of its own.
+    // Beside numbers share one column: a bar takes the widest need among bars drawn in the last quarter second whose left edges are within COLUMN_SLACK.
     private static final float[] colLeft = new float[N];
     private static final float[] colNeed = new float[N];
     private static final long[] colAt = new long[N];
@@ -559,10 +487,7 @@ public final class StatElements {
     private static long outCur;
     private static long outMax;
 
-    /**
-     * Reads bar {@code r} into {@link #outCur}/{@link #outMax} and returns the number drawn on it, or null when nothing
-     * has been read for it. The string is rebuilt only when what it shows changed, so a steady bar allocates nothing.
-     */
+    /** Reads bar {@code r} into {@link #outCur}/{@link #outMax} and returns the number drawn on it, or null. Rebuilt only when it changes. */
     static String readBar(Readout r) {
         long cur;
         long max;
@@ -572,8 +497,7 @@ public final class StatElements {
             case HEALTH_BAR -> {
                 cur = PlayerStatsFeature.healthCur;
                 max = PlayerStatsFeature.healthMax;
-                // Only the action bar's own health is drawn: no vanilla fallback (killer560, 2026-10-18). Until it
-                // has been read, cur is -1 and the bar draws nothing.
+                // Only the action bar's own health is drawn (no vanilla fallback); cur is -1 until read.
                 a = cur;
             }
             case MANA_BAR -> {
@@ -657,8 +581,7 @@ public final class StatElements {
         return symOut[i];
     }
 
-    /** Room a Beside number needs after the bar: the widest number the bar has shown since its max last changed, so the
-     *  bar does not change length as the digits do. */
+    /** Room a Beside number needs: the widest number shown since the max last changed, so the bar length stays steady. */
     static int besideReserve(Readout r, Font font, String value, float s) {
         int i = r.ordinal();
         if (reserveSource[i] != value || reserveScale[i] != s) {
@@ -676,8 +599,7 @@ public final class StatElements {
         return reserveWidth[i];
     }
 
-    /** The Beside room bar {@code r} (left edge {@code x} in its own units) uses: the widest {@code need} among the bars
-     *  of its column, in its own units. Records its own need for the others. */
+    /** The Beside room bar {@code r} (left edge {@code x}) uses: the widest {@code need} in its column; records its own need. */
     static int columnReserve(GuiGraphicsExtractor g, Readout r, int x, int need, long now) {
         var pose = g.pose();
         float sx = pose.m00();
@@ -697,8 +619,7 @@ public final class StatElements {
         return Math.max(need, (int) Math.ceil(best / sx - 1e-3f));
     }
 
-    /** The readout a text element draws: the live value, or (in the HUD editor) its label until there is one; null
-     *  when it draws nothing. */
+    /** The readout a text element draws: the live value, or its label in the HUD editor; null when nothing. */
     private static String text(Readout r, boolean preview) {
         String text = liveTextCached(r);
         if (text == null && preview) {
@@ -707,9 +628,7 @@ public final class StatElements {
         return text;
     }
 
-    // The text readouts' strings, rebuilt only when a number they show changes: a frame asked for each one three times
-    // (hasValue for the layout, textWidth, the draw), and each answer was one or two String.format("%,d") calls
-    // (2026-10-15). Keys are the inputs liveText reads for that readout. Render thread only; anywhere else just builds.
+    // The text readouts' strings, rebuilt only when a number they show changes (the layout, width and draw all ask). Render thread only.
     private static final long[] textKeyA = new long[N];
     private static final long[] textKeyB = new long[N];
     private static final Object[] textKeyC = new Object[N];
@@ -802,8 +721,7 @@ public final class StatElements {
         return text;
     }
 
-    /** The client player's experience progress, 0..1. Clamped: it is whatever the server sent, and a server repurposing
-     *  the bar can send anything. */
+    /** The client player's experience progress, 0..1, clamped (a server can repurpose the bar). */
     private static float xpProgress(net.minecraft.world.entity.player.Player p) {
         float progress = p.experienceProgress;
         if (Float.isNaN(progress)) {

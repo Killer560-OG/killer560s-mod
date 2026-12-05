@@ -17,23 +17,9 @@ import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 
 /**
- * Advanced Position HUD - killer560: "add an advanced position mod. This should display my coordinates
- * as a hud... more precise than what f3 gives." One movable HUD element showing the local player's exact
- * X/Y/Z at a configurable decimal precision (0-8, default 5 - F3 only shows 3), plus optional facing
- * (yaw/pitch), block position and velocity lines. See {@link PositionConfig}. Ships OFF.
- *
- * <p><b>Yaw.</b> Per the mod's rotation rule (never clamp/wrap a simulated yaw), the "Yaw" value shown here
- * is the player's raw {@code getYRot()} exactly as Minecraft holds it - an uncapped running value that can
- * exceed +-360 after enough turning - with the conventional 0-360-ish wrapped value added in brackets for
- * readability, e.g. {@code "Yaw 725.12345 (5.12345)"}. This is a read-only display; nothing here ever
- * writes a rotation.
- *
- * <p><b>Performance.</b> This draws every frame, so number formatting is cached per decimal-place count
- * (a fresh {@link DecimalFormat} is expensive to build but cheap to reuse - {@code java.util.Formatter},
- * which {@code String.format} builds from scratch on every single call, is exactly what this avoids) and
- * the rendered line array is only rebuilt when a tracked input (position, facing, velocity, block, or a
- * setting) actually changed since the last frame - {@link #lastLines} is returned as-is otherwise. All of
- * this runs on the render thread only, so no synchronization is needed.
+ * Advanced Position HUD: one movable element showing exact X/Y/Z at 0-8 decimals plus optional facing, block position
+ * and velocity lines. Yaw is the raw uncapped {@code getYRot()} with the wrapped value in brackets; display only. Formatters
+ * are cached per decimal count and lines rebuilt only when a tracked input changes (render thread only).
  */
 public final class PositionFeature {
 
@@ -42,14 +28,12 @@ public final class PositionFeature {
     private static final DecimalFormat[] FORMATTERS = new DecimalFormat[PositionConfig.MAX_DECIMAL_PLACES + 1];
     private static final StringBuilder LINE_BUILDER = new StringBuilder(48);
 
-    // Dirty-check cache (render thread only) - see the class doc's Performance note.
     private static boolean cacheValid = false;
     private static double lastX = Double.NaN;
     private static double lastY = Double.NaN;
     private static double lastZ = Double.NaN;
     private static float lastYaw;
-    /** The real body yaw and whether the camera was held, both shown only during a freeze - so both belong in
-     *  the cache key, or the line would go stale the moment either changed on its own. */
+    /** The real body yaw and whether the camera was held, shown only during a freeze; part of the cache key. */
     private static float lastBodyYaw;
     private static boolean lastFrozen;
     private static float lastPitch;
@@ -75,9 +59,7 @@ public final class PositionFeature {
     private PositionFeature() {
     }
 
-    /** Fixed-decimal formatter for {@code decimalPlaces} - built once per distinct value and reused for
-     *  the life of the game, never per-frame. {@link Locale#ROOT} symbols keep the separator a plain '.'
-     *  regardless of the player's system locale (no grouping commas, no scientific notation). */
+    /** Fixed-decimal formatter per {@code decimalPlaces}, built once; {@link Locale#ROOT} keeps a plain '.'. */
     private static DecimalFormat formatter(int decimalPlaces) {
         int idx = Math.max(PositionConfig.MIN_DECIMAL_PLACES, Math.min(PositionConfig.MAX_DECIMAL_PLACES, decimalPlaces));
         DecimalFormat fmt = FORMATTERS[idx];
@@ -108,23 +90,13 @@ public final class PositionFeature {
         double x = player.getX();
         double y = player.getY();
         double z = player.getZ();
-        // While the camera is held, the number he wants is where he is LOOKING, not where his body is pointed.
-        //
-        // killer560 (2026-09-29): "make the hud coordinate thing show the yaw that i am facing updated even
-        // while i am frozen so it is my current one instead of the one I am frozen on." During a freeze his
-        // mouse steers the held view (ViewFreeze.turnView) while the automation holds his real body at one
-        // angle, so getYRot() sits still no matter where he turns - the HUD looked stuck.
-        //
-        // The body yaw is still worth seeing, because it is the one the server receives and the one an AP3
-        // node is made from, so while frozen it is shown after the view value rather than replaced by it.
+        // While the camera is held the yaw shown is where he is LOOKING; the body yaw (what the server gets) follows it.
         float bodyYaw = player.getYRot();
         float bodyPitch = player.getXRot();
         float heldYaw = ViewFreeze.viewYaw();
         float heldPitch = ViewFreeze.viewPitch();
         if (com.killer560.hub.ap3.Ap3FreezeState.isFrozen()) {
-            // Freeze State keeps its own free camera (Ap3FreezeState.turnView), not ViewFreeze's, so the HUD sat on the
-            // frozen character's angles (killer560, 2026-10-26: "make it so yaw on advanced pos ... updates while i am in
-            // freeze state", "same with pitch"). Its view is the one he is looking along and the one /ap3 add records.
+            // Freeze State keeps its own free camera (Ap3FreezeState.turnView); its view is what /ap3 add records.
             heldYaw = com.killer560.hub.ap3.Ap3FreezeState.viewYaw();
             heldPitch = com.killer560.hub.ap3.Ap3FreezeState.viewPitch();
         } else if (Float.isNaN(heldYaw)) {
@@ -151,9 +123,7 @@ public final class PositionFeature {
             return lastLines;
         }
 
-        // Only the lines whose own inputs changed are re-formatted (2026-10-15): turning changes the Yaw line alone, so
-        // the X/Y/Z lines keep their String objects - no DecimalFormat call, and the HUD text cache's visual order for
-        // them stays valid - instead of all five being rebuilt every frame of a turn.
+        // Only lines whose own inputs changed are re-formatted, so turning rebuilds the Yaw line alone.
         boolean settingsSame = cacheValid && lastDecimalPlaces == decimalPlaces;
         if (!settingsSame || lastX != x || xLine == null) {
             xLine = coordLine("X", x, decimalPlaces);
@@ -235,13 +205,7 @@ public final class PositionFeature {
         return out;
     }
 
-    /**
-     * The velocity the HUD shows. killer560 (2026-11-01): "never sets the y velocity all the way back to 0." Vanilla
-     * applies gravity AFTER each move, so a player standing still holds y velocity -0.0784 (-0.08 x 0.98) on every tick
-     * he stands; the ground stops it at the next move and it is set again. Standing on the ground the y he will move is
-     * none, so a downward y is shown as 0 there (a jump's upward y is kept). x and z already reach 0: vanilla zeroes them
-     * under 0.003. Display only; nothing is written to the player.
-     */
+    /** The velocity shown: vanilla holds y at -0.0784 while standing, so a downward y reads 0 on the ground (a jump's upward y is kept). Display only. */
     public static Vec3 shownVelocity(LocalPlayer player) {
         Vec3 v = player.getDeltaMovement();
         if (player.onGround() && v.y < 0.0) return new Vec3(v.x, 0.0, v.z);
@@ -310,9 +274,7 @@ public final class PositionFeature {
         @Override
         public boolean isEnabledInSettings() { return PositionConfig.getInstance().isEnabled(); }
 
-        /** In game never under the Dungeon Map (killer560's F7 run, 2026-11-22: at its default spot, under his map moved to
-         *  the top left, its white lines showed through the map's see-through background between the rooms and smeared
-         *  Supertall's name); to the map's right, where nothing of his sits. In the HUD editor its own position. */
+        /** In game placed beside the Dungeon Map (never under it); in the HUD editor its own position. */
         @Override
         public int[] layoutPosition() {
             return HudVisibility.editorOpen() ? null : com.killer560.hub.hud.HudAvoid.clearBeside(this, "live_map");

@@ -16,20 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Persisted list of {@link PosmsgEntry} waypoints, plus the master enable and the seeded set of
- *  built-in room presets (Simon Says, EE2, EE3, Outcore, Recore, Necron's Platform, P5).
- *  <p>
- *  2026-09-16 (killer560's test round): the presets now ship with his real in-game coordinates
- *  ({@link #PRESETS}) and {@code configured=true}, so a fresh install works with no "Set To My Position"
- *  step; "Outpour"/"Recor" became "Outcore"/"Recore" (with {@link #migrateLegacyEntries} carrying an
- *  existing config's coordinates across under the new name rather than duplicating the row); and the
- *  "Mel" preset is gone - Melody is a terminal, not a fixed spot, so its callout moved to the Terminal
- *  Solver ("Send Mel Coords On Open"), which fires when the Melody terminal actually opens.
- *  <p>
- *  Earlier (same day): entries gained a {@code message} (the plain line typed into party chat, "at hee2")
- *  and lost {@code showDisplay}/{@code showOnlyInsideRadius}, which only ever controlled the top-left HUD
- *  list that has since been replaced by a real in-world ring. Unknown keys are simply ignored when an
- *  older config is read - nothing else in the file changes, so downgrading isn't destructive either. */
+/** Persisted list of {@link PosmsgEntry} waypoints, the master enable and the seeded built-in room presets (Simon Says, EE2, EE3, Outcore, Recore, Necron's Platform, P5). Unknown keys from older configs are ignored. */
 public final class PosmsgConfig {
 
     private static final Path CONFIG_PATH =
@@ -38,7 +25,7 @@ public final class PosmsgConfig {
     private static PosmsgConfig instance;
 
     private boolean enabled = false;
-    /** One-time marker for the 2026-09-20 "Recore ring off" migration below. */
+    /** One-time marker for the "Recore ring off" migration below. */
     private boolean recoreRadiusMigrated = false;
     private final List<PosmsgEntry> entries = new ArrayList<>();
 
@@ -60,12 +47,7 @@ public final class PosmsgConfig {
 
     private static void load0() {
         PosmsgConfig cfg = new PosmsgConfig();
-        // Real bug found and fixed (2026-09-14, pre-testing bug-review pass): a genuine parse failure
-        // here used to be silently swallowed and then this method unconditionally saved the freshly-
-        // defaulted config right back over the corrupted file a moment later - permanently destroying
-        // whatever was recoverable (custom waypoints, captured positions) before killer560 ever noticed.
-        // Now skips the auto-save specifically when parsing actually failed, leaving the broken file on
-        // disk untouched instead of instantly overwriting it with blank defaults.
+        // A genuine parse failure skips the auto-save, so the broken file is left on disk instead of being overwritten with defaults.
         boolean parseFailed = false;
         if (Files.exists(CONFIG_PATH)) {
             try {
@@ -87,8 +69,7 @@ public final class PosmsgConfig {
                             e.x = ConfigJson.getDouble(obj, "x", 0);
                             e.y = ConfigJson.getDouble(obj, "y", 0);
                             e.z = ConfigJson.getDouble(obj, "z", 0);
-                            // Deliberately NOT clamped to the slider's 1-10 range: "/killer560 posmsg add"
-                            // accepts any radius, and a hand-typed 12 must survive a restart unchanged.
+                            // Deliberately not clamped to the slider's 1-10 range: "posmsg add" accepts any radius.
                             e.radius = ConfigJson.getDouble(obj, "radius", 3.0);
                             e.configured = ConfigJson.getBool(obj, "configured", false);
                             e.showRadius = ConfigJson.getBool(obj, "showRadius", true);
@@ -119,25 +100,18 @@ public final class PosmsgConfig {
         }
     }
 
-    /** One shipped preset: its list label, the exact line it types into party chat (killer560's own
-     *  "at hee2" style), and the real boss-arena coordinates + trigger radius from his live config. */
+    /** One shipped preset: its list label, the exact line typed into party chat, and the boss-arena coordinates and trigger radius. */
     private record Preset(String name, String message, double x, double y, double z, double radius) {
     }
 
-    /** The built-in presets, in list order. Coordinates are killer560's own (2026-09-16), copied from the
-     *  config he tuned in real runs rather than guessed, so a fresh install fires in the right places.
-     *  Note Simon Says' X/Z are an un-snapped standing position (the others sit on half-block centers) -
-     *  kept exactly as he had it. */
+    /** The built-in presets, in list order. Simon Says' X/Z is an un-snapped standing position, kept as is. */
     private static final Map<String, Preset> PRESETS = new LinkedHashMap<>();
 
     static {
         put(new Preset("Simon Says", "at ss", 107.86779359798764, 120.0, 93.91732371769773, 3.0));
-        // "For EE to make sure that it is the high one up by lever device" - killer560's own wording;
-        // kept verbatim rather than guessing at Hypixel's internal room name for it.
+        // The high one up by the lever device.
         put(new Preset("EE2 (High - Lever Device)", "at ee2", 60.5, 132.0, 139.0, 3.0));
-        // "for EE three make sure it is the low one"
         put(new Preset("EE3 (Low)", "at ee3", 2.5, 109.0, 105.5, 3.0));
-        // Renamed from "Outpour"/"Recor" (killer560, 2026-09-16) - see migrateLegacyEntries.
         put(new Preset("Outcore", "at outcore", 54.5, 115.0, 50.5, 1.5));
         put(new Preset("Recore", "at recore", 54.5, 115.0, 58.5, 4.0));
         put(new Preset("Necron's Platform", "at necron's platform", 54.5, 65.0, 76.5, 8.0));
@@ -146,25 +120,20 @@ public final class PosmsgConfig {
 
     private static void put(Preset p) { PRESETS.put(p.name(), p); }
 
-    /** Old preset name -&gt; new preset name. A config saved before the rename keeps its coordinates,
-     *  color, radius and enabled state under the new label instead of getting a second, blank row. */
+    /** Old preset name -&gt; new name; an old config keeps its coordinates, color, radius and state under the new label. */
     private static final Map<String, String> RENAMED_PRESETS = Map.of(
             "Outpour", "Outcore",
             "Recor", "Recore");
 
-    /** Old default message -&gt; new default message, applied only when the player never customized it.
-     *  A hand-edited message ("at op!") is theirs and stays. */
+    /** Old default message -&gt; new default message, applied only when the player never customized it. */
     private static final Map<String, String> RENAMED_MESSAGES = Map.of(
             "at outpour", "at outcore",
             "at recor", "at recore");
 
-    /** Preset names that no longer exist and get dropped on load - only the {@code builtin} copy, never a
-     *  custom waypoint the player happened to give the same name. "Mel" moved to the Terminal Solver
-     *  (killer560, 2026-09-16: "It should have an option to also send coords on open mel"). */
+    /** Preset names that no longer exist and are dropped on load (only the {@code builtin} copy). "Mel" moved to the Terminal Solver. */
     private static final Set<String> REMOVED_PRESETS = Set.of("Mel");
 
-    /** Applies the 2026-09-16 rename/removal to a config written by an older build. Idempotent - a
-     *  config that's already current passes through untouched. */
+    /** Applies the rename/removal to an older config. Idempotent. */
     private void migrateLegacyEntries() {
         entries.removeIf(e -> e.builtin && REMOVED_PRESETS.contains(e.name));
         Set<String> presentNames = new HashSet<>();
@@ -178,9 +147,7 @@ public final class PosmsgConfig {
             String newName = RENAMED_PRESETS.get(e.name);
             if (newName == null) continue;
             if (presentNames.contains(newName)) {
-                // Both the old and the new row exist (a config that was hand-edited, or round-tripped
-                // through a build that already knew the new name). The new one wins; mark the old one
-                // for removal rather than leaving a duplicate preset in the list.
+                // Both old and new rows exist: the new one wins and the old one is removed.
                 e.name = null;
                 continue;
             }
@@ -194,12 +161,7 @@ public final class PosmsgConfig {
         }
         entries.removeIf(e -> e.name == null);
 
-        // killer560, 2026-09-20: "the recore feature shouldn't show in the hud at all, only have it send
-        // the chat message." Seeding covers a fresh config, but his own already holds a Recore row from an
-        // earlier build and seedMissingPresets only ever revisits an entry's POSITION, so the ring would
-        // still be drawn for him. Guarded by a persisted flag rather than forced on every load: Show
-        // Radius stays a real per-waypoint toggle, so if he ever switches Recore's ring back on it stays
-        // on instead of being silently reset next launch.
+        // Recore shows no ring, only its chat message; guarded by a persisted flag so a player who switches the ring back on keeps it.
         if (!recoreRadiusMigrated) {
             for (PosmsgEntry e : entries) {
                 if (e.builtin && "Recore".equals(e.name)) {
@@ -210,10 +172,7 @@ public final class PosmsgConfig {
         }
     }
 
-    /** Adds any shipped preset that isn't in the list yet, by name, and gives an already-present preset
-     *  the shipped coordinates if the player never set their own ({@code configured=false}). Presets
-     *  can't be deleted from the tab, so "missing" only ever means a brand-new install or a preset added
-     *  in a later build - a preset the player has positioned, recolored or renamed is never touched. */
+    /** Adds any shipped preset missing by name and gives an already-present one the shipped coordinates if never set ({@code configured=false}); a preset the player positioned, recolored or renamed is never touched. */
     private void seedMissingPresets() {
         Map<String, PosmsgEntry> byName = new LinkedHashMap<>();
         for (PosmsgEntry e : entries) {
@@ -233,12 +192,11 @@ public final class PosmsgConfig {
                 if (preset.name().equals("Recore")) {
                     e.showRadius = false;
                 }
-                // Keep presets at the top of the list, in shipped order, ahead of custom waypoints.
+                // Presets stay at the top, in shipped order.
                 entries.add(Math.min(insertAt, entries.size()), e);
                 byName.put(e.name, e);
             } else if (!existing.configured) {
-                // Seeded by an older build as x=y=z=0 "set it yourself" placeholders; the real
-                // coordinates exist now, so hand them over. Only when nothing was ever set.
+                // Seeded earlier as x=y=z=0 placeholders; hand over the real coordinates only when nothing was ever set.
                 applyPresetPosition(existing, preset);
             }
             insertAt++;
@@ -253,8 +211,7 @@ public final class PosmsgConfig {
         e.configured = true;
     }
 
-    /** Presets seeded before the message field existed have a blank message, which would make them type
-     *  their full list label ("EE2 (High - Lever Device)") into party chat. Fill those in once. */
+    /** Presets seeded before the message field existed have a blank message; fill those in once. */
     private void fillBlankPresetMessages() {
         for (PosmsgEntry e : entries) {
             if (e.builtin && (e.message == null || e.message.isBlank())) {
@@ -270,8 +227,7 @@ public final class PosmsgConfig {
         JsonObject root = new JsonObject();
         root.addProperty("enabled", enabled);
         root.addProperty("recoreRadiusMigrated", recoreRadiusMigrated);
-        // Still written for builds that latch on it; this build seeds by name instead (see
-        // seedMissingPresets) so the flag is no longer read.
+        // Still written for builds that latch on it; this build seeds by name.
         root.addProperty("presetsSeeded", true);
         JsonArray array = new JsonArray();
         for (PosmsgEntry e : entries) {
@@ -298,9 +254,7 @@ public final class PosmsgConfig {
         ConfigJson.write(CONFIG_PATH, root);
     }
 
-    /** Master switch AND the Skyblock gate - what the feature/renderer check. The GUI's button text
-     *  must use {@link #isEnabledRaw()} instead, or toggling off-Skyblock would read OFF and flip the
-     *  stored value to ON no matter what it was. */
+    /** Master switch AND the Skyblock gate. The GUI's button text must use {@link #isEnabledRaw()} instead. */
     public boolean isEnabled() { return enabled && com.killer560.hub.util.SkyblockGate.allows(); }
 
     /** The stored master switch, ignoring the Skyblock gate. */
@@ -326,8 +280,7 @@ public final class PosmsgConfig {
         save();
     }
 
-    /** Looks a waypoint up by its list label, or failing that by the message it sends - so
-     *  {@code /killer560 posmsg send at hee2} works as well as the full preset name. */
+    /** Looks a waypoint up by its list label, or by the message it sends. */
     public PosmsgEntry byName(String name) {
         for (PosmsgEntry e : entries) {
             if (e.name.equalsIgnoreCase(name)) return e;

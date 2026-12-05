@@ -6,9 +6,7 @@ import com.killer560.hub.util.ConfigJson;
 
 import java.nio.file.Path;
 
-/** Persisted Blaze Solver settings - see {@link BlazeSolverFeature}'s class doc for the real
- *  HP-order logic this is built on. Ships disabled by default, same as every other new
- *  feature in this mod. */
+/** Persisted Blaze Solver settings, see {@link BlazeSolverFeature}. Ships disabled by default. */
 public final class BlazeSolverConfig extends SolverConfigBase {
 
     private static final Path CONFIG_PATH =
@@ -53,7 +51,7 @@ public final class BlazeSolverConfig extends SolverConfigBase {
 
     public void setShowLines(boolean showLines) { this.showLines = showLines; }
 
-    /** killer560, 2026-09-20: "add a fill-box option". OFF (default) keeps the existing outline look. */
+    /** OFF (default) keeps the outline look. */
     public boolean isFillBox() { return fillBox; }
 
     public void setFillBox(boolean fillBox) { this.fillBox = fillBox; }

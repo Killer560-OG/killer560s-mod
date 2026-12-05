@@ -21,17 +21,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Persisted UUID -&gt; last-known-name cache backing {@link PlayerNames}, {@code config/killer560/social/playernames/killer560smod-playernames.json}.
- * Same load/save shape as this mod's other {@code killer560smod-*.json} configs, except there is nothing here for
- * a user to actually configure - every write comes from a resolved lookup, so {@link #load()}/{@link #save()} are
- * driven by {@link PlayerNames} itself rather than a GUI tab.
- * <p>
- * Package-private: nothing outside {@link PlayerNames} should touch this file's shape directly.
- * <p>
- * NOTE for the main session: this file is a network cache, not a setting (same category as
- * {@code killer560smod-itembrowser-items-cache.json}) - it should probably be added to
- * {@code ProfileManager.EXCLUDED_FILES} so switching profiles doesn't churn everyone's cached names. Left
- * undone here because this agent's brief says never edit {@code ProfileManager}.
+ * Persisted UUID -&gt; last-known-name cache backing {@link PlayerNames}. A network cache, not a setting; written only
+ * through {@link PlayerNames}.
  */
 final class PlayerNameCache {
 
@@ -40,8 +31,7 @@ final class PlayerNameCache {
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-playernames.json");
 
-    /** Hard cap so years of sessions (parties, class overrides, leap order, the friends/bestfriends trackers)
-     *  can't grow this file without bound; the oldest-refreshed entries are trimmed first. */
+    /** Hard cap on entries; the oldest-refreshed are trimmed first. */
     static final int MAX_ENTRIES = 4096;
     /** How stale an unchanged name's timestamp may get before a sighting refreshes it (see {@link #put}). */
     static final long SEEN_REFRESH_MS = 10L * 60L * 1000L;
@@ -52,8 +42,7 @@ final class PlayerNameCache {
     private static volatile PlayerNameCache instance;
 
     private final Map<UUID, Entry> byUuid = new ConcurrentHashMap<>();
-    /** Reverse index kept in step with {@link #byUuid} so {@link #uuidOf} is O(1) - this is read from hot,
-     *  per-frame lookups (class colors, leap order display) all over the mod. */
+    /** Reverse index kept in step with {@link #byUuid} so {@link #uuidOf} is O(1) (read in per-frame lookups). */
     private final Map<String, UUID> byName = new ConcurrentHashMap<>();
     private volatile boolean dirty = false;
 
@@ -148,16 +137,11 @@ final class PlayerNameCache {
 
     UUID uuidOf(String name) { return name == null ? null : byName.get(name.trim().toLowerCase(Locale.ROOT)); }
 
-    /** Records/refreshes a resolved pair. Callers (tab-list scans, network resolves) batch several of these
-     *  and save once rather than hitting disk per player - see {@link PlayerNames}'s debounced save. */
+    /** Records/refreshes a resolved pair; callers batch these and save once. */
     void put(UUID id, String name, long atMs) {
         if (id == null || name == null || name.isBlank()) return;
         Entry existing = byUuid.get(id);
-        // An unchanged name only refreshes its timestamp once per SEEN_REFRESH_MS. The tab-list scan notes every
-        // listed player every 500 ms, and a strictly newer timestamp used to count as a change: in any lobby the
-        // cache went dirty on every scan and the whole file (up to 4096 entries) was re-serialized and rewritten
-        // every two seconds, forever (FPS sweep, 2026-10-07). The timestamp only orders trim() and gates the
-        // once-a-day name refresh in PlayerNames.resolveAsync, and ten minutes of slack changes neither.
+        // An unchanged name refreshes its timestamp only once per SEEN_REFRESH_MS, or every tab-list scan would dirty and rewrite the file.
         if (existing != null && existing.name().equals(name) && atMs - existing.updatedAtMs() < SEEN_REFRESH_MS) return;
         if (existing != null && !existing.name().equalsIgnoreCase(name)) {
             // A rename: drop the stale reverse-index entry so the old name stops resolving to this UUID.

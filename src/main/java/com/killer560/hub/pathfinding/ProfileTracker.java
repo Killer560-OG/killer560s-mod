@@ -10,13 +10,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Which Skyblock profile the player is on, so the fairy-soul log is per profile (souls are found per profile, and a
- * second profile starts from zero).
- * <p>
- * Three sources, same ones the {@code utils/Utils} uses: the join message
- * "You are playing on profile: Mango", the "Profile ID: &lt;uuid&gt;" line (sent on join, and by {@code /profileid}),
- * and the tab list's "Profile: Mango" line. The key is the Minecraft account UUID plus the profile name, so two
- * accounts on the same PC never share a log.
+ * Which Skyblock profile the player is on, so the fairy-soul log is per profile. Read from the join message, the
+ * "Profile ID" line and the tab list; the key is account UUID plus profile name.
  */
 public final class ProfileTracker {
 
@@ -41,7 +36,7 @@ public final class ProfileTracker {
     private static void onChat(Component message) {
         String plain = ChatObserver.strip(message).trim();
         if (!plain.startsWith("You are playing on profile: ") && !plain.startsWith("Profile ID: ")) {
-            return; // PLAYING_ON / PROFILE_ID are anchored on these (fps-idle-1015)
+            return; // PLAYING_ON / PROFILE_ID are anchored on these
         }
         Matcher playing = PLAYING_ON.matcher(plain);
         if (playing.matches()) {
@@ -60,8 +55,7 @@ public final class ProfileTracker {
         if (ticks++ % 10 != 0 || !profileName.isEmpty()) return;
         for (PlayerInfo info : client.getConnection().getListedOnlinePlayers()) {
             String plain = com.killer560.hub.util.TabText.plain(info);
-            // Only a line containing "Profile:" can match; testing for it first spares ~80 trims and Matchers per scan
-            // in any world without that line, where this scans every 10 ticks forever (95-perf-features, 2026-10-15).
+            // Only a line containing "Profile:" can match; testing for it first skips the trims and Matchers.
             if (plain == null || !plain.contains("Profile:")) continue;
             Matcher m = TAB_PROFILE.matcher(plain.trim());
             if (m.matches()) {
@@ -80,7 +74,6 @@ public final class ProfileTracker {
     }
 
     public static void onWorldChange() {
-        // The profile can change on a world switch; it is re-announced in chat right after joining.
         profileName = "";
     }
 
@@ -90,8 +83,7 @@ public final class ProfileTracker {
     public static String key() {
         Minecraft client = Minecraft.getInstance();
         java.util.UUID id = client.getUser() == null ? null : client.getUser().getProfileId();
-        // Asked every frame by the soul waypoints: built again only when the account or the profile name changes
-        // (profileName is only ever replaced, so identity is exact; fps pass 2026-10-19).
+        // Asked every frame: rebuilt only when the account or profile name changes (identity compare is exact).
         String name = profileName;
         KeyMemo memo = keyMemo;
         if (memo == null || memo.name != name || !java.util.Objects.equals(id, memo.id)) {

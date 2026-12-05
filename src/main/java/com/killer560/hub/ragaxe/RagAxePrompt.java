@@ -1,34 +1,10 @@
 package com.killer560.hub.ragaxe;
 
 /**
- * The built-in "rag now" prompts. Each one names a moment in a boss fight where you want the Ragnarock
- * strength buff to already be up, and the fixed offset from its trigger to that moment.
- * <p>
- * Timing model (see {@link RagAxeState} for the ability's own numbers): the Ragnarock Axe channels for
- * <b>3 s</b> before the buff applies (hypixelskyblock.minecraft.wiki/w/Ragnarock - "Begin a channel. After
- * not taking damage for 3s, gain 1.5x this weapon's Strength for 10s", 500 mana, 20 s cooldown). So a prompt
- * with the default lead of 3000 ms fires exactly one channel before {@link #expectedOffsetMs} has elapsed,
- * i.e. the buff lands on the moment. Raising the lead prompts earlier (useful if you also need to walk/aim
- * first, or if the offset estimate below is a little short on your setup); a lead at or above the offset
- * prompts the instant the trigger line lands.
- * <p>
- * Offsets and their confidence:
- * <ul>
- * <li>{@link #M7_DRAGONS} 3000 ms - reproduces the M7 alert exactly (its
- * {@code features/impl/dungeon/Ragnarock.kt} shows "rag" the moment the Wither King line lands, and the
- * channel is 3 s), local copy a local the reference checkout.
- * <li>{@link #M7_DRAGON_SPAWN} 0 - not line-timed at all: it reads the live per-dragon spawn countdown out
- * of {@code com.killer560.hub.witherdragons} (the 100-server-tick particle-burst countdown) and prompts
- * {@code lead} ms before that dragon actually spawns. Tick-accurate, no estimate involved.
- * <li>{@link #M7_NECRON} 8000 ms - ESTIMATE. Necron's entry line fires while he is still descending into the
- * arena; no reference mod times this, so 8 s is this mod's own figure for "line -&gt; Necron is down and
- * hittable". Tune with the lead slider.
- * <li>{@link #M7_STORM} 5000 ms - ESTIMATE, same reasoning for Storm's entry line.
- * <li>{@link #F5_LIVID} 19500 ms - 390 server ticks, the Livid invulnerability window this mod already
- * counts down in {@code com.killer560.hub.boss.LividSolverFeature} (armed on the exact same entry line). So
- * the default prompt lands one channel before Livid can first be damaged, which is the natural rag point on
- * F5/M5 - there is no dedicated "rag here" callout on that floor in other implementations.
- * </ul>
+ * The built-in "rag now" prompts: each names a boss-fight moment where the Ragnarock buff should already be up, and the fixed offset from its trigger to it.
+ * The axe channels 3 s before the buff applies, so the default lead of 3000 ms prompts one channel before {@link #expectedOffsetMs}; a lead at or above
+ * the offset prompts the instant the trigger line lands. {@link #M7_DRAGON_SPAWN} is event-timed off the per-dragon spawn countdown; Necron (8000) and Storm (5000)
+ * are estimates; Livid is 19500 ms (390 server ticks, {@code boss.LividSolverFeature}'s invulnerability window).
  */
 public enum RagAxePrompt {
 

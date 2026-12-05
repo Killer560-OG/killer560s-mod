@@ -15,19 +15,9 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * The world highlight settings of every puzzle/boss solver - one set PER SOLVER since 2026-10-18 (killer560: "remove solver
- * highlights and put each of those as an individual option in each of the solvers"). Before that a single shared switch,
- * Through Walls and Waypoint Style (the "Solver Highlights" tab, 2026-09-20: "make all solvers ESP based for the
- * waypoints") ruled all of them; those three values are now each solver's own, read by {@link SolverEspRender}, and each
- * solver's tab shows its rows ({@code gui/tab/SolverEspRows}).
- * <p>
- * A file written before the split holds the three shared values at its top level: every solver starts from them, so nobody's
- * highlights change until a solver is edited. Saved in {@code killer560smod-solveresp.json} (the name is kept).
- * <p>
- * Deliberately NOT cheat-gated, unlike Dungeon Mob Highlight's / Thorn ESP's / P3 Nav's "Through Walls": those reveal mobs and devices
- * you cannot see. A solver highlight only ever redraws an answer the solver has already worked out from data you were given,
- * and both reference mods draw exactly these highlights through blocks on their normal builds (the
- * {@code BoulderSolver.renderBox(..., phase = true)}; the solvers ship with its "Depth check" switch off).
+ * The world highlight settings of every puzzle/boss solver, one set per solver (Through Walls, Waypoint Style, colors), read by
+ * {@link SolverEspRender}. A file from before the split holds the shared values at its top level, which every solver starts from.
+ * Saved in {@code killer560smod-solveresp.json}. Not cheat-gated: a solver highlight only redraws an answer already worked out from data given.
  */
 public final class SolverEspConfig {
 
@@ -46,7 +36,7 @@ public final class SolverEspConfig {
     }
 
     public enum WaypointStyle {
-        OUTLINE("Outline"), FULL("Fill"); // killer560, 2026-11-01: "instead of being called full block it is called fill"
+        OUTLINE("Outline"), FULL("Fill");
 
         public final String label;
 
@@ -59,15 +49,13 @@ public final class SolverEspConfig {
         public WaypointStyle previous() { return this == OUTLINE ? FULL : OUTLINE; }
     }
 
-    /** One solver's highlight settings. Default ON for all three, as the shared ones were: every solver is itself off by
-     *  default, so a fresh install still draws nothing until a solver is turned on. */
+    /** One solver's highlight settings. Default ON; each solver is itself off by default. */
     private static final class Entry {
         boolean enabled = true;
         boolean throughWalls = true;
-        /** How waypoint-style highlights are drawn (killer560, 2026-09-21: "for anything using waypoints in puzzle solvers
-         *  add an option for full block and an option for outline"). */
+        /** How waypoint-style highlights are drawn: full block or outline. */
         WaypointStyle waypointStyle = WaypointStyle.OUTLINE;
-        /** Per-slot color override as ARGB (gaps-colors-1124); 0 = the solver's own color. What each slot means is in gui/tab/SolverEspRows. */
+        /** Per-slot color override as ARGB; 0 = the solver's own color. What each slot means is in gui/tab/SolverEspRows. */
         final int[] colors = new int[COLOR_SLOTS];
         /** Line width override for every line and outline this solver draws; 0 = each call's own width. */
         float lineWidth;

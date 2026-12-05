@@ -8,12 +8,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * Powder Break Sounds (killer560, 2026-11-03: "add custom sounds for blocks broken while powder mining or options to
- * mute them entirely"). On Hypixel the SERVER breaks a mined block (mining fatigue), so its break sound reaches the client
- * as the server's level event 2001 or a sound packet, not as a client-side break of his, and the hit sounds while he digs
- * come from {@code ClientLevel.addBreakingBlockEffects}. All of them pass {@code SoundManager.play}, where
- * {@code ClickSounds.replace} calls this: a block break or hit sound within {@link #RANGE} blocks of him while powder
- * mining is dropped (Mute) or, for a break, swapped for the chosen sound (Custom). The break particles stay.
+ * Powder Break Sounds: the server breaks mined blocks, so their break and hit sounds reach SoundManager.play, where
+ * ClickSounds.replace calls this: within RANGE of him while powder mining they are muted or (breaks only) swapped. Particles stay.
  */
 public final class PowderBreakSound {
 

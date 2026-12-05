@@ -16,18 +16,9 @@ import java.util.Map;
 import com.killer560.hub.compat.McRender;
 
 /**
- * Draws the ring on the ground for every configured Posmsg waypoint - killer560, 2026-09-16: "Remove
- * that hud on the top left it is unneeded for waypoints instead just draw a line around where the
- * message should be sent if i walk into it."
- * <p>
- * The ring is the real trigger boundary, not a decoration: its radius is exactly the distance
- * {@link PosmsgFeature} fires at, so "the circle lit up as I crossed it" and "the message went out"
- * are the same event. Exactly one ring, on the ground: the second ring that used to be drawn at eye
- * height is gone at killer560's request ("there is still this faint upper ring that shouldnt be
- * there", 2026-09-16). The message label sits on the waypoint by default and can be lifted per
- * waypoint via {@link PosmsgEntry#textHeightOffset} and resized via {@link PosmsgEntry#textScale}.
- * Depth-tested (no drawing through walls), same as Secret Waypoints and F7 Spots. Nothing at all is
- * drawn outside the F7/M7 boss fight - see {@link PosmsgFeature#active()}.
+ * Draws the ground ring for every configured Posmsg waypoint; its radius is exactly where {@link PosmsgFeature} fires.
+ * The label sits on the waypoint (lift via {@link PosmsgEntry#textHeightOffset}, size via {@link PosmsgEntry#textScale}).
+ * Depth-tested; nothing is drawn outside the F7/M7 boss fight ({@link PosmsgFeature#active()}).
  */
 public final class PosmsgRenderer {
 
@@ -42,10 +33,7 @@ public final class PosmsgRenderer {
     private record CachedRing(double x, double y, double z, double radius, List<Vec3> points) {
     }
 
-    // FPS fix: the ring never changes shape between edits in the tab (its x/y/z/radius are stable for the
-    // whole time a waypoint is armed), but render() used to rebuild all 49 Vec3 points every single frame for
-    // the entire F7/M7 boss fight for every showRadius waypoint. Cached per entry id, rebuilt only when the
-    // entry's own coordinates/radius actually changed since the last frame.
+    // The ring is cached per entry id and rebuilt only when its coordinates or radius change.
     private static final Map<String, CachedRing> RING_CACHE = new HashMap<>();
 
     private PosmsgRenderer() {
@@ -60,17 +48,14 @@ public final class PosmsgRenderer {
             if (!e.enabled || !e.configured || !e.showRadius) continue;
             float[] c = WorldRenderUtils.argbToFloats(e.color());
             double distSq = player.position().distanceToSqr(e.x, e.y, e.z);
-            // Solid once you're inside it, translucent from outside - the same "you are in it now"
-            // signal the chat line gives you, a tick before the chat line arrives.
+            // Solid inside, translucent outside.
             boolean standingInside = distSq <= e.radius * e.radius;
             float alpha = standingInside ? 1f : 0.65f;
-            // Per-waypoint line width, thickened slightly while you're inside so the crossing still reads.
+            // Line width thickened slightly while inside.
             float thickness = (float) Math.max(0.5, e.thickness) * (standingInside ? 1.5f : 1f);
             WorldRenderUtils.renderLineStrip(context, ring(e, GROUND_OFFSET), c[0], c[1], c[2], alpha, thickness);
             if (distSq <= LABEL_DISTANCE * LABEL_DISTANCE) {
-                // On the waypoint unless the player lifted it (offset defaults to 0 - killer560's original
-                // "Make the text not offset though from the waypoint"). SEE_THROUGH keeps it legible at
-                // floor level.
+                // On the waypoint unless lifted; SEE_THROUGH keeps it legible at floor level.
                 renderLabel(context, e.x, e.y + e.textHeightOffset, e.z, e.sendText(), e.color(),
                         (float) e.textScale);
             }

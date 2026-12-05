@@ -15,13 +15,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Rag Axe settings ({@code killer560smod-ragaxe.json}). The master and every prompt ship OFF; the
- * three alert/message options that already existed in the Dungeon Alerts "Ragnarock" section keep the defaults
- * they had there, and are migrated once out of {@code killer560smod-dungeonalerts.json} the first time this
- * file is missing (see {@link #migrateFromDungeonAlerts}), so nobody loses their old Ragnarock settings.
- * <p>
- * Reads go through {@link ConfigJson} per key, so one malformed value can never wipe the rest of the file.
- * Every GUI change calls {@link #save()} at the call site (killer560's settings-persistence rule).
+ * Persisted Rag Axe settings ({@code killer560smod-ragaxe.json}). The master and every prompt ship OFF; the three options from the old Dungeon Alerts
+ * "Ragnarock" section keep their defaults and are migrated once from {@code killer560smod-dungeonalerts.json} (see {@link #migrateFromDungeonAlerts}).
+ * Reads go through {@link ConfigJson} per key, so one malformed value cannot wipe the file.
  */
 public final class RagAxeConfig {
 
@@ -56,11 +52,8 @@ public final class RagAxeConfig {
     private boolean endAlert = true;
     private boolean readyAlert = false;
     private float cooldownSeconds = 20f;
-    // killer560, 2026-09-20: "For the rag axe make sure that it also detects what class I am playing
-    // incase that makes it faster." Mage is the class that matters - its dungeon perk shortens ability
-    // cooldowns, so a flat 20s countdown is simply wrong while playing Mage. The percentage is a setting
-    // rather than a constant because the real reduction scales with class level and is not worth guessing
-    // at: 25 is the commonly quoted base. Detection itself is free - PartyTracker already knows the class.
+    // Mage's perk shortens ability cooldowns, so a flat 20s countdown is wrong while playing Mage; 25 is the commonly quoted base (reduction scales with class level).
+    // Detection is free: PartyTracker already knows the class.
     private boolean mageCooldownReduction = true;
     private float mageCooldownReductionPercent = 25f;
     /** false (default): the detected cast sound is the START of the 3 s channel. See {@link RagAxeState}. */
@@ -123,17 +116,13 @@ public final class RagAxeConfig {
             boolean migrated = cfg.migrateFromDungeonAlerts();
             instance = cfg;
             if (migrated) {
-                // Write straight away, so this really is a ONE-off. Otherwise the migration would re-run on every
-                // launch until the user happens to touch the Rag Axe tab - and, worse, DungeonAlertsConfig.save()
-                // no longer writes the rag* keys, so the first time any Dungeon Alerts setting is changed the
-                // migration source is gone and the old Ragnarock settings would be silently lost.
+                // Write straight away so the migration runs once: DungeonAlertsConfig.save() no longer writes the rag* keys, so the source would be lost.
                 cfg.save();
             }
         }
     }
 
-    /** One-off: pick up the old {@code rag*} keys from the Dungeon Alerts config file (that section moved here
-     *  in this batch). The old file is left untouched - its own loader simply stops reading those keys.
+    /** One-off: picks up the old {@code rag*} keys from the Dungeon Alerts config file, which is left untouched.
      *  @return true if the old file existed and was read (the caller then persists the result immediately). */
     private boolean migrateFromDungeonAlerts() {
         JsonObject o = read(OLD_PATH);

@@ -21,17 +21,8 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * XP -> level tables, taken from the same data the SkyBlock Profile Viewer mod (meowdding/skyblock-pv)
- * loads rather than hand-typed:
- * <ul>
- *   <li>Skills: Hypixel's keyless {@code /v2/resources/skyblock/skills} resource (what skyblock-pv's
- *   {@code SkillAPI} reads). A snapshot ships in {@code skills.json}; a live copy is fetched once per
- *   session in the background and replaces it when it arrives.</li>
- *   <li>Catacombs / class XP, slayer levels, pet XP curve + rarity offsets + per-pet overwrites:
- *   meowdding-repo {@code repo/pv/*} (MIT), bundled as-is.</li>
- * </ul>
- * All level math mirrors skyblock-pv's {@code SkillAPI}, {@code CatacombsCodecs}, {@code SlayerCodecs}
- * and {@code PetsData}.
+ * XP -> level tables taken from the data skyblock-pv loads: skills (a bundled snapshot of Hypixel's skills resource, replaced by a live
+ * copy fetched once per session) and Catacombs / class XP, slayers and the pet XP curve (meowdding-repo repo/pv, bundled as-is).
  */
 public final class LevelTables {
 
@@ -220,17 +211,9 @@ public final class LevelTables {
     static final long OVERFLOW_SLOPE = 600_000L;
 
     /**
-     * The level this XP would reach with NO cap at all (killer560, 2026-10-08/11: "There should be no cap. It should
-     * be based off of their level calculation passed the true cap"). Every skill on the standard 60-level curve walks
-     * that table to 60 whatever its own cap (Farming, Taming, Foraging, Alchemy and Carpentry included), then keeps
-     * leveling past 60 the way the reference does: level 61 costs 7,600,000 XP, each next level 600,000 more, and the
-     * per-level increase doubles every time a multiple of ten is reached.
-     * <p>
-     * Reference (read only, our own code): {@code SkillUtil.calculateSkillLevel}, commit
-     * 88c8bf2f566f42150e869fe9cc7b78dff05dc086 (branch beta). SkyCrypt (SkyCrypt
-     * 48fc9bfb {@code src/stats/skills/leveling.js}, SkyCrypt-Backend 3d877640 {@code leveling.go}) stops skills at
-     * the table's 60; its flat "repeat the last step" overflow is only for Catacombs and the SkyBlock level.
-     * Runecrafting and Social have their own short tables and no overflow in either tool, so they stop at theirs.
+     * The level this XP would reach with NO cap at all: every skill on the standard 60-level curve walks that table to 60 whatever its own
+     * cap, then levels past 60 as the reference does (level 61 costs 7,600,000 XP, each next 600,000 more, the step doubling at every multiple of ten).
+     * Runecrafting and Social have their own short tables and no overflow.
      */
     public static int uncappedSkillLevel(String id, long xp) {
         Skill s = skill(id);

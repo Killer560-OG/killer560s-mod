@@ -29,19 +29,9 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.ThemeAccent;
 
 /**
- * Rag Axe - Ragnarock Axe cast detection, channel / buff / cooldown timers and the built-in "rag now" prompts
- * for F7-M7 and F5/M5. This is the whole Ragnarock feature; the old
- * {@code dungeonalerts.RagnarockAlert} was folded into this package in the same batch (one cast detector, one
- * set of HUD ids - {@code ragnarock_timer} and {@code ragnarock_m7_alert} are deliberately kept so existing HUD
- * editor positions survive the move).
- * <p>
- * Sources: (detection, cancel alert, 1.5x strength),
- *  (M7 "rag" overlay + its 7-note pling arpeggio, local
- * copy a local the reference checkout), hypixelskyblock.minecraft.wiki/w/Ragnarock (3 s channel, 10 s buff,
- * 20 s cooldown, 500 mana). Other implementations have no Ragnarock feature to port from.
- * <p>
- * Everything ships OFF. Purely informational: no clicking, no aiming, nothing sent to the server except the
- * optional party-chat strength line the user turns on themselves.
+ * Rag Axe: Ragnarock cast detection, channel / buff / cooldown timers and the built-in "rag now" prompts for F7-M7 and F5/M5.
+ * {@code ragnarock_timer} and {@code ragnarock_m7_alert} keep their HUD ids so existing editor positions survive. Everything ships OFF;
+ * informational only, nothing is sent to the server except the optional party-chat strength line.
  */
 public final class RagAxeFeature {
 
@@ -80,7 +70,7 @@ public final class RagAxeFeature {
 
     private static void onChat(Component message) {
         if (!RagAxeConfig.getInstance().isEnabled()) return;
-        // Stripped once for both readers (each used to strip every chat line itself).
+        // Stripped once for both readers.
         String plain = ChatObserver.strip(message).trim();
         RagAxeState.onChat(plain);
         RagAxePrompts.onChat(plain);
@@ -160,7 +150,7 @@ public final class RagAxeFeature {
         // menuOpen(), not "screen != null": chat must not hide these (killer560), the HUD editor still does.
         if (client.player == null || HudVisibility.menuOpen() || McCompat.hudHidden(client) || !SkyblockGate.allows()
                 || !element.isEnabledInSettings()) {
-            // Off: its render draws nothing, so do not resolve its position and pose every frame either (95-perf, 2026-10-15).
+            // Off: its render draws nothing, so do not resolve its position and pose every frame either.
             return;
         }
         HudElementRegistry.drawAt(graphics, element);
@@ -168,8 +158,7 @@ public final class RagAxeFeature {
 
     /** Up to three optional lines, each its own setting: channel wind-up, buff remaining, cooldown remaining. */
     public static final HudElement TIMERS_HUD = new BasicHud("ragnarock_timer", "Ragnarock Timers", 10, 100) {
-        /** The rows drawn right now as {label, value}; render() and the box both read it (the box was a fixed
-         *  110x30 around what is usually one row). */
+        /** The rows drawn right now as {label, value}; render() and the box both read it. */
         private java.util.List<String[]> rows() {
             RagAxeConfig cfg = RagAxeConfig.getInstance();
             boolean example = editorOpen();
@@ -245,8 +234,7 @@ public final class RagAxeFeature {
         @Override
         public int defaultY() {
             int h = Minecraft.getInstance().getWindow().getGuiScaledHeight();
-            // The 0.444h is the same row Room Alerts defaults to; one text line lower so the two centered
-            // alerts don't stack when both fire (or in the HUD editor).
+            // The 0.444h is Room Alerts' default row; one text line lower so the two centered alerts don't stack.
             return (int) (h / 2f - h * 0.056f) + 12;
         }
 

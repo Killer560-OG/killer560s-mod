@@ -13,11 +13,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 /**
- * Real Time clock HUD "Real Time" display (TimeFeatures.kt): the current computer
- * time formatted {@code hh:mm[:ss] a} (12h) or {@code HH:mm[:ss]} (24h). Extended with a custom time zone
- * (any {@link ZoneId}), optional zone abbreviation ("EST"), optional "Real Time: " label, text color and shadow.
- * Drawn in game by {@code HudInGameRenderer} (id {@value #ELEMENT_ID}); only visible with no screen open,
- * plus a live preview inside the HUD editor.
+ * Real Time clock HUD: the computer's time as {@code hh:mm[:ss] a} (12h) or {@code HH:mm[:ss]} (24h), with an optional custom {@link ZoneId},
+ * zone abbreviation, label, color and shadow. Drawn by {@code HudInGameRenderer} (id {@value #ELEMENT_ID}) with no screen open, plus a preview in the HUD editor.
  */
 public final class RealTimeFeature {
 
@@ -44,10 +41,7 @@ public final class RealTimeFeature {
 
     /** Full HUD line, e.g. "Real Time: 09:41 PM EDT". */
     public static String buildText(RealTimeConfig cfg) {
-        // The finest thing the pattern shows is a second, so within one wall-clock second (same settings) the text
-        // cannot differ - reuse it. The check reads only the settings themselves: resolving the zone
-        // (ZoneId.systemDefault() clones the default TimeZone) and building the pattern string each frame were most
-        // of this element's cost (95-perf-features, 2026-10-15), so both now happen once a second at most.
+        // Within one wall-clock second (same settings) the text cannot differ, so reuse it: zone and pattern resolution happen once a second at most.
         long nowMs = System.currentTimeMillis();
         long second = Math.floorDiv(nowMs, 1000L);
         int flags = (cfg.isShowSeconds() ? 1 : 0) | (cfg.isUse24Hour() ? 2 : 0) | (cfg.isShowZoneAbbreviation() ? 4 : 0)

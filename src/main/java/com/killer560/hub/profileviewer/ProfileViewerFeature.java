@@ -22,13 +22,8 @@ import java.util.UUID;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * SkyBlock Profile Viewer - {@code /pv [name]}, modeled on
- * NotEnoughUpdates' old 1.8.9 {@code /pv} GUI and today's SkyBlock Profile Viewer mod (meowdding/skyblock-pv).
- * No name = yourself. Read-only: it only fetches public API data and shows it; never interacts with the
- * server. Not gated - works anywhere a client command does.
- * <p>
- * Also an optional keybind (unbound by default, Profile Viewer settings tab): opens the player under your
- * crosshair, or yourself when you aren't looking at a real player.
+ * SkyBlock Profile Viewer: {@code /pv [name]} (no name = yourself), plus an optional keybind that opens the player under the
+ * crosshair. Read-only: it only fetches public API data and never interacts with the server. Not gated.
  */
 public final class ProfileViewerFeature {
 
@@ -48,7 +43,7 @@ public final class ProfileViewerFeature {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("ProfileViewerFeature.tick", ProfileViewerFeature::tick));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             dispatcher.register(command("pv"));
-            // /killer560pv was removed (killer560, 2026-11-01: "they are not needed"); /pv is the command.
+            // (/pv is the only command)
         });
     }
 

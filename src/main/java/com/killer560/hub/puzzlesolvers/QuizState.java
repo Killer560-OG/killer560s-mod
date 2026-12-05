@@ -13,20 +13,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Where the dungeon Quiz (Oruo the Omniscient) is, for every client feature: started or not, which of its three
- * questions, and how many server ticks until that question can be answered (killer560, 2026-10-17: "the first time you
- * open it there is a long cooldown till you can answer then a shorter one after that for a total of 3 answers").
- *
- * <p>Driven only by Oruo's own chat lines, matched whole (equals, or an anchored pattern with a real name group), so it
- * reads the same on Hypixel and in the sim and no player's chat can move it. The timings are the
- * ({@code answerTime = currentTime + 220} on
- * "I am Oruo the Omniscient...", {@code + 100} on "2 questions left..." and on "One more question!", counted in server
- * ticks; {@code QUESTION_DURATION = 100}). His own Hypixel
- * logs (276 Quiz runs, 26.1.2 (Dungeons), July-October 2026) agree: the first question answered 11 s after the intro in
- * the most runs and never sooner than 10 s, each later one 5 s after its line and never sooner than 4 s.
- *
- * <p>The ticks are counted with {@link ServerTickClock} (one per server ping counts them), so a server
- * that lags holds the answer back by exactly as long as the server does.
+ * Where the dungeon Quiz is, for every client feature: started or not, which of its three questions, and server ticks until that question can be answered.
+ * Driven only by Oruo's own chat lines, matched whole. Ticks are counted with {@link ServerTickClock}, so a lagging server holds the answer back as long as it does.
  */
 public final class QuizState {
 
@@ -44,7 +32,7 @@ public final class QuizState {
     private static final Pattern ANSWERED = Pattern.compile(
             "^\\[STATUE] Oruo the Omniscient: ([A-Za-z0-9_]{1,16}) answered (?:Question #([12])|the final question) correctly!$");
 
-    /** Oruo's wrong-answer line, as he reported it on Hypixel (ArchitectDraftFeature, 2026-09-27); the puzzle fails. */
+    /** Oruo's wrong-answer line, as Hypixel sends it; the puzzle fails. */
     public static final Pattern WRONG = Pattern.compile(
             "^\\[STATUE] Oruo the Omniscient: (?:\\[[^\\]]{1,20}\\] )?([A-Za-z0-9_]{1,16}) chose the wrong answer!.*$");
 
@@ -170,8 +158,7 @@ public final class QuizState {
     public static long ticksUntilAnswerable() {
         if (!inProgress()) return -1;
         if (answered) {
-            // Oruo's next lock line is not here yet: the soonest the next question can open is his usual line gap plus the
-            // lock, counted from the answer - so a planner deciding again a few seconds later sees the time go down.
+            // Oruo's next lock line is not here yet: the soonest the next question can open is his usual line gap plus the lock, counted from the answer.
             return Math.max(0L, answeredAt + NEXT_LINE_TICKS + LATER_LOCK_TICKS - PerTickServerClock.now());
         }
         return Math.max(0L, answerAt - PerTickServerClock.now());

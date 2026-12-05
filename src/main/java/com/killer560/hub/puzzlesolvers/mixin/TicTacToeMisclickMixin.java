@@ -12,10 +12,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Tic Tac Toe "Prevent Misclicks" (killer560, 2026-10-09). Same hook as {@code SimonSaysMisclickMixin}: every
- * right-click on a block goes through {@code MultiPlayerGameMode#useItemOn}, and failing it at HEAD sends nothing.
- * {@link TicTacToeSolverFeature#shouldBlockClick} answers true only for one of the nine board squares that is not the
- * highlighted one, so every other block in the game is untouched.
+ * Tic Tac Toe "Prevent Misclicks". Same hook as {@code SimonSaysMisclickMixin}: failing {@code MultiPlayerGameMode#useItemOn} at HEAD sends nothing.
+ * {@link TicTacToeSolverFeature#shouldBlockClick} decides.
  */
 @Mixin(MultiPlayerGameMode.class)
 public abstract class TicTacToeMisclickMixin {

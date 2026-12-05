@@ -9,9 +9,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Keybind components never resolve to a mapping this mod created (see {@link ModPresence}). Every constructor
- * chains into the five-argument one, and {@code createNameSupplier} is the keybind resolver's only lookup
- * ({@code ALL.get(key)}; javap 26.3 and 26.2).
+ * Keybind components never resolve to a mapping this mod created (see ModPresence); createNameSupplier is the resolver's only lookup.
  */
 @Mixin(KeyMapping.class)
 public abstract class KeyMappingPresenceMixin {

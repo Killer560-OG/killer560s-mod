@@ -20,23 +20,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The server lines the powder grinding features read, on Fabric's ALLOW_GAME (system chat; a player's chat line arrives on
- * ALLOW_CHAT and never here, and every pattern is matched whole besides):
- * <ul>
- *   <li>"You uncovered a treasure chest!" - {@link TreasureChests} and the Treasure Chest Alert.</li>
- *   <li>The loot block (Hypixel, 2026; the reference PowderMiningChatFilter): a line of "▬", " CHEST LOCKPICKED " (or " LOOT
- *       CHEST COLLECTED "), "  REWARDS", one line per reward ("    Gemstone Powder x537", no " xN" means one), and the "▬"
- *       line again. Counted by the {@link PowderTracker}; with Chest Loot Compact on, the whole block is hidden and one line
- *       takes its place, with every reward on hover.</li>
- *   <li>"2X POWDER STARTED!" / "2X POWDER ENDED!" - the 2x Powder Alert. Hypixel's line can carry words around it, so it is
- *       matched as the whole line with up to 40 characters either side and no ':' anywhere (a player's line always has
- *       one after the name).</li>
- * </ul>
- *
- * <p>The opening "▬" line cannot be told from any other until the next line comes, so with Compact on it is held back (in
- * the Crystal Hollows only) and put back into chat, unchanged, when the next line is not a chest header (or after 3 ticks
- * with no next line). This is ALLOW_GAME, on the packet path: a throw would disconnect him, so all of it is caught and a
- * failure lets the line through.
+ * Server lines the powder features read, on ALLOW_GAME (system chat only; every pattern is matched whole): the chest uncovered
+ * line, the loot block (counted by PowderTracker, hidden behind one line with Compact on) and 2X POWDER STARTED/ENDED.
+ * The opening ruler line is held back with Compact on and restored unchanged if no chest header follows; all of it is caught, since a throw on the packet path disconnects.
  */
 public final class PowderChat {
 
@@ -108,8 +94,7 @@ public final class PowderChat {
                 finish();
                 return !wasHidden;
             }
-            // Hypixel sends a blank line between the header and REWARDS (killer560's log, 2026-11-03 22:56); it used to end
-            // the block before any reward, so nothing was counted and Compact printed "[Chest] nothing".
+            // Hypixel sends a blank line between the header and REWARDS; it must not end the block.
             if (t.isEmpty()) {
                 return !blockHidden;
             }
@@ -238,11 +223,7 @@ public final class PowderChat {
         blockHidden = false;
     }
 
-    /**
-     * Rare Crystal Hollows treasure chest drops: those with a roll weight of 10 or less in the pools on
-     * hypixelskyblock.minecraft.wiki "Treasure Chest/Crystal Hollows Loot" (read 2026-11-03; under 1% a chest): Fine and
-     * Flawless gemstones (Fine 0.06-0.13%, Flawless 0.06%), Prehistoric Egg (0.3%) and Pickonimbus 2000 (0.6%).
-     */
+    /** Rare drops (roll weight 10 or less in the wiki's Crystal Hollows chest pools): Fine and Flawless gems, Prehistoric Egg, Pickonimbus 2000. */
     static boolean isRare(String name) {
         return name.equals("Prehistoric Egg") || name.equals("Pickonimbus 2000")
                 || (name.endsWith(" Gemstone") && (name.startsWith("Fine ") || name.startsWith("Flawless ")));

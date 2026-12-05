@@ -8,8 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** While a peek is shown the wheel scrolls the chat and not the hotbar ({@link PeekChatFeature#onScroll}).
- *  {@code private void onScroll(long, double, double)} (javap, 26.3 and 26.2). */
+/** While a peek is shown the wheel scrolls the chat, not the hotbar ({@link PeekChatFeature#onScroll}). */
 @Mixin(MouseHandler.class)
 public abstract class PeekChatScrollMixin {
 

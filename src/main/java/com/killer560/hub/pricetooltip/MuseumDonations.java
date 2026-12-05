@@ -13,14 +13,8 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Which items YOUR museum holds, for the "Museum (Combat): Donated" line. The museum is per profile and only the API
- * knows it, so this asks the Profile Viewer's own fetchers (your key if you set one, else the keyless SkyBlockPV
- * backend - no key is ever needed or sent anywhere new): your profile list for the selected profile, then that profile's
- * museum. The donated set is the museum's {@code items} keys, which are item ids and, for armor, the set id
- * ({@code museum_data.armor_set_donation_xp} names it).
- *
- * <p>Fetched lazily the first time a museum item is hovered, then at most every 10 minutes; until it arrives (or with
- * no data) the line shows only the category.
+ * Which items YOUR museum holds, for the "Museum (Combat): Donated" line, through the Profile Viewer's own fetchers (no new key
+ * or host). Fetched lazily on the first museum hover, then at most every 10 minutes; until then the line shows only the category.
  */
 public final class MuseumDonations {
 

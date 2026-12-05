@@ -25,13 +25,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The Quiz logger (killer560, 2026-10-18: "quiz starts once you walk in and it starts its countdown timer. If you want,
- * put a quiz logger in my dungeon instance and I will go test it"). Always on, log only - no chat, no setting. Every line
- * starts with {@code [QuizLog]} and carries the server tick ({@link ServerTickClock}, one per server ping - the clock
- * QuizState counts its locks on) and the wall time, so a real run says exactly when he walked in, when each of Oruo's
- * lines came, when QuizState thought each question opened, and what each press got back.
- *
- * <p>INFO through {@link ModLog}: written in a dev or cheat build (the build he plays), dropped by a release.
+ * The Quiz logger: always on, log only. Every line starts with {@code [QuizLog]} and carries the server tick ({@link ServerTickClock})
+ * and wall time. INFO through {@link ModLog}, so a release drops it.
  */
 public final class QuizLog {
 
@@ -136,9 +131,7 @@ public final class QuizLog {
         String raw = ChatObserver.strip(message);
         if (raw == null) return;
         String msg = raw.trim();
-        // Every other line, unfiltered, while he is in the Quiz room or within a few seconds of a press. The Oruo lines
-        // are logged below; this catches whatever Hypixel says under another name (killer560, 2026-10-18: a wrong answer
-        // gave no "chose the wrong answer" line, so the log could not say what it did send).
+        // Every other line while he is in the Quiz room or within seconds of a press, to catch what Hypixel says under another name.
         boolean recentPress = lastPressTick >= 0 && PerTickServerClock.now() - lastPressTick <= CHAT_WINDOW_TICKS;
         if (!msg.startsWith(QuizState.PREFIX) && (inQuiz || recentPress) && !msg.isEmpty()) {
             LOGGER.info("[QuizLog] chat at {}: {}", now(), msg);
@@ -150,8 +143,7 @@ public final class QuizLog {
                 if (inQuiz && enteredAt >= 0) {
                     LOGGER.info("[QuizLog] intro {} server tick(s) after he walked in", introAt - enteredAt);
                 } else {
-                    // The server can see his feet cross into the room a tick or two before the map names it here; the
-                    // entry line says how far apart they were when it comes. Otherwise a teammate walked in.
+                    // The server sees his feet cross into the room a tick or two before the map names it; the entry line gives the gap.
                     LOGGER.info("[QuizLog] intro while the map does not have him in the Quiz room ({})", enteredAt < 0
                             ? "not entered yet this run" : "he has left it");
                 }

@@ -9,24 +9,9 @@ import com.killer560.hub.witherdragons.WitherDragon;
 import net.minecraft.client.Minecraft;
 
 /**
- * The built-in "rag now" prompts (see {@link RagAxePrompt} for every offset and where it comes from).
- * <p>
- * Four of the five are chat-line triggered, using the exact server lines this mod already keys other features
- * off (so they stay in one style and are known-good):
- * <ul>
- * <li>Storm / Necron - the same two P2 and P4 lines {@code splittimers.SplitTimersFeature} splits on, which are
- *  lines.
- * <li>Wither King - M7 alert line.
- * <li>Livid - the same entry line {@code boss.LividSolverFeature} arms its 390-tick invulnerability countdown
- * on.
- * </ul>
- * The fifth ({@link RagAxePrompt#M7_DRAGON_SPAWN}) is event-timed instead: it reads the live per-dragon
- * countdown out of {@code com.killer560.hub.witherdragons} on {@link ServerTickClock}'s server ticks and fires
- * one lead-time before that dragon spawns. Nothing is detected twice - this only reads {@link WitherDragon}'s
- * public state, which the Wither Dragons feature owns. That also means it only works while dragon tracking is
- * running (Wither Dragons, King Relics or the P5 split lines on); the GUI says so.
- * <p>
- * Nothing here clicks, aims or sends anything to the server - it is a title/HUD/sound prompt only.
+ * The built-in "rag now" prompts (offsets in {@link RagAxePrompt}). Storm, Necron, Wither King and Livid are triggered by the same chat lines other
+ * features key off; {@link RagAxePrompt#M7_DRAGON_SPAWN} reads {@link WitherDragon}'s countdown on {@link ServerTickClock}'s ticks, so it only works
+ * while dragon tracking is running. Title/HUD/sound prompt only.
  */
 final class RagAxePrompts {
 

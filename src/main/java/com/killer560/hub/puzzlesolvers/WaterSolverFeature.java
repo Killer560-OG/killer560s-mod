@@ -28,31 +28,14 @@ import com.killer560.hub.compat.McRender;
 import com.killer560.hub.util.ChatColors;
 
 /**
- * Real Hypixel dungeon "Water Board" puzzle solver. This
- * is the most involved real puzzle mechanic ported so far: exactly 3 of 5 real wool colors get pushed out
- * (a real 5-choose-3 = 10 combinations) and one of 4 real marker blocks identifies which physical board
- * layout is active; together these key into a bundled real lever-timing database
- * ({@code assets/killer560smod/puzzles/water-solutions.json}) giving each of 7
- * real interactable blocks (6 levers + the water bucket) a real list of click times in seconds, relative
- * to the moment the water lever is first flicked (that's the real puzzle-wide synchronized start signal).
- * Highlights the single soonest real next click with a tracer, and floats a real live countdown ("Xs" /
- * "CLICK ME!") above every remaining click. Never clicks anything - only tracks real clicks (via a
- * non-canceling {@code useItemOn} TAIL injection, same technique as Boulder Solver) to know which times
- * have already been consumed per lever.
- * <p>
- * Like Boulder/Quiz/Ice Fill Solver, the 7 real lever positions are bundled FIXED relative coordinates
- * , not derived live - so this carries the same one flagged cross-mod corner/rotation
- * convention risk documented for those solvers (see TESTING.md Round 76). Unlike Weirdos Solver, there's
- * no live-entity self-reference here to sidestep that risk.
+ * Water Board solver. 3 of 5 wool colors are pushed out and one of 4 marker blocks identifies the board layout; together they key into a bundled
+ * lever-timing database ({@code water-solutions.json}): click times in seconds for 6 levers and the bucket, from the first water lever flick.
+ * Highlights the soonest next click with a tracer and floats a countdown above every remaining click. Never clicks; tracks clicks via a
+ * non-canceling {@code useItemOn} TAIL injection to know which times are consumed. Lever positions are fixed relative coordinates.
  */
 public final class WaterSolverFeature {
 
-    /**
-     * The five real wool colors, in the order their indices are written into the solution key.
-     *
-     * <p>{@link #z} is the room-relative z of the color's own column; the block that says whether it is
-     * pushed out is {@code (15, 56, z)} - see {@link #scan}. The wool itself sits one lower when retracted.
-     */
+    /** The five wool colors, in the order their indices are written into the solution key. {@link #z} is the room-relative z of the color's column. */
     public enum WoolColor {
         PURPLE(19), ORANGE(18), BLUE(17), GREEN(16), RED(15);
 
@@ -99,14 +82,7 @@ public final class WaterSolverFeature {
         public String solutionKey() { return solutionKey; }
     }
 
-    /**
-     * One of the four real blocks that say which physical board layout is active, with the identifier it means.
-     *
-     * <p>Order matters and is the order {@link #scan} tests them in - two of them share a position and are
-     * told apart only by which block is there. Published because the sim's practice copy of this puzzle has to
-     * read the SAME markers off the SAME room to pick the same solution his solver will; a second copy of the
-     * list in {@code roomsim} is exactly the kind of pair that drifts.
-     */
+    /** One of the four blocks that say which board layout is active; tested in {@link #scan}'s order. Published so the sim's practice copy reads the same markers. */
     public record IdentifierMarker(int x, int y, int z, net.minecraft.world.level.block.Block block,
                                    int identifier) {
     }
@@ -162,7 +138,6 @@ public final class WaterSolverFeature {
     }
 
     private static void tickInner(Minecraft client) {
-        // Boss check: the reference e42d3316 "reset when entering boss" (2026-09-14 port).
         if (!WaterSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) {
             if (!"none".equals(LOG.roomKey)) {
                 LOG.room("none", "solver idle: enabled=" + WaterSolverConfig.getInstance().isEnabled()
@@ -301,14 +276,9 @@ public final class WaterSolverFeature {
     }
 
     /**
-     * One board's real bundled lever timings, straight out of {@code water-solutions.json}.
+     * One board's bundled lever timings, published so the sim's practice copy runs on the same numbers (including {@code optimizedPath}).
      *
-     * <p>Published for the dungeon sim's practice copy of this puzzle, which has to be driven by the SAME
-     * numbers the solver is about to display or the two disagree on screen - including on
-     * {@code optimizedPath}, which is his own setting and changes the whole sequence.
-     *
-     * @param extendedSlots the indices into {@link WoolColor#values()} of the colors pushed out, in order,
-     *                      as a string - the file's own key, e.g. {@code "012"}
+     * @param extendedSlots indices into {@link WoolColor#values()} of the colors pushed out, as the file's own key, e.g. {@code "012"}
      * @return the times per {@link LeverBlock#solutionKey()}, or null when that board is not in the file
      */
     public static Map<String, List<Double>> bundledSolution(boolean optimizedPath, int identifier,
@@ -334,14 +304,7 @@ public final class WaterSolverFeature {
         return out;
     }
 
-    /**
-     * The solver's own click ORDER for one board: every remaining click, soonest first.
-     *
-     * <p>This is the order the tracer walks and therefore the order he is told to click in, so the sim scores
-     * his clicks against the same list rather than inventing a second ordering. Same comparator as
-     * {@link #onWorldRender}'s {@code flat} sort: the zero-time clicks first in lever order, then the timed
-     * ones by time.
-     */
+    /** The solver's own click ORDER for one board: every remaining click, soonest first (same comparator as {@link #onWorldRender}'s sort). */
     public static List<Map.Entry<LeverBlock, Double>> bundledClickOrder(boolean optimizedPath, int identifier,
                                                                        String extendedSlots) {
         Map<LeverBlock, List<Double>> byLever = bundledSolutionByLever(optimizedPath, identifier, extendedSlots);
@@ -356,8 +319,7 @@ public final class WaterSolverFeature {
         return flat;
     }
 
-    /** Its own copy of {@link PuzzleCoords#real}, now delegating: the shared one carries the sim's floor
-     *  shift, and four private copies of the same three lines is how three of them came to be missing it. */
+    /** Delegates to {@link PuzzleCoords#real}, which carries the sim's floor shift. */
     private static BlockPos realPos(int x, int y, int z, int[] clayAndRotation) {
         return PuzzleCoords.real(x, y, z, clayAndRotation);
     }
@@ -391,11 +353,7 @@ public final class WaterSolverFeature {
         return new NextClick(bestLever == LeverBlock.WATER, leverRealPos(bestLever), bestLever.z, bestTime);
     }
 
-    /**
-     * Every remaining click, soonest first, in {@link #nextClick}'s order (its first entry IS {@link #nextClick}). Auto
-     * Water reads the ones after the next to pick a standing spot that also reaches a click due too soon after it for a
-     * warp in between.
-     */
+    /** Every remaining click, soonest first, in {@link #nextClick}'s order; Auto Water reads the ones after the next to pick a standing spot. */
     public static List<NextClick> upcomingClicks() {
         List<NextClick> out = new ArrayList<>();
         if (patternIdentifier == -1 || solutions.isEmpty() || LiveMapFeature.currentRoomClayAndRotation() == null) return out;
@@ -473,8 +431,7 @@ public final class WaterSolverFeature {
         }
     }
 
-    /** Every remaining click in {@link #CLICK_ORDER}, rebuilt only when a click, a scan or a reset changes it (it was
-     *  rebuilt and sorted every frame). The returned list is shared and must not be modified. */
+    /** Every remaining click in {@link #CLICK_ORDER}, rebuilt only when a click, scan or reset changes it. The returned list is shared: do not modify. */
     private static List<Map.Entry<LeverBlock, Double>> remainingClicks() {
         List<Map.Entry<LeverBlock, Double>> cached = remainingCache;
         if (cached != null) return cached;
@@ -502,8 +459,7 @@ public final class WaterSolverFeature {
         if (cfg.isShowTracer() && !flat.isEmpty()) {
             LeverBlock first = flat.get(0).getKey();
             BlockPos firstPos = leverRealPos(first);
-            // Just the lever's own hitbox, not the whole block (killer560, 2026-09-21: "shrink the highlight down to
-            // just the levers hitbox"); the full block only if the lever isn't loaded.
+            // Just the lever's own hitbox; the full block only if the lever isn't loaded.
             AABB leverBox = new AABB(firstPos);
             Minecraft mc = Minecraft.getInstance();
             if (mc.level != null) {
@@ -512,9 +468,7 @@ public final class WaterSolverFeature {
                     leverBox = shape.bounds().move(firstPos);
                 }
             }
-            // killer560, 2026-09-27: "make it so the hitbox is yellow just like the timer text until it is
-            // actually time to click it then it turns green" - same §e/§a colors the floating countdown label
-            // already uses (see labelFor/isReadyNow below), not a separately-picked yellow.
+            // Yellow until it is time to click, then green: the same §e/§a as the countdown label.
             int timeInTicks = Math.round(flat.get(0).getValue().floatValue() * 20f);
             float[] boxColor = isReadyNow(timeInTicks) ? textColor(ChatFormatting.GREEN) : textColor(ChatFormatting.YELLOW);
             SolverEspRender.renderWaypoint(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.WATER, isReadyNow(timeInTicks) ? 0 : 1, context, leverBox, boxColor[0], boxColor[1], boxColor[2], 3f);
@@ -550,8 +504,7 @@ public final class WaterSolverFeature {
         return secondsLabel(remaining);
     }
 
-    // "§eN.Ns" per tick value, memoized (fps pass 2026-10-19): one String.format per pending click per frame before,
-    // though the value changes once a tick. Pure function of the tick count; small direct-mapped table.
+    // "§eN.Ns" per tick value, memoized: the value changes once a tick. Small direct-mapped table.
     private static final int LABEL_SLOTS = 32;
     private static final long[] LABEL_TICKS = new long[LABEL_SLOTS];
     private static final String[] LABEL_TEXT = new String[LABEL_SLOTS];
@@ -566,16 +519,14 @@ public final class WaterSolverFeature {
         return text;
     }
 
-    /** Same "is it actually time to click this" check the countdown label uses, shared with the tracer box's
-     *  color so both flip from waiting to ready at the exact same instant. */
+    /** The "time to click" check the countdown label uses, shared with the tracer box's color. */
     private static boolean isReadyNow(int timeInTicks) {
         if (openedWaterTick == -1) return timeInTicks == 0;
         long remaining = openedWaterTick + timeInTicks - serverTicks;
         return remaining <= 0;
     }
 
-    /** The exact RGB a §-color code renders text in, as 0..1 floats - so a world-space highlight can match a
-     *  chat/label color exactly instead of a separately hand-picked one. */
+    /** The RGB a §-color code renders text in, as 0..1 floats, so a world-space highlight matches a label color. */
     private static float[] textColor(ChatFormatting formatting) {
         Integer packed = ChatColors.color(formatting);
         int rgb = packed != null ? packed : 0xFFFFFF;
@@ -597,10 +548,7 @@ public final class WaterSolverFeature {
         poseStack.pushPose();
         poseStack.translate(worldX - cam.x, worldY - cam.y, worldZ - cam.z);
         com.killer560.hub.compat.McRender.rotate(poseStack, McRender.cameraRotation(context));
-        // Real bug found and fixed (2026-09-14, same root cause as SimonSaysFeature.renderNumber): the
-        // old pre-1.21.2 (-s, -s, s) nametag scale mirrors X on top of 26.1.2's already-flipped camera
-        // quaternion, reversing glyph winding so every lever countdown was back-face culled and never
-        // visible. Vanilla 26.1.2 NameTagFeatureRenderer uses (+s, -s, +s).
+        // Vanilla's NameTagFeatureRenderer scale (+s, -s, +s): the older (-s, -s, s) mirrors X and every countdown was back-face culled.
         poseStack.scale(scale, -scale, scale);
 
         float width = McRender.textWidth(font, text);
@@ -623,9 +571,7 @@ public final class WaterSolverFeature {
         boardTimes = null;
     }
 
-    // ---- Recovery (waterboard-fail-1129). A board whose clicks all went out but whose water did not finish (a click
-    // early or late in WATER time: a 1.85 s Hypixel stall did it on 11-29) is put back: every lever that differs from
-    // its start is clicked back, the water drains, and the board's own solution runs again.
+    // ---- Recovery: a board whose clicks all went out but whose water did not finish is put back (levers clicked back, water drains), then its solution runs again. ----
 
     private static final com.killer560.hub.util.PerTickServerClock.Step SERVER_STEP =
             new com.killer560.hub.util.PerTickServerClock.Step();
@@ -656,8 +602,7 @@ public final class WaterSolverFeature {
         lastBoard = null;
     }
 
-    /** Server ticks after the last click before a board whose wool is still out counts as failed (the water reaches the
-     *  walkway 25-55 ticks after the last lever on his sessions). */
+    /** Server ticks after the last click before a board whose wool is still out counts as failed (water reaches the walkway 25-55 ticks after the last lever). */
     static final int FAIL_AFTER_TICKS = 120;
     private static final int DRAIN_MAX_TICKS = 400;
 

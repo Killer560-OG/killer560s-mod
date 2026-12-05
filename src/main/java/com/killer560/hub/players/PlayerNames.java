@@ -30,45 +30,22 @@ import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 /**
- * Mod-wide UUID&lt;-&gt;name resolver for killer560's standing rule: "anything that remembers a player keys on
- * their UUID, never their IGN, and shows the current IGN client-side by resolving it from the UUID - incase
- * they ever change their name." One small resolver, reused by every feature that stores a player by identity
- * ({@code dungeonclass.ClassOverrides}, {@code leapmenu.LeapMenuConfig}'s Leap Order, and the upcoming
- * /bestfriends tracker + custom friends list built in parallel against this class).
- * <p>
- * Lookup order, cheapest first:
- * <ol>
- *   <li>The persisted cache ({@link PlayerNameCache}, {@code config/killer560/social/playernames/killer560smod-playernames.json}).</li>
- *   <li>Whoever is in your current lobby right now: a {@code PlayerInfo} tab-list entry already carries a
- *       real UUID for free, so it's scanned and cached before any network call is ever considered.</li>
- *   <li>Mojang's public profile endpoints, no API key (verified current 2026-09-21, minecraft.wiki/w/Mojang_API):
- *       name -&gt; UUID via {@code api.minecraftservices.com/minecraft/profile/lookup/name/<name>}, falling back
- *       to the older {@code api.mojang.com/users/profiles/minecraft/<name>} (occasionally 403s) if that fails;
- *       UUID -&gt; current name via {@code sessionserver.mojang.com/session/minecraft/profile/<uuid>}.</li>
- * </ol>
- * Every network call runs on {@link #EXECUTOR}, a single daemon thread - never the render or tick thread -
- * throttled to {@link #MIN_REQUEST_GAP_MS} apart. A UUID's name is refreshed at most once every
- * {@link #REFRESH_MS} (a day). {@link #uuidFor} / {@link #nameFor} return whatever is already known
- * immediately (possibly null, possibly a stale name); {@link #resolveAsync} does the same synchronously
- * <i>and</i> kicks off a refresh when the cache is missing or stale, calling back again later - on the client
- * thread - if that refresh finds something new.
- * <p>
- * <b>Failure handling:</b> a lookup that fails (offline, typo, Mojang down) simply never delivers that "later"
- * callback. Callers must treat "no callback yet" as "still don't know", not "doesn't exist" - keep whatever
- * IGN/entry you already had rather than dropping it. See {@code ClassOverrides}/{@code LeapMenuConfig} for the
- * migrate-on-resolve pattern this exists to support.
+ * Mod-wide UUID&lt;-&gt;name resolver: anything that remembers a player keys on the UUID and shows the current IGN.
+ * Lookup order: the persisted {@link PlayerNameCache}, the current lobby's tab list, then Mojang's public profile endpoints
+ * (no key) on {@link #EXECUTOR}, one daemon thread, throttled to {@link #MIN_REQUEST_GAP_MS}; a name refreshes at most
+ * every {@link #REFRESH_MS}. {@link #uuidFor}/{@link #nameFor} return what is known at once; {@link #resolveAsync} also
+ * refreshes and calls back later on the client thread. A failed lookup never calls back: treat no callback as "unknown".
  */
 public final class PlayerNames {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-players");
     private static final Pattern VALID_NAME = Pattern.compile("^[A-Za-z0-9_]{1,16}$");
 
-    /** A UUID's name is refreshed at most this often - killer560's spec: "no more than once a day per UUID". */
+    /** A UUID's name is refreshed at most this often. */
     private static final long REFRESH_MS = 24L * 60 * 60 * 1000L;
     /** A failed name-&gt;UUID lookup (typo, never-existed account) isn't retried for this long. */
     private static final long NAME_FAILURE_RETRY_MS = 5 * 60 * 1000L;
-    /** Minimum gap between outgoing Mojang requests - a self-imposed limit well under Mojang's published
-     *  session-server rate limit (~400 req/10s), since this executor may end up shared by several features. */
+    /** Minimum gap between outgoing Mojang requests, well under the session-server rate limit. */
     private static final long MIN_REQUEST_GAP_MS = 600L;
     /** The local tab list is cheap to scan but still not rescanned on every single call. */
     private static final long LOCAL_SCAN_GAP_MS = 500L;
@@ -86,8 +63,7 @@ public final class PlayerNames {
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NORMAL)
-            // No .executor(EXECUTOR): lookups call send() ON that single thread, so giving the client the same thread for
-            // its own connection work meant every lookup timed out (same bug found in SupportersFetcher, 2026-09-21).
+            // No .executor(EXECUTOR): lookups call send() on that thread, so sharing it made every lookup time out.
             .build();
     private static final AtomicLong LAST_REQUEST_AT = new AtomicLong();
     private static final AtomicBoolean SAVE_SCHEDULED = new AtomicBoolean(false);
@@ -102,30 +78,24 @@ public final class PlayerNames {
     }
 
 
-    /** The UUID for {@code name} from the tab list of anyone currently in your lobby, or the persisted cache -
-     *  never touches the network. Null when nobody by that name has been seen or resolved yet; call
-     *  {@link #resolveAsync(String, Consumer)} to actually look it up. */
+    /** The UUID for {@code name} from the lobby tab list or the cache; never touches the network. */
     public static UUID uuidFor(String name) {
         if (name == null || name.isBlank()) return null;
         scanLocalTabListIfDue();
         return PlayerNameCache.getInstance().uuidOf(name.trim());
     }
 
-    /** The last-known name for {@code id} - possibly stale (see class doc), never null-but-blocking on the
-     *  network. Null only when this UUID has never been seen or resolved. */
+    /** The last-known name for {@code id}, possibly stale; null if never seen. Never blocks. */
     public static String nameFor(UUID id) {
         if (id == null) return null;
         scanLocalTabListIfDue();
         return PlayerNameCache.getInstance().nameOf(id);
     }
 
-    /** Feeds a UUID/name pair anyone already knows (a tab list, a packet carrying both) into the shared cache
-     *  for free - no network call. Safe to call from any thread; the other agent building /bestfriends and the
-     *  custom friends list can call this directly instead of re-parsing the tab list itself. */
+    /** Feeds a known UUID/name pair into the shared cache, no network call. Safe from any thread. */
     public static void noteKnown(UUID id, String name) {
         if (id == null || name == null || name.isBlank() || id.version() == 2) {
-            // version 2 = Hypixel's fake tab-list/NPC entries (same heuristic NameChangerFeature uses) - never
-            // a real player, never worth caching.
+            // version 2 = Hypixel's fake tab-list/NPC entries: never worth caching.
             return;
         }
         PlayerNameCache cache = PlayerNameCache.getInstance();
@@ -161,8 +131,7 @@ public final class PlayerNames {
 
     private static void scheduleSave() {
         if (SAVE_SCHEDULED.compareAndSet(false, true)) {
-            // Debounced: a tab-list scan can note a dozen players in one pass, and this should be one disk
-            // write, not one per player.
+            // Debounced: one disk write per scan, not one per player.
             EXECUTOR.schedule(() -> {
                 SAVE_SCHEDULED.set(false);
                 PlayerNameCache.getInstance().save();
@@ -171,9 +140,7 @@ public final class PlayerNames {
     }
 
 
-    /** Resolves {@code name} to a UUID: calls {@code onResolved} immediately with whatever is already known
-     *  (tab list / cache - possibly null), then again from a background lookup if nothing was known yet. See
-     *  class doc for the thread/failure contract. */
+    /** Resolves {@code name} to a UUID: calls back at once with what is known, then again from a background lookup if nothing was. */
     public static void resolveAsync(String name, Consumer<UUID> onResolved) {
         if (name == null || onResolved == null) return;
         String clean = name.trim();
@@ -203,10 +170,7 @@ public final class PlayerNames {
         });
     }
 
-    /** Resolves/refreshes the current name for {@code id}: calls {@code onResolved} immediately with the
-     *  last-known name (possibly null, possibly stale), then again later - only if it actually changed - once
-     *  a background refresh completes. A refresh only runs when the cache is missing or older than a day. See
-     *  class doc for the thread/failure contract. */
+    /** Resolves the current name for {@code id}: calls back at once with the last-known name, then again if a refresh (only when missing or over a day old) changed it. */
     public static void resolveAsync(UUID id, Consumer<String> onResolved) {
         if (id == null || onResolved == null) return;
         String known = nameFor(id);
@@ -223,9 +187,7 @@ public final class PlayerNames {
                         runOnClientThread(() -> onResolved.accept(resolved));
                     }
                 }
-                // A failed refresh leaves updatedAtOf() unchanged, so the very next call (not "once a day")
-                // tries again rather than a stale timestamp permanently suppressing retries - fine since
-                // resolveAsync is already throttled above and sessionserver failures are rare.
+                // A failed refresh leaves the timestamp unchanged, so the next call retries (already throttled above).
             } finally {
                 IN_FLIGHT_UUID.remove(id);
             }
@@ -241,7 +203,6 @@ public final class PlayerNames {
         }
     }
 
-    // ---------------------------------------------------------------------------------------- network (EXECUTOR thread only)
 
     private static void throttle() {
         long wait;

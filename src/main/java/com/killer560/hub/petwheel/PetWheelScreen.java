@@ -27,31 +27,13 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.util.KeyUtil;
 
 /**
- * The radial menu itself - opened by {@link PetWheelFeature} on the wheel keybind for picking a pet to summon,
- * or by {@link com.killer560.hub.gui.tab.PetWheelTab}'s "Edit Pets" button (via {@link #forEdit}) to rearrange
- * the wheel in place. Picking a slice in the summon path hands the pet to {@link PetWheelFeature#summon} and
- * closes; edit mode never talks to Hypixel itself (see {@link PetWheelEditor} for the one thing that does -
- * opening the real {@code /pets} menu for a right-clicked slot).
- * <p>
- * Rendering is deliberately simple: each slice is a themed square tile (icon + name) placed on a ring by
- * angle, hit-tested by the same atan2 sector math the {@code PetMenu} wheel uses - not a filled
- * pie/annulus wedge. This codebase has no polygon/arc-fill primitive anywhere yet (checked
- * {@code SpiritLeapOverlayFeature} and {@code LeapOrderScreen}, this mod's two closest "replace a menu with a
- * custom shape" precedents - both draw only rectangles). The divider lines below ARE new (killer560, 2026-09-27:
- * "show the pie chart lines between pets"), and are safe to add despite that: {@code GuiGraphicsExtractor.pose()}'s
- * real return type in this MC version is {@code org.joml.Matrix3x2fStack} (confirmed with {@code javap} against the real
- * 26.1.2 mapped jar for this task, not guessed), which has a real {@code rotate(float)} - translating to the
- * wheel's center, rotating to a slice boundary and filling a thin rect from the inner dead-zone out to the rim
- * draws exactly one spoke, with the same angle convention {@link #hoveredIndex}/{@link #drawSlice} already use.
- * <p>
- * Per-frame cost: the render loop is O(slice count) (capped at {@link PetWheelConfig#MAX_SLICES}, 12), every
- * per-pet {@link ItemStack} icon is built once per screen instance and cached in {@link #iconCache} rather
- * than rebuilt every frame, and nothing here allocates per frame beyond the fixed-size per-slice draw calls.
+ * The radial menu: opened by {@link PetWheelFeature} on the bind to pick a pet to summon, or by the "Edit Pets" button
+ * ({@link #forEdit}) to rearrange in place. Slices are themed tiles on a ring, hit-tested by atan2 sector math; spokes
+ * are rotated thin rects. Icons are cached per screen instance, so the frame cost is O(slice count).
  */
 public class PetWheelScreen extends Screen implements MenuThemedScreen {
 
-    /** The wheel draws over the world, so the dim stays lighter than a full menu's. Everything else is the menu
-     *  theme's (2026-10-13): tiles are its cards, the hovered one its accent, the spokes its accent at half alpha. */
+    /** The wheel draws over the world, so the dim stays lighter than a full menu's; the rest follows the menu theme. */
     private static final int BG_DIM = 0x99000000;
     /** This screen's own Theme setting (Theme Default follows the menu). */
     public static final String THEME_ID = "petwheel";
@@ -60,8 +42,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
 
     private static final float BASE_RADIUS = 84f;
     private static final int BASE_TILE = 28;
-    /** Minimum extra room (beyond the tile's own footprint) two neighboring tiles must keep between their
-     *  centers, so a big Icon Size setting pushes the ring outward instead of overlapping slices. */
+    /** Extra room between neighboring tile centers, so a big Icon Size pushes the ring outward. */
     private static final float TILE_SPACING_FACTOR = 1.15f;
 
     /** The current page's pets; replaced when the page is changed from the wheel. */
@@ -79,7 +60,6 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
     private int lastMouseX = 0;
     private int lastMouseY = 0;
 
-    // ---- edit-mode swap/drag state (see the class doc + PetWheelConfig#swapInWheel) ----
     private Integer pendingSwapIndex = null;
     private boolean dragArmed = false;
     private boolean dragging = false;
@@ -105,14 +85,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
         this.editParent = editParent;
     }
 
-    /**
-     * killer560's reworked "Edit Pets": clicking it "opens the wheel as is" rather than a separate two-column
-     * picker screen. Read literally that would leave no way to add a first pet to an empty wheel at all, so
-     * this always shows the wheel's real slices PLUS exactly one trailing empty/"+" slot past the end (see
-     * {@link #totalSlots}) - right-clicking it works the same as any other slot and appends instead of
-     * replacing. Re-reads {@link PetWheelConfig} fresh every open/reopen so an edit made through
-     * {@link PetWheelEditor} is reflected immediately when it reopens this screen.
-     */
+    /** Edit Pets: shows the real slices plus one trailing empty "+" slot (see {@link #totalSlots}); re-reads the config on every open. */
     public static PetWheelScreen forEdit(Screen parent) {
         PetWheelConfig cfg = PetWheelConfig.getInstance();
         return new PetWheelScreen(cfg.getWheelPets(), cfg.getScalePercent() / 100f,
@@ -127,8 +100,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
     /** Edit mode always shows one more slot than there are real pets - see {@link #forEdit}'s doc. */
     private int totalSlots() { return editMode ? allPets.size() + 1 : allPets.size(); }
 
-    /** killer560, 2026-10-11: "remove the slices portion since you just add whatever pets you want and it auto
-     *  updates where they go" - every pet on the wheel is one slice, so there is always exactly one page. */
+    /** Every pet on the wheel is one slice, so there is always exactly one page. */
     private int sliceCount() { return Math.max(1, totalSlots()); }
 
     private int firstGlobalIndexOnPage(int p) { return Math.min(p * sliceCount(), totalSlots()); }
@@ -144,9 +116,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
         return globalIndex >= 0 && globalIndex < allPets.size() ? allPets.get(globalIndex) : null;
     }
 
-    /** Icon(16px) * both size settings, then the tile grows to fit it plus a little padding - killer560:
-     *  "make a way to have the pictures alot bigger as well." At the defaults (scale=1, iconScale=1) this is
-     *  16+... = the original fixed 28px tile, unchanged. */
+    /** Icon (16px) times both size settings, plus padding; 28px at the defaults. */
     private int currentTile() {
         int iconPixelSize = Math.round(16 * scale * iconScale);
         return Math.max(16, Math.max(Math.round(BASE_TILE * scale), iconPixelSize + 10));
@@ -156,8 +126,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
         float sliceAngle() { return count == 0 ? 0f : (float) (Math.PI * 2.0 / count); }
     }
 
-    /** Radius grows past the plain {@code BASE_RADIUS * scale} baseline once the tile itself (driven by Icon
-     *  Size, independently of the overall Scale slider) would otherwise make neighboring slices overlap. */
+    /** Radius grows past {@code BASE_RADIUS * scale} when a big tile would overlap its neighbors. */
     private Layout layout(int count, int tile) {
         float radius = BASE_RADIUS * scale;
         if (count >= 2) {
@@ -168,8 +137,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
         return new Layout(width / 2f, height / 2f - 6f, radius, radius * 0.35f, count);
     }
 
-    /** Same sector math own pet wheel: no outer bound (direction, not distance, decides the
-     *  slice - a radial menu shouldn't need pixel-perfect aim), only the dead-zone in the middle is excluded. */
+    /** Sector math with no outer bound (direction decides the slice); only the middle dead-zone is excluded. */
     private Integer hoveredIndex(double mouseX, double mouseY, Layout layoutData) {
         if (layoutData.count() == 0) return null;
         double x = mouseX - layoutData.centerX();
@@ -180,8 +148,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
         return idx;
     }
 
-    /** @return the global slot index under {@code (mx, my)} on the current page, or -1 if none. Edit-mode
-     *  swap/drag/right-click all hit-test through this one method so they always agree with what's drawn. */
+    /** @return the global slot index under {@code (mx, my)}, or -1. Edit-mode clicks all hit-test through this. */
     private int hitGlobalIndex(double mx, double my) {
         int count = slotsOnPage(page);
         Layout layoutData = layout(count, currentTile());
@@ -211,7 +178,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
             drawSlice(graphics, pet, i, layoutData, tile, hovered, pending);
         }
 
-        // The wheel's pages (presets): the current one's number and name, and how to change it. Only with more than one.
+        // Page number and name, only with more than one page.
         PetWheelConfig pageCfg = PetWheelConfig.getInstance();
         int top = (int) (layoutData.centerY() - layoutData.radius() - tile);
         if (editMode) {
@@ -242,8 +209,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
-    /** killer560: "show the pie chart lines between pets" - one spoke per slice boundary, from the dead-zone
-     *  out to the rim. See the class doc for why {@code rotate} here is safe to use. */
+    /** One spoke per slice boundary, from the dead-zone out to the rim. */
     private void drawDividers(GuiGraphicsExtractor graphics, Layout layoutData) {
         int count = layoutData.count();
         if (count < 2) return;
@@ -295,8 +261,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
             return;
         }
 
-        // The pet's Item Rarity box inside its card, when that feature is on (2026-11-02). The icon is a bare head with
-        // no lore, so the tier comes from the pet's own petInfo.
+        // The pet's Item Rarity box inside its card, when that feature is on (the tier comes from petInfo).
         try {
             com.killer560.hub.itemrarity.ItemRarityFeature.drawBox(graphics,
                     com.killer560.hub.itemrarity.ItemRarity.byName(pet.tier()), x0 + 1, y0 + 1, tile - 2);
@@ -317,7 +282,6 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
         }
     }
 
-    /** killer560, 2026-10-11: "the scale should also scale the text" - slice labels draw at the wheel's Scale. */
     private void drawScaledCentered(GuiGraphicsExtractor graphics, String text, float x, float y, int color) {
         graphics.pose().pushMatrix();
         graphics.pose().translate(x, y);
@@ -326,8 +290,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
         graphics.pose().popMatrix();
     }
 
-    /** Centered text on a small card plate: the wheel draws over the world, where the Light theme's dark text would
-     *  vanish without one. */
+    /** Centered text on a small card plate, so the Light theme's dark text stays visible over the world. */
     private void plateText(GuiGraphicsExtractor graphics, String text, int cx, int y, int color) {
         int w = font.width(text);
         GuiRects r = GuiRects.begin(graphics);
@@ -346,17 +309,14 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
     @Override
     public int[] themedPanelBounds() { return firstTile.clone(); }
 
-    /** killer560: "add an option to hide their level and an option to hide the pets name" - each toggle is
-     *  independent, so all four combinations (both shown, either alone, neither) are possible. */
+    /** Hide level and hide name are independent toggles. */
     private String sliceLabel(PetEntry pet) {
         if (hideName && hideLevel) return "";
         if (hideName) return pet.level() >= 0 ? "[Lvl " + pet.level() + "]" : "";
         return hideLevel ? pet.name() : pet.shortLabel();
     }
 
-    /** Built once per pet per screen instance and cached - see the class doc's per-frame-cost note. Same
-     *  {@code minecraft:profile} technique {@code SkyblockItemStackFactory.build} already uses for a real
-     *  textured head; falls back to a plain player head when the pet's skin wasn't captured yet. */
+    /** Built once per pet per screen and cached; a plain player head when the skin was not captured. */
     private ItemStack iconFor(PetEntry pet) {
         return iconCache.computeIfAbsent(pet.uuid(), id -> {
             if (pet.skinValue() == null) return new ItemStack(Items.PLAYER_HEAD);
@@ -370,11 +330,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
         });
     }
 
-    /** Hold-release confirm at the cursor's position right now (read from the mouse handler, which goes through
-     *  Auto Scale's coordinate funnel like every mouse event this screen gets), falling back to the last drawn
-     *  position. Called from {@link #keyReleased}/{@link #mouseReleased} on the frame the bind goes up, and by
-     *  {@link PetWheelFeature}'s tick poll as a fallback. No-op in edit mode - that screen is never driven by the
-     *  wheel keybind at all, only opened by the "Edit Pets" button. */
+    /** Hold-release confirm at the cursor's position now (falling back to the last drawn one); no-op in edit mode. */
     void confirmSelection() {
         double mx = lastMouseX;
         double my = lastMouseY;
@@ -394,8 +350,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
         select(chosen);
     }
 
-    /** Live-wheel-only helper (edit mode uses {@link #petAt}/{@link #hitGlobalIndex} instead, since it also
-     *  has to represent the one trailing empty slot {@link PetEntry} can't hold). */
+    /** Live-wheel-only helper (edit mode also has the trailing empty slot). */
     private List<PetEntry> currentPagePets() {
         int from = Math.min(page * sliceCount(), allPets.size());
         int to = Math.min(from + sliceCount(), allPets.size());
@@ -431,14 +386,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
         return true;
     }
 
-    /**
-     * killer560: "If i right click a slot it opens my pet menu... For left click i can left click a pet and
-     * left click another and they swap or i can drag and drop it." Right-click always hands off to
-     * {@link PetWheelEditor} immediately (one gesture, no drag). Left-click arms {@link #pendingSwapIndex} on
-     * the first press; {@link #mouseDragged}/{@link #mouseReleased} turn that into a drag-and-drop swap if the
-     * mouse moves before release, otherwise it stays armed across the release and THIS method finalizes the
-     * swap on whatever slice a later, separate click lands on - the two-click gesture from the brief.
-     */
+    /** Right-click hands off to {@link PetWheelEditor}; left-click arms {@link #pendingSwapIndex}, and a drag or a later click on another slice swaps. */
     private boolean editModeClick(MouseButtonEvent event) {
         int hit = hitGlobalIndex(event.x(), event.y());
         if (com.killer560.hub.compat.McInput.button(event) == 1) {
@@ -456,14 +404,12 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
                 dragCurrentX = event.x();
                 dragCurrentY = event.y();
             } else if (hit >= 0) {
-                // killer560 (2026-10-18): a blank slot takes a new pet on a left click as well as a right click. Only
-                // replacing a pet that is already there stays on right click.
+                // A blank slot takes a new pet on left click too; replacing a pet stays right click.
                 PetWheelEditor.beginPick(hit, this);
             }
             return true;
         }
-        // A slice is already selected from an earlier plain click - this press is the second half of the
-        // two-click swap gesture, resolved immediately rather than waiting for its own release.
+        // A slice is already selected: this press completes the two-click swap.
         dragArmed = false;
         dragging = false;
         if (hit >= 0 && hit != pendingSwapIndex && petAt(hit) != null) {
@@ -473,9 +419,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
         return true;
     }
 
-    /** Swaps two wheel slots, saves, and re-reads the list this screen draws from. {@code allPets} is a
-     *  {@code List.copyOf} snapshot ({@link PetWheelConfig#getWheelPets}), so without the re-read the config
-     *  swapped but the screen kept drawing the old order (killer560, 2026-10-18: drag and drop "does not move"). */
+    /** Swaps two wheel slots, saves, and re-reads the list (the config's copy is a snapshot). */
     private void swapSlots(int from, int to) {
         PetWheelConfig cfg = PetWheelConfig.getInstance();
         cfg.swapInWheel(from, to);
@@ -502,12 +446,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
         return mouse ? KeyUtil.mouseButton(bind) == keyOrButton : bind == keyOrButton;
     }
 
-    /**
-     * Hold-release: the bind's key-up reaches this screen on the frame it happens (vanilla's
-     * {@code KeyboardHandler.keyPress} hands a RELEASE to the open screen's {@code keyReleased}, javap 26.1.2 and
-     * 26.2), so the pet is picked and {@code /pets} sent right here instead of at the next END_CLIENT_TICK poll
-     * (killer560, 2026-10-07: "that same in-game tick with 0 delay").
-     */
+    /** Hold-release: the key-up reaches this screen on its own frame, so the pet is picked and {@code /pets} sent at once. */
     @Override
     public boolean keyReleased(KeyEvent event) {
         if (isHoldReleaseBind(false, com.killer560.hub.compat.McInput.key(event))) {
@@ -534,8 +473,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
                 pendingSwapIndex = null;
                 dragging = false;
             }
-            // else: no movement between press and release - leave pendingSwapIndex armed for the second,
-            // separate click (see editModeClick's doc).
+            // No movement between press and release: leave pendingSwapIndex armed for the second click.
             return true;
         }
         return super.mouseReleased(event);
@@ -546,8 +484,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
         return "Page " + (cfg.getPageIndex() + 1) + "/" + cfg.getPageCount() + ": " + cfg.getCurrentPageName();
     }
 
-    /** Moves to another of the wheel's pages (killer560, 2026-10-18) and shows its pets. The page is remembered, so the
-     *  wheel opens on it next time. @return false when there is only one page. */
+    /** Moves to another page and shows its pets (remembered for next open). @return false when there is only one page. */
     boolean changePage(int dir) {
         PetWheelConfig cfg = PetWheelConfig.getInstance();
         if (cfg.getPageCount() <= 1) return false;

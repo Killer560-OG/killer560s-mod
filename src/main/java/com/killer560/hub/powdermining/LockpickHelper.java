@@ -15,13 +15,8 @@ import java.util.ArrayDeque;
 import java.util.Iterator;
 
 /**
- * Lockpick Helper (legit, both builds): shows exactly where to click on a treasure chest. Hypixel marks the side to click
- * with {@code minecraft:crit} particles at the chest (the reference CrystalsChestHighlighter: every crit within 0.8 blocks of
- * the chest's center, averaged); this draws a small box at that spot and fills the chest face it is on (the axis where the
- * spot sits furthest from the center). Draw-only: nothing aims or clicks for him.
- *
- * <p>Samples are kept 600 ms; the last spot stays drawn for 3 s after the particles stop (they come in bursts), and goes
- * with the chest.
+ * Lockpick Helper (legit): draws a box where to click a treasure chest lock and fills the chest face it is on. The spot is the
+ * average of Hypixel's crit particles within 0.8 blocks of the chest center; samples last 600 ms, the spot 3 s. Draw-only.
  */
 public final class LockpickHelper {
 

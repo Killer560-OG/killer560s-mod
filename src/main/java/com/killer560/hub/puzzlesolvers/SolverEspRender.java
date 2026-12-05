@@ -20,33 +20,22 @@ import java.util.Optional;
 import com.killer560.hub.compat.McRender;
 
 /**
- * Every puzzle/boss solver's world drawing goes through here instead of straight to
- * {@link WorldRenderUtils}, so the solver's own setting ({@link SolverEspConfig#isThroughWalls(SolverEspConfig.Solver)})
- * decides whether its answer is visible through blocks - killer560, 2026-09-20: "make all solvers ESP based for the
- * waypoints"; per solver since 2026-10-18 (each call names its solver, first argument).
- * <p>
- * Signatures mirror {@code WorldRenderUtils}' so each solver's render method only changed class name. Both modes draw through
- * this class's own render types (copies of vanilla's LINES / DEBUG_FILLED pipelines that WRITE depth: with the setting off
- * they keep the depth test, with it on the depth state is ALWAYS_PASS), because on 26.3 water is drawn after the box and a box
- * that wrote no depth had water behind it painted over it (killer560, 2026-11-03; docs/LESSONS-GUI.md "Solver boxes and water"). The
- * through-walls construction is the same as {@code mobesp/EspRenderer} and {@code p3nav/P3NavRenderer} (the 26.1.2
- * the 26.1.2 through-walls pipeline set: {@code withDepthStencilState}). The pipeline ids are solver-specific so they cannot collide.
+ * Every puzzle/boss solver's world drawing goes through here instead of {@link WorldRenderUtils}, so the solver's own setting
+ * ({@link SolverEspConfig#isThroughWalls(SolverEspConfig.Solver)}) decides whether its answer shows through blocks. Both modes use this class's
+ * own render types, which WRITE depth: on 26.3 water is drawn after the box and would paint over one that wrote none (docs/LESSONS-GUI.md).
  */
 public final class SolverEspRender {
 
     private SolverEspRender() {
     }
 
-    /** Called from each solver's {@code register()} (client init) so the pipelines are in
-     *  {@code RenderPipelines}' static list before the renderer precompiles it - same reason
-     *  {@code EspRenderer.init()} exists. Safe to call any number of times. */
+    /** Called from each solver's {@code register()} so the pipelines exist before the renderer precompiles them. Safe to call repeatedly. */
     public static void init() {
         RenderType unused = ThroughWalls.LINES;
         unused = Depth.LINES;
     }
 
-    /** Registers a solver's world drawing after translucent TERRAIN, not features: water is drawn after the features pass,
-     *  so a highlight drawn there ended up painted over by any water behind/around it (killer560, 2026-09-21). */
+    /** Registers a solver's world drawing after translucent TERRAIN: water is drawn after the features pass and would paint over it. */
     static void registerRender(String name, java.util.function.BooleanSupplier rawEnabled,
                                net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.AfterTranslucentTerrain listener) {
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
@@ -56,16 +45,7 @@ public final class SolverEspRender {
 
     /** Holder idiom - built once, on {@link #init()}. */
     private static final class ThroughWalls {
-        // killer560, 2026-09-20 (Blaze report): "lines look weird if there is water behind them - they
-        // read as being behind the water". FILLED already called .sortOnUpload() below; LINES didn't, so
-        // a solver's line (Blaze's kill-order lines, Water Board's/Teleport Maze's tracers, Ice Fill/Ice
-        // Path's path lines...) could get flushed to the GPU in an arbitrary order relative to vanilla's
-        // own translucent water pass despite having no depth test, letting water's alpha blend on top of
-        // an already-drawn line instead of the other way around. Matches FILLED's own sorted buffer now - on 26.1.2
-        // only: 26.2 refuses to sort anything but quads and crashed the frame (McRender.sortLinesOnUpload).
-        /** Passes every fragment and WRITES depth: the water pass runs after the features pass on 26.3 (killer560, 2026-11-03,
-         *  blaze report), and a box that wrote no depth had water behind it blended over it. With the box's depth in the buffer,
-         *  water behind fails its depth test and water in front still tints it. */
+        /** Passes every fragment and WRITES depth, so water behind the box fails its depth test and water in front still tints it. */
         private static final Optional<DepthStencilState> WRITE_DEPTH_ALWAYS = Optional.of(new DepthStencilState(
                 CompareOp.ALWAYS_PASS, true));
 
@@ -103,8 +83,7 @@ public final class SolverEspRender {
     }
 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-puzzlesolvers");
-    /** Logging only: the draw mode last logged per solver (by ordinal; -1 never logged), so a line is written when it
-     *  CHANGES. Kept as ints so the per-frame check allocates nothing. */
+    /** Logging only: the draw mode last logged per solver (by ordinal; -1 never), as ints so the per-frame check allocates nothing. */
     private static final int[] lastMode = new int[SolverEspConfig.Solver.values().length];
 
     static {
@@ -124,14 +103,12 @@ public final class SolverEspRender {
     }
 
     private static boolean throughWalls(SolverEspConfig.Solver solver) {
-        // Livid's through-walls highlight is cheat-only (killer560, 2026-10-18): a legit build never draws it through blocks.
+        // Livid's through-walls highlight is cheat-only.
         if (solver == SolverEspConfig.Solver.LIVID && !com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) return false;
         return SolverEspConfig.getInstance().isThroughWalls(solver);
     }
 
-    /** A solver box sits exactly on the block faces it is outlining, so with the depth test on the two
-     *  coincide and z-fight into nothing. Nudging it out by half a millimeter costs nothing visually and
-     *  makes the outline actually land in front of the block. */
+    /** Nudges a box out half a millimeter so its outline does not z-fight the block face it sits on. */
     private static final double Z_FIGHT_NUDGE = 0.005;
 
     /** One channel of the picked color for {@code slot}, or {@code def} when none was picked (argb 0). */
@@ -139,7 +116,7 @@ public final class SolverEspRender {
         return argb == 0 ? def : ((argb >> shift) & 255) / 255f;
     }
 
-    /** The solver's own line width override (gaps-colors-1124), else the call's. */
+    /** The solver's own line width override, else the call's. */
     private static float width(SolverEspConfig.Solver solver, float thickness) {
         float w = SolverEspConfig.getInstance().getLineWidth(solver);
         return w > 0f ? w : thickness;

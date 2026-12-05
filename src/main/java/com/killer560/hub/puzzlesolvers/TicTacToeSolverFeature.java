@@ -22,13 +22,9 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Hypixel dungeon "Tic Tac Toe" solver (itself
- * modified /{@code TicTacToeUtils.java}). The 3x3 board is the map item frames at
- * room-relative x=8, y 70..72, z 15..17; each map's pixel 8256 is color 114 (X, the computer) or 33 (O, the player).
- * When an odd number of marks is on the board it is the player's turn and alpha-beta minimax (move order center,
- * corners, edges) picks the best empty cell, outlined green. Optional "prediction" outlines (yellow), while it is the
- * computer's turn, the square HE clicks next - his best move after the computer's best reply ({@link #safePrediction}).
- * Never clicks - see AutoPuzzles for the auto. Prevent Misclicks fails his click on any other board square.
+ * Tic Tac Toe solver. The 3x3 board is the map item frames at room-relative x=8, y 70..72, z 15..17 (pixel 8256: color 114 = X computer,
+ * 33 = O player). On the player's turn alpha-beta minimax picks the best empty cell, outlined green; optional "prediction" outlines (yellow)
+ * the square HE clicks next while it is the computer's turn ({@link #safePrediction}). Never clicks; Prevent Misclicks fails his click elsewhere.
  */
 public final class TicTacToeSolverFeature {
 
@@ -46,11 +42,8 @@ public final class TicTacToeSolverFeature {
     private static BlockPos bestMove = null;
     private static BlockPos predictedMove = null;
     /**
-     * The game on this board has ended (a line of three, or all nine squares marked) since he walked into the room.
-     * Cleared only by a room change. Auto Tic Tac Toe's walk-out waits for THIS, not for "no best move": on Hypixel
-     * the computer answers seconds after his click, and the board in between (his mark down, no reply yet) has no
-     * move for him either - 2026-10-14 17:26:00, his Mod Only Test log, the walk-out fired on that gap after the
-     * first click and took him out of the room.
+     * The game on this board has ended since he walked in. Cleared only by a room change. Auto Tic Tac Toe's walk-out waits for THIS, not for
+     * "no best move": the computer answers seconds after his click, and the board in between has no move for him either.
      */
     private static boolean gameOver = false;
 
@@ -158,17 +151,10 @@ public final class TicTacToeSolverFeature {
 
         boolean fromFrames = validFrames > 0; // logging only: which medium the board was read from
         if (validFrames == 0) {
-            // THE SIM HAS NO MAPS. The real board's nine marks are maps in item frames, and an item frame is an
-            // entity - a room capture holds blocks and nothing else, so the dungeon sim has no way to paste them
-            // and this scan finds nothing at all in there. Its board writes its marks as concrete on the same
-            // nine cells instead (SimTicTacToePuzzle), which is the one thing this scan can be taught to read
-            // without a second notion of where the board is. Only reached when there were no frames, so a real
-            // dungeon never takes this path.
+            // The sim has no item-frame maps: its board writes the marks as concrete on the same nine cells (SimTicTacToePuzzle).
             validFrames = readSimBoard(level, cr, board);
         }
-        // killer560, 2026-10-19: "if there is only one button left on the board consider that done". With one square
-        // left the game is decided for Auto Tic Tac Toe's purposes, so it can leave the room without waiting for the
-        // last press.
+        // With one square left the game is decided, so Auto Tic Tac Toe can leave the room without waiting for the last press.
         if (getScore(board) != 0 || validFrames >= 8) {
             if (!gameOver) {
                 int score = getScore(board);
@@ -217,17 +203,9 @@ public final class TicTacToeSolverFeature {
     }
 
     /**
-     * The square HE clicks next, worked out while it is the computer's turn (killer560, 2026-10-09: "the prediction
-     * shows where the server is going to go; it needs to show where I should be clicking ... he just went, then the
-     * server must go here, which means it is 100% safe to click this next button no matter what").
-     *
-     * <p>The computer's reply is not guessed: every reply with the computer's best outcome (minimax from its side) is
-     * taken. A square qualifies only if the computer takes none of them - so it is still empty when his click lands -
-     * and it is one of his best replies (same outcome: win, draw or loss) after EACH of them. Usually the computer has
-     * one best reply (a block, a fork), so this is simply his best move on the board after it. When no such square exists,
-     * a square one of the replies would take still qualifies if it is his best click after every OTHER best reply (the
-     * 2026-11-01 Doc item: "X.O/OOX/X.." with the computer to move, where squares 7 and 8 are both safe and the computer
-     * may take either). Null when no square is safe whichever best reply comes.
+     * The square HE clicks next, worked out while it is the computer's turn: one the computer takes in none of its best replies, so it is still
+     * empty when his click lands, and that is one of his best replies after EACH of them. If none, a square one of the replies would take still
+     * qualifies when it is his best click after every OTHER best reply. Null when no square is safe whichever reply comes.
      */
     static Integer safePrediction(char[] board) {
         List<Integer> replies = new java.util.ArrayList<>();
@@ -253,11 +231,7 @@ public final class TicTacToeSolverFeature {
         for (int s : MOVE_ORDER) {
             if (board[s] == EMPTY && !replies.contains(s) && bestAfterEvery(board, s, replies)) return s;
         }
-        // killer560, 2026-11-01 ("the bottom right or bottom middle are both 100% safe for me to prefire. So highlight one
-        // of those as the prediction. If it ends up going there then just highlight the other one"): a square the computer
-        // MIGHT take is still a safe prefire when it is his best click after every OTHER best reply. If the computer does
-        // take it, the board changes, it is his turn and the solver shows his best move there instead. Needs at least one
-        // other reply, or the square is simply the computer's.
+        // A square the computer MIGHT take is still a safe prefire when it is his best click after every OTHER best reply (needs at least one other reply).
         for (int s : MOVE_ORDER) {
             if (board[s] == EMPTY && replies.contains(s) && replies.size() > 1 && bestAfterEvery(board, s, replies)) return s;
         }
@@ -317,15 +291,14 @@ public final class TicTacToeSolverFeature {
     }
 
     /**
-     * Prevent Misclicks (killer560, 2026-10-09: "add a prevent missclicks for tictactoe"): true for a click on one of
-     * the nine board squares other than {@link #currentTarget()} while one is shown. The mixin then fails the click on
-     * the client, so nothing is sent. Sneaking lets it through (the same override Simon Says has).
+     * Prevent Misclicks: true for a click on a board square other than {@link #currentTarget()} while one is shown. The mixin then fails the click
+     * on the client. Sneaking lets it through (as Simon Says).
      */
     public static boolean shouldBlockClick(BlockPos pos, boolean sneaking) {
         TicTacToeSolverConfig cfg = TicTacToeSolverConfig.getInstance();
         int[] cr = boardCr;
         BlockPos target = currentTarget();
-        // Sneak To Override (killer560, 2026-11-01): sneaking lets a click through only while that setting is on.
+        // Sneak To Override: sneaking lets a click through only while that setting is on.
         sneaking = sneaking && cfg.isSneakOverride();
         if (!cfg.isEnabled() || !cfg.isPreventMisclicks() || sneaking || cr == null || target == null || pos == null
                 || pos.equals(target)) {
@@ -362,21 +335,16 @@ public final class TicTacToeSolverFeature {
     private static BlockPos indexToPos(int i, int[] cr) { return PuzzleCoords.real(8, 72 - (i / 3), 17 - (i % 3), cr); }
 
     /**
-     * The dungeon sim's board, read off the nine cells themselves.
+     * The dungeon sim's board, read off the nine cells themselves: red concrete is the computer's X, lime concrete the player's O; an unplayed cell is
+     * the room's stone button and counts as empty.
      *
-     * <p>Same nine coordinates, same {@code row = 72 - y} / {@code col = 17 - z} indexing, same two marks - only
-     * the medium differs: red concrete is the computer's X and lime concrete is the player's O, which is what
-     * {@code SimTicTacToePuzzle} writes. An unplayed cell is the room's own stone button and counts as empty.
-     *
-     * @return how many cells are marked, which is what the turn test needs
+     * @return how many cells are marked
      */
     private static int readSimBoard(ClientLevel level, int[] cr, char[] board) {
         int marks = 0;
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 3; col++) {
-                // The cell, or the wall one block behind it (x=7): the sim paints a played cell's mark on the wall
-                // and takes the button away (killer560, 2026-10-01: "have them back one and just delete the
-                // button").
+                // The cell, or the wall one block behind it (x=7): the sim paints a played cell's mark on the wall.
                 char mark = simMark(level.getBlockState(PuzzleCoords.real(8, 72 - row, 17 - col, cr)));
                 if (mark == EMPTY) {
                     mark = simMark(level.getBlockState(PuzzleCoords.real(7, 72 - row, 17 - col, cr)));
@@ -445,9 +413,7 @@ public final class TicTacToeSolverFeature {
         return best;
     }
 
-    /** Only the clickable thing, like Simon Says (killer560, 2026-09-21: "for tictactoe I only want the button
-     *  highlighted so follow the same logic used for simon says"): a button there -> its real shape; else the item
-     *  frame on that cell -> the frame's own thin box; never the whole block. Fill or outline per the setting. */
+    /** Only the clickable thing, like Simon Says: a button there -> its real shape; else the item frame's own thin box; never the whole block. */
     private static void drawCell(LevelRenderContext context, int slot, BlockPos pos, float r, float g, float b, float thickness) {
         Minecraft client = Minecraft.getInstance();
         AABB box = null;

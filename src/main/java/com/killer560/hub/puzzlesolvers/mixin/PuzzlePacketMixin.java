@@ -15,15 +15,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Read-only packet observation for the puzzle solvers/autos. javap-checked against the 26.1.2 merged jar: both
- *  handlers start with {@code PacketUtils.ensureRunningOnSameThread(packet, this, minecraft.packetProcessor())}, so
- *  the hooks sit right AFTER that call - main thread only, before vanilla applies the packet (the player's bounding
- *  box is still the pre-teleport one Teleport Maze logic expects). Never cancels. {@code require = 0}.
+/** Read-only packet observation for the puzzle solvers/autos. The hooks sit right AFTER {@code ensureRunningOnSameThread}: main thread only, before vanilla applies the packet. Never cancels. {@code require = 0}.
  *  <p>
- *  Guarded (2026-09-20): an exception out of a clientbound packet handler is not just a log line -
- *  {@code ClientCommonPacketListenerImpl.onPacketError} disconnects the client with
- *  {@code disconnect.packetError} ("Network Protocol Error"). That is how one NPE in Blood Camp was kicking
- *  killer560 off p3sim seconds after joining, so every packet hook now fails closed to a log line. */
+ *  Guarded: an exception out of a clientbound packet handler disconnects the client ("Network Protocol Error"), so every hook fails closed to a log line. */
 @Mixin(ClientPacketListener.class)
 public abstract class PuzzlePacketMixin {
 
@@ -50,9 +44,7 @@ public abstract class PuzzlePacketMixin {
         }
     }
 
-    // Water Board's gates (autopuzzles/WaterGates): at RETURN, so the change is in the level (the first call of each
-    // handler on the network thread throws out of ensureRunningOnSameThread to reschedule; RETURN runs once, on the client
-    // thread). All three are public void handlers taking just the packet on 26.3 and 26.2 (LiveMap's and Powder's hooks).
+    // Water Board's gates (autopuzzles/WaterGates): at RETURN, so the change is in the level and it runs once, on the client thread.
     @Inject(method = "handleBlockUpdate", at = @At("RETURN"), require = 0)
     private void killer560smod$puzzles$onBlock(ClientboundBlockUpdatePacket packet, CallbackInfo ci) {
         try {

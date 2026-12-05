@@ -11,10 +11,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Price Tooltip settings - see {@link PriceTooltipFeature}. Ships OFF.
- *
- * <p>The first load with no file of its own takes its on/off from the Item Browser's old "Show Item Value (Tooltip)"
- * switch (removed 2026-10-15, this feature replaces it), so anyone who had that on keeps price lines.
+ * Persisted Price Tooltip settings - see PriceTooltipFeature. Ships OFF; a first load with no file takes its on/off from the
+ * Item Browser's old "Show Item Value (Tooltip)" switch.
  */
 public final class PriceTooltipConfig {
 
@@ -29,10 +27,7 @@ public final class PriceTooltipConfig {
         }
     }
 
-    /**
-     * How Est. Item Value weighs what was applied to an item. FULL is the default (killer560, 2026-11-04: a recomb read
-     * 7M under NETWORTH while the Bazaar sold it for 9M).
-     */
+    /** How Est. Item Value weighs what was applied to an item. FULL is the default. */
     public enum ValueMode {
         /** Everything at its full market price Estimated Item Value shows it. */
         FULL("Full Price"),

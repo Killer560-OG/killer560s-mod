@@ -17,9 +17,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Persisted Profile Viewer settings - see {@link ProfileViewerFeature}. Every field survives a restart.
- * The Hypixel API key lives only in this file in the config dir; it is never logged, never put in a URL
- * (sent as the {@code API-Key} header) and only ever shown masked in the settings tab.
+ * Persisted Profile Viewer settings. The Hypixel API key lives only in this file; it is never logged, sent in a URL (the
+ * API-Key header) or shown unmasked.
  */
 public final class ProfileViewerConfig {
 
@@ -46,9 +45,7 @@ public final class ProfileViewerConfig {
         }
     }
 
-    /** How /pv is drawn (killer560, 2026-11-04: "add the old neu style theme and the ones from the mod skyblockpv").
-     *  {@code colours} are the five base colors {@code MenuStyle.derive} takes (accent, panel, card, text, switch on);
-     *  null keeps the screen's own Theme setting. The shapes are drawn by {@code PvStyleChrome}. */
+    /** How /pv is drawn; {@code colours} are the five base colors {@code MenuStyle.derive} takes, null keeps the screen's own Theme. Shapes are drawn by {@code PvStyleChrome}. */
     public enum Style {
         DEFAULT("Default", null),
         NEU("NEU Classic", new int[]{0xFFFFAA00, 0xFF2B2B2B, 0xFF373737, 0xFFFFFFFF, 0xFF55FF55}),
@@ -66,12 +63,11 @@ public final class ProfileViewerConfig {
         }
     }
 
-    /** One head in the recent-views list. Keyed by {@link #uuid} (killer560's rule: a rename must never
-     *  break history) - {@link #name} is only the last-known IGN, shown until a live lookup refreshes it. */
+    /** One head in the recent-views list, keyed by {@link #uuid} so a rename never breaks history; {@link #name} is the last-known IGN. */
     public record RecentView(UUID uuid, String name, long viewedAt) {
     }
 
-    /** killer560 asked for "the last 5-10 people"; 10 is the top of that range. */
+    /** Most recent views kept. */
     public static final int MAX_RECENT_VIEWS = 10;
 
     private static final Path CONFIG_PATH =
@@ -80,8 +76,7 @@ public final class ProfileViewerConfig {
     private static ProfileViewerConfig instance;
 
     private String apiKey = "";
-    // killer560: "set the source to auto by default" - Auto tries your own key first, then the keyless
-    // backend, so it always works whether or not a key is set.
+    // Auto tries your own key first, then the keyless backend.
     private Source source = Source.AUTO;
     /** GLFW key code, -1 = unbound. Opens the player under the crosshair, or yourself if none. */
     private int openKeyCode = -1;
@@ -90,9 +85,9 @@ public final class ProfileViewerConfig {
     private boolean showSkin = true;
     /** While false the mod leaves /pv to the server (the node's requires fails, so the text is sent on). */
     private boolean pvCommand = true;
-    /** Networth page and Basic Info line show the total without cosmetic value (killer560, 2026-11-04). */
+    /** Networth page and Basic Info line show the total without cosmetic value. */
     private Networth.View networthView = Networth.View.ALL;
-    /** How the Networth page prices items (killer560, 2026-11-18). */
+    /** How the Networth page prices items. */
     private PriceData.Pricing networthPricing = PriceData.Pricing.ITEM_VALUE;
     private Style style = Style.DEFAULT;
     /** Most-recently-viewed first. */
@@ -249,9 +244,7 @@ public final class ProfileViewerConfig {
 
     public synchronized List<RecentView> getRecentViews() { return List.copyOf(recentViews); }
 
-    /** Bumps {@code uuid} to the front of the recent-views list (removing any older entry for the same
-     *  uuid first) and saves. {@code name} is just the latest-known IGN for display before a live lookup
-     *  can refresh it - the uuid is what identifies "who" was viewed. */
+    /** Bumps {@code uuid} to the front of the recent-views list and saves; {@code name} is only the last-known IGN, shown until a live lookup. */
     public synchronized void recordRecentView(UUID uuid, String name) {
         if (uuid == null) return;
         recentViews.removeIf(v -> v.uuid().equals(uuid));

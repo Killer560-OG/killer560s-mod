@@ -22,11 +22,8 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * One SkyBlock profile for one member, parsed from the raw {@code /v2/skyblock/profiles} JSON. JSON paths
- * follow skyblock-pv's {@code SkyBlockProfile.fromJson} / {@code Currency} / {@code DungeonData} /
- * {@code SlayerTypeData} / {@code Pet} / {@code InventoryData}. Cheap stats are parsed up front (off the
- * render thread, in {@code ProfileViewerApi}); item NBT is decoded lazily per profile by
- * {@link #inventories()}.
+ * One SkyBlock profile for one member, parsed from the raw /v2/skyblock/profiles JSON (paths follow skyblock-pv). Cheap stats are parsed
+ * up front, off the render thread; item NBT is decoded lazily per profile by inventories().
  */
 public final class SbProfile {
 
@@ -269,13 +266,7 @@ public final class SbProfile {
     }
 
 
-    /**
-     * The profile whose dungeon stats speak for this player: the SELECTED one (Hypixel marks it per player, and it is
-     * what the Party Finder tools read), unless it has no Catacombs data at all - then the profile
-     * with the most Catacombs XP. Real answers where that matters (SkyBlockPV backend, 2026-10-07): a player with no
-     * profile marked selected, and a selected bingo/ironman side profile beside a main with every run on it. Null
-     * only for an empty list. One rule for every reader (Party Finder stats, Auto Kick's populate).
-     */
+    /** The profile whose dungeon stats speak for this player: the SELECTED one, unless it has no Catacombs data, then the one with the most Catacombs XP. Null only for an empty list. One rule for every reader. */
     public static SbProfile dungeonProfile(List<SbProfile> profiles) {
         if (profiles == null || profiles.isEmpty()) return null;
         SbProfile selected = null;
@@ -358,12 +349,7 @@ public final class SbProfile {
 
     private List<ItemStack> riftAccessories;
 
-    /**
-     * The Rift Accessory Bag's items, or null while the API sends none. 0.27.3 added the bag in game, but
-     * {@code member.rift.inventory} still holds only inv_contents, inv_armor, equipment_contents and the ender chest
-     * (live profiles, pv0273-1117), so this reads a talisman/accessory blob there once one appears, never a guessed
-     * name. Decodes once; call it off the render thread.
-     */
+    /** The Rift Accessory Bag's items, or null while the API sends none: {@code member.rift.inventory} holds no bag blob yet, so this reads a talisman/accessory blob there once one appears. Decodes once; off the render thread. */
     public synchronized List<ItemStack> riftAccessories() {
         if (riftAccessories == null) {
             riftAccessories = List.of();
@@ -406,11 +392,7 @@ public final class SbProfile {
         List<ItemStack> equipment = LegacyItems.decodeInventory(inv.get("equipment_contents"));
         List<List<ItemStack>> ender = chunk(LegacyItems.decodeInventory(inv.get("ender_chest_contents")), 45);
 
-        // Hypixel's armor-loadout rework moved wardrobe storage off "wardrobe_contents" onto
-        // member.loadout.armor (killer560: "I cannot see wardrobe... even though my api is on and I have
-        // stuff in it" - the old field is simply empty/gone now, so the mod was reading nothing). Each set
-        // is its own {HELMET,CHESTPLATE,LEGGINGS,BOOTS} entry keyed by set id, with "equipped_set" giving
-        // the active one. Only profiles nobody has opened since the rework still carry the legacy blob.
+        // Armor loadouts moved wardrobe storage off "wardrobe_contents" onto member.loadout.armor: each set is its own {HELMET,CHESTPLATE,LEGGINGS,BOOTS} entry keyed by set id, with "equipped_set" naming the active one. Only unopened profiles still carry the legacy blob.
         JsonObject armorLoadout = obj(obj(memberJson, "loadout"), "armor");
         boolean hasLoadoutSets = false;
         if (armorLoadout != null) {
@@ -477,8 +459,7 @@ public final class SbProfile {
                 accessories, vault, quiver, fishing, potion);
     }
 
-    /** The equipped wardrobe set's column (1-based {@code equipped}) from {@code armor} (boots first, as the API stores it),
-     *  only when that whole column is empty; returns {@code wardrobe} itself otherwise. */
+    /** The equipped wardrobe set's column (1-based {@code equipped}) from {@code armor} (boots first), only when that column is empty; returns {@code wardrobe} itself otherwise. */
     static List<List<ItemStack>> fillWornSet(List<List<ItemStack>> wardrobe, int equipped, List<ItemStack> armor) {
         if (equipped <= 0 || armor.size() != 4 || armor.stream().allMatch(ItemStack::isEmpty)) return wardrobe;
         int page = (equipped - 1) / 9, col = (equipped - 1) % 9;
@@ -506,17 +487,14 @@ public final class SbProfile {
         return out;
     }
 
-    /** One armor piece from a {@code loadout.armor.<set>} entry - each key decodes like any other item
-     *  blob ({@code {"type":0,"data":...}}), just holding a single-item list. */
+    /** One armor piece from a {@code loadout.armor.<set>} entry: decodes like any item blob, holding a single-item list. */
     private static ItemStack pieceOrEmpty(JsonObject set, String key) {
         if (set == null) return ItemStack.EMPTY;
         List<ItemStack> decoded = LegacyItems.decodeInventory(set.get(key));
         return decoded.isEmpty() ? ItemStack.EMPTY : decoded.get(0);
     }
 
-    /** Lays armor-loadout sets out the way the in-game Wardrobe does: each set is one vertical column
-     *  (Helmet/Chestplate/Leggings/Boots top to bottom), 9 set-columns per page, matching the plain
-     *  row-major 9-wide {@code grid()} renderer the inventories page already uses for every other view. */
+    /** Lays armor-loadout sets out as the in-game Wardrobe does: one vertical column per set (Helmet to Boots), 9 columns per page, for the row-major 9-wide {@code grid()} renderer. */
     private static List<List<ItemStack>> wardrobePagesFromSets(Map<Integer, List<ItemStack>> bySet, int maxSet) {
         List<List<ItemStack>> pages = new ArrayList<>();
         for (int pageStart = 0; pageStart <= maxSet; pageStart += 9) {

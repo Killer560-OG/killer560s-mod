@@ -8,17 +8,8 @@ import net.minecraft.nbt.CompoundTag;
 import java.util.Locale;
 
 /**
- * The price key of a Skyblock item: the id {@link PriceData}'s Bazaar and auction maps are keyed by. Mostly the item's
- * {@code id}; a few items share one id and are told apart by another field (same scheme API ids,
- * reimplemented here):
- * <ul>
- *   <li>an enchanted book with one enchant: {@code ENCHANTMENT_<NAME>_<LEVEL>} (a Bazaar product);</li>
- *   <li>a pet: {@code LVL_<1|100|200>_<TIER>_<TYPE>} from {@code petInfo}, level 100/200 read off the name;</li>
- *   <li>a rune: {@code <TYPE>_RUNE_<LEVEL>} from {@code runes};</li>
- *   <li>a party or balloon hat: {@code <ID>_<COLOR>} ({@code party_hat_emoji} for the sloth hat); a New Year cake:
- *       {@code NEW_YEAR_CAKE_<year>};</li>
- *   <li>a shiny item ({@code is_shiny}): {@code SHINY_<ID>} when that is listed, else the plain id.</li>
- * </ul>
+ * The price key of a Skyblock item: the id PriceData's maps are keyed by. Mostly the item's id; single-enchant books
+ * (ENCHANTMENT_NAME_LEVEL), pets (LVL_n_TIER_TYPE), runes, party hats, New Year cakes and shiny items get a derived key.
  */
 public final class ItemKeys {
 

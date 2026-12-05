@@ -17,21 +17,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Est. Item Value: the item's own price plus what was applied to it, each part priced from {@link PriceData}.
- *
- * <p>The parts and field names follow the EstimatedItemValueCalculator and the SkyHelper networth constants
- * (research 2026-10-15; reimplemented, not copied), with every field name checked against real auction NBT that day:
- * base price, Recombobulator ({@code rarity_upgrades}), Hot/Fuming Potato Books ({@code hot_potato_count}, the first 10
- * hot), enchantments (the Bazaar's {@code ENCHANTMENT_<NAME>_<LEVEL>}), dungeon stars ({@code upgrade_level} or the
- * older {@code dungeon_item_level}, essence and items per star from the items resource's {@code upgrade_costs}) and
- * master stars above five, gemstones ({@code gems}: {@code <QUALITY>_<TYPE>_GEM}, the type of a COMBAT/UNIVERSAL...
- * slot in {@code <slot>_gem}) and the cost of each unlocked slot, the Art of War/Peace, Wood Singularity, Farming
- * for Dummies, Polarvoid, Jalapeno, Mana Disintegrator, Transmission Tuner, Wet Book, Book of Stats, Etherwarp
- * merge, ability scrolls, power scroll, enrichment, boosters, drill and rod parts, dye, helmet skin, rune, pet held item
- * and pet skin. Reforges are NOT counted: nothing keyless maps a reforge to its stone.
- *
- * <p>{@link PriceTooltipConfig.ValueMode#NETWORTH} weighs each part by SkyHelper's application worth (what the
- * "Est. Item Value" shows); {@link PriceTooltipConfig.ValueMode#FULL} counts everything at full price.
+ * Est. Item Value: the item's own price plus what was applied to it, each part priced from PriceData (parts and field names
+ * follow the EstimatedItemValueCalculator and SkyHelper networth constants). Reforges are NOT counted.
+ * NETWORTH weighs each part by SkyHelper's application worth; FULL counts everything at full price.
  */
 public final class ItemValueCalc {
 
@@ -201,10 +189,7 @@ public final class ItemValueCalc {
         return finish(parts);
     }
 
-    /**
-     * A pet's Est. Item Value from its petInfo (or the profile API's pet object, same fields): base by level, candy, held
-     * item and skin, exactly what {@link #compute} gives the pet item. Total 0 when its base has no price.
-     */
+    /** A pet's Est. Item Value from its petInfo (or the API's pet object): base by level, candy, held item and skin. Total 0 when its base has no price. */
     public static Result pet(JsonObject info, PriceTooltipConfig.ValueMode mode) {
         List<Part> parts = new ArrayList<>();
         if (!petBase(info, mode == PriceTooltipConfig.ValueMode.NETWORTH, parts)) return new Result(0, List.of());
@@ -230,12 +215,8 @@ public final class ItemValueCalc {
     static final int LISTING_LEVELS = 3;
 
     /**
-     * A pet's base by its real XP (petInfo {@code exp} on its stored tier's curve, so a Tier Boost is priced as the held
-     * item it is): the lowest BIN of a bare pet listed within {@link #LISTING_LEVELS} levels when the last Auction House
-     * scan has one, else SkyHelper's line from the level-1 to the level-100 price by the share of the XP to 100 (100 to
-     * 200 by the XP past 100 for the dragons that go to 200), else whichever of those prices exists. Networth then takes
-     * SkyHelper's candy discount: min(35%, 5M at 100+ / 2.5M below), unless the pet would be as far without the candy.
-     * False when there is no petInfo to go by.
+     * A pet's base by its real XP: the lowest BIN of a bare pet within LISTING_LEVELS levels if the last AH scan has one, else
+     * SkyHelper's line between the level-1 and level-100 prices by XP share, else whichever exists. Networth then takes SkyHelper's candy discount. False with no petInfo.
      */
     static boolean petBase(JsonObject info, boolean nw, List<Part> parts) {
         if (info == null) return false;
@@ -384,12 +365,7 @@ public final class ItemValueCalc {
     /** Recent sales older than this do not count as "comparable" for an enriched accessory. */
     private static final long SALE_MAX_AGE_MS = 14L * 24 * 3600 * 1000;
 
-    /**
-     * An enriched accessory (killer560, 2026-11-17, after SkyBlock 0.27.3 turned enrichments into +1 Tuning Point): first a
-     * recent Auction House sale of the same accessory with the same enrichment and recombobulation, as far as the AH
-     * history this mod already keeps has one (the median sale less what is already counted); else the enrichment's own
-     * price as its craft cost; else nothing, so the item stays at its base. The label always says which one it is.
-     */
+    /** An enriched accessory: a recent AH sale with the same enrichment and recombobulation (median less what is counted), else the enrichment's price, else nothing. The label says which. */
     private static void enrichment(List<Part> parts, String id, String type, int recomb) {
         String upper = type.toUpperCase(Locale.ROOT);
         long sale = recentMedian(AhMarket.sales(AhMarket.extrasKey(id, upper, recomb)), System.currentTimeMillis());

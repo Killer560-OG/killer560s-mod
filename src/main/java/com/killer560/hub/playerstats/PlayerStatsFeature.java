@@ -10,74 +10,34 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Real Hypixel Skyblock action-bar stat reader. The
- * real action bar text embeds current/max Health, Mana, and Defense using real private-use-area icon
- * codepoints from Hypixel's own resource pack (26.1.2 ActionBarParser -
- * U+E010/U+2764 health, U+E003/U+270E mana, U+E008/U+2748 defense, built here via explicit {@code \\uXXXX} escapes rather
- * than pasting the actual invisible glyphs, so the source stays legible and unambiguous) - without
- * anchoring to the specific icon codepoint, a plain "current/max" pattern can't tell health apart from
- * mana at all, since both share the exact same shape (a real mistake caught and fixed before this ever
- * built). Reads the real action-bar text in {@link #onActionBar} (called from {@code Gui.setOverlayMessage}) and, once a
- * line has matched at least one of the three icon-anchored patterns below (i.e. it's confirmed to be the
- * real stat line, not some other action-bar use like an ability name), takes the stat segments out of it
- * when "Hypixel Stat Text" is on under Hide -
- * see {@link #actionBarReplacement} - the same "replace it, don't just add to it" treatment
- * {@link #registerVanillaSuppression()} already gives the vanilla hearts/hunger/armor/air bars. Any
- * action-bar text that doesn't match a pattern is left completely alone.
- * <p>
- * Renamed "Player Stats" -&gt; "Stat Bars" (killer560, 2026-09-21) and given the ability to hide the
- * vanilla hearts/hunger/armor/air bars it sits alongside - see {@link #registerVanillaSuppression()},
- *  mixin-free {@code fancybars.FancyStatusBars}. Only display strings changed;
- * every persistence key ({@code id()} below, the config file name, every {@code PlayerStatsConfig} JSON
- * key) is untouched so existing HUD positions and settings survive the rename.
+ * Hypixel Skyblock action-bar stat reader. Health, mana and defense are matched by icon-anchored patterns (explicit
+ * unicode escapes; the icons tell health from mana). {@link #onActionBar} reads each line and, once it matches a
+ * stat pattern, "Hypixel Stat Text" under Hide can strip the stat segments ({@link #actionBarReplacement}). Other
+ * action-bar text is left alone. Persistence keys keep their pre-rename names.
  */
 public final class PlayerStatsFeature {
 
-    // Real bug found and fixed (2026-09-14): these patterns held the icon codepoints as RAW, invisible
-    // private-use characters pasted into the source (so they looked like identical bare "n/n" patterns in
-    // most editors/diffs) and only ever accepted the resource-pack icon - an action bar using the classic
-    // glyphs never matched at all. Now written as explicit escapes and accepting either form, matching
-    // The 26.1.2 ActionBarParser: health U+E010 or U+2764, defense U+E008 or U+2748, mana U+E003
-    // or U+270E. Real format e.g. "(c)1234/1234<heart>     (a)567(a)<defense> Defense     (b)890/890<quill> Mana".
-    // Optional section-sign color codes are allowed between the number and its icon.
+    // Icons are written as escapes and accept the resource-pack or classic glyph: health U+E010/U+2764, defense U+E008/U+2748, mana U+E003/U+270E. Section-sign color codes may sit between number and icon.
     private static final String CODES = "(?:\u00A7.)*";
-    // Overflow mana (2026-10-04): Hypixel shows it as "(3)200<U+02AC>" right after the mana segment once mana is
-    // past max - the same pattern the ActionBarStatsData reads. It has no max, so it is text only.
-    // Its color code is (3), a DIGIT, so a bare "([\\d,]+)" read "(3)200" as 3200 (caught by a scratch run of
-    // these patterns against a sample line, 2026-10-04). The match now starts where a number cannot continue
-    // and takes the color codes itself. Same guard on OTHER_REGEX below.
+    // Overflow mana is "(3)200<U+02AC>" after the mana segment and has no max. Its color code is a digit, so the match must start where a number cannot continue (same guard on OTHER_REGEX).
     private static final String NUMBER_START = "(?<![\u00A7\\d,])" + CODES;
-    // Health, mana and defense start the same way (2026-10-07, killer560: "Whenever I get absorption it breaks the
-    // health one"). With absorption Hypixel colors the health segment GOLD, (6) instead of (c) (the
-    // ActionBarStatsData accepts "(c|6)" there), and (6) is a digit: the old bare "([\\d,]+)" read "(6)12,345/10,464"
-    // as 612,345, so the bar went almost all absorption color and its number became six digits wide. The same fix the
-    // overflow pattern already had; every pattern on this line now uses it.
+    // Health, mana and defense use the same guard: absorption colors health (6), a digit that a bare digit pattern read as part of the number.
     private static final Pattern HEALTH_REGEX =
             Pattern.compile(NUMBER_START + "([\\d,]+)/([\\d,]+)" + CODES + "[\uE010\u2764]");
     private static final Pattern MANA_REGEX =
             Pattern.compile(NUMBER_START + "([\\d,]+)/([\\d,]+)" + CODES + "[\uE003\u270E]");
     private static final Pattern DEFENSE_REGEX = Pattern.compile(NUMBER_START + "([\\d,]+)" + CODES + "[\uE008\u2748]");
     private static final Pattern OVERFLOW_REGEX = Pattern.compile(NUMBER_START + "([\\d,]+)" + CODES + "\u02AC");
-    // Any OTHER "current/max<icon>" segment on the stat line (2026-10-04): killer560's screenshot of that day
-    // shows a fourth one, a red "117/117" with its own resource-pack icon, beside health/defense/mana. What it
-    // is changes with what he is doing, so it is read generically: the first n/n followed by a non-ASCII icon
-    // that is not the health or mana icon. ASCII is excluded so "(1/3)" or "5/7 Secrets" never count.
+    // Any OTHER "current/max<icon>" segment: the first n/n followed by a non-ASCII icon that is not health or mana (ASCII excluded so "(1/3)" and "5/7 Secrets" never count).
     private static final Pattern OTHER_REGEX =
             Pattern.compile(NUMBER_START + "([\\d,]+)/([\\d,]+)" + CODES + "([^\\x00-\\x7F\u00A7])");
     private static final String HEALTH_ICONS = "\uE010\u2764";
     private static final String MANA_ICONS = "\uE003\u270E";
-    // Vitality (2026-10-07, killer560: "It needs to detect vitality, which it does as 'other' currently, but it needs
-    // a dedicated vitality one"). A combat resource like mana - healing abilities, Wither Shield, Creeper Veil ("Not
-    // enough vitality! Creeper Veil De-activated!" is in his own logs) and power orbs spend it - shown on the action
-    // bar as "current/max" plus the Vitality symbol, U+E028 in Hypixel's resource pack (hypixelskyblock.minecraft.wiki,
-    // Vitality; the wiki notes it takes the mana segment's place while a healing item is held). The red "117/117" with
-    // its own icon that the Other readout caught on 2026-10-04 was this. Read from the same confirmed stat line as the
-    // extras, and never counted as Other.
+    // Vitality: a combat resource shown as "current/max" plus the Vitality symbol U+E028; read from the confirmed stat line and never counted as Other.
     static final String VITALITY_ICONS = "\uE028";
     private static final Pattern VITALITY_REGEX =
             Pattern.compile(NUMBER_START + "([\\d,]+)/([\\d,]+)" + CODES + "[" + VITALITY_ICONS + "]");
-    // What "Hide Hypixel Stat Text" removes from the line. Each takes its own leading color codes and, for
-    // defense and mana, the trailing word Hypixel sometimes prints ("Defense", "Mana").
+    // What "Hide Hypixel Stat Text" removes; each takes its leading color codes and the trailing word ("Defense", "Mana").
     private static final Pattern[] STRIP = {
             Pattern.compile(CODES + "[\\d,]+/[\\d,]+" + CODES + "[\uE010\u2764]"),
             Pattern.compile(CODES + "[\\d,]+/[\\d,]+" + CODES + "[\uE003\u270E](?:" + CODES + " Mana)?"),
@@ -85,15 +45,13 @@ public final class PlayerStatsFeature {
             Pattern.compile(CODES + "[\\d,]+" + CODES + "\u02AC"),
             Pattern.compile(CODES + "[\\d,]+/[\\d,]+" + CODES + "[^\\x00-\\x7F\u00A7]"),
     };
-    // Drill fuel (drillfuel-1104), on the stat line only while a drill is held: "(2)1,650/3k Drill Fuel". Either side
-    // may carry a k/m suffix ("3k", "1.5k"), so the numbers take a dot and a suffix and go through amount().
+    // Drill fuel "(2)1,650/3k Drill Fuel", on the stat line only while a drill is held; numbers may carry a k/m suffix (amount()).
     private static final Pattern DRILL_FUEL_REGEX = Pattern.compile(
             NUMBER_START + "([\\d,.]+[kKmM]?)/([\\d,.]+[kKmM]?)" + CODES + " Drill Fuel");
     private static final Pattern DRILL_FUEL_STRIP =
             Pattern.compile(CODES + "[\\d,.]+[kKmM]?/[\\d,.]+[kKmM]?" + CODES + " Drill Fuel");
 
-    // Skill XP gain (hideskillxp-1110): "+0.6 Mining (15.05%)", "+12.5 Combat (1,234/50,000)", "+12.5 Combat XP (...)".
-    // Nothing in the mod reads it, so the strip is all there is.
+    // Skill XP gain "+0.6 Mining (15.05%)"; nothing reads it, so only the strip exists.
     private static final Pattern SKILL_XP_STRIP = Pattern.compile(
             CODES + "\\+[\\d,.]+[kKmM]? [A-Za-z]+(?: XP)? \\((?:[\\d,.]+%|[\\d,.]+[kKmM]?/[\\d,.]+[kKmM]?)\\)");
 
@@ -113,22 +71,14 @@ public final class PlayerStatsFeature {
     /** ALLOW_GAME phase that runs before every default listener, so no other feature's drop hides a line from Stat Bars. */
     private static final net.minecraft.resources.Identifier READ_PHASE =
             net.minecraft.resources.Identifier.fromNamespaceAndPath("killer560smod", "statbars_read");
-    /** The line read last: a system-chat action bar reaches both ALLOW_GAME and setOverlayMessage as the same object
-     *  (nothing in this mod rewrites an overlay line), and is parsed once. Client thread. */
+    /** The line read last: a system-chat action bar reaches both ALLOW_GAME and setOverlayMessage as the same object and is parsed once. Client thread. */
     private static Component lastRead;
 
     private PlayerStatsFeature() {
     }
 
     public static void register() {
-        // The stat text is read by onActionBar, which CustomScoreboardGuiMixin calls at setOverlayMessage. It is not a
-        // MODIFY_GAME listener: Hypixel's action bar arrives as ClientboundSetActionBarTextPacket, which calls
-        // Gui.setOverlayMessage directly (javap 26.1.2 and 26.2), so Fabric's MODIFY_GAME never sees it (2026-10-18).
-        // An action bar that comes as system chat (overlay = true) goes through Fabric's ALLOW_GAME first, and any
-        // listener there returning false drops it before setOverlayMessage: Chat Hider's "Hide actionbar"
-        // (ObjectHiderFeature.allowsGameLine) does exactly that, so with it on Stat Bars never read a single line and
-        // every bar stayed blank (2026-10-19). Hiding the line is a display choice; it must not starve the reader. So
-        // the line is also read here, in a phase before every default ALLOW_GAME listener, and always let through.
+        // Hypixel's action bar packet calls Gui.setOverlayMessage directly (MODIFY_GAME never sees it); a system-chat one goes through ALLOW_GAME first, where Chat Hider's "Hide actionbar" can drop it. So the line is also read here, before every default listener, and always let through.
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_GAME
                 .addPhaseOrdering(READ_PHASE, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_GAME.register(READ_PHASE,
@@ -141,8 +91,7 @@ public final class PlayerStatsFeature {
                     return true;
                 });
         registerVanillaSuppression();
-        // The mana reading that holds an etherwarp belongs to the world it was read in (sweep 2026-10-21): leaving Hypixel
-        // on NOT ENOUGH MANA kept every etherwarp held in the next world until an action bar with a mana figure came.
+        // The mana reading belongs to the world it was read in: leaving on NOT ENOUGH MANA must not hold etherwarps in the next world.
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
                 com.killer560.hub.util.FeatureGuard.end("PlayerStatsFeature", client -> {
                     if (client.level != manaLevel) {
@@ -151,18 +100,12 @@ public final class PlayerStatsFeature {
                         maniacUntil = 0;
                     }
                 }));
-        // Experience bar + level (2026-10-04, killer560: "add an option to hide the enchanting bar and its
-        // level"). Fabric's INFO_BAR is the contextual bar slot - the XP bar, and also the locator and
-        // mount-jump bars that take its place - and EXPERIENCE_LEVEL is the number over it (javap,
-        // fabric-rendering-v1 23.3.1 and 25.3.3). Same replaceElement shape as the hides below. Independent of
-        // the Stat Bars master toggle; Skyblock Only like the rest of the mod.
+        // Experience bar + level: INFO_BAR is the contextual bar slot (XP, locator, mount-jump), EXPERIENCE_LEVEL the number over it. Independent of the Stat Bars master toggle; Skyblock Only.
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement noOp = (graphics, deltaTracker) -> {
         };
         HudElementRegistry.replaceElement(VanillaHudElements.INFO_BAR, orig -> hidingXp() ? noOp : orig);
         HudElementRegistry.replaceElement(VanillaHudElements.EXPERIENCE_LEVEL, orig -> hidingXp() ? noOp : orig);
-        // Held Item Name (2026-10-07). HELD_ITEM_TOOLTIP wraps Gui.extractSelectedItemName on 26.1.2 and
-        // Hud.extractSelectedItemName on 26.2 (fabric-rendering-v1 23.3.1 / 25.3.3, javap). The decision is made inside the
-        // wrapper, every frame it runs, so it never depends on when Fabric applies the replacement function.
+        // Held Item Name: the decision is made inside the HELD_ITEM_TOOLTIP wrapper every frame, so it never depends on when Fabric applies the replacement.
         HudElementRegistry.replaceElement(VanillaHudElements.HELD_ITEM_TOOLTIP,
                 orig -> (graphics, deltaTracker) -> {
                     boolean hide;
@@ -187,21 +130,14 @@ public final class PlayerStatsFeature {
     private static Component heldNameSource;
     private static int heldNameWidth;
 
-    /**
-     * Whether vanilla's held-item name is skipped this frame: always, never, or (the default) only where it would land on
-     * a Health and Mana Bars readout drawn this frame. The name's box is vanilla's own: its text centered at
-     * {@code guiHeight - 59} ({@code + 14} where the player cannot be hurt), with the two units of backdrop vanilla's
-     * {@code textWithBackdrop} draws round it (javap, 26.1.2 and 26.2 alike). Its width is that of the held stack's name,
-     * which is what vanilla shows after a slot switch. Skyblock Only, like the rest of the mod.
-     */
+    /** Whether vanilla's held-item name is skipped this frame: always, never, or (default) only where it would land on a drawn Health and Mana Bars readout. Skyblock Only. */
     public static boolean hidesHeldItemName(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
         PlayerStatsConfig.HeldItemName mode = PlayerStatsConfig.getInstance().getHeldItemName();
         if (mode == PlayerStatsConfig.HeldItemName.SHOWN || !com.killer560.hub.util.SkyblockGate.allows()) return false;
         if (mode == PlayerStatsConfig.HeldItemName.HIDDEN) return true;
-        // Auto hides the name only under a drawn readout, and none is drawn while Health and Mana Bars is off: skip
-        // measuring the held item's name every frame for an answer that is always false (95-perf, 2026-10-15).
+        // Auto hides the name only under a drawn readout; with the bars off skip measuring the name.
         if (!PlayerStatsConfig.getInstance().isEnabled()) return false;
-        // Nothing drawn this frame to cover: no need to look at the held item at all (this runs every frame).
+        // Nothing drawn to cover: no need to look at the held item.
         if (!StatElements.anyDrawn()) return false;
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.player == null) return false;
@@ -223,16 +159,7 @@ public final class PlayerStatsFeature {
         return PlayerStatsConfig.getInstance().isHideXpBar() && com.killer560.hub.util.SkyblockGate.allows();
     }
 
-    /**
-     * Hides the vanilla HUD bars our own Stat Bars line replaces -
-     * {@code fancybars.FancyStatusBars#init}, ONE difference from that mixin-free approach: the reference
-     * hides the whole bar block at once, ours is per-bar so hearts/hunger/armor/air can each be toggled
-     * independently (killer560, 2026-09-21). Uses Fabric's own HUD-element API - the exact same import
-     * already proven at {@code hud.HudInGameRenderer.java:3} - and deliberately {@code replaceElement}
-     * rather than {@code removeElement}: the replacement function re-runs every frame, so a toggle (or
-     * walking into/out of The Rift) takes effect immediately with no re-registration and no way to get
-     * stuck permanently hidden.
-     */
+    /** Hides the vanilla HUD bars our Stat Bars replace, per bar, via Fabric's {@code replaceElement} (re-run every frame, so a toggle or entering The Rift applies at once and nothing can stay hidden). */
     public static void registerVanillaSuppression() {
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement noOp = (graphics, deltaTracker) -> {
         };
@@ -242,8 +169,7 @@ public final class PlayerStatsFeature {
         HudElementRegistry.replaceElement(VanillaHudElements.AIR_BAR, orig -> hidesVanillaAir() ? noOp : orig);
     }
 
-    // The one answer to "is this vanilla row hidden right now", read by the hides above and by StatLayout, which keeps
-    // the Predefined areas clear of every vanilla row still drawn (2026-10-07).
+    // The one answer to "is this vanilla row hidden", read by the hides above and by StatLayout to keep Predefined areas clear.
 
     public static boolean hidesVanillaHearts() {
         return suppressing() && PlayerStatsConfig.getInstance().isHideVanillaHearts() && !heartsForcedByRift();
@@ -260,20 +186,13 @@ public final class PlayerStatsFeature {
 
     private static boolean suppressing() { return PlayerStatsConfig.getInstance().isEnabled(); }
 
-    /** True while the vanilla heart bar should stay visible despite {@code hideVanillaHearts} - killer560:
-     *  "Add a toggle to unhide hearts in the rift", where hearts show a different (real HP) meaning. Reads
-     *  {@code IslandDetector.graphIsland()} directly rather than adding a helper there - that field is
-     *  ticked unconditionally 4x/sec by {@code PathfindingFeature} regardless of which features are on. */
+    /** True while the vanilla heart bar stays visible despite {@code hideVanillaHearts} (hearts mean real HP in The Rift). */
     private static boolean heartsForcedByRift() {
         return PlayerStatsConfig.getInstance().isShowHeartsInRift()
                 && "THE_RIFT".equals(com.killer560.hub.pathfinding.IslandDetector.graphIsland());
     }
 
-    /**
-     * Reads one action-bar line as it reaches {@code Gui.setOverlayMessage} (called from {@code CustomScoreboardGuiMixin},
-     * both versions, at HEAD). Every action-bar path ends there, including the system-chat overlay path, so this sees
-     * every line. Only reads; the line itself is not changed here (see {@link #actionBarReplacement}).
-     */
+    /** Reads one action-bar line at {@code Gui.setOverlayMessage} HEAD (every action-bar path ends there). Read-only; see {@link #actionBarReplacement}. */
     private static final java.util.List<java.util.function.Consumer<String>> BAR_READERS = java.util.List.of(
             com.killer560.hub.livemap.LiveMapFeature::onActionBar,
             com.killer560.hub.abilitycooldown.AbilityCooldownState::onActionBar,
@@ -313,9 +232,7 @@ public final class PlayerStatsFeature {
         }
     }
 
-    /** Set while the action bar reads NOT ENOUGH MANA (Hypixel puts that in place of the mana figure); cleared by the next
-     *  line that carries a mana figure. An Aspect of the Void cast then fails on the server, and a route that keeps casting
-     *  waits out a refusal each time (killer560, 2026-10-19: a Secret run ran dry near its end). */
+    /** Set while the action bar reads NOT ENOUGH MANA; cleared by the next line with a mana figure. An Aspect of the Void cast then fails on the server. */
     private static volatile boolean manaShort;
     /** Mana an Aspect of the Void costs (its lore in roomsim/SimItemLore). */
     public static final long AOTV_MANA = 50;
@@ -346,12 +263,7 @@ public final class PlayerStatsFeature {
     private static Object manaLevel;
 
     /** Forgets the mana reading: a new world starts with no figure, so nothing holds an etherwarp until the bar says so. */
-    // Maniac Miner (maniac-1104; recorded 2026-11-17, maniaccap-1117): the HotM pickaxe ability costs 20 mana for EVERY block the
-    // server breaks around him (single and section updates), not only the one under the crosshair (a Titanium Drill run broke 275 blocks in 6.5 s, 36-56 a
-    // second, and the bar fell from 2,300 to 63; the old aimed-block-only guess read 1,940). The action bar prints no mana at
-    // all while a drill shows its fuel, so the Mana Bar takes 20 off for each block the server turns to air within
-    // MANIAC_RANGE of him, from "You used your Maniac Miner Pickaxe Ability!" (AbilityReadyAlert's USED line) to its expiry
-    // line or 50 s (also if no line comes), never below 0; the next changed action bar figure wins.
+    // Maniac Miner: its ability costs 20 mana for EVERY block the server breaks around him and the bar prints no mana while a drill shows fuel, so the Mana Bar takes 20 off per block broken within MANIAC_RANGE, from the USED line to its expiry line or 50 s, never below 0; the next changed figure wins.
     static final long MANIAC_MANA_PER_BLOCK = 20;
     static final long MANIAC_MAX_MS = 50_000;
     private static final Pattern MANIAC_END = Pattern.compile("^Your Maniac Miner (?:ability )?has (?:expired|ended|worn off)!?$");
@@ -359,7 +271,7 @@ public final class PlayerStatsFeature {
     static long maniacUntil;
     /** The mana figure the action bar last printed, -1 before one. */
     private static long manaPrinted = -1;
-    /** Blocks the server breaks farther than this from him are not his Maniac Miner's (the recording's furthest was 13.6). */
+    /** Blocks the server breaks farther than this from him are not his Maniac Miner's. */
     static final double MANIAC_RANGE_SQ = 14 * 14;
 
     private static boolean maniacActive() {
@@ -389,7 +301,7 @@ public final class PlayerStatsFeature {
         manaCur = Math.max(0, manaCur - MANIAC_MANA_PER_BLOCK);
     }
 
-    /** A batch of changes in one section (Hypixel sends most of Maniac Miner's blocks this way, 5-11 at a time). */
+    /** A batch of changes in one section (Hypixel sends most Maniac Miner blocks this way). */
     public static void onSectionChanged(net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket packet) {
         if (maniacUntil != 0) {
             packet.runUpdates((pos, state) -> onBlockChanged(pos));
@@ -403,15 +315,13 @@ public final class PlayerStatsFeature {
         manaSeenMax = -1;
     }
 
-    /** The mana the action bar last showed, whether or not the stat HUD is on: 0 while it reads NOT ENOUGH MANA, -1 before
-     *  any figure. Auto Clear spaces its bats with it when mana runs low. */
+    /** The mana the action bar last showed, HUD on or off: 0 while NOT ENOUGH MANA, -1 before any figure. */
     public static long manaNow() { return manaSeen; }
 
     /** The maximum mana the action bar last showed, -1 before any figure. */
     public static long manaMaxNow() { return manaSeenMax; }
 
-    /** Mana our uses spent since the bar last printed a figure (the bar lags ~10 ticks behind a warp, so three warps in a row
-     *  were sent on one stale 204 and the third was refused, 2026-12-01); counted only for {@link #SPENT_MS}. */
+    /** Mana our uses spent since the bar last printed a figure (it lags ~10 ticks behind a warp); counted only for {@link #SPENT_MS}. */
     private static long manaSpent;
     private static long manaSpentAt;
     private static final long SPENT_MS = 2000;
@@ -442,8 +352,7 @@ public final class PlayerStatsFeature {
         return 0;
     }
 
-    /** True while an etherwarp with {@code held} would fail for lack of mana: the action bar says so, or the last mana
-     *  figure less what our uses spent since is under the lore's cost (50 when the lore has none). Etherwarp holds on this. */
+    /** True while an etherwarp with {@code held} would fail for lack of mana (bar says so, or last figure minus spent is under the lore's cost, 50 if none). */
     public static boolean manaTooLowForAotv(net.minecraft.world.item.ItemStack held) {
         if (manaShort) return true;
         if (manaSeen < 0) return false;
@@ -466,8 +375,7 @@ public final class PlayerStatsFeature {
         }
         if (manaHit) {
             long printed = num(manaMatch.group(1));
-            // While Maniac Miner drains, Hypixel keeps printing the same stale figure: the drained guess stands until the
-            // action bar prints a different number, which then wins (maniac-1104).
+            // While Maniac Miner drains, Hypixel prints the same stale figure: the drained guess stands until a different number is printed.
             if (!maniacActive() || printed != manaPrinted || manaCur < 0) {
                 manaCur = printed;
             }
@@ -478,8 +386,7 @@ public final class PlayerStatsFeature {
             defenceValue = num(defenseMatch.group(1));
         }
         if (healthHit || manaHit || defenseHit) {
-            // Only read the extras off a confirmed stat line, and clear them when the line no longer carries
-            // them, so overflow mana that has drained (or a resource that went away) stops showing.
+            // Read the extras only off a confirmed stat line, and clear them when it no longer carries them.
             Matcher overflowMatch = OVERFLOW_REGEX.matcher(raw);
             overflowMana = overflowMatch.find() ? num(overflowMatch.group(1)) : -1;
             Matcher vitalityMatch = VITALITY_REGEX.matcher(raw);
@@ -508,9 +415,7 @@ public final class PlayerStatsFeature {
         }
     }
 
-    /** Parses "1,234" to 1234; -1 on anything unparsable. Never throws - this runs on the packet path, where
-     *  a throw disconnects him from Hypixel (see CLAUDE.md). The regex digits are unbounded, so an over-long
-     *  run of them is caught here rather than trusted. */
+    /** Parses "1,234" to 1234; -1 on anything unparsable. Never throws (packet path: a throw disconnects). */
     static long num(String digits) {
         try {
             return Long.parseLong(digits.replace(",", ""));
@@ -531,17 +436,7 @@ public final class PlayerStatsFeature {
         }
     }
 
-    /**
-     * What {@code setOverlayMessage} should show instead of {@code message}: the same object when nothing
-     * changes, {@code null} to drop the line, or a new line with Hypixel's stat segments taken out.
-     * <p>
-     * Before 2026-10-04 a stat line was dropped WHOLE whenever Stat Bars was on, which also took whatever else
-     * Hypixel puts on that line ("5/7 Secrets", an ability name). It is now its own option, "Hypixel Stat
-     * Text" under Hide (killer560: "add an option to hide the text Hypixel has like 3000/3000 with the heart
-     * symbol"), and only the stat segments go. Only a line carrying health, mana or defense is touched; the
-     * extras (overflow mana, the other n/n resource) are only removed from such a line. Called from
-     * {@code CustomScoreboardGuiMixin} at {@code setOverlayMessage} HEAD, after the scoreboard has read it.
-     */
+    /** What {@code setOverlayMessage} should show instead of {@code message}: the same object when nothing changes, {@code null} to drop the line, or a new line with the stat segments removed. Only a line carrying health, mana or defense is touched. */
     public static Component actionBarReplacement(Component message) {
         PlayerStatsConfig cfg = PlayerStatsConfig.getInstance();
         boolean stats = cfg.isHideHypixelStatText();
@@ -558,11 +453,11 @@ public final class PlayerStatsFeature {
                 left = p.matcher(left).replaceAll("");
             }
         }
-        // Drill Fuel Text (drillfuel-1104): only its own segment, whatever the stat hide says.
+        // Drill Fuel Text: only its own segment.
         if (fuel) {
             left = DRILL_FUEL_STRIP.matcher(left).replaceAll("");
         }
-        // Skill XP Text (hideskillxp-1110): only its own segment.
+        // Skill XP Text: only its own segment.
         if (xp) {
             left = SKILL_XP_STRIP.matcher(left).replaceAll("");
         }

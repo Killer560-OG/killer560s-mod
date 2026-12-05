@@ -13,13 +13,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Settings for the Crystal Hollows powder grinding features (killer560, 2026-11-03: "implement everything you think i need
- * from all those other mods to gemstone powder grind ... no macros"): Treasure Chest Highlight, Treasure Chest Alert,
- * Lockpick Helper, Powder Tracker, 2x Powder Alert and Chest Loot Compact. One file,
- * {@code killer560smod-powdermining.json} (folder skyblock/miningqol).
- *
- * <p>The {@code is...} getters a feature reads are the gated ones: OFF outside Skyblock, and the cheat-only switches are
- * false in a legit jar whatever a copied file says. The {@code ...Raw} getters are the switches as saved (the menu).
+ * Settings for the Crystal Hollows powder features (killer560smod-powdermining.json). The is... getters are gated (OFF outside
+ * Skyblock, cheat switches false in legit); the ...Raw getters are as saved, for the menu.
  */
 public final class PowderMiningConfig {
 
@@ -53,8 +48,7 @@ public final class PowderMiningConfig {
     private boolean lockpickHelper = false;
     private boolean chestTriggerbot = false;
     private boolean chestTriggerbotSwap = true;
-    /** Powder Chest Triggerbot clicks per second (one a tick at most, so 20 is the top). */
-    /** Gap between chest clicks in ms (sliderunits-1118; was Min/Max CPS: 10 CPS = 100 ms). */
+    /** Gap between chest clicks in ms. */
     private int chestTriggerbotMinDelayMs = 100, chestTriggerbotMaxDelayMs = 100;
     private boolean chestTriggerbotSwapBack = true, chestTriggerbotNoSwapMining = true;
     private int lockpickColor = DEFAULT_LOCKPICK_COLOR;
@@ -68,11 +62,11 @@ public final class PowderMiningConfig {
 
     private boolean lootCompact = false;
     private boolean hideTreasureUncovered = true;
-    /** Chest Loot Compact leaves a rare reward's own line in chat (staging-mining-3's Powder Chest Chat Filter). */
+    /** Chest Loot Compact leaves a rare reward's own line in chat. */
     private boolean keepRareRewards = true;
     private LootShow lootShow = LootShow.ALL;
 
-    /** What Chest Loot Compact shows (killer560, 2026-11-03): left click forward, right click back, wrapping. */
+    /** What Chest Loot Compact shows: left click forward, right click back, wrapping. */
     public enum LootShow {
         ALL("All"), POWDER_ONLY("Powder Only"), POWDER_RARE("Powder + Rare"), HIDE_ALL("Hide All");
 
@@ -122,7 +116,7 @@ public final class PowderMiningConfig {
                 cfg.treasureChestEsp = ConfigJson.getBool(o, "treasureChestEsp", cfg.treasureChestEsp);
                 cfg.treasureChestHideOpened = ConfigJson.getBool(o, "treasureChestHideOpened", cfg.treasureChestHideOpened);
                 cfg.treasureChestTracer = ConfigJson.getBool(o, "treasureChestTracer", cfg.treasureChestTracer);
-                // treasureChestTracerColor (before chestfx-1104) is ignored: each line takes its chest's box color.
+                // The old treasureChestTracerColor is ignored: each line takes its chest's box color.
                 cfg.treasureChestTracerMode = TracerMode.byName(o.has("treasureChestTracerMode")
                         && o.get("treasureChestTracerMode").isJsonPrimitive() ? o.get("treasureChestTracerMode").getAsString() : null);
                 cfg.treasureChestCountdown = ConfigJson.getBool(o, "treasureChestCountdown", cfg.treasureChestCountdown);
@@ -140,7 +134,7 @@ public final class PowderMiningConfig {
                 cfg.lockpickHelper = ConfigJson.getBool(o, "lockpickHelper", cfg.lockpickHelper);
                 cfg.chestTriggerbot = ConfigJson.getBool(o, "chestTriggerbot", cfg.chestTriggerbot);
                 cfg.chestTriggerbotSwap = ConfigJson.getBool(o, "chestTriggerbotSwap", cfg.chestTriggerbotSwap);
-                // Old CPS keys (a single chestTriggerbotCps before chestcps-1105) become the nearest gap: more CPS = shorter gap.
+                // Old CPS keys become the nearest gap: more CPS = shorter gap.
                 int oldCps = ConfigJson.getInt(o, "chestTriggerbotCps", 10);
                 int lo = RateMs.read(o, "chestTriggerbotMinDelayMs", "chestTriggerbotMaxCps", RateMs.fromCps(oldCps));
                 int hi = RateMs.read(o, "chestTriggerbotMaxDelayMs", "chestTriggerbotMinCps", RateMs.fromCps(oldCps));
@@ -255,10 +249,7 @@ public final class PowderMiningConfig {
         treasureChestTracer = v;
     }
 
-    /**
-     * How the treasure chest tracer runs (killer560, 2026-11-04): Chain goes crosshair -> oldest chest -> next oldest ...;
-     * From Crosshair draws one line from the crosshair to each chest.
-     */
+    /** Chain goes crosshair -> oldest chest -> next oldest; From Crosshair draws one line to each chest. */
     public enum TracerMode {
         CHAIN("Chain"), FROM_CROSSHAIR("From Crosshair");
 
@@ -304,7 +295,6 @@ public final class PowderMiningConfig {
         treasureChestCountdown = v;
     }
 
-    // ---- Treasure Chest Alert
     public boolean isChestAlert() {
         return chestAlert && sb();
     }
@@ -313,7 +303,7 @@ public final class PowderMiningConfig {
 
     public void setChestAlert(boolean v) { chestAlert = v; }
 
-    // ---- Powder Break Sounds (killer560, 2026-11-03): the local player's own block breaks while powder mining
+    // Powder Break Sounds
     public boolean isBreakSound() {
         return breakSound && sb();
     }
@@ -377,14 +367,12 @@ public final class PowderMiningConfig {
 
     public void setChestAlertTitle(boolean v) { chestAlertTitle = v; }
 
-    // ---- Lockpick Helper (legit, both builds; killer560, 2026-11-03)
     public boolean isLockpickHelper() { return lockpickHelper && sb(); }
 
     public boolean isLockpickHelperRaw() { return lockpickHelper; }
 
     public void setLockpickHelper(boolean v) { lockpickHelper = v; }
 
-    // ---- Powder Chest Triggerbot (cheat build only; killer560, 2026-11-04)
     public boolean isChestTriggerbot() { return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && chestTriggerbot && sb(); }
 
     public boolean isChestTriggerbotRaw() { return chestTriggerbot; }
@@ -432,7 +420,6 @@ public final class PowderMiningConfig {
 
     public void setPowderTrackerItems(boolean v) { powderTrackerItems = v; }
 
-    // ---- 2x Powder Alert
     public boolean isDoublePowder() { return doublePowder && sb(); }
 
     public boolean isDoublePowderRaw() { return doublePowder; }

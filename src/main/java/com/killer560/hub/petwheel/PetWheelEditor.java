@@ -17,21 +17,9 @@ import java.util.regex.Pattern;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Right-click-a-slot half of the Pet Wheel's reworked edit mode (killer560, 2026-09-27): "If i right click a
- * slot it opens my pet menu and lets me click a pet, that pet then replaces the pet in that slot." Drives the
- * real {@code /pets} menu open (same {@code sendCommand("pets")} call {@link PetSummoner} already uses - "pets"
- * is never a client command this mod registers, so unlike {@code /fl}/{@code /ah}/{@code /bz} there is no
- * {@code ServerCommands} recursion risk here), then hijacks the PLAYER'S OWN next click on a real pet slot
- * there.
- * <p>
- * That click is captured and CANCELED, never replayed as a programmatic click of our own - the wheel is a
- * cosmetic "which pet to summon later" list, not the live-equipped pet, so picking a pet to go in a wheel slot
- * must never also equip/despawn whatever was clicked in the real menu as a side effect. This is a deliberate,
- * more conservative reading than "let the click go through AND record it" - see this wave's task brief's own
- * "never send anything the user did not explicitly click" rule; letting a real equip slip out from under an
- * edit action would be exactly that.
- * <p>
- * One pick in flight at a time, same "false/ignored, never queued" shape {@link PetSummoner#request} uses.
+ * Right-click-a-slot half of the wheel's edit mode: opens the real {@code /pets} menu, then captures and CANCELS the
+ * player's own next click on a pet slot (never replayed, so nothing is equipped) and puts that pet in the slot. One pick at a
+ * time, never queued.
  */
 final class PetWheelEditor {
 
@@ -56,9 +44,7 @@ final class PetWheelEditor {
         ScreenEvents.AFTER_INIT.register(PetWheelEditor::onScreenInit);
     }
 
-    /** Called by {@link PetWheelScreen} on a right click of slot {@code wheelIndex} while in edit mode.
-     *  {@code editScreen} closes itself the instant this is armed (see {@link #tick}) - real {@code /pets}
-     *  only opens once nothing else has a screen up. */
+    /** Called by {@link PetWheelScreen} on a right click of slot {@code wheelIndex} in edit mode; the screen closes itself when this is armed. */
     static void beginPick(int wheelIndex, PetWheelScreen editScreen) {
         if (armed) return;
         armed = true;
@@ -72,11 +58,7 @@ final class PetWheelEditor {
     private static void tick(Minecraft client) {
         if (!armed) return;
         if (sentCommand) {
-            // /pets never opened (not on Skyblock, command swallowed): without this the pick stayed armed, and the
-            // next /pets the player opened himself had his first pet click canceled and written into the wheel.
-            // While the /pets menu is up its remove hook owns the pick. Any other screen open at the expiry is his own
-            // (chat, another menu): drop the pick without opening anything over it (sweep 2026-10-21: the expiry
-            // reopened the edit wheel on top of whatever he had open). Only with no screen up does the wheel come back.
+            // /pets never opened: drop the pick, or his own next /pets click would be canceled. Reopen the edit wheel only with no screen up.
             if (++ticksSinceCommand > COMMAND_EXPIRY_TICKS && !petsMenuOpen) {
                 if (McCompat.screen(client) == null) {
                     reopenEditScreen();
@@ -108,9 +90,7 @@ final class PetWheelEditor {
         ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> onPetsClick(container, event));
         ScreenEvents.remove(screen).register(s -> {
             petsMenuOpen = false;
-            // Still armed here means the menu closed (Escape, world change, etc.) without a pick ever
-            // landing in onPetsClick - reopen the edit wheel unchanged rather than leaving the player looking
-            // at whatever screen (or none) comes next.
+            // Still armed: the menu closed without a pick; reopen the edit wheel unchanged.
             if (armed) {
                 reopenEditScreen();
             }

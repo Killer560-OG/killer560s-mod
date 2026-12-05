@@ -14,12 +14,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * One-time fold of every profile's saved copy of shared content ({@link ProfileData#SHARED_NAMES}: routes, waypoints,
- * layouts, imported files) into the live files (profshare-1112). Until then each profile saved its own copy and applying
- * one replaced the live files, so a route lived only in the profile that was active when he made it. A file missing live
- * is copied in; a live file of the same name always wins and nothing is written beside it (killer560 2026-11-13: only his
- * own files in those folders, no "<name> - <profile>" copies). Nothing is deleted, and the profiles' own copies stay
- * where they are, so a different older version is still in that profile's folder.
+ * One-time fold of every profile's saved copy of shared content (ProfileData.SHARED_NAMES) into the live files: a file missing
+ * live is copied in; a live file always wins and nothing is written beside it. Nothing is deleted.
  */
 public final class SharedContent {
 

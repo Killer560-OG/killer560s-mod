@@ -21,48 +21,29 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 /**
- * Real config-file profile system - killer560's "custom mod profiles... clicking between them will
- * change which settings" request. A profile is a real, plain snapshot of every one of this mod's own
- * `killer560smod-*.json` setting files, copied into its own folder under
- * {@code config/killer560/system/profiles/killer560smod-profiles/<name>/}. Applying a profile overwrites the live JSON files on disk
- * and then re-runs every config class's static {@code load()} on the client thread (see
- * {@link #reloadAllConfigs()}). Before 2026-09-15 it only wrote the files: every {@code XyzConfig} keeps its
- * settings in a static instance loaded once per session, so the next {@code save()} of ANY setting wrote
- * the old in-memory values straight back over the just-applied profile.
- * <p>
- * Since 2026-10-13 a profile also carries every other file the mod keeps per user (GIFs, presets, routes...) in a
- * {@code data/} folder, and a {@code profile.json} format stamp - see {@link ProfileData}.
- * <p>
- * Deliberately EXCLUDES real credentials/caches that should never be silently overwritten or shared:
- * the direct-session-login token, per-account proxy assignments (tied to this user's own saved
- * accounts/proxy service, meaningless on another PC), and the RNG-meter/storage-overlay caches (real
- * run data, not a "setting").
+ * The profile system: a profile is a plain snapshot of every killer560smod-*.json setting file, copied into its own folder under
+ * config/killer560/system/profiles/killer560smod-profiles/<name>/. Applying one overwrites the live files and re-runs every config's
+ * static load() (see reloadAllConfigs), plus a data/ folder and a profile.json stamp (ProfileData). Credentials and caches are excluded.
  */
 public final class ProfileManager {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-profiles");
     private static final Path PROFILES_DIR = ModPaths.config("killer560smod-profiles");
     private static final Path ACTIVE_MARKER = ModPaths.config("killer560smod-active-profile.txt");
-    /** Drop folder for received profiles (killer560, 2026-10-04: "add a button to import a new file that opens the
-     *  file location"). Every .zip put here is imported as a new profile named after the file and then moved into
-     *  {@code imported/}, so it is never imported twice. A sibling of {@link #PROFILES_DIR}, not inside it, because
-     *  every folder in there is listed as a profile. */
+    /** Drop folder for received profiles: each .zip put here is imported as a new profile and moved into {@code imported/}. A sibling of {@link #PROFILES_DIR}, since every folder in there is a profile. */
     private static final Path IMPORT_DIR = ModPaths.config("killer560smod-profiles-import");
-    /** Where Export puts a profile's zip, and the folder it then opens (killer560, 2026-10-08: "When it zips a profile
-     *  to share, have it open a share folder that has that zip in it"). A sibling of {@link #PROFILES_DIR} like the
-     *  import folder, so nothing in it is ever listed as a profile. */
+    /** Where Export puts a profile's zip, and the folder it then opens. A sibling of {@link #PROFILES_DIR}, so nothing in it is a profile. */
     private static final Path SHARE_DIR = ModPaths.config("killer560smod-profiles-share");
 
     private static final Set<String> EXCLUDED_FILES = Set.of(
             "killer560smod-session-login.json",
             // Profile Viewer forge reminders (records, not settings).
             "killer560smod-profileviewer-reminders.json",
-            // Reminders' pending notes (qol-port-1126): the player's own data, not a setting.
+            // Reminders' pending notes: the player's own data, not a setting.
             "killer560smod-qol-reminder-list.json",
             // Downloaded community route file (a cache, refreshed daily).
             "killer560smod-communityroutes.json",
-            // Mining history (chport-1104): Lobby Tracker's lobby visits, Nucleus Run Profit's runs, Profit Per Hour's
-            // session - records, not settings (their settings are the *-settings.json / config files).
+            // Mining history (Lobby Tracker visits, Nucleus Run Profit, Profit Per Hour session): records, not settings.
             "killer560smod-mining-lobbies.json",
             "killer560smod-mining-fiestaflask.json",
             "killer560smod-nucleus-profit.json",
@@ -87,8 +68,7 @@ public final class ProfileManager {
             "killer560smod-croesus-runs.json",
             // Experimentation Table profit tracker's session log + totals - also real run data.
             "killer560smod-experiments-profit.json",
-            // The Bazaar Flipper's profit log (cycles) and today's NPC-sale count for the daily NPC sell limit -
-            // run data and a running counter, not settings (2026-10-16).
+            // The Bazaar Flipper's profit log and today's NPC-sale count: run data, not settings.
             "killer560smod-bazaarflip-profit.json",
             "killer560smod-bazaarflip-npcsold.json",
             // Shared-store records (RecordCatalog): sim mob looks, Carnival history - records, not settings.
@@ -103,9 +83,9 @@ public final class ProfileManager {
             "killer560smod-route-times.json",
             "killer560smod-guild-list.json",
             "killer560smod-invisibug-spots.json",
-            // an old recording of Hypixel's Auction House menus - a log, not a setting (2026-11-02).
+            // an old recording of Hypixel's Auction House menus - a log, not a setting.
             "killer560smod-ahflip-menudump.txt",
-            // Item Browser's downloaded Hypixel item list - a network cache, not a setting (2026-09-15 audit).
+            // Item Browser's downloaded Hypixel item list - a network cache, not a setting.
             "killer560smod-itembrowser-items-cache.json",
             // Storage Search's per-page "last seen" times - tied to the storage-overlay cache above.
             "killer560smod-storagesearch-timestamps.json",
@@ -113,26 +93,17 @@ public final class ProfileManager {
             "killer560smod-bazaar-recent.json",
             // Share To Website's personal bests for the website boards - a shared-store record, not a setting.
             "killer560smod-board-bests.json",
-            // The Auction House's downloaded listings (~3 MB) and its price history built from those scans - a
-            // re-downloadable price cache, not a setting (profiles-all, 2026-10-13).
+            // The Auction House's downloaded listings (~3 MB) and its price history: a re-downloadable cache.
             "killer560smod-auction-cache.json",
             "killer560smod-auction-history.json",
             // Which mod version last ran on this INSTALL (ConfigMigrations). A profile carries its own version in
             // profile.json instead; copying this one in made an older profile rewind the install's stamp.
             "killer560smod-configversion.json",
-            // Custom names while they are shared by every profile, and the Per-Profile Names switch itself (Name Changer,
-            // 2026-10-15): the same in every profile by design, so no profile carries or changes it.
+            // Custom names while shared by every profile, and the Per-Profile Names switch itself: the same in every profile by design.
             "killer560smod-namechanger-names.json",
-            // The profit trackers' Show Profit (This Account / All Accounts) and Profit Data (Shared Across Profiles /
-            // Per Mod Profile) settings (2026-10-15): the same in every profile, like the profit logs they choose from,
-            // so applying a profile never changes which profit is shown.
+            // The profit trackers' Show Profit and Profit Data settings: the same in every profile, so applying one never changes which profit is shown.
             "killer560smod-profit-trackers.json",
-            // Found by the profreload-1102 audit: data, not settings, so a profile must neither carry them nor delete
-            // them on apply. His own Bazaar orders as Hypixel's menu last showed them (live server state); every egg
-            // spot this client has seen (a cache); the sim's measured floor sizes (a log) and its recently used rooms
-            // (history); Storage Search's opened island chests and wardrobe/pet pages (caches of what he owns); and
-            // the Egg Tracker's and Luck's old per-instance record files, folded into the shared records store like
-            // the Croesus log above.
+            // Data, not settings: his Bazaar orders as the menu last showed them, seen egg spots, the sim's measured floor sizes and recent rooms, Storage Search's opened chests and pages, and the Egg Tracker's and Luck's old record files.
             "killer560smod-bazaar-orders.json",
             "killer560smod-eggpositions.json",
             "killer560smod-floor-sizes.json",
@@ -145,42 +116,27 @@ public final class ProfileManager {
             "killer560smod-simmaps.json"
     );
 
-    /** Whether a file name is one of this mod's own setting files that profiles may copy. Applied on
-     *  save AND on apply/import/export (2026-09-15 audit): previously apply/import copied EVERY {@code *.json}
-     *  in the profile folder / zip straight into the config dir, so a shared zip that happened to contain
-     *  {@code killer560smod-session-login.json} or {@code killer560smod-account-proxies.json} (or any other
-     *  mod's config name) silently overwrote this user's own login token / proxy assignments. */
+    /** Whether a file name is one of this mod's own setting files that profiles may copy; applied on save and on apply/import/export, so a zip cannot overwrite his login token or proxy assignments. */
     private static boolean isProfileSettingFile(String fileName) {
         return fileName != null
                 && fileName.startsWith("killer560smod-")
                 && fileName.endsWith(".json")
                 && !EXCLUDED_FILES.contains(fileName)
-                // ProfileData's list names a few .json files too (intro.json, sim-map-history.json,
-                // partyfinder-stats-cache.json), but ProfileData only judges data entries and a plain .json is a
-                // setting file to it, so until 2026-11-02 those three still rode in profiles as settings.
+                // ProfileData's list names a few .json files too (intro, sim-map-history, partyfinder-stats-cache), but it only judges data entries, so they are excluded here.
                 && !ProfileData.isExcludedKey(fileName.substring(ModPaths.PREFIX.length()))
-                // Routes and waypoints every profile shares (profshare-1112): never saved, replaced or reset by one.
+                // Routes and waypoints every profile shares: never saved, replaced or reset by one.
                 && !ProfileData.isShared(fileName)
                 && !ModPaths.isRetired(fileName);
     }
 
-    /**
-     * Setting files that are legitimately part of a profile but carry one per-user secret field alongside
-     * the real settings (2026-09-16 audit): the Profile Viewer's own Hypixel API key lives in
-     * {@code killer560smod-profileviewer.json} next to its source/keybind/page settings. Excluding the whole
-     * file would drop those settings from profiles, so instead the secret fields are blanked when a profile
-     * is saved (and therefore exported) and the user's live value is kept when a profile is applied.
-     */
+    /** Setting files that carry one per-user secret field (the Profile Viewer's Hypixel API key): blanked when a profile is saved or exported, and the live value kept when one is applied. */
     private static final java.util.Map<String, Set<String>> SECRET_FIELDS = java.util.Map.of(
             "killer560smod-profileviewer.json", Set.of("apiKey"),
-            // The old built-in Hypixel key that v1.0.0/v1.1.0 wrote here (RngMeterConfig now scrubs it on load; this
-            // covers a file not yet loaded by a current build, and profiles saved before it).
+            // The old built-in Hypixel key of v1.0.0/v1.1.0 (RngMeterConfig scrubs it on load; this covers an unloaded file and older profiles).
             "killer560smod-rngmeter.json", Set.of("hypixelApiKey")
     );
 
-    /** Copies {@code source} to {@code target} with that file's secret fields blanked. Returns false (and
-     *  writes nothing) when the file has no secret fields or can't be parsed, so the caller falls back to a
-     *  plain copy. */
+    /** Copies {@code source} to {@code target} with its secret fields blanked. False (nothing written) when there are none or it cannot be parsed, so the caller plain-copies. */
     private static boolean copyWithSecretsStripped(Path source, Path target) {
         Set<String> secrets = SECRET_FIELDS.get(source.getFileName().toString());
         if (secrets == null) return false;
@@ -200,9 +156,7 @@ public final class ProfileManager {
         }
     }
 
-    /** Copies profile file {@code source} over live file {@code live}, keeping the live file's secret fields
-     *  when the profile's copy has them blank/missing (a shared profile never carries them). Returns false
-     *  when the file has no secret fields or can't be merged, so the caller falls back to a plain copy. */
+    /** Copies profile file {@code source} over live file {@code live}, keeping the live secret fields when the profile's copy has them blank. False when there are no secret fields or the merge fails (plain copy then). */
     private static boolean copyPreservingSecrets(Path source, Path live) {
         Set<String> secrets = SECRET_FIELDS.get(source.getFileName().toString());
         if (secrets == null) return false;
@@ -240,8 +194,7 @@ public final class ProfileManager {
     public record Result(boolean success, String message) {
     }
 
-    /** Filesystem-safe folder name for a profile - anything outside letters/digits/space/underscore/
-     *  hyphen becomes an underscore, matching the mod's other simple sanitizers (e.g. Posmsg names). */
+    /** Filesystem-safe folder name for a profile: anything outside letters, digits, space, underscore and hyphen becomes an underscore. */
     private static String sanitize(String name) { return name.trim().replaceAll("[^A-Za-z0-9 _-]", "_"); }
 
     public static List<String> listProfiles() {
@@ -308,8 +261,7 @@ public final class ProfileManager {
         }
     }
 
-    /** Overwrites every live setting file with the ones stored in the given profile, marks it active, and
-     *  reloads every in-memory config from the new files - see class doc. */
+    /** Overwrites every live setting file with the profile's, marks it active and reloads every in-memory config from them. */
     public static synchronized Result applyProfile(String rawName) {
         String name = sanitize(rawName);
         if (name.isEmpty()) return new Result(false, "§cProfile name can't be empty.");
@@ -325,8 +277,7 @@ public final class ProfileManager {
                 for (Path file : stream) {
                     if (!Files.isRegularFile(file) || !isProfileSettingFile(file.getFileName().toString())) continue;
                     inProfile.add(file.getFileName().toString());
-                    // The name decides the folder, exactly as it does for the feature that reads the file.
-                    // Its folder may not exist yet: a feature's folder is made by its first save (2026-10-26).
+                    // The name decides the folder, as for the feature that reads the file; it may not exist yet (made by a feature's first save).
                     Path live = ModPaths.forWrite(ModPaths.config(file.getFileName().toString()));
                     if (!copyPreservingSecrets(file, live)) {
                         Files.copy(file, live, StandardCopyOption.REPLACE_EXISTING);
@@ -334,22 +285,9 @@ public final class ProfileManager {
                     count++;
                 }
             }
-            // A setting file the profile does NOT carry is RESET, not left alone.
-            //
-            // killer560 (2026-09-27): "I can type in the profiles tab but when I swap over between them it doesn't
-            // actually adjust my settings. I tried turning leap counter on and saving that and it looks like it
-            // will re-enable the setting but it wwont turn it off if I swap to a variant without leapcounter on."
-            //
-            // That is exactly this loop's absence. Applying a profile only ever copied the files the profile HAD,
-            // so a feature whose config file did not exist when the profile was captured was simply skipped - and
-            // whatever the live file said stayed. Turning something on is a file that exists and gets copied;
-            // turning it off again is a file that is missing and got ignored. Hence "it re-enables but never
-            // disables", and hence a profile that only ever accumulates settings.
-            //
-            // Deleting the live file is the reset: every config in here loads its own defaults when the file is
-            // absent, which is the same path a fresh install takes. profileviewer is the one exception - it holds
-            // his API key (SECRET_FIELDS), a shared profile never carries it, and losing it on every profile
-            // switch would be its own bug.
+            // A setting file the profile does NOT carry is RESET, not left alone: copying only the files the profile had meant a setting
+            // turned off later (its file missing) was never turned off. Deleting the live file loads the defaults, as a fresh install does;
+            // profileviewer is the exception, since it holds his API key (SECRET_FIELDS).
             int reset = 0;
             for (Path live : liveConfigFiles()) {
                 String fileName = live.getFileName().toString();
@@ -384,8 +322,7 @@ public final class ProfileManager {
                 msg.append(" §eIt was made by a newer mod version (").append(meta.describe())
                         .append("); anything this version does not know was left out.");
             }
-            // Shown nowhere on screen (killer560, 2026-10-15: "Dont show this text on screen whenver I profile swap"): the
-            // line is logged, and the Result still carries it for a caller that wants it (the tests).
+            // Shown nowhere on screen: the line is logged, and the Result still carries it (the tests).
             LOGGER.info("[Profiles] {}", msg.toString().replaceAll("§.", ""));
             return new Result(true, msg.toString());
         } catch (IOException e) {
@@ -403,23 +340,10 @@ public final class ProfileManager {
     }
 
     /**
-     * Re-reads every setting file a profile can contain into its in-memory config, then refreshes the few
-     * features that hold state derived from their config rather than reading it live. Must run on the client
-     * thread (GIF/DVD textures, the GLFW window). Each reload is isolated so one failure can't leave later
-     * configs holding stale values that their next save would write back over the profile.
-     * <p>
-     * Deliberately NOT reloaded - the files {@link #EXCLUDED_FILES} keeps out of profiles (session login,
-     * account proxies, RNG item log, storage-overlay cache, Croesus/Experiments profit logs, item-browser
-     * cache, storage-search timestamps) plus configs that don't use the {@code killer560smod-*.json} name
-     * so are never in a profile ({@code proxyclient.json} / ProxyConfig, {@code spotify-lyrics-lastfm.json} /
-     * SpotifyLyricsFeature, the Cringe lines .txt).
-     * <p>
-     * Checked for startup-derived state (2026-09-15): HudElementRegistry resolves positions/scales from
-     * HudConfig on every call, the HUD-editor / command / ability / loadout keybinds poll their config each
-     * tick, NameChangerFeature rebuilds when {@code NameChangerConfig.version()} changes (load() bumps it),
-     * HeldItemConfig.load() refreshes its {@code active} mirror, and no class keeps a config instance in a
-     * field - so only GIF Player, DVD and the borderless window need an explicit refresh below. When adding
-     * a new {@code killer560smod-*.json} config, add its load() here.
+     * Re-reads every setting file a profile can contain into its in-memory config, then refreshes the features that hold state derived
+     * from their config. Client thread. Each reload is isolated so one failure cannot leave stale values that the next save writes back.
+     * Not reloaded: the files EXCLUDED_FILES keeps out of profiles and configs that do not use the killer560smod-*.json name. Adding a
+     * new killer560smod-*.json config means adding its load() here.
      */
     static void reloadAllConfigs() {
         boolean borderlessBefore = com.killer560.hub.window.WindowModeConfig.getInstance().isBorderlessFullscreenEnabled();
@@ -434,12 +358,10 @@ public final class ProfileManager {
                 com.killer560.hub.abilitykeybinds.AbilityKeybindsConfig::load,
                 com.killer560.hub.autokick.AutoKickConfig::load,
                 com.killer560.hub.autoclosechest.AutoCloseChestConfig::load,
-                // Missing from this list until the testkit's profile round trip (2026-10-04) caught them: applying a
-                // profile wrote their file but left the old values in memory, and the next save put those back.
+                // Missing from this list: applying a profile wrote their file but left the old values in memory, and the next save put them back.
                 com.killer560.hub.autodebuff.AutoDebuffConfig::load,
                 com.killer560.hub.autosell.AutoSellConfig::load,
                 com.killer560.hub.autoanvil.AutoAnvilConfig::load,
-                // Also missing until the testkit's 320-ui-profiles caught them on 2026-10-07.
                 com.killer560.hub.autoclear.AutoClearConfig::load,
                 com.killer560.hub.autosecret.AutoSecretConfig::load,
                 com.killer560.hub.util.CorrectionAlarmConfig::load,
@@ -453,7 +375,7 @@ public final class ProfileManager {
                 com.killer560.hub.intro.IntroConfig::load,
                 com.killer560.hub.sessionrecorder.SessionRecorderConfig::load,
                 com.killer560.hub.invsort.InventorySorterConfig::load,
-                // The Mining category's features from staging-mining-3 (2026-11-04).
+                // The Mining category's features.
                 com.killer560.hub.mining.profit.MiningProfitConfig::load,
                 com.killer560.hub.mining.nucleus.NucleusRunProfitConfig::load,
                 com.killer560.hub.mining.chmap.CrystalHollowsMapConfig::load,
@@ -476,9 +398,9 @@ public final class ProfileManager {
                 com.killer560.hub.gui.DescriptionConfig::load,
                 com.killer560.hub.gui.RecentColours::load,
                 com.killer560.hub.gui.ScreenThemes::load,
-                // The Themes tab's Font setting (2026-10-15).
+                // The Themes tab's Font setting.
                 com.killer560.hub.fonts.FontConfig::load,
-                // Each menu theme's music, font and main menu background (2026-10-21).
+                // Each menu theme's music, font and main menu background.
                 com.killer560.hub.menuthemes.ThemeExtrasConfig::load,
                 com.killer560.hub.autocorrect.AutoCorrectConfig::load,
                 com.killer560.hub.trail.TrailConfig::load,
@@ -696,17 +618,13 @@ public final class ProfileManager {
                 com.killer560.hub.voicetotext.VoiceToTextConfig::load,
                 com.killer560.hub.window.WindowModeConfig::load,
                 com.killer560.hub.window.ConfineMouseConfig::load,
-                // Missing until the blank profile's all-configs walk (2026-10-08): its own file, its own enabled
-                // switch, and no *Config class for anyone to notice.
+                // Own file and enabled switch, and no *Config class for the blank profile's walk to find.
                 com.killer560.hub.autotrap.AutoTrap::load,
-                // Missing until the 2026-10-21 sweep (320-ui-profiles failed on Bazaar Advisor): a profile wrote their
-                // files and the next save put the old in-memory values back.
+                // Each wrote their files, and the next save put the old in-memory values back.
                 com.killer560.hub.zoom.ZoomConfig::load,
                 com.killer560.hub.modusers.ModUserConfig::load,
                 com.killer560.hub.bazaaradvisor.BazaarAdvisorConfig::load,
-                // Missing until the profreload-1102 audit: each read its file once per session (Streamer Mode, Legit
-                // GFS, the sim loadout) or was never in this list (Cape, the sim room filters), so a profile's value
-                // stayed as it was until a restart and the next save wrote the old one back.
+                // Each read its file once per session or was never listed, so a profile's value stayed until a restart and the next save wrote the old one back.
                 com.killer560.hub.streamer.StreamerMode::reload,
                 com.killer560.hub.gfs.LegitGfs::reload,
                 com.killer560.hub.cape.CapeConfig::load,
@@ -728,8 +646,7 @@ public final class ProfileManager {
         return failed;
     }
 
-    /** Derived runtime state that isn't re-read from config on its own. {@code window} false leaves the real window
-     *  alone (the blank profile's temporary reloads, which end with the window's own setting back). */
+    /** Derived runtime state not re-read from config on its own; {@code window} false leaves the real window alone (the blank profile's temporary reloads). */
     private static int refreshDerivedState(boolean borderlessBefore, boolean window) {
         int failed = 0;
         Runnable[] refreshers = {
@@ -770,12 +687,8 @@ public final class ProfileManager {
         return failed;
     }
 
-    // Blank profile
 
-    /** Files a blank profile carries over from the live ones instead of resetting: class overrides and the leap menu are
-     *  data, not settings, and a blank profile that wiped them on Load would cost real work (his routes and waypoints are
-     *  shared content, {@link ProfileData#SHARED_NAMES}, which no profile touches). Auto Trap's file holds its captured
-     *  routes beside its switch; the switch is turned off. */
+    /** Files a blank profile carries over instead of resetting: class overrides and the leap menu (data, not settings), and Auto Trap's file, whose switch is turned off. */
     private static final Set<String> BLANK_KEEPS_LIVE = Set.of(
             "killer560smod-leapmenu.json",
             "killer560smod-classoverrides.json",
@@ -784,11 +697,8 @@ public final class ProfileManager {
             "killer560smod-hud.json");
 
     /**
-     * "New Blank Profile": creates (but does not switch to) a profile in which every setting switch of every config is
-     * OFF - see {@link BlankProfile}. Built on the live configs and then undone: the live setting files are backed up,
-     * removed (so every config loads its defaults), every switch is turned off and saved, the result is snapshotted as
-     * the new profile exactly as Save does, and the backed-up files are put back and reloaded. The real window is never
-     * touched in between. Must run on the client thread (the menu button and the command do).
+     * "New Blank Profile": creates (without switching to) a profile in which every setting switch is OFF, see BlankProfile. Built on the
+     * live configs and then undone: files backed up and removed, switches off and saved, snapshotted as Save does, backups restored. Client thread.
      */
     public static synchronized Result createBlankProfile(String rawName) {
         String base = rawName == null ? "" : sanitize(rawName);
@@ -864,9 +774,7 @@ public final class ProfileManager {
                 + "\" (every setting off). Load it to use it.");
     }
 
-    /** Renames a saved profile (killer560, 2026-10-15: "make a way to edit the name of them"). The folder is moved, so
-     *  everything it holds comes along; if it is the active profile the marker follows, and the auto-save carries on into
-     *  the renamed folder. A name another profile has is refused (a change of capitals only is allowed). */
+    /** Renames a saved profile: the folder is moved, the active marker and the auto-save follow, and a name another profile has is refused (capitals-only changes are allowed). */
     public static synchronized Result renameProfile(String rawOld, String rawNew) {
         String oldName = sanitize(rawOld == null ? "" : rawOld);
         String newName = sanitize(rawNew == null ? "" : rawNew);
@@ -915,9 +823,7 @@ public final class ProfileManager {
         }
     }
 
-    /** Zips a profile's folder into the share folder ({@code config/killer560/system/profiles/killer560smod-profiles-share/
-     *  <name>.zip}, since 2026-10-08) - a single real file the user can hand to a friend (Discord attachment, etc.).
-     *  {@link #shareProfile} also opens that folder. */
+    /** Zips a profile's folder into the share folder ({@code .../killer560smod-profiles-share/<name>.zip}). {@link #shareProfile} also opens that folder. */
     public static synchronized Result exportProfile(String rawName) {
         String name = sanitize(rawName);
         if (name.isEmpty()) return new Result(false, "§cProfile name can't be empty.");
@@ -1010,9 +916,7 @@ public final class ProfileManager {
         return result;
     }
 
-    /** Imports a shared zip into a new profile. {@code source} may be an absolute path, or just a
-     *  filename to look for directly inside {@code config/killer560/system/profiles/killer560smod-profiles/} (the simplest case -
-     *  a friend drops the .zip they were sent into that folder and only types its name). */
+    /** Imports a shared zip into a new profile. {@code source} is an absolute path, or a filename looked up in the profiles folder. */
     public static synchronized Result importProfile(String source, String rawNewName) {
         String name = sanitize(rawNewName);
         if (name.isEmpty()) return new Result(false, "§cProfile name can't be empty.");
@@ -1023,7 +927,7 @@ public final class ProfileManager {
                 zipPath = PROFILES_DIR.resolve(source);
             }
             if (!Files.isRegularFile(zipPath)) {
-                // Where Export has put zips since 2026-10-08.
+                // Where Export puts zips.
                 zipPath = SHARE_DIR.resolve(source);
             }
         } catch (RuntimeException ignored) {
@@ -1066,8 +970,7 @@ public final class ProfileManager {
                         Path target = dataRoot.resolve(rel).normalize();
                         if (!target.startsWith(dataRoot)) continue;
                         Files.createDirectories(target.getParent());
-                        // Streamed to the file: a big GIF is never held whole in memory (a heap error on a zip dropped in
-                        // the import folder would be retried by every poll, for ever).
+                        // Streamed to the file: a big GIF is never held whole in memory.
                         long written = copyCapped(zis, target, ProfileData.MAX_TOTAL_BYTES - total);
                         if (written < 0) {
                             throw new IOException("the profile is larger than " + (ProfileData.MAX_TOTAL_BYTES >> 20)
@@ -1146,10 +1049,8 @@ public final class ProfileManager {
     }
 
     /**
-     * Settings a profile someone else made may never change (security audit 2026-10-24): which release channel Auto
-     * Update installs from, and the settings that share something about him with other players or the relay. On
-     * import, each of these keys in the zip's copy is replaced by his live value (or dropped when he has none, so it
-     * loads its default, as his own does); every other key in the file is kept. His own saved profiles are unaffected.
+     * Settings a profile someone else made may never change: the Auto Update release channel and the settings that share something
+     * about him with other players or the relay. On import each such key in the zip is replaced by his live value (or dropped).
      */
     private static final java.util.Map<String, Set<String>> IMPORT_LOCKED_FIELDS = java.util.Map.of(
             "killer560smod-autoupdate.json", Set.of("channel", "enabled"),
@@ -1159,7 +1060,7 @@ public final class ProfileManager {
             "killer560smod-supporters.json", Set.of("shareIfSupporter", "shareTrail"),
             // Auto Report Bans is the player's own consent to send data about him: never set by someone else's profile.
             "killer560smod-banreport.json", Set.of("enabled", "reported", "sentAt"),
-            // Auto Crash Reports likewise (2026-11-04): the switch, the name consent and the send history are his alone.
+            // Auto Crash Reports likewise: the switch, the name consent and the send history are his alone.
             "killer560smod-crashreport.json", Set.of("enabled", "shareName", "enabledAt", "reported", "sentAt"),
             // Share To Website (sharesite-1119): publishing his stats is his own choice too.
             "killer560smod-sharesite.json", Set.of("enabled", "pendingDelete", "noticeShown")
@@ -1253,7 +1154,6 @@ public final class ProfileManager {
         }
     }
 
-    // Import drop folder
 
     /** The drop folder, created if missing - what the Profiles tab's Import button opens. */
     public static Path importFolder() {
@@ -1266,11 +1166,8 @@ public final class ProfileManager {
     }
 
     /**
-     * Imports every .zip in the drop folder as a new profile named after the file ("Bob F7.zip" becomes "Bob F7", with
-     * " 2", " 3"... added if that name is taken), then moves each zip into {@code imported/} - including one that
-     * failed, so a bad file is reported once and not on every poll. A zip that cannot be moved yet (still being
-     * written by a download or an Explorer copy) is undone and retried on the next poll. Returns one message per
-     * file handled.
+     * Imports every .zip in the drop folder as a new profile named after the file (" 2", " 3"... if taken), then moves each into imported/,
+     * failed ones too, so a bad file is reported once. A zip that cannot be moved yet (still being written) is undone and retried next poll.
      */
     public static synchronized List<String> importDroppedFiles() {
         List<String> messages = new ArrayList<>();
@@ -1313,17 +1210,11 @@ public final class ProfileManager {
         return messages;
     }
 
-    // Auto-save into the active profile
 
     /**
-     * killer560 (2026-10-04): "if I currently have a profile loaded and change a setting then it is saved to that
-     * current profile." Every config class writes its own file its own way (about 150 of them), so instead of hooking
-     * each save this polls the live setting files every {@link #AUTO_SAVE_PERIOD_MS} on a background thread and
-     * copies any that are newer than the active profile's copy into it - the poll interval is the debounce. A setting
-     * file that existed on the previous poll and has since been deleted (a reset) is deleted from the profile too;
-     * nothing is deleted on a first poll, when there is no previous state to compare with. Secret fields are stripped
-     * exactly as Save does. Runs under this class's lock, so it can never interleave with {@link #applyProfile}
-     * copying another profile over the live files.
+     * Polls the live setting files every AUTO_SAVE_PERIOD_MS on a background thread and copies any newer than the active profile's
+     * copy into it (the interval is the debounce); a file deleted since the previous poll is deleted from the profile too, never on a
+     * first poll. Secret fields are stripped as Save does. Runs under the class lock, so it never interleaves with applyProfile.
      */
     private static final long AUTO_SAVE_PERIOD_MS = 2000L;
     /** Live setting-file names seen by the previous poll for the active profile; null right after a switch. */

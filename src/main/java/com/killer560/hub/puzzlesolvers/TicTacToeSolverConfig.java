@@ -15,11 +15,11 @@ public final class TicTacToeSolverConfig extends SolverConfigBase {
     private static TicTacToeSolverConfig instance;
 
     private boolean showPrediction = false;
-    /** Highlight style (killer560, 2026-09-21: "make an option again for fill or outline"). */
+    /** Highlight style: fill or outline. */
     private boolean fill = false;
-    /** Blocks his click on any board square but the highlighted one (killer560, 2026-10-09). Sends nothing. */
+    /** Blocks his click on any board square but the highlighted one. Sends nothing. */
     private boolean preventMisclicks = false;
-    /** Sneaking lets a blocked click through (killer560, 2026-11-01: "this needs an option for sneak to override"). */
+    /** Sneaking lets a blocked click through. */
     private boolean sneakOverride = true;
 
     private TicTacToeSolverConfig() {

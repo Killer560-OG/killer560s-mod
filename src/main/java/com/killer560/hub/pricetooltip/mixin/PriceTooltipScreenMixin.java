@@ -13,10 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.List;
 
 /**
- * Price Tooltip lines (see {@link PriceTooltipFeature}) on every tooltip built through
- * {@code Screen#getTooltipFromItem(Minecraft, ItemStack)} - the player inventory and every plain screen. Container slot
- * hovers do not all arrive here, so {@link PriceTooltipContainerMixin} hooks those; the feature never adds its lines
- * twice. Moved here from the Item Browser's old "Item Value" line (2026-10-15), whose two hooks these were.
+ * Price Tooltip lines (see PriceTooltipFeature) on tooltips built through Screen#getTooltipFromItem; container slot hovers
+ * are hooked by PriceTooltipContainerMixin, and the feature never adds its lines twice.
  */
 @Mixin(Screen.class)
 public abstract class PriceTooltipScreenMixin {

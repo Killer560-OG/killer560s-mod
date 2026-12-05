@@ -15,12 +15,12 @@ public final class TeleportMazeSolverConfig extends SolverConfigBase {
     private static TeleportMazeSolverConfig instance;
 
     private boolean showTracer = true;
-    /** The tracer's color (killer560, 2026-11-01: "an option for the tracer color"); the cyan it always drew. */
+    /** The tracer's color; the cyan it always drew. */
     public static final int DEFAULT_TRACER_COLOR = 0xFF55FFFF;
     private int tracerColor = DEFAULT_TRACER_COLOR;
-    /** Draw only the pads of the cell he stands in (killer560, 2026-11-01). */
+    /** Draw only the pads of the cell he stands in. */
     private boolean currentCellOnly = false;
-    /** Draw only the pad he should take next (killer560, 2026-11-01). */
+    /** Draw only the pad he should take next. */
     private boolean bestPadOnly = false;
 
     private TeleportMazeSolverConfig() {

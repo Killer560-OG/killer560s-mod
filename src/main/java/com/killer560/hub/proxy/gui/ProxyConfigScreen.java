@@ -14,12 +14,8 @@ import net.minecraft.network.chat.Component;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Universal proxy editor, opened from the Swap Accounts screen's "Set Universal Proxy" button (called Set Instance Proxy
- * until 2026-10-15, killer560: "change set instance proxy to be called set universal proxy"). It edits this instance's
- * proxy, which the Universal switch publishes to every instance (the saved file and its keys are unchanged). Lets the user
- * pick the SOCKS version, enter the proxy address, optionally supply
- * credentials, and Apply / Go Back / Reset. While the universal proxy is ON, saving here also republishes
- * the settings to the universal file (see {@link ProxyConfig#syncUniversalFromInstance()}).
+ * Proxy editor, opened from the Swap Accounts screen's "Set Universal Proxy" button: SOCKS version, address, optional credentials,
+ * Apply / Go Back / Reset. While the universal proxy is ON, saving also republishes it (see {@link ProxyConfig#syncUniversalFromInstance()}).
  */
 public class ProxyConfigScreen extends Screen implements MenuThemedScreen {
 
@@ -172,9 +168,7 @@ public class ProxyConfigScreen extends Screen implements MenuThemedScreen {
         this.universalOn = !config.isUniversal() && ProxyConfig.isUniversalActive();
     }
 
-    /** 2026-09-15: the separate universal editor is gone ("Remove the edit universal button"), so while Universal is
-     *  ON, saving the instance proxy here also republishes it to the shared universal file (clearing it turns
-     *  universal off). No-op while Universal is OFF or when editing the universal config directly. */
+    /** While Universal is ON, saving the instance proxy also republishes it to the shared file (clearing it turns universal off). */
     private void syncUniversal() {
         if (!this.target.isUniversal()) {
             ProxyConfig.syncUniversalFromInstance();

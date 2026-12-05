@@ -13,10 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Peek Chat's overlay. {@code Hud.extractChat} skips the chat while it reads as focused (an open ChatScreen draws it);
- *  while peeking no screen is open, so the HUD draws it here in the open chat's FOREGROUND mode (every line, full
- *  alpha), with the mouse off the chat so no line reads as hovered. {@code private void extractChat(GuiGraphicsExtractor,
- *  DeltaTracker)}, fields {@code chat} and {@code tickCount} (javap, 26.3 and 26.2). */
+/** Peek Chat's overlay: {@code Hud.extractChat} skips a focused chat, so with no screen open it is drawn here in foreground mode. */
 @Mixin(Hud.class)
 public abstract class PeekChatHudMixin {
 

@@ -11,17 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Stat Bars settings - see {@link PlayerStatsFeature}'s class doc for the real
- *  action-bar parsing this is built on. Ships disabled by default, same as every other new feature in
- *  this mod.
- *  <p>
- *  killer560 (2026-09-21): "For the player stats hud rename it to stat bars... it should hide the other
- *  bars. Allow for me to hide hunger, the armor bar, and the hearts. Add a toggle to unhide hearts in the
- *  rift." The five {@code hideVanilla*}/{@code showHeartsInRift} fields below back that - see
- *  {@link PlayerStatsFeature#registerVanillaSuppression()} for the actual hide mechanism.
- *  <p>
- *  <b>Persistence keys that must never change</b> (renaming "Player Stats" to "Stat Bars" only touches
- *  display strings): the JSON file name {@code killer560smod-playerstats.json}, and every key below. */
+/** Persisted Stat Bars settings (see {@link PlayerStatsFeature}), off by default. The file name {@code killer560smod-playerstats.json} and every key below must never change. */
 public final class PlayerStatsConfig {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -31,48 +21,35 @@ public final class PlayerStatsConfig {
     private static PlayerStatsConfig instance;
 
     private boolean enabled = false;
-    // --- Stat Bars: hide the vanilla HUD bars underneath ours (killer560, 2026-09-21) ---
+    // --- hide the vanilla HUD bars underneath ours ---
     private boolean hideVanillaHearts = true;
     private boolean hideVanillaHunger = true;
     private boolean hideVanillaArmour = true;
     private boolean hideVanillaAir = true;
     /** Un-hides the vanilla heart bar while in The Rift, where hearts mean something different. */
     private boolean showHeartsInRift = true;
-    // Classic Display (the one-line "HP / MP / DEF" element, HUD id "player_stats", and its five keys showHealth,
-    // showMana, showDefense, showText, showBar) was removed on 2026-10-07 - killer560: "remove the classic display
-    // option, that is not needed." Those keys are no longer read or written, except once by migrateClassic().
-    // --- 2026-10-04, killer560: "make custom health, intel, vitality, defense, true defense, and other such
-    // bars ... Also add an option to hide the text Hypixel has like 3000/3000 with the heart symbol ... Also
-    // add an option to hide the enchanting bar and its level. But make options for custom text, custom bars
-    // and whatnot all scalable." Each custom bar/text is its own HUD element (StatElements); its scale and
-    // position live in HudConfig like every other element, its on/off and color live here. ---
-    /** Strips Hypixel's own stat segments (health, defense, mana, overflow mana, the extra n/n resource) from
-     *  the action bar. Independent of {@link #enabled}. A file written before this key existed takes the old
-     *  behavior, where the stat line was hidden exactly when Stat Bars was on - see {@link #load()}. */
+    // Each custom bar/text is its own HUD element ({@link StatElements}); scale and position live in HudConfig, on/off and color here.
+    /** Strips Hypixel's own stat segments from the action bar, independent of {@link #enabled}; an old file keeps the old behavior (see {@link #load()}). */
     private boolean hideHypixelStatText = false;
-    /** Hide Hypixel's "1,650/3k Drill Fuel" action bar segment (drillfuel-1104). */
+    /** Hide Hypixel's "1,650/3k Drill Fuel" action bar segment. */
     private boolean hideDrillFuelText = false;
-    /** Hide Hypixel's "+0.6 Mining (15.05%)" skill XP action bar segment (hideskillxp-1110). */
+    /** Hide Hypixel's "+0.6 Mining (15.05%)" skill XP action bar segment. */
     private boolean hideSkillXpText = false;
     /** Hides the vanilla experience bar and the level number above it. Independent of {@link #enabled}. */
     private boolean hideXpBar = false;
-    /** Vanilla's held-item name over the hotbar (killer560, 2026-10-07: "an option to hide that text that pops up saying
-     *  what item I am holding right in the bottom middle"). Independent of {@link #enabled}; see {@link HeldItemName}. */
+    /** Vanilla's held-item name over the hotbar. Independent of {@link #enabled}; see {@link HeldItemName}. */
     private HeldItemName heldItemName = HeldItemName.OVER_BARS;
     /** Per-element on/off, keyed by {@link StatElements.Readout#key}. Absent = off. */
     private final java.util.Map<String, Boolean> readoutOn = new java.util.HashMap<>();
     /** Per-element ARGB color, keyed by {@link StatElements.Readout#key}. Absent = the readout's default. */
     private final java.util.Map<String, Integer> readoutColor = new java.util.HashMap<>();
-    /** Per-bar length and thickness set by dragging the bar's edges in the HUD editor (2026-10-07, killer560: "make it
-     *  so it is draggable to resize ... the same as a normal Chrome window"), keyed by {@link StatElements.Readout#key}.
-     *  Absent = the shared Bar Width / Bar Height below, which the tab's sliders set for every bar at once. */
+    /** Per-bar length and thickness from dragging the bar's edges in the HUD editor, keyed by {@link StatElements.Readout#key}; absent = the shared Bar Width / Height. */
     private final java.util.Map<String, Integer> readoutWidth = new java.util.HashMap<>();
     private final java.util.Map<String, Integer> readoutHeight = new java.util.HashMap<>();
     public static final int MIN_BAR_WIDTH = 40;
     public static final int MAX_BAR_WIDTH = 300;
     public static final int MIN_BAR_HEIGHT = 2;
-    /** 30 since 2026-10-07 (was 20): a bar showing its number was at least 14 thick (12 since 2026-10-13,
-     *  StatElements.MIN_VALUE_THICKNESS), which left 20 almost no range. */
+    /** Maximum bar length; a bar showing its number is at least {@code StatElements.MIN_VALUE_THICKNESS} thick. */
     public static final int MAX_BAR_HEIGHT = 30;
     public static final int DEFAULT_ABSORPTION_COLOR = 0xFFFFAA00;
     public static final int DEFAULT_BAR_BACKGROUND = 0xAA000000;
@@ -84,53 +61,39 @@ public final class PlayerStatsConfig {
     private int absorptionColor = DEFAULT_ABSORPTION_COLOR;
     private int barBackground = DEFAULT_BAR_BACKGROUND;
     private boolean textShadow = true;
-    // --- Bar look (2026-10-12, killer560: "work on the custom bars more. Look at how another mod does theirs with how they
-    // actually look custom and try to make your own type of style of it"). Drawn by BarPainter. Classic (the old flat bar)
-    // was removed on 2026-10-12, killer560: "Please remove the classic option have the default of it be bold." ---
-    /** A deep royal blue (2026-10-12): the first default, a pale 0xFF9FE6FF, left the white number on the overflow layer
-     *  hard to read; this one keeps it legible beside the lighter mana fill. */
+    // --- Bar look, drawn by BarPainter ---
+    /** A deep royal blue, so the white number on the overflow layer stays readable. */
     public static final int DEFAULT_OVERFLOW_MANA_COLOR = 0xFF2050C8;
     /** The first default, read back as "never chosen" and replaced by the new one on load. */
     private static final int OLD_DEFAULT_OVERFLOW_MANA_COLOR = 0xFF9FE6FF;
     private BarStyle barStyle = BarStyle.BOLD;
     private TextSize barTextSize = TextSize.SMALL;
-    /** Whether the settings tab's Advanced section is open (2026-10-12, the simplified menu); closed by default. */
+    /** Whether the settings tab's Advanced section is open; closed by default. */
     private boolean menuAdvancedOpen = false;
-    /** Where Edit Bars' settings panel sits: 0 Right (default), 1 Left, 2 Hidden (barsedit-1104). */
+    /** Where Edit Bars' settings panel sits: 0 Right (default), 1 Left, 2 Hidden. */
     private int editorPanel = 0;
     private boolean barRounded = true;
     private boolean barIcons = true;
-    /** Show Symbols (killer560, 2026-10-19: "add an option to show symbols as well for the bars. Have it default on."):
-     *  Hypixel's stat glyph in front of each bar's number - see {@code StatElements.symbol}. */
+    /** Show Symbols: Hypixel's stat glyph in front of each bar's number ({@code StatElements.symbol}). */
     private boolean barSymbols = true;
     private ValuePosition barValuePosition = ValuePosition.INSIDE;
     private boolean barSmooth = true;
     private boolean barDamageGhost = true;
     private int overflowManaColor = DEFAULT_OVERFLOW_MANA_COLOR;
     /**
-     * Layout: Predefined (true) or Custom (false) - killer560, 2026-10-07: "a setting that is predefined spots or fully
-     * custom... look at how the reference has their snap-to-area kind of set up and use that." Predefined puts every
-     * readout in one of {@link StatLayout.Area}'s areas around the hotbar, laid out by {@link StatLayout}; Custom is
-     * each readout's own HUD-editor position. The two never share a value: switching back to Custom finds every
-     * readout's saved position exactly as it was, because Predefined never writes one.
-     * <p>
-     * Default: Predefined for a fresh config, and for an existing file that has no readout on (it draws nothing
-     * today, so nothing moves). An existing file that already draws a readout keeps Custom, so an update never moves
-     * a bar he can see. Decided in {@link #load()} from the OLD file's keys (docs/LESSONS.md, the migration lesson).
+     * Layout: Predefined (true, readouts in {@link StatLayout.Area}s around the hotbar) or Custom (false, each readout's
+     * HUD-editor position; Predefined never writes one). Default Predefined, except an old file that already draws a
+     * readout keeps Custom ({@link #load()}).
      */
     private boolean predefinedLayout = true;
-    /** Per readout: its area ({@link StatLayout.Area#key}) and its place in that area, keyed by Readout key. Absent =
-     *  {@link StatLayout#defaultArea} and the readout's enum order. */
+    /** Per readout: its area ({@link StatLayout.Area#key}) and place in it. Absent = {@link StatLayout#defaultArea} and enum order. */
     private final java.util.Map<String, String> readoutArea = new java.util.HashMap<>();
     private final java.util.Map<String, Integer> readoutOrder = new java.util.HashMap<>();
-    /** The one own scale every readout draws at under the Predefined layout (2026-10-07, killer560: "They are different
-     *  scales when you use the predefined snap"); times the global HUD scale like any own scale. Custom keeps each
-     *  readout's own HUD-editor scale, untouched by this. */
+    /** The one own scale every readout draws at under Predefined, times the global HUD scale. */
     private float predefinedScale = 1.0f;
     public static final float MIN_PREDEFINED_SCALE = 0.5f;
     public static final float MAX_PREDEFINED_SCALE = 3.0f;
-    /** Bumped by every change that can move or resize a readout in the Predefined layout (and by every load), so
-     *  {@link StatLayout} knows its cached layout is stale. */
+    /** Bumped by every change that can move or resize a readout (and every load), so {@link StatLayout} drops its cached layout. */
     private static int layoutVersion;
 
     private PlayerStatsConfig() {
@@ -163,7 +126,7 @@ public final class PlayerStatsConfig {
             cfg.hideVanillaArmour = ConfigJson.getBool(obj, "hideVanillaArmour", true);
             cfg.hideVanillaAir = ConfigJson.getBool(obj, "hideVanillaAir", true);
             cfg.showHeartsInRift = ConfigJson.getBool(obj, "showHeartsInRift", true);
-            // Before 2026-10-04 the stat line was hidden whenever Stat Bars was on, so an old file keeps that.
+            // An old file hid the stat line whenever Stat Bars was on, so it keeps that.
             cfg.hideHypixelStatText = ConfigJson.getBool(obj, "hideHypixelStatText", cfg.enabled);
             cfg.hideDrillFuelText = ConfigJson.getBool(obj, "hideDrillFuelText", cfg.hideDrillFuelText);
             cfg.hideSkillXpText = ConfigJson.getBool(obj, "hideSkillXpText", cfg.hideSkillXpText);
@@ -196,8 +159,7 @@ public final class PlayerStatsConfig {
                     }
                 }
             }
-            // Layout (2026-10-07). A file from before the setting decides from ITS OWN keys: a readout switched on
-            // there is drawing at its own position today, and stays Custom so nothing he can see moves.
+            // Layout: an old file decides from its own keys; a readout already on stays Custom so nothing moves.
             boolean oldFileDrawsReadouts = false;
             if (!obj.has("layout") && obj.has("readouts") && obj.get("readouts").isJsonObject()) {
                 for (var e : obj.getAsJsonObject("readouts").entrySet()) {
@@ -356,12 +318,7 @@ public final class PlayerStatsConfig {
 
     public void setHeldItemName(HeldItemName value) { this.heldItemName = value == null ? HeldItemName.OVER_BARS : value; }
 
-    /**
-     * When vanilla's held-item name (the item's name shown over the hotbar for a moment after switching slot) is drawn.
-     * The default, {@link #OVER_BARS}, keeps vanilla's behavior except where the name would land on this mod's own Health
-     * and Mana Bars readouts - his screenshot of 2026-10-07 had "Heroic Hyperion" written across both bars, which sit in
-     * that exact spot in the Predefined layout - so nobody without the bars there loses anything.
-     */
+    /** When vanilla's held-item name is drawn; the default {@link #OVER_BARS} keeps it except where it would land on the Health and Mana Bars. */
     public enum HeldItemName {
         SHOWN("shown", "Shown"),
         OVER_BARS("overBars", "Hidden Over Bars"),
@@ -405,8 +362,7 @@ public final class PlayerStatsConfig {
     /** The shared bar length (the tab's Bar Width slider). */
     public int getBarWidth() { return barWidth; }
 
-    /** Sets every bar's length: the shared value, and any bar resized on its own in the HUD editor goes back to it,
-     *  so the slider always does what it says. */
+    /** Sets every bar's length: the shared value, and bars resized on their own go back to it. */
     public void setBarWidth(int v) {
         this.barWidth = clamp(v, MIN_BAR_WIDTH, MAX_BAR_WIDTH);
         readoutWidth.clear();
@@ -447,14 +403,8 @@ public final class PlayerStatsConfig {
     }
 
     /**
-     * One-time move off Classic Display (removed 2026-10-07). It drew whenever Stat Bars was on and either of its Show
-     * Text / Show Bar was (both defaulted on), so anyone who had Stat Bars on and none of the custom readouts would
-     * otherwise update to an empty HUD. For exactly them, the readouts that draw what Classic Display drew are switched
-     * on - its bars as the Health / Mana Bar, its text as the Health / Mana / Defense Text - and placed where Classic
-     * Display was, at its scale, one under another. Anyone already using a custom readout keeps exactly what they had.
-     * The file is saved straight after (by {@link #load()}), without the classic keys, so this runs once.
-     *
-     * @return whether the file still carried Classic Display's keys (so it is re-saved without them)
+     * One-time move off the removed Classic Display: for a file with Stat Bars on and no custom readout, switches on the
+     * readouts that draw what it drew, placed where it was. @return whether the file still carried its keys (re-saved without them)
      */
     private boolean migrateClassic(JsonObject obj) {
         if (!obj.has("showText") && !obj.has("showBar")) return false;
@@ -529,7 +479,7 @@ public final class PlayerStatsConfig {
 
     public void setTextShadow(boolean v) { this.textShadow = v; }
 
-    /** The bars' look. A saved "classic" (removed 2026-10-12) loads as Bold, like any key this jar does not know. */
+    /** The bars' look. A saved "classic" loads as Bold, like any unknown key. */
     public enum BarStyle {
         /** A thin dark frame, inner shadow, gradient fill with a light top edge, stat icon. */
         SLEEK("sleek", "Sleek"),
@@ -573,8 +523,7 @@ public final class PlayerStatsConfig {
         }
     }
 
-    /** The size of the number on a bar (2026-10-12, killer560: "Can the text stand out a hair more or maybe make it
-     *  smaller"). Both are drawn with a 1-unit dark outline; Small is about 0.85 of Normal ({@link StatElements}). */
+    /** The size of the number on a bar; both have a 1-unit dark outline, Small is about 0.85 of Normal ({@link StatElements}). */
     public enum TextSize {
         SMALL("small", "Small"),
         NORMAL("normal", "Normal");
@@ -685,11 +634,7 @@ public final class PlayerStatsConfig {
         layoutChanged();
     }
 
-    /**
-     * Moves {@code r} into {@code area}, just before {@code before} (another readout already in that area), or at its
-     * end when {@code before} is null or not there; every readout of the area, and of the one {@code r} left, is then
-     * numbered 0, 1, 2... in that order, so the order is explicit from then on. Not saved.
-     */
+    /** Moves {@code r} into {@code area} just before {@code before} (or at the end when null or absent) and renumbers the affected areas 0, 1, 2... Not saved. */
     public void moveTo(StatElements.Readout r, StatLayout.Area area, StatElements.Readout before) {
         StatLayout.Area from = getArea(r);
         readoutArea.put(r.key, area.key);

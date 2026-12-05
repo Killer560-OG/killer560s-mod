@@ -18,10 +18,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Treasure chest blocks and the lockpick particles, read the tick they arrive. The block handlers at RETURN (as
- * MiningBlockUpdateMixin: reached only on the client thread, after the change is in the level); the particle handler after
- * {@code PacketUtils.ensureRunningOnSameThread} (as DungeonExtrasPacketMixin). Nothing is canceled. A throw out of a packet
- * hook disconnects him, so each one is caught.
+ * Treasure chest blocks and the lockpick particles, read the tick they arrive (block handlers at RETURN, the particle handler after
+ * ensureRunningOnSameThread). Nothing is canceled; each hook catches, since a throw disconnects.
  */
 @Mixin(ClientPacketListener.class)
 public abstract class PowderPacketMixin {
@@ -52,7 +50,7 @@ public abstract class PowderPacketMixin {
         }
     }
 
-    /** A chest lid opening (block event 1 with a count above 0): that treasure chest was opened. Same on 26.3 and 26.2 (javap). */
+    /** A chest lid opening (block event 1 with a count above 0): that treasure chest was opened. */
     @Inject(method = "handleBlockEvent", at = @At("RETURN"), require = 0)
     private void killer560smod$powderChestLid(ClientboundBlockEventPacket packet, CallbackInfo ci) {
         try {

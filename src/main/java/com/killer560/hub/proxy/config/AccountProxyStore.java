@@ -15,13 +15,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Persists each account's own assigned proxy (by uuid), separate from {@link ProxyConfig}'s single
- * global active proxy. Per killer560's "add a button to set a proxy by account... whenever i swap to
- * that account it should auto swap to that proxy" request (2026-09-10) -
- * {@code AccountSwitcherScreen#onAccountSelected} looks up the swapped-to account's uuid here every
- * time and applies whatever it finds (or explicitly clears the active proxy if this account has none
- * saved - per killer560's explicit choice, so one account's proxy never silently carries over to the
- * next).
+ * Persists each account's own assigned proxy (by uuid). {@code AccountSwitcherScreen#onAccountSelected} applies it on a swap,
+ * or clears the active proxy when the account has none, so one account's proxy never carries over to the next.
  */
 public final class AccountProxyStore {
 
@@ -60,9 +55,7 @@ public final class AccountProxyStore {
             String json = Files.readString(STORE_PATH, StandardCharsets.UTF_8);
             JsonObject root = JsonParser.parseString(json).getAsJsonObject();
             for (Map.Entry<String, com.google.gson.JsonElement> entry : root.entrySet()) {
-                // Per-entry (2026-09-15 persistence audit): one malformed account entry used to throw out
-                // of the whole loop, return an empty map, and the next set/remove then wrote that empty
-                // map over EVERY account's saved proxy. Now just that one entry is skipped.
+                // A malformed entry is skipped, so it cannot wipe every account's saved proxy.
                 try {
                     if (entry.getValue() == null || !entry.getValue().isJsonObject()) continue;
                     JsonObject obj = entry.getValue().getAsJsonObject();

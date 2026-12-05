@@ -28,11 +28,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Puzzle HUD (the reference PuzzleHud, the reference PuzzlesDisplay and PuzzleTimers): the dungeon's puzzles with their state, who solved
- * or failed each and how long it took. State is the tab list's puzzle rows (the same lines Score Calculator reads,
- * {@link ScoreCalculatorFeature#TAB_PUZZLE}), polled twice a second only inside a dungeon with the switch on; who comes from
- * Hypixel's {@code PUZZLE SOLVED!} / {@code PUZZLE FAIL!} lines. A puzzle's clock starts when the tab list first names it and
- * stops when it turns done or failed. The drawn rows are rebuilt on each poll and cached, so a frame only draws text.
+ * Puzzle HUD: the dungeon's puzzles with state, who solved or failed each and how long it took. State is the tab list's puzzle rows,
+ * polled twice a second inside a dungeon with the switch on; who comes from Hypixel's PUZZLE SOLVED! / PUZZLE FAIL! lines.
+ * Drawn rows are rebuilt on each poll and cached.
  */
 public final class PuzzleHudFeature {
 
@@ -123,8 +121,7 @@ public final class PuzzleHudFeature {
         poll(lines, now);
     }
 
-    /** Funny Map has identified the dungeon's puzzle rooms: list each at once, its clock waiting at 0:00 until the tab
-     *  list names it (killer560, 2026-11-09). Public so the testkit can feed the names. */
+    /** Funny Map has identified the dungeon's puzzle rooms: list each at once. Public so the testkit can feed the names. */
     public static synchronized void seedFromMap(List<String> names, long now) {
         // A name the map no longer lists (its grid reset after this poll's world change) and the tab list never named is stale.
         boolean added = PUZZLES.values().removeIf(p -> p.start == 0L

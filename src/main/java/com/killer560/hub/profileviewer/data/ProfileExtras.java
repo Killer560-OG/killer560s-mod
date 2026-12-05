@@ -18,10 +18,8 @@ import static com.killer560.hub.profileviewer.data.SbProfile.path;
 import static com.killer560.hub.profileviewer.data.SbProfile.str;
 
 /**
- * Everything the extra Profile Viewer pages read from one member's {@code /v2/skyblock/profiles} entry. JSON
- * paths follow skyblock-pv's {@code SkyBlockProfile.fromJson}, {@code MiningCore}/{@code SkillTree},
- * {@code ForagingCore}, {@code CrimsonIsleData}, {@code RiftData}, {@code FarmingData}, {@code Currency} and
- * {@code InventoryData}. Every field tolerates a missing/renamed key (0 / empty / null "not present").
+ * Everything the extra Profile Viewer pages read from one member's /v2/skyblock/profiles entry, following skyblock-pv's JSON
+ * paths. Every field tolerates a missing or renamed key (0 / empty / null = not present).
  */
 public final class ProfileExtras {
 
@@ -37,12 +35,7 @@ public final class ProfileExtras {
     public final Misc misc;
     public final AccessoryBag bag;
 
-    /**
-     * {@code member.accessory_bag_storage} after the 0.27.3 bag rework (shape read from live profiles, pv0273-1117):
-     * {@code sort} ("rarity" seen), {@code tuning.slot_0} = the active tuning (stat -> points; slots 1-4 are saved
-     * presets), {@code bag_upgrades_purchased}. The API has no total Tuning Points or bag slot count, so those are not
-     * shown; {@code tuningInUse} is the sum of the active tuning's points.
-     */
+    /** {@code member.accessory_bag_storage}: {@code tuning.slot_0} is the active tuning (stat -> points; slots 1-4 are presets). The API has no total Tuning Points or bag slot count; {@code tuningInUse} sums the active tuning. */
     public record AccessoryBag(String sort, int tuningInUse, int bagUpgrades) {
     }
 

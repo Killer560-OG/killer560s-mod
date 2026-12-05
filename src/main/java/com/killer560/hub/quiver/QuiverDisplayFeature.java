@@ -22,13 +22,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Real Skyblock quiver-arrow-count display. Real
- * arrow/quiver items (Flint Arrow, Spirit Bow ammo, etc.) show their remaining count on a real visible
- * lore line ("Arrows Remaining: N") rather than exposing it any other way. Scans the player's own real
- * inventory (hotbar, main inventory, and off hand) each tick for a Feather- or Arrow-type item carrying
- * that lore line - simpler and more robust than the fixed-slot-index check, which depends on
- * exactly which menu is open and isn't something this session could confirm still matches a specific
- * slot number in this Minecraft version.
+ * Quiver arrow-count display: scans the player's hotbar, inventory and off hand each tick for a Feather- or Arrow-type item carrying the
+ * "Arrows Remaining: N" lore line.
  */
 public final class QuiverDisplayFeature {
 
@@ -54,10 +49,7 @@ public final class QuiverDisplayFeature {
         Player player = client.player;
         ItemStack found = null;
         String count = null;
-        // Real 36-slot hotbar+main-inventory bound, same convention already established elsewhere in
-        // this mod (e.g. AutoLeapFeature's own bounded slot search) - Inventory#items is private in
-        // this version, getItem(int) is the real public accessor. The first feather/arrow that really
-        // carries the "Arrows Remaining" line wins: a plain Feather earlier in the bag must not hide the quiver.
+        // 36-slot hotbar+main-inventory bound; the first feather/arrow that carries the "Arrows Remaining" line wins, so a plain Feather earlier in the bag does not hide the quiver.
         for (int i = 0; i < 36; i++) {
             ItemStack stack = player.getInventory().getItem(i);
             if (isQuiverItem(stack)) {
@@ -155,7 +147,7 @@ public final class QuiverDisplayFeature {
 
         @Override
         public int width() {
-            // The drawn text (2026-10-07 box audit: it was a fixed 150); 150 before the quiver has been read.
+            // The drawn text's width; 150 before the quiver has been read.
             String text = text();
             if (text == null) return 150;
             if (text != widthText) {

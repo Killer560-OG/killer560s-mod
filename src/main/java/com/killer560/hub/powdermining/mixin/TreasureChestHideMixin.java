@@ -11,9 +11,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Hide Opened Chests (Treasure Chest Highlight): a chest the server confirmed opened has no render state extracted, so nothing of it
- * is drawn. Client-only and visual: the block is never changed (a client-side air block would be a ghost block) and no
- * packet is involved. {@code tryExtractRenderState} has the same descriptor on 26.3 and 26.2 (javap, 2026-11-04).
+ * Hide Opened Chests: a chest the server confirmed opened gets no render state extracted. Visual only; the block is never changed.
  */
 @Mixin(BlockEntityRenderDispatcher.class)
 public abstract class TreasureChestHideMixin {

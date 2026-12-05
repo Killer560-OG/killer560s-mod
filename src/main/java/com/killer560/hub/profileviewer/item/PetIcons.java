@@ -15,10 +15,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Pet head textures. The API pet list only has {@code type}/{@code tier}/{@code skin}, so the icon comes
- * from the reference item repo (NotEnoughUpdates-REPO {@code items/<TYPE>;<rarity>.json} and
- * {@code items/PET_SKIN_<SKIN>.json}) - the texture blob is pulled out of the item's nbttag. Fetched lazily
- * off-thread, cached per id for the session; a bone is shown until it arrives (or if it never does).
+ * Pet head textures, taken from the NEU item repo (items/<TYPE>;<rarity>.json, PET_SKIN_<SKIN>.json) since the API pet list has only
+ * type/tier/skin. Fetched lazily off-thread and cached per id; a bone is shown until it arrives.
  */
 public final class PetIcons {
 
@@ -48,8 +46,7 @@ public final class PetIcons {
 
     private static ItemStack boneStack;
 
-    /** One shared bone for every pet whose head has not arrived (the pets page asks for each visible pet every frame).
-     *  Read-only: it is only ever drawn. */
+    /** One shared read-only bone for every pet whose head has not arrived (asked every frame). */
     private static ItemStack bone() {
         ItemStack b = boneStack;
         if (b == null) {

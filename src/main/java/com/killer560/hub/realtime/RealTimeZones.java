@@ -8,9 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.TreeSet;
 
-/** Sorted {@link ZoneId#getAvailableZoneIds()} list, grouped by region prefix ("America/", "Europe/", ...),
- *  plus the search/filter used by the Real Time tab's zone picker. IDs with no '/' (UTC, GMT, EST5EDT, ...)
- *  are grouped under {@link #OTHER}. */
+/** Sorted {@link ZoneId#getAvailableZoneIds()} grouped by region prefix, plus the Real Time tab's zone-picker filter. IDs with no '/' go under {@link #OTHER}. */
 public final class RealTimeZones {
 
     public static final String ALL = "All";

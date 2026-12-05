@@ -6,9 +6,7 @@ import com.killer560.hub.util.ConfigJson;
 
 import java.nio.file.Path;
 
-/** Persisted Water Board Solver settings - see {@link WaterSolverFeature}'s class doc for the real
- *  lever-timing database this is built on. Ships disabled by default, same as every other
- *  new feature in this mod. */
+/** Persisted Water Board Solver settings, see {@link WaterSolverFeature}. Ships disabled by default. */
 public final class WaterSolverConfig extends SolverConfigBase {
 
     private static final Path CONFIG_PATH =
@@ -49,8 +47,7 @@ public final class WaterSolverConfig extends SolverConfigBase {
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
-    /** The real "optimized" lever-timing set - a different, real, equally-valid solve than the
-     *  default set, same style-not-correctness distinction as Ice Fill's "hard" path. */
+    /** The "optimized" lever-timing set: a different, equally valid solve than the default. */
     public boolean isOptimizedPath() { return optimizedPath; }
 
     public void setOptimizedPath(boolean optimizedPath) { this.optimizedPath = optimizedPath; }

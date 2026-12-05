@@ -19,17 +19,9 @@ import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
- * "New Blank Profile" (killer560, 2026-10-08: "make an option to make a profile with 0 settings on"): every config class
- * the mod ships is put at its defaults and then every boolean setting in it is switched OFF.
- * <p>
- * The configs are found by walking the mod's own classes for {@code *Config} classes with a static {@code getInstance()}
- * - not from a hand-kept list - so a config added later is covered without anyone remembering to add it here (the reload
- * list in {@link ProfileManager#reloadAllConfigs()} is still hand-kept, which is how AutoTrap went missing from it). Each
- * one's instance boolean fields go to false, every {@code Map} of booleans in it too, and it is saved. Left alone on
- * purpose: {@link #LEFT_AT_DEFAULTS} (HUD layout and scale preferences, not features), {@code ProxyConfig} (never in a
- * profile), Skyblock Only (a gate that keeps features off outside SkyBlock, not a feature; its file is not a
- * {@code *Config} class), and one-time migration markers ({@link #STATE_FIELD}), which would re-run a migration that can
- * turn things back on; those are set true ("already ran") instead.
+ * "New Blank Profile": every config class is put at its defaults and every boolean setting in it is switched OFF. Configs are found
+ * by walking the mod's own *Config classes with a static getInstance(). Left alone: LEFT_AT_DEFAULTS (HUD layout and scale),
+ * ProxyConfig, Skyblock Only and the one-time migration markers (STATE_FIELD), which are set true instead.
  */
 public final class BlankProfile {
 
@@ -40,9 +32,7 @@ public final class BlankProfile {
             "com.killer560.hub.hud.HudConfig",
             "com.killer560.hub.proxy.config.ProxyConfig");
 
-    /** Boolean fields that record that a one-time migration or seeding ran, not a setting. They are set TRUE in a blank
-     *  profile: left false, the next load runs the migration again, and some turn a feature on (Breaker Aura's Multi
-     *  Break default did, testkit 617, 2026-10-08). */
+    /** Boolean fields that record that a one-time migration ran, not a setting: set TRUE in a blank profile, since false would re-run it and some migrations turn a feature on. */
     static final Pattern STATE_FIELD = Pattern.compile("(?i).*(migrat|defaulted|seeded).*");
 
     private BlankProfile() {
@@ -87,11 +77,7 @@ public final class BlankProfile {
         }
     }
 
-    /**
-     * Switches every boolean setting of every config off and saves each. Run on the client thread, after the live files
-     * were removed and the configs reloaded, so everything not boolean is at its default. Returns how many switches
-     * it wrote.
-     */
+    /** Switches every boolean setting of every config off and saves each (client thread, after the live files were removed and the configs reloaded). Returns the number of switches written. */
     static int switchEverythingOff() {
         int off = 0;
         for (String name : configClassNames()) {
@@ -117,8 +103,7 @@ public final class BlankProfile {
         return off;
     }
 
-    /** Saves every config, so the files on disk hold exactly what is in memory before the blank profile reloads them
-     *  (a setting changed in memory and not yet saved would otherwise be lost: testkit 617 saw nine, 2026-10-08). */
+    /** Saves every config so the files hold what is in memory before the blank profile reloads them. */
     static void saveEverything() {
         for (String name : configClassNames()) {
             try {

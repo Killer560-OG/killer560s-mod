@@ -7,10 +7,8 @@ import net.minecraft.network.chat.Style;
 import com.killer560.hub.util.ChatColors;
 
 /**
- * Turns a 1.8 "§"-coded string (item names/lore in Hypixel's API NBT) into a styled Component with an
- * explicit non-italic base, the same idea as meowdding item-data-fixer's {@code LegacyTextFixer} -
- * otherwise modern tooltips render custom names and lore italic/purple. Legacy semantics: a color code
- * resets formatting, format codes stack, {@code §r} resets.
+ * Turns a 1.8 "§"-coded string into a styled Component with an explicit non-italic base (else tooltips render custom names italic/purple).
+ * A color code resets formatting, format codes stack, §r resets.
  */
 public final class LegacyText {
 

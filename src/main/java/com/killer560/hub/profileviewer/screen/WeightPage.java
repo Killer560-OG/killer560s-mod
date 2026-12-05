@@ -19,11 +19,7 @@ import static com.killer560.hub.profileviewer.screen.ProfileViewerScreen.VALUE;
 import static com.killer560.hub.profileviewer.screen.ProfileViewerScreen.inside;
 import static com.killer560.hub.profileviewer.screen.ProfileViewerScreen.style;
 
-/**
- * The "Weight" page: Senither and Lily weight side by side, computed locally by {@link SkyblockWeight} from the
- * profile JSON already fetched (no extra requests). Totals, a skills / slayers / dungeons summary with overflow in
- * dim text, and a scrollable per-component breakdown; every number has a hover tooltip.
- */
+/** The "Weight" page: Senither and Lily weight side by side from {@link SkyblockWeight} (local, no extra requests), a summary and a scrollable breakdown with hover tooltips. */
 final class WeightPage {
 
     private static final int ROW_H = 10;

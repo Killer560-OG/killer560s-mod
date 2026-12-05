@@ -22,35 +22,11 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Position-message waypoints: a circle on the ground ({@link PosmsgRenderer}) that types its own line
- * into Party Chat the moment you walk inside it.
- * <p>
- * Reworked 2026-09-16 on killer560's spec - "just draw a line around where the message should be sent
- * if i walk into it... it only needs to send a message like \"at hee2\" no coordinates or anything".
- * The old build instead sent a machine-readable {@code [PM]name|x|y|z|r} payload that other copies of
- * this mod parsed back out into a top-left HUD list; both the payload and that HUD are gone. What goes
- * out now is a plain sentence, so teammates on the reference, on the reference or on no mod at all all read it.
- * <p>
- * Sent to Party Chat through {@link OutgoingChat} (NOT through {@code TranslateFeature.sendGenerated})
- * so Translate / Auto Correct / Chat Emotes can't rewrite a callout mid-run.
- * <p>
- * Firing is edge-triggered with hysteresis: entering the radius sends once, and the waypoint won't arm
- * again until you leave it by a clear margin ({@link #EXIT_MARGIN}), so standing on the boundary can't
- * machine-gun party chat. {@link #MIN_SEND_GAP_MS} is a second, global guard for overlapping circles.
- * "Only send once per run" ({@link PosmsgEntry#onceOnlyPerRun}, default OFF) is tracked here and reset
- * whenever {@link DungeonState#isInDungeon()} goes false -&gt; true, the same fresh-run edge every other
- * per-run reset in this mod watches, and on any world change.
- * <p>
- * Only live inside the F7/M7 boss fight ({@link #active()}): every preset is a boss-arena spot, and
- * killer560 wants the feature completely inert everywhere else - no rings, no sends - so a ring can't
- * show up at matching coordinates in some other floor or the hub, and nothing fires while clearing.
- * <p>
- * Leaping onto a teammate who stands in a ring (killer560, 2026-11-02: "it tries to send that at the same time as
- * other chat messages. delay it till the leap messages go off"): the line goes through
- * {@link OutgoingChat} and leaves at once (no queue, 2026-11-12). When the teleport lands BEFORE Hypixel's "You have teleported to X!" line (so Leap
- * Message has not asked for its lines yet), a ring entered by that jump within {@link #LEAP_MENU_WINDOW_MS} of a
- * leap menu being open is held until the leap line arrives (then it goes at once) or for at most
- * {@link #LEAP_HOLD_MAX_MS}; it is never dropped. A ring walked into, or jumped into with no leap menu, goes at once.
+ * Position-message waypoints: a ground circle ({@link PosmsgRenderer}) that sends its own line to Party Chat through
+ * {@link OutgoingChat} when you walk in. Edge-triggered with hysteresis ({@link #EXIT_MARGIN}) plus a global
+ * {@link #MIN_SEND_GAP_MS}; "once per run" resets on a fresh dungeon run or world change. Live only in the F7/M7 boss
+ * fight ({@link #active()}). A ring entered by a leap within {@link #LEAP_MENU_WINDOW_MS} of a leap menu waits for the
+ * leap line (at most {@link #LEAP_HOLD_MAX_MS}) so it follows Leap Message's lines; otherwise it goes at once.
  */
 public final class PosmsgFeature {
 
@@ -94,8 +70,7 @@ public final class PosmsgFeature {
                 com.killer560.hub.util.FeatureBits.register("Posmsg render", () -> PosmsgConfig.getInstance().isEnabledRaw()), PosmsgRenderer::render));
     }
 
-    /** Master switch, Skyblock gate AND the F7/M7 boss gate - the single check both the tick loop and
-     *  {@link PosmsgRenderer} use, so "nothing draws" and "nothing sends" can never disagree. */
+    /** Master switch, Skyblock gate AND the boss gate: used by both the tick loop and {@link PosmsgRenderer}. */
     static boolean active() { return PosmsgConfig.getInstance().isEnabled() && Floor7Tracker.inF7Boss(); }
 
     private static void tick(Minecraft client) {
@@ -119,18 +94,12 @@ public final class PosmsgFeature {
 
         Player player = client.player;
         if (player == null || client.level == null) return;
-        // Inside/outside membership is tracked every tick regardless of any gate, and only the SEND is
-        // gated - so a ring you're already standing in when the feature (master, per-waypoint, or the
-        // boss fight itself) becomes live does not fire the instant it goes live; walking out and back
-        // in is what fires it. Previously the disabled branch dropped the id instead, which did the
-        // exact opposite of what its own comment promised.
+        // Membership is tracked every tick regardless of gates and only the SEND is gated, so a ring you already stand in does not fire when the feature goes live.
         boolean live = active();
         Vec3 pos = player.position();
         boolean jumped = lastPos != null && pos.distanceToSqr(lastPos) > JUMP_BLOCKS * JUMP_BLOCKS;
         lastPos = pos;
-        // Landed by a leap whose "You have teleported to" line has not come yet: Leap Message's lines are still to be
-        // asked for, so a ring this jump entered waits for them.
-        // (A leap line in the last LEAP_HOLD_MAX_MS is this jump's: it came first and its lines are queued already.)
+        // Landed by a leap whose "You have teleported to" line has not come yet: a ring this jump entered waits for Leap Message.
         boolean awaitingLeapLine = jumped && now - leapMenuSeenMs <= LEAP_MENU_WINDOW_MS
                 && now - leapLineSeenMs > LEAP_HOLD_MAX_MS;
         releaseHeld(now);
@@ -154,8 +123,7 @@ public final class PosmsgFeature {
         }
     }
 
-    /** Sends the rings held for a leap once its line has come (Leap Message has queued its lines by then: chat is
-     *  handled before the end of the tick), or once they have waited {@link #LEAP_HOLD_MAX_MS}. */
+    /** Sends the rings held for a leap once its line has come, or after {@link #LEAP_HOLD_MAX_MS}. */
     private static void releaseHeld(long now) {
         if (held.isEmpty() || (leapLineSeenMs < heldSinceMs && now - heldSinceMs < LEAP_HOLD_MAX_MS)) return;
         List<PosmsgEntry> go = new ArrayList<>(held);
@@ -175,9 +143,7 @@ public final class PosmsgFeature {
 
     private static long nowMs() { return System.nanoTime() / 1_000_000L; }
 
-    /** Walk-in send: honors the global gap and the per-run gate, and stays completely silent when it
-     *  declines (this fires on movement, not on a button press - a warning overlay every few steps
-     *  would be worse than the missed callout). */
+    /** Walk-in send: honors the global gap and per-run gate, silent when it declines (it fires on movement). */
     private static void trySend(PosmsgEntry entry) {
         long now = System.currentTimeMillis();
         if (now - lastSendMs < MIN_SEND_GAP_MS) return;
@@ -187,9 +153,7 @@ public final class PosmsgFeature {
         }
     }
 
-    /** Sends the given entry to Party Chat now, honoring the once-per-run gate. Used by the tab's
-     *  {@code /killer560 posmsg send <name>} command, where an explicit click/command deserves an
-     *  explicit reason when nothing happens. */
+    /** Sends the entry to Party Chat now, honoring the once-per-run gate; for {@code /killer560 posmsg send <name>}. */
     public static void send(PosmsgEntry entry) {
         if (entry.onceOnlyPerRun && usedThisRun.contains(entry.id)) {
             ModOverlayMessage.show("[Posmsg] \"" + entry.name + "\" already sent this run.", 2500);
@@ -211,8 +175,7 @@ public final class PosmsgFeature {
         return true;
     }
 
-    /** For {@code /killer560 posmsg add <message> <x> <y> <z> <radius>} - creates and immediately sends
-     *  a brand-new, always-reusable custom waypoint. */
+    /** For {@code /killer560 posmsg add <message> <x> <y> <z> <radius>}: creates and sends a new reusable custom waypoint. */
     public static PosmsgEntry addAndSend(String message, double x, double y, double z, double radius) {
         PosmsgConfig cfg = PosmsgConfig.getInstance();
         PosmsgEntry e = cfg.addNew();

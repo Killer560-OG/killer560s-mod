@@ -12,24 +12,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Debug-only profiler for the mod's own callbacks (2026-10-15, the testkit's {@code 95-perf-*} benches).
- *
- * <p>Off unless the JVM is started with {@code -Dkiller560.perf.probe=true} AND the jar is a dev build
- * ({@code BuildVariant.DEV_TOOLS}). When off, nothing is wrapped: the two probe mixins are not even applied
- * ({@link PerfProbeMixinPlugin}), and the one call site in the mod ({@code HudElementRegistry.drawAt}) tests a
- * static final false. A release jar pays nothing.
- *
- * <p>When on, every listener a {@code com.killer560.hub} class registers on a Fabric event (any {@code ArrayBackedEvent}:
- * ticks, level render, chat, screen events...) and every Fabric HUD layer it adds is wrapped in a proxy that times the
- * call; each mod HUD element drawn by {@code HudElementRegistry.drawAt} is timed too. Time is SELF time on the render
- * thread (a nested probed call is subtracted from its caller), and allocation is the render thread's allocated bytes
- * over the same window. Calls on other threads (the integrated server's ticks in the sim) are kept apart, inclusive (time and that
- * thread's allocation).
- *
- * <p>Not covered: the mod's mixins into vanilla code (nametags, item rendering, slot drawing...) and anything a feature
- * ticks from another feature's listener (CheatUtils ticks several). JFR (testkit {@code tools/fps-jfr.py}) covers those.
- *
- * <p>The testkit reads it by reflection: {@link #snapshot()}, {@link #reset()}, {@link #calibrate(int)}.
+ * Debug-only profiler for the mod's own callbacks. Off unless {@code -Dkiller560.perf.probe=true} on a dev build; when off
+ * nothing is wrapped and the probe mixins are not applied. When on, mod listeners, HUD layers, HUD elements and screens
+ * are timed (self time on the render thread, plus allocation). The testkit reads it by reflection.
  */
 public final class PerfProbe {
 
@@ -128,7 +113,6 @@ public final class PerfProbe {
         }
     }
 
-    // ---- HUD elements (HudElementRegistry.drawAt) ---------------------------------------------------------------
 
     private static final Map<Object, Stat> HUD = new java.util.IdentityHashMap<>();
 
@@ -149,7 +133,6 @@ public final class PerfProbe {
         exit(stat);
     }
 
-    // ---- screens (Screen.extractRenderStateWithTooltipAndSubtitles) ---------------------------------------------
 
     private static final Map<Class<?>, Stat> SCREENS = new java.util.IdentityHashMap<>();
 
@@ -160,8 +143,7 @@ public final class PerfProbe {
         }
     }
 
-    /** Ends {@link #enterScreen()}: key {@code screen.<SimpleName> extract}, kind frame. Self time is the screen's own
-     *  draw (vanilla's and every mod mixin inside it) minus probed listeners nested inside. */
+    /** Ends {@link #enterScreen()}: key {@code screen.<SimpleName> extract}, kind frame. */
     public static void exitScreen(Object screen) {
         if (!onRenderThread()) return;
         Class<?> c = screen.getClass();
@@ -255,8 +237,7 @@ public final class PerfProbe {
     private static Stat stat(String key, String kind) { return STATS.computeIfAbsent(key, k -> new Stat(k, kind)); }
 
 
-    /** {@code com.killer560.hub.trail.TrailFeature$$Lambda/0x..} -> {@code trail.TrailFeature}; an anonymous
-     *  {@code Foo$1} -> {@code Foo}; a named nested class keeps its name. */
+    /** {@code trail.TrailFeature$$Lambda/0x..} -> {@code trail.TrailFeature}; {@code Foo$1} -> {@code Foo}. */
     static String owner(String className) {
         String s = className;
         int lambda = s.indexOf("$$Lambda");
@@ -289,7 +270,6 @@ public final class PerfProbe {
         return "event";
     }
 
-    // ---- read-out for the testkit (reflection; plain types only) -------------------------------------------------
 
     public static boolean enabled() { return ENABLED; }
 
@@ -329,11 +309,7 @@ public final class PerfProbe {
     /** Number of keys registered so far: proof the wrapping ran. */
     public static int keyCount() { return STATS.size(); }
 
-    /**
-     * The probe's own cost per call, from {@code n} calls of an empty listener through the same proxy path:
-     * {@code outerNsPerCall \t recordedNsPerCall \t recordedBytesPerCall}. "Recorded" is what each real listener's
-     * self time carries on top of its own work, to subtract; "outer" is what the probe adds to the frame. Render thread.
-     */
+    /** The probe's own cost per call over {@code n} empty-listener calls: {@code outerNs 	 recordedNs 	 recordedBytes}. Render thread. */
     public static String calibrate(int n) {
         if (!ENABLED || !onRenderThread()) return "0\t0\t0";
         Stat stat = new Stat("perfprobe.calibration", "event");
@@ -341,7 +317,7 @@ public final class PerfProbe {
         Runnable wrapped = (Runnable) Proxy.newProxyInstance(Runnable.class.getClassLoader(),
                 new Class<?>[]{Runnable.class}, new Handler(empty, stat));
         for (int i = 0; i < Math.min(n, 20_000); i++) {
-            wrapped.run(); // warm-up
+            wrapped.run();
         }
         stat.calls = 0;
         stat.ns = 0;

@@ -20,13 +20,9 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Networth estimate, same category split as skyblock-pv's {@code NetworthCategory}. Every item stack is valued by the
- * Price Tooltip's Est. Item Value calculator ({@link ItemValueCalc} in the Price Tooltip's Value Mode, so both show one number: base price plus enchants,
- * recombs, potato books, stars, gemstones, scrolls, parts, dye, skin, rune...) times the stack count (killer560,
- * 2026-11-04). An item the calculator has no base price for falls back to the old lookup: Bazaar price from the
- * mod's shared {@code RngMeterEngine.PRICES} cache, else the lowest BIN from {@link ExtraTables#lowestBins()}.
- * Pets of the API's pet list use the NEU-format {@code TYPE;rarity} key. A second, non-cosmetic total leaves out
- * cosmetic value (see {@link #isCosmeticItem}); both totals come from one pass.
+ * Networth estimate in skyblock-pv's category split. Every stack is valued by the Price Tooltip's Est. Item Value calculator (in its
+ * Value Mode, so both show one number) times the count; an item with no base price falls back to the Bazaar price from RngMeterEngine.PRICES,
+ * else the lowest BIN. A second non-cosmetic total (see isCosmeticItem) comes from the same pass.
  */
 public final class Networth {
 
@@ -53,11 +49,7 @@ public final class Networth {
         }
     }
 
-    /**
-     * Which total the page and the Basic Info line show. Non-Soulbound leaves out what cannot be traded: items whose
-     * lore says Soulbound or Co-op Soulbound, items donated to the Museum, and the whole Museum category. Coins, sacks,
-     * essence and pets stay (all of them can be sold).
-     */
+    /** Which total the page and the Basic Info line show. Non-Soulbound leaves out what cannot be traded: Soulbound / Co-op Soulbound items, donated items and the Museum category. */
     public enum View {
         ALL("All Value"), NON_COSMETIC("Non-Cosmetic"), NON_SOULBOUND("Non-Soulbound");
 
@@ -152,8 +144,7 @@ public final class Networth {
                 bp.addAll(b.items());
             }
             cats.add(items("Backpacks", bp, bins));
-            // 0.27.3: the API bag still lists only owned accessories (no placeholders for missing ones), and a toggled-off
-            // one (accessory_disabled: 1) stays in it and keeps counting (killer560, 2026-11-17).
+            // The API bag lists only owned accessories, and a toggled-off one (accessory_disabled: 1) stays in it and keeps counting.
             cats.add(items("Accessory Bag", flatten(inv.accessories()), bins));
             List<ItemStack> rift = p == null ? null : p.riftAccessories();
             if (rift != null) {
@@ -186,8 +177,7 @@ public final class Networth {
         }
         Acc pets = new Acc("Pets");
         for (SbProfile.Pet pet : p.pets) {
-            // The Price Tooltip's pet value (by level, listing first, candy in Networth) so both always agree; the old
-            // level-blind the reference price only while that table has no price for the pet.
+            // The Price Tooltip's pet value, so both always agree; the old level-blind reference price only while that table has no price for the pet.
             ItemValueCalc.Result r = ItemValueCalc.pet(pet.info, PriceTooltipConfig.getInstance().getValueMode());
             double v = r.total();
             double skin = 0;
@@ -266,11 +256,7 @@ public final class Networth {
     /** Part labels of {@link ItemValueCalc} that are cosmetic: dye, armor/helmet skin, rune, and a pet's skin. */
     private static final java.util.Set<String> COSMETIC_PARTS = java.util.Set.of("Dye", "Skin", "Rune", "Pet Skin");
 
-    /**
-     * Items that are only cosmetic, valued entirely as cosmetic: pet skins, dyes, runes, and armor/minion/other skins.
-     * (SkyHelper-Networth's nonCosmetic flag drops the same groups - skins, dyes, runes. This list is ours, written
-     * from the item ids; SkyHelper's own constants were not reachable.)
-     */
+    /** Items that are only cosmetic, valued entirely as cosmetic: pet skins, dyes, runes and armor/minion/other skins (our own list from item ids). */
     public static boolean isCosmeticItem(String id) {
         if (id == null || id.isEmpty()) return false;
         String u = id.toUpperCase(Locale.ROOT);
@@ -278,10 +264,7 @@ public final class Networth {
                 || u.startsWith("RUNE_") || u.contains("_RUNE") || u.startsWith("SKIN_") || u.contains("_SKIN");
     }
 
-    /**
-     * One stack's value: Est. Item Value (the Price Tooltip's Value Mode) per unit times the count (a pet counts once). Falls back to
-     * the plain base-price lookup for whatever the calculator has no base price for.
-     */
+    /** One stack's value: Est. Item Value per unit times the count (a pet counts once), falling back to the plain base-price lookup where the calculator has no base price. */
     public static ItemValue itemValue(ItemStack s, Map<String, Double> bins) {
         String id = LegacyItems.skyblockId(s);
         if (id.isEmpty()) return ItemValue.ZERO;

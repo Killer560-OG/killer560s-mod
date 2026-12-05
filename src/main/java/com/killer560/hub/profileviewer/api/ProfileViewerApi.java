@@ -38,24 +38,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
 /**
- * All network access for the Profile Viewer. Everything here runs on a small daemon executor / the JDK
- * HttpClient's async pool - never on the render thread - with connect + request timeouts.
- * <p>
- * <b>Data sources.</b> The modern reference mod, SkyBlock Profile Viewer (meowdding/skyblock-pv), does
- * not ask users for a Hypixel key: it talks to its own open-source backend
- * (meowdding/skyblock-pv-backend, {@code https://skyblock-pv.thatgravyboat.tech}) which proxies Hypixel's
- * {@code /v2/skyblock/profiles} response unchanged. Clients authenticate the same way a server login does:
- * the client calls Mojang's session {@code joinServer} with a random server id, then the backend checks
- * Mojang's {@code hasJoined} for that username + id and hands back a 24h token. The access token itself
- * only ever goes to Mojang. This mod identifies itself honestly in the User-Agent.
- * <p>
- * Fallback order ({@link ProfileViewerConfig.Source}):
- * <ul>
- *   <li>AUTO: your own key (if set) -> SkyBlockPV backend.</li>
- *   <li>HYPIXEL: your own key if set, else the backend - no key ships with the mod.</li>
- *   <li>BACKEND: SkyBlockPV backend only.</li>
- * </ul>
- * Every successful profile list is cached per player for 5 minutes (same as skyblock-pv's CACHE_TIME).
+ * All network access for the Profile Viewer, on a small daemon executor / the HttpClient's async pool, never the render thread.
+ * Sources (ProfileViewerConfig.Source): your own Hypixel key, the relay's shared key, and the keyless SkyBlockPV backend, which
+ * signs in through a Mojang joinServer / hasJoined handshake for a 24 h token (the access token only goes to Mojang). No key ships
+ * with the mod. Every successful profile list is cached per player for 5 minutes.
  */
 public final class ProfileViewerApi {
 
@@ -81,8 +67,7 @@ public final class ProfileViewerApi {
             .executor(EXECUTOR)
             .build();
 
-    /** For requests carrying a secret header (Hypixel API-Key, backend token): never follow a redirect, since
-     *  the JDK client re-sends user headers to the redirect target. */
+    /** For requests carrying a secret header: never follow a redirect, since the JDK client re-sends user headers to the target. */
     private static final HttpClient HTTP_NO_REDIRECT = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NEVER)
@@ -99,12 +84,7 @@ public final class ProfileViewerApi {
         public ApiException(String message) { super(message, null, false, false); }
     }
 
-    /**
-     * The source answered 429. {@code retryAfterMs} is its Retry-After (or Hypixel's RateLimit-Reset), clamped to
-     * 1-120 s, 10 s when it sent none. A throttle is not an answer about the player: callers should wait and ask
-     * again, never cache it as a failure. Measured on the SkyBlockPV backend 2026-10-07: three or four profile
-     * requests pass, then 429 with "Retry-After: 10" (counting down across a burst), then three more pass.
-     */
+    /** The source answered 429. {@code retryAfterMs} is its Retry-After (or RateLimit-Reset) clamped to 1-120 s, 10 s when none. A throttle is not an answer about the player: wait and ask again, never cache it as a failure. */
     public static final class RateLimitedException extends ApiException {
         public final long retryAfterMs;
 
@@ -117,8 +97,7 @@ public final class ProfileViewerApi {
     /** Wall time before which the SkyBlockPV backend asked not to be called again (0 = no pause). */
     private static volatile long backendRetryAtMs;
 
-    /** When the backend's last 429 said it may be asked again; in the past (or 0) when there is no pause. Background
-     *  callers that make many requests (the Party Finder stats) wait for it instead of collecting more 429s. */
+    /** When the backend's last 429 said it may be asked again (past or 0 with no pause); background callers that make many requests wait for it. */
     public static long backendRetryAtMs() { return backendRetryAtMs; }
 
     static long retryAfterMs(Optional<String> header) {
@@ -349,13 +328,7 @@ public final class ProfileViewerApi {
     }
 
     private enum Attempt {
-        // BUILTIN_KEY is gone (2026-09-16). The mod used to ship killer560's own permanent Hypixel key and
-        // send it for every user who hadn't entered one of their own - which Hypixel's API policy forbids
-        // outright ("Do not include your API key in your code, especially if you plan to distribute a
-        // binary or have the code available publicly"), and which realistically ends with that one key
-        // banned for serving thousands of clients rather than with anyone extracting it. No mainstream
-        // Skyblock mod does this: other implementations need no key at all, and other implementations keep
-        // theirs on a proxy. The keyless SkyBlockPV BACKEND covers everyone who hasn't supplied a key.
+        // No built-in Hypixel key: shipping one is forbidden by Hypixel's API policy. The keyless SkyBlockPV backend covers everyone without a key.
         USER_KEY, RELAY, BACKEND
     }
 
@@ -609,8 +582,7 @@ public final class ProfileViewerApi {
 
     private static long throttle(Throwable t) { return unwrap(t) instanceof RateLimitedException r ? r.retryAfterMs : 0; }
 
-    /** Every source failed: a {@link RateLimitedException} (the longest wait) when any of them was throttled, since
-     *  asking again later can still succeed; a plain {@link ApiException} otherwise. */
+    /** Every source failed: a {@link RateLimitedException} (the longest wait) when any was throttled, else a plain {@link ApiException}. */
     private static ApiException allFailed(List<Failure> errors) {
         if (errors.isEmpty()) return new ApiException("No data source available.");
         StringBuilder msg = new StringBuilder();
@@ -653,11 +625,7 @@ public final class ProfileViewerApi {
         return hypixelGet(HYPIXEL_PROFILES + dashless(uuid), key, label, false);
     }
 
-    /**
-     * One Hypixel v2 read through the relay's shared key (bearer token, no Mojang join). {@code route} is the v2 path
-     * with the id as its one query value; the relay answers Hypixel's own JSON, and 429 / 503 / no login fall through
-     * to the next source.
-     */
+    /** One Hypixel v2 read through the relay's shared key (bearer token, no Mojang join); 429 / 503 / no login fall through to the next source. */
     private static CompletableFuture<Raw> relayGet(String route, boolean notFoundIsEmpty) {
         int q = route.indexOf('?');
         String path = "/hypixel/" + route.substring(0, q) + "?id=" + route.substring(route.indexOf('=') + 1);
@@ -737,8 +705,7 @@ public final class ProfileViewerApi {
             }
             if (res.statusCode() == 429) {
                 long wait = retryAfterMs(res.headers().firstValue("Retry-After"));
-                // One second of margin: Retry-After is whole seconds, and a request sent the moment it lapses was
-                // often answered "Retry-After: 1" again (measured by the pf-stats-2 work, 2026-10-07).
+                // One second of margin: Retry-After is whole seconds, and a request sent the moment it lapses was often answered "Retry-After: 1" again.
                 long until = System.currentTimeMillis() + wait + 1000;
                 if (until > backendRetryAtMs) {
                     backendRetryAtMs = until;
@@ -816,11 +783,7 @@ public final class ProfileViewerApi {
                 mc.services().sessionService().joinServer(user.getProfileId(), user.getAccessToken(), serverId);
             } catch (Exception e) {
                 MojangBudget.noteIf429(e);
-                // Never log the exception detail - some authlib messages include request context. Ask the
-                // backend anyway and let it decide: as of 2026-10-07 its /authenticate check is switched off and
-                // it hands every caller a guest token (checked by hand: any username, an unjoined server id, a
-                // token back), so an offline account or a lapsed login still gets data. If the check is on, the
-                // backend answers 401 and the caller reports that.
+                // Never log the exception detail (authlib messages can include request context). Ask the backend anyway: its /authenticate check is off and it hands every caller a guest token; if it is on it answers 401 and the caller reports that.
                 LOGGER.info("[ProfileViewer] Mojang session join failed; asking the backend for a guest token");
             }
             return new String[]{user.getName(), serverId};

@@ -10,21 +10,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Injects a SOCKS {@link ProxyHandler} at the head of the client's outbound
- * channel pipeline, so Minecraft's server connection is tunneled through the
- * configured proxy. The handler performs the SOCKS handshake first, then all
- * subsequent traffic flows through the proxy to the real destination.
- *
- * <p>Targets the anonymous {@code ChannelInitializer} created inside
- * {@code net.minecraft.network.Connection#connect(...)}. The trailing
- * {@code $1} is the anonymous-class ordinal - if {@code Connection} ever
- * declares another anonymous class earlier in the file, this needs to become
- * {@code $2} (etc.), so re-verify against decompiled sources if it stops
- * finding its target after a Minecraft update.
- *
- * <p>{@code remap = false} is required because {@code initChannel} is a Netty
- * method, not a Minecraft method, so it must not be run through the mapping
- * service.
+ * Puts a SOCKS {@link ProxyHandler} at the head of the client's pipeline so the server connection is tunneled. Targets the anonymous
+ * {@code ChannelInitializer} in {@code Connection#connect}: the {@code $1} ordinal must be re-verified after a Minecraft update.
+ * {@code remap = false} because {@code initChannel} is a Netty method.
  */
 @Mixin(targets = "net.minecraft.network.Connection$1")
 public class ChannelInitializerMixin {

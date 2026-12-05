@@ -13,13 +13,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Auto Fairy Souls' knockback and death failsafes (killer560, 2026-10-11: "it needs failsafes for if it takes damage, knockback,
- * dies"): a server velocity packet for the LOCAL player is handed to {@link AutoWalker#onServerMotion}. Read-only.
- * <p>
- * javap on both 26.1.2 and 26.2: {@code public void handleSetEntityMotion(ClientboundSetEntityMotionPacket)} begins
- * with {@code PacketUtils.ensureRunningOnSameThread(packet, this, minecraft.packetProcessor())}; the hook sits right
- * after it, on the main thread. The packet is a record with {@code id()} and {@code movement()}. Fails closed to a
- * log line: a throw out of a packet handler disconnects the client.
+ * Auto Fairy Souls' knockback and death failsafes: a server velocity packet for the local player goes to
+ * {@link AutoWalker#onServerMotion}. Read-only; hooks after ensureRunningOnSameThread and fails closed to a log line.
  */
 @Mixin(ClientPacketListener.class)
 public abstract class PathMotionPacketMixin {
@@ -39,8 +34,7 @@ public abstract class PathMotionPacketMixin {
         }
     }
 
-    /** Death failsafe: the server's "you died" packet (javap both versions: same ensureRunningOnSameThread head,
-     *  record accessor {@code playerId()}). With immediate respawn the client never sees itself at 0 health. */
+    /** Death failsafe: the "you died" packet (with immediate respawn the client never sees 0 health). */
     @Inject(method = "handlePlayerCombatKill", at = @At(value = "INVOKE", target = ENSURE_SAME_THREAD, shift = At.Shift.AFTER), require = 0)
     private void killer560smod$pathDeath(net.minecraft.network.protocol.game.ClientboundPlayerCombatKillPacket packet, CallbackInfo ci) {
         try {

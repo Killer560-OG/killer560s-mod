@@ -6,15 +6,10 @@ import com.killer560.hub.util.ConfigJson;
 
 import java.nio.file.Path;
 
-/**
- * Persisted Advanced Position HUD settings ({@code killer560smod-position.json}) - see
- * {@link PositionFeature}. Ships OFF; every GUI change calls {@link #save()} at the call site, same
- * pattern as {@code RealTimeConfig}/{@code LagDisplayConfig}.
- */
+/** Persisted Advanced Position HUD settings ({@code killer560smod-position.json}), off by default; see {@link PositionFeature}. */
 public final class PositionConfig {
 
-    /** F3 shows 3 decimal places; beyond 8 a double carrying a world coordinate has no meaningful
-     *  precision left, so the slider is capped there. */
+    /** F3 shows 3 decimal places; beyond 8 a world coordinate has no precision left. */
     public static final int MIN_DECIMAL_PLACES = 0;
     public static final int MAX_DECIMAL_PLACES = 8;
     public static final int DEFAULT_DECIMAL_PLACES = 5;

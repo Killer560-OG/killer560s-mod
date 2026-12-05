@@ -50,15 +50,13 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * The /pv screen. Layout follows the old GuiProfileViewer (fixed panel, page tabs along the top, profile
- * picker in the corner) in this mod's black + orange chrome (same colors as {@code ModScreen} /
- * {@code StorageSearchScreen}). Drawn immediate-mode: each frame registers its clickable regions, and
- * {@link #mouseClicked} hit-tests the last frame's list. The only real widget is the 3D skin preview.
+ * The /pv screen: fixed panel, page tabs along the top, profile picker in the corner, in the mod's themed chrome. Drawn immediate-mode: each frame
+ * registers its clickable regions and {@link #mouseClicked} hit-tests the last frame's list. The only real widget is the 3D skin preview.
  */
 public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
 
-    // The page colors, taken from the menu theme (or this screen's own Theme setting) by syncTheme() at the start of
-    // every frame (2026-10-13); the values here are Amber's. Not final on purpose: every page reads them.
+    // The page colors, taken from the menu theme (or this screen's own Theme setting) by syncTheme() every frame; the values here are Amber's.
+    // Not final on purpose: every page reads them.
     static int ACCENT = 0xFFCC6600;
     static int BORDER = 0xFF553311;
     static int PANEL_BG = 0xFF0D0D0D;
@@ -145,13 +143,10 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
 
     private enum State { LOADING, ERROR, EMPTY, READY }
 
-    // killer560: a right-hand section showing the last people you've pv'd (head + name, your own head
-    // pinned on top) that you can click back into, plus a box to type someone else's name.
+    // Right-hand section: the last people you've pv'd (head + name, your own head pinned on top) to click back into, plus a box to type a name.
 
-    /** The sidebar's narrowest; it widens toward {@link #SIDEBAR_W_WANTED} when the window has the room, so a
-     *  16-character name fits in the box (killer560, 2026-10-08: "make that slightly larger for longer names").
-     *  120: the themed box's text line is its width minus 10 (ThemedEditBox), so 112 left 94 px for a 96 px
-     *  "WWWWWWWWWWWWWWWW"; 120 leaves 102 (the name and its cursor), and a recent-views row's name 98. */
+    /** The sidebar's narrowest; it widens toward {@link #SIDEBAR_W_WANTED} when there is room. 120 leaves the themed box's text line
+     *  (width minus 10) 102 px, enough for a 16-character name and its cursor. */
     private static final int SIDEBAR_W = 78;
     private static final int SIDEBAR_W_WANTED = 120;
     private static final int SUGGESTION_ROWS = 6;
@@ -457,7 +452,6 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
 
     @Override
     protected void init() {
-        // 2026-10-08: a hair bigger than the old 480 x 290 now the backend footer is gone.
         pvStyle = ProfileViewerConfig.getInstance().getStyle();
         boolean iconTabs = pvStyle != ProfileViewerConfig.Style.DEFAULT;
         if (iconTabs) {
@@ -556,9 +550,8 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         }
     }
 
-    /** Every page tab on exactly {@link #TAB_ROWS} rows (killer560, 2026-10-08: "adjust the top sections to all
-     *  fit in 2 rows"): half the tabs per row, each row stretched to the panel's width in proportion to its
-     *  labels, or squeezed (label clipped) when the window is too narrow for them. */
+    /** Every page tab on exactly {@link #TAB_ROWS} rows: half the tabs per row, each row stretched to the panel's width in proportion to its
+     *  labels, or squeezed (label clipped) when the window is too narrow. */
     static final int TAB_ROWS = 2;
 
     private void layoutTabs() {
@@ -972,8 +965,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             }
         }
 
-        // 2026-10-08: no "SkyBlockPV Backend · 3m ago" footer any more (it sat over the content); the data's
-        // age is on the Refresh button's hover instead.
+        // The data's age is on the Refresh button's hover.
 
         super.extractRenderState(g, mouseX, mouseY, partialTick);
 
@@ -1036,7 +1028,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             // 100 x 20 dropdowns 3 px under the panel (GuiProfileViewer.java:331-357); a long name is drawn smaller to fit 90.
             bh = 20;
             px = panelX; py = panelY + panelH + 3; pw = 100;
-            sx = 5; sy = 5; sw = this.font.width(styleLabel) + 10; // the Style button is top left in every style (killer560, 2026-11-09)
+            sx = 5; sy = 5; sw = this.font.width(styleLabel) + 10; // the Style button is top left in every style
             rx = px + pw + 6; ry = py; rw = 100;
             stx = rx + rw + 6; sty = py;
         } else if (iconTabs) {
@@ -2109,8 +2101,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         } else {
             y = stat2(g, lx, y, sw, "Bank", "API off");
         }
-        // killer560, 2026-10-08: "a line below the bank that says the networth". The same estimate as the
-        // Networth page (shared cache), and a click opens that page.
+        // A line below the bank saying the networth: the same estimate as the Networth page (shared cache); a click opens that page.
         ExtraPages.NetworthState nw = extraPages.networthState(p);
         int ny = y;
         Networth.View nonCos = com.killer560.hub.profileviewer.ProfileViewerConfig.getInstance().getNetworthView();
@@ -2165,13 +2156,9 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                 int cy = sy + 12 + (i / 2) * rowH;
                 LevelTables.Skill def = LevelTables.skill(id);
                 String name = def != null ? def.name() : SbProfile.titleCase(id);
-                // killer560: "if I have overflow skills show the real skill level to the left... to the
-                // right in parentheses show what level I would be with all the overflow xp I have" - a
-                // capped skill (Farming/Taming/Foraging) keeps banking XP past the cap; the uncapped level
-                // (cap=-1, the table's own max) shows what that XP is worth once the cap is raised.
+                // A capped skill (Farming/Taming/Foraging) keeps banking XP past the cap; the uncapped level (cap=-1) shows what that XP is worth.
                 String overflow = null;
-                // 2026-10-08: the parenthesis is the level with NO cap at all, not the table's 60 - "I have more
-                // farming overflow than just 60".
+                // The parenthesis is the level with NO cap at all, not the table's 60.
                 if (lvl.maxed()) {
                     int uncapped = LevelTables.uncappedSkillLevel(id, xp);
                     if (uncapped > lvl.level()) {
@@ -2735,10 +2722,9 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     /** Smallest gap between a label and its value, in pixels. */
     static final int ROW_GAP = 6;
 
-    /** A label at the left and a value at the right of a w-wide row with at least {@link #ROW_GAP} between them, from
-     *  measured widths: when both do not fit the whole row is scaled down uniformly (never under 0.7), and only a label
-     *  that still does not fit is cut (with ".."), never overlapped. {@code leftPad} / {@code gapExtra} leave room for an
-     *  icon the caller drew (leftPad) or a wider gap (gapExtra). Returns the scale used (the testkit reads it). */
+    /** A label at the left and a value at the right of a w-wide row with at least {@link #ROW_GAP} between them: when both do not fit the whole row is
+     *  scaled down uniformly (never under 0.7), and only a label that still does not fit is cut (".."). {@code leftPad} / {@code gapExtra} leave room for an
+     *  icon (leftPad) or a wider gap. Returns the scale used (the testkit reads it). */
     float fitRow(GuiGraphicsExtractor g, int x, int y, int w, String label, int labelColor, String value, int valueColor,
                  int leftPad, int gapExtra) {
         int need = leftPad + this.font.width(label) + ROW_GAP + gapExtra + this.font.width(value);
@@ -2902,9 +2888,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                     }
                 });
             }
-            // killer560: "for the enderchest and backpacks, make that fit a similar style to our custom
-            // gui overlay, so I can see more at once" - tile every page/backpack in a scrollable grid of
-            // panels (like the storage overlay does) instead of one page with "< 1/5 >" arrows.
+            // Tile every page/backpack in a scrollable grid of panels (like the storage overlay) instead of one page with "< 1/5 >" arrows.
             case PvSearch.ENDER -> {
                 tx(g, "Ender Chest" + found(PvSearch.ENDER), rx + 6, contentY + 6, ACCENT);
                 multiPanelGrid(g, rx, rw, top, bottom, marked(PvSearch.ENDER, numbered("Page", inv.enderChest().size())), inv.enderChest(), mx, my);
@@ -2916,7 +2900,6 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                     centeredIn(g, "No backpacks.", rx, rw, contentY + contentH / 2 - 4, DIM);
                     return;
                 }
-                // 2026-10-08: no backpack-item icon in front of the label - just the storage overlay's panel.
                 List<String> labels = new ArrayList<>();
                 List<List<ItemStack>> itemLists = new ArrayList<>();
                 for (SbProfile.Backpack bp : bps) {
@@ -3161,10 +3144,8 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         return out;
     }
 
-    /** Tiles every page/backpack as its own panel and scrolls vertically through the rest. Each panel is drawn exactly
-     *  like the Storage Overlay's (its theme's panel, label and slot cells - killer560, 2026-10-08: "just have our
-     *  custom backpack overlay no matter what"), the whole block sized by the largest scale (up to 3x) at which one
-     *  panel still fits the area, and nothing is drawn below it: a panel row that does not fit is clipped there. */
+    /** Tiles every page/backpack as its own panel (drawn like the Storage Overlay's) and scrolls vertically through the rest. The block is sized by the largest
+     *  scale (up to 3x) at which one panel fits the area; a panel row that does not fit is clipped. */
     private void multiPanelGrid(GuiGraphicsExtractor g, int rx, int rw, int top, int bottom, List<String> labels,
                                 List<List<ItemStack>> pages, int mx, int my) {
         if (pages.isEmpty()) {
@@ -3319,9 +3300,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         }
     }
 
-    /** The Item Rarity feature's background, when that feature is on (killer560, 2026-10-08: "if I have things like
-     *  item rarities on then in the pv menu it should still have item rarities"). Same call, same settings, as the
-     *  container-slot mixin - this screen is not a container, so the mixin never sees its items. */
+    /** The Item Rarity feature's background, when that feature is on. This screen is not a container, so the container-slot mixin never sees its items. */
     static void rarity(GuiGraphicsExtractor g, ItemStack stack, int x, int y) {
         try {
             com.killer560.hub.itemrarity.ItemRarityFeature.drawBackground(g, stack, x, y, false);

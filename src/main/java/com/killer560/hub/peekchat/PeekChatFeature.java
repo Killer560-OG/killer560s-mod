@@ -8,23 +8,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
 
 /**
- * Peek Chat (killer560, 2026-10-13): one key shows the whole chat history, as tall as the open chat. Since 2026-11-04
- * ("chat peak should not be able to stop my movement") it opens NO screen: the chat is drawn on the HUD in its open
- * (focused) form while the game keeps the keyboard and mouse, so walking, attacking, using items, the hotbar keys and
- * the camera all keep working.
- * <ul>
- * <li>{@code mixin/PeekChatFocusMixin}: {@code ChatComponent.isChatFocused} also reads true while peeking, so vanilla
- * uses the open chat's height and lines per page, and keeps the scroll place when a line arrives.</li>
- * <li>{@code mixin/PeekChatHudMixin}: the HUD then draws the chat in the foreground mode (every line, no fade).</li>
- * <li>{@code mixin/PeekChatInputMixin}: the wheel scrolls the chat instead of the hotbar, Page Up / Page Down a page,
- * Home / End back to the newest line, and Escape closes the peek without opening the pause menu.</li>
- * </ul>
- * Toggle Peek (the default): a press opens it and the next press closes it. Hold to Peek: open while the key is held.
- * Any screen opening (inventory, the real chat, the pause menu) ends a peek. Links and hover text need a mouse cursor,
- * which only a screen gives, so they are not clickable here; the real chat still has them.
- * <p>
- * The key is polled raw at the end of each tick, like the HUD editor key, and only opens with no screen open, so it never
- * fires while he is typing anywhere (a typed letter reaches a screen, not this poll).
+ * Peek Chat: one key shows the whole chat history in its open form with NO screen, so movement and input keep working.
+ * Focus, HUD and input mixins do the work; any screen opening ends a peek. The key is polled raw at the end of each tick,
+ * only with no screen open.
  */
 public final class PeekChatFeature {
 

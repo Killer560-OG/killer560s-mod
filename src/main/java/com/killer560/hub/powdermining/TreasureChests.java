@@ -32,23 +32,14 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The Crystal Hollows treasure chests ("powder chests") the player uncovers by mining hard stone: which chest is his, how
- * long it has left, the Treasure Chest Highlight box (legit: depth-tested; Through Walls is cheat-only), its HUD timer and
- * the Treasure Chest Alert.
+ * The Crystal Hollows treasure chests the player uncovers: which chest is his, how long it has left, the highlight box (legit:
+ * depth-tested; Through Walls is cheat-only), its HUD timer and the Treasure Chest Alert. Draw-only: nothing here sends a packet.
  *
- * <p>Facts (killer560s-mod-logs/powder-grind-1103.md: the reference PowderTracker, the reference CrystalsChestHighlighter, the
- * wiki's Treasure Chest page): the server sends "You uncovered a treasure chest!" and puts a {@code minecraft:chest} next to
- * the mined block; the chest lasts one minute; no despawn line exists. HIS OWN DIGS are the key evidence (chestmiss-1113):
- * in his 11-10 log 355 of the 357 chests the bot opened sat within 2 blocks (338 within 1, Chebyshev) of a block he had sent a
- * dig for, so a chest block that appears within {@link #DIG_REACH} of a dig he sent in the last {@link #DIG_MS} is claimed
- * at once, line or no line (a line hidden or reworded by another mod, a line that never came); the line only confirms.
- * Without such a dig a chest is claimed when it appears within 10 blocks within 3 s of the uncovered line (either order);
- * while he is digging such a far chest waits {@link #FALLBACK_TICKS} first, so another player's chest beside him no longer
- * takes his line before his own chest arrives. A claimed chest leaves when its block stops being a chest (opened and gone),
- * after its minute plus 5 s, or on a world change. A chest seen but never claimed, and a line that found no chest, are
- * logged once each at WARN through a logger kept in a release ({@link #DIAG}), so a player's log says why.
- *
- * <p>Draw-only: nothing here sends a packet.
+ * <p>The server sends "You uncovered a treasure chest!" and puts a chest next to the mined block; it lasts one minute. A chest
+ * appearing within DIG_REACH of a dig he sent in the last DIG_MS is claimed at once (the line only confirms); without such a dig
+ * it is claimed within 10 blocks and 3 s of the line, and while he digs a far chest waits FALLBACK_TICKS first. A claimed chest
+ * leaves when its block stops being a chest, after its minute plus 5 s, or on a world change. Unclaimed chests and unmatched
+ * lines are logged once each at WARN through DIAG (kept in a release).
  */
 public final class TreasureChests {
 
@@ -67,12 +58,10 @@ public final class TreasureChests {
     private static int pendingLines = 0;
     private static long pendingAt = 0L;
     private static final int MAX_PENDING = 16;
-    /** Claimed chests whose block is not a chest right now: position -> tick it was first seen so. The server can send chest
-     *  -> air -> chest on a click (chestfx-1104); the highlight goes only after {@link #GONE_TICKS} of that. */
+    /** Claimed chests whose block is not a chest right now: position -> tick first seen so; a chest -> air -> chest resend must not drop the highlight before GONE_TICKS. */
     private static final Map<BlockPos, Long> MISSING = new HashMap<>();
     private static final long GONE_TICKS = 10L;
-    // Loot blocks with no lid event yet (the lid event and the chat line can arrive in either order): the next lid event
-    // pays one, else the chest clicked before it is the owner after LOOT_WAIT_MS (chestrace-1105).
+    // Loot blocks with no lid event yet (either order): the next lid event pays one, else the chest clicked before it owns it after LOOT_WAIT_MS.
     private static int lootDebt = 0;
     private static long lootDebtAt = 0L;
     private static final long LOOT_WAIT_MS = 200L;
@@ -83,13 +72,8 @@ public final class TreasureChests {
     private static int claims = 0;
     private static int alerts = 0;
     /**
-     * Chest clicks that left the client (wire hook, so ones another listener or ActionGate stopped never count), oldest
-     * first, at most {@link #MAX_CLICKS}, each kept {@link #CLICK_MS}. A loot block or an "already looted" reply says only
-     * that SOME chest answered, so it names its chest only when every click in that window was on one chest: a click the
-     * server ignored, or a second chest clicked before the first one's answer came, makes it ambiguous, and then nothing
-     * is removed (the block going still ends the right one). Until 2026-11-05 the chest clicked last (any age up to 10 s),
-     * else the NEAREST claimed chest, took the loot, so a chest the bot never collected lost its highlight and the bot
-     * stopped clicking it (killer560, chestretry-1105: "it just tried clicking this chest but it didnt collect it").
+     * Chest clicks that left the client (wire hook), oldest first, at most MAX_CLICKS, each kept CLICK_MS. A loot block or an
+     * "already looted" reply names its chest only when every click in that window was on one chest; otherwise it is ambiguous and nothing is removed.
      */
     private static final ArrayDeque<Click> CLICKS = new ArrayDeque<>();
     private record Click(BlockPos pos, long ms) { }
@@ -117,12 +101,7 @@ public final class TreasureChests {
     private static int diagnostics = 0;
     private static String lastDiagnostic = null;
 
-    /**
-     * He right-clicked a block: remember it when it is a chest, highlighted or not. The loot block belongs to the chest he
-     * clicked last, so a click on an untracked (already looted, or never claimed) chest must not leave an earlier
-     * highlighted one as "last used": that chest then lost its highlight while still there (killer560 2026-11-04, "a chest
-     * that isnt highlighting", chestfx-1104).
-     */
+    /** He right-clicked a block: remember it when it is a chest. The loot block belongs to the chest clicked last, so an untracked chest must not leave an earlier highlighted one as last used. */
     public static void onUseBlock(BlockPos pos) {
         Minecraft client = Minecraft.getInstance();
         if (pos == null || client.level == null || !client.level.getBlockState(pos).is(Blocks.CHEST) || !hollows()) {
@@ -183,11 +162,7 @@ public final class TreasureChests {
                 com.killer560.hub.pathfinding.IslandDetector.islandName());
     }
 
-    /**
-     * Hide Opened Chests: a chest the server confirmed opened (lid, its loot or "already looted" naming it, its block gone
-     * after his click) stops being drawn. Never at the click, which the server may drop (chestretry-1105). Client-only:
-     * only the model is skipped (TreasureChestHideMixin); the block stays a chest, so no ghost block.
-     */
+    /** Hide Opened Chests: a chest the server confirmed opened (lid, loot, "already looted", or its block gone after his click) stops being drawn, model only; never at the click, which the server may drop. */
     private static void hide(BlockPos pos) {
         if (PowderMiningConfig.getInstance().isTreasureChestHideOpened()) {
             HIDDEN.put(pos, System.currentTimeMillis() + HIDDEN_MS);
@@ -222,11 +197,7 @@ public final class TreasureChests {
         }
     }
 
-    /**
-     * "This chest has already been looted." (from {@link PowderChat}): the reply to a click on a chest that is done. When the
-     * clicks name one chest, that chest goes (and the bot stops clicking it); the bot's extra clicks after a loot get this
-     * too, and once the loot removed their chest they name nothing.
-     */
+    /** "This chest has already been looted." (from PowderChat): when the clicks name one chest, that chest goes. */
     static void onAlreadyLooted() {
         if (!hollows()) return;
         BlockPos pos = answered(System.currentTimeMillis());
@@ -234,11 +205,8 @@ public final class TreasureChests {
     }
 
     /**
-     * Chests he clicked, whose model is not drawn: position -> wall-clock ms the hide ends. Read on the render thread by the
-     * mixin. A position stays hidden for {@link #GONE_MS} after its block stops being a chest, because the chest can come
-     * back: a client tick falling between the server's chest -> air and air -> chest updates used to drop the hide, and the
-     * re-sent chest then showed (and flickered) until it was really gone (chestfx-1104). Only a fresh claim there, the
-     * timeout or a world change ends it.
+     * Chests he clicked, whose model is not drawn: position -> wall-clock ms the hide ends. Read on the render thread by the mixin.
+     * A position stays hidden GONE_MS after its block stops being a chest, since the server may resend it; a fresh claim, the timeout or a world change ends it.
      */
     private static final Map<BlockPos, Long> HIDDEN = new ConcurrentHashMap<>();
     /** How long a hidden chest stays hidden at most (its minute plus slack). */
@@ -247,8 +215,7 @@ public final class TreasureChests {
     static final long GONE_MS = 5_000L;
     private static int hiddenSkips = 0;
     private static int tracerFrames = 0;
-    // The tracer's scratch (grown, never shrunk) and its last frame's lines for the testkit: SEG doubles per line,
-    // {from crosshair 1/0, from x y z, to x y z, r g b}.
+    // Tracer scratch (grown, never shrunk) and its last lines for the testkit: SEG doubles per line, {from crosshair 1/0, from xyz, to xyz, rgb}.
     private static final int SEG = 10;
     private static int[] order = new int[4];
     private static long[] spawn = new long[4];
@@ -280,10 +247,8 @@ public final class TreasureChests {
     }
 
     /**
-     * The one gate (chesthl-ch-1117): chests are tracked, drawn, hidden or clicked only after a positive Crystal Hollows read
-     * made in THIS world. The read is forgotten on a world change (the level object changes, and the island read is stale
-     * until that world's first own read), and any read of another island ends it and clears the chests. An EMPTY read in
-     * the same world keeps it: the Hollows cannot be left without a world change. No line, dig or guess turns it on.
+     * The one gate: chests are tracked, drawn, hidden or clicked only after a positive Crystal Hollows read made in THIS world. The
+     * read is forgotten on a world change; a read of another island ends it and clears the chests; an empty read in the same world keeps it.
      */
     static boolean hollows() {
         Minecraft client = Minecraft.getInstance();
@@ -347,11 +312,7 @@ public final class TreasureChests {
         }
     }
 
-    /**
-     * A chunk arrived (client thread, after it is in the level). A chest that comes inside chunk data gets no block update,
-     * so with an uncovered line waiting its chests are matched here: a line, then the chunk with the chest in it (a chunk
-     * the client had not loaded yet) was never claimed (chestbot-1104, 1 testkit run in 3).
-     */
+    /** A chunk arrived. A chest inside chunk data gets no block update, so a waiting uncovered line is matched to its chests here. */
     public static void onChunkLoaded(int chunkX, int chunkZ) {
         Minecraft client = Minecraft.getInstance();
         if (pendingLines == 0 || client.level == null || client.player == null || !tracking()) return;
@@ -410,10 +371,7 @@ public final class TreasureChests {
         claims++;
     }
 
-    /**
-     * A chest's lid opened (block event, client thread): a highlighted chest there is done. Exact, where the loot block only
-     * says that SOME chest was looted; the loot block that follows is then paid for by {@link #openedCredits}.
-     */
+    /** A chest's lid opened (block event): a highlighted chest there is done. Exact, where the loot block only says that SOME chest was looted. */
     public static void onChestOpened(BlockPos pos) {
         if (!hollows()) return;
         CLICKS.removeIf(k -> k.pos().equals(pos)); // the lid answered them
@@ -431,10 +389,7 @@ public final class TreasureChests {
         }
     }
 
-    /**
-     * The loot block came: a chest whose lid opened pays for it; else, after {@link #LOOT_WAIT_MS}, the one chest the clicks
-     * before it name ({@link #answered}); else nothing (the block going ends it).
-     */
+    /** The loot block came: a chest whose lid opened pays for it; else after LOOT_WAIT_MS the one chest the clicks name; else nothing. */
     static void onLooted() {
         if (!hollows()) return;
         PowderMining.markChest();
@@ -462,7 +417,7 @@ public final class TreasureChests {
     static void tick(Minecraft client) {
         if (!hollows()) return;
         if (!HIDDEN.isEmpty()) {
-            // Kept through a lapse in tracking() (an island read) too: only the world going ends a hide early.
+            // Kept through a lapse in tracking(): only the world going ends a hide early.
             long wall = System.currentTimeMillis();
             for (Iterator<Map.Entry<BlockPos, Long>> it = HIDDEN.entrySet().iterator(); it.hasNext(); ) {
                 Map.Entry<BlockPos, Long> e = it.next();
@@ -602,11 +557,7 @@ public final class TreasureChests {
         }
     }
 
-    /**
-     * Each line takes the color of the chest it goes TO, as its box is drawn (killer560, 2026-11-04). Chain: crosshair ->
-     * oldest chest -> next oldest ...; From Crosshair: one line from the crosshair to each chest. {@code boxes} and
-     * {@code rgba} are in {@link #CHESTS} order.
-     */
+    /** Each line takes the color of the chest it goes TO. Chain: crosshair -> oldest chest -> next oldest; From Crosshair: one line to each chest. Arrays are in CHESTS order. */
     private static void renderTracers(LevelRenderContext context, AABB[] boxes, float[] rgba, int n, boolean chain,
                                       boolean walls) {
         if (order.length < n) {
@@ -662,10 +613,7 @@ public final class TreasureChests {
         return Math.max(0L, (leftTicks + 19L) / 20L) + "s";
     }
 
-    /**
-     * The countdown's color for the ticks left of the minute: green with the whole minute left, yellow at half, red at none
-     * (a straight blend of the two halves, so it moves a little every second).
-     */
+    /** The countdown color for the ticks left of the minute: green when full, yellow at half, red at none. */
     public static int countdownColor(long leftTicks) {
         float f = Math.max(0f, Math.min(1f, leftTicks / (float) LIFETIME_TICKS));
         int r;

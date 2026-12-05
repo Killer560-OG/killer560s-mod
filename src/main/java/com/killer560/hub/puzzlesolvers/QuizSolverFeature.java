@@ -17,10 +17,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Real Hypixel dungeon "Quiz" puzzle solver. The real
- * Oruo the Omniscient statue asks a real trivia question in chat with 3 real lettered answer options
- * (ⓐ/ⓑ/ⓒ), each standing on one of 3 fixed real relative floor positions; the correct option is looked up
- * from a bundled real question-to-answer(s) database ({@code assets/killer560smod/puzzles/quiz-answers.json}) and highlighted with a floor box. Never answers for you - only highlights.
+ * Quiz solver. Oruo asks a trivia question in chat with 3 lettered options on fixed floor positions; the correct one is looked up in a
+ * bundled database ({@code quiz-answers.json}) and highlighted. Never answers for you.
  */
 public final class QuizSolverFeature {
 
@@ -43,8 +41,7 @@ public final class QuizSolverFeature {
      *  clicked when Oruo called it correct); they win over the bundled table. File killer560smod-quizsolver-learned.txt,
      *  one "question TAB answer" per line, never carried by a profile. */
     private static final Map<String, String> LEARNED = new java.util.LinkedHashMap<>();
-    /** Alpha (alpha.hypixel.net) asks the same questions with some different answers (his 12-03: total Fairy Souls is
-     *  295 there, 291 on main), so an answer learned on one server never answers on the other. */
+    /** Alpha asks the same questions with some different answers, so an answer learned on one server never answers on the other. */
     private static final Map<String, String> LEARNED_ALPHA = new java.util.LinkedHashMap<>();
     /** Only the questions whose alpha answer differs from {@link #ANSWERS}. */
     private static final Map<String, List<String>> ALPHA_ANSWERS = SolverData.load("quiz-answers-alpha.json",
@@ -68,10 +65,7 @@ public final class QuizSolverFeature {
     public static void register() {
         // Shared solver highlight pipelines must exist before the level renderer precompiles them.
         SolverEspRender.init();
-        // ChatObserver, not Fabric CHAT/GAME: other implementations can cancel a server line via
-        // ALLOW_GAME and re-add their own copy straight to ChatComponent, which Fabric listeners never see.
-        // Triggers here are exact/anchored server-format lines, so this mod's own client-side messages (which
-        // ChatObserver also delivers) can't match. Overlay (action bar) lines are not delivered - none needed.
+        // ChatObserver, not Fabric CHAT/GAME: other mods can cancel a server line and re-add their own copy, which Fabric listeners never see.
         ChatObserver.subscribe(QuizSolverFeature::onMessage);
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("QuizSolverFeature", com.killer560.hub.util.FeatureBits.register("Quiz Solver tick", () -> QuizSolverConfig.getInstance().isEnabledRaw()), client -> {
             onTick();
@@ -146,8 +140,7 @@ public final class QuizSolverFeature {
 
     private static final java.util.regex.Pattern HEADER = java.util.regex.Pattern.compile("(?i)(final )?question( #\\d+)?\\W*");
 
-    /** Oruo's centered "Question #1" header in front of the question: never the question (acplay-1201, his 12-01 run 2
-     *  learned "81 Fairy Souls" under "Question #1" and then offered it for question 3). Public for the testkit. */
+    /** Oruo's centered "Question #1" header in front of the question: never the question. Public for the testkit. */
     public static boolean isHeaderLine(String line) {
         return HEADER.matcher(line.trim()).matches();
     }
@@ -188,7 +181,6 @@ public final class QuizSolverFeature {
     public static boolean noKnownAnswer() { return noAnswer; }
 
     private static void onTick() {
-        // Boss check: the reference e42d3316 "reset when entering boss" (2026-09-14 port).
         if (!QuizSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) {
             if (lastRoomEntry != null || triviaAnswers != null || options[0].blockPos != null) {
                 LOGGER.info("[QuizSolver] solver idle: enabled={} inDungeon={} inBoss={} - question and positions cleared",
@@ -203,9 +195,7 @@ public final class QuizSolverFeature {
         if (current != lastRoomEntry) {
             lastRoomEntry = current;
             if (QuizState.inProgress()) {
-                // Oruo asks the next question wherever he is (his lines reach the whole dungeon), and Auto Secret leaves
-                // the room between questions (2026-10-17): a question asked while he was in another room must still be
-                // known when he walks back in. Only the room's positions are worked out again.
+                // Oruo asks the next question wherever he is: a question asked in another room must still be known on return.
                 for (TriviaOption option : options) {
                     option.blockPos = null;
                 }
@@ -237,8 +227,7 @@ public final class QuizSolverFeature {
                 triviaAnswers != null);
     }
 
-    /** Its own copy of {@link PuzzleCoords#real}, now delegating: the shared one carries the sim's floor
-     *  shift, and four private copies of the same three lines is how three of them came to be missing it. */
+    /** Delegates to {@link PuzzleCoords#real}, which carries the sim's floor shift. */
     private static BlockPos realPos(int x, int y, int z, int[] clayAndRotation) {
         return PuzzleCoords.real(x, y, z, clayAndRotation);
     }
@@ -261,8 +250,7 @@ public final class QuizSolverFeature {
             return;
         }
 
-        // killer560, 2026-11-01: "if i get one wrong remove the highlight for the correct answer". Oruo's wrong-answer
-        // line (anchored, real name group) fails the puzzle; the answer it shows is of no use any more.
+        // Oruo's wrong-answer line fails the puzzle; the answer it shows is of no use any more.
         if (QuizState.WRONG.matcher(whole).matches()) {
             boolean shown = getCorrectAnswerPos() != null;
             clearForNewQuestion();
@@ -288,8 +276,7 @@ public final class QuizSolverFeature {
         String trimmed = msg.trim();
         int slot = startsWithAnswerLetter(trimmed) ? "\u24d0\u24d1\u24d2".indexOf(Character.toLowerCase(trimmed.charAt(0))) : -1;
         if (slot >= 0) optionText[slot] = trimmed.substring(1).trim();
-        // The question is the line after Oruo's "Question #N" header (its centering padding shrinks with its length, so a
-        // long question has far fewer than ten spaces: his 12-03 alpha Quiz learned nothing for "...in Deep Caverns?").
+        // The question is the line after Oruo's "Question #N" header (its centering padding shrinks with its length).
         if (isHeaderLine(trimmed) && !trimmed.isEmpty()) {
             afterHeader = true;
         } else {
@@ -331,11 +318,8 @@ public final class QuizSolverFeature {
             LOGGER.info("[QuizSolver] question recognized: SkyBlock year -> answer \"Year {}\"", skyblockYear);
             return;
         }
-        // Oruo's question is a server line of its own - centering spaces and the question, nothing in front -
-        // which is why the year question above is compared on the trimmed line. A party/guild/all-chat/DM
-        // line always starts with its channel, rank or "name: " prefix, so requiring the question at the very
-        // start keeps anyone quoting a question from overwriting the answers. startsWith rather than equals:
-        // some keys are only the first line of a question Hypixel wraps ("...who sells stained").
+        // Oruo's question is a server line with nothing in front, so a party/guild/DM line quoting one cannot overwrite the answers.
+        // startsWith, not equals: some keys are only the first line of a wrapped question.
         List<String> known = answersFor(trimmed, alpha);
         if (known != null) {
             triviaAnswers = known;
@@ -353,14 +337,7 @@ public final class QuizSolverFeature {
         if (!QuizSolverConfig.getInstance().isEnabled() || triviaAnswers == null) return;
         for (TriviaOption option : options) {
             if (!option.correct || option.blockPos == null) continue;
-            // THE BLOCK ITSELF, not the one under it.
-            //
-            // Decoding Quiz.json settles what these three coordinates actually name. At the capture's
-            // database rotation (180) they land on capture-local (11,70,25), (16,70,22) and (21,70,25) -
-            // each a smooth_stone block with air above it, and each ringed by FOUR of the room's twelve
-            // wall-mounted stone buttons, which is all twelve of them. So (20,70,6) and its two siblings are
-            // the little pillars Oruo's answer buttons hang off, not floor to stand on - and highlighting one
-            // block lower put the box inside the pillar's own stonework.
+            // The block itself, not the one under it: these coordinates name the pillars Oruo's answer buttons hang off.
             SolverEspRender.renderWaypoint(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.QUIZ, 0, context, new AABB(option.blockPos), 0.2f, 1.0f, 0.3f, 2f);
         }
     }
@@ -375,16 +352,9 @@ public final class QuizSolverFeature {
     }
 
     /**
-     * The BUTTON to right-click for the correct answer, which is not the same block as the answer pillar.
+     * The button to right-click for the correct answer (one of the four stone buttons on the pillar's sides).
      *
-     * <p>{@link #getCorrectAnswerPos} names the pillar (see the render note above): a plain smooth_stone block
-     * that a right-click does nothing to. The answer is given by pressing any of the four stone buttons on its
-     * sides, which is exactly what the capture holds - four wall buttons around each of the three pillars, at
-     * the pillar's own height. Auto Quiz was clicking the pillar.
-     *
-     * @return the first button found on the correct pillar's four sides, or the pillar itself when the room
-     *         has none there (so a room that does not match this shape still gets the old behavior rather
-     *         than nothing at all)
+     * @return the first button found, or the pillar itself when the room has none there
      */
     public static BlockPos getCorrectAnswerButton(net.minecraft.world.level.Level level) {
         BlockPos pillar = getCorrectAnswerPos();
@@ -428,16 +398,7 @@ public final class QuizSolverFeature {
         return List.of(options[0].blockPos, options[1].blockPos, options[2].blockPos);
     }
 
-    /**
-     * Forgets the question currently being shown, keeping the three answer positions.
-     *
-     * <p>Exactly what the real {@code "answered Question #N correctly!"} line does here, exposed so the dungeon
-     * sim can ask a second question in the same room without faking that line. Hypixel always announces the
-     * previous question as answered before asking the next one, so the solver has never had to cope with two
-     * questions arriving back to back - and when the sim's Quiz hands out a new question after a wrong answer,
-     * the previous question's {@code correct} flag was still set and TWO options lit up, with
-     * {@link #getCorrectAnswerPos} returning whichever came first in the array rather than the right one.
-     */
+    /** Forgets the question currently shown, keeping the three answer positions; lets the sim ask a second question in the same room. */
     public static void clearForNewQuestion() {
         for (TriviaOption option : options) {
             option.correct = false;
@@ -456,10 +417,8 @@ public final class QuizSolverFeature {
     private static int blockedClicks = 0;
 
     /**
-     * Block Wrong Answers: true for his click on a block next to (Manhattan 1, which is
-     * where each pillar's four buttons are) one of the two WRONG answer pillars, once the solver knows which is right.
-     * Before the answer is known, and on the right pillar, nothing is blocked. Sneaking lets it through (the Tic Tac Toe
-     * rule). The mixin then fails the click on the client, so nothing is sent.
+     * Block Wrong Answers: true for his click next to one of the two WRONG answer pillars, once the answer is known. Sneaking lets it through.
+     * The mixin then fails the click on the client.
      */
     public static boolean shouldBlockClick(BlockPos pos, boolean sneaking) {
         QuizSolverConfig cfg = QuizSolverConfig.getInstance();
@@ -520,8 +479,7 @@ public final class QuizSolverFeature {
         return String.format(java.util.Locale.US, "\u00a7eQuiz %d/3: \u00a7f%.1fs", q, t / 20.0);
     }
 
-    /** Quiz Timer (killer560, 2026-11-01: "a toggleable hud to show how long till you need to come back to answer"; the
-     *  times are QuizState's, the 220/100 server ticks). */
+    /** Quiz Timer: the times are QuizState's (220/100 server ticks). */
     public static final class TimerHudElement extends BasicHud {
         public TimerHudElement() {
             super("quiz_timer", "Quiz Timer", 10, 180);

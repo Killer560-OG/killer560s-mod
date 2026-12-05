@@ -8,10 +8,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Ice Fill Etherwarp Protection (killer560, 2026-11-01). Target: {@code private void startUseItem()} on {@code Minecraft},
- * vanilla's own right click (javap, 26.3 and 26.2: the same). Cancelling it at HEAD sends nothing - neither the click on
- * the block nor the use - so a refused warp is never half sent. Auto Ice Fill calls {@code MultiPlayerGameMode.useItem}
- * itself and never comes through here. {@link IceFillSolverFeature#shouldBlockRightClick} decides.
+ * Ice Fill Etherwarp Protection. Target: {@code Minecraft#startUseItem()}, vanilla's right click; cancelling it at HEAD sends nothing,
+ * so a refused warp is never half sent. {@link IceFillSolverFeature#shouldBlockRightClick} decides.
  */
 @Mixin(Minecraft.class)
 public abstract class IceFillEtherwarpMixin {

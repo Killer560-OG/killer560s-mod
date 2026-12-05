@@ -54,10 +54,8 @@ import static com.killer560.hub.profileviewer.screen.ProfileViewerScreen.style;
 import com.killer560.hub.compat.McItems;
 
 /**
- * The Profile Viewer pages beyond Basic Info / Dungeons / Inventories / Pets, modeled on skyblock-pv's
- * Collections, Mining (+ Glacite, Foraging), Bestiary, Crimson Isle, Museum, Rift, Farming and networth
- * displays. Drawn immediate-mode with {@link ProfileViewerScreen}'s helpers; every remote piece
- * (museum / garden / player endpoints, repo tables, prices) is an async future polled per frame.
+ * The Profile Viewer pages beyond Basic Info / Dungeons / Inventories / Pets, modeled on skyblock-pv's Collections, Mining, Bestiary,
+ * Crimson Isle, Museum, Rift, Farming and networth displays. Every remote piece is an async future polled per frame.
  */
 final class ExtraPages {
 
@@ -329,10 +327,7 @@ final class ExtraPages {
         }
     }
 
-    /** NEU Classic's Collections page on pv_cols (CollectionsPage): the categories down the left in pv_elements cells
-     *  162 px apart in all, 20 collections a page in a 5 x 4 grid from x 39 (each cell filled orange from the bottom by
-     *  its share of the max tier, the tier above, the amount below), and the right half for minions, left empty: the API
-     *  data we read has no minion tiers. */
+    /** NEU Classic's Collections page: the categories down the left, 20 collections a page in a 5 x 4 grid from x 39 (each cell filled orange from the bottom by its share of the max tier, the tier above, the amount below); the minions half is left empty (no minion tiers in our data). */
     private void drawNeuCollections(GuiGraphicsExtractor g, ProfileExtras ex, List<ExtraTables.CollectionCategory> cats, int mx, int my) {
         int px = s.panelX, py = s.panelY, n = cats.size();
         s.subView = Math.max(0, Math.min(s.subView, n - 1));
@@ -391,9 +386,7 @@ final class ExtraPages {
             new ItemStack(Items.STONE_SWORD), new ItemStack(Items.JUNGLE_SAPLING), new ItemStack(Items.FISHING_ROD), new ItemStack(Items.MYCELIUM)};
     private static final List<String> SBPV_COL_IDS = List.of("FARMING", "MINING", "COMBAT", "FORAGING", "FISHING", "RIFT");
 
-    /** SkyBlockPV's Collections page (CommonCollectionScreen): its categories as the right-edge tabs, and the category's
-     *  collections two to a row (5 px apart, centered): the item, then "Name: amount" over a 91 px bar and "N% to tier"
-     *  or "Maxed". Its Minion tab is left out: our data has no minion tiers. */
+    /** SkyBlockPV's Collections page: its categories as right-edge tabs and the category's collections two to a row: the item, then "Name: amount" over a 91 px bar and "N% to tier" or "Maxed". No Minion tab (our data has no minion tiers). */
     private void drawSbpvCollections(GuiGraphicsExtractor g, ProfileExtras ex, List<ExtraTables.CollectionCategory> cats, int mx, int my) {
         s.subView = Math.max(0, Math.min(s.subView, cats.size() - 1));
         for (int i = 0; i < cats.size(); i++) {
@@ -553,7 +546,7 @@ final class ExtraPages {
         }
         int navW = 84;
         s.box(g, s.contentX, s.contentY, navW, s.contentH);
-        // killer560: rename "Mountain" to "HOTM" - matches the perk tree's own name (Heart of the Mountain).
+        // "Mountain" is renamed "HOTM" to match the perk tree's own name (Heart of the Mountain).
         int view = nav(g, new String[]{"HOTM", "Glacite", "Foraging"}, s.contentX + 4, s.contentY + 4, navW - 8, mx, my);
         int rx = s.contentX + navW + 6;
         int rw = s.contentW - navW - 6;
@@ -572,10 +565,7 @@ final class ExtraPages {
     private static final int[] NEU_CRYSTAL_COLORS = {0xFF55FF55, 0xFFAA00AA, 0xFFFFFF55, 0xFF55FFFF, 0xFFFFAA00, 0xFFFF5555,
             0xFFFF55FF, 0xFFFFFFFF, 0xFF5555FF, 0xFFAA0000, 0xFF00AA00, 0xFF555555};
 
-    /** NEU Classic's Mining page (MiningPage, on plain pv_bg): the HOTM bar at 23, 25 (110 wide), the powder table under it
-     *  (headers 51, rows 71 and 81), the crystals in two columns from 20, 101 with the nucleus runs at that box's foot, the
-     *  forge anvil at 149, 20 (its slots on hover) and our perk list where the reference draws its tree (249..412 x 16..185). Glacite
-     *  and Foraging, which the reference has no page for, are two more pv_elements cells beside the HOTM one at 226, 18. */
+    /** NEU Classic's Mining page (MiningPage): the HOTM bar at 23, 25 (110 wide), the powder table under it, the crystals in two columns from 20, 101 with the nucleus runs at the box's foot, the forge anvil at 149, 20 and our perk list in the reference's tree area; Glacite and Foraging are two more cells beside HOTM at 226, 18. */
     private void drawNeuMining(GuiGraphicsExtractor g, ProfileExtras ex, int mx, int my) {
         int l = s.panelX, t = s.panelY;
         s.subView = Math.max(0, Math.min(s.subView, 2));
@@ -704,7 +694,7 @@ final class ExtraPages {
             y += 10;
         }
 
-        // Crystals under the forge (hotmtree-1118: the right half is the perk tree), tree beside them
+        // Crystals under the forge (the right half is the perk tree), tree beside them
         int cx = x;
         int perRow = Math.max(1, Math.min(8, w / 20));
         int cy = s.contentY + s.contentH - 4 - ((CRYSTALS.length + perRow - 1) / perRow) * 20 - 11;
@@ -885,13 +875,7 @@ final class ExtraPages {
         int maxed = bestiaryMaxed;
         int families = bestiaryFamilies;
         long kills = bestiaryKillsTotal;
-        // killer560: "make the bestiary tab more friendly... clicking into an area to see their bestiary
-        // instead of panning through a bunch of menus" - swap the "< Category >" pager for the same
-        // click-a-category nav list Collections/Mining/Crimson already use.
-        // killer560, 2026-10-08: "clean that bestiary portion up so it doesn't go off screen" - the category list
-        // (one 19-pixel button per category, then four stat lines) ran past the bottom of the panel. The list now
-        // packs its rows into the box (two columns if even 12-pixel rows will not fit), and the stats moved to a
-        // line under the category title.
+        // The category list (one 19-pixel button per category) packs its rows into the box (two columns if 12-pixel rows will not fit), with the stats on a line under the category title; same click-a-category nav as Collections/Mining/Crimson.
         String[] catNames = bestiaryCatNames;
         int navH = s.contentH - 8;
         boolean twoCols = catNames.length * NAV_MIN_ROW > navH;
@@ -951,9 +935,7 @@ final class ExtraPages {
 
     private final Map<ExtraTables.BestiaryCategory, ItemStack> categoryIcons = new IdentityHashMap<>();
 
-    /** NEU Classic's Bestiary page (BestiaryPage over pv_bestiary_tab): the category cells spread over 350 px from 30, 10,
-     *  the families 9 a row in the left 240 px (cells 26 apart from 29, 37 apart from 47, the tier centered under each),
-     *  and Milestone, Families Found and Families Completed with their bars from 280, 50 on the right (110 wide). */
+    /** NEU Classic's Bestiary page (BestiaryPage): the category cells over 350 px from 30, 10, the families 9 a row in the left 240 px, and Milestone, Families Found and Completed with bars from 280, 50 (110 wide). */
     private void drawNeuBestiary(GuiGraphicsExtractor g, ProfileExtras ex, List<ExtraTables.BestiaryCategory> cats, int mx, int my) {
         int l = s.panelX, t = s.panelY, n = cats.size(), step = (int) (350f / (n - 1 + 0.0000001f));
         s.subView = Math.max(0, Math.min(s.subView, n - 1));
@@ -1205,9 +1187,7 @@ final class ExtraPages {
         rightText(g, value, x + w, y, 0xFFFFFFFF);
     }
 
-    /** NEU Classic's Crimson Isle page (CrimsonIslePage over pv_crimson_isle_page): Kuudra on the left (a key and two lines
-     *  per tier from 8/23, 30, 30 apart; total runs at 180), Dojo in the middle (lines from 146, 30, 12 apart; points and
-     *  belt under them), Faction Reputation top right and the Last Matriarch Attempt under it (both from 290, 130 wide). */
+    /** NEU Classic's Crimson Isle page (CrimsonIslePage): Kuudra on the left (30 apart from 8/23, 30; total runs at 180), Dojo in the middle (lines from 146, 30), Faction Reputation top right and the Last Matriarch Attempt under it (both from 290, 130 wide). */
     private void drawNeuCrimson(GuiGraphicsExtractor g, ProfileExtras.Crimson c, JsonObject tables, int mx, int my) {
         int l = s.panelX, t = s.panelY;
         JsonObject kNames = tables.has("kuudra_names") ? tables.getAsJsonObject("kuudra_names") : new JsonObject();
@@ -1414,9 +1394,7 @@ final class ExtraPages {
     private static final String NEU_RARITIES_SKULL = "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvODZhZGRiZDVkZWRhZDQwOTk5NDczYmU0YTdmNDhmNjIzNmE3OWEwZGNlOTcxYjVkYmQ3MzcyMDE0YWUzOTRkIn19fQ";
     private ItemStack[] neuMuseumIcons;
 
-    /** NEU Classic's Museum page (MuseumPage over pv_museum): value and donation bars down the left (21, 25 to 145, 114
-     *  wide), the four category cells at 16 + 34 i, 172, the category's name over a 4-row chest centered on 251, 101, its
-     *  items 7 a row from 26 in (28 a page, a missing one as gray dye) and page arrows at 34. */
+    /** NEU Classic's Museum page (MuseumPage): value and donation bars down the left, the four category cells at 16 + 34 i, 172, a 4-row chest centered on 251, 101 with 7 items a row (28 a page, a missing one as gray dye) and page arrows at 34. */
     private void drawNeuMuseum(GuiGraphicsExtractor g, MuseumView view, ExtraTables.MuseumTables tables, int mx, int my) {
         int l = s.panelX, t = s.panelY;
         if (neuMuseumIcons == null) {
@@ -1587,10 +1565,7 @@ final class ExtraPages {
 
     private ItemStack[] neuRiftIcons;
 
-    /** NEU Classic's Rift page (RiftPage over pv_rift): Motes centered at 45, 16, armor and equipment columns at 27 and 46
-     *  from 64, the pet cell at 35, 156; Timecharms, Vampire (its bar at 320, 71), Burger and Enigma Souls on the right;
-     *  the Inventory / Ender Chest buttons at 156 and 222, 16 over a chest panel centered on 203 (4 rows and the hotbar at
-     *  154, or an Ender Chest page of 5 rows from 91). */
+    /** NEU Classic's Rift page (RiftPage): Motes at 45, 16, armor and equipment columns at 27 and 46 from 64, the pet cell at 35, 156, Timecharms, Vampire, Burger and Enigma Souls on the right, and the Inventory / Ender Chest buttons at 156 and 222 over a chest panel centered on 203. */
     private void drawNeuRift(GuiGraphicsExtractor g, SbProfile p, ProfileExtras.Rift r, int mx, int my) {
         int l = s.panelX, t = s.panelY;
         if (neuRiftIcons == null) {
@@ -1812,10 +1787,7 @@ final class ExtraPages {
     private LevelTables.Level neuGardenLevel;
     private String neuGardenLevelText, neuCopperText;
 
-    /** NEU Classic's Garden page (GardenPage over garden/background) for Farming: Crop Milestones from 26, 10 and Crop
-     *  Upgrades from 26, 105 (two columns of five, 70 apart, 14 down), the garden level at 206, 20 with Copper and Farming
-     *  Weight under it, the 5 x 5 plots (22 apart) at 192, 79 with the barn in the middle, Visitors at 322, 17 and Compost
-     *  Upgrades at 322, 122. Everything it shows is worked out once a garden. */
+    /** NEU Classic's Garden page (GardenPage) for Farming: Crop Milestones from 26, 10 and Crop Upgrades from 26, 105, the garden level at 206, 20, the 5 x 5 plots (22 apart) at 192, 79, Visitors at 322, 17 and Compost Upgrades at 322, 122. Worked out once a garden. */
     private void drawNeuGarden(GuiGraphicsExtractor g, ProfileExtras.Farming fa, JsonObject garden, JsonObject tables, boolean done, int mx, int my) {
         int l = s.panelX, t = s.panelY;
         if (garden == null) {
@@ -2008,8 +1980,7 @@ final class ExtraPages {
             if (row++ % 2 == 0) {
                 g.fill(rx + 2, ty - 2, rx + rw - 2, ty + rowH - 2, STRIPE);
             }
-            // Not getOrDefault: titleCase builds a String eagerly, once per row per frame, and CROP_NAMES
-            // covers every vanilla crop so it is thrown away every time.
+            // Not getOrDefault: titleCase builds a String eagerly, once per row per frame, and CROP_NAMES covers every vanilla crop.
             String mapped = CROP_NAMES.get(crop);
             String name = mapped != null ? mapped : SbProfile.titleCase(crop);
             ItemStack icon = ItemIcons.forId(crop);
@@ -2072,10 +2043,7 @@ final class ExtraPages {
     private static final NetworthState NW_PENDING = new NetworthState(null, false);
     private static final NetworthState NW_FAILED = new NetworthState(null, true);
 
-    /** Starts (once per profile, cached) and reads the networth calculation. Shared by the Networth page and the
-     *  Basic Info "Networth" line, so both always show the same number. Prices are the mod's own: Bazaar from
-     *  {@code RngMeterEngine.PRICES} (Hypixel's key-less bazaar endpoint), lowest BIN from {@link ExtraTables#lowestBins()}.
-     *  A result calculated before any Bazaar price had arrived is recalculated once they have. */
+    /** Starts (once per profile, cached) and reads the networth calculation, shared by the Networth page and the Basic Info line so both show one number. Recalculated once Bazaar prices arrive. */
     NetworthState networthState(SbProfile p) {
         // The Basic Info page asks every frame. A finished estimate only changes when Bazaar prices arrive for one
         // calculated without them, so hand it back as is until then.
@@ -2228,8 +2196,7 @@ final class ExtraPages {
         }
     }
 
-    /** The Sacks view of the Inventories tab (it used to be a Misc view): the sack list with icons, matches first and
-     *  the rest dimmed while the Inventories search has a query. */
+    /** The Sacks view of the Inventories tab: the sack list with icons, matches first and the rest dimmed while the search has a query. */
     void drawSacks(GuiGraphicsExtractor g, SbProfile p, int rx, int rw, int mx, int my, PvSearch find) {
         ProfileExtras ex = extras(g, p);
         if (ex == null) return;
@@ -2276,9 +2243,7 @@ final class ExtraPages {
         y = s.stat2(g, x, y, w, "First Join", date(p.firstJoin));
         y = s.stat2(g, x, y, w, "SkyBlock XP", commas(m.sbXp()));
         y = s.stat2(g, x, y, w, "Cookie Buff", m.cookieBuff() ? "Active" : "Inactive");
-        // getOrDefault EVALUATES its default eagerly, so both of these built a Stream, a LongStream and an
-        // OptionalLong and unboxed the whole map - every frame this page is open, and thrown away every time,
-        // because "total" is present in practically every profile. The lookup answers first now.
+        // getOrDefault evaluates its default eagerly (a Stream, LongStream and OptionalLong per frame, thrown away since "total" is nearly always present), so the lookup answers first.
         long kills = maxOrTotal(m.kills());
         long deaths = maxOrTotal(m.deaths());
         y = s.stat2(g, x, y, w, "Kills", commas(kills));
@@ -2291,8 +2256,7 @@ final class ExtraPages {
         if (!m.selectedPower().isEmpty()) {
             y = s.stat2(g, x, y, w, "Power", SbProfile.titleCase(m.selectedPower()));
         }
-        // SkyBlock 0.27.3: the API sends the points spent in the active tuning and the bag upgrades bought, but not the
-        // total Tuning Points or the slot count the tab widget shows (killer560s-mod-logs/pv0273-1117/NEEDS-CAPTURE.md).
+        // 0.27.3: the API sends the points spent in the active tuning and the bag upgrades bought, but not the total Tuning Points or slot count.
         if (bag.tuningInUse() > 0) {
             y = s.stat2(g, x, y, w, "Tuning Points In Use", commas(bag.tuningInUse()));
         }

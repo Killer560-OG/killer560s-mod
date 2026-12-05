@@ -6,9 +6,7 @@ import com.killer560.hub.util.ConfigJson;
 
 import java.nio.file.Path;
 
-/** Persisted Quiz Solver settings - see {@link QuizSolverFeature}'s class doc for the real
- *  trivia-answer database this is built on. Ships disabled by default, same as every other new feature
- *  in this mod. */
+/** Persisted Quiz Solver settings, see {@link QuizSolverFeature}. Ships disabled by default. */
 public final class QuizSolverConfig extends SolverConfigBase {
 
     private static final Path CONFIG_PATH =
@@ -18,9 +16,9 @@ public final class QuizSolverConfig extends SolverConfigBase {
 
     /** Block Wrong Answers: once the solver knows the answer, his click on a wrong answer's button is dropped. */
     private boolean blockWrongAnswers = false;
-    /** Sneaking lets a blocked wrong answer through (killer560, 2026-11-01: "a shift to override option"). */
+    /** Sneaking lets a blocked wrong answer through. */
     private boolean sneakOverride = true;
-    /** The Quiz Timer HUD: how long until the current question can be answered (killer560, 2026-11-01). */
+    /** The Quiz Timer HUD: how long until the current question can be answered. */
     private boolean showTimer = false;
 
     private QuizSolverConfig() {

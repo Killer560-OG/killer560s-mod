@@ -20,30 +20,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The one Ragnarock cast detector and the three timers it drives. Detection is the
- * ({@code features/impl/skyblock/Ragnarock.kt}): a wolf <i>death</i> sound at pitch exactly
- * {@value #CAST_PITCH} while holding a {@code RAGNAROCK_AXE}. The copy
- * ({@code features/impl/dungeon/Ragnarock.kt}, local a local the reference checkout) is the same check with
- * the pitch comparison inverted, which is a bug there - the sense is used.
- * <p>
- * Ability numbers, all from hypixelskyblock.minecraft.wiki/w/Ragnarock ("RIGHT CLICK - Mana Cost: 500 -
- * Cooldown: 20s - Begin a channel. After not taking damage for 3s, gain 1.5x this weapon's Strength for 10s"):
- * <ul>
- * <li>{@link #CHANNEL_MS} 3000 - the wind-up. Taking damage inside it produces "Ragnarock was canceled due
- * to (being hit|taking damage)!" and no buff.
- * <li>{@link #BUFF_MS} 10000 - the strength buff, starting when the channel completes (the strength chat line itself goes out at the cast).
- * <li>Cooldown 20 s from the cast, configurable ({@link RagAxeConfig#getCooldownSeconds()}) because the client
- * cannot see a player's ability-cooldown reduction: Hypixel sends no cooldown value to the client, and nothing
- * in other implementations reads one, so the timer ASSUMES the base 20 s unless the slider is
- * moved. Mana cost is not tracked at all for the same reason (a failed cast for lack of mana simply never
- * produces the cast sound, so no timer starts).
- * </ul>
- * <p>
- * UNVERIFIED against a live game: whether the cast sound marks the START of the channel (this mod's default,
- * and the only reading consistent with a cancel message arriving after a "Casted Rag" alert) or the moment the
- * buff applies. {@link RagAxeConfig#isSoundIsBuffStart()} flips the model if a live run shows otherwise; with
- * it on, the channel line never shows and the buff starts at the sound (which is exactly what the old
- * Dungeon Alerts Ragnarock timer did).
+ * The one Ragnarock cast detector and the three timers it drives: a wolf <i>death</i> sound at pitch exactly {@value #CAST_PITCH} while holding a
+ * {@code RAGNAROCK_AXE}. {@link #CHANNEL_MS} 3000 is the wind-up (damage inside it cancels the buff), {@link #BUFF_MS} 10000 the strength buff.
+ * The cooldown assumes the base 20 s unless {@link RagAxeConfig#getCooldownSeconds()} is moved, since the client sees no cooldown value.
+ * Whether the cast sound marks the channel START (the default) or the buff is unverified; {@link RagAxeConfig#isSoundIsBuffStart()} flips it.
  */
 public final class RagAxeState {
 
@@ -103,8 +83,7 @@ public final class RagAxeState {
         }
     }
 
-    /** Cancel line - the channel (and therefore the buff) is gone; the cooldown already started at the cast
-     *  and keeps running, so it is deliberately left alone. */
+    /** Cancel line: the channel (and the buff) is gone; the cooldown started at the cast and keeps running. */
     static void onChat(String plain) {
         RagAxeConfig cfg = RagAxeConfig.getInstance();
         // Deliberately NOT gated on isCancelAlert(): that setting only controls the title/sound. The state

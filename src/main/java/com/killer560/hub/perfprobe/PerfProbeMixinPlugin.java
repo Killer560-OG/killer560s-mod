@@ -7,8 +7,7 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import java.util.List;
 import java.util.Set;
 
-/** Applies the probe mixins only when {@link PerfProbe#ENABLED}: a release jar, or any run without
- *  {@code -Dkiller560.perf.probe=true}, never has Fabric's event or HUD registries touched. */
+/** Applies the probe mixins only when {@link PerfProbe#ENABLED}. */
 public final class PerfProbeMixinPlugin implements IMixinConfigPlugin {
 
     @Override

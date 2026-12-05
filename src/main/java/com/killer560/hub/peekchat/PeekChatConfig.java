@@ -17,8 +17,7 @@ public final class PeekChatConfig {
     private boolean enabled = false;
     /** A GLFW key or a {@link KeyUtil} mouse code; {@link KeyUtil#NONE} when unbound. */
     private int keyCode = KeyUtil.NONE;
-    /** Hold to Peek (killer560, 2026-10-18): the read-only chat is open while the key is held and closes on release.
-     *  Off = Toggle Peek, the original press-to-open, press-again-to-close. */
+    /** Open while the key is held; off = press to open, press again to close. */
     private boolean holdToPeek = false;
 
     private PeekChatConfig() {

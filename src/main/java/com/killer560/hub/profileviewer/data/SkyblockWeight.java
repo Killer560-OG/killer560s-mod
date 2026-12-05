@@ -9,28 +9,10 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * Senither and Lily SkyBlock weight, computed locally from data the profile fetch already has (no network).
- *
- * <p><b>Senither weight</b> is a straight port of Senither's hypixel-skyblock-facade
- * (github.com/Senither/hypixel-skyblock-facade @ 28cb19ca100fbbe21b33a78803939f3fe2f60dcc):
- * {@code src/generators/SkillsGenerator.ts}, {@code SlayersGenerator.ts}, {@code DungeonsGenerator.ts},
- * {@code src/constants/GeneralSkillsExperience.ts}, {@code DungeonsExperience.ts}, and
- * {@code src/utils/Hypixel.ts#sumWeight} for the totals.
- *
- * <p><b>Lily weight</b> is a straight port of Antonio32A's lilyweight (the library behind the
- * lilyweight-worker API; github.com/Antonio32A/lilyweight @ 41a90aa1ffe8609d8f95935dc242736c2f11c8c9):
- * {@code lib/skillWeight.js}, {@code lib/dungeonExpWeight.js}, {@code lib/dungeonCompWeight.js},
- * {@code lib/slayerWeight.js}, {@code lib/utils.js#getLevelFromXP} and {@code lib/constants.json}
- * (the constant tables below were generated from that JSON, not hand-typed).
- *
- * <p>Deliberate deviations, both forced by today's API shape rather than the formulas:
- * <ul>
- *   <li>Hypixel's {@code tier_completions} objects now carry a {@code "total"} key; lilyweight's
- *   {@code Object.entries} loop would multiply it by {@code undefined} (NaN). Only numeric floor keys are
- *   used here (the Java port does the same). Master mode "floor 0" is ignored for the same reason.</li>
- *   <li>With the Skills API off both upstreams fall back to the /player achievements endpoint; this viewer
- *   doesn't fetch that, so skill weight is reported as 0 and {@link Result#skillsApi()} is false.</li>
- * </ul>
+ * Senither and Lily SkyBlock weight, computed locally from profile data already fetched. Both are straight ports (Senither's
+ * hypixel-skyblock-facade generators, Antonio32A's lilyweight; the constant tables were generated from its constants.json).
+ * Deviations forced by today's API: only numeric floor keys of tier_completions are used (it now has a "total" key), and with the
+ * Skills API off skill weight is 0 and Result.skillsApi() is false.
  */
 public final class SkyblockWeight {
 
@@ -492,8 +474,7 @@ public final class SkyblockWeight {
             double v = Math.cbrt(3 * (d - Math.sqrt(bigD)));
             return u + v - 1;
         }
-        // acos() is NaN for |arg| > 1; JS returns NaN there too, but a NaN here would poison the whole weight, so
-        // the argument is clamped (it can only exceed 1 by rounding, right at the 6416 XP branch boundary).
+        // acos() is NaN for |arg| > 1 (only by rounding, at the 6416 XP boundary); clamped so a NaN cannot poison the whole weight.
         double acosArg = Math.max(-1.0, Math.min(1.0, d * Math.pow(3, 5.0 / 2)));
         return Math.sqrt(4.0 / 3) * Math.cos(Math.acos(acosArg) / 3) - 1;
     }
@@ -513,7 +494,6 @@ public final class SkyblockWeight {
         return total + effectiveDistance;
     }
 
-    // ------------------------------------------------------------------ constant tables (generated)
 
     // Senither GeneralSkillsExperience.ts
     private static final double[] SEN_SKILL_XP = {

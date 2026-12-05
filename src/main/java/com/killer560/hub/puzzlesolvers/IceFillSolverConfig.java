@@ -6,15 +6,10 @@ import com.killer560.hub.util.ConfigJson;
 
 import java.nio.file.Path;
 
-/** Persisted Ice Fill Solver settings - see {@link IceFillSolverFeature}'s class doc for the real
- *  path database this is built on. Ships disabled by default, same as every other new
- *  feature in this mod. */
+/** Persisted Ice Fill Solver settings, see {@link IceFillSolverFeature}. Ships disabled by default. */
 public final class IceFillSolverConfig extends SolverConfigBase {
 
-    /** The pre-2026-11-01 presets, kept only so an old file's "lineColor" loads as its color.
-     *  killer560, 2026-09-20: "ice fill's line shouldn't be blue, its hard to see - make it configurable".
-     *  Light blue read poorly against the puzzle's own ice/snow floor, so the default is a lime that reads
-     *  against ice, snow AND stone alike; the rest give a real choice instead of guessing what he'd prefer. */
+    /** The old line color presets, kept only so an old file's "lineColor" loads as its color. */
     public enum LineColor {
         LIME(0.3f, 1.0f, 0.3f),
         MAGENTA(1.0f, 0.3f, 1.0f),
@@ -41,10 +36,9 @@ public final class IceFillSolverConfig extends SolverConfigBase {
     private boolean optimizedPath = false;
     /** Default line color: the old LIME preset. */
     public static final int DEFAULT_LINE_COLOR = argbOf(LineColor.LIME);
-    /** The line color, picked in a color box since 2026-11-01 (killer560: "line color should be a customizable box not a
-     *  toggle through"). A file from before holds the old preset name under "lineColor", which load turns into its color. */
+    /** The line color, picked in a color box. An old file's preset name under "lineColor" loads as its color. */
     private int lineColorArgb = DEFAULT_LINE_COLOR;
-    /** Etherwarp Protection (killer560, 2026-11-01): see {@link IceFillSolverFeature#etherwarpVerdict}. */
+    /** Etherwarp Protection: see {@link IceFillSolverFeature#etherwarpVerdict}. */
     private boolean etherwarpProtection = false;
 
     private IceFillSolverConfig() {
@@ -83,9 +77,7 @@ public final class IceFillSolverConfig extends SolverConfigBase {
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
-    /** The "hard" path set - a real, different (usually shorter/riskier) valid route than the default
-     *  "easy" set. Both are real, confirmed-valid solve paths - this is a style preference, not a
-     *  correctness difference. */
+    /** The "hard" path set: a different, usually shorter or riskier valid route than the "easy" one. */
     public boolean isOptimizedPath() { return optimizedPath; }
 
     public void setOptimizedPath(boolean optimizedPath) { this.optimizedPath = optimizedPath; }

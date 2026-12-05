@@ -10,22 +10,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * Draws the Health and Mana Bars in the Sleek and Bold styles (killer560, 2026-10-12: "Look at how another mod does theirs
- * with how they actually look custom and try to make your own type of style of it"), and keeps their animation.
- * <p>
- * The fancy bars (read, not copied) are two nine-slice sprites, a 7-pixel back and a 5-pixel fill tinted per
- * stat, a 9-pixel icon sprite at the left, the number drawn outlined just above the bar, the overflow (absorption,
- * overflow mana) as a second tinted fill over the first, and no easing. Ours draws everything from colored quads (so
- * there is no texture to upload and it scales to any length and thickness the editor gives it), uses the real item for
- * the icon, and adds what the reference does not have: easing, a damage "ghost" and the mod's orange rim on Bold.
- * <p>
- * Everything happens inside the element's box: the icon takes a square at its left, a Beside number takes room at its
- * right, and the track is what is left, so the HUD editor box, the Predefined layout and an edge drag all measure the
- * same rectangle they always did.
- * <p>
- * Per frame nothing here is allocated except the GUI render states each draw call hands to vanilla (one batch for all
- * the quads of a bar, the icon item, the text): the numbers' strings are built only when a value changes
- * ({@link StatElements}), the quads go through one reused {@link GuiRects}, the animation lives in arrays.
+ * Draws the Health and Mana Bars in the Sleek and Bold styles and keeps their animation. Everything is colored quads in
+ * one reused {@link GuiRects} (no texture), inside the element's box: icon at the left, a Beside number at the right,
+ * the track in between. Number strings are built only when a value changes ({@link StatElements}).
  */
 public final class BarPainter {
 
@@ -34,14 +21,13 @@ public final class BarPainter {
 
     private static final int N = Readout.values().length;
 
-    // ---- animation, per readout (render thread) ----
     private static final float[] shown = new float[N];
     private static final float[] shownOver = new float[N];
     private static final float[] ghost = new float[N];
     private static final long[] ghostHoldUntil = new long[N];
     private static final long[] lastNanos = new long[N];
 
-    /** How long the ghost holds still after a hit before it drains, and how fast it drains (share of the bar per s). */
+    /** How long the ghost holds after a hit before it drains, and how fast (share of the bar per s). */
     static final long GHOST_HOLD_NANOS = 400_000_000L;
     static final float GHOST_DRAIN_PER_SECOND = 0.9f;
     /** Easing rate: the gap to the target shrinks by e every 1/RATE seconds (about 99% in a third of a second). */
@@ -79,11 +65,7 @@ public final class BarPainter {
     private static float outOver;
     private static float outGhost;
 
-    /**
-     * Advances bar {@code r}'s animation to {@code target} / {@code over} (fractions of the bar, 0..1) and leaves the
-     * fractions to draw in {@link #outFill}, {@link #outOver}, {@link #outGhost}. {@code snap} draws the value as it is
-     * (the HUD editor, smoothing off).
-     */
+    /** Advances bar {@code r}'s animation to {@code target}/{@code over} (0..1) and leaves the fractions in {@link #outFill}, {@link #outOver}, {@link #outGhost}. {@code snap} draws the value as is. */
     static void animate(Readout r, float target, float over, boolean smooth, boolean ghostOn, boolean snap, long now) {
         int i = r.ordinal();
         long last = lastNanos[i];
@@ -125,12 +107,7 @@ public final class BarPainter {
         return Math.abs(to - v) < 0.0005f ? to : v;
     }
 
-    /**
-     * Draws bar {@code r} in {@code style} in the box {@code (x, y, w, h)}. {@code fill} and {@code over} are fractions of
-     * the bar (0..1): the value, and the overflow layer's length (0 for none) that sits straight after the value and
-     * ends at the bar's end at most. {@code value} is the number to show (or null), {@code besideReserve} the room kept
-     * for it after the bar when it goes Beside (0 = Inside).
-     */
+    /** Draws bar {@code r} in {@code style} in the box {@code (x, y, w, h)}; {@code fill}/{@code over} are 0..1 fractions, {@code value} the number (or null), {@code besideReserve} the room for it when Beside (0 = Inside). */
     static void draw(GuiGraphicsExtractor g, PlayerStatsConfig cfg, Readout r, BarStyle style, int x, int y, int w,
                      int h, float fill, float over, int overColor, String value, int besideReserve, float textScale,
                      boolean preview, long now) {
@@ -184,9 +161,7 @@ public final class BarPainter {
         lastScreenBox[i * 4 + 3] = pm.m11() * (y + h) + pm.m21();
 
         GuiRects q = RECTS.start(g);
-        // Rounded corners (killer560, 2026-10-12: "make the corners slightly more rounded for the bars"): a 2-unit stepped
-        // curve - the outer ring skips two units at each corner and steps in one unit diagonally - and the track's own
-        // corner unit is painted back in the frame color after the fill, so no square fill corner shows through.
+        // Rounded corners: the outer ring skips two units at each corner; the track's corner unit is repainted in the frame color.
         int outer = bold ? 0xFF000000 : 0xF0141010;
         // The mod's orange, darkened so the fill stays the brightest thing on the bar.
         int rim = 0xFFB85C0A;
@@ -198,7 +173,7 @@ public final class BarPainter {
         }
         if (iw > 0 && ih > 0) {
             q.fill(ix0, iy0, ix1, iy1, cfg.getBarBackground());
-            // ---- ghost: where the bar was before the hit, draining toward the value ----
+            // ghost: where the bar was before the hit
             if (ghostEnd > filled) {
                 q.fill(ix0 + filled, iy0, ix0 + ghostEnd, iy1, ghostColor(color));
             }
@@ -213,13 +188,13 @@ public final class BarPainter {
             if (deep && lit > 0) {
                 q.fill(ix0, iy0 + 1, ix0 + lit, iy0 + 2, bold ? 0x80FFFFFF : 0x60FFFFFF);
             }
-            // ---- inner shadow: the track sits below the frame ----
+            // inner shadow
             if (deep) {
                 q.fill(ix0, iy0, ix1, iy0 + 1, 0x70000000);
                 q.fill(ix0, iy0 + 1, ix0 + 1, iy1, 0x40000000);
                 q.fill(ix0 + 1, iy1 - 1, ix1, iy1, 0x30000000);
             }
-            // ---- Bold: quarter notches ----
+            // Bold: quarter notches
             if (bold && iw >= 24) {
                 for (int k = 1; k < 4; k++) {
                     int nx = ix0 + iw * k / 4;
@@ -257,13 +232,7 @@ public final class BarPainter {
     /** Track a bar keeps beside its icon. */
     private static final int MIN_TRACK = 24;
 
-    /**
-     * Units the icon takes at the box's left (its square plus {@link #ICON_GAP}), 0 when icons are off or there is no
-     * room. A bar long enough (the track keeps at least 2h + 18) gets an icon as tall as the bar; a shorter one gets the
-     * {@link #SMALL_ICON}, centered on the bar, as long as {@link #MIN_TRACK} units of track are left - his 50-unit
-     * Vitality Bar beside the hotbar had no icon at all under the old one rule (killer560, 2026-10-13: "the vitality
-     * symbol still doesn't show"). A bar under 6 thick has none.
-     */
+    /** Units the icon takes at the box's left (square plus {@link #ICON_GAP}), 0 when off or no room; short bars get the {@link #SMALL_ICON} while {@link #MIN_TRACK} remains, under 6 thick none. */
     static int iconRoom(PlayerStatsConfig cfg, int w, int h) {
         if (!cfg.isBarIcons() || h < 6) return 0;
         if (w >= 3 * h + 20) return h + ICON_GAP;
@@ -271,8 +240,7 @@ public final class BarPainter {
         return w - small - ICON_GAP >= MIN_TRACK ? small + ICON_GAP : 0;
     }
 
-    /** A one-unit ring just inside {@code [x0,x1) x [y0,y1)} with corner {@code radius} 0 (square), 1 (the corner unit left
-     *  out) or 2 (two units left out along each edge, and one unit stepped in on the diagonal). */
+    /** A one-unit ring just inside {@code [x0,x1) x [y0,y1)} with corner {@code radius} 0 (square), 1 or 2 units cut. */
     private static void ring(GuiRects q, int x0, int y0, int x1, int y1, int argb, int radius) {
         int c = Math.max(0, Math.min(2, radius));
         int side = c == 0 ? 1 : c;
@@ -334,13 +302,9 @@ public final class BarPainter {
         }
     }
 
-    /** Hypixel's Vitality symbol (killer560, 2026-10-12: "and make a symbol for vitality"): its stat line and menus write
-     *  Vitality as this hot-springs sign, in its red; the font draws it from vanilla's Unifont fallback, no resource pack
-     *  needed. It replaces the glistering melon, which read as health. */
+    /** Hypixel's Vitality symbol: the hot-springs sign, drawn from vanilla's Unifont fallback. */
     static final String VITALITY_GLYPH = "♨";
-    /** The ♨'s ink at text size, measured on a screenshot (testkit 899, 2026-10-13): about 4 units wide and 6 tall inside
-     *  Unifont's 8-unit cell, its center about 1.2 units left of the cell's. Sized and centered by its ink, not the cell -
-     *  by the cell it filled half the icon square. */
+    /** The glyph's ink at text size (about 4x6 units, center 1.2 left of the cell's): sized and centered by ink, not the cell. */
     private static final float GLYPH_ROWS = 6f;
     private static final float GLYPH_NUDGE_X = 1.2f;
 
@@ -348,26 +312,19 @@ public final class BarPainter {
     private static final int[] GX = {-1, 0, 1, -1, 1, -1, 0, 1};
     private static final int[] GY = {-1, -1, -1, 0, 0, 1, 1, 1};
 
-    /**
-     * {@code glyph} in {@code color}, outlined, filling most of a {@code size}-unit square at {@code (x, y)}. Unifont's
-     * pixels are half a text unit, so its strokes are that thin: the outline is one GLYPH pixel (half a unit), not the
-     * number's whole unit, which swallowed the strokes; and the scale is held where one glyph pixel is a whole number
-     * of screen pixels, so the strokes stay even.
-     */
+    /** {@code glyph} in {@code color}, outlined, filling most of a {@code size}-unit square; the outline is one glyph pixel (half a unit) and the scale keeps a glyph pixel a whole number of screen pixels. */
     private static void drawGlyph(GuiGraphicsExtractor g, String glyph, int x, int y, int size, int color) {
         Font font = Minecraft.getInstance().font;
         var pose = g.pose();
         float p = pose.m00() * Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
         float fit = (size - 1) / (float) GLYPH_ROWS;
-        // Whole screen pixels per glyph pixel; at least one when the glyph then still fits the square (the small
-        // 8-unit icon at 2 screen pixels a unit), else the plain fit.
+        // Whole screen pixels per glyph pixel, at least one when the glyph still fits the square.
         int screenPx = (int) Math.floor(fit * 0.5f * p + 1e-3f);
         if (screenPx < 1 && p > 0f && GLYPH_ROWS * 2f / p <= size) {
             screenPx = 1;
         }
         float s = screenPx >= 1 && p > 0f ? 2f * screenPx / p : fit;
-        // Whole pixels only while that keeps 80% of the size: on the small icon at 3 pixels a unit they made the symbol
-        // 5 of 8 units (his Vitality Bar, 2026-10-13), too small to read; there it takes the full fit instead.
+        // Whole pixels only while that keeps 80% of the size, else the full fit (small icons would be unreadable).
         if (s < 0.8f * fit) {
             s = fit;
         }
@@ -388,8 +345,7 @@ public final class BarPainter {
         }
     }
 
-    /** Hypixel's own stat icons where it has one (the SkyBlock menu's Health golden apple, Defense iron chestplate,
-     *  Intelligence enchanted book), vanilla's obvious ones for the rest. */
+    /** Hypixel's own stat icons where it has one, vanilla's obvious ones for the rest. */
     static ItemStack icon(Readout r) {
         if (icons == null) {
             ItemStack[] a = new ItemStack[N];

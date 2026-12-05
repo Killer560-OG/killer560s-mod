@@ -3,10 +3,7 @@ package com.killer560.hub.powdermining;
 import com.killer560.hub.miningqol.MiningState;
 
 /**
- * Whether he is powder mining right now (killer560, 2026-11-03: "add an option to hide commissions while powder
- * mining"): in the Crystal Hollows, or within {@link #RECENT_MS} of a treasure chest being uncovered or looted. The
- * chest tracking only runs in the Crystal Hollows, so the recent-chest part keeps it true for two minutes after
- * leaving (a lobby swap, a quick trip out).
+ * Whether he is powder mining: in the Crystal Hollows, or within RECENT_MS of a chest being uncovered or looted.
  */
 public final class PowderMining {
 
