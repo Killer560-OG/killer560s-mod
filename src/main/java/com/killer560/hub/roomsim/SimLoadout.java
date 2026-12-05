@@ -23,21 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.util.ModLog;
 
-/**
- * The hotbar and inventory the sim gives you every time a dungeon opens.
- *
- * <p>killer560 (2026-09-28): "Add an option somewhere to set a default hot bar/inventory loadout every time you
- * generate a new dungeon or load into one."
- *
- * <p>It matters more than convenience. Muscle memory for a route is partly muscle memory for WHICH SLOT things
- * are in - a pearl on 7 and the breaker on 3 - and a sim that hands you items in whatever order a command
- * produced them would train the wrong reach. Saving the layout once means every practice run starts identical
- * to the last, and identical to what he actually plays with.
- *
- * <p>Saved as Skyblock ITEM IDS per slot rather than as serialized stacks. An id is readable, hand-editable and
- * survives a change to how sim items are built; a serialized stack is none of those and would quietly rot the
- * first time an item's construction changed.
- */
+/** The hotbar and inventory the sim gives you every time a dungeon opens, saved as Skyblock item ids per slot (not serialized stacks, which rot). */
 public final class SimLoadout {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-roomsim");
@@ -102,12 +88,7 @@ public final class SimLoadout {
                         })));
     }
 
-    /**
-     * Records the inventory exactly as it is now.
-     *
-     * <p>Taken from what he is holding rather than asked for as a list: arranging a hotbar in game and pressing
-     * save is a thing he can do in ten seconds, and typing nine item ids in the right order is not.
-     */
+    /** Records the inventory exactly as it is now. */
     public static void save(Minecraft client) {
         if (client.player == null) return;
         load();
@@ -146,8 +127,7 @@ public final class SimLoadout {
                 if (id == null) continue;
                 ItemStack stack = SimItems.build(id);
                 if (!stack.isEmpty()) {
-                    // setItem, not add: the slot IS the point. Adding would drop things wherever there was
-                    // room and undo the layout this feature exists to preserve.
+                    // setItem, not add: the slot is the point.
                     sp.getInventory().setItem(i, stack);
                 }
             }
@@ -267,7 +247,7 @@ public final class SimLoadout {
         });
     }
 
-    /** Reads the file again, defaults first (a profile applied: ProfileManager.reloadAllConfigs, 2026-11-02). */
+    /** Reads the file again, defaults first (a profile applied). */
     public static synchronized void reload() {
         loaded = false;
         slots = new String[SLOTS];

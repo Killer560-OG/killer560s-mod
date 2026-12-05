@@ -13,49 +13,35 @@ import java.util.Arrays;
 import java.util.Base64;
 
 /**
- * Encodes a captured {@link DungeonLayout} as a short, copy-pasteable string, and decodes it back. Killer560:
- * "The code needs to carry which rooms go where with what doors" - so this stores, per one of the 121 grid
- * cells, which room occupies it (by room NAME, since {@code DungeonLayout}'s room ids are only stable within
- * one capture) and the door type of that cell.
- *
- * <p>Deliberately does not touch {@code DungeonLayout} or anything in the sim itself - this is a pure
- * java.*-only codec so it can be exercised with plain {@code javac}, no client running.
+ * Encodes a captured {@link DungeonLayout} as a short, copy-pasteable string, and decodes it back: per one of the 121
+ * grid cells, the room (by NAME, since room ids are only stable within one capture), its door type and rotation.
+ * A pure java.* codec, runnable with plain {@code javac}.
  */
 public final class MapCode {
 
     private MapCode() {
     }
 
-    /** Bumping this changes the string every future code starts with, so an old parser refuses a new code
-     *  instead of silently misreading its bytes as something else. */
+    /** The format version: a new one changes this so an old parser refuses the code instead of misreading it. */
     private static final String PREFIX = "MC2:";
 
-    /**
-     * The previous format, which had no rotation. Recognized only so a stale code can be refused by name
-     * instead of failing as unparseable - "this code is from an older format" is actionable, "invalid" is not.
-     */
+    /** The previous format (no rotation), recognized so a stale code can be refused as such. */
     private static final String PREFIX_V1 = "MC1:";
 
-    /** Room slot with no room in it (a bare connector or the border). Stored as a room-index byte of 0, since
-     *  a real name-table index is stored as (index + 1) - see {@link #encodeDecoded}. */
+    /** A cell with no room (a bare connector or the border); stored as byte 0, a real index as (index + 1). */
     public static final int NO_ROOM = -1;
 
     /**
-     * Plain data form of a map code: {@code nameTable[cellRoom[i]]} is the room name occupying cell {@code i}
-     * (or {@link #NO_ROOM} if none), and {@code cellDoor[i]} is that cell's {@code DungeonLayout.DOOR_*} value.
-     * Both cell arrays are always exactly {@code DungeonLayout.GRID * DungeonLayout.GRID} long.
+     * Plain data form of a map code: {@code nameTable[cellRoom[i]]} is the room name at cell {@code i} (or
+     * {@link #NO_ROOM}), {@code cellDoor[i]} its {@code DungeonLayout.DOOR_*} value. Each cell array is GRID * GRID long.
      */
     public record Decoded(String[] nameTable, int[] cellRoom, int[] cellDoor, int[] cellRotation) {
     }
 
     /**
-     * Encodes a Decoded - what the map generator and the designer produce.
-     *
-     * <p>Wire form, all big-endian via {@link DataOutputStream}: 1 byte cell-grid size (so a future grid
-     * resize is at least detectable even though {@link #PREFIX} already forces a hard version check), 1 byte
-     * name-table count N, then for each of the N names a 1-byte UTF-8 length + that many bytes, then for each
-     * of GRID*GRID cells a 1-byte door type followed by a 1-byte room-index-plus-one (0 = no room). That whole
-     * byte array is URL-safe Base64 without padding, and {@link #PREFIX} is prepended in plain ASCII.
+     * Encodes a Decoded. Wire form (big-endian): 1 byte grid size, 1 byte name count N, N names as a 1-byte UTF-8
+     * length plus bytes, then per cell a door byte, a room-index-plus-one byte (0 = no room) and a quarter-turn byte.
+     * URL-safe Base64 without padding, after {@link #PREFIX}.
      */
     public static String encodeDecoded(Decoded decoded) {
         int cells = DungeonLayout.GRID * DungeonLayout.GRID;
@@ -64,8 +50,7 @@ public final class MapCode {
             throw new IllegalArgumentException("Decoded cell arrays must be GRID*GRID (" + cells + ") long");
         }
         if (decoded.nameTable().length > 255) {
-            // Real captures top out around a few dozen rooms; this is a hard cap of the wire format, not a
-            // tuning knob, so it fails loudly rather than truncating the table and corrupting every index.
+            // A hard cap of the wire format: fail rather than truncate and corrupt every index.
             throw new IllegalArgumentException("Name table too large for a 1-byte index: " + decoded.nameTable().length);
         }
         try {
@@ -95,23 +80,17 @@ public final class MapCode {
                 }
                 out.writeByte(door);
                 out.writeByte(room + 1);
-                // A quarter turn as 0..3 rather than the degrees, so it fits a byte with room to spare and a
-                // corrupt value is out of range instead of merely odd.
+                // 0..3, so a corrupt value is out of range instead of merely odd.
                 out.writeByte(rot / 90);
             }
             return PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(buf.toByteArray());
         } catch (IOException e) {
-            // ByteArrayOutputStream never actually throws, but DataOutputStream's signature does.
+            // ByteArrayOutputStream never throws; DataOutputStream's signature does.
             throw new UncheckedIOException(e);
         }
     }
 
-    /**
-     * Parses a map code back into plain data. Returns {@code null} - never a partly-filled {@link Decoded} -
-     * for anything that does not match {@link #PREFIX} exactly, is not valid Base64, is truncated, carries a
-     * different grid size, or has a room/door value outside the range that {@link #encodeDecoded} could
-     * ever have written. A corrupt or hand-edited code must come back as "no map", not as a wrong map.
-     */
+    /** Parses a map code; null (never a partial {@link Decoded}) for anything {@link #encodeDecoded} could not have written. */
     public static Decoded decode(String code) {
         if (code == null || !code.startsWith(PREFIX)) return null;
         byte[] payload;
@@ -141,7 +120,7 @@ public final class MapCode {
                 int roomPlusOne = in.readUnsignedByte();
                 int quarter = in.readUnsignedByte();
                 if (door > DungeonLayout.DOOR_ENTRANCE || roomPlusOne > nameCount || quarter > 3) {
-                    // roomPlusOne == 0 means NO_ROOM and is always valid; > nameCount points past the table.
+                    // roomPlusOne 0 is NO_ROOM; above nameCount points past the table.
                     return null;
                 }
                 cellDoor[idx] = door;
@@ -149,22 +128,17 @@ public final class MapCode {
                 cellRotation[idx] = quarter * 90;
             }
             if (in.available() != 0) {
-                // Trailing bytes mean this wasn't one of ours (or the string was concatenated with something
-                // else) - refuse rather than silently ignore the extra data.
+                // Trailing bytes: not one of ours.
                 return null;
             }
             return new Decoded(nameTable, cellRoom, cellDoor, cellRotation);
         } catch (IOException e) {
-            // Truncated payload: readUnsignedByte()/readFully() hit end-of-stream.
+            // Truncated payload.
             return null;
         }
     }
 
-    /**
-     * Builds a synthetic layout, encodes it, decodes the result, and checks the round trip is exact. Lets the
-     * codec be proven correct from a plain {@code javac} run, with no client and no {@code DungeonLayout}
-     * capture required.
-     */
+    /** Encodes a synthetic layout, decodes it and checks the round trip is exact, with no client needed. */
     public static boolean selfTest() {
         try {
             int cells = DungeonLayout.GRID * DungeonLayout.GRID;
@@ -173,11 +147,9 @@ public final class MapCode {
             int[] cellDoor = new int[cells];
             int[] cellRotation = new int[cells];
             for (int idx = 0; idx < cells; idx++) {
-                // Deliberately exercise every door type and NO_ROOM, not just room cells, so a bug that only
-                // shows up on a mix of doors and empty cells (the shape a real capture has) would be caught.
+                // Every door type, NO_ROOM and every quarter turn.
                 cellRoom[idx] = idx % 5 == 0 ? NO_ROOM : idx % nameTable.length;
                 cellDoor[idx] = idx % (DungeonLayout.DOOR_ENTRANCE + 1);
-                // Every quarter turn, so a rotation that survives one value and not the others is caught.
                 cellRotation[idx] = (idx % 4) * 90;
             }
             Decoded original = new Decoded(nameTable, cellRoom, cellDoor, cellRotation);
@@ -188,7 +160,7 @@ public final class MapCode {
                     && Arrays.equals(original.cellRoom(), roundTripped.cellRoom())
                     && Arrays.equals(original.cellDoor(), roundTripped.cellDoor())
                     && Arrays.equals(original.cellRotation(), roundTripped.cellRotation())
-                    // An old code must be refused, not read with its bytes shifted.
+                    // An old code is refused.
                     && decode(PREFIX_V1 + "AAAA") == null;
         } catch (RuntimeException e) {
             return false;

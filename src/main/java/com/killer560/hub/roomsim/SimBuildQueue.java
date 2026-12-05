@@ -13,32 +13,15 @@ import java.util.Set;
 import com.killer560.hub.util.ModLog;
 
 /**
- * Places the sim's rooms a slice at a time, instead of all at once on one server tick.
- *
- * <p>killer560 (2026-09-28): "the instance seems to keep freezing and I have to close it." This is why. A 2x2
- * room is 93x93x81, about 700,000 blocks, and the whole map is several of those - and it was all done in a
- * single synchronous loop on the SERVER THREAD. While that loop runs the integrated server does not tick, so
- * the client has nothing to talk to and the game is frozen solid, with no way to tell it apart from a hang.
- *
- * <p>The work is identical; only its scheduling changes. Each server tick takes a fixed slice and returns, so
- * the server keeps ticking, the loading screen keeps animating, and a big map takes a few visible seconds
- * rather than locking the process. That is also what makes the loading screen honest: there is now something to
- * wait for rather than a frozen window.
- *
- * <p>The slice is deliberately a count of BLOCKS rather than of rooms. Rooms vary by a factor of nine between a
- * 1x1 and a 2x2, so a room-per-tick budget would be smooth for some maps and a stutter for others.
+ * Places the sim's rooms a slice at a time: one synchronous loop over a map's millions of blocks would stop the
+ * integrated server ticking and freeze the game. Each server tick takes a fixed slice of BLOCKS (not rooms, which vary
+ * ninefold in size) and returns, so the loading screen keeps animating.
  */
 public final class SimBuildQueue {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-roomsim");
 
-    /**
-     * Blocks placed per server tick.
-     *
-     * <p>Sized so a tick's work stays well inside the 50ms budget. Small enough that the server never misses a
-     * tick, large enough that a whole floor lands in a few seconds rather than a minute - which matters,
-     * because the alternative to a slow build is not a fast one, it is the freeze this replaces.
-     */
+    /** Blocks placed per server tick: well inside the 50 ms budget, large enough that a floor lands in a few seconds. */
     private static final int BLOCKS_PER_TICK = 150_000;
 
     /** A piece of world-writing that can be done a slice at a time. */
@@ -49,16 +32,7 @@ public final class SimBuildQueue {
 
         boolean isDone();
 
-        /**
-         * Total positions this job will visit, and how many it has visited.
-         *
-         * <p>killer560 (2026-09-28): "instead of the moving bar at the bottom during the dungeon loading thing
-         * make an acttual progress bar." A real bar needs a real denominator, and only the job knows it - a
-         * paste knows its room's dimensions before it starts, a clear knows its box. Measured in positions
-         * VISITED rather than blocks written, because that is what actually takes the time: a room is mostly
-         * uncaptured air that is skipped, and a bar that only counted writes would stall on sparse rooms and
-         * race through dense ones.
-         */
+        /** Total positions this job will visit, and how many it has visited (visited, not written: that is what takes the time, so the progress bar is even). */
         long totalWork();
 
         long doneWork();
@@ -86,22 +60,13 @@ public final class SimBuildQueue {
 
     private static final Deque<Job> JOBS = new ArrayDeque<>();
 
-    /**
-     * Chunks this build has touched.
-     *
-     * <p>Two jobs at once. It tells the end of the build which chunks to send to the client - the writes
-     * themselves no longer do that, see {@code RoomPlacer.PLACE_FLAGS} - and it tells the NEXT build what is
-     * worth clearing. Wiping the whole grid meant four million block reads, most of them into chunks that had
-     * to be loaded to answer, when the only thing actually in the world was the last room.
-     */
+    /** Chunks this build has touched: which chunks the build's end relights (writes no longer send, see {@code RoomPlacer.PLACE_FLAGS}) and what the NEXT build must clear instead of wiping the whole grid. */
     private static final Set<Long> touchedChunks = new HashSet<>();
 
-    /** Records a written position's chunk. Cheap enough to call per block: a long key and a set add. */
+    /** Records a written position's chunk; called per block. */
     static void touched(int x, int z) {
         long key = (((long) (x >> 4)) << 32) ^ ((z >> 4) & 0xffffffffL);
-        // A paste walks z fastest, so nearly every call names the chunk the last one did: skip re-adding it (a boxed
-        // Long and a hash lookup per block placed, ~60 MB per F7 build; fps-sim-1015). Safe across a clear(): an
-        // emptied set always takes the add, and every add moves lastTouched on.
+        // A paste walks z fastest, so nearly every call repeats the last chunk: skip it (no boxed Long per block). Safe across a clear(): an emptied set always takes the add.
         if (key == lastTouched && !touchedChunks.isEmpty()) return;
         lastTouched = key;
         touchedChunks.add(key);
@@ -110,17 +75,9 @@ public final class SimBuildQueue {
     private static long lastTouched = Long.MIN_VALUE;
 
     /**
-     * The region those chunks cover, or null when nothing has been built yet.
-     *
-     * <p>The UNION of the live set and the last finished build, never one or the other. It returned the live set
-     * whenever that was non-empty, and it nearly always was: {@code SimSecrets.place} runs from the build's
-     * completion callback, after the queue had already moved the build's chunks into {@link #lastBuiltBounds} and
-     * emptied the set, and it records the one or two chunks its chests went into. So the next build cleared only
-     * the chunks holding the last room's secrets, and the rest of that room stayed standing wherever the next paste
-     * did not happen to write over it. 2026-10-06: the first floor generated after the 133-room single sweep was
-     * top-aligned (y 121..505) and stood on a single room's blocks from y -63 to 20 under Flags and Museum
-     * (97-sim-roomspawn). Anything that writes after the queue finishes - secrets, doors, secret items picked up
-     * and put back - now adds to the box instead of replacing it.
+     * The region those chunks cover, or null when nothing has been built yet: the UNION of the live set and the last
+     * finished build, because writes after the queue finishes ({@code SimSecrets.place}, doors, restored secrets) must
+     * add to the box, not replace it.
      */
     public static synchronized int[] touchedBounds() { return union(boundsOf(touchedChunks), lastBuiltBounds); }
 
@@ -149,20 +106,10 @@ public final class SimBuildQueue {
         return new int[]{minX, minZ, maxX, maxZ};
     }
 
-    /**
-     * Relights and resends the built chunks, a few at a time.
-     *
-     * <p>This is the other half of dropping UPDATE_CLIENTS from the writes: without it the build is invisible,
-     * which is worse than slow. But it is also the most expensive thing per unit here - each chunk means a
-     * light propagation on the server and a full chunk packet the client has to turn into a mesh - so it is
-     * paced rather than done all at once.
-     *
-     * <p>Counted as work like any other job, so the loading screen stays up and keeps moving through it. The
-     * alternative was a bar that reached the end and then a frozen game, which is the worst of both.
-     */
+    /** Relights the built chunks a few at a time (each costs a server light pass), counted as work so the loading screen stays up. */
     private static final class FinishJob implements Job {
 
-        /** Chunks per tick. Small because each one costs a relight AND a mesh rebuild on the client. */
+        /** Chunks per tick; each costs a relight. */
         private static final int CHUNKS_PER_TICK = 6;
 
         private final net.minecraft.server.MinecraftServer server;
@@ -194,12 +141,9 @@ public final class SimBuildQueue {
         public int step(int budget) {
             var level = server.overworld();
             if (index >= chunks.size()) {
-                // The job is not over until the light thread has done it (simchunk-1105). Its propagateLightSources
-                // reads the chunk LIVE when it runs, and the next build's paste writes straight into the sections
-                // with no light bookkeeping; a light source pasted into a section the engine still held as empty
-                // then has no DataLayer, propagateIncreases throws on Worker-Main, the light executor never runs
-                // again, and the next sync getChunk (ServerPlayer.isInWall) waits forever (testkit 97 single rooms).
-                // holdChunks keeps the chunks loaded meanwhile: see there for the rest of it (simlight-1202).
+                // The job is not over until the light thread is done: propagateLightSources reads the chunk LIVE, and the next
+                // paste writes into the sections with no light bookkeeping, which would leave the light executor dead.
+                // holdChunks keeps the chunks loaded meanwhile.
                 if (lit == null || lit.isDone()) {
                     finished = true;
                     LOGGER.info("[SimPhase] light engine done with the build's {} chunks after {} tick(s)", chunks.size(),
@@ -222,62 +166,34 @@ public final class SimBuildQueue {
                 var chunkPos = new net.minecraft.world.level.ChunkPos(cx, cz);
                 var sections = chunk.getSections();
                 for (int i = 0; i < sections.length; i++) {
-                    // A section written behind its own back does not know how many non-air blocks it holds,
-                    // and one that still believes it is empty is not sent at all - which looks like half a
-                    // room missing rather than like a lighting bug.
+                    // A section written directly does not know its non-air count (one believing it is empty is not sent)...
                     sections[i].recalcBlockCounts();
 
-                    // And the light engine has to be TOLD the section stopped being empty.
-                    //
-                    // This is what crashed the client. Writing straight into a section skips everything
-                    // setBlock does, including this - so the engine still had no light data allocated for a
-                    // section that now holds a room, and propagateLightSources below walked into a null
-                    // DataLayer and killed the lighting worker thread. The server then could not save, and
-                    // the client froze: exactly the hang killer560 kept having to close by hand.
-                    //
-                    // Found by reading the gametest client's own log (NPE in LayerLightSectionStorage) rather
-                    // than by reasoning about it, after five fixes aimed at the wrong thing.
+                    // ...and the light engine must be told it stopped being empty, or propagateLightSources below hits a
+                    // null DataLayer, kills the light thread and the server can never save.
                     lights.updateSectionStatus(
                             net.minecraft.core.SectionPos.of(chunkPos, chunk.getSectionYFromSectionIndex(i)),
                             sections[i].hasOnlyAir());
                 }
-                // Only once the sections are registered is it safe to ask for light to be propagated.
                 lights.setLightEnabled(chunkPos, true);
                 lights.propagateLightSources(chunkPos);
                 var wait = lights.waitForPendingTasks(cx, cz);
                 lit = lit == null ? wait : java.util.concurrent.CompletableFuture.allOf(lit, wait);
                 lighting = lit;
                 chunk.markUnsaved();
-                // NO chunk packet here, on purpose.
-                //
-                // killer560 (2026-09-28): "It did it again." Sending them myself was the freeze, and pacing
-                // the sends did not fix it because the cost is on HIS side - the client turns each chunk into
-                // a mesh, and two hundred meshes is a stall however they arrive. Vanilla already solves this:
-                // it streams chunks to a player as they come into range, a few per tick, at a rate tuned for
-                // exactly this. The build now happens while he is held somewhere else entirely (see
-                // SimBuilder.holdPlayer), so these chunks were never sent to him in the first place and
-                // vanilla delivers them normally when he is finally put in the room.
+                // No chunk packet here on purpose: sending them caused the client mesh freeze. The player is held elsewhere
+                // during the build (SimBuilder.holdPlayer), so vanilla streams the chunks normally when he lands.
             }
-            // Reported as one unit of the write budget per chunk, not as the thousands of blocks it touches -
-            // the pacing here is CHUNKS_PER_TICK, and returning the real block count would make the queue
-            // think its budget was spent and starve anything queued behind it.
+            // One unit of write budget per chunk (pacing is CHUNKS_PER_TICK); the real block count would starve later jobs.
             return did;
         }
     }
 
     /**
-     * Keeps every chunk of the running build loaded until the light thread is done with it (simlight-1202). Server thread,
-     * every tick of a build.
-     *
-     * <p>The player waits far away, so only the one-tick ticket of the last {@code getChunk} held these. A chunk that
-     * unloads tells the light engine its sections are empty at priority 0, AHEAD of the propagateLightSources FinishJob
-     * had queued for it at the chunk's own level, and {@code getChunkForLighting} still finds the chunk until the server
-     * thread next promotes its chunk map. The light sources then land in sections with no DataLayer, the NPE kills the
-     * light thread, and the server can never stop: a frozen game (killer560, 2026-12-02, /next every second). Big rooms
-     * hit it, because their light work outlives the tick; and a chunk gone before FinishJob was left without light.
-     *
-     * <p>PLAYER_SPAWN loads without simulating and ends by itself a second after the last renewal, so an abandoned
-     * build leaves nothing behind, and the landing's own tickets take over before it does.
+     * Keeps every chunk of the running build loaded until the light thread is done with it. Server thread, every tick of a
+     * build. A chunk that unloads first tells the light engine its sections are empty ahead of the queued
+     * propagateLightSources, which then hits a null DataLayer and kills the light thread. PLAYER_SPAWN tickets end by
+     * themselves a second after the last renewal.
      */
     private static void holdChunks(net.minecraft.server.MinecraftServer server) {
         var source = server.overworld().getChunkSource();
@@ -295,10 +211,7 @@ public final class SimBuildQueue {
     /** The light work the last {@link FinishJob} queued, for {@link #finishLight}. */
     private static volatile java.util.concurrent.CompletableFuture<?> lighting;
 
-    /**
-     * The world is closing: closing drops every ticket at once, which is the unload {@link #holdChunks} prevents, so the
-     * light work already queued runs first. Nothing to wait for unless he left in the middle of the lighting stage.
-     */
+    /** The world is closing: closing drops every ticket at once (the unload {@link #holdChunks} prevents), so queued light work runs first. */
     private static void finishLight(net.minecraft.server.MinecraftServer server) {
         var pending = lighting;
         lighting = null;
@@ -326,28 +239,14 @@ public final class SimBuildQueue {
     public static synchronized boolean isBusy() { return !JOBS.isEmpty(); }
 
     /**
-     * How many builds have RUN TO COMPLETION since the game started.
-     *
-     * <p>Exists because {@link #isBusy} alone cannot tell "the build has finished" from "the build has not
-     * started yet", and both read as not-busy. Every sim scenario in the testkit waited on {@code !isBusy()}
-     * straight after asking for a floor, so it sailed through the gap before the jobs were queued and then
-     * measured an empty world: on 2026-09-29 that reported "found 0 chest(s) in the built floor" three runs
-     * in a row while the log showed the build starting a second later and 21 rooms queued. A counter that only
-     * ever goes up is unambiguous - snapshot it, ask for the floor, wait for it to change.
-     *
-     * <p>{@code progress()} cannot serve here: {@code finishedWork} is zeroed the moment the queue empties, so
-     * it reads 0 before a build and 0 after one.
+     * How many builds have RUN TO COMPLETION since the game started. {@link #isBusy} cannot tell "finished" from "not
+     * started yet", and {@code progress()} reads 0 both before and after a build; snapshot this, ask for the floor, wait for a change.
      */
     public static synchronized long buildsFinished() { return buildsFinished; }
 
     private static long buildsFinished;
 
-    /**
-     * How far through the whole build we are, 0 to 1.
-     *
-     * <p>Counts jobs already finished as complete rather than forgetting them, or the bar would jump backward
-     * every time one job ended and the next began.
-     */
+    /** How far through the whole build we are, 0 to 1 (finished jobs count as complete, so the bar never jumps back). */
     public static synchronized float progress() {
         long total = finishedWork;
         long done = finishedWork;
@@ -375,10 +274,7 @@ public final class SimBuildQueue {
         jobsTotal++;
     }
 
-    /**
-     * The loading screen's second line: the running job's stage and how many jobs are left, or null when idle.
-     * Read once a frame by the screen; the server used to post a line to the client every tick instead.
-     */
+    /** The loading screen's second line: the running job's stage and how many jobs are left, or null when idle. Read once a frame. */
     public static synchronized String detail() {
         Job head = JOBS.peek();
         if (head == null) return null;
@@ -401,76 +297,36 @@ public final class SimBuildQueue {
         submitJob(new FinishJob(server, chunks));
     }
 
-    /** Milliseconds per stage this build, logged at its end (simspawn-1104: where a slow load's time goes). */
+    /** Milliseconds per stage this build, logged at its end. */
     private static final java.util.Map<String, long[]> STAGE_NANOS = new java.util.LinkedHashMap<>();
 
-    /**
-     * Starts the clock if this is the first job of a build.
-     *
-     * <p>It used to live in {@link #submit} alone, and that made the build TIMER lie on every path that queues
-     * something else first. {@code SimBuilder.buildSingleRoom} wipes before it pastes, so the clear went in
-     * through {@link #submitClear} - which did not set this - and the paste then found a non-empty queue and
-     * did not set it either. {@code startedAtMs} was therefore still the PREVIOUS build's, and the single-room
-     * load on 2026-09-30 reported "Sim build took 112851 ms" for work the log's own timestamps put at about
-     * three seconds: 112.8 seconds is exactly the gap back to the floor he had generated two minutes earlier.
-     * A timer that measures from the last build is worse than no timer, because it reads as a catastrophic
-     * regression in whichever path happens to queue a clear first.
-     */
+    /** Starts the clock if this is the first job of a build; every submit path calls it (a clear can be queued before the paste). */
     private static void markStart() {
         if (JOBS.isEmpty()) {
             startedAtMs = System.currentTimeMillis();
         }
     }
 
-    /** When the current build began, so the log can say how long it actually took rather than how long it felt. */
+    /** When the current build began. */
     private static long startedAtMs;
 
-    /**
-     * Queues a region to be wiped to air.
-     *
-     * <p>killer560 (2026-09-28): "it doesnt do a good job of clearing the surroundings and stuff." The sim
-     * world is a flat world, so there is grass and stone everywhere the room does not cover - and a paste only
-     * writes the columns that were actually CAPTURED, leaving the rest as flatland poking through the middle of
-     * a dungeon. Clearing first is what makes a pasted room look like a room rather than a ruin in a field.
-     *
-     * <p>Queued ahead of the rooms rather than done inline, for the same reason the pastes are: a margin around
-     * a 2x2 room is well over a million blocks and doing it in one go is precisely the freeze this queue
-     * exists to prevent.
-     */
+    /** Queues a region to be wiped to air, ahead of the rooms (the sim world is flat and a paste writes only captured columns). */
     public static synchronized void submitClear(ServerLevel level, int minX, int minZ, int maxX, int maxZ) {
         markStart();
         JOBS.addFirst(new ClearJob(level, minX, minZ, maxX, maxZ));
     }
 
     /**
-     * Seals a room's doorways so a single-room test cannot be walked out of.
-     *
-     * <p>killer560 (2026-09-28): "if something has a doorway that can be open to path into another room, then
-     * you can just fill the doorway so I cannot leave with diamond blocks or soemthing so i know it is normally
-     * a door but for single room testing i cant walk out and fall into the void."
-     *
-     * <p>It fills the room's perimeter ring ONLY WHERE THAT RING IS ALREADY AIR. That one rule does the whole
-     * job without needing to know what a doorway is: the ring is the room's own wall almost everywhere, so the
-     * only air in it is where a door or an opening is, and those are exactly the holes worth plugging. Nothing
-     * has to detect a doorway, and a room with an odd opening nobody anticipated gets sealed too.
-     *
-     * <p>Diamond because it is unmistakable. The point is not to hide the edge of the room but to mark it -
-     * he should be able to tell at a glance which walls are the dungeon's and which are the sim stopping him
-     * falling into the void, or he will practice a route that walks through one.
-     *
-     * <p>The ring inside {@code skip} ({@code {minX, minZ, maxX, maxZ}}, or null) is left out - an L room's
-     * cleared quarter, which has no wall to plug.
+     * Seals a room's doorways so a single-room test cannot be walked out of: fills the perimeter ring only where it is
+     * already air (no doorway detection needed) with an unmistakable block. The ring inside {@code skip}
+     * ({@code {minX, minZ, maxX, maxZ}}, or null) is left out (an L room's cleared quarter).
      */
     public static synchronized void submitSeal(ServerLevel level, int minX, int minZ, int maxX, int maxZ, int[] skip) {
         markStart();
         JOBS.add(new SealJob(level, minX, minZ, maxX, maxZ, skip));
     }
 
-    /**
-     * Clears a box AFTER everything already queued - unlike {@link #submitClear}, which jumps the queue so a wipe
-     * runs before the paste it makes room for. For taking something back out of a paste (an L room's fourth
-     * quarter, see {@code SimBuilder.buildSingleRoom}).
-     */
+    /** Clears a box AFTER everything already queued (unlike {@link #submitClear}), to take something back out of a paste (an L room's fourth quarter). */
     public static synchronized void submitClearAfter(ServerLevel level, int minX, int minZ, int maxX, int maxZ) {
         markStart();
         JOBS.add(new ClearJob(level, minX, minZ, maxX, maxZ));
@@ -496,8 +352,7 @@ public final class SimBuildQueue {
 
         SealJob(ServerLevel level, int minX, int minZ, int maxX, int maxZ, int[] skip) {
             this.skip = skip;
-            // Only the ring is ever visited (simspawn-1104: the step walked the whole box, a 2x2 room's 1.5M positions
-            // for its 96k ring ones).
+            // only the ring is visited, not the whole box
             long w = maxX - minX + 1, d = maxZ - minZ + 1;
             this.total = (w * d - Math.max(0, w - 2) * Math.max(0, d - 2))
                     * (SimAltitude.maxWorldY() - SimAltitude.minWorldY() + 1);
@@ -513,9 +368,7 @@ public final class SimBuildQueue {
         @Override
         public int step(int budget) {
             int written = 0;
-            // A SCAN budget as well as a write budget, for the same reason ClearJob has one: only the ring
-            // positions can ever write, so a 3x3 seal walks about three quarters of a million positions for
-            // twenty-nine thousand writes, and the write budget alone never ends the tick.
+            // A scan budget as well as a write budget (as in ClearJob): few positions write, so the write budget alone never ends the tick.
             int scanned = 0;
             while (written < budget && scanned < SCAN_BUDGET) {
                 scanned++;
@@ -553,31 +406,13 @@ public final class SimBuildQueue {
         public String stage() { return "Sealing the room"; }
     }
 
-    /**
-     * Positions a clear may LOOK at in one tick, as opposed to write.
-     *
-     * <p>Reading a block state is far cheaper than writing one, so this is much larger than the write budget -
-     * but it is finite, which is the whole point. At this rate a full 11x11 grid wipe takes a couple of seconds
-     * of visible loading instead of one very long frozen frame.
-     */
+    /** Positions a clear may LOOK at in one tick (much larger than the write budget, but finite: a full grid wipe takes a couple of seconds). */
     private static final int SCAN_BUDGET = 250_000;
 
     /**
-     * Fills a box with air, a CHUNK SECTION at a time.
-     *
-     * <p>It walked the box position by position - {@code level.getBlockState} then {@code level.setBlock} on
-     * every one of them - and both halves of that were the wrong tool. A section that holds nothing but air
-     * can say so in one call ({@code LevelChunkSection.hasOnlyAir}), and the grid's band is 385 blocks tall
-     * while a floor occupies about 80 of them, so roughly three quarters of the volume is answerable without
-     * reading a single block. The writes went the same way {@code RoomPlacer.SectionWriter} already sends the
-     * pastes: straight into the section, with the chunk and section found once instead of per block.
-     * {@code FinishJob} below already puts back what that skips - block counts, the light engine's idea of
-     * which sections are empty, and the light itself - for every chunk the write touched.
-     *
-     * <p>This is the same lesson {@code docs/SIM.md} records for the secret scan: "a block scan over a room's
-     * volume is almost always a chunk-section scan in disguise". The paste was moved off {@code setBlock} for
-     * exactly this reason in September and the clear was left behind, so a wipe cost far more per block than
-     * the floor it was wiping.
+     * Fills a box with air a CHUNK SECTION at a time: an all-air section is skipped in one {@code hasOnlyAir} call and
+     * writes go straight into the section like {@code RoomPlacer.SectionWriter}'s; {@code FinishJob} restores block
+     * counts and light for every chunk touched.
      */
     private static final class ClearJob extends CountedJob {
 
@@ -586,14 +421,7 @@ public final class SimBuildQueue {
         private final int minZ;
         private final int maxX;
         private final int maxZ;
-        /**
-         * The WHOLE world height, not the old floor's band. It was {@code SimAltitude.previousMinWorldY()..
-         * previousMaxWorldY()}, which is right only if every block in the box was written at the last build's
-         * offset - so anything left by an older build (see {@code touchedBounds}) under a top-aligned floor's
-         * band (y 121 and up) was out of reach for good. An all-air section is skipped in one
-         * {@code hasOnlyAir()} call, so the extra height costs a few hundred calls, and the clear no longer
-         * depends on {@code SimAltitude} bookkeeping at all.
-         */
+        /** The WHOLE world height, not the last floor's band: blocks left by an older build at another altitude must be reachable; all-air sections are cheap to skip. */
         private final int minY;
         private final int maxY;
         private final java.util.List<Long> chunks = new ArrayList<>();
@@ -625,11 +453,7 @@ public final class SimBuildQueue {
         public int step(int budget) {
             int written = 0;
             int scanned = 0;
-            // TWO budgets, and the second one matters more than it looks. Charging only for blocks WRITTEN was
-            // safe while this cleared a margin round one room, and became a freeze the moment it was asked to
-            // wipe the whole grid: in a void world almost every position is already air, so a tick could look
-            // at ten million of them, write nothing, spend no budget and never return. Scanning is work even
-            // when it changes nothing.
+            // Two budgets: in a void world nearly every position is already air, so a write budget alone would let one tick scan millions.
             while (written < budget && scanned < SCAN_BUDGET) {
                 if (chunkIndex >= chunks.size()) {
                     done = true;
@@ -672,9 +496,7 @@ public final class SimBuildQueue {
                             var old = section.getBlockState(x & 15, y & 15, z & 15);
                             if (old.isAir()) continue;
                             section.setBlockState(x & 15, y & 15, z & 15, air, false);
-                            // Take the old block entity with it, for the same reason the paste does: a chest
-                            // paved over behind Level.setBlock's back leaves a ChestBlockEntity attached to a
-                            // position that now holds air, and vanilla throws on the next walk of the chunk.
+                            // Take the old block entity with it, as the paste does: a stale ChestBlockEntity over air makes vanilla throw.
                             if (old.hasBlockEntity()) {
                                 chunk.removeBlockEntity(new net.minecraft.core.BlockPos(x, y, z));
                             }
@@ -693,13 +515,7 @@ public final class SimBuildQueue {
         public String stage() { return "Clearing the old map"; }
     }
 
-    /**
-     * What to run, on the server thread, once every queued room has landed.
-     *
-     * <p>Set after the rooms are queued. Replacing an existing callback is deliberate: a second build request
-     * supersedes the first, and running the old completion afterward would take the loading screen down for a
-     * build that is no longer the one in progress.
-     */
+    /** What to run on the server thread once every queued room has landed; a second build request replaces it on purpose. */
     public static synchronized void whenDone(Runnable action) { onDone = action; }
 
     /** Throws everything away - for leaving the sim mid-build. */
@@ -735,28 +551,14 @@ public final class SimBuildQueue {
                     finishedWork += job.totalWork();
                     JOBS.poll();
                 } else if (placed == 0) {
-                    // The job did a tick's worth of work and wrote nothing, which is what hitting its SCAN
-                    // budget looks like. Charging Math.max(1, placed) for that let a clear over a void world -
-                    // where almost every position is already air - run this loop a hundred and fifty thousand
-                    // times on one server tick, holding this class's monitor the whole way, while the loading
-                    // screen's own synchronized progress() waited behind it on the render thread. That is the
-                    // freeze this budget exists to prevent, re-created by the charge being wrong rather than
-                    // the budget being missing.
+                    // A job that wrote nothing hit its SCAN budget: end the tick, or a clear over a void world would loop
+                    // here thousands of times holding the monitor while progress() waits on the render thread.
                     break;
                 }
             }
             if (JOBS.isEmpty() && !touchedChunks.isEmpty()) {
-                // The finishing pass is WORK, not a formality, so it goes through the queue like everything
-                // else. killer560 (2026-09-28): "i loaded in then it froze my game and I had to close it after
-                // I actually loaded the map." Doing it in one burst meant relighting two hundred chunks on the
-                // server thread and then handing the client two hundred full chunk packets in a single tick -
-                // the client has to rebuild a mesh for every one of them, which is a freeze on his side even
-                // though the build itself had finished.
-                // The bounds are kept BEFORE the set is emptied. They are what the next build clears instead
-                // of sweeping the whole grid, and losing them here would quietly undo that - the next load
-                // would go back to four million reads and look like the speed fix had been reverted.
-                // Unioned, not replaced: a job queued by something other than a build (nothing today) must not
-                // shrink the box the next wipe clears.
+                // The finishing pass goes through the queue as paced work (one burst relights hundreds of chunks in a tick).
+                // Bounds are kept BEFORE the set is emptied (the next build clears them instead of the whole grid), unioned.
                 lastBuiltBounds = union(boundsOf(touchedChunks), lastBuiltBounds);
                 JOBS.add(new FinishJob(server, new ArrayList<>(touchedChunks)));
                 touchedChunks.clear();

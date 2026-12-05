@@ -18,26 +18,11 @@ import java.util.Locale;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * What the Dungeon Sim button opens: pick a previous run, generate a map, or load a single room.
- *
- * <p>killer560 (2026-09-28): "have it open a new menu that says load previous run create new map or load a
- * room [...] For generate new have an option for how many puzzles how many rooms to blood and if I want
- * specific rooms. For the room generator let me choose which room I want. Let there be a search bar to search
- * for rooms and filters for things like puzzles I choose and amount and 2x2 and 1x1 or whatnot."
- *
- * <p>killer560 (2026-10-15): "remove the pick what to practice and if there is a better way of using this space then
- * please use it." There is no in-between page any more: the four choices are a column down the left of one wide
- * panel and the page they pick fills the rest, so the room list or the runs are on screen the moment the menu
- * opens.
- *
- * <p>killer560 (2026-10-15): the Dungeon Sim button opens "Create a New Map" (the designer) first, and after that the
- * page he was on last this game session ({@link SimMenuNav}, which also draws the left column on the designer, so the
- * other pages stay one click away). No page name in the header and no room count under the column; the quick filter
- * chips are lit when chosen.
+ * What the Dungeon Sim button opens: a column of pages ({@link SimMenuNav}) down the left of one wide panel, the chosen
+ * page filling the rest. This class draws Previous Runs, Load a Room and Route Practice.
  */
 public class SimMenuScreen extends Screen implements MenuThemedScreen {
 
-    /** The Theme setting this screen follows (ScreenThemes; "Theme Default" = the menu's theme). */
     public static final String THEME_ID = "sim";
 
     @Override
@@ -64,13 +49,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
 
     private List<String> listed = List.of();
 
-    /**
-     * Whether the room database had finished loading when {@link #listed} was last built.
-     *
-     * <p>The type filter reads the database, which loads on a background thread and answers NORMAL for every
-     * room until it is done. A list filtered before that point would show no puzzles and never change, so the
-     * render loop rebuilds it the moment the database arrives.
-     */
+    /** Whether the room database had loaded when {@link #listed} was built; it answers NORMAL for every room until then, so the render loop rebuilds the list on arrival. */
     private boolean listedWithDatabase;
 
     private SimMenuNav nav;
@@ -93,10 +72,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
         this.mode = page == null || page == SimMenuNav.Page.DESIGNER ? SimMenuNav.Page.ROOM : page;
     }
 
-    /**
-     * What the Dungeon Sim button and /map open: the map designer the first time this game session, afterward the page
-     * he was on last (killer560, 2026-10-15).
-     */
+    /** What the Dungeon Sim button and /map open: the designer first, afterward the last page. */
     public static Screen open(Screen parent) { return SimMenuNav.open(parent); }
 
     @Override
@@ -112,7 +88,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
         contentBottom = nav.contentBottom;
         SimMenuNav.shown(mode);
         RoomLibrary.loadAsync();
-        // See SimMapEditorScreen.init - the sim runs from the main menu, where nothing else starts this.
+        // The sim runs from the main menu, where nothing else starts the database.
         com.killer560.hub.roomdatabase.RoomDatabase.ensureLoading();
 
         nav.addItems(this::addRenderableWidget, mode, parent, this::showPage);
@@ -138,22 +114,14 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
     /** Whether the database had loaded when the route-practice buttons were built - their counts need it. */
     private boolean cycleBuiltWithDatabase;
 
-    /**
-     * killer560 (2026-10-06): "when I select it then it goes to a new menu that says rooms without routes or all
-     * rooms or rooms with auto routes", plus a keybinds section for Next Room / Previous Room.
-     */
     private void buildCycle() {
         int x = contentX;
         int y = contentY + 24;
         boolean ready = com.killer560.hub.roomdatabase.RoomDatabase.isReady();
         cycleBuiltWithDatabase = ready;
         SimRoomDrills.preload();
-        // All Rooms' own filters (killer560, 2026-10-07): the same Filters panel as the designer and Load a Room, on
-        // SimRoomFilters.CYCLE. The counts below are after them.
         filtersButton(SimRoomFilters.CYCLE, "Narrows the rooms /next and /back step through.",
                 contentX + contentW - filtersWidth(), contentY);
-        // Sized to their labels, not stretched across the page (killer560, 2026-10-15: the buttons "span the whole panel
-        // width - make them sensibly sized").
         int w = cycleButtonWidth();
         for (SimRoomCycle.Choice c : SimRoomCycle.Choice.values()) {
             String count = ready ? " (" + SimRoomCycle.roomsFor(c).size() + ")" : " §7(loading...)";
@@ -166,11 +134,9 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
             addRenderableWidget(button);
             y += 24;
         }
-        // Keybinds: Next Room and Previous Room, the same as /next and /back, only inside the sim. Unbound by
-        // default. Esc cancels, Backspace clears; a mouse button can be one. Under the KEYBINDS heading drawn in render.
+        // Next Room / Previous Room keys (same as /next and /back, sim only, unbound by default), under the KEYBINDS heading.
         y = cycleKeybindsY() + 16;
         int kw = keyButtonWidth();
-        // Previous Room on the left, Next Room on the right (killer560, 2026-10-13).
         addRenderableWidget(SettingsButtonWidget.builder(keyLabel("Next Room", 1, SimRoomCycle.getNextKey()), b -> {
             capturing = 1;
             b.setMessage(Component.literal("Next Room: §ePress any key..."));
@@ -231,12 +197,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
         int x = contentX;
         int y = contentY;
         int right = contentX + contentW;
-        // killer560 (2026-10-07): "the single room should have the same filter option." The Routes, shape and
-        // Puzzles buttons that sat here (2026-09-30, 2026-10-05) are rows of the shared Filters panel now, on
-        // Load a Room's own SimRoomFilters.PICKER; the button sits beside the search box.
-        // killer560 (2026-10-15): "have a sort button as well as filter for things like secret count room size, ect."
-        // Sort beside the search, and the rows used most (Size, Secrets, Kind) out on the page as well as in the
-        // panel - the same SimRoomFilters.PICKER, so the two always agree.
+        // Sort and Filters sit beside the search; the quick chips share SimRoomFilters.PICKER with the panel.
         int fw = filtersWidth();
         int sw = sortWidth();
         search = new ThemedEditBox(this.font, x, y, right - x - fw - sw - 8, 18, Component.literal("Search"));
@@ -256,10 +217,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
         refreshRoomList();
     }
 
-    /**
-     * Sorts the room list by {@code sort}; {@code descending} null takes that key's natural direction (counts biggest
-     * first). Saved, so the list comes back sorted the same way.
-     */
+    /** Sorts and saves the room sort; {@code descending} null takes the key's natural direction. */
     private void setRoomSort(SimMenuPrefs.RoomSort sort, Boolean descending) {
         prefs.roomSort = sort;
         prefs.roomDescending = descending != null ? descending : defaultDescending(sort);
@@ -272,8 +230,6 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
     private void quickFilters(int x, int y, int right) {
         SimRoomFilter f = SimRoomFilters.PICKER;
         List<SettingsButtonWidget> chips = new ArrayList<>();
-        // Every chip says whether it is on (killer560, 2026-10-15: "it is really hard to tell which filters are selected"):
-        // lit in the accent with bright text when chosen, recessed and dim when not - the Filters panel's own chip look.
         for (String size : SimRoomFilter.SIZES) {
             chips.add(SettingsButtonWidget.builder(Component.literal(size), b -> {
                 f.toggleSize(size);
@@ -367,10 +323,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
         addRenderableWidget(filtersButton(this, filter, note, x, y, filtersWidth(), 18));
     }
 
-    /**
-     * A Filters button for {@code filter}: lit while any chip is chosen, its count the chips chosen
-     * ({@link SimRoomFilter#selectedCount}), so it matches what the panel shows lit. Shared with the designer.
-     */
+    /** A Filters button for {@code filter}, lit with the chosen-chip count; shared with the designer. */
     static SettingsButtonWidget filtersButton(Screen owner, SimRoomFilter filter, String note, int x, int y, int w, int h) {
         int chosen = filter.selectedCount();
         return SettingsButtonWidget.builder(Component.literal(chosen == 0 ? "Filters" : "Filters (" + chosen + ")"),
@@ -379,18 +332,12 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
                 .bounds(x, y, w, h).toggle(chosen > 0).build();
     }
 
-    /**
-     * Applies the search box and the filters.
-     *
-     * <p>Filtered from the captured library rather than from a hardcoded room list: the sim can only load a room
-     * it has, so offering one it does not would be offering a button that cannot work.
-     */
+    /** Applies the search box and filters to the captured library (the sim can only load rooms it has). */
     private void refreshRoomList() {
         String query = search == null ? "" : search.getValue().toLowerCase(Locale.ROOT).trim();
         List<String> out = new ArrayList<>();
         for (String name : RoomLibrary.names()) {
             if (!query.isEmpty() && !name.toLowerCase(Locale.ROOT).contains(query)) continue;
-            // The shared filter (SimRoomFilter): types come from the room database, never from the name.
             if (!SimRoomFilters.PICKER.matches(name)) continue;
             out.add(name);
         }
@@ -409,10 +356,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
         };
     }
 
-    /**
-     * The order the room list is in. Every key falls back to the name, so rooms that tie (most share a size) stay
-     * alphabetical whichever way the key runs.
-     */
+    /** The room list order; every key falls back to the name so ties stay alphabetical. */
     static java.util.Comparator<String> roomOrder(SimMenuPrefs.RoomSort sort, boolean descending) {
         java.util.Comparator<String> byName = String.CASE_INSENSITIVE_ORDER;
         java.util.Comparator<String> key = switch (sort) {
@@ -430,11 +374,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
         return sort == SimMenuPrefs.RoomSort.NAME ? key : key.thenComparing(byName);
     }
 
-    /**
-     * Where a room sorts in the Routes column, smallest first: "-" (a room the routes view leaves out and has no route)
-     * 0, "no routes" 1, then its node count above that. killer560 (2026-10-15): the two zero kinds were interleaved by
-     * name; now "-" comes first, then "no routes", then the rooms with nodes - and descending turns all of it round.
-     */
+    /** Routes sort rank, smallest first: "-" 0, "no routes" 1, then node count above that. */
     static int routeRank(String name) {
         int nodes = SimRoomRoutes.routeNodes(name);
         if (nodes > 0) return 1 + nodes;
@@ -488,15 +428,8 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
     private int colsFont;
 
     /**
-     * The columns, laid out right to left so the name gets whatever is left. killer560 (2026-10-15): "you have so
-     * much space can you make better use of it on this page" - the type, size, secrets, crypts and routes that used to
-     * be one "no routes" word at the far end of each row.
-     *
-     * <p>killer560 (2026-10-15): "sometimes this text can overlap so make that something that can't happen" - the
-     * widths were fixed numbers, and "Crypts ▼" (the sort arrow) is wider than the 34 Crypts had, so it ran into
-     * "Secrets". Every side column is now as wide as the widest thing it can show - its heading with either arrow, and
-     * every listed room's cell - with {@link #COL_GAP} between columns. Name takes what is left and ellipsizes; when
-     * that would be too little, a column goes (Type, Crypts, Size, Secrets, then Routes) rather than anything overlap.
+     * The columns, laid out right to left. Each side column is as wide as its widest text (heading with either arrow,
+     * every room's cell); Name takes the rest, and when that is too little columns drop per {@link #DROP_ORDER}.
      */
     private List<Col> columns() {
         boolean ready = com.killer560.hub.roomdatabase.RoomDatabase.isReady();
@@ -559,9 +492,6 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
             case SECRETS -> ready ? String.valueOf(SimRoomFilter.secretsOf(name)) : "-";
             case CRYPTS -> ready ? String.valueOf(SimRoomFilter.cryptsOf(name)) : "-";
             case ROUTES -> {
-                // Each room's Auto Routes at a glance: a node count when it has a route, "no routes" when it is one
-                // worth routing that has none, a dash for the rooms the routes view leaves out (puzzles, Blood,
-                // Entrance, Fairy, 0 secrets).
                 String marker = routeMarker(name);
                 yield marker == null ? "-" : marker;
             }
@@ -624,9 +554,6 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
                     }
                 }
             }
-            // killer560 (2026-10-15): "my mouse can be all the way out to the right side of the page not hovering
-            // anything and it will still select a room if i click and it only should if i am on the right room."
-            // The old test looked at the y alone, so any x on the screen picked the row at that height.
             int row = roomAt(event.x(), event.y());
             if (row >= 0) {
                 SimBuilder.buildSingleRoom(this.minecraft, listed.get(row));
@@ -648,9 +575,6 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        // The menu theme (screen sweep, 2026-10-13): the menu's panel and header bar, lists in a recessed well with
-        // hover / selected rows, every color from the active theme. No page name at the right of the bar any more
-        // (killer560, 2026-10-15): the lit entry in the left column already says which page this is.
         themedBounds = new int[]{panelX, panelY, panelW, panelH};
         nav.drawFrame(g, this.width, this.height);
         switch (mode) {
@@ -660,7 +584,6 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
                 }
                 ScreenChrome.section(g, "PRACTICE SET", contentX, contentY + 5,
                         contentX + contentW - filtersWidth() - 8, false);
-                // killer560 (2026-10-15): "remove the top text and the no puzzles blood text stuff."
                 ScreenChrome.section(g, "KEYBINDS (sim only)", contentX, cycleKeybindsY(), contentX + contentW, false);
             }
             case ROOM -> drawRoomList(g, mouseX, mouseY);
@@ -761,12 +684,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
     private static final int CARD_H = 56;
     private static final int CARD_GAP = 6;
 
-    /**
-     * killer560 (2026-10-15): "this page should have a small pic of the dungeon map with the info and it can be sorted
-     * a different way to look better as well [...] i should click onto run then it shows more detail about said run."
-     * Cards: the map as a thumbnail beside floor, score, time, date, party and secrets; Sort (Newest, Oldest, Best Score,
-     * Fastest, Floor) and Floor beside each other above them. A card opens the run's own page; Load This Run is there.
-     */
+    /** Run cards (map thumbnail plus info) under Sort and Floor buttons; a card opens the run's page, which has Load This Run. */
     private void buildPrevious() {
         if (detail != null) {
             addRenderableWidget(SettingsButtonWidget.builder(Component.literal("< Runs"), b -> {
@@ -868,7 +786,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
         int top = cardsTop();
         int h = cardsHeight();
         String count = runs.size() + (runs.size() == 1 ? " run" : " runs");
-        // Right of Sort and Floor, and only when it fits there: on a narrow page it would run under the Floor button.
+        // Only when it fits right of Sort and Floor.
         int countX = contentX + contentW - this.font.width(count);
         if (countX >= contentX + runButtonsWidth() + COL_GAP) {
             MenuStyle.text(g, count, countX, contentY + 5, MenuStyle.DIM);
@@ -941,7 +859,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
         return Math.max(6, Math.min(14, Math.min(byWidth, areaH / RunRecordGrid.GRID)));
     }
 
-    /** The 11 of the run map's 11x11, without importing the record into every line above. */
+    /** The run map's grid size. */
     private static final class RunRecordGrid {
         static final int GRID = com.killer560.hub.runsummary.RunRecord.MapSnapshot.GRID;
     }

@@ -13,63 +13,31 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Reads the floor back out of the world and checks each room really is the room it was meant to be.
+ * Reads the floor back out of the world and checks each room really is the room it was meant to be. Every other build
+ * check compares the build's own inputs; this one samples the blocks actually written inside each room's footprint
+ * against the capture that should be there.
  *
- * <h2>Why this exists</h2>
- *
- * <p>killer560 (2026-09-30): "I am standing in Crypt but the room generated isnt crypt", "this is a rare room
- * i do not remember whcih but it isnt waterfall", "it feels like almost every room was generated wrong."
- *
- * <p>Every check the build already ran said it was fine, and they all shared one blind spot: they checked the
- * build's own INPUTS against each other. The door audit compares measured door masks with the layout's door
- * cells; the secret audit compares database coordinates with the room's box; the map is published from the
- * same cell array the paste read. Not one of them looks at a block that was actually written, so a paste that
- * put the wrong blocks down, or put them in the wrong place, would pass all three in silence - and did.
- *
- * <p>This is the missing half: after the last block lands, sample the world inside each room's own footprint
- * and compare it against the capture that was supposed to be pasted there. It is the only check in the build
- * whose answer comes from the world rather than from the plan, which is exactly what makes it worth its cost.
- *
- * <h2>Reading the number it prints</h2>
- *
- * <p>A healthy room does NOT score 100%, and expecting it to would make this useless. Doorways are carved
- * after the paste, unused ones are bricked up, secret chests and markers are written in, and a wither door
- * becomes barriers - so a few per cent of any room is legitimately not what the capture holds. What cannot
- * happen legitimately is a room that mostly disagrees: two captures of different rooms share their walls and
- * floors and still only reach about ninety per cent (measured across his 134 captures on 2026-09-30), so a
- * room pasted from the wrong capture, or a quarter turn out, or half-written, falls far below anything the
- * post-paste edits can explain.
- *
- * <p>The threshold is therefore deliberately low. This is a smoke alarm, not a ruler: it should never fire on
- * a working build, and when it does fire the room is wrong in a way he can see from where he is standing.
+ * <p>A healthy room does not score 100% (doorways, bricked doors, chests, markers and barriers are written after the
+ * paste), but two different rooms still only agree about 90%, so the threshold is deliberately low: a smoke alarm that
+ * never fires on a working build.
  */
 public final class SimBuildAudit {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-roomsim");
 
-    /**
-     * Below this share of sampled blocks matching, the room is reported.
-     *
-     * <p>Chosen under the noise floor rather than near it - see the class doc on why two different rooms can
-     * still agree about ninety per cent of the time. A room at 70% is not a room with a few chests added.
-     */
+    /** Below this share of sampled blocks matching, the room is reported (under the noise floor, see the class doc). */
     private static final double REPORT_BELOW = 0.70;
 
-    /** Roughly how many positions to look at per room. A floor of 24 rooms is then about 70,000 reads. */
+    /** Roughly how many positions to look at per room. */
     private static final int SAMPLES_PER_ROOM = 3000;
 
-    /** A room as it was pasted - what the audit needs to find it again. */
+    /** A room as it was pasted. */
     private record Pasted(RoomLibrary.Room room, int gridX, int gridZ, int rotation) {
     }
 
     private static final List<Pasted> PASTED = new ArrayList<>();
 
-    /**
-     * The last floor's scores, as {@code "Room=87"} per room, newest build only.
-     *
-     * <p>Exposed so a gametest can assert on the audit rather than on the build's own inputs, which is the
-     * whole reason this class exists. A test that only re-checked the plan would share the blind spot.
-     */
+    /** The last floor's scores, as {@code "Room=87"} per room, newest build only (for gametests). */
     private static final List<String> LAST_SCORES = new ArrayList<>();
     private static int lastBelowThreshold = -1;
 
@@ -94,12 +62,7 @@ public final class SimBuildAudit {
         PASTED.add(new Pasted(room, gridX, gridZ, rotation));
     }
 
-    /**
-     * Checks every room of the floor that was just built, and says so.
-     *
-     * <p>Server thread, after the last paste: it reads blocks, so it has to be, and it has to be after or it
-     * would be measuring a half-built floor and reporting the build against itself.
-     */
+    /** Checks every room of the floor just built. Server thread, after the last paste. */
     public static void verify(ServerLevel level) {
         List<Pasted> rooms;
         synchronized (SimBuildAudit.class) {
@@ -113,7 +76,7 @@ public final class SimBuildAudit {
         for (Pasted p : rooms) {
             double share = matchShare(level, p);
             if (share < 0) {
-                continue;   // nothing comparable in that room - say nothing rather than invent a score
+                continue;   // nothing comparable
             }
             int percent = (int) Math.round(share * 100);
             scores.add(p.room().name + "=" + percent);
@@ -143,20 +106,14 @@ public final class SimBuildAudit {
         }
     }
 
-    /**
-     * What share of the sampled positions in this room hold the block the capture says.
-     *
-     * @return the share, or -1 when there was nothing worth comparing
-     */
+    /** The share of sampled positions in this room holding the block the capture says, or -1 when nothing was comparable. */
     private static double matchShare(ServerLevel level, Pasted p) {
         RoomLibrary.Room room = p.room();
         BlockPos origin = DungeonLayout.cellCenter(p.gridZ() * DungeonLayout.GRID + p.gridX());
         int worldX0 = origin.getX() - RoomLibrary.TILE / 2 - room.margin;
         int worldZ0 = origin.getZ() - RoomLibrary.TILE / 2 - room.margin;
 
-        // The captured band is taller than the room, and the top of it is air in every room, which would
-        // agree with a wrong room just as happily. Sampling the occupied part is what makes the number mean
-        // something: it is the walls, floor and ceiling that differ between rooms.
+        // The captured band's top is air in every room and would agree with a wrong room: sample the occupied part.
         int minY = room.contentMinY();
         int maxY = room.contentMaxY();
         if (maxY < minY) return -1;
@@ -171,7 +128,7 @@ public final class SimBuildAudit {
                 for (int z = 0; z < room.sizeZ; z++, index++) {
                     if (index % stride != 0) continue;
                     if (!room.seenColumn[z * room.sizeX + x]) {
-                        continue;   // never captured, so the world holds the red marker and not this
+                        continue;   // never captured: the world holds the red marker
                     }
                     short paletteIdx = room.at(x, y, z);
                     if (paletteIdx < 0 || paletteIdx >= room.palette.size()) continue;
@@ -179,13 +136,11 @@ public final class SimBuildAudit {
                     BlockState state = level.getBlockState(new BlockPos(
                             worldX0 + local[0], SimAltitude.toWorld(y), worldZ0 + local[1]));
                     checked++;
-                    // The BLOCK, not the state: the paste turns each block's facing with the room, and a
-                    // stair that came out facing the wrong way is a different fault from a room that is not
-                    // there at all. This one is about identity.
+                    // The BLOCK, not the state: the paste turns facings with the room.
                     String want = room.palette.get(paletteIdx);
                     int bracket = want.indexOf('[');
                     if (bracket >= 0) {
-                        want = want.substring(0, bracket);   // the palette holds the full state
+                        want = want.substring(0, bracket);   // strip the state
                     }
                     String got = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
                     if (want.equals(got) || sameAir(want, got)) {

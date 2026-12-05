@@ -11,21 +11,8 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * One mimic per map, and a way to see which chests could have been it.
- *
- * <p>killer560 (2026-09-28): "make sure it has 1 mimic per map with mimic logic and make it customly on that
- * sim show any chest that can be a mimic. Not all chests can but if they can label them differently than
- * regular chests."
- *
- * <p>The second half is the useful half, and it is something the real game cannot give him. On Hypixel you find
- * the mimic by opening chests until one bites. Here every chest that was ELIGIBLE is marked, so he can see the
- * shape of the problem - which rooms were ever in play and which chests he can stop checking - and practice the
- * route that covers them rather than the route he happened to take.
- *
- * <p><b>Which chests are eligible.</b> A mimic does not appear in the entrance, in blood, in a fairy room, in a
- * puzzle or in a trap. Those are recognized from the ROOM NAME, which is what the sim has, and the matching is
- * deliberately generous: a room wrongly excluded silently shrinks the candidate set and would teach him to skip
- * a chest that really can bite, which is the more expensive mistake of the two.
+ * One mimic per map (Floor 5 and up), chosen from the eligible chests. No mimic in the entrance, blood, fairy, puzzle
+ * or trap rooms; matching is deliberately generous, since wrongly excluding a room would shrink the candidates.
  */
 public final class SimMimic {
 
@@ -38,17 +25,7 @@ public final class SimMimic {
         "entrance", "blood", "fairy", "puzzle", "trap", "boss"
     };
 
-    /**
-     * Every chest that could have been the mimic on this map.
-     *
-     * <p>Concurrent, and ACTUALLY concurrent, which an earlier version only claimed to be: it was
-     * {@code Collections.newSetFromMap(new LinkedHashMap<>(){...})} with a comment saying it existed to stop a
-     * ConcurrentModificationException, and {@code newSetFromMap} adds no synchronization at all. Kept concurrent
-     * now that {@code SimMimicRenderer} is gone, because the two sides still do not share a thread: a build's
-     * completion callback adds secret chests from the integrated SERVER thread while the picker reads the set.
-     * A CopyOnWriteArraySet is genuinely safe to iterate under concurrent writes and keeps the insertion order
-     * the picker relies on. The set is a few dozen chests, so copy-on-write costs nothing here.
-     */
+    /** Every chest that could be the mimic. Copy-on-write: a build adds from the server thread while the picker reads, and the picker relies on insertion order. */
     private static final Set<BlockPos> CANDIDATES = new java.util.concurrent.CopyOnWriteArraySet<>();
 
     /** The one that actually is. */
@@ -60,15 +37,9 @@ public final class SimMimic {
     private static volatile BlockPos mimicAt;
 
     /** Chests already counted, so re-opening one does not count twice. */
-    // Added to on the render thread (the chest-open hook below), cleared on the server thread by a build's reset.
     private static final Set<BlockPos> OPENED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /**
-     * Puzzle reward chests (Water Board's, Boulder's): opening one is the puzzle's reward, not a secret - the room
-     * database lists no secrets for either room, so counting them made the run's secret total read high. Added on
-     * the server thread when the puzzle places the chest, read on the render thread by the hook below. Not cleared
-     * by {@link #reset}: a puzzle can place its chest before a build's reset runs, so each puzzle removes its own.
-     */
+    /** Puzzle reward chests (Water Board's, Boulder's): not secrets. Not cleared by {@link #reset}, since a puzzle can place its chest before a reset; each puzzle removes its own. */
     private static final Set<BlockPos> PUZZLE_REWARDS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /** Marks a puzzle's reward chest, so opening it is not counted as a secret. */
@@ -83,23 +54,17 @@ public final class SimMimic {
     /** Hooks chest interaction so opening one can be the mimic. */
     public static void register() {
         net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
-            // ON THE SERVER, when the use-on-block packet arrives - the sim answers packets, as Hypixel's server does.
-            // This was the CLIENT's copy of the event, which queued the mimic's spawn onto the server from the render
-            // thread; a click that did not go through the client's gameMode (Secret Aura's), followed a tick later by
-            // Kill Mimic's Hyperion, could then reach the server BEFORE the mimic existed, and the one Wither Impact
-            // hit nothing (2026-10-11, testkit 96-ar-644: the mimic left alive in one aura run of five, and the log
-            // showing the Kill Mimic use before "mimic spawned").
+            // Server side, when the use-on-block packet arrives, so a click that skips the client's gameMode still spawns the mimic first.
             if (player instanceof net.minecraft.server.level.ServerPlayer sp && SimAbilities.simServer(sp)) {
                 net.minecraft.core.BlockPos pos = hit.getBlockPos();
-                // A chest is a secret whether or not it bites. Counted here rather than in a second hook: one
-                // place that sees a chest click is easier to keep honest than two that must agree.
+                // A chest is a secret whether or not it bites.
                 if ((level.getBlockState(pos).is(Blocks.CHEST) || level.getBlockState(pos).is(Blocks.TRAPPED_CHEST))
                         && !PUZZLE_REWARDS.contains(pos) && OPENED.add(pos.immutable())) {
                     SimScore.secretFound(pos.immutable());
                 }
                 openOnServer((net.minecraft.server.level.ServerLevel) level, pos);
             }
-            // Never consumes the interaction: the chest should still open. This only decides whether it bites.
+            // PASS: the chest still opens.
             return net.minecraft.world.InteractionResult.PASS;
         });
     }
@@ -111,9 +76,7 @@ public final class SimMimic {
         for (String bad : INELIGIBLE) {
             if (lower.contains(bad)) return false;
         }
-        // A puzzle's name rarely says "puzzle" (Tic Tac Toe, Quiz, Boulder...): ask the room database for its type.
-        // Tic Tac Toe's reward chest bit in fullclear-1016 run 047, and Kill Mimic then used the sceptre for 5 s while
-        // Auto Tic Tac Toe warped him back to the board, 9 blocks off.
+        // A puzzle's name rarely says "puzzle" (Tic Tac Toe, Quiz...): ask the room database for its type.
         com.killer560.hub.roomdatabase.RoomEntry entry = com.killer560.hub.roomdatabase.RoomDatabase.lookupByName(roomName);
         if (entry != null && entry.type != null) {
             String type = entry.type.toLowerCase(Locale.ROOT);
@@ -136,21 +99,13 @@ public final class SimMimic {
     /** Records a chest that could be the mimic, as a room is placed. */
     public static void addCandidate(BlockPos pos) { CANDIDATES.add(pos.immutable()); }
 
-    /**
-     * Picks the one chest that is the mimic, once the whole map is placed.
-     *
-     * <p>Chosen after everything is down rather than while placing, because "one per map" cannot be decided a
-     * room at a time - picking as you go gives the first eligible room a far better chance than the last.
-     */
+    /** Picks the one mimic chest once the whole map is placed (picking per room would favor early rooms). */
     public static void chooseForMap(net.minecraft.server.level.ServerLevel level) { chooseForMap(level, null); }
 
     /** The chest chosen as this map's mimic, or null when it has none. */
     public static BlockPos chosen() { return mimic; }
 
-    /**
-     * As {@link #chooseForMap(net.minecraft.server.level.ServerLevel)}, but {@code prefer} is the mimic when it is
-     * still a candidate: {@code /reset} rebuilds a solo room exactly as it was loaded, mimic included.
-     */
+    /** As above, but {@code prefer} is the mimic when still a candidate ({@code /reset} keeps it). */
     public static void chooseForMap(net.minecraft.server.level.ServerLevel level, BlockPos prefer) {
         mimic = null;
         found = false;
@@ -160,17 +115,13 @@ public final class SimMimic {
             return;
         }
         if (CANDIDATES.isEmpty()) {
-            // Loud, because "exactly one per run" is his rule and a run with none is the rule being broken,
-            // not a quiet variation. It means every room on the floor was ineligible or chestless, which is a
-            // generator problem rather than a mimic one.
+            // Loud: every room was ineligible or chestless, a generator problem.
             LOGGER.warn("Sim mimic: {} should have one and there is no eligible chest on the floor to be it",
                     SimState.floorLabel());
             return;
         }
-        // On Hypixel the mimic is always one of the room's SECRET chests - a database position - and that is where the
-        // map's mimic check (MapPainter.hasLiveMimic) and Secret Waypoints look for its trapped chest. A chest baked
-        // into a capture away from every database position could be picked before 2026-10-13, and the map then had
-        // to be told the cell by a sim-only branch. Only when no secret chest is a candidate does any chest do.
+        // The mimic is a room's SECRET chest (a database position), where MapPainter.hasLiveMimic and Secret Waypoints
+        // look; any other chest only when no secret chest is a candidate.
         List<BlockPos> pool = new ArrayList<>();
         for (BlockPos c : CANDIDATES) {
             if (SimSecrets.PLACED_CHESTS.contains(c)) {
@@ -183,11 +134,10 @@ public final class SimMimic {
         mimic = prefer != null && pool.contains(prefer) ? prefer : pool.get(RNG.nextInt(pool.size()));
         LOGGER.info("Sim mimic: 1 of {} candidate chest(s) on {}, at {}",
                 pool.size(), SimState.floorLabel(), mimic);
-        // On Hypixel the mimic's chest is a TRAPPED chest - that is how the map, Secret Waypoints and Auto Routes'
-        // Kill Mimic tell it apart - so the chosen one becomes one, facing the way it did.
+        // The mimic's chest is a trapped chest (how the map, Secret Waypoints and Kill Mimic tell it apart).
         var state = level.getBlockState(mimic);
         if (SimSecretItems.trapPendingChest(mimic)) {
-            // A secret chest that appears when he comes near (2026-10-18): it appears as the trapped one.
+            // A secret chest that appears when the player comes near appears as the trapped one.
             LOGGER.info("Sim mimic: its chest appears when he comes near it");
         } else if (state.is(Blocks.CHEST)) {
             level.setBlockAndUpdate(mimic, Blocks.TRAPPED_CHEST.defaultBlockState()
@@ -196,17 +146,7 @@ public final class SimMimic {
         }
     }
 
-    /**
-     * Whether this floor gets a mimic at all.
-     *
-     * <p>killer560 (2026-10-01): "always and only make 1 mimic per run. except if you are on floor 4 or below
-     * then it should never have one." So it is a property of the FLOOR, not of chance: F5 and up have exactly
-     * one, everything below has none, and there is no roll either way.
-     *
-     * <p>Note this is Floor 5, one lower than {@code SimScore}'s bonus note (which says VI and above, from the
-     * wiki). His rule is the one implemented, because the sim is his practice tool; the two are flagged here
-     * rather than quietly reconciled.
-     */
+    /** Whether this floor gets a mimic: F5 and up exactly one, below none (one lower than {@code SimScore}'s bonus note, on purpose). */
     private static boolean floorHasMimic() {
         String floor = SimState.floorLabel();
         if (floor == null || floor.length() < 2 || floor.charAt(0) != 'F') {
@@ -219,14 +159,7 @@ public final class SimMimic {
         }
     }
 
-    /**
-     * The chest at {@code pos} was opened, on the server thread: when it is the mimic, it bites, in the same tick.
-     *
-     * <p>As on Hypixel: the trapped chest goes and a baby zombie - the mimic - stands where it was. The mimic counts
-     * toward the score's bonus (the same two points it is worth on a real floor) when it DIES, not when the chest
-     * opens ({@link #tickServer}), so a client feature that watches the mimic die (the score calculator, Auto Routes'
-     * Kill Mimic) has something to see.
-     */
+    /** The chest at {@code pos} was opened (server thread): the mimic bites in the same tick, as a baby zombie. It scores when it dies ({@link #tickServer}), not on opening. */
     static boolean openOnServer(net.minecraft.server.level.ServerLevel level, BlockPos pos) {
         if (found || mimic == null || !mimic.equals(pos)) return false;
         found = true;
@@ -234,7 +167,7 @@ public final class SimMimic {
         level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
         mimicMob = SimMobs.spawnMimic(level, at);
         mimicAt = at;
-        // Logged, never said: Hypixel sends no chat line for a mimic (killer560, 2026-10-16: "in sim remove the mimic line").
+        // Logged, never said: Hypixel sends no chat line for a mimic.
         LOGGER.info("Sim mimic: chest at {} opened, mimic {} spawned", at.toShortString(), mimicMob);
         return true;
     }

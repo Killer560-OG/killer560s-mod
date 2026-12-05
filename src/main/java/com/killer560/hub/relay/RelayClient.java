@@ -28,49 +28,32 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * The mod's connection to {@code killer560s-mod-relay} - a private channel between mod users that Hypixel never
- * sees, because the bytes never go through Hypixel. Built on {@link java.net.http.HttpClient}'s own WebSocket,
- * so there is no new dependency.
- * <p>
- * <b>Threading.</b> Nothing here ever runs on the render or client thread. One daemon scheduler thread
- * ({@code killer560smod-relay}) owns the whole state machine; {@link HttpClient} gets its own daemon pool for
- * the handshake and the socket. {@link #update} is the only method the game loop calls and it does nothing at
- * all unless something actually changed - no allocation, no locks, no network.
- * <p>
- * <b>When the relay is unreachable the mod behaves as if the feature were off.</b> Reconnects are backed off
- * (2s doubling to a 2-minute cap, with jitter) so it never spins, and an outage produces exactly one message to
- * the player and then silence - see {@code reportedFailure}.
- * <p>
- * <b>What leaves the client:</b> the handshake described in {@link RelayAuth}, and afterward only the chat
- * lines the player typed into {@code /killer560 chat}, a keep-alive ping, and the room name (a hash - see
- * {@link RelayRoom}). No telemetry, no inventory, no position, no run data unless a feature explicitly calls
- * {@link #sendData}.
+ * The mod's WebSocket connection to the relay, a private channel between mod users. Nothing here runs on the render
+ * or client thread: one daemon scheduler thread owns the state machine, and {@link #update} (the only call from the
+ * game loop) does nothing unless something changed. When the relay is unreachable it reconnects with backoff and
+ * reports one failure per outage. Beyond the {@link RelayAuth} handshake only typed chat lines, a keep-alive ping, the
+ * hashed room name and explicit {@link #sendData} calls leave the client.
  */
 public final class RelayClient {
 
     public enum State {
-        /** Mod Chat is off, or you are not in a world. */
         OFF,
-        /** On, but no deployed relay URL has been set yet - deliberately does not even try to connect. */
         NO_URL,
-        /** On, with a URL, but the caller couldn't compute a room yet (Party mode while alone; Lobby mode
-         *  before Hypixel's instance id is known) - deliberately does not connect anywhere else instead of
-         *  guessing a wider room. See {@link com.killer560.hub.relay.RelayRoom}'s class doc. */
+        /** No room computable yet (Party mode alone, Lobby id unknown); never connects to a wider room instead. */
         NO_ROOM,
         CONNECTING,
         CONNECTED,
-        /** Down, waiting out the backoff. */
+        /** Waiting out the backoff. */
         RETRYING
     }
 
     private static final Logger LOGGER = ModLog.get("killer560smod-relay");
 
-    /** The relay's own limit (Worker {@code room.ts}); truncating here keeps the reported length honest. */
+    /** The relay's own limit. */
     private static final int MAX_CHAT_CHARS = 512;
     static final long KEEPALIVE_SECONDS = 30L;
     private static final long BACKOFF_BASE_MS = 2_000L;
     private static final long BACKOFF_CAP_MS = 120_000L;
-    /** Re-authenticating costs two HTTP round trips, so a still-valid token is reused until it is nearly up. */
     private static final long TOKEN_REUSE_MARGIN_MS = 5 * 60_000L;
 
     static final ScheduledExecutorService WORKER =
@@ -85,21 +68,14 @@ public final class RelayClient {
     private static final RelayListener NO_LISTENER = new RelayListener() {
     };
 
-    /** Secondary listeners that get every callback alongside the primary one set via {@link #setListener}.
-     *  Added for {@code com.killer560.hub.partydata} (party dungeon-data sharing, see
-     *  {@code killer560s-mod-relay/PROTOCOL.md}'s {@code dg.v1.*} keys): Mod Chat already owns the single
-     *  {@link #setListener} slot, and replacing it would silently break Mod Chat instead of adding a second
-     *  consumer of {@code data} packets. Copy-on-write because dispatch (the socket's own thread, via WORKER)
-     *  and registration (a feature's {@code register()}, on the client thread at startup) never overlap in
-     *  volume - this list is written once or twice per session and read on every packet. */
+    /** Listeners that get every callback alongside the primary one (Mod Chat owns the {@link #setListener} slot). */
     private static final java.util.concurrent.CopyOnWriteArrayList<RelayListener> extraListeners =
             new java.util.concurrent.CopyOnWriteArrayList<>();
 
     // Written by the client tick, read by WORKER.
     private static volatile boolean wantOn;
     private static volatile String wantUrl = "";
-    /** Empty means "no room computed yet" - see {@link State#NO_ROOM}. There is no longer a default room to
-     *  fall back to (killer560, 2026-09-20: no global option). */
+    /** Empty means no room computed yet ({@link State#NO_ROOM}). */
     private static volatile String wantRoom = "";
 
     // Written by WORKER (and the socket callbacks), read from anywhere including the GUI.
@@ -115,11 +91,9 @@ public final class RelayClient {
     private static String connectedRoom = "";
     private static RelayAuth.Token token;
     private static String tokenUrl = "";
-    /** The account the cached token was issued to: a token is only ever reused for that same account. */
     private static String tokenAccount = "";
     private static int attempt;
-    /** Bumped on every (re)connect so a callback from a socket we already abandoned can be ignored. Volatile
-     *  because the socket callbacks compare against it from the HTTP client's own threads. */
+    /** Bumped on every (re)connect so callbacks from an abandoned socket are ignored. */
     private static volatile long generation;
     private static boolean reportedFailure;
     private static ScheduledFuture<?> retry;
@@ -132,10 +106,7 @@ public final class RelayClient {
 
     public static void setListener(RelayListener value) { listener = value == null ? NO_LISTENER : value; }
 
-    /**
-     * Drops the cached relay token and reconnects both relay sockets, so they sign in again as the account swapped to:
-     * a socket left open would keep speaking (and being listed) as the previous account (spotreal-1106).
-     */
+    /** Drops the cached token and reconnects both relay sockets as the account swapped to. */
     public static void forgetToken() {
         WORKER.execute(() -> {
             token = null;
@@ -154,21 +125,16 @@ public final class RelayClient {
         return user == null || user.getProfileId() == null ? "" : user.getProfileId().toString();
     }
 
-    /** Adds a listener alongside the primary one instead of replacing it - see {@link #extraListeners}. */
     public static void addListener(RelayListener value) {
         if (value != null) {
             extraListeners.add(value);
         }
     }
 
-    /**
-     * Tell the relay what it should be doing. Safe (and intended) to call from a client tick: it returns
-     * immediately unless the answer actually changed, and all the real work happens on the relay's own thread.
-     */
+    /** Safe from a client tick: returns at once unless the wanted state changed. */
     public static void update(boolean on, String baseUrl, String room) {
         String url = RelayEndpoint.normalise(baseUrl);
-        // null/blank means the caller (ModChatFeature) couldn't compute a room - go NO_ROOM in reconcile()
-        // rather than inventing a fallback. See RelayRoom's class doc on the removed Global option.
+        // A null or blank room means none could be computed: reconcile() goes NO_ROOM.
         String target = room == null || room.isBlank() ? "" : room;
         if (on == wantOn && url.equals(wantUrl) && target.equals(wantRoom)) return;
         wantOn = on;
@@ -177,9 +143,7 @@ public final class RelayClient {
         WORKER.execute(RelayClient::reconcile);
     }
 
-    /** @return false if nothing was sent (not connected) - the caller must say so rather than fall back. */
-    /** Tells the relay which variant this build is and whether, and as which variant, it shows itself to others.
-     *  Mod User Tag (killer560, 2026-10-19). The relay decides what is shown; nothing else is sent. */
+    /** Tells the relay this build's variant and whether and as what it shows itself. False if not connected. */
     public static boolean sendHello(String variant, boolean share, String shareAs) {
         if (state != State.CONNECTED || socket == null) return false;
         JsonObject packet = new JsonObject();
@@ -200,7 +164,7 @@ public final class RelayClient {
         return send(packet);
     }
 
-    /** Opaque per-run data sharing. Nothing calls this yet; it exists so the groundwork is real, not implied. */
+    /** Opaque keyed data sharing. */
     public static boolean sendData(String key, JsonElement value) {
         if (key == null || state != State.CONNECTED || socket == null) return false;
         JsonObject packet = new JsonObject();
@@ -214,12 +178,10 @@ public final class RelayClient {
 
     public static boolean isConnected() { return state == State.CONNECTED; }
 
-    /** Everyone the relay currently has in your room, including you. Empty while disconnected. */
     public static List<String> online() { return online; }
 
     public static String room() { return activeRoom; }
 
-    /** One short phrase for the settings tab and for {@code /killer560 chat}'s reply. */
     public static String statusText() {
         return switch (state) {
             case OFF -> "off";
@@ -231,8 +193,6 @@ public final class RelayClient {
         };
     }
 
-    // ---------------------------------------------------------------- state machine (WORKER thread)
-
     private static void reconcile() {
         boolean on = wantOn;
         String url = wantUrl;
@@ -242,29 +202,22 @@ public final class RelayClient {
             return;
         }
         if (!RelayEndpoint.isUsable(url)) {
-            // Nothing to connect to: stay completely idle rather than hammering DNS for a placeholder host.
             shutdown(State.NO_URL, "no relay URL set");
             return;
         }
         if (room.isEmpty()) {
-            // The caller couldn't compute a room (not in a party; Hypixel's instance id not known yet) -
-            // staying idle here instead of guessing something wider is the whole point of this feature
-            // (killer560's "public party chat" leak report). See RelayRoom's class doc.
+            // Stay idle rather than guess a wider room.
             shutdown(State.NO_ROOM, "no room selected");
             return;
         }
         boolean sameTarget = url.equals(connectedUrl) && room.equals(connectedRoom);
         if (sameTarget && (state == State.CONNECTED || state == State.CONNECTING || state == State.RETRYING)) {
-            // Already there, on the way, or waiting out a backoff we must not short-circuit.
             return;
         }
         closeSocket();
         cancelRetry();
         cancelKeepAlive();
         attempt = 0;
-        // Leave the old room's name behind immediately rather than let the tab keep showing it while the
-        // socket is already gone and a different room is connecting - see killer560's "no global fallback"
-        // report; misrepresenting which room you're actually in is the same class of mistake.
         activeRoom = "";
         connect(url, room);
     }
@@ -339,11 +292,10 @@ public final class RelayClient {
         });
     }
 
-    /** Called on WORKER for every failed connect and every dropped socket. */
     private static void failed(String why) {
         closeSocket();
         cancelKeepAlive();
-        // A stale token looks exactly like an unreachable relay from here, so always re-authenticate.
+        // A stale token looks like an unreachable relay, so always re-authenticate.
         token = null;
         tokenUrl = "";
         lastError = why;
@@ -352,7 +304,7 @@ public final class RelayClient {
         long delay = backoffMs(attempt);
         LOGGER.warn("[Relay] {} - retrying in {}s", why, delay / 1000);
         if (!reportedFailure) {
-            // "One chat line at most, then silence": the listener is told once per outage, not once per retry.
+            // Told once per outage, not per retry.
             reportedFailure = true;
             listener.onDisconnected(why);
             for (RelayListener extra : extraListeners) {
@@ -371,7 +323,7 @@ public final class RelayClient {
         connect(wantUrl, wantRoom);
     }
 
-    /** 2s, 4s, 8s ... capped at 2 minutes, with +/-20% jitter so a whole party doesn't reconnect in lockstep. */
+    /** 2s, 4s, 8s ... capped at 2 minutes, with +/-20% jitter. */
     static long backoffMs(int failures) {
         long base = Math.min(BACKOFF_CAP_MS, BACKOFF_BASE_MS << Math.min(Math.max(failures - 1, 0), 6));
         long jitter = base / 5;
@@ -398,7 +350,7 @@ public final class RelayClient {
         WORKER.execute(() -> {
             WebSocket ws = socket;
             if (ws == null) return;
-            // WebSocket forbids a second sendText before the previous one completes, so sends are chained.
+            // A second sendText before the previous completes is forbidden, so sends are chained.
             sendChain = sendChain
                     .thenCompose(ignored -> ws.sendText(json, true))
                     .<Void>handle((result, error) -> {
@@ -417,10 +369,8 @@ public final class RelayClient {
         online = List.of();
         if (ws != null) {
             try {
-                // abort(), not sendClose(): immediate and non-blocking, and we never care about the close frame.
                 ws.abort();
             } catch (Exception ignored) {
-                // Already gone.
             }
         }
     }
@@ -443,14 +393,9 @@ public final class RelayClient {
     private static final class Socket implements WebSocket.Listener {
 
         private final long gen;
-        /** A text message can arrive in several frames; nothing may be parsed until {@code last}. */
         private final StringBuilder buffer = new StringBuilder();
 
-        /**
-         * Completed on WORKER once {@link #connect} has made this the live socket. The relay sends its welcome the moment
-         * the socket opens, often before that, and a welcome handled first sent its hello into no socket: the player never
-         * showed as a mod user in that room, so every viewer dropped his song ("not a mod user", spotreal-1106).
-         */
+        /** Completed once {@link #connect} made this the live socket; the welcome can arrive earlier and must wait. */
         final CompletableFuture<Void> live = new CompletableFuture<>();
 
         private Socket(long gen) { this.gen = gen; }
@@ -467,7 +412,7 @@ public final class RelayClient {
             }
             String text = buffer.toString();
             buffer.setLength(0);
-            // The next message is requested only after this one ran, so a message held until live keeps its order.
+            // The next message is requested only after this one ran, which keeps order.
             live.thenRun(() -> {
                 if (gen == generation) {
                     try {
@@ -505,8 +450,7 @@ public final class RelayClient {
     }
 
     private static void handle(String text) {
-        // Runs on the WebSocket's network thread: a reply that is not JSON (or nests deep enough to blow the stack)
-        // is dropped here, never thrown (sweep 2026-10-21).
+        // Network thread: an unreadable packet is dropped, never thrown.
         JsonElement parsed;
         try {
             parsed = JsonParser.parseString(text);
@@ -553,8 +497,7 @@ public final class RelayClient {
             }
             case "data" -> {
                 if (com.killer560.hub.spotify.RemoteSongs.KEY.equals(str(packet, "key"))) {
-                    // Song Tag needs the relay-stamped uuid as well as the name (supporters are keyed by uuid), which
-                    // RelayListener.onData does not carry. onRelayData catches everything itself.
+                    // Needs the relay-stamped uuid, which RelayListener.onData does not carry.
                     com.killer560.hub.spotify.RemoteSongs.onRelayData(str(packet, "from"), str(packet, "uuid"),
                             packet.get("value"));
                     return;
@@ -565,7 +508,6 @@ public final class RelayClient {
                 }
             }
             case "pong" -> {
-                // Keep-alive answered; nothing to do.
             }
             case "error" -> LOGGER.warn("[Relay] Relay rejected a packet: {}", str(packet, "error"));
             default -> LOGGER.debug("[Relay] Ignoring unknown packet type {}", str(packet, "type"));
@@ -595,7 +537,7 @@ public final class RelayClient {
         }
     }
 
-    /** One short phrase a player can act on, instead of a stack trace or a class name. */
+    /** One short phrase a player can act on. */
     static String reason(Throwable error) {
         Throwable cause = error;
         while ((cause instanceof CompletionException || cause instanceof java.util.concurrent.ExecutionException)

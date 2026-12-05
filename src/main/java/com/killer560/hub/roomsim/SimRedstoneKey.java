@@ -35,39 +35,12 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Hypixel's Redstone Key, played by the integrated server.
- *
- * <h2>What Hypixel does (and what this is based on)</h2>
- *
- * <ul>
- *   <li><b>hypixelskyblock.minecraft.wiki, Redstone Key</b> (2026-10-15): found in a room, taken by clicking it; its only
- *       use is to be placed on the Redstone Node in the same room, which "rewards 1 secret" and opens an entrance to
- *       another secret. Since 0.18.4 (May 2023) it is no longer an item: "Any player can use the Redstone Key once
- *       found". Three 1x1 rooms use it.</li>
- *   <li><b>How the client sees it</b>, from the shallow clones in killer560s-mod-logs (read, not copied): the key is a
- *       {@code player_head} whose profile id is {@code fed95410-aba1-39df-9b95-1d4f361eb66e} (
- *       and this mod's own {@code SecretsFeature.isRedstoneKey}); picking it up turns that head to AIR (the reference watches
- *       exactly that block change to know the key was found); the node is a {@code redstone_block} that is clicked
- *       (other implementations click a REDSTONE_BLOCK once the key is found); when the key goes in, the node block changes
- *       (the reference marks it done on that change) and an ARMOR STAND wearing the key's head appears with its block position
- *       two below the node (equipment packet, {@code entity.getBlockY + 2}); and the reference counts the node's secret off
- *       a {@code block.piston.contract}/{@code extend} sound.</li>
- *   <li><b>The node positions</b> are the {@code REDSTONE_BLOCK} waypoints ({@code assets/rsm/secrets.json}) turned
- *       into capture coordinates by the turn that lands its chests, keys and levers on the capture's own blocks.
- *       Redstone Crypt's and Redstone Key's captures hold a redstone block exactly there. Golden Oasis' capture holds
- *       AIR there (capture (11, 71, 4), a stone-brick ledge in the wall) - killer560's Hypixel shot of 2026-10-15 shows
- *       the redstone block on that ledge - so the sim puts one there, only into air.</li>
- *   <li><b>What the key opens</b> in Golden Oasis is killer560's own description: "that third redstone is where i place
- *       the skull and it drops those redstone blocks by the lever" - the three redstone blocks at capture
- *       (27..29, 70, 26), between smooth stone slabs, that lead to the lever's acacia wood. In the other two rooms it is
- *       his rule of 2026-10-18, "in any room with a skull and a batch of those redstone blocks placing the skull should
- *       remove them": Redstone Crypt's 7 and Redstone Key's 4 ({@link #batchOf} finds each room's batch).</li>
- * </ul>
- *
- * <p>Picking the key up is NOT a secret (the wiki gives the secret to the placing; the database lists the key's
- * position as the room's key secret, and Golden Oasis' three secrets are the key and two chests). Placing it is one,
- * counted for the room standing at the node through {@link SimScore#secretFound(BlockPos)}, which is what the room's
- * "x/y Secrets" action bar line reads - as Hypixel's does.
+ * Hypixel's Redstone Key, played by the integrated server. The key is a {@code player_head} with a fixed profile id
+ * ({@code SecretsFeature.isRedstoneKey}); clicking it turns it to AIR. It is placed by clicking the room's
+ * {@code redstone_block} node, which becomes air, shows an invisible armor stand wearing the key head two below it, plays a
+ * piston sound and takes away the room's batch of redstone blocks ({@link #batchOf}). Nodes (Redstone Crypt, Redstone Key,
+ * Golden Oasis, whose capture holds air there so one is placed, only into air) are in {@link #NODES}.
+ * Picking the key up is not a secret; placing it is, through {@link SimScore#secretFound(BlockPos)}.
  */
 public final class SimRedstoneKey {
 
@@ -76,22 +49,13 @@ public final class SimRedstoneKey {
     /** Hypixel's Redstone Key skull profile id - {@code SecretsFeature.isRedstoneKey}'s. */
     public static final UUID KEY_PROFILE_ID = UUID.fromString("fed95410-aba1-39df-9b95-1d4f361eb66e");
 
-    /**
-     * The key's own skin, from Hypixel's item list (SECRET_DUNGEON_REDSTONE_KEY, api.hypixel.net/v2/resources/skyblock
-     * /items as cached in killer560s-mod-logs), re-encoded with only the skin URL as SimKeys does for the door keys.
-     */
+    /** The key's skin (Hypixel's SECRET_DUNGEON_REDSTONE_KEY), re-encoded with only the skin URL as SimKeys does for door keys. */
     private static final String KEY_TEXTURE = java.util.Base64.getEncoder().encodeToString(
             ("{\"textures\":{\"SKIN\":{\"url\":\"http://textures.minecraft.net/texture/"
                     + "a223e36ac13f0f71abcfbf0c96fdc2010cc3e11ff2b0d8112d0e63f4b4aaa0de\"}}}")
                     .getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
-    /**
-     * One room's node, in capture-local coordinates. What placing the key takes away is the room's batch of redstone
-     * blocks, read off the capture ({@link #batchOf}).
-     *
-     * @param node  the redstone block the key goes on
-     * @param place put a redstone block there when the capture has air (Golden Oasis)
-     */
+    /** One room's node in capture-local coordinates; {@code place} puts a redstone block there when the capture has air. */
     private record Node(String room, int[] node, boolean place) {
     }
 
@@ -101,16 +65,9 @@ public final class SimRedstoneKey {
             new Node("Redstone Key", new int[]{28, 68, 8}, false));
 
     /**
-     * The batch of redstone blocks placing the key takes away, in capture coordinates: every redstone block of the
-     * capture that stands in a group of two or more (touching, all 26 ways), other than the node's own group and the
-     * roof's markers (any group reaching the highest layer that holds redstone).
-     *
-     * <p>killer560, 2026-10-18 (his to-do list, Dungeons item 5): "in any room with a skull and a batch of those redstone
-     * blocks placing the skull should remove them." Census over the 135 captures: the three key rooms (the only rooms with
-     * a Redstone Key spot in the room database) each hold exactly one such batch below the roof - Golden Oasis' 3 at
-     * (27..29, 70, 26) by the lever (the strip he described on 2026-10-15), Redstone Crypt's 7 at (16..19, 69..70, 16)
-     * and Redstone Key's 4 at (19..22, 68, 24). Every capture's roof carries its own redstone markers at its top layer
-     * (a plus of four round the middle, single corners), which are not a batch.
+     * The batch of redstone blocks placing the key takes away, in capture coordinates: every redstone block standing in a
+     * group of two or more (touching, all 26 ways), other than the node's own group and the roof's markers (any group
+     * reaching the highest layer holding redstone). Each key room holds exactly one such batch.
      */
     static List<int[]> batchOf(RoomLibrary.Room room, int[] node) {
         Set<Short> redstone = new java.util.HashSet<>();
@@ -200,10 +157,7 @@ public final class SimRedstoneKey {
         return head;
     }
 
-    /**
-     * Puts a Redstone Key at a database key position (server thread, from {@link SimSecrets}): a player head wearing
-     * Hypixel's key profile. A head already standing there keeps its rotation.
-     */
+    /** Puts a Redstone Key head at a database key position (server thread, from {@link SimSecrets}); a head already there keeps its rotation. */
     static void placeKey(ServerLevel level, BlockPos at, String room) {
         BlockState there = level.getBlockState(at);
         BlockState head = there.is(Blocks.PLAYER_HEAD) || there.is(Blocks.PLAYER_WALL_HEAD)
@@ -235,11 +189,7 @@ public final class SimRedstoneKey {
         NODE_OPENS.clear();
     }
 
-    /**
-     * Arms every node on the floor just built - server thread, beside {@link SimRoomLevers#armFloor}.
-     *
-     * @return how many nodes were armed
-     */
+    /** Arms every node on the floor just built (server thread, beside {@link SimRoomLevers#armFloor}); returns how many. */
     public static int armFloor(ServerLevel level) {
         NODE_ROOM.clear();
         NODE_OPENS.clear();
@@ -277,10 +227,7 @@ public final class SimRedstoneKey {
         return armed;
     }
 
-    /**
-     * The key and the node answer the use-on-block packet on the SERVER, as on Hypixel - every client listener sees
-     * the plain right click it would send there. {@code SimAbilities.blockWins} lets both beat a held ability item.
-     */
+    /** The key and the node answer the use-on-block packet on the server; {@code SimAbilities.blockWins} lets both beat a held ability item. */
     public static void register() {
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             if (level.isClientSide() || hit == null || !(player instanceof ServerPlayer sp)
@@ -298,14 +245,13 @@ public final class SimRedstoneKey {
             }
             String nodeRoom = NODE_ROOM.get(at);
             if (nodeRoom == null || !FOUND.contains(nodeRoom)) {
-                // No key yet: the click does nothing, as a redstone block does nothing.
                 return InteractionResult.PASS;
             }
             NODE_ROOM.remove(at);
             FOUND.remove(nodeRoom);
             List<BlockPos> opens = NODE_OPENS.remove(at);
             server.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
-            // The key, shown where the node was: an invisible stand wearing it, block position two below the node.
+            // The key shown where the node was: an invisible stand wearing it.
             ArmorStand stand = new ArmorStand(server, at.getX() + 0.5, at.getY() - 1.45, at.getZ() + 0.5);
             stand.setInvisible(true);
             stand.setNoGravity(true);
@@ -343,10 +289,7 @@ public final class SimRedstoneKey {
         return room != null && FOUND.contains(room);
     }
 
-    /**
-     * For tests (server thread): a key at {@code key} and an armed node at {@code node} for {@code room}, anywhere, so a
-     * scenario can play the key in its own arena - the same server answers as a key room's. The node opens nothing.
-     */
+    /** For tests (server thread): a key at {@code key} and an armed node at {@code node} for {@code room}, anywhere; the node opens nothing. */
     public static void armForTest(ServerLevel level, BlockPos key, BlockPos node, String room) {
         level.setBlockAndUpdate(node, Blocks.REDSTONE_BLOCK.defaultBlockState());
         NODE_ROOM.put(node.immutable(), room);

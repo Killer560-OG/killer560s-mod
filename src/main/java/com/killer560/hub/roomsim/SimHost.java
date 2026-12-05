@@ -22,14 +22,12 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Co-op sim, phase 2: the owner's room (docs/SIM-COOP.md "Multiplayer"). Create opens the sim world to LAN on a free
- * port, starts the co-op gateway ({@link SimProxy}) on its own port, asks the router to forward THAT port
- * ({@link SimUpnp}) and lists the room on the relay ({@link SimRooms}), whose probe checks the gateway answers from
- * outside. Guests come in through the relay's proxy, so neither side sees the other's address (coopproxy-1120);
- * Share My IP (default off) also lets a guest who confirmed it connect straight to the gateway. In a locked or listed room the host's server admits a guest only
- * with a ticket the relay issued (its {@code sim_hello_ack} names it) and kicks one without, ~12 s after it joined. Max
- * players holds on the server too. Client thread for the room, server thread for admission; the shared fields are
- * volatile or concurrent.
+ * Co-op sim: the owner's room (docs/SIM-COOP.md). Create opens the sim world to LAN, starts the gateway
+ * ({@link SimProxy}), asks the router to forward its port ({@link SimUpnp}) and lists the room on the relay
+ * ({@link SimRooms}). Guests come in through the relay's proxy; Share My IP also allows a direct connection. In a locked
+ * or listed room a guest without a relay ticket (named by {@code sim_hello_ack}) is kicked about 12 s after joining; Max
+ * players holds on the server too. Client thread for the room, server thread for admission; shared fields are volatile
+ * or concurrent.
  */
 public final class SimHost {
 
@@ -80,8 +78,7 @@ public final class SimHost {
             if (active && server.getPlayerList().getPlayers().size() > max) refuseFull(handler.player);
             else LANDING.add(handler.player.getUUID());   // also a sim opened with vanilla's Open to LAN
         });
-        // JOIN fires inside placeNewPlayer, before the chunk map tracks the player: a teleport there threw
-        // (DistanceManager.removePlayer NPE, "Invalid player data"), so the landing waits for the end of the tick.
+        // JOIN fires before the chunk map tracks the player and a teleport there throws: land at the end of the tick.
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (LANDING.isEmpty()) return;
             for (UUID id : List.copyOf(LANDING)) {
@@ -90,17 +87,13 @@ public final class SimHost {
                 if (sp != null) landJoiner(server, sp);
             }
         });
-        // As the owner's own connection drops, while the guests' still carry the bye (by SERVER_STOPPING the
-        // connection listener has already closed them: the guest read "Disconnected").
+        // Sent as the owner's connection drops: by SERVER_STOPPING the guests' connections are already closed.
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             if (active && SimCoop.isHost(handler.player)) byeAll(server, "the owner left");
         });
     }
 
-    /**
-     * A joiner starts on the host's spot (a clear one, held for its chunks), not on the world spawn, which is the bedrock
-     * roof above the sim. While a build runs everyone is at the holding area and is placed when it ends. Server thread.
-     */
+    /** A joiner starts on the host's spot, not the world spawn (a bedrock roof); during a build, at the holding area. Server thread. */
     private static void landJoiner(MinecraftServer server, ServerPlayer sp) {
         if (SimCoop.isHost(sp) || !SimState.isActive() || SimWorld.isBuilding()
                 || com.killer560.hub.bosssim.BossSim.isBuilding()) return;
@@ -188,10 +181,7 @@ public final class SimHost {
 
     static String secret() { return secret; }
 
-    /**
-     * Create. Null when it started, else why not. In the sim it publishes at once; elsewhere it opens the F7 boss (the
-     * sim's single entry point, SimWorld) and publishes once the world is up.
-     */
+    /** Create. Null when it started, else why not; outside the sim it opens the F7 boss first and publishes once the world is up. */
     public static String create(Minecraft mc, String roomName, String pw, int maxPlayers) {
         String n = roomName == null ? "" : roomName.trim();
         if (n.isEmpty() || n.length() > 32) return "The room name must be 1 to 32 characters.";
@@ -243,8 +233,7 @@ public final class SimHost {
         int gw = gatewayPort;
         SimUpnp.map(gw).thenAccept(r -> {
             if (!active || port != p) return;
-            // Never the external address on screen: the host may be streaming. A failed mapping still lists with the
-            // gateway port, so a manual forward of it passes the relay's probe.
+            // Never show the external address (streaming). A failed mapping still lists the gateway port for a manual forward.
             upnpLine = r.ok() ? "Your router opened co-op port " + r.externalPort() + "." : r.message();
             mappedPort = r.ok() ? r.externalPort() : gw;
             list();
@@ -439,7 +428,7 @@ public final class SimHost {
             if (SimCoop.isHost(sp)) continue;
             UUID id = sp.getUUID();
             present.add(id);
-            // Max holds here too: a join path that skipped Fabric's JOIN event (players join in list order).
+            // Max holds here too, for a join path that skipped Fabric's JOIN event.
             if (FULL.contains(id) || ++seats > max) {
                 if (!FULL.contains(id)) refuseFull(sp);
                 continue;
@@ -464,7 +453,7 @@ public final class SimHost {
         ADMITTED.retainAll(present);
         CLAIMED.keySet().retainAll(present);
         FULL.retainAll(present);
-        // A guest came or went: tell the list now, so its player count frees the seat (else up to 30 s stale).
+        // Refresh the listing now so the player count frees the seat.
         if (list.size() != guests.size()) refreshNow = true;
         guests = List.copyOf(list);
     }

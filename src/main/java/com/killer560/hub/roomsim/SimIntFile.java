@@ -17,7 +17,7 @@ final class SimIntFile {
                 return Integer.parseInt(Files.readString(file, StandardCharsets.UTF_8).trim());
             }
         } catch (Exception ignored) {
-            // Unreadable means unknown, and the default is a safe unknown.
+            // fall back to the default
         }
         return fallback;
     }
@@ -28,7 +28,7 @@ final class SimIntFile {
             Files.createDirectories(file.getParent());
             Files.writeString(file, String.valueOf(value), StandardCharsets.UTF_8);
         } catch (Exception ignored) {
-            // Losing the preference is not worth failing the click he just made.
+            // a lost preference must not fail the click
         }
     }
 }

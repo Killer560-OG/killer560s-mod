@@ -31,30 +31,15 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import com.killer560.hub.compat.McBlocks;
 
 /**
- * Wither doors for the dungeon sim, in killer560's own words: "the last starred mob in rooms that have a
- * wither door need to drop the key to open the door, the blocks [for] doors specifically after clicked with
- * a key needs to change to barrier blocks, and then shortly there after the barrier blocks fall away".
- *
- * <p>This file owns exactly that: the door registry, the key item, and the open sequence (BARRIER, then
- * removed). It does NOT track which mob is "the last starred mob" or hook mob deaths - that belongs to
- * whichever file owns mob tracking (SimMobs, per the handoff), which should call {@link #dropKeyAt} once it
- * decides a key should fall.
- *
- * <p>Same safety story as the rest of {@code roomsim}: everything here is gated on {@link SimState}, and
- * every world write happens on the integrated server's own thread against the server's own level/player,
- * never the client entity - see {@link SimAbilities}' class doc for why that split is correct only here.
+ * Doors for the dungeon sim: the door registry, the key item and the open sequence (BARRIER, then removed). Mob
+ * tracking (which mob drops the key) is not here. Gated on {@link SimState}; every world write happens on the
+ * integrated server's thread against the server's own level and player (see {@link SimAbilities}).
  */
 public final class SimDoors {
 
     /**
-     * A dungeon wither door's block footprint, in this sim: 3 wide, 4 tall, 1 thick.
-     *
-     * <p>ASSUMPTION, not a measured Hypixel fact (the task explicitly says not to verify this against real
-     * Hypixel): the door spans X (width) and Y (height), one block thick along Z, and {@code centre} is the
-     * bottom-middle block of that slab - i.e. the door occupies x in [centre.x-1, centre.x+1], y in
-     * [centre.y, centre.y+3], z == centre.z. A door built the other way (thick along X instead of Z) would
-     * be registered wrong by this class; whatever calls {@link #addDoor} is responsible for passing a center
-     * consistent with this orientation, or this class needs extending first.
+     * A door's footprint: 3 wide (X), 4 tall, 1 thick along Z, {@code centre} the bottom-middle block. A door thick along
+     * X would be registered wrong; callers of {@link #addDoor} must pass a center consistent with this.
      */
     private static final int DOOR_WIDTH = 3;
     private static final net.minecraft.resources.Identifier DOOR_PHASE =
@@ -64,10 +49,7 @@ public final class SimDoors {
     /** The item id {@link SimItems} and everything else in this mod reads back via CUSTOM_DATA "id". */
     private static final String WITHER_KEY_ID = "WITHER_KEY";
 
-    /**
-     * How long the door stays as BARRIER before the blocks are removed: 13-14 ticks on Hypixel for wither, blood and
-     * normal doors alike (his 11-29 logger sessions, 20 doors; 20 was a placeholder until then).
-     */
+    /** How long the door stays as BARRIER before the blocks are removed: 13-14 ticks on Hypixel for every door type. */
     private static final int OPEN_DELAY_TICKS = 14;
 
     /** Every door this sim session knows about. */
@@ -81,19 +63,10 @@ public final class SimDoors {
     public static int KEPT_TRIM;
 
     /**
-     * Every position a doorway carve opened, so nothing gets put back into a doorway afterward.
-     *
-     * <p>The build deliberately carves doorways BEFORE placing secrets, because the reverse order had the
-     * carve delete a secret chest that happened to sit in a doorway - about one chest on one floor in three.
-     * Flipping it fixed that and created the mirror image: a secret chest placed INTO a carved opening, which
-     * is a door you cannot walk through. Scenario 81 found one between Blood and Pedestal on 2026-09-30,
-     * blocked by "stone_brick_stairs+stone_bricks+chest".
-     *
-     * <p>Neither order is right on its own; what is needed is for the secret placement to know where the
-     * openings are. A missing chest is a far smaller problem than a sealed door, so a secret that lands in one
-     * is skipped and said out loud rather than placed.
+     * Every position a doorway carve opened. The build carves before placing secrets, so a secret that lands in an
+     * opening is skipped and reported (a missing chest beats a sealed door). Filled on the server thread by a build,
+     * cleared on the render thread by SimWorld's per-map reset.
      */
-    // Filled on the server thread by a build, cleared on the render thread by SimWorld's per-map reset.
     private static final java.util.Set<BlockPos> CARVED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /** Whether this position is inside an opening a doorway carve made. */
@@ -101,7 +74,7 @@ public final class SimDoors {
 
     private static final List<Door> DOORS = new CopyOnWriteArrayList<>();
 
-    /** Reverse lookup so a right-click on any one of a door's blocks finds the whole door in O(1). */
+    /** Reverse lookup from any one of a door's blocks to the door. */
     private static final Map<BlockPos, Door> BLOCK_INDEX = new ConcurrentHashMap<>();
 
     /** A shut door's block: a click on it is the door's, never an ability's (SimAbilities skips it). */
@@ -119,66 +92,31 @@ public final class SimDoors {
     private SimDoors() {
     }
 
-    /**
-     * One door's block positions, and which kind of door it is.
-     *
-     * <p>The type is carried so the entrance gate can be taken down by clearing the blocks this class wrote,
-     * rather than hunting for infested chiseled stone brick across the grid - see {@link #openEntranceGate}.
-     * A record so it works as a map key by structural equality.
-     */
+    /** One door's block positions and kind (so {@link #openEntranceGate} can clear what this class wrote); a record, so it is a map key by equality. */
     private record Door(List<BlockPos> blocks, int type) {
     }
 
     /**
-     * Cuts an actual doorway through the wall between two rooms.
-     *
-     * <p>killer560 (2026-09-28): "the map is not full nor is it possible to get to every room from the
-     * starting room." The second half was this: NOTHING ever cut an opening. Every captured room is pasted
-     * with all four of its walls intact, so a generated floor was a set of sealed boxes standing next to each
-     * other. The map data said there were doors between them and the world disagreed.
-     *
-     * <p>The opening is carved through BOTH walls and the seam between them, because a room's own wall and its
-     * neighbor's are two separate walls with a gap - punching through only one leaves a dead end that looks
-     * like a doorway.
-     *
-     * <p>A normal door is left open. Blood and entrance doors are filled with barriers and registered, so the
-     * existing key and countdown logic can open them exactly as it already does for wither doors.
+     * Cuts a doorway through both walls and the seam between two rooms (pasted rooms keep all four walls). A normal door
+     * is left open; wither, blood and entrance doors are filled with their blocks and registered.
      *
      * @param alongX true when the two rooms are side by side on the X axis
+     * @return the floor y the opening was carved from (its four blocks are floorY .. floorY + 3)
      */
-    /** @return the floor y the opening was carved from (its four blocks are floorY .. floorY + 3) */
     public static int carveDoorway(ServerLevel level, BlockPos centre, boolean alongX, int doorType) {
         int floorY = findFloor(level, centre);
-        // Three wide and four high, the shape of a Catacombs doorway, and deep enough to pass through both
-        // walls plus the seam.
+        // Three wide and four high, deep enough to pass through both walls plus the seam.
         int halfWidth = 1;
         int depth = 3;
-        // The blocks a shut door is actually MADE of on Hypixel, not a barrier.
-        //
-        // killer560 (2026-09-29): "Once the start finishes it needs to remove the blocks for the gate. Those
-        // infested chizzledd blocks." The green room's gate is infested chiseled stone brick - it is what
-        // DoorScanner and WitherDoorScanner both recognize an entrance door by on the real server - and a
-        // wither door is a slab of coal blocks. Filling all three kinds with an invisible barrier meant the
-        // sim's doors were holes you could not walk through with nothing to see, so there was no gate to
-        // watch disappear when the run started.
+        // The blocks a shut door is made of on Hypixel (what DoorScanner and WitherDoorScanner recognize), not a barrier.
         net.minecraft.world.level.block.state.BlockState fill = switch (doorType) {
             case DungeonLayout.DOOR_ENTRANCE -> Blocks.INFESTED_CHISELED_STONE_BRICKS.defaultBlockState();
             case DungeonLayout.DOOR_WITHER -> Blocks.COAL_BLOCK.defaultBlockState();
             case DungeonLayout.DOOR_BLOOD -> McBlocks.RED_TERRACOTTA.defaultBlockState();
             default -> null;
         };
-        // KEEP A DOORWAY'S OWN TOP TRIM inside each room.
-        //
-        // The carve is 3 wide, 4 high and 3 deep into each room, and the rooms' own doorways are already open - so
-        // inside a room what it removed was almost always decoration, and nearly always the same piece: the top layer, one block in
-        // from the wall, over open air. A pair of upside-down stairs in the top corners (Altar, Melon, Withermancer),
-        // a row of iron bars (Archway, Balcony, Skull, Well), a slab between two stairs (Dino Site, Mossy, Pirate),
-        // spruce slabs (Chambers, Slime, Spider), nether brick stairs on Blood - 157 blocks over 65 doorways in 31
-        // rooms of the shipped library, all of them in the top layer one block in from the wall, came out of the sim
-        // as bare 3x4 holes while Hypixel shows them trimmed (sim-deuces-1015, sweeping after Deuces). Such a
-        // block is left: it hangs over air in the room's capture, it is never in the seam (d == 0, which belongs
-        // to both rooms), and a wall the carve has to cut through - solid below as well - is still cut.
-        // A door's fill (coal, terracotta, infested brick) is never kept: a captured door is solid all the way down.
+        // Keep a doorway's own top trim (stairs, bars, slabs): a block in the top layer that hangs over air, never in the
+        // seam (d == 0). A wall the carve must cut through (solid below) is still cut; a door's fill is never kept.
         java.util.Set<BlockPos> keep = new java.util.HashSet<>();
         int top = floorY + DOOR_HEIGHT - 1;
         for (int d = -depth; d <= depth; d++) {
@@ -188,7 +126,7 @@ public final class SimDoors {
                         ? new BlockPos(centre.getX() + d, top, centre.getZ() + w)
                         : new BlockPos(centre.getX() + w, top, centre.getZ() + d);
                 if (DeucesChestDoorway.covers(trim)) {
-                    continue;   // Deuces' chest doorway is pasted exactly as Hypixel builds it; the carve leaves it be
+                    continue;   // Deuces' chest doorway is pasted as Hypixel builds it
                 }
                 if (!level.getBlockState(trim).isAir() && level.getBlockState(trim.below()).isAir()
                         && !level.getBlockState(trim).is(Blocks.CHEST)
@@ -209,12 +147,10 @@ public final class SimDoors {
                         continue;
                     }
                     if (DeucesChestDoorway.covers(at)) {
-                        // Deuces' chest doorway is three high under its slab lintel on Hypixel, and was pasted so:
-                        // the carve's 4-high box would cut its lintel and the wall plane's row behind it.
+                        // Deuces' chest doorway is three high under a slab lintel; a 4-high carve would cut it.
                         continue;
                     }
-                    // Recorded, so the next floor's clear reaches it - a carve wrote straight into the level
-                    // and was outside the bounds the paste recorded.
+                    // Recorded so the next floor's clear reaches it (the paste's bounds do not cover a carve).
                     SimBuildQueue.touched(at.getX(), at.getZ());
                     if (level.getBlockState(at).is(Blocks.CHEST)) {
                         CHESTS_CARVED_AWAY++;
@@ -228,25 +164,8 @@ public final class SimDoors {
                 }
             }
         }
-        // LAY A FLOOR where the carve leaves none.
-        //
-        // The carve only ever removes the air ABOVE a floor it searched for; it never puts one down. So a
-        // doorway can be completely clear and still impossible to walk through, because what is under it is a
-        // hole. Measured 2026-09-30 by scenario 81, twice: between "Crypt" and "Mines" the floor was two
-        // blocks lower for the three blocks on the approach side, and between "Balcony" and "Archway" the whole
-        // 3x7 box was open from four below the doorway to nine above it - 21 of 21 columns air at every layer.
-        // He walked in and fell. The report said "nothing solid across the seam", which was true and was the
-        // point.
-        //
-        // The other two explanations were eliminated first rather than assumed away: every column of all 135
-        // captures was read, so it is not missing capture data, and the build's own audit says every carved
-        // door is backed by a measured doorway in both rooms, so it is not punching through a wall. What is
-        // left is that the two rooms genuinely meet at different heights, and a real Catacombs connector is
-        // always floored - you never walk out of a door into a void.
-        //
-        // Only where it is NOT already solid, and only the one layer directly under the doorway, so a room's
-        // own floor is never overwritten and a pit deeper in the room is untouched apart from being capped at
-        // the doorway's own level.
+        // Lay a floor where the carve leaves none: two rooms can meet at different heights, and a connector is always
+        // floored. Only the layer directly under the doorway, and only where it is not already solid.
         for (int d = -depth; d <= depth; d++) {
             for (int w = -halfWidth; w <= halfWidth; w++) {
                 BlockPos under = alongX
@@ -254,8 +173,7 @@ public final class SimDoors {
                         : new BlockPos(centre.getX() + w, floorY - 1, centre.getZ() + d);
                 if (!level.getBlockState(under).getCollisionShape(level, under).isEmpty()) continue;
                 level.setBlockAndUpdate(under, Blocks.STONE_BRICKS.defaultBlockState());
-                // Recorded like the carve itself, or the next floor's clear does not reach it and the block is
-                // left standing in the middle of the next map.
+                // recorded like the carve itself
                 SimBuildQueue.touched(under.getX(), under.getZ());
                 CARVED.add(under.immutable());
                 FLOORED++;
@@ -271,16 +189,7 @@ public final class SimDoors {
         return floorY;
     }
 
-    /**
-     * Bricks up a doorway that leads nowhere.
-     *
-     * <p>A captured room carries its own doorways in its blocks, so a room placed with a doorway facing the
-     * edge of the map - or facing a neighbor that has no doorway back - is a three-by-four hole into the
-     * void. The layout keeps those to about five a floor and cannot always avoid them, so they are filled in.
-     *
-     * <p>Stone brick, which is what the wall around it is made of, and only the wall plane itself: filling the
-     * gap between the two rooms as well would wall off a doorway on the OTHER side of the same seam.
-     */
+    /** Bricks up a doorway that leads nowhere, in stone brick and only the wall plane (the seam may serve a doorway on the other side). */
     public static void sealDoorway(ServerLevel level, BlockPos centre, boolean alongX) {
         int floorY = findFloor(level, centre);
         for (int d = -1; d <= 1; d++) {
@@ -290,7 +199,7 @@ public final class SimDoors {
                             ? new BlockPos(centre.getX() + d, y, centre.getZ() + w)
                             : new BlockPos(centre.getX() + w, y, centre.getZ() + d);
                     if (!level.getBlockState(at).isAir()) {
-                        continue;   // never overwrite something that is already there
+                        continue;
                     }
                     SimBuildQueue.touched(at.getX(), at.getZ());
                     level.setBlockAndUpdate(at, Blocks.STONE_BRICKS.defaultBlockState());
@@ -299,23 +208,10 @@ public final class SimDoors {
         }
     }
 
-    /**
-     * The floor of a doorway: {@link RoomDoors#DOOR_FLOOR_Y} on this floor's altitude. Not searched.
-     *
-     * <p>Every Hypixel doorway is at that one height, and so is every doorway in the shipped captures (277 of 277,
-     * 2026-10-15), so the opening a carve or a seal works on is known before a block is read. The search it
-     * replaced - down the seam column from y72 to y58 for the first surface with two air above it - was right where
-     * the seam held the doorway's own floor and wrong in four different ways where it did not, each found by being
-     * wrong (2026-09-30: up from the world's bottom found basements; down from y90 found mezzanines; down from y75
-     * found the lintel's top and cut the opening five blocks up; a chest in the perimeter read as the floor). A
-     * doorway the layout links at the wrong height is a mask fault ({@link RoomDoors}), not something to search for.
-     */
+    /** The floor of a doorway: {@link RoomDoors#DOOR_FLOOR_Y} on this floor's altitude, not searched (a wrong-height doorway is a mask fault in {@link RoomDoors}). */
     private static int findFloor(ServerLevel level, BlockPos near) { return SimAltitude.toWorld(RoomDoors.DOOR_FLOOR_Y); }
 
-    /**
-     * Registers a wither door centered on {@code centre}. See {@link #DOOR_WIDTH}/{@link #DOOR_HEIGHT} for
-     * the size assumption this bakes in.
-     */
+    /** Registers a wither door centered on {@code centre} (footprint: {@link #DOOR_WIDTH} x {@link #DOOR_HEIGHT}). */
     public static void addDoor(BlockPos centre) {
         if (centre == null) return;
         List<BlockPos> blocks = new ArrayList<>(DOOR_WIDTH * DOOR_HEIGHT);
@@ -331,41 +227,32 @@ public final class SimDoors {
         }
     }
 
-    /**
-     * Hooks right-click-with-a-wither-key on a registered door block, and the server-tick countdown that
-     * turns a door's BARRIER blocks back to air once {@link #OPEN_DELAY_TICKS} has passed.
-     */
+    /** Hooks a click on a registered door block, and the server-tick countdown that turns its BARRIER blocks to air after {@link #OPEN_DELAY_TICKS}. */
     public static void register() {
         SimKeys.register();
-        // Before the default phase: a door click with an ability item in hand (Auto Clear clicks with whatever it holds,
-        // as on Hypixel, where the key is the team's, not an item) went to SimAbilities first, which fired a Hyperion
-        // Wither Impact into the door instead (testkit 1020-sim-ac-keyroom, 2026-10-20: 12 clicks, the door stayed shut).
+        // Before the default phase: otherwise a door click with an ability item in hand goes to SimAbilities first.
         UseBlockCallback.EVENT.addPhaseOrdering(DOOR_PHASE, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
         UseBlockCallback.EVENT.register(DOOR_PHASE, (player, level, hand, hitResult) -> {
             Minecraft client = Minecraft.getInstance();
-            // level.isClientSide(): this event also fires server-side; without this check the door would
-            // try to open twice per real click, exactly the double-fire AbilityCooldownFeature's own
-            // UseBlockCallback registration guards against the same way.
+            // this event also fires server-side: only the client side opens a door, or it opens twice per click
             boolean guest = SimCoop.isGuestUse(player, level);
             if (!guest && (!level.isClientSide() || !SimState.canAct(client) || player != client.player)) {
                 return InteractionResult.PASS;
             }
             Door door = BLOCK_INDEX.get(hitResult.getBlockPos());
             if (door == null || PENDING.containsKey(door)) {
-                // Not a door block, or this door is already mid-open - do not consume a second key for a
-                // barrier phase that is already running.
+                // not a door block, or already mid-open (no second key)
                 return InteractionResult.PASS;
             }
             if (guest) {
-                // A co-op guest's click (coopsim-p5): the same rule, run on his client thread where it lives, for the guest.
+                // a co-op guest's click: the same rule, run on the host's client thread
                 client.execute(() -> useDoor(client, player, hand, door));
                 return InteractionResult.SUCCESS;
             }
             return useDoor(client, player, hand, door);
         });
-        // A LEFT click opens a door too, with any item held (killer560, 2026-11-21). Taken on the server, where every START
-        // arrives (his own and a guest's; Auto Clear's is a raw packet, so the client half never sees it), ahead of
-        // SimItems' left-click items; the rule runs on his client thread like a guest's right click.
+        // A left click opens a door too, with any item held. Taken on the server, where every START arrives (Auto Clear's
+        // is a raw packet), ahead of SimItems' left-click items.
         net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.addPhaseOrdering(DOOR_PHASE,
                 net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
         net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register(DOOR_PHASE, (player, level, hand, pos, dir) -> {
@@ -381,11 +268,7 @@ public final class SimDoors {
         registerServerTick();
     }
 
-    /**
-     * A left click (START_DESTROY_BLOCK) on a wither or blood door block, on the server thread: on Hypixel a punch opens the door
-     * like a right click, whatever is in hand. Runs the same rule as the right click; consumes the click so no tool digs.
-     * @return true when the block is a locked door's (the caller then does nothing else with the click)
-     */
+    /** A left click (START_DESTROY_BLOCK) on a wither or blood door block, server thread: opens it like a right click. Returns true when the block is a locked door's (the click is consumed). */
     static boolean punch(net.minecraft.server.level.ServerPlayer sp, BlockPos pos) {
         Door door = isLockedDoorBlock(pos) ? BLOCK_INDEX.get(pos) : null;
         if (door == null) return false;
@@ -399,14 +282,10 @@ public final class SimDoors {
                                              InteractionHand hand, Door door) {
         {
             if (PENDING.containsKey(door) || !SimState.canAct(client)) return InteractionResult.PASS;
-            // THE BLOOD DOOR OPENS WITHOUT A KEY. killer560 (2026-10-04) had the sim's Wither Key drop removed
-            // ("we have nothing that should be dropping it right now"), and that drop was the only key the sim
-            // ever made - so a blood door that still wanted one could never be opened. A plain right-click opens
-            // it and consumes nothing; a key in hand is left alone. The off hand is ignored so one click is
-            // one open, not two.
+            // The blood door opens without a key (unless the floor has mobs) and consumes nothing; the off hand is ignored.
             if (door.type() == DungeonLayout.DOOR_BLOOD) {
                 if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
-                // A floor with mobs (SimMobFloor) wants the team's Blood Key, dropped by the last mob room before it.
+                // A mob floor (SimMobFloor) wants the team's Blood Key.
                 if (SimMobFloor.bloodDoorNeedsKey() && !SimKeys.hasBloodKey()) return InteractionResult.PASS;
                 SimKeys.useBloodKey();
                 openDoor(client, door, null, player.getUUID());
@@ -415,7 +294,7 @@ public final class SimDoors {
             }
             ItemStack held = player.getItemInHand(hand);
             if (!WITHER_KEY_ID.equals(CheatUtils.skyblockId(held))) {
-                // Hypixel's keys are the team's, not items (SimKeys): a picked-up key opens it with any hand.
+                // keys are the team's, not items (SimKeys): any hand opens it
                 if (hand != InteractionHand.MAIN_HAND || !SimKeys.useWitherKey()) return InteractionResult.PASS;
                 openDoor(client, door, null, player.getUUID());
                 announceWitherDoor(client, player.getGameProfile().name());
@@ -448,7 +327,7 @@ public final class SimDoors {
                     }
                 }
             } catch (RuntimeException e) {
-                // One broken door must never stall the server tick or every other pending door with it.
+                // one broken door must not stall the tick or the other pending doors
             }
         });
     }
@@ -468,7 +347,7 @@ public final class SimDoors {
         if (server == null) return;
         server.execute(() -> {
             ServerPlayer sp = server.getPlayerList().getPlayer(uuid);
-            // A null hand is a door that takes no key (the blood door) - nothing to consume.
+            // a null hand is a door that takes no key
             if (sp != null && hand != null) {
                 sp.getItemInHand(hand).shrink(1);
             }
@@ -478,23 +357,13 @@ public final class SimDoors {
             }
             SimKeyRoom.doorClicked(server, door.blocks());
         });
-        // Counted down by the ServerTickEvents listener in register(), not a sleeping thread - a sleeping
-        // thread would block whichever thread called this, and would not survive the sim world closing.
+        // counted down by the server tick listener in register()
         PENDING.put(door, OPEN_DELAY_TICKS);
         ModChat.send("Sim", ModChat.text(door.type() == DungeonLayout.DOOR_BLOOD
                 ? "Blood door opening..." : "Wither door opening..."));
     }
 
-    /**
-     * Opens the door containing {@code blockPos} without needing a key or a click.
-     *
-     * <p>For tests. The sequence this triggers - blocks to barriers, then barriers away a second later - is the
-     * part most worth proving, and driving it through a real right-click means simulating an interaction the
-     * gametest harness has no clean way to produce. Exposing the same path the key-click takes means the test
-     * exercises the real code rather than a copy of it.
-     *
-     * @return whether a door was found at that position
-     */
+    /** Opens the door containing {@code blockPos} with no key or click (also tests); returns whether a door was found. */
     public static boolean openForTest(Minecraft client, BlockPos blockPos) {
         Door door = BLOCK_INDEX.get(blockPos);
         if (door == null || PENDING.containsKey(door)) return false;
@@ -511,19 +380,7 @@ public final class SimDoors {
         return true;
     }
 
-    /**
-     * Takes the green room's gate down, the way it drops when a run starts.
-     *
-     * <p>killer560 (2026-09-29): "Once the start finishes it needs to remove the blocks for the gate."
-     *
-     * <p>Two things happen, because either alone leaves a gate standing. The registered entrance door goes
-     * through the normal open sequence, so whatever {@code /start} was handed opens. And then every infested
-     * chiseled stone brick left anywhere on the grid is removed - that is the block the gate is made of, and
-     * sweeping for it catches gates that came in as part of a captured room's own geometry, which nothing
-     * registered and nothing would ever have opened.
-     *
-     * @return how many gate blocks were removed
-     */
+    /** Takes the green room's gate down as a run starts: the registered entrance door opens, then every recorded entrance-door block goes. Returns how many blocks were removed. */
     public static int openEntranceGate(Minecraft client, BlockPos registered) {
         if (!SimState.canAct(client)) return 0;
         var server = client.getSingleplayerServer();
@@ -534,17 +391,7 @@ public final class SimDoors {
         int[] removed = {0};
         server.execute(() -> {
             ServerLevel level = server.overworld();
-            // Clear the blocks this class WROTE, not every infested chiseled stone brick it can find.
-            //
-            // The sweep this replaces walked the whole grid section by section and skipped any chunk
-            // hasChunk called unloaded, on the reasoning that "the gate is in the green room, which is where
-            // he is standing when /start runs, so it is always loaded". That holds for one gate. Scenario 81
-            // built a floor whose entrance room had TWO gated doorways, 32 blocks apart, and walked the
-            // player face-first into both of them after the countdown had finished and said GO.
-            //
-            // Every gate block's position is already recorded at carve time, so there is nothing to search
-            // for: a dozen positions per door, no chunk scan, and no assumption about what is loaded. It also
-            // cannot delete a room's own decorative infested brick, which the sweep could.
+            // Clear the blocks recorded at carve time (no grid scan; a room can have several gated doorways, and a scan could hit decorative infested brick).
             for (Door door : DOORS) {
                 if (door.type() != DungeonLayout.DOOR_ENTRANCE) continue;
                 for (BlockPos at : door.blocks()) {
@@ -560,33 +407,21 @@ public final class SimDoors {
         return removed[0];
     }
 
-    /** Ticks the pending countdown holds, so a test knows how long to wait rather than guessing. */
+    /** Ticks the pending countdown holds (tests wait this long). */
     public static int openDelayTicks() { return OPEN_DELAY_TICKS; }
 
-    /**
-     * A wither key stack, built the exact way {@link SimItems#build} builds every other sim item: a plain
-     * vanilla stack carrying the real Skyblock id in CUSTOM_DATA "id". {@code Items.TRIPWIRE_HOOK} is a
-     * placeholder base like SimItems' own choices (Items.BONE for Spirit Sceptre, Items.FEATHER for
-     * Tactical Insertion) - a stand-in, not a claim about Hypixel's real item model.
-     */
+    /** A wither key stack, built like every {@link SimItems#build} item: a placeholder vanilla stack carrying the Skyblock id in CUSTOM_DATA. */
     public static ItemStack createWitherKey() {
         ItemStack stack = new ItemStack(Items.TRIPWIRE_HOOK, 1);
         stack.set(DataComponents.CUSTOM_NAME, Component.literal("Wither Key"));
         CompoundTag tag = new CompoundTag();
         tag.putString("id", WITHER_KEY_ID);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
-        // The same Skyblock tooltip everything else the sim hands him gets.
         SimItems.applySkyblockTooltip(stack, WITHER_KEY_ID);
         return stack;
     }
 
-    /**
-     * Drops a wither key item entity at {@code pos}, on the server.
-     *
-     * <p>Nothing calls this any more: the last-starred-death drop was removed on 2026-10-04 (killer560: "we
-     * have nothing that should be dropping it right now"). Kept for when wither doors are built and keys drop
-     * per room again - see docs/SIM.md.
-     */
+    /** Drops a wither key item entity at {@code pos}, on the server (unused since the last-starred-death drop was removed, see docs/SIM.md). */
     public static void dropKeyAt(Minecraft client, Vec3 pos) {
         if (!SimState.canAct(client) || pos == null) return;
         var server = client.getSingleplayerServer();
@@ -598,7 +433,6 @@ public final class SimDoors {
         });
     }
 
-    /** Forgets every door and pending barrier removal - call when a run restarts or the sim session ends. */
     /** Doors still registered and shut, for the sim's sidebar. */
     public static int doorsRemaining() { return DOORS.size(); }
 
@@ -611,7 +445,7 @@ public final class SimDoors {
         return out;
     }
 
-    /** Wither keys in his inventory, counted the same way the real key tracker would. */
+    /** Wither keys in the player's inventory. */
     public static int keysHeld() {
         Minecraft client = Minecraft.getInstance();
         if (client == null || client.player == null) return 0;
@@ -627,12 +461,8 @@ public final class SimDoors {
     }
 
     /**
-     * Turns every plain door of the named room into a shut WITHER door - coal blocks in the world (the same carve a
-     * built wither door gets, registered so a right-click with a Wither Key opens it) and a wither door on the map - so
-     * the room can only be reached by opening one. Client thread; the carve runs on the integrated server. For practicing
-     * (and testing) a clear that has to open wither doors; generated floors still build none (no key drops).
-     *
-     * @return how many doors it turned, or -1 when the sim cannot act or the room is not on the map
+     * Turns every plain door of the named room into a shut WITHER door (carved on the integrated server, registered, and
+     * shown on the map). Client thread. Returns how many doors it turned, or -1 when the sim cannot act or the room is not on the map.
      */
     public static int witherDoorsAround(Minecraft client, String roomName) {
         var server = client.getSingleplayerServer();
@@ -672,11 +502,7 @@ public final class SimDoors {
         return doors.size();
     }
 
-    /**
-     * Turns the plain door at 11x11 cell {@code idx} into a shut WITHER door: coal in the world (the carve a built wither door
-     * gets, registered so the team's key opens it) and a wither door on the live map. Client thread; the carve runs on the
-     * integrated server. A floor with mobs ({@link SimMobFloor}) builds its path doors with it.
-     */
+    /** Turns the plain door at 11x11 cell {@code idx} into a shut WITHER door (also used for {@link SimMobFloor}'s path doors). Client thread. */
     public static void makeWitherDoor(Minecraft client, int idx) {
         var server = client.getSingleplayerServer();
         if (!SimState.canAct(client) || server == null || idx < 0 || idx >= DungeonLayout.GRID * DungeonLayout.GRID) return;
@@ -686,10 +512,7 @@ public final class SimDoors {
         com.killer560.hub.livemap.LiveMapFeature.setSimDoorWither(idx);
     }
 
-    /**
-     * Opens the shut door at 11x11 cell {@code idx} with no key and no click (the Fairy door at the run start), through the
-     * same barrier-then-air sequence a key opens. @return whether a shut door was found there
-     */
+    /** Opens the shut door at 11x11 cell {@code idx} with no key or click (the Fairy door at the run start); returns whether one was found. */
     public static boolean openDoorAtCell(Minecraft client, int idx) {
         BlockPos centre = DungeonLayout.cellCenter(idx);
         for (Door door : DOORS) {
@@ -700,8 +523,7 @@ public final class SimDoors {
         return false;
     }
 
-    /** Whether the door at 11x11 cell {@code idx} is open on the server: none of the blocks a door registered in its center
-     *  column is still solid (a doorway that never had a door is open). Server thread. */
+    /** Whether the door at 11x11 cell {@code idx} is open: none of its registered center-column blocks is solid. Server thread. */
     static boolean isOpenAtCell(ServerLevel level, int idx) {
         BlockPos centre = DungeonLayout.cellCenter(idx);
         for (Door door : DOORS) {

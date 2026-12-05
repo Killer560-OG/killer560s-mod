@@ -7,27 +7,11 @@ import java.util.Locale;
 /**
  * How high off the floor of the world a floor is built.
  *
- * <p>killer560 (2026-09-29): "can you make it so not all builds are created at build limit it likes to send a
- * chat message to me when that happens and it can break builds. Once it generates the map that it wants to
- * build have it find the lowest block and put that 1 block above the void. If it wants to generate high blaze
- * then have it do the top block one below the build limit."
- *
- * <p>Rooms are captured between y 60 and y 140 and were pasted at exactly those coordinates, whatever world
- * they went into. That is fine in a world 384 blocks tall and not fine in a shorter one, and it wastes the
- * whole of the space below: a room whose ceiling runs high has nothing under it and no room over it.
- *
- * <p>So the whole floor is shifted once, by a single offset that everything in the sim adds. Normally the
- * lowest block of the whole map lands one above the void, which leaves every block of headroom the world has
- * for the tall rooms. When Higher Blaze is on the floor the map is aligned the other way instead and its top
- * block sits one under the build limit, because that room is entered near its ceiling.
- *
- * <p><b>One offset for the whole map, not one per room.</b> Rooms have to line up with each other - a doorway
- * is cut between two of them at a y found by searching, and secrets, mobs and the player's landing spot are
- * all measured from the same capture. Shifting rooms independently would leave doorways in mid-air.
- *
- * <p>The world's real limits are read from the level rather than assumed. The sim world is a flat overworld
- * today, so -64 to 319, but that is a property of how the world was created and this is the only place that
- * should care.
+ * <p>The whole floor is shifted once, by a single offset everything in the sim adds, so the build never sits at the
+ * build limit. Normally the lowest block of the map lands one above the void; with Higher Blaze on the floor the top
+ * block sits one under the build limit instead (that room is entered near its ceiling). One offset for the map, not
+ * per room, or doorways, secrets and mobs, all measured from the same capture, would no longer line up. The world's
+ * limits are read from the level, and this is the only place that cares.
  */
 public final class SimAltitude {
 
@@ -57,14 +41,7 @@ public final class SimAltitude {
     /** Drops the shift. A floor that has not been planned builds where it always did. */
     public static void reset() { offset = 0; }
 
-    /**
-     * Works out the shift for a map, from the rooms that are actually in it.
-     *
-     * <p>Called once, before anything is pasted, because every other coordinate in the build is derived from
-     * this one.
-     *
-     * @return the offset chosen
-     */
+    /** Works out the shift from the rooms in the map; call once before anything is pasted. Returns the offset chosen. */
     public static int plan(ServerLevel level, String[] roomNames) {
         int lowest = Integer.MAX_VALUE;
         int highest = Integer.MIN_VALUE;
@@ -79,11 +56,10 @@ public final class SimAltitude {
             }
         }
         if (lowest > highest) {
-            offset = 0;   // nothing to measure - build where the capture says
+            offset = 0;
             return offset;
         }
-        // Never so far that the map will not fit: a world shorter than the floor is tall would otherwise be
-        // given an offset that puts half of it outside, and SectionWriter drops those blocks silently.
+        // A floor taller than the world gets no shift (SectionWriter would drop what falls outside).
         if (highest - lowest > level.getMaxY() - level.getMinY() - 2) {
             offset = 0;
             return offset;

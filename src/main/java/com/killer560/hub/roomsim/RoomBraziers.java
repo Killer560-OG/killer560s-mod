@@ -3,29 +3,19 @@ package com.killer560.hub.roomsim;
 import java.util.Map;
 
 /**
- * Relights the braziers a capture recorded unlit.
+ * Relights the braziers a capture recorded unlit. A Catacombs brazier is a hopper with fire on it, but captures hold
+ * air over many hoppers: a player puts fire out by hitting it (the room database leaves fire out of its core hash for
+ * the same reason), so a capture taken partway through a run keeps whatever was not yet knocked out.
  *
- * <p>A Catacombs brazier is a hopper with fire standing on it. killer560 (2026-10-15), Deuces on Hypixel: the doorway
- * under the secret chest is flanked by two of them, both burning; the sim drew two cold gray bowls, because
- * {@code Dueces.json} holds air on top of all sixteen of its hoppers. It is not Deuces alone. Across the shipped
- * library 1,471 hoppers have air or fire above them: 372 fire and 1,099 air, in 68 rooms, and the two groups are the
- * same thing - wall-mounted and hanging 961 of the unlit against 285 of the lit, sitting 132 against 86 - with rooms
- * that hold both (Cages 11 lit and 9 not, Market 2 and 12, Entrance 1 and 5). Nothing about the hopper decides it; the
- * capture does. Fire is the one block a player puts out by hitting it, and the room database leaves it out of its
- * core hash for the same reason (RoomDatabase.IGNORED_CORE_BLOCKS), so a capture taken partway through a run keeps
- * whatever had not been knocked out yet.
+ * <p>Every hopper with AIR directly above it gets the lit state back; an anvil, torch or second hopper on top is left
+ * alone. Never in the perimeter wall plane or outside it, where {@link RoomDoors} measures doorways (fire there would
+ * read as a blocked doorway).
  *
- * <p>So every hopper with AIR directly above it gets the fire back, in the state the lit ones were captured in. Only
- * air is replaced: an anvil, torch or second hopper on top is left alone (77 of them). Never in the room's perimeter
- * wall plane or outside it, where {@link RoomDoors} measures doorways and the seam belongs to the neighbor - no
- * brazier sits there, and fire in a wall plane would read as a blocked doorway.
- *
- * <p>Run once on the library at load ({@link RoomLibrary#load}), so the paste, the build audit and anything else
- * reading a room all see the same blocks - one answer per room.
+ * <p>Run once on the library at load ({@link RoomLibrary#load}), so every reader sees the same blocks.
  */
 public final class RoomBraziers {
 
-    /** Exactly the state 372 lit braziers were captured in. */
+    /** The state lit braziers were captured in. */
     static final String FIRE = "minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]";
 
     private static volatile int lastRooms;

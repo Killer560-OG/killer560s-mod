@@ -12,16 +12,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Hypixel's "PUZZLE SOLVED!" chat line, sent by the sim's server the tick a sim puzzle is solved, as Hypixel sends it the
- * moment it registers the solve (killer560, 2026-10-16: "make sure my mod registers when a puzzle is done as fast as
- * possible"). The mod reacts to it ({@code AutoPuzzleActivity.solvedByHim}), so the sim must say it, or that path is never
- * exercised here.
- *
- * <p>Only two wordings are from real logs (156 of his logs, checked 2026-11-26): "PUZZLE SOLVED! Killer560 tied Tic Tac
- * Toe! Good job!" and "PUZZLE SOLVED! Xolty wasn't fooled by Eveleth! Good job!" (Three Weirdos, the NPC at the correct
- * chest). Every other puzzle's middle part here is an UNVERIFIED stand-in ("completed Ice Path") until a real line is
- * logged. The mod matches the shape alone - anchored prefix, the player as a real name, "! Good job!".
- * Blaze (Higher and Lower) gets no line: Hypixel sends none.
+ * Hypixel's "PUZZLE SOLVED!" chat line, sent the tick a sim puzzle is solved; the mod reacts to it
+ * ({@code AutoPuzzleActivity.solvedByHim}), so the sim must say it. Only Tic Tac Toe ("tied Tic Tac Toe") and Three Weirdos
+ * ("wasn't fooled by <NPC>") wordings are verified; every other puzzle's middle part ("completed Ice Path") is a stand-in,
+ * and the mod matches the shape alone (anchored prefix, a real name, "! Good job!"). Blaze gets no line: Hypixel sends none.
  */
 public final class SimPuzzleSolvedLine {
 
@@ -58,7 +52,7 @@ public final class SimPuzzleSolvedLine {
             String line = "PUZZLE SOLVED! " + name + " " + what + "! Good job!";
             server.execute(() -> {
                 if (!com.killer560.hub.roomsim.SimCoop.guestSpots().isEmpty()) {
-                    // Co-op (coopsim-p5): the whole party reads it, as on Hypixel.
+                    // Co-op: the whole party reads it.
                     com.killer560.hub.roomsim.SimCoop.broadcast(server, Component.literal(line));
                     return;
                 }
@@ -69,7 +63,7 @@ public final class SimPuzzleSolvedLine {
             });
         }
     }
-    /** Who solved {@code room}: him if he is in it, else a co-op guest standing in it (coopsim-p5), else him. */
+    /** Who solved {@code room}: the player if in it, else a co-op guest standing in it, else the player. */
     private static String solverName(String room, String self) {
         if (room.equals(SimState.currentRoomName())) return self;
         for (SimCoop.Spot g : SimCoop.guestSpots()) {

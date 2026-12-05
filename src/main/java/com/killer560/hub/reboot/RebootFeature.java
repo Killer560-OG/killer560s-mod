@@ -23,19 +23,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * /reboot (killer560, 2026-10-13: "is it possible to make the command /reboot that closes the game and will reboot it
- * once it is fully closed?"). (Home's Reboot button was removed 2026-10-15.)
- *
- * <p>Only a game Prism Launcher (or PolyMC / MultiMC) started can be restarted: the game process's PARENT must be the
- * launcher, and the game folder must be an instance's {@code minecraft} folder, whose parent folder name is the
- * instance id {@code --launch} takes. Anything else (the official launcher, CurseForge, a dev run, the testkit) gets a
- * chat line saying so and nothing happens. Connected to a server, it asks first: a clickable line or
- * {@code /reboot confirm} (or the Home button again) within 10 s.
- *
- * <p>Rebooting starts {@link RebootHelper} - a separate process, the same one-class mechanism Auto Update's installer
- * uses - which waits for this game to exit (2 minutes at most), waits for Auto Update's installer when one started,
- * then runs {@code <launcher> --launch "<instance id>"}. Then the game closes through {@code Minecraft.stop()}, the
- * window close button's own path, so every config saves and a staged update installs as usual.
+ * /reboot: closes the game and has Prism (or PolyMC / MultiMC) start the same instance again. Only works when the
+ * game's parent process is that launcher and the game folder is an instance's {@code minecraft} folder.
+ * On a server it asks for confirmation first. {@link RebootHelper} does the relaunch after the game exits.
  */
 public final class RebootFeature {
 
@@ -46,7 +36,6 @@ public final class RebootFeature {
 
     private static long confirmUntil;
     private static boolean registered;
-    /** The last line shown (or that would have been, with no player), for the testkit and the log. */
     private static volatile String lastMessage = "";
 
     private RebootFeature() {
@@ -73,11 +62,7 @@ public final class RebootFeature {
         public boolean ok() { return reason == null; }
     }
 
-    /**
-     * Pure: {@code parentCommand} is the full path of the process that started this game (null when it has exited or
-     * cannot be read), {@code gameDir} the game folder. Prism's instance id is the instance folder's name, the parent
-     * of {@code minecraft} (or the older {@code .minecraft}), which holds {@code instance.cfg}.
-     */
+    /** The instance id is the name of the folder holding {@code instance.cfg}, the parent of the game folder. */
     public static Detection detect(String parentCommand, Path gameDir) {
         if (parentCommand == null || parentCommand.isBlank()) {
             return new Detection(null, null, null,
@@ -113,13 +98,11 @@ public final class RebootFeature {
         return new Detection(parentCommand, launcherName, id, null);
     }
 
-    /** {@link #detect} for the testkit: "OK|<launcher name>|<instance id>" or "NO|<reason>". */
     public static String detectForTest(String parentCommand, String gameDir) {
         Detection d = detect(parentCommand, gameDir == null ? null : Path.of(gameDir));
         return d.ok() ? "OK|" + d.launcherName() + "|" + d.instanceId() : "NO|" + d.reason();
     }
 
-    /** This game: its parent process and Fabric's game folder. */
     public static Detection detectCurrent() {
         String parent = ProcessHandle.current().parent()
                 .filter(ProcessHandle::isAlive)
@@ -190,14 +173,9 @@ public final class RebootFeature {
         client.stop();
     }
 
-    /** The relauncher's folder: its class file, reboot.log and the launcher's output. */
     public static Path workDir() { return ModPaths.config("killer560smod-reboot"); }
 
-    /**
-     * Starts {@link RebootHelper} waiting on {@code gamePid}; it then runs {@code launcher [prefix...] --launch
-     * <instanceId>}. Public for the testkit, which runs it against a dummy process and a stand-in launcher.
-     * Returns the helper's PID.
-     */
+    /** Starts {@link RebootHelper} waiting on {@code gamePid}; returns the helper's PID. Public for the testkit. */
     public static long spawnHelper(long gamePid, String launcher, List<String> prefix, String instanceId, Path work,
                                    Path installerPidFile, long timeoutS) throws Exception {
         Files.createDirectories(work);

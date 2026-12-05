@@ -17,24 +17,9 @@ import java.util.Map;
 import java.util.SequencedSet;
 
 /**
- * Skyblock tooltips for the sim's items.
- *
- * <p>killer560 (2026-09-29): "can you make them have the same tooltip as main as well for all items the player
- * gets."
- *
- * <p>A sim item was a vanilla stack with a plain white name on it, so the tooltip read "Superboom TNT" and
- * under it "TNT". That is not the item he uses on Hypixel, and the tooltip is not decoration: the ability line
- * and the mana cost are what you check when you are learning what a class can do, and the rarity color is how
- * you tell two items apart in a hotbar at a glance.
- *
- * <p><b>What is here and what is deliberately not.</b> These are the ability blocks and the rarity lines, which
- * are stable and well known. The numeric STAT blocks - damage, strength, crit - are not, and they change with
- * reforges, stars, enchantments and Hypixel's own balance passes. A tooltip that showed made-up stat numbers
- * would look more authentic and be worth less than one that shows none, so the stats are left out rather than
- * guessed at. If he wants them, they should come from the same place the item browser's data does.
- *
- * <p>Vanilla's own lines are hidden the way {@code profileviewer.item.LegacyItems} already hides them, so a
- * Superboom does not explain that TNT can be lit by flint and steel.
+ * Skyblock tooltips for the sim's items: ability blocks and rarity lines only. Numeric stat blocks are left out on
+ * purpose (they change with reforges, stars and balance passes). Vanilla's own lines are hidden the way
+ * {@code profileviewer.item.LegacyItems} hides them.
  */
 public final class SimItemLore {
 
@@ -49,13 +34,7 @@ public final class SimItemLore {
         HIDE_VANILLA_LINES = new TooltipDisplay(false, hidden);
     }
 
-    /**
-     * Name color and lore per Skyblock id.
-     *
-     * <p>Keyed on the id in CUSTOM_DATA rather than on the sim's own enum, so anything that hands out an item -
-     * the picker, a loadout, a secret drop, a wither key - gets the same tooltip without knowing about this
-     * class.
-     */
+    /** Name color and lore per Skyblock id (the id in CUSTOM_DATA, so every source of an item gets the same tooltip). */
     private static final Map<String, String[]> LORE = Map.ofEntries(
         Map.entry("INFERNAL_TERROR_HELMET", new String[]{
             "§6Infernal Terror Helmet",
@@ -201,15 +180,7 @@ public final class SimItemLore {
         }),
         Map.entry("TERMINATOR", new String[]{
             "§6Terminator",
-            // THE LINE THREE AUTOS LOOK FOR. killer560 (2026-10-01): "the auto puzzles none were working except
-            // auto blaze wanted to look toward the middle."
-            //
-            // That is this line's absence, exactly. Auto Creeper Beams, Auto Ice Path and Auto Blaze all gate
-            // their shot on AutoPuzzleUtil.isShortbow, which is a lore search for "Shortbow: Instantly shoots!"
-            // and nothing else - it is how Hypixel marks every shortbow, Terminator included - and this lore did
-            // not have it. So all three ran their aim and then declined to fire, and Auto Blaze stopping with
-            // the crosshair on the middle blaze is precisely what that looks like. AutoReposition's own
-            // swap-to-a-bow (swapTo(isShortbow)) was failing for the same reason.
+            // Required: the puzzle autos and AutoReposition find a bow through AutoPuzzleUtil.isShortbow, a lore search for this line.
             "§6Shortbow: Instantly shoots!",
             "§6Ability: Salvation §e§lLEFT CLICK",
             "§7Shoots §a3 §7arrows at once.",
@@ -244,7 +215,7 @@ public final class SimItemLore {
             "",
             "§5§lEPIC",
         }),
-        // simitems-1105: Hypixel's own lore lines (the wiki's item pages, 2026-11-05), rarity line last.
+        // Hypixel's own lore lines, rarity line last.
         Map.entry("BONZO_STAFF", new String[]{
             "§9Bonzo's Staff",
             "§6Ability: Showtime §e§lRIGHT CLICK",
@@ -338,7 +309,7 @@ public final class SimItemLore {
             "",
             "§a§lUNCOMMON",
         }),
-        // The wiki's ability text and cooldowns (siminfleap-1116); line breaks and colors are estimates (docs/SIM.md).
+        // Line breaks and colors are estimates (docs/SIM.md).
         Map.entry("SPIRIT_LEAP", new String[]{
             "§9Spirit Leap",
             "§6Ability: Spirit Leap §e§lRIGHT CLICK",
@@ -368,15 +339,7 @@ public final class SimItemLore {
     private SimItemLore() {
     }
 
-    /**
-     * Puts the Skyblock name and lore on a stack.
-     *
-     * <p>The first line of the table is the NAME, which is where the rarity color lives - an item's color is
-     * how you find it in a hotbar, and a white "Hyperion" is not a Hyperion. Unknown ids are left alone rather
-     * than given an invented tooltip.
-     *
-     * @return true when a tooltip was applied
-     */
+    /** Puts the Skyblock name (the table's first line, carrying the rarity color) and lore on a stack; unknown ids are left alone. Returns true when applied. */
     public static boolean apply(ItemStack stack, String skyblockId) {
         if (stack == null || skyblockId == null) return false;
         String[] text = LORE.get(skyblockId.toUpperCase(Locale.ROOT));
@@ -395,18 +358,9 @@ public final class SimItemLore {
     private static int refreshCounter;
 
     /**
-     * Keeps every sim item the player carries on the CURRENT tooltip, the way Hypixel's server re-sends an item's
-     * lore whenever it changes.
-     *
-     * <p>killer560's log, 2026-10-04 18:07: "[AutoIcePath] waiting: no shortbow ("Shortbow: Instantly shoots!" in
-     * its lore) in the hotbar", over and over, with a Terminator in slot 5. The sim's save is reused
-     * ({@link SimWorld}), so the player's inventory is too, and the Terminator in it had been built before the
-     * Shortbow line was added on 2026-10-01: its saved lore, read out of the world's player file, is "Ability:
-     * Salvation / Shoots 3 arrows at once. / (blank) / LEGENDARY BOW" - no Shortbow line. Fixing the table fixed
-     * every Terminator handed out after that, and none already in his hotbar. Every 20 server ticks while the sim
-     * is active, any stack whose id is in the table and whose lore reads differently from the table gets the table's
-     * tooltip again. The Dungeon Breaker's "Charges" line is the one line the server changes on purpose
-     * ({@link SimBreakerState}), so it is left out of the comparison and kept.
+     * Keeps every carried sim item on the CURRENT tooltip (the sim's save and inventory are reused, so old stacks keep old
+     * lore): every 20 server ticks while the sim is active, a stack whose lore differs from the table gets the table's.
+     * The Dungeon Breaker's "Charges" line ({@link SimBreakerState}) is left out of the comparison and kept.
      */
     public static void register() {
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {

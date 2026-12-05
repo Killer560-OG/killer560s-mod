@@ -16,32 +16,10 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * Generates a whole floor, rather than a corridor to the blood door.
- *
- * <p>killer560 (2026-09-28): "it shouldnt just generate rooms between me and blood it should generate a full
- * map", plus "have an option to choose what map size so for instance entrance, f1, f6, f7", "Max rooms to blood
- * should be 8 and it should be a sliding bar between 2-8. Do not count blood, green room, or fairy those are
- * given. Make puzzles a bar as well from 2-5."
- *
- * <p>The old generator laid a single line of rooms from the entrance to blood. That is not a floor and it is
- * not what a route is written against: on a real floor most of the rooms are off to the side, the order you
- * take them in is the decision being practiced, and a corridor removes the decision entirely.
- *
- * <p>The layout itself lives in {@link SimFloorLayout}, which fits rooms together by their real doorways -
- * killer560 (2026-09-29): "it should read which rooms have doors where and make sure that each room is
- * reachable via going through doors into rooms." This file turns what that produces into a map code: one name
- * table entry per placement, the rotation on every cell the room covers, and a door in the cell between each
- * pair of linked rooms.
- *
- * <p>Rooms-to-blood is the distance from the entrance to the blood door along that map, counted the way he
- * counts it - blood, entrance and fairy are given and do not count toward it.
- *
- * <p><b>Rooms are rotated now.</b> They were not, for two reasons that both had to be dealt with first: the
- * cells were reserved from the unrotated footprint, so a quarter turn spilled a 2x1 room over its neighbor;
- * and {@link SimSecrets} measured every secret from the room's north-west corner whatever the rotation, so a
- * turned room threw its chests outside itself. The footprint is now rotated with the room and the secrets are
- * measured from the corner that matches the rotation, which is what made a door-driven layout possible at all
- * - with fixed orientations, fitting rooms together by their doorways almost never works.
+ * Generates a whole floor. The layout lives in {@link SimFloorLayout} (rooms fitted by their real doorways, rotated);
+ * this file turns it into a map code: a name-table entry per placement, the rotation on every cell the room covers,
+ * and a door in the cell between each pair of linked rooms. Rooms-to-blood counts rooms on the Entrance-to-Blood path
+ * without blood, entrance and fairy.
  */
 public final class SimFloorGen {
 
@@ -51,33 +29,10 @@ public final class SimFloorGen {
     private static final int ROOM_GRID = (DungeonLayout.GRID + 1) / 2;
 
     /**
-     * Floor sizes, as the number of rooms on the map.
-     *
-     * <p>MEASURED, not estimated. killer560 ran Entrance through F7 on 2026-09-28 and {@code FloorSizeLog}
-     * recorded each one; these are the largest sample per floor, which is the fully-revealed map - the smaller
-     * samples are the same run seen earlier, before the whole thing was on the map.
-     *
-     * <p>Two of my estimates were wrong in a way worth keeping a note of. I had F6 bigger than F5 and F7
-     * bigger than both; the measurements say F5 and F7 are 21 and F6 is 19, so floor number is not room count
-     * and guessing from it was never going to work.
-     *
-     * <p><b>{@code cells} is the real target, {@code rooms} only a floor under it.</b> killer560 (2026-09-29):
-     * "it still isnt generating a full map." A room is not a cell - a 1x2 covers two of the 36 room slots and a
-     * 2x2 covers four - so a generator that stops at 21 ROOMS fills anywhere from 21 to 36 cells depending on
-     * which rooms it happened to pick, and measured over 100 planned F7s it came out at a median of 30 with
-     * whole rows of the grid empty.
-     *
-     * <p>36 for F7 is MEASURED: the {@code [LiveMap] Cell ... -> ROOM} lines from 40 of his own recorded
-     * dungeon scans put a fully-walked floor at 34-36 of the 36 room slots, with 12 of the 40 at exactly 36.
-     * The smaller floors are NOT measured - they are that same 36/21 cells-per-room ratio applied to each
-     * floor's measured room count and capped at the grid, so they are an inference and the floor logger is
-     * still the thing that would correct them.
-     *
-     * <p><b>Since 2026-10-15 every floor fills its own rectangle</b>, {@link #across} x {@link #down} at the grid's
-     * north-west corner - the live map's table ({@code MapPainter.floorRooms}: E 4x4, F1 4x5, F2/F3 5x5, F4 6x5,
-     * F5-F7 6x6), so the two cannot disagree. killer560, of a designer Floor 1: "it will generate less rooms but it
-     * still needs to be in that square style. Right now as you can see they are sporadically placed." The inferred
-     * {@code cells} above had been grown anywhere on the 6x6 (and Entrance's 19 did not even fit its real 16).
+     * Floor sizes. {@code rooms} is the measured room count (largest recorded sample per floor) and only a floor under the
+     * target: a room is not a cell (a 1x2 covers two of the 36 slots), so stopping at N rooms leaves rows empty. F7's 36
+     * cells is measured; the smaller floors' {@code cells} are inferred. Every floor fills its own rectangle,
+     * {@link #across} x {@link #down} at the grid's north-west corner, the live map's table ({@code MapPainter.floorRooms}).
      */
     public enum Floor {
         ENTRANCE("Entrance", "E", 11, 19),
@@ -90,33 +45,22 @@ public final class SimFloorGen {
         F7("Floor 7", "F7", 21, 36);
 
         public final String label;
-        /**
-         * The short form the rest of the mod writes a floor as - "F7", "E" - and the one
-         * {@link com.killer560.hub.roomsim.SimState#setFloorLabel} expects.
-         *
-         * <p>That setter existed and nothing ever called it, so the sim thought it was on F7 whatever was
-         * actually generated. Anything that behaves differently per floor was therefore wrong on every floor
-         * but one: the mimic rule below, and the floor's own name in the sidebar.
-         */
+        /** The short form the rest of the mod writes a floor as ("F7", "E"), as {@link com.killer560.hub.roomsim.SimState#setFloorLabel} expects. */
         public final String code;
-        /** Fewest rooms the floor may have. Other code reads this, and scenario 73 asserts it. */
+        /** Fewest rooms the floor may have. */
         public final int rooms;
-        /**
-         * Room slots to fill - what the generator actually aims at: the whole {@link #across} x {@link #down}
-         * rectangle, as on a real floor. (The second constructor argument is the old 6x6-anywhere inference, kept
-         * for the record and for tools/layoutsim's unbounded mode.)
-         */
+        /** Room slots to fill: the whole {@link #across} x {@link #down} rectangle (the constructor's last argument is the old unused inference). */
         public final int cells;
         /** The floor's width and depth in room slots, from the grid's north-west corner. */
         public final int across;
         public final int down;
 
-        /** The longest Rooms to blood this floor can be relied on to hold - the designer slider's top. */
+        /** The longest Rooms to blood this floor can hold (the designer slider's top). */
         public int maxRoomsToBlood() {
             return Math.max(MIN_ROOMS_TO_BLOOD, Math.min(MAX_ROOMS_TO_BLOOD, SimFloorLayout.maxRoomsToBlood(across, down)));
         }
 
-        /** The most puzzles this floor holds with {@code roomsToBlood} rooms to blood - the Puzzles slider's top. */
+        /** The most puzzles this floor holds with {@code roomsToBlood} rooms to blood (the Puzzles slider's top). */
         public int maxPuzzles(int roomsToBlood) {
             return Math.max(MIN_PUZZLES, Math.min(MAX_PUZZLES, SimFloorLayout.maxPuzzles(across, down, roomsToBlood)));
         }
@@ -132,17 +76,9 @@ public final class SimFloorGen {
         }
     }
 
-    /** His sliders' limits, in one place so the menu and the generator cannot disagree. */
+    /** The sliders' limits, in one place so the menu and the generator agree. */
     public static final int MIN_ROOMS_TO_BLOOD = 2;
-    /**
-     * Eight, on killer560's word: "the max is 8 if you do not count blood green room or fairy. It cannot be
-     * more."
-     *
-     * <p>My own measurement said ten and it was measuring the wrong thing - it counted every cell on the path
-     * including the ones belonging to the three given rooms, which is not the number he means. The logger now
-     * counts his way, so the next set of runs either confirms eight or shows me something I have still got
-     * wrong.
-     */
+    /** Eight, not counting blood, the green room or the fairy room. */
     public static final int MAX_ROOMS_TO_BLOOD = 8;
     public static final int MIN_PUZZLES = 2;
     public static final int MAX_PUZZLES = 5;
@@ -150,28 +86,19 @@ public final class SimFloorGen {
     private SimFloorGen() {
     }
 
-    /**
-     * Builds and opens a floor.
-     *
-     * @param roomsToBlood how many ordinary rooms stand between the entrance and blood - blood, the entrance
-     *                     and the fairy room are given and are not counted, which is how he counts them
-     */
     private static final org.slf4j.Logger LOGGER =
             com.killer560.hub.util.ModLog.get("killer560smod-roomsim");
 
     /**
      * A planned floor: the map code and what the planner decided, with nothing built yet.
      *
-     * @param bloodDistance rooms on the Entrance-to-Blood path through the doors as built, counted the slider's
-     *                      way (not the Entrance, the Fairy or Blood); -1 if blood cannot be reached
+     * @param bloodDistance rooms on the Entrance-to-Blood path as built (slider counting); -1 if blood cannot be reached
      * @param bigPlaced     rooms larger than one cell
-     * @param keptPins      rooms he had placed by hand that the floor was built AROUND, at his own cells
-     * @param unusedPins    {@code "Name - reason"} per room he had placed that could not be used; always empty
-     *                      from the three-argument {@link #plan}, which has nothing pinned to it
+     * @param keptPins      rooms placed by hand that the floor was built AROUND
+     * @param unusedPins    {@code "Name - reason"} per placed room that could not be used
      * @param missed        what the floor misses of what was asked (SimFloorLayout's shortfalls), empty when exact
-     * @param filterNote    what the map designer's room filters did to this floor, for its status line - null when
-     *                      no filter was given or it changed nothing worth saying. Starts "filters too strict" when
-     *                      the filtered pool could not make a whole floor and every room was used instead.
+     * @param filterNote    what the room filters did, for the status line; null when nothing worth saying; starts
+     *                      "filters too strict" when every room was used instead
      */
     public record Planned(MapCode.Decoded decoded, String code, int placedPuzzles, int bloodDistance,
                           int bigPlaced, List<String> keptPins, List<String> unusedPins, List<String> missed,
@@ -183,22 +110,14 @@ public final class SimFloorGen {
         }
     }
 
+    /** Builds and opens a floor; {@code roomsToBlood} counts ordinary rooms between the entrance and blood (not blood, entrance or fairy). */
     public static void generate(Minecraft client, Floor floor, int puzzles, int roomsToBlood) {
-        // The "this is a whole floor" flag is NOT set here any more; SimBuilder.build sets it.
-        //
-        // Setting it here set it too early and in too few places. Too early because SimWorld.open below
-        // unloads whatever world is open first, and SimWorld.onWorldUnloaded calls SimState.leave(), which
-        // clears the flag - so from the second generation of a session onward it was already false by the
-        // time the floor was built. Too few places because four other paths build a floor without coming
-        // through here at all: SimGenerator's two map-code entries, the map editor's Build, and
-        // SimRunHistory's rebuild. All five go through SimBuilder.build, so that is where it belongs.
+        // The whole-floor flag is set by SimBuilder.build, which every build path goes through (SimWorld.open clears it here).
         Planned planned = plan(floor, puzzles, roomsToBlood);
         if (planned == null) {
             return;   // plan() has already said why
         }
-        // Which floor this is, for everything downstream that behaves differently per floor - the mimic rule
-        // and the sidebar. Set here because this is the only entry point that KNOWS the floor; a map code
-        // carries rooms, not a floor number, so those paths keep the default.
+        // Only this entry point knows the floor (a map code carries rooms, not a floor number).
         SimState.setFloorLabel(floor.code);
         ModChat.send("Sim", ModChat.text(floor.label + ": "),
                 ModChat.value(String.valueOf(planned.decoded().nameTable().length)),
@@ -212,35 +131,15 @@ public final class SimFloorGen {
                 "Generating " + floor.label);
     }
 
-    /**
-     * Lays out a floor and returns it, without touching the world.
-     *
-     * <p>Split out of {@link #generate} on 2026-09-29 so the layout can be tested properly. Testing it through
-     * {@code generate} means opening a world per floor, which is slow enough that a scenario can only afford
-     * one - and one sample cannot tell "the generator never places multi-tile rooms" from "this floor happened
-     * not to". The first version of that assertion passed and failed on alternate runs for exactly that reason,
-     * and a test that flaps is worse than no test because it teaches you to ignore it.
-     *
-     * @return the planned floor, or null when it could not lay one out (having said so in chat)
-     */
+    /** Lays out a floor without touching the world (so tests can plan many); null when it could not (said in chat). */
     public static Planned plan(Floor floor, int puzzles, int roomsToBlood) { return plan(floor, puzzles, roomsToBlood, null); }
 
     /**
-     * The same, but laid out AROUND rooms he has already placed on the designer's grid.
+     * The same, laid out AROUND rooms placed on the designer's grid: each pinned room keeps its cell, its rotation is
+     * chosen by {@link SimFloorLayout}. A pinned room nothing can reach is left off and named in
+     * {@link Planned#unusedPins()}, and the floor is laid out again without it. A pinned Entrance is the entrance; the L-shape filter does not apply to pins.
      *
-     * <p>killer560 (2026-09-29): "test stuff like putting in a single room that I want personally in generating
-     * a map around the room". Every pinned room stays at the cell he put it at; its ROTATION is chosen by
-     * {@link SimFloorLayout}, because a rotation decides which sides a room's doorways are on and so whether the
-     * rest of the floor can connect to it, and the designer has no way of asking for one.
-     *
-     * <p>What a pin cannot do is make the floor worse. It is still connected from the entrance through doorways
-     * measured in both rooms, one-doorway rooms still come out at dead ends, and the cell target is still met -
-     * a pinned room nothing can reach is left OFF the floor and named in {@link Planned#unusedPins()}, and the
-     * floor is then laid out again without it rather than handed over with a hole in it. If he pins the Entrance
-     * that cell is the entrance; the L-shape filter does not apply to a room he placed himself.
-     *
-     * @param pinned cell index {@code gz * ROOM_GRID + gx} to room name, keyed the way the map designer keys it;
-     *               null or empty makes this identical to the three-argument form
+     * @param pinned cell index {@code gz * ROOM_GRID + gx} to room name; null or empty makes this the three-argument form
      */
     public static Planned plan(Floor floor, int puzzles, int roomsToBlood, Map<Integer, String> pinned) {
         Planned p = planWith(floor, puzzles, roomsToBlood, pinned, null, false);
@@ -249,24 +148,18 @@ public final class SimFloorGen {
     }
 
     /**
-     * The same, drawing only on the rooms {@code allow} accepts - the map designer's room filters
-     * ({@link SimRoomFilters#generatorAllows}). A room he pinned is always allowed.
+     * The same, drawing only on the rooms {@code allow} accepts (the designer's room filters,
+     * {@link SimRoomFilters#generatorAllows}); a pinned room is always allowed.
      *
-     * <p>The floor must still be a whole, valid floor. When the filtered rooms cannot make one (no layout at all,
-     * or one that misses the room minimum, the cell target, blood, the trap or the exact path - SimFloorLayout's
-     * shortfalls), the floor is laid out again from every room and he is told so in chat and in
-     * {@link Planned#filterNote()}, rather than handed a broken floor or nothing. The recency memory is put back
-     * first, so the discarded filtered floor does not count as "recently played".
-     *
-     * <p>Fewer allowed puzzles than the slider asks for is NOT a failure: the floor gets the puzzles he allowed and
-     * the note says how many that was.
+     * <p>If the filtered rooms cannot make a whole floor (SimFloorLayout's shortfalls), it is laid out again from
+     * every room, said in chat and in {@link Planned#filterNote()}; the recency memory is restored first. Fewer
+     * allowed puzzles than the slider asks for is not a failure: the note says how many.
      *
      * @param allow null for every room, which makes this {@link #plan(Floor, int, int, Map)}
      */
     public static Planned plan(Floor floor, int puzzles, int roomsToBlood, Map<Integer, String> pinned,
                                java.util.function.Predicate<String> allow) {
-        // Before the database loads every room reads NORMAL, so a type filter would judge them all wrongly - and
-        // the unfiltered path already says "still loading" in chat and returns null.
+        // Before the database loads every room reads NORMAL, so a type filter would misjudge them; the unfiltered path says "still loading".
         if (allow == null || !RoomDatabase.isReady()) return plan(floor, puzzles, roomsToBlood, pinned);
         Set<String> pinnedLower = new HashSet<>();
         if (pinned != null) {
@@ -310,7 +203,7 @@ public final class SimFloorGen {
         return filtered.withNote("filtered");
     }
 
-    /** Said here rather than only returned, so the reason reaches him even from a caller that ignores it. */
+    /** Said in chat as well as returned, so a caller that ignores the result still reports it. */
     private static void reportUnusedPins(Planned p) {
         if (p == null) return;
         for (String note : p.unusedPins()) {
@@ -334,10 +227,8 @@ public final class SimFloorGen {
         if (keep != null) {
             usable.keySet().removeIf(n -> !keep.test(n));
         }
-        // Room TYPES come from the room database (typeOf); before it has loaded every room reads NORMAL, so the
-        // layout has no Entrance, Blood, Fairy, Trap or puzzle to place and quietly hands back a floor without them
-        // (testkit 73: "ENTRANCE #104: no blood room on the floor", and "-1 room(s) to blood" on a third of the
-        // floors planned in that client, 2026-10-05). Same rule as the live map: do not judge rooms before isReady.
+        // Room types come from the room database; before it loads every room reads NORMAL and the layout would
+        // quietly return a floor with no Entrance, Blood, Fairy, Trap or puzzle.
         if (!RoomDatabase.isReady()) {
             RoomDatabase.ensureLoading();
             ModChat.send("Sim", ModChat.text("The room database is still loading - "),
@@ -348,15 +239,11 @@ public final class SimFloorGen {
 
         int wantRooms = Math.min(floor.rooms, floor.cells);
         int wantCells = Math.max(wantRooms, Math.min(floor.cells, ROOM_GRID * ROOM_GRID));
-        // Counted his way: "the max is 8 if you do not count blood green room or fairy." So the path is the
-        // Entrance, exactly this many rooms with the Fairy among them, and Blood - SimFloorLayout lays it first.
-        // (This used to pass slider + 1 as a blood DEPTH, which had no room on it for the fairy.)
-        // Both within what THIS floor holds (Floor.maxRoomsToBlood / maxPuzzles); the designer's sliders never go
-        // past them, and any other caller is held to them here rather than handed a floor that falls short.
+        // The slider does not count blood, the green room or the fairy: the path is the Entrance, exactly this many
+        // rooms with the Fairy among them, and Blood. Both values are clamped to what this floor holds.
         int wantDistance = Math.max(MIN_ROOMS_TO_BLOOD, Math.min(floor.maxRoomsToBlood(), roomsToBlood));
         int wantPuzzles = Math.max(MIN_PUZZLES, Math.min(floor.maxPuzzles(wantDistance), puzzles));
 
-        // The "recently used rooms" memory survives restarts now - see SimRecencyStore.
         SimRecencyStore.ensureLoaded();
         SimFloorLayout.PinnedFloor pinnedOut = SimFloorLayout.generate(
                 usable, wantRooms, wantCells, wantPuzzles, wantDistance, pinned, RNG, floor.across, floor.down);
@@ -371,8 +258,7 @@ public final class SimFloorGen {
             }
             return null;
         }
-        // The pins it could not keep are said by the public plan()s (reportUnusedPins), once the floor that is
-        // kept is known - a filtered attempt may still be replaced.
+        // Unused pins are reported by the public plan()s once the kept floor is known.
 
         int gridCells = DungeonLayout.GRID * DungeonLayout.GRID;
         int[] cellRoom = new int[gridCells];
@@ -409,26 +295,9 @@ public final class SimFloorGen {
             }
         }
 
-        // Doors go in the cell BETWEEN two rooms, which is where a door lives on the grid - writing them onto
-        // the room cells, as an older version did, left the map with nothing to draw a connector from and made
-        // the floor logger report "blood -1 cells in" because its search steps between rooms only through one.
-        // NO LOOPS, and this is the pass that decides it.
-        //
-        // killer560 (2026-09-30): "there should only be 1 way to enter a room for the first time [...] see how
-        // i can essentially make an infinate loop by running through flags into supertall into slime then back
-        // to flags."
-        //
-        // {@code laid.links()} is every adjacency the layout found, which is not a tree: measured over 120
-        // planned floors (2026-09-29) every single one carried between 3 and 8 links more than a tree, and each
-        // of those extra links IS one of his loops. The first attempt at this put the union-find in
-        // {@code linkDoors}, which only the designer's explicitly-drawn path calls - so the generated floors,
-        // the ones he was actually complaining about, were untouched and the scenario still reported all 120.
-        // The check has to be here, where the generated floor's doors are written.
-        //
-        // Which links survive as doors is decided in SimFloorLayout.doorLinks, so the offline layout tool
-        // (tools/layoutsim) measures exactly the door graph written here: the planned Entrance-to-Blood path
-        // first (which is what makes it THE path - any other link between two of its rooms is then a loop and
-        // refused), then blood and entrance links, then the rest. Its javadoc has the detail.
+        // Doors live in the cell BETWEEN two rooms (a connector needs it, and the blood search steps through it).
+        // No loops: laid.links() is every adjacency, not a tree, so SimFloorLayout.doorLinks picks which become
+        // doors (the Entrance-to-Blood path first, then blood and entrance links, then the rest).
         int doors = 0;
         for (SimFloorLayout.Link link : SimFloorLayout.doorLinks(laid)) {
             int a = gridCell(new int[]{link.aX(), link.aZ()});
@@ -451,8 +320,7 @@ public final class SimFloorGen {
                         + "{} doorway(s) to brick up",
                 System.currentTimeMillis() - planStart, laid.rooms().size(), SimFloorLayout.cellsOf(laid),
                 wantCells, doors, laid.openDoors().size());
-        // Measured on the doors just written, not taken from the layout's own bookkeeping - the old number was
-        // the growth's depth, which is not what the doors (or SimWitherDoors) see.
+        // Measured on the doors written, not the layout's growth depth (which is not what the doors see).
         int[] path = SimFloorLayout.pathToBlood(laid);
         if (path[0] != wantDistance || path[1] == 0) {
             LOGGER.warn("Sim floor: {} room(s) to blood (asked for {}), fairy {} the path", path[0], wantDistance,
@@ -465,16 +333,8 @@ public final class SimFloorGen {
     }
 
     /**
-     * Builds exactly the floor he drew, instead of one this class invented.
-     *
-     * <p>killer560 (2026-09-29) wants the Dungeon Maker: pick rooms from a list, place them on a grid,
-     * press play. That is this - the map editor hands over a placement per room-grid cell and everything from
-     * here down is the same code the random generator uses, so a drawn floor and a generated one differ only
-     * in how the cells were chosen.
-     *
-     * <p>Placements are keyed by {@code gz * ROOM_GRID + gx} and anchored at their top-left cell, the corner
-     * the capture measured from. A room whose footprint runs off the grid or over another room is dropped and
-     * reported rather than pasted on top of its neighbor.
+     * Builds exactly the floor the map editor drew. Placements are keyed by {@code gz * ROOM_GRID + gx} and anchored
+     * at their top-left cell; a room that runs off the grid or over another is dropped and reported.
      *
      * @return how many rooms were placed, or -1 if there was nothing to build
      */
@@ -496,18 +356,12 @@ public final class SimFloorGen {
 
     /**
      * Lays out the drawn floor without touching the world - the editor's half of {@link #plan}.
-     *
-     * <p>Split for the same reason: a layout that can only be checked by building a world can only be checked
-     * once per scenario, and once is not enough to tell a defect from a coincidence.
-     *
-     * <p>{@code bloodDistance} carries the DOOR COUNT here rather than a distance, because a drawn floor has
-     * no generated blood path to measure.
+     * {@code bloodDistance} carries the door count here, since a drawn floor has no generated blood path.
      */
     public static Planned planExplicit(Map<Integer, String> placements) { return planExplicit(placements, false); }
 
     /**
-     * The same, optionally without a word in chat - for the map designer, which re-plans the drawing every
-     * time he places a room so it can show which gaps really become doors, and must not narrate each one.
+     * The same, optionally silent: the map designer re-plans on every placement and must not narrate each one.
      */
     public static Planned planExplicit(Map<Integer, String> placements, boolean quiet) {
         Map<String, RoomLibrary.Room> usable = usableRooms();
@@ -530,7 +384,7 @@ public final class SimFloorGen {
         int[] entrance = null;
         int[] blood = null;
 
-        // Sorted so the result does not depend on hash order - the same drawing must build the same floor.
+        // Sorted so the same drawing builds the same floor.
         List<Integer> keys = new ArrayList<>(placements.keySet());
         java.util.Collections.sort(keys);
         for (int slot : keys) {
@@ -613,18 +467,8 @@ public final class SimFloorGen {
     }
 
     /**
-     * At most ONE yellow room on a floor.
-     *
-     * <p>killer560 (2026-10-01): "there should only be the ability for there to be 1 yellow room per run."
-     * Yellow on the Catacombs map is the miniboss color - {@code MapPainter} maps color 74 to it - and the
-     * room database's name for that type is {@code CHAMPION}, of which it holds four.
-     *
-     * <p>Done by trimming the CANDIDATE POOL rather than by constraining the layout engine, which is both
-     * simpler and exactly equivalent: a floor never uses the same room name twice, so a pool holding one
-     * champion can place at most one champion. The engine keeps its existing type rules untouched.
-     *
-     * <p>A champion he PINNED is always the one kept, because a pin is a deliberate request and dropping it
-     * would surface as "could not keep your pinned room" for a reason he never asked about.
+     * At most one yellow (CHAMPION) room on a floor, by trimming the candidate pool to one champion (a floor never
+     * reuses a room name). A pinned champion is always the one kept.
      */
     private static Map<String, RoomLibrary.Room> capChampions(Map<String, RoomLibrary.Room> usable,
                                                               Map<Integer, String> pinned) {
@@ -663,17 +507,9 @@ public final class SimFloorGen {
     }
 
     /**
-     * Puts a door in every gap between two DIFFERENT rooms that touch - unless it would close a LOOP.
-     *
-     * <p>killer560 (2026-09-30): "when it generates a map there should only be 1 way to enter a room for the
-     * first time". So the rooms are tracked with a union-find, and a gap is only opened when the two sides are
-     * not already connected some other way. Everything else stays walled, which is what the seal pass bricks up.
-     *
-     * <p>The rule that matters is the one about a room's own halves: a 2x2's four cells touch each other and
-     * must not get doors between them, or the floor fills with doorways inside single rooms. That is handled
-     * by comparing room ids, not cells, and it is also why the union-find is keyed on the room id.
-     *
-     * <p>The only caller, {@link #planExplicit}, hands in a grid with no doors yet, so nothing seeds the union-find.
+     * Puts a door in every gap between two different rooms that touch, unless it would close a loop (union-find
+     * keyed on room id, so a 2x2's own cells never get doors). Everything else stays walled for the seal pass.
+     * The only caller, {@link #planExplicit}, passes a grid with no doors yet.
      */
     private static int linkDoors(int[] cellRoom, int[] cellDoor, List<int[]> occupied, Set<Long> filled,
                                  int[] entrance, int[] blood, List<String> names) {
@@ -809,55 +645,28 @@ public final class SimFloorGen {
 
 
     /**
-     * How many grid cells a captured room covers, as {width, height}.
-     *
-     * <p>Read from the capture rather than from the database's shape string, because the capture is what will
-     * actually be pasted. If those two ever disagree the paste wins, so the layout has to be planned against
-     * it - planning against the database and pasting the capture is how you get a room overlapping its
-     * neighbor.
+     * How many grid cells a captured room covers, as {width, height}. Read from the capture, not the database's
+     * shape string, because the capture is what gets pasted.
      */
     private static int[] cellFootprint(RoomLibrary.Room r) {
         return r == null ? new int[]{1, 1} : new int[]{tilesAcross(r.sizeX), tilesAcross(r.sizeZ)};
     }
 
     /**
-     * Room cells spanned by a captured dimension.
-     *
-     * <p>One room cell is one tile: cells sit 16 blocks apart, rooms occupy every other one, and a tile is 31
-     * blocks with a 1-block seam. So the inverse of {@link RoomLibrary#footprint} is the whole of it -
-     * {@code size = tiles * 32 + 1}, therefore {@code tiles = (size - 1) / 32}.
-     *
-     * <p>Wrong between 00:27 and 01:20 on 2026-09-29, and only for multi-tile rooms. The old form read the
-     * captured size as a TILE span and halved it, which was exactly right while capture was inflating every
-     * multi-tile room by a factor of about 1.65 - the two errors canceled. Fixing the capture left this one
-     * standing alone, and it then planned a 2-tile room into a single cell: 65 blocks pasted into a 32-block
-     * slot, straight over the neighbor. That is "the map isnt generating right".
+     * Room cells spanned by a captured dimension: the inverse of {@link RoomLibrary#footprint},
+     * {@code size = tiles * 32 + 1}, so {@code tiles = (size - 1) / 32}.
      */
     private static int tilesAcross(int size) { return Math.max(1, (size - 1) / (RoomLibrary.TILE + 1)); }
 
     /**
-     * Marks every cell a room covers, INCLUDING the connector cells between its own tiles.
-     *
-     * <p>This is the convention a live Hypixel capture already uses - {@code DungeonLayout} marks the cell
-     * between two tiles of one room as part of that room ("ROOM (connector)" in its own log) - and the
-     * generator did not follow it. It wrote only the even tile cells and left the connector as NO_ROOM.
-     *
-     * <p>{@code SimBuilder} pastes one room per group found by flood-filling cells that share an id, and that
-     * flood fill steps ONE cell at a time. From an even tile cell its neighbors are the odd connectors, so on
-     * a generated floor it never reached the room's other tile: every tile became its own group and the whole
-     * room was pasted at each of them, offset by a tile and smeared over the neighbor. Live captures were
-     * fine, which is why this survived - the two paths disagreed about what a room's cells are.
-     *
-     * <p>Filling the connector fixes it at the source and leaves one convention instead of two. Connectors
-     * BETWEEN DIFFERENT rooms are untouched: those are where the doors go.
+     * Marks every cell a room covers, including the connector cells between its own tiles (as a live capture does).
+     * {@code SimBuilder} flood-fills one cell at a time, so unmarked connectors would split a room into one paste
+     * per tile. Connectors between different rooms stay unmarked: that is where doors go.
      */
     private static void markRoomCells(int[] cellRoom, int[] cellRotation, List<int[]> cells, int id,
                                       int rotation) {
-        // The whole grid box the room's tiles span, which is every tile cell plus every connector between
-        // them - including the CENTER of a 2x2, which sits diagonally between four tiles and is reached by no
-        // edge midpoint. A first version filled only the edge seams and left 2x2 rooms at 8 cells of 9, which
-        // still split the flood fill. The reserved cells are always a rectangle (footprintCells walks a
-        // rectangle), so the box IS the room.
+        // The whole grid box the tiles span: every tile cell plus every connector, including a 2x2's center
+        // (reached by no edge midpoint). The reserved cells are always a rectangle, so the box is the room.
         int minX = Integer.MAX_VALUE;
         int minZ = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE;

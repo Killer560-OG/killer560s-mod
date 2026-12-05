@@ -8,10 +8,8 @@ import com.killer560.hub.util.ModPaths;
 import java.nio.file.Path;
 
 /**
- * Sim Multiplayer's owner settings: what a guest may ask the host's server for (each default ON) and the last room
- * name and size Create used, and the receiver's side of invites (phase 3): Receive Sim Invites (default ON, the sharing
- * convention) and the inviters he blocked. The password is never saved. Read by the server thread (volatile fields), written by the
- * menu; reloaded with a profile ({@code ProfileManager.reloadAllConfigs}).
+ * Sim Multiplayer's owner settings: what a guest may ask the host for, the last room name and size, Receive Sim Invites
+ * and the blocked inviters. The password is never saved. Read by the server thread (volatile fields).
  */
 public final class SimCoopConfig {
 
@@ -32,7 +30,7 @@ public final class SimCoopConfig {
     private static final SimCoopConfig INSTANCE = new SimCoopConfig();
 
     volatile boolean teleport = true, speed = true, fly = true, loadout = true, items = true, commands = true, receiveInvites = true;
-    /** Share My IP (coopproxy-1120, default OFF): a guest may connect straight to this host if the relay proxy refuses. */
+    /** Share My IP: a guest may connect straight to this host if the relay proxy refuses. */
     volatile boolean shareIp;
     /** Blocked inviters, uuid (as the relay sent it) -> name, oldest first. Replaced whole on change. */
     private volatile java.util.Map<String, String> blocked = java.util.Map.of();

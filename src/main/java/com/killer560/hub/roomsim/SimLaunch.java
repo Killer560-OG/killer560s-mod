@@ -9,15 +9,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The sim player's velocity, server side (simitems-1105, killer560 2026-11-05: "make sure you cannot take knockback in
- * the sim"). Every packet the sim's integrated server sends him passes {@link #filter} ({@code mixin/SimNoKnockbackMixin},
- * on {@code ServerCommonPacketListenerImpl.send}): a motion packet for his own entity is dropped unless it is one of the
- * launches Hypixel gives on purpose, sent through {@link #push}; an explosion loses its player knockback; and the hurt
- * tilt packet (sent with no health lost, the boss lava's) is dropped. Real damage keeps its tilt: that is
- * {@code ClientboundDamageEventPacket}, which passes. Only on the sim's own server ({@link SimAbilities#simServer}).
- *
- * <p>The launches on purpose: Bonzo's Staff, the Jerry-chine Gun and Spring Boots ({@link SimLaunchItems}) and the F7
- * boss lava bounce ({@code bosssim.BossLava}).
+ * The sim player's velocity, server side. Every packet the sim server sends him passes {@link #filter}
+ * ({@code mixin/SimNoKnockbackMixin}): his motion packets are dropped unless sent through {@link #push} (Bonzo's Staff,
+ * Jerry-chine Gun, Spring Boots, boss lava bounce), explosions lose their knockback, and the hurt tilt sent with no
+ * health lost is dropped. Only on the sim's own server ({@link SimAbilities#simServer}).
  */
 public final class SimLaunch {
 
@@ -44,10 +39,7 @@ public final class SimLaunch {
         }
     }
 
-    /**
-     * What goes out instead of {@code packet}: the same packet, a copy without knockback, or null for nothing. Server
-     * thread; the type checks come first, so every other packet costs three instanceof tests.
-     */
+    /** What goes out instead of {@code packet}: itself, a copy without knockback, or null. Cheap type checks come first. */
     public static Packet<?> filter(ServerPlayer sp, Packet<?> packet) {
         boolean motion = packet instanceof ClientboundSetEntityMotionPacket;
         boolean tilt = packet instanceof ClientboundHurtAnimationPacket;

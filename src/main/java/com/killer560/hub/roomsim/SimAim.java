@@ -8,10 +8,9 @@ import net.minecraft.world.phys.Vec3;
  * The aim a sim weapon fires along: the SERVER player's eye and rotation when the shot is the server's answer to a
  * use packet, otherwise the player's own.
  *
- * <p>The Spirit Sceptre's bats and the Terminator's arrows are flown from client-side code (particles, the
- * puzzle's lantern line). When a use packet arrives the server hands that code the aim the packet carried - which
- * for a hand click is his real rotation and for an automated click is the rotation the feature put in the packet,
- * exactly the aim Hypixel's server would use. Set only for the duration of one call, on the client thread.
+ * <p>The Spirit Sceptre's bats and the Terminator's arrows are flown from client-side code; when a use packet arrives
+ * the server hands that code the aim the packet carried, as Hypixel's server would use. Set only for the duration of
+ * one call, on the client thread.
  */
 public final class SimAim {
 

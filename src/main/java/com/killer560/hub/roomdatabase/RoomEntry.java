@@ -2,12 +2,7 @@ package com.killer560.hub.roomdatabase;
 
 import java.util.List;
 
-/**
- * One dungeon room's real, known data - shape matches the {@code rooms-modern.json}
- * exactly (field names included) so Gson can deserialize it directly with zero mapping code. Real,
- * confirmed data downloaded from the same public endpoint the client uses - see
- * {@link RoomDatabase}'s class doc.
- */
+/** One room of {@code rooms-modern.json}; field names match the file so Gson reads it directly (see {@link RoomDatabase}). */
 public final class RoomEntry {
     public String name;
     public String type;

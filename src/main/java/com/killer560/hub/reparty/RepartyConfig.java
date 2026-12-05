@@ -8,10 +8,7 @@ import com.killer560.hub.util.SkyblockGate;
 
 import java.nio.file.Path;
 
-/**
- * Reparty settings, {@code killer560smod-reparty.json}. The switch and Auto Rejoin ship OFF. The old Auto Reparty keys
- * ("auto", "delaySeconds") are no longer read or written (redesign reparty2-1109).
- */
+/** Reparty settings, {@code killer560smod-reparty.json}. */
 public final class RepartyConfig {
 
     public static final double MIN_DELAY = 0.0, MAX_DELAY = 10.0, DEFAULT_DELAY = 1.0;
@@ -76,7 +73,6 @@ public final class RepartyConfig {
 
     public void setAutoRejoin(boolean v) { autoRejoin = v; }
 
-    /** Seconds between disbanding and re-inviting. */
     public double getInviteDelay() { return inviteDelay; }
 
     /** Clamped to 0..10 and snapped to half seconds. */
@@ -84,22 +80,18 @@ public final class RepartyConfig {
         inviteDelay = Math.round(Math.max(MIN_DELAY, Math.min(MAX_DELAY, v)) * 2) / 2.0;
     }
 
-    /** Seconds after a disband in which an invite from a former member is accepted. */
     public int getRejoinWindow() { return rejoinWindow; }
 
     public void setRejoinWindow(int v) { rejoinWindow = Math.max(MIN_WINDOW, Math.min(MAX_WINDOW, v)); }
 
-    /** Rejoin a party you were kicked from (or left with !reinv) when its leader or a member invites you. */
     public boolean isRejoinOnKick() { return rejoinOnKick; }
 
     public void setRejoinOnKick(boolean v) { rejoinOnKick = v; }
 
-    /** When you type !reinv in party chat and are not the leader, leave the party (and rejoin on the invite). */
     public boolean isLeaveOnReinv() { return leaveOnReinv; }
 
     public void setLeaveOnReinv(boolean v) { leaveOnReinv = v; }
 
-    /** Seconds the leader waits after a member's !reinv before inviting them back. */
     public int getReinvDelay() { return reinvDelay; }
 
     public void setReinvDelay(int v) { reinvDelay = Math.max(MIN_REINV, Math.min(MAX_REINV, v)); }

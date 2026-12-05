@@ -17,25 +17,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Reparty: {@code /rp} or {@code /reparty} lists the party, disbands it, waits the Invite Delay
- * and invites everyone back. Only the party leader can disband, so anyone else gets one line saying so and nothing is sent.
+ * Reparty: {@code /rp} lists the party, disbands it, waits the Invite Delay and invites everyone back (leader only).
  * <p>
- * Auto Rejoin: when another player disbands the party ("X has disbanded the party!") and then invites you
- * ("X has invited you to join their party!") within the Rejoin Window, {@code /party accept X} goes out, but only for
- * a player who was in the party that was just disbanded (a snapshot of {@link PartyTracker#teammates()} taken before
- * the disband line), and once per disband.
+ * Auto Rejoin: after another player disbands and then invites you within the Rejoin Window, {@code /party accept}
+ * goes out, once per disband, only for a member of the disbanded party ({@link PartyTracker#teammates()} snapshot).
  * <p>
- * Steps run from the client tick, never a sleep: {@code party list} (its reply is read for a second and a half), then
- * {@code party disband}, then one {@code party invite a b c} a moment later. Every send goes through
- * {@link OutgoingChat} (at once, no queue) and waits until no movement key is held and the player is not
- * sprinting, because a command sent mid-walk draws experimental Grim's ChatC. A new world or 60 seconds without finishing
- * drops the job; a job never starts while another runs.
+ * Steps run from the client tick through {@link OutgoingChat} and wait until no movement key is held and the player is
+ * not sprinting (a command mid-walk draws experimental Grim's ChatC). A new world or 60 s drops the job.
  */
 public final class RepartyFeature {
 
     private static final Pattern NAME = Pattern.compile("(?:\\[[^\\]]+\\] ?)?([A-Za-z0-9_]{1,16}) ?●");
     private static final Pattern KICKED = Pattern.compile("^You have been kicked from the party by (?:\\[[^\\]]+\\] ?)?([A-Za-z0-9_]{1,16})\\W*$");
-    /** "X has invited you to join their party!" and "X has invited you to join [RANK] Y's party!" (verified in his logs). */
     private static final Pattern INVITE_ANY = Pattern.compile("^(?:\\[[A-Z+]{1,12}\\] )?([A-Za-z0-9_]{1,16}) has invited you to join (?:their|(?:\\[[A-Z+]{1,12}\\] )?[A-Za-z0-9_]{1,16}'s) party!$");
     private static final long LIST_WAIT_MS = 1_500L;
     private static final long GIVE_UP_MS = 60_000L;
@@ -72,7 +65,7 @@ public final class RepartyFeature {
         });
     }
 
-    /** Drops a running job and any rejoin state; the testkit calls it between cases (a second /rp while one runs is ignored). */
+    /** Drops a running job and any rejoin state (testkit). */
     public static synchronized void reset() {
         phase = Phase.IDLE;
         acceptName = null;
@@ -82,7 +75,7 @@ public final class RepartyFeature {
         disbandedAtMs = 0L;
     }
 
-    /** Starts a reparty; public so the testkit can drive it. */
+    /** Starts a reparty; a second start while one runs is ignored. */
     public static synchronized void start() {
         if (!RepartyConfig.getInstance().isEnabled()) {
             ModChat.send("Reparty", ModChat.text("Reparty is off. Turn it on in the menu first."));
@@ -100,17 +93,14 @@ public final class RepartyFeature {
         level = Minecraft.getInstance().level;
     }
 
-    /** One real chat line, already stripped; public so the testkit can feed party lists and the run end. */
+    /** One stripped chat line; public for the testkit. */
     public static synchronized void onLine(String plain, long now) {
         for (String line : plain.split("\n")) {
             onOneLine(line.trim(), now);
         }
     }
 
-    /**
-     * The member's own {@code !reinv} in party chat (Party Commands calls this only for a real echoed line while the leader
-     * is known to be someone else): leave the party and expect the invite back. No-op when Leave On !reinv is off.
-     */
+    /** The member's own {@code !reinv}: leave the party and expect the invite back. No-op when Leave On !reinv is off. */
     public static synchronized void selfReinv(long now) {
         RepartyConfig cfg = RepartyConfig.getInstance();
         List<String> members = PartyTracker.teammates();
@@ -180,7 +170,7 @@ public final class RepartyFeature {
         }
     }
 
-    /** One tick of the job; public so the testkit can step it with exact times. */
+    /** One tick of the job; public so the testkit can pass exact times. */
     public static synchronized void step(long now) {
         if (leavePending && OutgoingChat.standingStill()) {
             leavePending = false;

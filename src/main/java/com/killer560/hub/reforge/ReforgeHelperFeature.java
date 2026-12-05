@@ -25,14 +25,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Reforge Helper (killer560 2026-11-04: "a seprate menu on the left side you click with
- * all the reforges you can get and it wont let you reroll over it"). In the Blacksmith's "Reforge Item" menu: a panel left
- * of the menu listing every reforge the item can roll for its type and rarity, with that rarity's stats, the current one
- * marked; a click on a row adds it to (or takes it off) the Wanted Reforges. The item gets an outline once it has a wanted
- * one, its current reforge is written over it, and (Block When Wanted, on by default) the player's click on the Reforge
- * button is cancelled before anything is sent while it has one. It never clicks for you.
- * <p>
- * The rows are built once per item and wanted-list change ({@link #rebuild}); a frame only draws the cached strings.
+ * Reforge Helper: in the Blacksmith's "Reforge Item" menu, a left panel lists the reforges the item can roll (with stats);
+ * a click on a row toggles it in the wanted list. Block When Wanted cancels the player's Reforge click while the item has
+ * a wanted one. Rows are cached ({@link #rebuild}); a frame only draws them.
  */
 public final class ReforgeHelperFeature {
 
@@ -46,7 +41,7 @@ public final class ReforgeHelperFeature {
     private static final int TITLE_COLOR = 0xFFFF9A2E;
     private static final int HOVER_BG = 0x40FF9A2E;
 
-    /** Hypixel's stat icons and colors, and the names the tooltip uses, by the reference stat key. */
+    /** Color code, icon and tooltip name by stat key. */
     private static final Map<String, String[]> STATS = Map.ofEntries(
             Map.entry("strength", new String[]{"§c", "❁", "Strength"}),
             Map.entry("crit_chance", new String[]{"§9", "☣", "Crit Chance"}),
@@ -67,7 +62,7 @@ public final class ReforgeHelperFeature {
     private static int blocked;
     private static long lastBlockMs;
 
-    // The panel as last built and drawn (render thread only).
+    // Panel state, render thread only.
     private static ItemStack builtFor;
     private static int builtVersion = -1;
     private static List<Row> rows = List.of();
@@ -75,7 +70,6 @@ public final class ReforgeHelperFeature {
     private static String slotText = "";
     private static boolean itemWanted;
     private static int nameW;
-    /** The panel's width with the stat column, and with names only (stats then only in the hover tooltip). */
     private static int fullW;
     private static int namesW;
     private static int panelW;
@@ -101,7 +95,7 @@ public final class ReforgeHelperFeature {
         }
         builtFor = null;
         panelX = Integer.MIN_VALUE;
-        // Before the tooltip pass, so a row's hover tooltip shows (ScreenEvents.afterExtract runs after it).
+        // Before the tooltip pass so a row's hover tooltip shows.
         BelowTooltip.register(screen, (s, graphics, mouseX, mouseY, partialTick) -> {
             try {
                 render(container, graphics, mouseX, mouseY);
@@ -132,7 +126,6 @@ public final class ReforgeHelperFeature {
         return y >= panelY + HEAD_H && i < rows.size() ? rows.get(i) : null;
     }
 
-    /** Builds the rows, header and slot label for {@code item} (once per item and wanted-list change). */
     private static void rebuild(ItemStack item, ReforgeHelperConfig cfg) {
         builtFor = item;
         builtVersion = cfg.version();
@@ -225,8 +218,7 @@ public final class ReforgeHelperFeature {
                 graphics.text(font, slotText, left + slot.x + 8 - font.width(slotText) / 2, top + slot.y - 10, 0xFFFFFFFF, true);
             }
         }
-        // Left of the menu; on a narrow screen (GUI scale 4 at 1080p) the stats move into the hover tooltip so the
-        // panel still fits beside it.
+        // On a narrow screen the stats move into the hover tooltip so the panel fits.
         showStats = left - 8 >= fullW;
         panelW = showStats ? fullW : namesW;
         int x = Math.max(2, left - panelW - 6);
@@ -255,7 +247,7 @@ public final class ReforgeHelperFeature {
         }
     }
 
-    /** Whether a click on {@code slotId} of {@code screen} must be cancelled (called from the slot click mixin). */
+    /** Whether the slot click must be cancelled (called from the slot click mixin). */
     public static boolean shouldBlock(AbstractContainerScreen<?> screen, int slotId) {
         if (slotId != ReforgeMenu.BUTTON_SLOT || !active() || !ReforgeHelperConfig.getInstance().isBlockWanted()
                 || !ReforgeMenu.isTitle(screen.getTitle().getString())) {
@@ -276,12 +268,11 @@ public final class ReforgeHelperFeature {
         return true;
     }
 
-    /** Harness: Reforge button clicks cancelled. */
     public static int blockedClicks() {
         return blocked;
     }
 
-    /** Harness: the panel's rows as last built, "name|stats" with the color codes left out. */
+    /** Harness: rows as "name|stats" without color codes. */
     public static List<String> rowsForTest() {
         List<String> out = new ArrayList<>();
         for (Row r : rows) {
@@ -290,12 +281,11 @@ public final class ReforgeHelperFeature {
         return out;
     }
 
-    /** Harness: the panel's header line, without color codes. */
     public static String headerForTest() {
         return net.minecraft.ChatFormatting.stripFormatting(header);
     }
 
-    /** Harness: the GUI-space center of {@code name}'s row as last drawn, or null. */
+    /** Harness: GUI-space center of {@code name}'s row, or null. */
     public static double[] rowCenterForTest(String name) {
         for (int i = 0; i < rows.size(); i++) {
             if (rows.get(i).name.equals(name) && panelX != Integer.MIN_VALUE) {

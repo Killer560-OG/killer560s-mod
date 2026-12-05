@@ -33,12 +33,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPInputStream;
 
 /**
- * Live Bazaar instant-sell and Auction House lowest-BIN prices for RNG-meter-eligible items.
- * Mirrors the standalone "RNG Meter" spreadsheet tool's approach (OneDrive\Desktop\RNG Meter\code\index.js):
- * bazaar via one GET, AH lowest-BIN by paging the raw auctions endpoint and decoding each BIN
- * listing's gzip-compressed NBT item_bytes to read its Hypixel internal item ID. Uses Minecraft's
- * own NBT reader ({@link NbtIo}) since item_bytes is genuine Minecraft ItemStack NBT - no need for
- * a separate NBT parsing library.
+ * Live Bazaar and Auction House lowest-BIN prices: the Bazaar in one GET, the AH by paging the auctions endpoint and
+ * decoding each BIN listing's gzip NBT {@code item_bytes} with {@link NbtIo} to read its item ID.
  */
 public final class HypixelMarketPrices {
 
@@ -52,32 +48,17 @@ public final class HypixelMarketPrices {
             .build();
 
     private final Map<String, Long> bazaarSellPrice = new ConcurrentHashMap<>();
-    /** Both sides of quick_status, whatever the RNG Meter's setting, for callers with their own price mode (Croesus):
-     *  {@code sellPrice} (an instant sell) and {@code buyPrice} (the lowest sell offer). */
+    /** Both quick_status sides, for callers with their own price mode: {@code sellPrice} (instant sell), {@code buyPrice} (sell offer). */
     private final Map<String, Long> bazaarInstaSell = new ConcurrentHashMap<>();
     private final Map<String, Long> bazaarSellOffer = new ConcurrentHashMap<>();
     private final Map<String, Long> ahLowestBin = new ConcurrentHashMap<>();
 
-    /**
-     * The scan in flight, swapped over {@link #ahLowestBin} when it finishes.
-     *
-     * <p>Pages merged straight into {@code ahLowestBin} with {@code Math::min}, and nothing ever cleared it -
-     * so a price could only ever FALL. Once an item had been listed cheaply an hour ago, every later refresh
-     * kept that figure however far the market moved, and RNG Meter, Chest Profit and Auto Croesus all read it.
-     *
-     * <p>Built separately and swapped at the end rather than cleared at the start, so a read during a refresh
-     * still gets the previous scan's prices instead of a half-filled map.
-     */
+    /** The scan in flight, swapped over {@link #ahLowestBin} when it finishes so reads never see a half-filled map. */
     private volatile Map<String, Long> ahScanInFlight = new ConcurrentHashMap<>();
 
-    /** Pages of the scan in flight that returned nothing usable (see the swap in {@link #refreshAsync}). */
     private final java.util.concurrent.atomic.AtomicInteger ahPagesFailed = new java.util.concurrent.atomic.AtomicInteger();
 
-    /**
-     * The threads the blocking HTTP calls and the NBT decode of a scan run on: up to a batch of pages at once. They used
-     * to run on the JVM-wide common pool, which these ten blocking requests could hold for the whole scan, starving
-     * every other task queued there. Daemon, and the idle ones expire.
-     */
+    /** Own pool for a scan's blocking HTTP and NBT work, so the common pool is not starved. */
     private static final java.util.concurrent.ExecutorService IO = newIoPool();
 
     private static java.util.concurrent.ExecutorService newIoPool() {
@@ -102,25 +83,13 @@ public final class HypixelMarketPrices {
 
     public String getLastError() { return lastError; }
 
-    /** How many items currently have a resolved Bazaar price - useful to tell a slow AH scan from a stuck one. */
     public int getBazaarPriceCount() { return bazaarSellPrice.size(); }
 
-    /** How many items currently have a resolved AH lowest-BIN price - grows as the auction scan pages through. */
     public int getAhPriceCount() { return ahLowestBin.size(); }
 
-    /** True if this exact ID exists as a real Bazaar product (regardless of whether a price was resolvable for it). */
     public boolean hasBazaarProduct(String id) { return bazaarSellPrice.containsKey(id); }
 
-    /**
-     * Live price for one item, in coins, or null if not found anywhere. AH-sourced items are
-     * looked up on the AH directly; Bazaar-sourced items check the Bazaar first and fall back to
-     * the AH lowest-BIN if the item isn't listed there (some items drift between the two, or
-     * `RngItemData`'s source tag is simply wrong for it).
-     */
-    /**
-     * An item's price in an explicit mode: the Bazaar's instant-sell ({@code sellOffer} false) or sell-offer price,
-     * falling back to the AH lowest BIN for anything the Bazaar does not sell. Null when neither knows it.
-     */
+    /** Bazaar instant-sell or sell-offer price, else the AH lowest BIN; null when neither knows the item. */
     public Long getPrice(String id, boolean sellOffer) {
         if (id == null || id.isEmpty()) return null;
         Long bazaar = (sellOffer ? bazaarSellOffer : bazaarInstaSell).get(id);
@@ -130,14 +99,14 @@ public final class HypixelMarketPrices {
         return bazaar != null ? bazaar : ahLowestBin.get(id);
     }
 
-    /** Testkit only: one Bazaar product's two prices, as if the feed had them. */
+    /** Testkit only. */
     public void putBazaarPriceForTest(String id, long instaSell, long sellOffer) {
         bazaarInstaSell.put(id, instaSell);
         bazaarSellOffer.put(id, sellOffer);
         bazaarSellPrice.put(id, instaSell);
     }
 
-    /** Testkit only: forget a product put there by {@link #putBazaarPriceForTest}. */
+    /** Testkit only. */
     public void removeBazaarPriceForTest(String id) {
         bazaarInstaSell.remove(id);
         bazaarSellOffer.remove(id);
@@ -151,21 +120,17 @@ public final class HypixelMarketPrices {
         return bazaarPrice != null ? bazaarPrice : ahLowestBin.get(item.id());
     }
 
-    /** The Bazaar mode {@link #bazaarSellPrice} was last filled for. */
-    private volatile int appliedBuyMode = -1; // -1 = not read yet, else 0/1
+    /** The Bazaar mode {@link #bazaarSellPrice} was filled for: -1 not read yet, else 0/1. */
+    private volatile int appliedBuyMode = -1;
 
-    /**
-     * bazaarSellPrice holds whichever side was set when the last refresh ran, so flipping Bazaar Pricing in the tab did
-     * nothing until the next refresh (up to the refresh interval). When the setting differs from what the map was
-     * filled for, refill it from the two sides the feed keeps; the map is only rewritten on a flip.
-     */
+    /** Refills bazaarSellPrice from the two kept sides when the Bazaar Pricing setting flipped since the last fetch. */
     private void syncBazaarMode() {
         boolean wanted = RngMeterConfig.getInstance().isUseInstantBuyPrice();
         int applied = appliedBuyMode;
         if (applied == (wanted ? 1 : 0)) return;
         appliedBuyMode = wanted ? 1 : 0;
         if (applied < 0) {
-            return; // first read: a fetch fills the map for the current setting
+            return;
         }
         for (Map.Entry<String, Long> e : (wanted ? bazaarSellOffer : bazaarInstaSell).entrySet()) {
             bazaarSellPrice.put(e.getKey(), e.getValue());
@@ -181,12 +146,7 @@ public final class HypixelMarketPrices {
     });
     private volatile boolean autoRefreshStarted = false;
 
-    /**
-     * Starts the fully-automatic refresh loop: refreshes immediately, then reschedules the next
-     * refresh {@link RngMeterConfig#getRefreshIntervalMinutes()} minutes after each refresh
-     * *completes* (not a fixed-rate clock) - so a slow AH scan pushes the next one back rather
-     * than overlapping it. Safe to call more than once; only the first call has any effect.
-     */
+    /** Refreshes now, then again the configured interval after each refresh starts; only the first call has an effect. */
     public void startAutoRefresh() {
         if (autoRefreshStarted) return;
         autoRefreshStarted = true;
@@ -206,9 +166,8 @@ public final class HypixelMarketPrices {
         }
     }
 
-    /** Kicks off a background refresh of both price maps. Safe to call repeatedly; no-ops while already running. */
+    /** Background refresh of both price maps; no-op while one runs. */
     public void refreshAsync() {
-        // Check-and-set together: the render thread (screen open), Croesus and the scheduler all call this.
         synchronized (this) {
             if (refreshing) return;
             refreshing = true;
@@ -222,10 +181,7 @@ public final class HypixelMarketPrices {
                     if (err != null) {
                         lastError = err.getMessage() != null ? err.getMessage() : err.toString();
                     }
-                    // Swap the completed scan in, but only if it found anything: a refresh that failed
-                    // part-way through should leave the last good prices standing rather than blank them.
-                    // A scan with a page that never came back is laid over the old prices instead of replacing them,
-                    // or every item listed only on the missing pages would drop to "no price" until the next scan.
+                    // Swap in only a non-empty scan; one with a missing page is laid over the old prices instead.
                     if (!ahScanInFlight.isEmpty()) {
                         if (ahPagesFailed.get() == 0) {
                             ahLowestBin.clear();
@@ -259,17 +215,14 @@ public final class HypixelMarketPrices {
                     bazaarSellOffer.put(entry.getKey(), Math.round(quickStatus.get("buyPrice").getAsDouble()));
                 }
             }
-            appliedBuyMode = useBuyPrice ? 1 : 0; // what bazaarSellPrice now holds; syncBazaarMode reconciles a flip made mid-fetch
+            appliedBuyMode = useBuyPrice ? 1 : 0;
         } catch (Exception e) {
             lastError = "Bazaar fetch failed: " + e.getMessage();
         }
     }
 
     private CompletableFuture<Void> fetchAhLowestBins() {
-        // Scans for every item's ID, not just ones tagged source=AH, so Bazaar-sourced items have
-        // AH data available as a fallback in getPrice() if the Bazaar doesn't have them listed.
-        // Also includes every ID in RngItemNames, since live menu scanning can price items outside
-        // RngItemData's own hand-typed table.
+        // Every item id, so Bazaar-sourced items have an AH fallback.
         Set<String> wantedIds = new HashSet<>();
         for (List<RngItem> category : RngItemData.ALL_CATEGORIES) {
             for (RngItem item : category) {
@@ -277,13 +230,11 @@ public final class HypixelMarketPrices {
             }
         }
         wantedIds.addAll(RngItemNames.BY_NAME.values());
-        // Every item the Item Browser and the price tooltip show (killer560, 2026-10-19: "it is missing terminators and there
-        // are tons on the ah"). The catalog is the full Skyblock item list, so its ids are all kept, not just the RNG tables'.
+        // The Item Browser and price tooltip show the full catalog.
         for (SkyblockItemEntry entry : SkyblockItemRepository.getItems()) {
             wantedIds.add(entry.id());
         }
 
-        // A fresh map per scan - see ahScanInFlight.
         ahScanInFlight = new ConcurrentHashMap<>();
 
         return CompletableFuture.supplyAsync(() -> getJson(auctionsUrl(0)), IO)
@@ -330,11 +281,7 @@ public final class HypixelMarketPrices {
             if (itemBytes == null) continue;
             String id = extractItemId(itemBytes);
             if (id == null) continue;
-            // Rune/pet ids are synthesized live from whatever name a menu scan happens to show
-            // (see extractItemId and RngMeterOverlay.resolveId), so the exact string can never be
-            // known ahead of time to seed wantedIds with - captured unconditionally instead. Small
-            // and bounded either way (a few dozen rune types x a handful of levels, similarly for
-            // pets), so this doesn't meaningfully widen the scan.
+            // Rune and pet ids are synthesized from menu names, so they cannot be listed ahead; always kept (small).
             boolean alwaysWanted = id.startsWith("RUNE_") || id.startsWith("PET_");
             if (!alwaysWanted && !wantedIds.contains(id)) continue;
             long price = auction.get("starting_bid").getAsLong();
@@ -343,22 +290,9 @@ public final class HypixelMarketPrices {
     }
 
     /**
-     * Decodes a base64 gzip-compressed NBT item_bytes blob into the Hypixel internal item ID.
-     * {@link NbtIo#readCompressed} does its own gzip decompression internally (that's what
-     * "Compressed" means here) - it must be handed the still-compressed bytes directly, not a
-     * stream that's already been run through {@link GZIPInputStream} first. Feeding it
-     * already-decompressed data throws immediately (invalid gzip header), which - caught by the
-     * catch-all below - silently turned every single item lookup into a permanent no-op.
-     *
-     * <p>Pets are a special case: every pet auction shares the generic id {@code "PET"} regardless
-     * of type - the actual pet type lives in a separate {@code petInfo} JSON string. Synthesizes a
-     * {@code "PET_<TYPE>"} id for those instead (confirmed against real AH data - e.g. a level 1
-     * Spirit pet auction's ExtraAttributes.id is literally "PET", petInfo.type is "SPIRIT").
-     *
-     * <p>Runes are the same kind of special case: every rune auction shares the generic id
-     * {@code "RUNE"}, with the actual type and level in a separate {@code runes} NBT compound
-     * (confirmed against real AH data - e.g. {@code {ENDERSNAKE: 1}}). Synthesizes a
-     * {@code "RUNE_<TYPE>_<LEVEL>"} id instead.
+     * Decodes a base64 gzip NBT item_bytes blob into the item ID. {@link NbtIo#readCompressed} gunzips itself, so it
+     * must get the compressed bytes. Pets (id "PET") become {@code PET_<TYPE>} from petInfo, runes (id "RUNE")
+     * become {@code RUNE_<TYPE>_<LEVEL>}.
      */
     private static String extractItemId(String base64ItemBytes) {
         try {
@@ -390,11 +324,7 @@ public final class HypixelMarketPrices {
     }
 
     private static String auctionsUrl(int page) {
-        // /skyblock/auctions is a keyless endpoint (Hypixel API docs: "does not require an API key").
-        // The shared built-in key used to be appended as "&key=" here, which (a) put it in a query string
-        // that proxies/CDNs/access logs record, on every install, hundreds of pages every 10 minutes, and
-        // (b) charged the whole AH scan against that one key's rate limit for every user at once. The
-        // now-unused key parameter went with the key itself (2026-09-16).
+        // Keyless endpoint: never append an API key.
         return AUCTIONS_URL + "?page=" + page;
     }
 

@@ -16,31 +16,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The prince: the golden crypt that is already in the room.
- *
- * <p>killer560 (2026-09-29): "the prince is a crypt that only exists in specific rooms and it should already
- * be there not something you create", and, on where to look: "for instance red blue has one straight above
- * the lever about 10-20 blocks."
- *
- * <p>That was the whole of it. In his captured Red Blue the levers stand at y 69-70, and fourteen blocks above
- * them at y 84 there is a short line of gold block set between smooth stone slabs in an alcove - a plinth,
- * with open air above it and stone brick under it. Gold on its own is no use as a signature: it appears in
- * thirty of his 135 rooms and is decoration in nearly all of them, 132 blocks of it in King Midas alone. Gold
- * TOUCHING SMOOTH STONE SLAB is the plinth, and across the whole library it picks out four rooms and no
- * others - Chambers, Sloth, Red Blue and Market - which is exactly the "only exists in specific rooms" he
- * described.
- *
- * <p>So nothing is built here. The floor is scanned after it is pasted, the plinths in it are found, and each
- * becomes a prince that can be blown once for a crypt and a zombie. A floor with none of those four rooms on
- * it simply has no prince, which is correct rather than a failure.
- *
- * <p>An earlier version CREATED one by turning an ordinary crypt gold. That was wrong and he said so. It is
- * recorded here because the reasoning behind it - "there is no signature in the data" - was a failure to look
- * hard enough rather than a fact about the data.
- *
- * <p>There are four signatures now - gold on a slab, a lantern walled in andesite, a smooth stone lid and an obsidian
- * top (each below, with the rooms it picks out). Rooms the wiki says have a prince that none of them finds: Skull
- * (its one crypt is a plain 3x4 slab lid with nothing to tell it from an ordinary crypt).
+ * The prince: a golden crypt that already exists in specific rooms, found by scanning the pasted floor (never built).
+ * Each becomes a prince that can be blown once for a crypt and a zombie; a floor with none has none. Signatures: gold
+ * touching a smooth stone slab (a plinth), a sea lantern walled in polished andesite, a smooth stone lid, an obsidian
+ * top. Gold alone is no signature (decoration in nearly every room). Skull's prince matches none of them.
  */
 public final class SimPrince {
 
@@ -49,66 +28,24 @@ public final class SimPrince {
     private static final net.minecraft.world.level.block.Block PLINTH = Blocks.SMOOTH_STONE_SLAB;
 
     /**
-     * The SECOND prince, and the second signature: a sea lantern walled in by polished andesite.
-     *
-     * <p>killer560, 2026-10-01, standing in Leaves: "in leaves the structure with the head on it by the chest
-     * is a princel". His {@code /simwhere} put it at capture {@code (10, 82, 16)}, and decoding around that
-     * gives a 3x3 of polished andesite at {@code y=82} with a sea lantern in the middle, a player head on its
-     * side and a 3x3 of stone brick stairs under it. Nothing about it is gold, so the plinth rule above could
-     * never have found it.
-     *
-     * <p>"Sea lantern with polished andesite on all FOUR horizontal sides" is the test, and it is as sharp as
-     * the gold one: across all 135 captures it picks out exactly two rooms, Leaves and Stairs, both with the
-     * full eight-block ring. Relaxing it to "andesite anywhere beside a lantern" picks 23 rooms and is
-     * useless, which is the same trap the gold-alone rule fell into.
-     *
-     * <p>Stairs is an inference, not his word - he only named Leaves. It is reported in the build log by room,
-     * so a wrong second room is visible rather than silently worth a bonus point. Since 2026-10-19 (mod 4f4231bb,
-     * killer560 of Pirate's three such tables: "these are not princes in pirates") a crown needs air above it
-     * ({@code CryptScanner.isPrinceCrown}), and Stairs' 3x3 at capture y 89 has a light gray carpet on its lantern, so
-     * Leaves is the only lantern prince left (testkit 1018-sim-prince-stairs checks Stairs' is not one).
+     * Second signature: a sea lantern with polished andesite on all four horizontal sides (a 3x3 ring, Leaves). Looser
+     * ("andesite anywhere beside a lantern") matches 23 rooms. A crown needs air above it ({@code CryptScanner.isPrinceCrown}),
+     * which excludes Stairs' carpeted lantern and Pirate's tables, so Leaves is the only lantern prince.
      */
     private static final net.minecraft.world.level.block.Block LANTERN = Blocks.SEA_LANTERN;
     private static final net.minecraft.world.level.block.Block LANTERN_WALL = Blocks.POLISHED_ANDESITE;
 
     /**
-     * The THIRD signature: a lid of full smooth stone ringed by bottom smooth stone slabs.
-     *
-     * <p>killer560, 2026-10-09, of a screenshot in Big Red Flag: "This structure in big red flag is a prince". The
-     * structure is Big Red Flag's one crypt (the room database says 1): a 4x5 tomb at capture x 12..17, y 69..72,
-     * z 22..26 whose top is a 2x3 of full {@code smooth_stone} (x 14..15, z 23..25, y 72) with a ring of bottom
-     * smooth stone slabs round it and air above. Neither older rule could see it - no gold, no sea lantern - so the
-     * sim's Superboom treated its slab ring as an ordinary crypt.
-     *
-     * <p>"A connected run of 2 to {@value #LID_MAX} full smooth stone blocks, air above every one, every horizontal
-     * neighbor either another lid block or a bottom smooth stone slab" picks out exactly one structure in all 135
-     * captures: this one (census 2026-10-11 over the shipped library). The lid and its slab ring are the prince's
-     * blocks, so a Superboom aimed at any of them finds it.
+     * Third signature: a lid of full smooth stone ringed by bottom smooth stone slabs (Big Red Flag): a connected run of 2
+     * to {@value #LID_MAX} lid blocks, air above each, every horizontal neighbor a lid block or a bottom slab. The lid and
+     * its ring are the prince's blocks.
      */
     private static final net.minecraft.world.level.block.Block LID = Blocks.SMOOTH_STONE;
 
     /**
-     * The FOURTH signature: an obsidian top on a bottom smooth stone slab rim.
-     *
-     * <p>killer560, 2026-10-16, standing in Supertall: "this is a prince" - a raised tomb against a stone brick wall
-     * under two braziers with obsidian lying flat on top. In the capture that is the tomb at x 48..53, y 142, z 44..48:
-     * a 4x4 ring of obsidian round a 2x2 of double smooth stone slabs, three sides rimmed by bottom smooth stone slabs
-     * (the fourth is the wall at z 43), on stone brick stair legs at y 141, the two hoppers (the braziers) at
-     * (50..51, 145, 44) and an oak log at (54, 141, 52). Supertall has a second one, at x 4..6, y 99, z 11..14: a 1x2 of
-     * obsidian in a ring of ten bottom slabs on a stepped stone brick stair base - the one the wiki puts "on Level 2,
-     * behind a Cracked Stone Bricks wall". Until now the ordinary crypt rule took that one for a plain crypt.
-     *
-     * <p>"Obsidian with air above and a bottom smooth stone slab beside it" ({@code CryptScanner.obsidianPrince}) is
-     * matched by six structures in all 135 captures (census 2026-10-16), and each is a raised tomb of this shape:
-     * Supertall's two, Withermancer (2x2 at 29..30, 73, 34..35), Grass Ruin (3x2 at 3..5, 95, 16..17), Pirate (1x2 at
-     * 58..59, 61, 6, a player head beside it like Leaves') and Waterfall (1x2 at 106..107, 40, 4). The wiki's rooms
-     * table gives Supertall 2 princes ("6 Crypts (4 Crypt Undeads, 2 Princes)") and Withermancer 1, exactly the
-     * obsidian tombs in each; it leaves the princes column blank for Grass Ruin, Pirate and Waterfall, as it does for
-     * Big Red Flag, Leaves and every other room he has named, so those three are an inference. With them as princes, crypt
-     * lids plus princes meet the room database's crypt count in Withermancer, Pirate, Waterfall and Grass Ruin (whose
-     * ring is too sparse for the crypt rule, so 3 becomes its 4); Supertall's real 4 crypts plus 2 princes are the
-     * wiki's 6, though the crypt rule also takes its three chest platforms at y 141. 12 rooms hold obsidian at all, so obsidian alone would be the
-     * gold-alone trap again; the slab beside it is what makes it a tomb.
+     * Fourth signature: obsidian with air above and a bottom smooth stone slab beside it
+     * ({@code CryptScanner.obsidianPrince}): a raised tomb (Supertall's two, Withermancer, Grass Ruin, Pirate, Waterfall).
+     * Obsidian alone is the gold-alone trap again (12 rooms hold it); the slab makes it a tomb.
      */
     private static final net.minecraft.world.level.block.Block OBSIDIAN = Blocks.OBSIDIAN;
 
@@ -121,14 +58,7 @@ public final class SimPrince {
     /** Where each prince is, for the build log and for tests. */
     private static final List<BlockPos> PRINCES = new ArrayList<>();
 
-    /**
-     * Whether the run has already taken its prince point.
-     *
-     * <p>killer560 (2026-09-29): "Multiple princes still the first one only gives 1 score." So the point is
-     * once per RUN, not once per prince: a floor that happens to carry two of the four rooms that have one
-     * does not pay twice. Each prince still opens - it is a crypt, and blowing it drops its zombie - but only
-     * the first adds to the score.
-     */
+    /** The prince point is once per run, not per prince: every prince still opens, only the first scores. */
     private static boolean scored;
 
     private SimPrince() {
@@ -176,16 +106,9 @@ public final class SimPrince {
     }
 
     /**
-     * What else goes when the prince containing {@code pos} is opened: the player head attached to it, and the layer
-     * directly under it.
-     *
-     * <p>killer560, 2026-10-09: "For princes make sure you get rid of the player head attached to the crypt and the
-     * stair layer below that." Leaves' prince is a 3x3 of andesite round a sea lantern with a player head on its side
-     * and a 3x3 of stone brick stairs under it; Big Red Flag's lid sits on a course of stairs and smooth stone. So: any
-     * player head touching a prince block (all 26 neighbors - a wall head sits beside the ring, a floor head on top),
-     * and every block directly under the prince's footprint at the layer below its lowest block, minus what a blast
-     * never takes (air, block entities other than a head, bedrock, barriers, levers). Asked BEFORE anything is broken.
-     * Not checked against Hypixel - his word, not the wiki's (the wiki's Prince page does not describe the tomb).
+     * What else goes when the prince containing {@code pos} is opened: any player head touching a prince block (all 26
+     * neighbors) and the layer directly under the footprint, minus what a blast never takes (air, block entities other
+     * than a head, bedrock, barriers, levers). Asked before anything is broken.
      */
     public static List<BlockPos> extrasOf(ServerLevel level, BlockPos pos) {
         List<BlockPos> blocks = blocksOf(pos);
@@ -227,19 +150,11 @@ public final class SimPrince {
     private static final int TOMB_MAX = 256;
 
     /**
-     * EVERYTHING the prince containing {@code pos} is made of: its own blocks, its whole tomb, and {@link #extrasOf}.
-     *
-     * <p>killer560, 2026-10-14, of Big Red Flag's prince after one Superboom: "that whole structure should be gone". Only
-     * the lid, its slab ring and the one layer under them went, which left the tomb's eave slabs, its smooth stone and
-     * cobble walls and its andesite feet standing (capture x 12..17, y 69..72, z 22..26). The tomb is found from the
-     * prince's blocks: the smooth stone / smooth stone slab joined to them (six-way, within 2 of them across and 3 below)
-     * gives its footprint and top, and every layer of that footprint from the top down is taken until a layer that is
-     * entirely solid - the room's floor - below the lowest smooth stone, and never more than {@value #TOMB_DESCENT}
-     * layers below it. Census over all 135 captures (2026-10-14): Big Red Flag's tomb is 86 blocks, x 12..17 z 22..26,
-     * y 69..72 - the room wall behind it at z 27 and x 18 and the floor at y 68 are outside it; every other prince
-     * (Chambers, Doors, Leaves, Market, Pirate, Red Blue, Sloth, Stairs) stops at its own layer, plus the gold plinth's
-     * smooth stone slabs. Never takes what a blast never takes (air, block entities other than a head, bedrock,
-     * barriers, levers, soul lanterns).
+     * Everything the prince containing {@code pos} is made of: its blocks, its whole tomb and {@link #extrasOf}. The tomb
+     * is the smooth stone / slab joined to the prince (six-way, within 2 across and 3 below); every layer of that footprint
+     * from the top down is taken until a fully solid layer (the floor) below the lowest smooth stone, at most
+     * {@value #TOMB_DESCENT} layers below it. Never takes what a blast never takes (air, non-head block entities,
+     * bedrock, barriers, levers, soul lanterns).
      */
     public static List<BlockPos> tombOf(ServerLevel level, BlockPos pos) {
         List<BlockPos> blocks = blocksOf(pos);
@@ -311,21 +226,7 @@ public final class SimPrince {
         return new ArrayList<>(out);
     }
 
-    /**
-     * The polished andesite the prince leaves behind: every polished andesite block touching the tomb (all 26 ways), one
-     * ring deep, so a blown prince takes it too.
-     *
-     * <p>killer560, 2026-10-18 (Dungeons item 9): "those smooth andesite blocks shouldnt be there", and of the census in
-     * the sim-secrets report, "yes fix all of them". Census over the 135 captures of {@link #tombOf} with this ring (and
-     * without it, 2026-10-18 - before Stairs' carpeted lantern stopped being a prince): it adds blocks to five princes and
-     * no others - Stairs 11 (the polished andesite round its 3x3 lantern
-     * prince on the same layer, capture y 89), Withermancer 12 (the 4x4 course two under its obsidian top, y 71, over the
-     * ladder shaft), Sloth 27 (the alcove's lining round its gold plinth, x 11 and x 15 and z 31, y 71..73), Red Blue 4
-     * (x 61, y 83, z 6..9, under the alcove's back) and Grass Ruin 2 (the alcove's posts at (3, 96, 14) and (3, 96, 19)).
-     * Sarcophagus' andesite body is already its prince's, and every other prince touches no polished andesite (plain
-     * andesite floors, which several stand on, are not polished and stay). One ring only, never a flood: Stairs' prince is
-     * set into a wider polished andesite ledge and Sloth's lining runs on into the arch above it.
-     */
+    /** Every polished andesite block touching the tomb (all 26 ways), one ring deep, never a flood: a blown prince takes it too. */
     private static List<BlockPos> andesiteRing(ServerLevel level, Set<BlockPos> tomb) {
         Set<BlockPos> ring = new java.util.LinkedHashSet<>();
         for (BlockPos b : tomb) {
@@ -343,17 +244,14 @@ public final class SimPrince {
         return new ArrayList<>(ring);
     }
 
-    /**
-     * Every block of every not-yet-blown prince any block of whose {@link #tombOf} satisfies {@code inReach} - one
-     * Superboom anywhere within reach of a tomb opens the whole of it.
-     */
+    /** Every block of every unblown prince whose {@link #tombOf} has a block satisfying {@code inReach}: one Superboom in reach opens the whole tomb. */
     public static List<BlockPos> tombsInReach(ServerLevel level, BlockPos near,
                                               java.util.function.Predicate<BlockPos> inReach) {
         Set<BlockPos> out = new java.util.LinkedHashSet<>();
         scanNear(level, near);
         for (int i = 0; i < PRINCES.size(); i++) {
             BlockPos seed = PRINCES.get(i);
-            // Only princes nearby: a tomb is far smaller than this, and reading a far one could load its chunk.
+            // Nearby only: reading a far tomb could load its chunk.
             if (CLAIMED.contains(i) || Math.abs(seed.getX() - near.getX()) > 24 || Math.abs(seed.getZ() - near.getZ()) > 24
                     || Math.abs(seed.getY() - near.getY()) > 24) {
                 continue;
@@ -373,22 +271,13 @@ public final class SimPrince {
         return state.is(Blocks.PLAYER_HEAD) || state.is(Blocks.PLAYER_WALL_HEAD);
     }
 
-    /**
-     * Marks the prince containing this block as blown.
-     *
-     * @return true the first time THAT prince is blown - so its zombie appears once, and a second superboom
-     *     through the same hole does nothing
-     */
+    /** Marks the prince containing this block as blown; true only the first time, so its zombie appears once. */
     public static boolean blow(BlockPos pos) {
         Integer which = BLOCKS.get(pos);
         return which != null && CLAIMED.add(which);
     }
 
-    /**
-     * Takes the run's single prince point.
-     *
-     * @return true exactly once per run, for the first prince blown; false for every one after it
-     */
+    /** Takes the run's single prince point: true exactly once per run. */
     public static boolean takeScore() {
         if (scored) return false;
         scored = true;
@@ -399,18 +288,8 @@ public final class SimPrince {
     public static boolean hasScored() { return scored; }
 
     /**
-     * Finds the golden crypts in a floor that has already been pasted.
-     *
-     * <p>Chunk sections whose palette holds no gold block are skipped, which on a dungeon floor is almost all
-     * of them - the same treatment the lever scan and the gate sweep get, and for the same reason: the grid is
-     * about three million blocks and reading all of it on the server thread is a freeze this mod has paid for
-     * once already.
-     *
-     * <p>Only chunks that are already loaded are read. This runs moments after the build, so the floor is
-     * still hot, and force-loading the whole grid on the server thread froze the client badly enough for the
-     * test harness to kill it.
-     *
-     * @return how many princes were found
+     * Finds the princes in a pasted floor and returns how many. Sections whose palette holds no signature block are
+     * skipped (the grid is ~3M blocks), and only already-loaded chunks are read: force-loading the grid froze the client.
      */
     public static int scan(ServerLevel level) {
         reset();
@@ -454,8 +333,7 @@ public final class SimPrince {
         return PRINCES.size();
     }
 
-    /** Grouped: one prince per connected run of crown blocks, so a floor carrying two princes scores each on its own.
-     *  Blocks already part of a known prince are left alone. */
+    /** One prince per connected run of crown blocks; blocks already part of a known prince are left alone. */
     private static void group(List<BlockPos> crowns) {
         Set<BlockPos> unassigned = new HashSet<>();
         for (BlockPos c : crowns) {
@@ -488,13 +366,9 @@ public final class SimPrince {
     static final int NEAR_SCAN = 8;
 
     /**
-     * The same four signatures as {@link #scan}, asked of the {@value #NEAR_SCAN}-block cube round {@code center} - every
-     * Superboom asks before it decides what it opens. killer560 (2026-10-13), in Leaves through route practice: "this
-     * structure in leaves is a prince", and his log showed Superbooms on its polished andesite with prince=false while
-     * the same room built by itself in the testkit (646) found it - the floor scan reads only chunks already loaded,
-     * and missed it there. A prince registered here is new; one already known (blown or not) is left as it is.
-     *
-     * @return how many new princes were found
+     * The signatures of {@link #scan} asked of the {@value #NEAR_SCAN}-block cube round {@code center}, before every
+     * Superboom decides what it opens (the floor scan reads only loaded chunks and can miss one). Known princes are left
+     * as they are; returns how many new ones were found.
      */
     public static int scanNear(ServerLevel level, BlockPos center) {
         int before = PRINCES.size();
@@ -546,9 +420,7 @@ public final class SimPrince {
                 braziers(level, at, brazierChecked, crowns);
             }
         } else if (state.is(LANTERN) && walledIn(level, at)) {
-            // The lantern AND its ring, so a superboom aimed at any face of the
-            // structure finds a prince block - he is looking at andesite, not at the
-            // lantern buried inside it.
+            // The lantern and its ring, so a Superboom aimed at any face finds a prince block.
             crowns.add(at);
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
@@ -561,8 +433,7 @@ public final class SimPrince {
         }
     }
 
-    /** The {@link #LID} rule, asked of {@code CryptScanner} so the sim and Secret Waypoints' prince waypoints cannot
-     *  disagree (one room, one answer). */
+    /** The {@link #LID} rule, asked of {@code CryptScanner} so the sim and Secret Waypoints cannot disagree. */
     private static void ringedLid(ServerLevel level, BlockPos start, Set<BlockPos> checked, List<BlockPos> crowns) {
         crowns.addAll(com.killer560.hub.secretwaypoints.CryptScanner.lidPrince(level, start, checked));
     }
@@ -577,20 +448,17 @@ public final class SimPrince {
         crowns.addAll(com.killer560.hub.secretwaypoints.CryptScanner.sarcophagusPrince(level, start, checked));
     }
 
-    /** The brazier rule (Flags, 2026-10-19: a crypt lid between two braziers on anvils), asked of
-     *  {@code CryptScanner.brazierPrince} for the same reason as {@link #ringedLid}. */
+    /** The brazier rule (a crypt lid between two braziers on anvils), asked of {@code CryptScanner.brazierPrince}. */
     private static void braziers(ServerLevel level, BlockPos start, Set<BlockPos> checked, List<BlockPos> crowns) {
         crowns.addAll(com.killer560.hub.secretwaypoints.CryptScanner.brazierPrince(level, start, checked));
     }
 
-    /** Whether a sea lantern is walled in by polished andesite on all four sides - see {@link #LANTERN}.
-     *  Asked of {@code CryptScanner}, so the sim and Secret Waypoints' prince waypoints cannot disagree. */
+    /** Whether a sea lantern is walled in by polished andesite on all four sides ({@link #LANTERN}); asked of {@code CryptScanner}. */
     private static boolean walledIn(ServerLevel level, BlockPos at) {
         return com.killer560.hub.secretwaypoints.CryptScanner.isPrinceCrown(level, at);
     }
 
-    /** Whether a gold block has a smooth stone slab beside it - the plinth the crown sits in. Same source as
-     *  {@link #walledIn}. */
+    /** Whether a gold block has a smooth stone slab beside it (the plinth); same source as {@link #walledIn}. */
     private static boolean onAPlinth(ServerLevel level, BlockPos at) {
         return com.killer560.hub.secretwaypoints.CryptScanner.isPrinceCrown(level, at);
     }

@@ -21,23 +21,12 @@ import java.util.Map;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Draw a floor room by room, then play it.
- *
- * <p>killer560 (2026-09-29), of the Dungeon Maker: "make this page that map selection instead of the
- * pick specific rooms thing." The old picker dropped him into ONE room; this lays out a whole floor - pick a
- * room from the list on the right, click a cell on the left, press Play.
- *
- * <p>Nothing here builds anything itself. It produces a placement per cell and hands that to
- * {@link SimFloorGen#buildExplicit}, which is the same code path the random generator ends in, so a floor he
- * drew and a floor the mod invented are built identically and can only differ in which rooms went where.
- *
- * <p>Only rooms that are {@link RoomLibrary.Room#usable()} are listed. Offering a room captured at the old
- * footprint would let him place something that pastes over its neighbor, and a map editor that silently
- * corrupts the floor is worse than one with a shorter list.
+ * Draw a floor room by room, then play it. Produces a placement per cell and hands it to
+ * {@link SimFloorGen#buildExplicit}, the same path the random generator ends in. Only
+ * {@link RoomLibrary.Room#usable()} rooms are listed (an old-footprint capture would paste over its neighbor).
  */
 public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
 
-    /** The Theme setting this screen follows (ScreenThemes; "Theme Default" = the menu's theme). */
     public static final String THEME_ID = "sim";
 
     @Override
@@ -52,11 +41,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
     /** Room slots per side. The 11x11 cell grid holds rooms on even cells, so six of them. */
     private static final int GRID = (com.killer560.hub.livemap.DungeonLayout.GRID + 1) / 2;
 
-    /**
-     * A list row: two lines with a gap between them and around them. It was 22 with the lines 9 apart, i.e. touching
-     * (killer560, 2026-10-15: "make there be a hair more spacing for the text it is really crammed"). 3 units between
-     * the lines (27/15 gave 2), so the gap still shows at a small Auto Scale where 2 units can round to no pixel at all.
-     */
+    /** A list row: two lines; 3 units between them so the gap still shows at a small Auto Scale. */
     private static final int ROW_H = 28;
     /** The second line's offset in a row; the first is at {@link #ROW_TEXT1}. */
     private static final int ROW_TEXT1 = 4;
@@ -77,23 +62,10 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
     /** Cell -> the anchor occupying it, rebuilt whenever placements change. */
     private final Map<Integer, Integer> occupiedBy = new LinkedHashMap<>();
 
-    /**
-     * The rooms HE placed, as opposed to the ones a Generate drew.
-     *
-     * <p>Kept apart so Clear can take a generated floor off without throwing away his own work, and so a
-     * Generate can be asked to build around what he has pinned rather than over it.
-     */
+    /** The rooms the player placed, apart from a Generate's: Clear keeps them and Generate builds around them. */
     private final Map<Integer, String> pinned = new LinkedHashMap<>();
 
-    /**
-     * The rotation each placed room is at, in degrees, keyed by its anchor cell.
-     *
-     * <p>Without this the grid drew every room at rotation 0, so a 1x4 turned a quarter turn was drawn 1 wide
-     * and 4 deep while it really covers 4 by 1 - which is what made a generated floor look like it had holes
-     * in it and gave "Flags" a shape no Catacombs room has (killer560, 2026-09-29: "It still is not
-     * generating the full map nor is that flags shape normal"). The floor was right; the picture of it was
-     * not. Hand-placed rooms are 0, which is what {@code SimFloorGen.planExplicit} builds them at.
-     */
+    /** The rotation of each placed room in degrees, by anchor cell; hand-placed rooms are 0 ({@code SimFloorGen.planExplicit}). */
     private final Map<Integer, Integer> rotations = new LinkedHashMap<>();
 
     /** What the right-hand panel is listing. */
@@ -110,43 +82,18 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
     private String searchText = "";
     private int scroll;
     private String status = "";
-    /** Usable rooms in the library (no longer drawn - the header count went, 2026-10-15; the testkit reads it). */
+    /** Usable rooms in the library (not drawn; the testkit reads it). */
     private int roomTotal;
     /** Whether the room database had loaded when {@link #listed} was built; the type filters need it. */
     private boolean listedWithDatabase;
 
-    // The random generator's settings, which used to live on a separate "Create a New Map" page.
-    //
-    // killer560 (2026-09-29): "this screen needs to be the design the map screen. That should be the only one
-    // once you click create a new map." So the settings came here rather than being dropped - Generate below
-    // still calls the real floor generator, NOT a drawing of it. Those are different things and must stay
-    // different: a generated floor carries a rotation per room, worked out by matching doorways, while a drawn
-    // one is placed at rotation 0 throughout (SimFloorGen.planExplicit). Filling the drawing grid from the
-    // generator would throw those rotations away, and the room database's secret coordinates are translated
-    // through exactly that rotation.
     /**
-     * The floor Generate laid out, shown on the grid and waiting for Play.
-     *
-     * <p>killer560 (2026-09-29): "Before I can press play I should have to press generate and it shows on the
-     * left map what map it is going to generate." Generate used to build and close the screen immediately.
-     *
-     * <p>Kept whole rather than re-derived from the grid, because the grid cannot hold everything a plan has:
-     * a generated floor carries a rotation per room worked out from doorway matching, and
-     * {@code SimFloorGen.planExplicit} places a drawn floor at rotation 0 throughout. Playing the drawing
-     * instead of the plan would throw those rotations away - and the room database's secret coordinates are
-     * translated through exactly that rotation. So the grid shows the plan, and Play builds the PLAN.
+     * The floor Generate laid out, shown on the grid and waiting for Play. Kept whole: a generated floor carries a
+     * rotation per room that a drawing (rotation 0) cannot, and secret coordinates are translated through it.
      */
     private SimFloorGen.Planned generated;
 
-    /**
-     * The doors a DRAWN grid will really get, re-planned quietly whenever the drawing changes.
-     *
-     * <p>killer560 (2026-10-04): "have some distinction on the map as to what are actual doorways and wither
-     * doors and whatnot instead of just showing all the doors." The grid used to put a nub in every gap between
-     * two touching rooms, but a floor is a tree - most of those gaps are bricked up - so the picture promised
-     * doors the build never cuts. This is the build's own plan of the drawing, so the grid shows exactly its
-     * doors. Null while a generated plan is on the grid; that plan already carries its doors.
-     */
+    /** The doors a drawn grid will really get (the build's own plan, re-planned on each change); null while a generated plan, which carries its own, is shown. */
     private MapCode.Decoded drawnPlan;
 
     /** The plan {@link #witherDoors} was worked out for, and the theoretical wither doors on it. */
@@ -161,8 +108,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
     private int panelY;
     private int panelW;
     private int panelH;
-    /** The grid in this screen's GUI units, ROUNDED from {@link #gx0}/{@link #gCell} (clicks by the testkit, the status
-     *  line). The grid is drawn and hit-tested in whole screen pixels - see {@link #layoutGrid}. */
+    /** The grid in GUI units, rounded from {@link #gx0}/{@link #gCell} (for the testkit); the grid itself is drawn in whole pixels, see {@link #layoutGrid}. */
     private int cell;
     private int gridX;
     private int gridY;
@@ -196,21 +142,10 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
 
     @Override
     protected void init() {
-        // The designer's Mobs choice is remembered (SimMenuPrefs); the floor Play builds follows it.
         SimMobFloor.setEnabled(SimMenuPrefs.load().mobs);
         RoomLibrary.loadAsync();
-        // The room DATABASE too, not just the captures.
-        //
-        // Everything that knows a room is a puzzle, a trap, blood or fairy goes through
-        // SimFloorGen.typeOf -> RoomDatabase.lookupByName, and the only thing that ever started that load was
-        // LiveMapFeature, which runs when he is in a real dungeon on Hypixel. The sim opens from the MAIN
-        // MENU, so the database was never loaded and every room came back NORMAL: one color for the whole
-        // grid, "normal" under every name in the list, and - worse than cosmetic - a generator that could not
-        // tell a puzzle from an ordinary room while being asked for three of them, and could not see which
-        // rooms are L-shaped to exclude them (SimFloorGen.shapeOf reads the same entry).
+        // The sim opens from the main menu, where nothing else loads the database; without it every room types NORMAL.
         RoomDatabase.ensureLoading();
-        // The Dungeon Sim menu's frame and left column (killer560, 2026-10-15): this is the menu's first page, and
-        // Previous Runs, Load a Room and Route Practice stay one click away in the column.
         nav = new SimMenuNav(this.width, this.height);
         SimMenuNav.shown(SimMenuNav.Page.DESIGNER);
         panelX = nav.panelX;
@@ -225,27 +160,19 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
         // status line, which stops above the two button rows.
         int top = listTop();
         int gridArea = Math.min(rowAY() - 8 - 12 - top, (cw - 14) / 2);
-        // Floor of 8, not 14. At 14 the grid could not shrink far enough to clear the settings row on a
-        // short window - scenario 83 measured the grid's bottom at y 170 against a button top of y 168 at a
-        // 240-unit window height. A cramped grid is better than one drawn over the controls.
+        // Floor of 8 so the grid can shrink clear of the settings row on a short window.
         areaSize = Math.max(8, gridArea / GRID) * GRID;
         areaX = cx;
         areaY = top;
-        // Only the floor's own rectangle is drawn (killer560, 2026-10-15: "Changing this button did not change the
-        // size of the map like it should"), scaled up to the square the 6x6 takes, the way the dungeon map fits a
-        // small floor to its frame.
+        // Only the floor's own rectangle is drawn, scaled up to the 6x6 square.
         layoutGrid(this.minecraft == null ? 1f : Math.max(1, this.minecraft.getWindow().getGuiScale())
                 * com.killer560.hub.hud.AutoScale.appliedFactor(this));
         listX = areaX + areaSize + 14;
         listW = cx + cw - listX;
 
-        // The room filters (killer560, 2026-10-06: "have a filter section where i can filter based on things like
-        // puzzles, room size, secrets in a room, etc."), beside the search box. They open as a popup screen rather
-        // than a panel here, because this screen has no free space at a small window. They narrow the list
-        // and Generate - see SimRoomFilters. Lit while any chip is chosen, counting them.
+        // Room filters narrow the list and Generate (SimRoomFilters); a popup, since a small window has no free space.
         int chosen = SimRoomFilters.DESIGNER.selectedCount();
-        // At most half the list's width, so on a narrow list the two share it instead of the box running under the
-        // button (97-sim-menu-tidy measured them crossing at 320x240).
+        // At most half the list's width, so the box never runs under the button.
         int filtersW = Math.min(this.font.width("Filters (99)") + 12, Math.max(16, listW / 2));
         search = new ThemedEditBox(this.font, listX, nav.contentY, Math.max(1, listW - filtersW - 4), 18,
                 Component.literal("Search"));
@@ -278,9 +205,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
                     rebuildWidgets();
                 }).bounds(ax, ay, wFloor, 20).build());
         ax += wFloor + 6;
-        // Both sliders stop at what this floor can hold (SimFloorGen.Floor.maxRoomsToBlood / maxPuzzles), and Puzzles
-        // follows Rooms to blood as it moves: a long path and many puzzles compete for a small floor's few cells, and a
-        // floor that silently came out a puzzle short was the alternative (coordinator, 2026-10-15).
+        // Both sliders stop at what this floor can hold, and Puzzles follows Rooms to blood (they compete for cells).
         clampSliders();
         SimSlider[] puzzlesRef = new SimSlider[1];
         addRenderableWidget(new SimSlider(ax, ay, wSlider, "Rooms to blood",
@@ -301,20 +226,13 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
 
         // Row B - the drawn floor: the drawing tools, and Play for what is on the grid.
         int by = rowAY() + 24;
-        // Save went (killer560, 2026-10-15: "Remove the save and load buttons in exchange for one load button"): Play
-        // records the floor in the Load list itself, so there is nothing to name or save by hand. Back went too: the
-        // left column's Back closes the menu, and its entries are the way to the other pages.
         int count = 4;
         int bw = (cw - 6 * (count - 1)) / count;
-        // The division's remainder (0-2 units) goes one unit each to the first buttons, so the three stay within a unit
-        // of each other and Play's right edge meets Generate's above it exactly.
+        // The division's remainder goes one unit each to the first buttons so Play's right edge meets Generate's.
         int extra = cw - 6 * (count - 1) - bw * count;
         int bx = cx;
 
-        // Clear takes the GENERATION off first, and only wipes the drawing if there is no generation to take
-        // off. killer560 (2026-09-29): "also had a button to clear the current generation". Two steps rather
-        // than two buttons: after a Generate the thing on screen is the generated floor, so that is what Clear
-        // should remove, and pressing it again clears whatever he had drawn himself.
+        // Clear takes the generation off first (keeping pinned rooms); with none, it wipes the drawing.
         addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Clear"), b -> {
             if (generated != null) {
                 planStale();
@@ -334,7 +252,6 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
         }).bounds(bx, by, bw + (extra > 0 ? 1 : 0), 20).build());
         bx += bw + (extra > 0 ? 1 : 0) + 6;
 
-        // Fill went too (killer560, 2026-10-15: "Remove the fill button, it no longer has a use"), so the row is three.
         addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Load"), b -> {
             panel = panel == Panel.MAPS ? Panel.ROOMS : Panel.MAPS;
             scroll = 0;
@@ -343,8 +260,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
         }).bounds(bx, by, bw + (extra > 1 ? 1 : 0), 20).build());
         bx += bw + (extra > 1 ? 1 : 0) + 6;
 
-        // Mobs (killer560, Doc 2026-11-01: "There should be an option for it to have mobs or not have mobs when you create
-        // it"): the floor Play builds gets starred mobs, Fels, wither doors and keys (SimMobFloor). Remembered.
+        // Mobs: the floor Play builds gets starred mobs, Fels, wither doors and keys (SimMobFloor). Remembered.
         addRenderableWidget(SettingsButtonWidget.cycling(mobsLabel(), (b, dir) -> {
             SimMenuPrefs prefs = SimMenuPrefs.load();
             prefs.mobs = !prefs.mobs;
@@ -457,7 +373,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
         return true;
     }
 
-    /** "Floor 1 · Generated" / "· Drawn" / "My Dungeon · Saved design" - a Load row's first line, what search matches. */
+    /** A Load row's first line, what search matches. */
     private static String historyTitle(SimMapHistory.Entry e) { return e.title(); }
 
     /** Puts a floor from the Load list back on the grid, at its own floor size, ready for Play. */
@@ -513,13 +429,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
                 : value;
     }
 
-    /**
-     * Forget the generated plan, because the grid no longer shows it.
-     *
-     * <p>Play builds the PLAN when there is one, so a plan left standing after he edits, clears or
-     * loads over it would build something other than what he is looking at - the exact failure the preview
-     * exists to prevent.
-     */
+    /** Forget the generated plan once the grid no longer shows it (Play builds the plan when there is one). */
     private void planStale() { generated = null; }
 
     /** The Puzzles slider's top: what this floor holds at the Rooms to blood set, or at its longest when that is Random. */
@@ -537,13 +447,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
         }
     }
 
-    /**
-     * The floor button moved: the grid becomes that floor's rectangle, and a generated floor is laid out again at once.
-     *
-     * <p>killer560 (2026-10-15): "if the map is already generated and I press this button then it needs to regenerate
-     * automatically." His own rooms that no longer fit the smaller rectangle are taken off and counted, rather than
-     * left standing outside the grid where Play would still build them.
-     */
+    /** The floor button moved: the grid becomes that rectangle, rooms outside it come off, and a generated floor is re-laid at once. */
     private void floorChanged() {
         clampSliders();
         int before = pinned.size();
@@ -574,20 +478,12 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
     /** Forget the rotations too - they belong to the plan that is being dropped. */
     private void clearRotations() { rotations.clear(); }
 
-    /**
-     * Lays out a floor and puts it on the grid. Nothing is built and no world is opened.
-     */
+    /** Lays out a floor and puts it on the grid; nothing is built. */
     private void preview() {
-        // A slider parked at the far right means "pick for me", and the pick is drawn INSIDE the slider's own
-        // range, so random can never produce a floor the slider could not have been set to by hand.
         clampSliders();
         int blood = roll(roomsToBlood, SimFloorGen.MIN_ROOMS_TO_BLOOD, floor.maxRoomsToBlood());
         int puzzles = roll(puzzleCount, SimFloorGen.MIN_PUZZLES, floor.maxPuzzles(blood));
-        // The rooms HE placed go in as PINS, so Generate builds around them instead of over them.
-        // killer560 (2026-09-29): "test stuff like putting in a single room that I want personally in
-        // generating a map around the room."
-        // The room filters narrow the pool. SimFloorGen keeps Entrance/Blood/Fairy/Trap and his pins whatever they
-        // say, and lays the floor out from every room (saying so) if the filtered rooms cannot make a whole one.
+        // Placed rooms go in as pins. Filters narrow the pool; SimFloorGen keeps Entrance/Blood/Fairy/Trap and pins regardless.
         SimFloorGen.Planned planned = SimFloorGen.plan(floor, puzzles, blood, pinned,
                 SimRoomFilters.isDefault() ? null : SimRoomFilters::generatorAllows);
         if (planned == null) {
@@ -595,22 +491,17 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
             return;
         }
         showPlan(planned);
-        // Pins that could not be used are named, not swallowed - he put them there on purpose.
         String pins = "";
         if (!planned.unusedPins().isEmpty()) {
             pins = " · dropped " + planned.unusedPins().size() + " pin(s)";
         } else if (!planned.keptPins().isEmpty()) {
             pins = " · kept " + planned.keptPins().size();
         }
-        // Short. It sits under the grid, and the long form ran on into the room list.
-        // The puzzles actually placed, not the slider's ask - the filters can allow fewer.
+        // Kept short: it sits under the grid. Puzzles are those placed, not the slider's ask.
         status = planned.decoded().nameTable().length + " rooms · " + planned.placedPuzzles() + " puzzles · blood "
                 + planned.bloodDistance() + pins;
-        // A filter note goes FIRST: the status line is trimmed to the space under the grid, and "filters too
-        // strict" is the part he must not miss (it is also in chat in full).
+        // A filter note goes first: the status line is trimmed to the space under the grid.
         String note = planned.filterNote();
-        // The sliders stop where the floor is measured to hold what they ask, but a rare floor can still miss: say so
-        // first rather than let it pass as asked (coordinator, 2026-10-15: "so nothing silently under-delivers").
         if (note == null && (planned.placedPuzzles() < puzzles || planned.bloodDistance() != blood)) {
             status = "short of the sliders (" + puzzles + " puzzles, " + blood + " to blood) · " + status;
         }
@@ -628,8 +519,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
         rotations.clear();
         var decoded = planned.decoded();
         java.util.Set<Integer> anchored = new java.util.HashSet<>();
-        // Room ids are per PLACEMENT, never per name, so the first cell carrying an id in reading order is
-        // that placement's top-left - which is exactly what the grid wants.
+        // Room ids are per placement, so the first cell with an id in reading order is its top-left.
         for (int gz = 0; gz < GRID; gz++) {
             for (int gx = 0; gx < GRID; gx++) {
                 int cell = (gz * 2) * com.killer560.hub.livemap.DungeonLayout.GRID + (gx * 2);
@@ -657,10 +547,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
                 return;
             }
             String code = generated.code();
-            // Which floor this is, as SimFloorGen.generate sets it - the mimic rule and the sidebar read it.
             SimState.setFloorLabel(floor.code);
-            // Into the Load list, dated, before the world opens (killer560, 2026-10-15: "Any map generated and played
-            // will show there with a date of when it was created").
             SimMapHistory.recordGenerated(floor.code, floor.label, code, generated.decoded().nameTable().length,
                     generated.placedPuzzles());
             SimWorld.open(this.minecraft, code, c -> SimBuilder.build(c, code), "Generating " + floor.label);
@@ -690,7 +577,6 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
         double mx = event.x();
         double my = event.y();
 
-        // The grid.
         int slot = slotAt(mx, my);
         if (slot >= 0) {
             if (com.killer560.hub.compat.McInput.button(event) == 1) {
@@ -723,8 +609,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
                 pinned.put(slot, selected);
                 rebuildOccupancy();
                 status = "placed " + selected;
-                // A puzzle or trap is a dead end with one door: with every neighbor a dead end or blood it would
-                // be walled in, so the placement is refused.
+                // A puzzle or trap has one door: refuse it when every neighbor is a dead end or blood.
                 String t = SimFloorGen.typeOf(selected);
                 if (drawnPlan != null && (SimFloorLayout.isTrap(selected, t) || "PUZZLE".equalsIgnoreCase(t))) {
                     int room = java.util.Arrays.asList(drawnPlan.nameTable()).indexOf(selected);
@@ -742,7 +627,6 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
             return true;
         }
 
-        // The list.
         int top = listTop();
         int bottom = listBottom();
         if (mx >= listX && mx < listX + listW && my >= top && my < bottom) {
@@ -779,33 +663,18 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        // The menu theme (screen sweep, 2026-10-13): the menu's panel and header bar; the grid and the room list are
-        // recessed wells, list rows hover / select like the menu's, every color from the active theme.
         themedBounds = new int[]{panelX, panelY, panelW, panelH};
         nav.drawFrame(g, this.width, this.height);
-        // The type filters read the room database; a list built before it loaded is rebuilt the moment it does.
+        // The type filters read the room database; rebuild a list built before it loaded.
         if (!listedWithDatabase && panel == Panel.ROOMS && RoomDatabase.isReady()) {
             refilter();
         }
-        // No "N of M rooms" in the header bar any more (killer560, 2026-10-15: "Remove the 134 of 134 rooms in the top
-        // right"). The Filters button still says how many filters are on.
-        // Where the map name box was (Save went, 2026-10-15): which floor the grid is, and its size.
         ScreenChrome.text(g, fit(floor.label + "  ·  " + floor.across + " x " + floor.down + " rooms",
                 floor.label, areaSize), areaX, nav.contentY + 5, MenuStyle.DIM);
         drawGrid(g, mouseX, mouseY);
         drawList(g, mouseX, mouseY);
 
-        // Under the grid, not over the settings row. This sat at panelH - 40, which was clear when there was
-        // one row of buttons and is inside the Floor / Rooms to blood / Puzzles row now that there are two.
-        // Anchored to the GRID rather than to the panel, so it follows the grid when the grid shrinks
-        // instead of being swallowed by it.
-        //
-        // And FITTED to the space, which it was not. The hint is drawn from the grid's left edge and the room
-        // list starts at listX, so anything wider than the gap between them runs underneath the list - which
-        // is exactly what "click a room, then a cell · right-click a cell to remove" did at his window size.
-        // Writing a shorter string would only move the problem to the next window that is narrower still, so
-        // the width is measured: the full wording when it fits, a short form when it does not, and a trim as
-        // the last resort so a long status line can never reach the list either.
+        // Under the grid, fitted to the width before the list so it never runs under it.
         ScreenChrome.text(g, fit(status.isEmpty()
                         ? "click a room, then a cell · right-click a cell to remove"
                         : status,
@@ -814,13 +683,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
         super.extractRenderState(g, mouseX, mouseY, partialTick);
     }
 
-    /**
-     * The longest of these that fits in {@code maxWidth}, trimmed with an ellipsis if even the last does not.
-     *
-     * @param full     the preferred wording
-     * @param shorter  a fallback wording, or null when there is none
-     * @param maxWidth the space available before the next thing on the row
-     */
+    /** The longest of {@code full} / {@code shorter} (nullable) that fits {@code maxWidth}, ellipsized if neither does. */
     private String fit(String full, String shorter, int maxWidth) {
         if (maxWidth <= 0 || this.font.width(full) <= maxWidth) return full;
         if (shorter != null && this.font.width(shorter) <= maxWidth) return shorter;
@@ -834,14 +697,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
         return sb + "...";
     }
 
-    /**
-     * The lowest pixel the room list may use.
-     *
-     * <p>Derived from the button rows rather than written as a number in three places. It was
-     * {@code panelH - 32}, which cleared one row of buttons; a second row was added under it and the list ran
-     * straight through the settings row (killer560, 2026-09-29: "the search rooms section goes too low and
-     * overlaps the top layer of things").
-     */
+    /** The lowest pixel the room list may use, derived from the button rows. */
     private int listBottom() { return rowAY() - 8; }
 
     /** The top of the grid and of the room list: under the search row. Read by the testkit. */
@@ -851,17 +707,8 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
     private int rowAY() { return nav.contentBottom - 20 - 24; }
 
     /**
-     * Lays the grid out in whole screen pixels (killer560, 2026-10-16: "make this grid for rooms line up better").
-     *
-     * <p>It used to be drawn in GUI units with the live map's geometry: lines at {@code i * cell} and each room 16/20 of
-     * a cell from the cell's left edge, so a room started on one grid line and stopped a fifth of a cell short of the
-     * next - its edges fell between the lines and its size matched no whole number of cells. And because a GUI unit is
-     * {@code guiScale x Auto Scale} screen pixels (2.25 at 1920x1080 GUI 3), a one-unit line came out two pixels wide
-     * here and three there and the cells alternated by a pixel; with no line on the outside, the first row and column
-     * were a line wider than the rest. Now everything is counted in grid units of {@link #gk} WHOLE pixels: the lines
-     * (the well's own border is the outer ones) sit exactly {@link #gCell} apart, every cell's inside is the same
-     * {@code gCell - 1}, and a room spans its cells' insides less one {@link #gGap} gutter on every side, so it runs
-     * across the lines inside it and stops the same distance short of the lines around it.
+     * Lays the grid out in grid units of {@link #gk} whole screen pixels (a GUI unit is fractional pixels): lines sit
+     * {@link #gCell} apart and a room spans its cells' insides less a {@link #gGap} gutter on every side.
      */
     private void layoutGrid(float pixelsPerUnit) {
         gridPx = pixelsPerUnit > 0f ? pixelsPerUnit : 1f;
@@ -875,15 +722,14 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
         gGap = Math.max(1, Math.round(gCell * 0.08f));
         gx0 = ax0 + Math.max(0, size - (gCell * floor.across + 1)) / 2;
         gy0 = ay0 + Math.max(0, size - (gCell * floor.down + 1)) / 2;
-        // GUI-unit values for everything that is not the grid's own drawing: rounded inward, so gridX + cell * across
-        // never reaches past the drawn grid.
+        // GUI-unit values for everything but the grid's own drawing, rounded inward.
         float toUnits = gk / gridPx;
         gridX = (int) Math.ceil(gx0 * toUnits - 1e-4f);
         gridY = (int) Math.ceil(gy0 * toUnits - 1e-4f);
         cell = Math.max(1, (int) Math.floor(gCell * toUnits + 1e-4f));
     }
 
-    /** The slot under a GUI-unit point, or -1 off the floor - the drawn cells', to the pixel. */
+    /** The slot under a GUI-unit point, or -1 off the floor. */
     private int slotAt(double mx, double my) {
         double kx = mx * gridPx / gk;
         double ky = my * gridPx / gk;
@@ -939,9 +785,8 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
     }
 
     /**
-     * A placed room's fills in grid units, and the box its label is centered in: a rectangle is one box over its cells;
-     * an L is its three cells and the two bridges between them, its label on the L's horizontal pair as the live map
-     * places it.
+     * A placed room's fills in grid units plus its label box: a rectangle is one box, an L its three cells and two
+     * bridges (label on the horizontal pair).
      */
     private List<int[]> roomFills(int key, String name, int[] labelOut) {
         boolean[][] t = tilesOf(key, name);
@@ -988,13 +833,13 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
     private void drawGrid(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int sizeW = gCell * floor.across;
         int sizeH = gCell * floor.down;
-        // Everything below is in grid units of gk whole screen pixels (see layoutGrid).
+        // Grid units of gk whole screen pixels (see layoutGrid).
         float toUnits = gk / gridPx;
         g.pose().pushMatrix();
         g.pose().scale(toUnits, toUnits);
         try {
             GuiRects well = GuiRects.begin(g);
-            // The well's border IS the outer lines: the first and last cells are as wide as the rest.
+            // The well's border is the outer lines.
             MenuStyle.well(well, gx0, gy0, sizeW + 1, sizeH + 1, MenuStyle.WELL);
             int line = MenuStyle.mix(MenuStyle.WELL, MenuStyle.TXT, 0.10f);
             for (int i = 1; i < floor.across; i++) {
@@ -1022,11 +867,8 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
         } finally {
             g.pose().popMatrix();
         }
-        // Labels last, so a door never covers a room name (killer560, 2026-10-06: "have the room text be higher
-        // up than the doors").
-        // The live map's Room Labels setting decides what is written (killer560, 2026-10-06: "if my normal map has
-        // the room name and secrets then this should also show the secrets under their name"). Off and Checkmarks
-        // have no text to show, and a designer with unnamed rooms is unusable, so they read as Room Name.
+        // Labels last, so a door never covers a name. The live map's Room Labels setting picks the text; Off and
+        // Checkmarks read as Room Name here.
         com.killer560.hub.livemap.LiveMapConfig labelCfg = com.killer560.hub.livemap.LiveMapConfig.getInstance();
         int style = labelCfg.getRoomLabels() < 2 ? 3 : labelCfg.getRoomLabels();
         int textColour = com.killer560.hub.livemap.MapPainter.unopenedTextColor();
@@ -1035,15 +877,14 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
         StringBuilder drawnNow = new StringBuilder();
         for (Map.Entry<Integer, String> e : placements.entrySet()) {
             String name = e.getValue();
-            // Centered in the room's own drawn box (an L: its horizontal pair), converted from grid units.
+            // Centered in the room's drawn box (an L: its horizontal pair), converted from grid units.
             int[] b = new int[4];
             roomFills(e.getKey(), name, b);
             float x0 = b[0] * toUnits;
             float y0 = b[1] * toUnits;
             float x1 = b[2] * toUnits;
             float y1 = b[3] * toUnits;
-            // Nothing is found in a designer, so the secrets read the way the live map writes a room nobody has
-            // opened: 0/N, from the room database's count.
+            // Nothing is found in a designer: secrets read 0/N like an unopened room on the live map.
             RoomEntry entry = RoomDatabase.lookupByName(name);
             int secrets = entry == null ? 0 : entry.secrets;
             java.util.List<String> lines = com.killer560.hub.livemap.MapPainter.labelLines(style,
@@ -1051,11 +892,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
                     entry == null ? "?" : com.killer560.hub.livemap.MapPainter.unvisitedSecretsText(secrets), false);
             if (lines.isEmpty()) continue;
             drawnNow.append(String.join("|", lines)).append(';');
-            // The live map's own fitting, not a truncation. killer560 (2026-10-04): "make it so the text will
-            // fit rooms that are too small to load the whole text, just like our normal map would." One word a
-            // line, scaled down until the longest word and the line count both fit the room, centered on it -
-            // MapPainter.drawFittedLines is the same code the dungeon map draws its names with, at the same
-            // wanted scale.
+            // The dungeon map's own fitting: one word a line, scaled down until it fits the room.
             com.killer560.hub.livemap.MapPainter.drawFittedLines(g, this.font, lines.toArray(new String[0]),
                     x0 + (x1 - x0) / 2f, y0 + (y1 - y0) / 2f, x1 - x0 - 4, y1 - y0 - 4, want, textColour,
                     com.killer560.hub.livemap.MapPainter.labelShadow(labelCfg, textColour, colourFor(name)));
@@ -1063,11 +900,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
         labelsDrawn = drawnNow.toString();
     }
 
-    /**
-     * A doorway's box {@code {x0, y0, x1, y1}} in grid units for map cell {@code (gx, gz)} of the 11x11 plan: across the
-     * gutter between the two rooms it joins, from one room's edge to the other's, and 6/16 of a room's side long
-     * (the live map's proportion, {@code MapPainter.doorUnits}), centered on the cells to the pixel.
-     */
+    /** A doorway's box {@code {x0, y0, x1, y1}} in grid units for map cell {@code (gx, gz)}: 6/16 of a room's side long (as {@code MapPainter.doorUnits}), spanning the gutter. */
     private int[] doorBox(int gx, int gz, boolean betweenX) {
         int inner = gCell - 1 - 2 * gGap;
         int len = Math.max(1, Math.round(inner * 6f / 16f));
@@ -1085,20 +918,12 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
         return new int[]{x, seam - gGap, x + len, seam + 1 + gGap};
     }
 
-    /**
-     * The doors the build will actually cut, colored the way the dungeon map colors them.
-     *
-     * <p>Read from the plan's own door cells - the generated plan when there is one, otherwise the quiet plan
-     * of the drawing - so a gap with no door in it is drawn as the wall it will be. An ordinary doorway is a
-     * narrow opening; wither, blood and entrance doors are wider blocks in the live map's configured colors,
-     * a wither door plain black and blood plain red, with no outline.
-     */
+    /** The doors the build will cut (from the plan's door cells), colored as the dungeon map colors them. */
     private void drawDoors(GuiGraphicsExtractor g) {
         MapCode.Decoded plan = generated != null ? generated.decoded() : drawnPlan;
         if (plan == null) return;
         com.killer560.hub.livemap.LiveMapConfig cfg = com.killer560.hub.livemap.LiveMapConfig.getInstance();
-        // Where a real floor would have its wither doors (the sim builds none) - see SimWitherDoors. Worked out
-        // once per plan, not per frame.
+        // Where a real floor would have wither doors (the sim builds none), worked out once per plan.
         if (plan != witherFor) {
             witherFor = plan;
             witherDoors = SimWitherDoors.compute(plan.cellRoom(), plan.cellDoor(), plan.nameTable());
@@ -1122,19 +947,13 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
                     default -> 0xFF8A6A48;
                 };
                 boolean wither = type == com.killer560.hub.livemap.DungeonLayout.DOOR_WITHER || theoretical;
-                // Plain black for a wither door, plain red for blood, no outline (killer560, 2026-10-06: "remove
-                // the orange highlight for the wither doors just make them black or red for the blood one").
                 if (wither) {
                     colour = 0xFF000000;
                 } else if (type == com.killer560.hub.livemap.DungeonLayout.DOOR_BLOOD) {
                     colour = 0xFFB23030;
                 } else if (normal) {
-                    // The live map's own connector color: that of the joined room with the best type priority.
                     colour = connectorColour(plan, gx, gz, betweenX);
                 }
-                // The live map's doorway (killer560, 2026-10-06: "make the paths between rooms on the map the exact
-                // same as they look on the normal map"): the gap's whole width, 6/16 of a room long - on the grid's
-                // own pixels (doorBox), so it meets both rooms' edges exactly.
                 int[] box = doorBox(gx, gz, betweenX);
                 int bx0 = box[0];
                 int by0 = box[1];
@@ -1142,8 +961,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
                 int by1 = box[3];
                 g.fill(bx0, by0, bx1, by1, colour);
                 if (wither) {
-                    // A thin light-gray rim so a black door reads against the dark gap (killer560, 2026-10-06:
-                    // "change something so the black doors are easier to be seen").
+                    // A light-gray rim so a black door reads against the dark gap.
                     g.outline(bx0, by0, bx1 - bx0, by1 - by0, 0xFFB0B0B0);
                 }
             }
@@ -1190,15 +1008,13 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
             if (panel == Panel.MAPS) {
                 SimMapHistory.Entry e = history.get(i);
                 g.fill(listX + 3, y + 3, listX + 7, y + ROW_H - 3, MenuStyle.OR);
-                // The date he made it on the right of the first line; the title is cut with "..." short of it, so a
-                // long title or a narrow list never runs the two together (killer560, 2026-10-15: "make that
-                // something that can't happen").
+                // The date sits right of the first line; the title is ellipsized short of it.
                 String date = e.dateText();
                 int dateX = listX + listW - 6 - this.font.width(date);
                 MenuStyle.text(g, MenuStyle.ellipsize(name, dateX - 8 - (listX + 10)), listX + 10, y + ROW_TEXT1,
                         MenuStyle.TXT);
                 MenuStyle.text(g, date, dateX, y + ROW_TEXT1, MenuStyle.OR);
-                // A saved design brought in from the old Save file has no puzzle count recorded (-1).
+                // Puzzles are -1 for a migrated saved design.
                 String counts = e.rooms() + " rooms" + (e.puzzles() >= 0 ? "  ·  " + e.puzzles() + " puzzles" : "");
                 MenuStyle.text(g, fit(counts + "  ·  right-click to delete", counts, listW - 16),
                         listX + 10, y + ROW_TEXT2, MenuStyle.DIM);

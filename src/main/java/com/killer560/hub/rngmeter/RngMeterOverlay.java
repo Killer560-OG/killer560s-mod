@@ -23,34 +23,19 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Overlay: when the player opens Hypixel's own in-game RNG Meter menus, draws the
- * coins-per-meter-point ranking for whatever floor/boss/area is selected directly over the game
- * world next to it - no separate mod screen to open.
+ * Draws the coins-per-meter-point ranking over Hypixel's own RNG Meter menus, from
+ * {@link com.killer560.hub.rngmeter.mixin.AbstractContainerScreenMixin}.
  *
- * <p>Rendering is done via {@link com.killer560.hub.rngmeter.mixin.AbstractContainerScreenMixin}
- * hooking directly into every container screen's own render pass.
- *
- * <p>Items are discovered by scanning the menu's own slots live and parsing each reward's real
- * pity requirement straight out of its lore, instead of relying on a hand-typed per-floor table -
- * confirmed via a diagnostic dump against a real F6/F7 menu that every reward item's lore contains
- * either {@code "Dungeon Score: 5,000/2,105"} (unselected items - denominator is the exact real
- * pity requirement) or, for the one currently-selected item, a {@code "Progress: 62.5%"} line
- * immediately followed by a bare {@code "5,000/8k"} fraction line. Also confirmed from that same
- * dump: these reward-preview items carry NO {@code ExtraAttributes} NBT at all (unlike real held
- * items), so they can only be identified by display name, never by SkyBlock ID - see
- * {@link RngItemNames}.
+ * <p>Rewards are read live from the menu's slots: each lore holds either {@code "Dungeon Score: 5,000/2,105"}
+ * (denominator = pity requirement) or, for the selected item, a {@code "Progress: 62.5%"} line followed by a bare
+ * {@code "5,000/8k"} line. The items carry no SkyBlock ID NBT, so they are identified by display name
+ * ({@link RngItemNames}).
  */
 public final class RngMeterOverlay {
 
-    // Every meter category labels its progress line differently - confirmed from real lore dumps
-    // across dungeons ("Dungeon Score:"), Experimentation Table ("Experimental XP:"), slayers
-    // ("Slayer XP:"), Crystal Nucleus ("Nucleus XP:"), and Frozen Corpses ("Frozen Corpse XP:").
-    // All 5 end in "XP:" or "Score:" directly followed by "current/required", so matched generally
-    // instead of hardcoding a full label per category (which kept missing whatever category hadn't
-    // been tested yet). Safe against false positives like a gear tooltip's "Combat XP: 61.8M
-    // §7/ 1M" line, since there "XP" trails the fraction rather than immediately preceding it with
-    // a colon.
-    // The CURRENT side may be abbreviated too ("Experimental XP: 1.2M/5M"): it used to accept digits and commas only.
+    // Every meter labels its progress line differently ("Dungeon Score:", "Slayer XP:", ...), so match any "XP:" or
+    // "Score:" directly before "current/required". A gear tooltip's "Combat XP: 61.8M §7/ 1M" does not match.
+    // The current side may be abbreviated ("1.2M/5M").
     private static final Pattern DUNGEON_SCORE_LINE = Pattern.compile("(?:XP|Score):\\s*\\d[\\d,]*(?:\\.\\d+)?[kKmMbB]?\\s*/\\s*(\\d[\\d,]*(?:\\.\\d+)?[kKmM]?)");
     private static final Pattern PROGRESS_LABEL_LINE = Pattern.compile("^Progress:");
     private static final Pattern BARE_FRACTION_LINE = Pattern.compile("^(\\d[\\d,]*)\\s*/\\s*(\\d[\\d,]*(?:\\.\\d+)?[kKmM]?)$");
@@ -62,15 +47,9 @@ public final class RngMeterOverlay {
 
     private static final String ELEMENT_ID = "rng_meter_ranking";
     private static final Logger LOGGER = ModLog.get("killer560smod-rngmeter-overlay");
-    // Committed scan: only updated once a candidate scan has matched the previous frame's
-    // candidate STABLE_FRAMES_REQUIRED times in a row (or MAX_UNSTABLE_FRAMES have passed without
-    // stabilizing, as a worst-case bound). A single frame's slot data is unreliable right around a
-    // screen transition - sometimes read before the real content has synced (undercounting, seen
-    // going from 25 items down to 0 on a real meter re-open), sometimes still holding one stale
-    // frame of the *previous* screen's items (overcounting - seen as 1-4 phantom "rewards" on
-    // category-picker screens that should show nothing). Requiring stability across consecutive
-    // frames instead of trusting frame 1 handles both directions without needing to special-case
-    // picker screen titles at all.
+    // Committed scan: updated only once a candidate matched the previous frame's STABLE_FRAMES_REQUIRED times in a row
+    // (or after MAX_UNSTABLE_FRAMES). Slot data right after a screen change can be unsynced (too few items) or still
+    // the previous screen's (phantom rewards on picker screens).
     private static volatile String committedTitle = null;
     private static volatile List<RngItem> committedScan = List.of();
     private static volatile SelectedDropInfo committedSelected = null;
@@ -97,9 +76,7 @@ public final class RngMeterOverlay {
         return List.copyOf(out);
     }
     private static volatile int scrollOffset = 0;
-    /** Rows the ranking panel was last drawn with. Scrolling clamps against THIS count, the one the panel really shows: the
-     *  clamp used to count the logged scan instead, so the offset could run past what was drawn and scrolling back up
-     *  did nothing until it came down past the drawn rows (killer560, 2026-10-18: "I cant scroll back up"). */
+    /** Rows the panel was last drawn with; scrolling clamps against this, not the logged scan. */
     private static volatile int shownRowCount = 0;
 
     /** The largest scroll offset that still shows a full page of {@code rowCount} rows. */
@@ -122,9 +99,6 @@ public final class RngMeterOverlay {
             @Override
             public int defaultY() { return 20; }
 
-            /** The editor preview's panel, measured from the same lines it draws (2026-10-07: the box was a fixed
-             *  220x100 round a 236x43 preview). The real panel over the RNG Meter menu grows with the menu's rows;
-             *  the preview shows the same number of sample rows the real one shows at most. */
             @Override
             public int width() { return liveInEditor() ? memoSize[0] : previewSize()[0]; }
 
@@ -133,15 +107,12 @@ public final class RngMeterOverlay {
 
             @Override
             public boolean isEnabledInSettings() {
-                // Setting only. killer560's own example was "if i am in dungeons i dont need to edit the rng
-                // meter hud" - that part is now answered by the draw stamp: this only ever draws over the RNG
-                // Meter menu, so it is editable if he had that menu open within HudSeen.GRACE_MS.
+                // Editable only if the RNG Meter menu was open within HudSeen.GRACE_MS (the draw stamp).
                 return RngMeterConfig.getInstance().isEnabled();
             }
 
             @Override
             public void render(GuiGraphicsExtractor graphics, int x, int y) {
-                // HUD position editor: the real menu's panel when it is open behind the editor, else sample rows.
                 if (liveInEditor()) {
                     drawLines(graphics, x, y, memoLines);
                     editorDraws++;
@@ -154,8 +125,7 @@ public final class RngMeterOverlay {
 
         RngItemLog.load();
 
-        // Kept only for a once-per-open price refresh; actual drawing happens in
-        // AbstractContainerScreenMixin now.
+        // Once-per-open price refresh; drawing happens in the mixin.
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             try {
                 String title = screen.getTitle().getString();
@@ -168,7 +138,6 @@ public final class RngMeterOverlay {
         });
     }
 
-    /** Called every frame from {@link com.killer560.hub.rngmeter.mixin.AbstractContainerScreenMixin}. */
     private static Component memoTitle;
     private static String memoTitleText = "";
     private static boolean memoTitleRng;
@@ -182,11 +151,7 @@ public final class RngMeterOverlay {
         }
     }
 
-    /**
-     * Whether a menu title names an RNG meter ("rng", any case). Asked every frame by every container screen (the
-     * overlay) and by its hovered item's tooltip, so the title's text is built and lower-cased once per title object
-     * instead (mixin FPS pass, 2026-10-15). Render thread only.
-     */
+    /** Whether a menu title names an RNG meter. Asked every frame, so memoized per title object. Render thread only. */
     public static boolean isRngTitle(Component title) {
         memoTitle(title);
         return memoTitleRng;
@@ -194,35 +159,28 @@ public final class RngMeterOverlay {
 
     public static void onContainerScreenRender(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics) {
         try {
-            // The title test is a memoized flag read; the gate is not, and every container screen asks every frame.
             if (!isRngTitle(screen.getTitle())) return;
             if (!RngMeterConfig.getInstance().isEnabled()) return;
             String title = memoTitleText;
             if (!title.equals(committedTitle)) {
                 advanceScanStability(screen, title);
-                // Don't render off an uncommitted (not-yet-stable) scan - it may still be a stale
-                // frame left over from the previous screen. Renders nothing for a few frames right
-                // after a menu opens, then the committed result takes over on its own.
+                // Never draw an uncommitted scan: it may be the previous screen's.
                 return;
             }
             rescanCommitted(screen, title);
             List<RngItem> scanned = committedScan;
             if (scanned.isEmpty()) {
-                // Genuinely a category-picker screen (e.g. "RNG Meter", "Catacombs RNG Meters") -
-                // no reward items have a "Dungeon Score:" line, so correctly render nothing.
+                // A category-picker screen: no rewards, nothing to draw.
                 return;
             }
-            // byId, not a Stream: this runs every frame the overlay is on screen (2026-09-20, FPS pass).
             HudElement element = java.util.Objects.requireNonNull(HudElementRegistry.byId(ELEMENT_ID));
             int[] pos = HudElementRegistry.resolvePosition(element);
             float scale = HudElementRegistry.resolveScale(element);
-            // The real overlay, over the real menu; the element's render() is only the editor's sample rows.
             HudSeen.markDrawn(ELEMENT_ID);
             graphics.pose().pushMatrix();
             graphics.pose().translate(pos[0], pos[1]);
             graphics.pose().scale(scale, scale);
-            // Rank, format and measure only when an input changed or 250 ms passed (prices move slowly); per frame this was
-            // a sort, ~10 String.formats and a font.width per line (fpssweep-1110).
+            // Rank, format and measure only when an input changed or 250 ms passed.
             long now = System.currentTimeMillis();
             if (memoScan != scanned || memoSel != committedSelected || memoScroll != scrollOffset || now - memoAt > 250) {
                 List<RngMeterEngine.RankedItem> shown = withUnpricedDyesFirst(RngMeterEngine.rankAll(scanned));
@@ -237,7 +195,7 @@ public final class RngMeterOverlay {
                 memoAt = now;
             }
             if (com.killer560.hub.hud.HudEditorScreen.drawingParent) {
-                liveAtMs = now; // the editor draws this panel itself: render() below, from these same lines
+                liveAtMs = now; // the editor draws this panel itself, from these lines
             } else {
                 drawLines(graphics, 0, 0, memoLines);
                 liveDraws++;
@@ -251,10 +209,7 @@ public final class RngMeterOverlay {
         }
     }
 
-    /**
-     * The ONE best reward over every page of this meter that has been read (the log holds all of them): the most coins per
-     * meter point, a tie goes to the first name alphabetically (the log keeps no page order). Its slot is highlighted only on the page that shows it; other pages get none.
-     */
+    /** The one best reward over every logged page (most coins per point, a tie to the first name); highlighted only on the page showing it. */
     private static void pickBest(AbstractContainerScreen<?> screen, List<RngMeterEngine.RankedItem> shown) {
         int best = -1;
         if (RngMeterConfig.getInstance().isHighlightBest()) {
@@ -271,7 +226,7 @@ public final class RngMeterOverlay {
         bestScreen = screen;
     }
 
-    /** Pulse cycle of the best-slot highlight in ms; strength eases smoothly between 0 and 1 (1 s period). */
+    /** Pulse period of the best-slot highlight in ms. */
     private static final long PULSE_MS = 1000L;
     /** Test hook: when 0 or more, the pulse reads this time instead of the wall clock. */
     public static volatile long pulseClockForTest = -1L;
@@ -281,7 +236,7 @@ public final class RngMeterOverlay {
         return 0.5 + 0.5 * Math.sin(2 * Math.PI * (ms % PULSE_MS) / PULSE_MS);
     }
 
-    /** Called from extractSlot (slot-local pose): a theme-colored fill pulsing 25-70% plus a 2 px border pulsing between the color and white. */
+    /** Called from extractSlot (slot-local pose): a pulsing theme-colored fill plus a 2 px border pulsing toward white. */
     public static void drawBestSlot(GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot) {
         if (slot.index != bestSlot || screen != bestScreen || !RngMeterConfig.getInstance().isHighlightBest()
                 || !RngMeterConfig.getInstance().isEnabled()) return;
@@ -311,7 +266,7 @@ public final class RngMeterOverlay {
     private static volatile AbstractContainerScreen<?> bestScreen;
     private static volatile int bestSlot = -1;
 
-    /** Logs a failure at most every 5 s: a draw or tooltip that throws throws every frame, which flooded the log. */
+    /** Logs a failure at most every 5 s (a draw that throws does so every frame). */
     public static void logThrottled(String what, Exception e) {
         long now = System.currentTimeMillis();
         if (now - lastErrorLogMs >= 5_000L) {
@@ -320,12 +275,7 @@ public final class RngMeterOverlay {
         }
     }
 
-    /**
-     * Scans this frame and checks it against the previous frame's candidate for this title.
-     * Commits (updates {@link #committedTitle}/{@link #committedScan}) once the same result has
-     * been seen {@link #STABLE_FRAMES_REQUIRED} frames in a row, or after {@link
-     * #MAX_UNSTABLE_FRAMES} as a worst-case bound so a genuinely flaky menu doesn't scan forever.
-     */
+    /** Scans this frame against the previous candidate for this title and commits once it is stable (see the fields above). */
     private static void advanceScanStability(AbstractContainerScreen<?> screen, String title) {
         ScanResult scanResult = scanMenu(screen);
         visibleSlots = scanResult.slots();
@@ -355,10 +305,7 @@ public final class RngMeterOverlay {
             noteSelected(title, committedSelected);
             scrollOffset = 0;
 
-            // Diagnostic: an item with a resolved id but still no price is either a real Bazaar/AH
-            // gap (rare drop, genuinely no current listing) or an id mismatch neither the items
-            // registry nor a manual AH check caught. Logging exactly which ones and their id makes
-            // that distinguishable next time instead of guessing.
+            // A resolved id with no price is a real market gap or an id mismatch; log which.
             List<String> unpriced = new ArrayList<>();
             for (RngItem item : committedScan) {
                 if (!item.id().isEmpty() && RngMeterEngine.PRICES.getPrice(item) == null) {
@@ -373,14 +320,8 @@ public final class RngMeterOverlay {
     }
 
     /**
-     * killer560, 2026-10-11: "The rng meter is no longer picking up everything on the rng meter pages." The scan
-     * committed after three identical FRAMES and then never looked at that page again while its title stayed the
-     * same. Three frames is ~50 ms at 60 fps, less than one server tick, so a page whose rewards arrive in a later
-     * packet than the window (or fill in over a few ticks) was committed with only what had arrived, and every
-     * reward sent after that was never read. His own item log showed it: 32 Experimentation Table rewards, all from
-     * pages 2 and 3, and none of page 1's (Titanic Experience Bottle, Metaphysical Serum, the VI books...).
-     * Now an open page keeps being read every {@link #RESCAN_MS}; anything new is merged into the log (which only
-     * ever adds) and shown at once, and the selected drop follows what the page says now.
+     * Keeps reading an open page every {@link #RESCAN_MS}: three stable frames are under one server tick, so rewards
+     * arriving in a later packet would otherwise never be read. New ones are merged into the log and shown at once.
      */
     private static void rescanCommitted(AbstractContainerScreen<?> screen, String title) {
         long now = System.currentTimeMillis();
@@ -436,12 +377,7 @@ public final class RngMeterOverlay {
         return result;
     }
 
-    /**
-     * Called from {@link com.killer560.hub.rngmeter.mixin.AbstractContainerScreenMixin} on every
-     * scroll event while a container screen is open. Scrolls the ranking (there can be far more
-     * than {@link #VISIBLE_ROWS} rewards, e.g. 28 on F7) if the cursor is over the overlay's box;
-     * returns false (untouched) otherwise so the normal scroll behavior isn't swallowed elsewhere.
-     */
+    /** Scrolls the ranking when the cursor is over its box; false (untouched) otherwise. */
     public static boolean handleScroll(double mouseX, double mouseY, double scrollY) {
         if (!RngMeterConfig.getInstance().isEnabled()) return false;
         if (shownRowCount <= VISIBLE_ROWS || scrollY == 0) return false;
@@ -457,21 +393,14 @@ public final class RngMeterOverlay {
         return true;
     }
 
-    /** The one currently-selected reward (if any) and live progress toward it. Not persisted - selection state is a live fact, not a discovered-item fact worth remembering across sessions. */
+    /** The selected reward and live progress toward it; not persisted. */
     public record SelectedDropInfo(String name, double percent, long current, long required) {
     }
 
     private record ScanResult(List<RngItem> items, SelectedDropInfo selected, Map<String, Integer> slots) {
     }
 
-    /**
-     * Scans every reward slot in an open RNG Meter menu (excluding the player's own inventory,
-     * always the last 36 slots) and builds a live {@link RngItem} list from each one's real name
-     * and pity requirement, parsed straight from its own lore. Also picks out the selected-drop
-     * info from the menu's own category icon (present on every page, unlike the actual reward
-     * item, which only shows up on whichever page happens to display it) - see
-     * {@link #parseSelectedInfo}.
-     */
+    /** Reads every reward slot (not the last 36, the player's inventory) into {@link RngItem}s, plus the selected drop ({@link #parseSelectedInfo}). */
     private static ScanResult scanMenu(AbstractContainerScreen<?> screen) {
         List<RngItem> found = new ArrayList<>();
         Map<String, Integer> slotOf = new LinkedHashMap<>();
@@ -495,14 +424,11 @@ public final class RngMeterOverlay {
             }
             Long requiredScore = parseRequiredScore(lore);
             if (requiredScore == null) {
-                // Only sample items with an actual name - most GUIs pad their layout with blank
-                // filler panes, which would otherwise dominate the samples and hide the one or two
-                // real (but unrecognized) reward items actually worth inspecting.
+                // Skip blank filler panes.
                 if (unparsedSamples.size() < 5 && !name.isBlank() && isRealReward(name)) {
                     unparsedSamples.add(name + " lore=" + lore);
                 }
-                // A named item with lore but no score line, on an RNG page: either a button, or a reward in a lore
-                // format this has never seen. Logged once per name with its lore so the next miss is diagnosable.
+                // A button, or a reward in an unknown lore format: logged once per name.
                 if (!name.isBlank() && lore.size() > 2 && isRealReward(name) && WARNED.add("noscore:" + name)) {
                     LOGGER.info("RNG Meter item with no score line: \"{}\" lore={}", name, lore);
                 }
@@ -516,9 +442,7 @@ public final class RngMeterOverlay {
             found.add(new RngItem("", name, id != null ? id : "", RngSource.BAZAAR, requiredScore, false));
             slotOf.putIfAbsent(name, slot.index);
         }
-        // Diagnostic: this menu had real items but none matched the known "Dungeon Score:"/
-        // "Progress:" lore anchors - likely a different reward-menu format not seen before (e.g.
-        // Experimentation Table). Logs raw lore instead of guessing at a fix blind.
+        // Real items but no known score anchor: probably a new menu format; log the raw lore.
         if (found.isEmpty() && nonEmptySeen > 0 && !unparsedSamples.isEmpty()) {
             LOGGER.warn("Menu had {} non-empty item(s) but none matched a known score format - samples: {}",
                     nonEmptySeen, unparsedSamples);
@@ -529,17 +453,8 @@ public final class RngMeterOverlay {
     private static final Pattern PROGRESS_PERCENT_LINE = Pattern.compile("^Progress:\\s*([\\d.]+)%$");
 
     /**
-     * If this item's lore contains a standalone "SELECTED" line (Hypixel's marker for the one
-     * reward currently being pitied), pulls its live progress from the same "Progress: X%" +
-     * bare-fraction lore pair {@link #parseRequiredScore} already reads pity requirements from.
-     */
-    /**
-     * Reads selected-drop info from a "Selected Drop" lore label (the menu's own category icon
-     * shows this - real dump: {@code "..., Selected Drop, Divan's Alloy, , Progress: 3.1%, ...
-     * 31,000/1M, ..."}). Originally read the reward-grid item's own standalone "SELECTED" line
-     * instead, but that item only exists on whichever page happens to display it - the category
-     * icon that carries this "Selected Drop" text is present on every page of a multi-page menu,
-     * so switching pages no longer loses the selected-item display.
+     * Reads the selected drop from a "Selected Drop" lore label on the menu's category icon, which is on every page
+     * (the reward item itself shows on one page only).
      */
     private static SelectedDropInfo parseSelectedInfo(List<String> loreLines) {
         for (int i = 0; i + 1 < loreLines.size(); i++) {
@@ -562,13 +477,8 @@ public final class RngMeterOverlay {
     }
 
     /**
-     * Strips any leading decorative icon glyph(s) some real items render before their name (e.g.
-     * the Flawless Gemstones' leading glyph is literally U+E007, a private-use codepoint Hypixel's
-     * font renders as a gem icon - not whitespace at all, so {@code String.trim()} never touched
-     * it). Only strips actual private-use codepoints (guaranteed to be custom-font icon glyphs,
-     * never real text) plus the printable "◆" seen on Rune items - NOT a blanket
-     * "any non-letter prefix" strip, since that broke "[Lvl 1] Guardian" by eating its structural
-     * leading "[".
+     * Strips leading icon glyphs: private-use codepoints (e.g. U+E007 on gemstones, which trim() keeps) and "◆" on
+     * runes. Not any non-letter prefix, which would eat the "[" of "[Lvl 1] Guardian".
      */
     public static String cleanItemName(String raw) {
         int i = 0;
@@ -583,32 +493,18 @@ public final class RngMeterOverlay {
         return raw.substring(i).trim();
     }
 
-    /**
-     * True unless {@code name} is itself a menu-title string, e.g. "Catacombs (F1) RNG Meter" -
-     * the category-picker screens' own floor/category button icons, confirmed from real logs to
-     * carry a "Dungeon Score:"-style summary line in their lore too (a legitimate real line, just
-     * not describing an actual reward), which is why they were showing up as phantom ranked rows.
-     * No real reward item is ever named like this.
-     */
+    /** False for a picker screen's own button icon ("Catacombs (F1) RNG Meter"), whose lore also has a score line. */
     private static boolean isRealReward(String name) { return !name.toLowerCase(Locale.US).contains("rng meter"); }
 
-    // Gemstone crystals become soulbound the moment they're obtained, so they can never actually
-    // be sold - showing them (priced or "no price found") is misleading either way, per killer560's
-    // explicit instruction to hide them entirely rather than show them unpriced.
+    // Hidden entirely: soulbound crystals can never be sold; the potion is not on the AH; the egg is hidden by choice.
     private static final java.util.Set<String> SOULBOUND_EXCLUDED = java.util.Set.of(
             "Ruby Crystal", "Jasper Crystal", "Opal Crystal", "Citrine Crystal",
             "Onyx Crystal", "Peridot Crystal", "Aquamarine Crystal",
-            // Per killer560: doesn't exist on the AH at all.
             "Recall Potion",
-            // Per killer560: hide entirely.
             "Prehistoric Egg"
     );
 
-    /**
-     * True for items that should never appear in the ranking or tooltip at all, regardless of
-     * pricing - soulbound gemstone crystals (can never be sold) and all Rune items (per killer560's
-     * explicit request to hide every Rune on every meter, not just price them when possible).
-     */
+    /** True for rewards never shown in the ranking or tooltip: the set above and every Rune. */
     private static boolean isExcludedReward(String name) {
         return SOULBOUND_EXCLUDED.contains(name) || RUNE_NAME.matcher(name).find();
     }
@@ -623,32 +519,15 @@ public final class RngMeterOverlay {
     );
 
     /**
-     * Resolves a live menu item's SkyBlock ID: {@link RngItemNames} first, then Hypixel's known,
-     * consistent enchanted-book ID scheme ({@code ENCHANTMENT_<NAME>_<TIER>}) for "Enchanted Book
-     * (X)" items - the live display name ("Enchanted Book (Rejuvenate III)") never matched
-     * RngItemNames' bare enchant names ("Rejuvenate I", ported from the old per-floor table),
-     * silently failing every single enchanted book's price lookup.
-     *
-     * <p>Several enchants (Combo, Last Stand, Soul Eater, Bank, Wisdom, No Pain No Gain, One For
-     * All, Swarm - confirmed against the real live Bazaar product list, not guessed) are shown in
-     * the RNG Meter's compact reward text WITHOUT their real "Ultimate " prefix - e.g. the menu
-     * shows "Enchanted Book (Wisdom II)" but the only real Bazaar product is
-     * {@code ENCHANTMENT_ULTIMATE_WISDOM_2}, not {@code ENCHANTMENT_WISDOM_2}. Rather than
-     * hardcode that specific list (which could miss others not yet seen), this checks which of the
-     * two candidate IDs actually exists as a real Bazaar product at resolve time and prefers that
-     * one - falls back to the bare id (existing behavior) if neither is known yet, e.g. before the
-     * first price refresh completes.
+     * Resolves a menu item's SkyBlock ID: {@link RngItemNames}, then {@code ENCHANTMENT_<NAME>_<TIER>} for
+     * "Enchanted Book (X)" and bare enchant names. Some enchants show without their "Ultimate " prefix, so the id
+     * that exists as a Bazaar product wins; the bare id is the fallback before prices load.
      */
     private static String resolveId(String name) {
         String id = RngItemNames.BY_NAME.get(name);
         if (id != null) return id;
-        // Runes must be checked before the enchant patterns below - "Snake Rune I" ends in a
-        // roman numeral just like an enchant name does, and was being wrongly resolved to a
-        // bogus "ENCHANTMENT_SNAKE_RUNE_1" id before this. Real rune AH auctions all share the
-        // generic id "RUNE" with the type/level in a separate NBT field (see
-        // HypixelMarketPrices.extractItemId) - synthesizes the matching "RUNE_<TYPE>_<LEVEL>" id,
-        // confirmed against real data (e.g. "Endersnake Rune I" -> a real auction's rune type is
-        // literally "ENDERSNAKE").
+        // Runes first: "Snake Rune I" also ends in a roman numeral. Rune auctions share the id "RUNE" (see
+        // HypixelMarketPrices.extractItemId), so this builds "RUNE_<TYPE>_<LEVEL>".
         Matcher rune = RUNE_NAME.matcher(name);
         if (rune.find()) {
             Integer tier = ROMAN_NUMERALS.get(rune.group(2));
@@ -658,11 +537,7 @@ public final class RngMeterOverlay {
         }
         Matcher wrapped = ENCHANTED_BOOK_NAME.matcher(name);
         if (wrapped.find()) return resolveEnchantId(wrapped.group(1), wrapped.group(2));
-        // Experimentation Table shows most enchant rewards bare, with no "Enchanted Book (...)"
-        // wrapper at all (e.g. "Cleave VI", "Critical VII") - confirmed from a real lore dump, not
-        // guessed. Safe as a last-resort fallback since it only ever runs on names already
-        // confirmed to be real menu rewards (isRealReward already passed) that matched nothing
-        // else; a wrong guess here just leaves the item unpriced, same as before this fallback.
+        // The Experimentation Table shows enchants bare ("Cleave VI"); a wrong guess just leaves the item unpriced.
         Matcher bare = BARE_ENCHANT_NAME.matcher(name);
         if (bare.find()) return resolveEnchantId(bare.group(1), bare.group(2));
         return null;
@@ -671,9 +546,7 @@ public final class RngMeterOverlay {
     private static String resolveEnchantId(String enchantNameRaw, String romanTier) {
         Integer tier = ROMAN_NUMERALS.get(romanTier);
         if (tier == null) return null;
-        // Hyphens (e.g. "Triple-Strike") must become underscores too, not just spaces - a real
-        // Bazaar product is ENCHANTMENT_TRIPLE_STRIKE_5, and the un-replaced hyphen was building
-        // ENCHANTMENT_TRIPLE-STRIKE_5, which doesn't exist.
+        // Hyphens too ("Triple-Strike" is ENCHANTMENT_TRIPLE_STRIKE_5).
         String enchantName = enchantNameRaw.toUpperCase(Locale.US).replace(" ", "_").replace("-", "_").replace("'", "");
         String bareId = "ENCHANTMENT_" + enchantName + "_" + tier;
         String ultimateId = "ENCHANTMENT_ULTIMATE_" + enchantName + "_" + tier;
@@ -683,14 +556,7 @@ public final class RngMeterOverlay {
         return bareId;
     }
 
-    /**
-     * Parses an item's real pity requirement directly out of its lore: either a
-     * {@code "Dungeon Score: 5,000/2,105"} line (denominator = requirement), or - for the
-     * currently-selected item - a {@code "Progress: X%"} line immediately followed by a bare
-     * fraction line like {@code "5,000/8k"}. Returns null for items with neither (filler panes,
-     * the meter's own info item, or - safely - any unrelated item like the player's own gear,
-     * since those anchors don't appear in normal item lore).
-     */
+    /** The pity requirement from an item's lore (see the class doc for the two formats); null when it has neither. */
     public static Long parseRequiredScore(List<String> loreLines) {
         for (int i = 0; i < loreLines.size(); i++) {
             String line = loreLines.get(i);
@@ -715,13 +581,7 @@ public final class RngMeterOverlay {
         return Math.round(Double.parseDouble(cleaned));
     }
 
-    /**
-     * Builds the "coins/pt" tooltip line for one hovered reward item, given its display name and
-     * the pity requirement already parsed from its own lore by the caller (see
-     * {@link com.killer560.hub.rngmeter.mixin.AbstractContainerScreenMixin}). Returns null only if
-     * this couldn't be a reward item at all; an unpriced or unmapped item still gets a line so it's
-     * visibly flagged rather than silently missing.
-     */
+    /** The "coins/pt" tooltip line for a hovered reward; null only for a non-reward, an unpriced one still gets a flagged line. */
     public static String buildProfitLine(String name, long requiredScore) {
         if (!isRealReward(name) || isExcludedReward(name)) return null;
         String id = resolveId(name);
@@ -837,9 +697,7 @@ public final class RngMeterOverlay {
             RngMeterEngine.RankedItem r = rows.get(i);
             String line;
             if (r.price() == null && isDye(r.item().name())) {
-                // Dyes with zero current AH listings are flagged distinctly rather than just
-                // shown red like a generic pricing gap - per killer560, this is common enough for
-                // rare dyes that it's worth calling out specifically rather than looking broken.
+                // A dye with no AH listing is called out, not shown as a pricing gap.
                 line = String.format(Locale.US, "§6%s: 0 listings", r.item().name());
             } else {
                 String color = r.rank() == 1 ? "§a" : r.rank() == 0 ? "§c" : "§f";
@@ -853,15 +711,9 @@ public final class RngMeterOverlay {
         return out;
     }
 
-    /** Reward names in this project are always literally "<Color> Dye". */
     private static boolean isDye(String name) { return name.endsWith(" Dye"); }
 
-    /**
-     * Moves any dye with zero current AH listings to the very front of the ranking, ahead of
-     * everything else regardless of price - per killer560's explicit request, so a rare dye isn't
-     * buried at the bottom of the "no price" group where it looks the same as a normal pricing
-     * gap. A dye that does have a price is left in its normal price-ranked position untouched.
-     */
+    /** Moves dyes with no AH listing to the front of the ranking; priced dyes keep their place. */
     private static List<RngMeterEngine.RankedItem> withUnpricedDyesFirst(List<RngMeterEngine.RankedItem> rows) {
         List<RngMeterEngine.RankedItem> unpricedDyes = new ArrayList<>();
         List<RngMeterEngine.RankedItem> rest = new ArrayList<>();

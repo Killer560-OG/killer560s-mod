@@ -22,25 +22,9 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * Two sim options for testing a whole floor's clear (killer560, 2026-10-20: "spawn mobs in the sim so the test covers
- * syncing and clearing", and "treat the trap room as already cleared with all its secrets ... Auto Trap is not set up
- * yet"). Both are the SIM's own data - the server places the mobs, the server's score counts the trap - so nothing in a
- * client feature knows about either; both are off unless asked for ({@code /simlive}, or the testkit).
- *
- * <h2>Live mobs</h2>
- * At GO, every mob room of the floor (the room database's NORMAL, RARE and CHAMPION) gets {@link #perTile} starred
- * zombies and skeletons per tile on open floor, at spots drawn from a random seeded by the map code and the room's name -
- * one floor gets the same mobs every run - each with {@link #health} (a sim bat blast does 30, a Wither Impact 10,000),
- * and with {@link #wander} walking about at random. A CHAMPION room also gets a starred miniboss (Lost Adventurer or
- * Shadow Assassin, the real player-entity form) with three times that health. Each mob's star tag follows it and shows its
- * health as it drops ({@link SimMobs#spawnLive}), and the sim's own clear-on-entry is switched off while this is on, so a
- * room is cleared only when its last starred mob dies, as on Hypixel. Mobs out of his entity view are out of the client's
- * world, so a clear has to remember where it last saw them.
- *
- * <h2>Trap room cleared</h2>
- * The floor's trap room places no secrets, and at GO is marked cleared and credited with every secret the room database
- * gives it, in the sim's score and on its map (green), as if Auto Trap had already done it - so a reading of the score
- * (Dungeon Autopilot's Solo "300 score reached") is what it will be once the trap is hooked up like any other puzzle.
+ * Sim options for testing a whole floor's clear, both off unless asked for ({@code /simlive}, or the testkit): live
+ * starred mobs in every NORMAL, RARE and CHAMPION room (seeded by map code and room name, clear-on-entry off while on),
+ * and the trap room counted cleared with all its secrets.
  */
 public final class SimLiveMobs {
 
@@ -86,8 +70,7 @@ public final class SimLiveMobs {
         LOGGER.info("[Sim] live mobs: {}", describe());
     }
 
-    /** Fels from the next GO on: some mob rooms get a starred Fel beside one of their starred mobs, and some an unstarred
-     *  one (killer560, Doc 2026-11-01: "make it so fels can spawn for the mobs"). */
+    /** Fels from the next GO on: some mob rooms get a starred Fel beside a starred mob, some an unstarred one. */
     public static void setFels(boolean on) { fels = on; }
 
     public static boolean isOn() { return perTile > 0; }
@@ -132,8 +115,7 @@ public final class SimLiveMobs {
             String name = layout.name(i);
             if (e == null || name == null || !"TRAP".equalsIgnoreCase(e.type)) continue;
             int secrets = Math.max(0, e.secrets);
-            // Once a floor: GO can come twice on one floor (a second start), and each paid the 4 again (Old Trap 8/4, so
-            // the score read 4 secrets that were never found; acalpha-1202).
+            // GO can come twice on one floor; credit only what is not yet found.
             SimScore.creditRoomSecrets(name, secrets - SimScore.foundInRoom(name));
             if (SimRoomState.markCleared(name)) {
                 SimScore.roomCleared();
@@ -167,10 +149,7 @@ public final class SimLiveMobs {
             tiles.put(name, cs);
             champion.put(name, type.equals("CHAMPION"));
             roomIndex.put(name, i);
-            // The room's spawn boxes (Blood Rush Helper's: the shared table, else the jar's fallback; killer560, 2026-11-03: "for
-            // our clear sim you should be able to add mobs in their blood rush helper spots since that is where they spawn"),
-            // one spot at the middle of each, turned with the room by its clay corner and rotation. A room with none keeps the
-            // seeded spots.
+            // Blood Rush Helper's spawn boxes, one spot per box, turned with the room; a room with none keeps seeded spots.
             int[] cr = layout.clayRotation(i);
             int[][] boxes = com.killer560.hub.bloodrush.BloodRushData.boxes(name);
             if (cr != null) {
@@ -201,16 +180,14 @@ public final class SimLiveMobs {
                 int[][] boxes = spots.get(e.getKey());
                 Map<BlockPos, SimMobLooks.Look> lookAt = new HashMap<>();
                 var frame = frames.get(e.getKey());
-                // A spot walled in behind a lever (Redstone Crypt) or sealed off is one Hypixel never spawns a mob at and Auto
-                // Clear cannot reach ("no etherwarp path", a key it cannot pick up): keep only spots a mob can walk to from the
-                // room's first tile, learned or seeded.
+                // Keep only spots a mob can walk to; walled-in or sealed-off spots are ones Hypixel never spawns at.
                 Set<Long> reach = reachable(level, layout, room, walkStart(level, layout, room, e.getValue()));
                 if (boxes != null) {
                     for (int[] bx : boxes) {
                         BlockPos feet = spotIn(level, frame, bx, reach);
                         if (feet != null && !got.contains(feet)) {
                             got.add(feet);
-                            // Real Mob Looks (simblood-1110): what stood on this spot on Hypixel, if it was recorded.
+                            // What stood on this spot on Hypixel, if recorded.
                             SimMobLooks.Look look = looks ? SimMobLooks.lookIn(e.getKey(), bx) : null;
                             if (look != null) {
                                 lookAt.put(feet, look);
@@ -227,9 +204,7 @@ public final class SimLiveMobs {
                         int x = c.getX() + rng.nextInt(23) - 11;
                         int z = c.getZ() + rng.nextInt(23) - 11;
                         if (layout.roomAtWorld(x + 0.5, z + 0.5) != room) continue;
-                        // c is a tile center at the doorways' feet level + 1: never under that floor less one, nor more than four
-                        // above it - a pit or a high ledge was a mob Auto Clear could not reach and a key nobody could pick up
-                        // (doc-sim-1101: Flags' key 3 below the floor, then a zombie 8 above it).
+                        // c is at the doorways' feet level + 1; skip pits and high ledges Auto Clear cannot reach.
                         for (int y = c.getY() - 2; y <= c.getY() + 3; y++) {
                             BlockPos feet = new BlockPos(x, y, z);
                             if (solid(level, feet.below()) && !solid(level, feet) && !solid(level, feet.above())
@@ -248,8 +223,7 @@ public final class SimLiveMobs {
                     }
                 }
                 boolean boss = bosses && champion.get(e.getKey()) && !got.isEmpty();
-                // The miniboss stands where one was recorded on Hypixel in this room (room-relative, turned with the room), when
-                // known; its room has no other spot taken for it then.
+                // The miniboss stands where one was recorded on Hypixel in this room, when known.
                 SimMobLooks.MinibossSpot real = boss && looks ? SimMobLooks.minibossIn(e.getKey()) : null;
                 if (real != null) {
                     for (SimMiniboss.Name n : SimMiniboss.Name.values()) {
@@ -271,7 +245,7 @@ public final class SimLiveMobs {
                                 com.killer560.hub.autoroutes.RouteCoords.toRealYaw(frame, look.yaw()), hp);
                         looked++;
                     } else if (boss && k == 0) {
-                        // The room's first spot is its miniboss's (three times the health; it never walks).
+                        // The room's first spot is its miniboss's (three times the health, never walks).
                         SimMobs.spawnLive(level, p, SimMobs.Kind.MINIBOSS, hp * 3, false);
                     } else {
                         SimMobs.spawnLive(level, p, k % 3 == 2 ? SimMobs.Kind.SKELETON : SimMobs.Kind.ZOMBIE, hp, walk);
@@ -281,8 +255,7 @@ public final class SimLiveMobs {
                 }
                 String felNote = "";
                 if (withFels && !got.isEmpty()) {
-                    // Starred mobs spawn by each other (killer560, Doc 2026-11-01), so a Fel lies a few blocks from one of
-                    // the room's starred mobs: a starred one in about two rooms of five, an unstarred one in one of three.
+                    // A Fel lies a few blocks from a starred mob: starred in about 2 rooms of 5, unstarred in 1 of 3.
                     if (rng.nextInt(5) < 2) {
                         BlockPos f = besideSpot(level, layout, room, got.get(rng.nextInt(got.size())), got, rng);
                         if (f != null) {
@@ -336,19 +309,14 @@ public final class SimLiveMobs {
         return null;
     }
 
-    /**
-     * Where the walk check of {@code room} starts: the first tile center a mob can stand at, else the standable cell
-     * nearest a tile center. With no start there is no check at all, which is how Supertall (its first tile's center is
-     * inside a pillar) got a Zombie in its shaft behind the first lever's gate, a mob nothing reaches (11-27).
-     */
+    /** Where the walk check of {@code room} starts; with no start there is no check at all. */
     private static BlockPos walkStart(ServerLevel level, DungeonLayout layout, int room, List<BlockPos> centers) {
         for (BlockPos c : centers) {
             BlockPos feet = standable(level, c);
             if (feet != null) return feet;
         }
-        // No tile center is standable: the nearest standable cell can be a ledge or a pillar top (Temple, Cages), whose small
-        // island reached no mob spot at all and made Auto Clear give both rooms up (acsim-giveup-1203). Try the standable
-        // cells around the centers (each island once) and start from the one that reaches the most floor.
+        // No tile center is standable: try standable cells around the centers (each island once) and start from the one
+        // reaching the most floor, since the nearest can be a tiny ledge island.
         BlockPos best = null;
         int bestSize = 0;
         Set<Long> done = new HashSet<>();
@@ -435,8 +403,7 @@ public final class SimLiveMobs {
     /** An open floor spot 2-4 blocks from {@code near}, in the same room and clear of {@code taken}, or null. */
     private static BlockPos besideSpot(ServerLevel level, DungeonLayout layout, int room, BlockPos near, List<BlockPos> taken,
                                        java.util.Random rng) {
-        // Never below the floor the doorways stand on, less one: a pit or the hollow under a floor is no place for a mob (a
-        // key that drops there cannot be reached; doc-sim-1101, a Flags key 3 below the floor).
+        // Never below the doorway floor less one: a key dropped in a pit cannot be reached.
         int floorMin = DungeonLayout.doorBlock(0).getY() - 1;
         for (int tries = 0; tries < 60; tries++) {
             int x = near.getX() + rng.nextInt(9) - 4;

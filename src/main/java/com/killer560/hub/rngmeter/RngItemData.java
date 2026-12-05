@@ -6,12 +6,8 @@ import static com.killer560.hub.rngmeter.RngSource.AH;
 import static com.killer560.hub.rngmeter.RngSource.BAZAAR;
 
 /**
- * RNG-meter-eligible item data: which items can be pitied at each floor/area, and how much meter
- * "fuel" each one needs. Ported from the standalone "RNG Meter" spreadsheet tool
- * (OneDrive\Desktop\RNG Meter\code\data\rng_items.js) - sourced from community math threads and
- * in-game data, not guessed. See that tool's own header comment for the confirmed vs. estimated
- * pity value provenance (F7/M7 Necron's Handle and F7 Scrolls are confirmed via math thread;
- * everything else is a best community estimate).
+ * RNG-meter items per floor or area with their pity XP. Only F7/M7 Necron's Handle and the F7 Scrolls are confirmed;
+ * the rest are community estimates.
  */
 public final class RngItemData {
 
@@ -102,7 +98,7 @@ public final class RngItemData {
             new RngItem("F6", "Hot Potato Book", "HOT_POTATO_BOOK", BAZAAR, 9_000, false),
             new RngItem("F6", "Fuming Potato Book", "FUMING_POTATO_BOOK", BAZAAR, 20_000, false),
 
-            // F7 (Necron, ~300 score/S+ run) - confirmed: T=13705, Handle w=15 -> 274100; Scrolls w=20 -> 205575
+            // F7 (Necron, ~300 score/S+ run)
             new RngItem("F7", "Necron's Handle", "NECRON_HANDLE", AH, 274_100, false),
             new RngItem("F7", "Scroll of Implosion", "IMPLOSION_SCROLL", BAZAAR, 205_575, false),
             new RngItem("F7", "Scroll of Shadow Warp", "SHADOW_WARP_SCROLL", BAZAAR, 205_575, false),
@@ -188,7 +184,7 @@ public final class RngItemData {
             new RngItem("M6", "Hot Potato Book", "HOT_POTATO_BOOK", BAZAAR, 24_000, false),
             new RngItem("M6", "Fuming Potato Book", "FUMING_POTATO_BOOK", BAZAAR, 72_000, false),
 
-            // M7 (Necron) - confirmed pity 231,583 (Math thread, T_M7 ~ 11,579)
+            // M7 (Necron)
             new RngItem("M7", "Necron's Handle", "NECRON_HANDLE", AH, 231_583, false),
             new RngItem("M7", "Scroll of Implosion", "IMPLOSION_SCROLL", BAZAAR, 173_685, false),
             new RngItem("M7", "Scroll of Shadow Warp", "SHADOW_WARP_SCROLL", BAZAAR, 173_685, false),
@@ -254,12 +250,11 @@ public final class RngItemData {
             new RngItem("Vampire T5", "Rift Essence", "RIFT_ESSENCE", BAZAAR, 200_000, false)
     );
 
-    /** +1000 Nucleus XP per completed Crystal Nucleus run. */
     public static final List<RngItem> CRYSTAL_NUCLEUS = List.of(
             new RngItem("Crystal Nucleus", "Divan's Alloy", "DIVAN_ALLOY", AH, 1_000_000, false)
     );
 
-    /** Fills at 0.1% of enchanting XP gained per Superpairs game; pity values are raw enchanting XP. */
+    /** Pity values are raw enchanting XP. */
     public static final List<RngItem> EXPERIMENTATION_TABLE = List.of(
             // Tier 1
             new RngItem("Superpairs", "Titanic Experience Bottle", "TITANIC_EXP_BOTTLE", AH, 15_000, false),
@@ -324,7 +319,6 @@ public final class RngItemData {
             new RngItem("Superpairs", "Nadeshiko Dye", "DYE_NADESHIKO", BAZAAR, 2_500_000, false)
     );
 
-    /** XP per corpse: Lapis +500, Umber/Tungsten +2500, Vanguard +25000. */
     public static final List<RngItem> FROZEN_CORPSES = List.of(
             new RngItem("Lapis Corpse", "Lapis Armor Helmet", "LAPIS_ARMOR_HELMET", AH, 2_500, false),
             new RngItem("Lapis Corpse", "Lapis Armor Chestplate", "LAPIS_ARMOR_CHESTPLATE", AH, 2_500, false),

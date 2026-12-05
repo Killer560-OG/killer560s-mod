@@ -21,7 +21,6 @@ public final class ReforgeHelperConfig {
 
     public static final int DEFAULT_COLOR = 0xFF55FF55;
     public static final int MAX_WANTED_LENGTH = 200;
-    /** At most this many wanted reforges are read from the setting. */
     static final int MAX_WANTED = 24;
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-reforge-helper.json");
@@ -32,9 +31,8 @@ public final class ReforgeHelperConfig {
     private String wanted = "";
     private boolean blockWanted = true;
     private int color = DEFAULT_COLOR;
-    /** {@link #wanted} parsed by {@link #key}, rebuilt only when it is set. */
     private Set<String> wantedKeys = Set.of();
-    /** Goes up on every change of the wanted list, so the panel knows to rebuild its rows. */
+    /** Goes up on every change of the wanted list, so the panel rebuilds its rows. */
     private int version;
 
     private ReforgeHelperConfig() {
@@ -91,7 +89,6 @@ public final class ReforgeHelperConfig {
         enabled = v;
     }
 
-    /** Comma-separated reforge names ("Fabled, Withered"). */
     public String getWanted() {
         return wanted;
     }
@@ -110,12 +107,11 @@ public final class ReforgeHelperConfig {
         version++;
     }
 
-    /** The wanted reforges as {@link #key}s. */
     public Set<String> wantedKeys() {
         return wantedKeys;
     }
 
-    /** Adds {@code name} to the wanted list, or removes every entry naming it (by name or {@code modifier}). */
+    /** Adds {@code name} to the wanted list, or removes every entry naming it (by name or modifier). */
     public void toggleWanted(String name, String modifier) {
         String k = key(name);
         String m = key(modifier);
@@ -142,7 +138,6 @@ public final class ReforgeHelperConfig {
         return version;
     }
 
-    /** Cancel a click on the Reforge button while the item already has a wanted reforge. */
     public boolean isBlockWanted() {
         return blockWanted;
     }

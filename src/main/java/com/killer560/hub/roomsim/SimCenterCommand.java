@@ -13,8 +13,7 @@ import net.minecraft.world.entity.Relative;
 import java.util.Set;
 
 /**
- * {@code /center} - in the dungeon sim, moves him onto the center of the block he stands on, the way an etherwarp lands
- * him: a server teleport to the block's middle at his feet's height, the camera left as it is.
+ * {@code /center}: a server teleport to the middle of the block the player stands on, camera unchanged.
  */
 public final class SimCenterCommand {
 
@@ -38,7 +37,7 @@ public final class SimCenterCommand {
                     BlockPos under = BlockPos.containing(sp.getX(), feetY - 0.01, sp.getZ());
                     double x = under.getX() + 0.5;
                     double z = under.getZ() + 0.5;
-                    // Relative rotation of zero, as the sim's own ability teleports use: the camera he has stays his.
+                    // Relative rotation of zero keeps the player's camera.
                     sp.teleportTo((ServerLevel) sp.level(), x, feetY, z, Set.of(Relative.Y_ROT, Relative.X_ROT), 0f, 0f, false);
                     ModChat.send("Sim", ModChat.text("Centered on "), ModChat.value(under.toShortString()));
                     return 1;

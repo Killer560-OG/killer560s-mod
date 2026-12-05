@@ -11,10 +11,8 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * The Blacksmith's reforge menu reads it: a chest titled "Reforge Item" with the item
- * in slot 13 and the Reforge button in slot 22. Not checked in game (none of his logs has the menu, and the wikis were
- * unreachable on 2026-11-04). An item's reforge is its {@code modifier} in Hypixel's custom data, or the first word of
- * its name when that is missing (a reforged item is named "Fabled Livid Dagger").
+ * The Blacksmith's "Reforge Item" menu: the item is in slot 13, the Reforge button in slot 22. An item's reforge is its
+ * {@code modifier} custom data, else the first word of its name.
  */
 public final class ReforgeMenu {
 
@@ -29,7 +27,6 @@ public final class ReforgeMenu {
         return TITLE.equals(title);
     }
 
-    /** The item being reforged, or an empty stack. */
     public static ItemStack item(AbstractContainerMenu menu) {
         return menu.slots.size() > ITEM_SLOT ? menu.slots.get(ITEM_SLOT).getItem() : ItemStack.EMPTY;
     }
@@ -51,7 +48,7 @@ public final class ReforgeMenu {
             return "";
         }
         name = name.trim();
-        // A fragged item's name starts with a star mark ("⚚ Fabled Livid Dagger").
+        // Skip a leading star mark.
         while (!name.isEmpty() && !Character.isLetter(name.charAt(0))) {
             name = name.substring(1).trim();
         }
@@ -59,10 +56,7 @@ public final class ReforgeMenu {
         return space <= 0 ? "" : name.substring(0, space).toLowerCase(Locale.ROOT);
     }
 
-    /**
-     * {rarity, item type} from the item's rarity line: "a LEGENDARY DUNGEON SWORD a" -> {"LEGENDARY", "SWORD"}, "MYTHIC
-     * FISHING ROD" -> {"MYTHIC", "FISHING_ROD"}; null when there is no rarity line.
-     */
+    /** {rarity, item type} from the rarity line ("LEGENDARY DUNGEON SWORD" -> {"LEGENDARY", "SWORD"}); null without one. */
     public static String[] rarityAndType(ItemStack stack) {
         String[] line = ItemRarityFeature.loreRarityLine(stack);
         if (line == null) {
@@ -70,7 +64,7 @@ public final class ReforgeMenu {
         }
         StringBuilder type = new StringBuilder();
         for (String w : line[1].split(" ")) {
-            if (w.length() > 1 && !w.equals("DUNGEON")) { // one-letter words are the recombobulator's obfuscated marks
+            if (w.length() > 1 && !w.equals("DUNGEON")) { // one-letter words are obfuscated marks
                 type.append(type.isEmpty() ? "" : "_").append(w);
             }
         }
@@ -78,7 +72,6 @@ public final class ReforgeMenu {
         return new String[]{rarity.equals("SUPREME") ? "ULTIMATE" : rarity, type.toString()};
     }
 
-    /** Whether {@code stack} already has one of {@code wanted} (keys from {@link ReforgeHelperConfig#wantedKeys}). */
     public static boolean hasWanted(ItemStack stack, Set<String> wanted) {
         String r = reforge(stack);
         if (r.isEmpty() || wanted.isEmpty()) {

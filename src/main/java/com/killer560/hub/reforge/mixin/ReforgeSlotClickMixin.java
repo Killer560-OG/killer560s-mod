@@ -9,11 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Reforge Helper's Block When Wanted: the same funnel and injection point as
- * {@code itemprotect.mixin.ItemProtectSlotClickMixin} - {@code AbstractContainerScreen#slotClicked} at HEAD, before the
- * packet is built, so a cancelled click sends nothing. Only the player's own clicks pass here. {@code require = 0}.
- */
+/** Block When Wanted: cancels the player's slot click at HEAD, before any packet is built. */
 @Mixin(AbstractContainerScreen.class)
 public abstract class ReforgeSlotClickMixin {
 

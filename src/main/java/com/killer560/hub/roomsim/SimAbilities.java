@@ -34,24 +34,16 @@ import java.util.Set;
  * {@code UseItemCallback} / {@code UseBlockCallback}, which fire inside {@code ServerPlayerGameMode.useItem} /
  * {@code useItemOn} for the {@link ServerPlayer}.
  *
- * <p><b>Why it is the server and not the client (2026-10-04).</b> It used to react to the CLIENT's
- * {@code gameMode.useItem} and ignore the server's copy of the player. That meant a raw use packet - which is what
- * Auto Routes and the Interactive Map send on Hypixel - did nothing in here, and both grew sim-only branches that
- * called into this class directly instead. killer560: "If I make an auto route on sim it will still work the exact
- * same on main, right? That is my entire reason for creating the sim." Those branches are gone; the features send
- * exactly what they send on Hypixel, and the sim answers it the way Hypixel does. Hand use is the same path: the
- * client's own right click sends the same packet to the integrated server. The client-side callbacks below do
- * nothing but stop vanilla's client prediction (a TNT placement, a bow draw) for the items the server handles.
+ * <p><b>Server, not client:</b> a raw use packet (what Auto Routes and the Interactive Map send on Hypixel) must work
+ * unchanged in the sim, so features send exactly what they send on Hypixel and this answers it. Hand use is the same
+ * path. The client-side callbacks below only stop vanilla's client prediction (a TNT placement, a bow draw).
  *
- * <p><b>Why writing positions is correct here and forbidden everywhere else.</b> The standing rule in this mod is
- * never to write position or velocity, because Hypixel reconstructs which key combination could have produced a
- * delta and lags you back when none can. That rule is about a server that is not ours. In the sim the integrated
- * server IS ours, and a teleport is performed on the SERVER's player with a proper teleport, so the client gets the
- * same {@code ClientboundPlayerPositionPacket} Hypixel would send.
+ * <p><b>Writing positions is correct only here:</b> the never-write-position rule is about a server that is not ours;
+ * the integrated server IS ours, and a proper teleport of the SERVER's player gives the client the same
+ * {@code ClientboundPlayerPositionPacket} Hypixel would send.
  *
- * <p>Everything here is gated on {@link SimState#canAct}, which additionally requires a singleplayer world and no
- * connected server. That gate is the whole safety story: if it were ever wrong, this file would be writing
- * positions on Hypixel.
+ * <p>Everything is gated on {@link SimState#canAct} (singleplayer, no connected server). If that gate were ever wrong,
+ * this file would be writing positions on Hypixel.
  */
 public final class SimAbilities {
 
@@ -68,25 +60,16 @@ public final class SimAbilities {
     /** Hypixel's etherwarp range, before Transmission Tuners. */
     private static final double ETHERWARP_RANGE = 57.0;
 
-    /**
-     * Where an etherwarp puts the feet: the top of the block landed on, plus this. Hypixel's figure (and
-     * what the mod's planner predicts with), after which ordinary gravity settles him. The sim used to land at
-     * exactly + 1.0, and the planner and executors carried sim branches using 1.0 to match it; one number now.
-     */
+    /** Where an etherwarp puts the feet: the top of the block landed on, plus this (Hypixel's figure, what the planner predicts with). */
     public static final double ETHERWARP_LANDING_OFFSET = 0.05;
 
     /** Wither Impact throws you this far along your look. */
     private static final double WITHER_IMPACT_RANGE = 10.0;
 
     /**
-     * Instant Transmission: 8 blocks, plus one per Transmission Tuner.
-     *
-     * <p>Taken from the wiki (2026-09-28): 8 blocks base on Aspect of the End, Aspect of the Void and the
-     * Etherwarp Conduit alike, and a tuner adds a block to any of them, four maximum. The tuner count is read off
-     * the item's own {@code tuned_transmission} tag the same way {@code EtherwarpHopper} reads it.
-     *
-     * <p>killer560 (2026-09-28): "Treat the default as 12 nearly no one plays with less", so the sim's own
-     * Aspect of the Void is handed out fully tuned and lands 12 blocks out unless he changes it.
+     * Instant Transmission: 8 blocks, plus one per Transmission Tuner (four maximum), read off the item's
+     * {@code tuned_transmission} tag as {@code EtherwarpHopper} does. The sim's own Aspect of the Void is handed out
+     * fully tuned (12 blocks).
      */
     private static final double INSTANT_TRANSMISSION_BASE = 8.0;
     private static final int MAX_TUNERS = 4;
@@ -107,25 +90,19 @@ public final class SimAbilities {
         // The insertion's return is the server's own timer, as on Hypixel.
         ServerTickEvents.END_SERVER_TICK.register(SimAbilities::serverTick);
         SimLeap.register();
-        // UseItemCallback and UseBlockCallback are COMMON events: in singleplayer each click fires them once on
-        // the client (MultiPlayerGameMode, before the packet is sent) and once on the integrated server
-        // (ServerPlayerGameMode, when the packet arrives). The server copy is the ability; the client copy only
-        // decides whether vanilla's client-side prediction runs.
+        // COMMON events: each click fires once on the client (before the packet) and once on the integrated server.
+        // The server copy is the ability; the client copy only decides whether vanilla's prediction runs.
         UseItemCallback.EVENT.register((player, level, hand) -> player instanceof ServerPlayer sp
                 ? onServerUse(sp, hand, null)
                 : onClientUse(player, hand, null));
-        // RIGHT-CLICKING A BLOCK is a different packet (ServerboundUseItemOnPacket), and it is why Superboom once
-        // placed TNT: every sim item is a reskinned vanilla one, so vanilla's place-block handling has to be kept
-        // off it on BOTH sides. killer560 (2026-09-30): "For superboom if i right click it then it actually places
-        // the block and it shouldnt".
+        // A block click is a different packet (ServerboundUseItemOnPacket); every sim item is a reskinned vanilla one,
+        // so vanilla's place-block handling must be kept off it on BOTH sides (Superboom would place TNT).
         UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> SimDoors.isDoorBlock(hitResult.getBlockPos())
                 ? InteractionResult.PASS   // a shut door's click is the door's (SimDoors), as Hypixel opens it with any item
                 : player instanceof ServerPlayer sp
                 ? onServerUse(sp, hand, hitResult)
                 : onClientUse(player, hand, hitResult));
-        // Every block click the server takes, whoever answers it (SimSecrets, SimRoomLevers... answer chests and levers
-        // in the default phase, before this class would see them): only recorded, never answered - Hypixel's
-        // firedInteract / interactResult, see storedClicks.
+        // Records every block click the server takes, whoever answers it (never answers): see PAIR_TRACE.
         UseBlockCallback.EVENT.addPhaseOrdering(CLICK_RECORD_PHASE, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
         UseBlockCallback.EVENT.register(CLICK_RECORD_PHASE, (player, level, hand, hitResult) -> {
             if (player instanceof ServerPlayer sp && simServer(sp)) {
@@ -159,10 +136,6 @@ public final class SimAbilities {
      * use packet's own (a 1.8 use carries none) - and when that ray meets a block while a verdict is stored, the use is
      * taken as the click's second half: no ability, the verdict replayed (denied = nothing at all, no chat line), and the
      * verdict cleared. A ray that meets nothing is a right click in the air and fires, leaving the verdict stored.
-     * <p>
-     * killer560's real run (2026-10-14 17:22-17:29): six etherwarps a tick after a chest or lever click with the AOTV in
-     * hand did nothing, and every retry 3 s later landed. Auto Routes sent each use in the tick it turned to the warp, so
-     * the server still had the look Secret Aura clicked the chest with, and that ray met the chest.
      */
     static final double PAIR_TRACE = 4.5;
     /** The 1.8 sneaking eye height Hypixel's server traces the pairing ray from ({@code getHeadHeight}, 1.62 - 0.08). */
@@ -206,12 +179,8 @@ public final class SimAbilities {
         float pitch = look != null ? look[1] : sp.getXRot();
         int age = sp.level().getServer().getTickCount() - c.serverTick();
         if (c.abilityFired() && age <= ABILITY_CLICK_PAIR_TICKS) {
-            // ONE RIGHT CLICK, ONE ABILITY. A click whose ability fired on the block (a sneaking AOTV click etherwarps) and
-            // the use half that follows it are one right click: a vanilla player etherwarping onto a block in reach sends
-            // both and warps once. Traced from where that etherwarp had just put him - and from the 1.8 eye, 0.27 above
-            // the one the click was aimed from - the ray could miss, and the use half fired a SECOND etherwarp along the
-            // same look: a path hop landing 11.2 blocks past its block (his Mod Only Test log, 2026-10-15 15:55:37, Flags
-            // #18), which is what "ends up in a random spot" was. Testkit 96-ar-1015-pathland.
+            // One right click, one ability: a click whose ability fired on the block and the use half after it are one
+            // click. Traced from the new spot the ray could miss and fire a SECOND etherwarp along the same look.
             storedClicks.remove(sp.getUUID());
             usesTakenAsClickHalf++;
             com.killer560.hub.util.ModLog.get("killer560smod-sim").info(String.format(java.util.Locale.ROOT,
@@ -258,17 +227,12 @@ public final class SimAbilities {
     }
 
     /**
-     * A BUTTON, LEVER OR CHEST WINS OVER THE ITEM, as vanilla and Hypixel both do: the block's own use runs first
-     * and the item is only used when you sneak. Consuming these meant an AOTV or a Hyperion in hand turned every Tic
-     * Tac Toe button press into an Instant Transmission or a Wither Impact (2026-10-04, "auto tictactoe isn't
-     * working on sim"). Asked identically on both sides so they cannot disagree about who owns the click.
+     * A button, lever or chest wins over the item, as on Hypixel: the block's own use runs first and the item is only
+     * used when you sneak. Asked identically on both sides so they cannot disagree about who owns the click.
      */
     private static boolean blockWins(Player player, Level level, BlockHitResult hit) {
         net.minecraft.world.level.block.Block clicked = level.getBlockState(hit.getBlockPos()).getBlock();
-        // A WITHER ESSENCE too (by Hypixel's own skull profile, the rule every client feature uses): on Hypixel a
-        // right click on one collects it whatever is held - Secret Aura never swaps items for a skull. Missing it
-        // here meant an AOTV or Hyperion in hand fired its ability on the essence and it was never collected
-        // (killer560 2026-10-05, "secret aura isn't grabbing skulls"; scenario 99-sim-essence-aura).
+        // A wither essence too (by its skull profile): a right click collects it whatever is held.
         return !player.isShiftKeyDown()
                 && (clicked instanceof net.minecraft.world.level.block.ButtonBlock
                 || clicked instanceof net.minecraft.world.level.block.LeverBlock
@@ -281,12 +245,9 @@ public final class SimAbilities {
     }
 
     /**
-     * The client half of a right click: never an ability, only "let vanilla predict this or not".
-     *
-     * <p>SUCCESS makes Fabric's client hook send the very packet vanilla would have sent (a use packet carrying
-     * the player's real rotation, or a use-on-block packet) without running the item's vanilla client use first,
-     * so a Superboom is not predicted as a TNT placement and a Terminator does not start drawing. PASS leaves
-     * vanilla alone, which also sends the packet. Either way the server decides.
+     * The client half of a right click: never an ability, only "let vanilla predict this or not". SUCCESS sends the
+     * packet vanilla would have sent without running the item's client use (no TNT placement, no bow draw); PASS leaves
+     * vanilla alone. Either way the server decides.
      */
     private static InteractionResult onClientUse(Player player, InteractionHand hand, BlockHitResult onBlock) {
         Minecraft client = Minecraft.getInstance();
@@ -304,41 +265,27 @@ public final class SimAbilities {
             markAbilityUsed();
             return sendHeldSlotFirst(client);
         }
-        // An item the server is about to refuse in a trap room (an ender pearl): no client prediction of a throw
-        // the server will not make.
+        // An item the server will refuse in a trap room (an ender pearl): no predicted throw.
         if (trapLocked(id, SimState.currentRoomName())) return sendHeldSlotFirst(client);
         return InteractionResult.PASS;
     }
 
     /**
-     * Tells the server which slot is held BEFORE the use packet goes, then answers SUCCESS.
-     *
-     * <p>Fabric's client {@code UseItemCallback} hook sits on {@code MultiPlayerGameMode.useItem} AT the call to
-     * {@code ensureHasSentCarriedItem}, before it (fabric-events-interaction 5.2.2, javap), and a SUCCESS cancels the
-     * method there. So vanilla's "send the selected slot first" never ran for any item this class answers: a swap
-     * and a use in the same tick - which is every Auto Puzzles reposition made with sneak already held (Auto Routes
-     * sends its slot itself, RouteExecutor.select) - reached the integrated server as a use of the PREVIOUS item, with the slot packet
-     * following on the next tick. In the 93-solve runs of 2026-10-04 each reposition that came right after a shot
-     * fired the Terminator along the etherwarp's aim and timed out (client "warp sent ... holding ASPECT_OF_THE_VOID",
-     * server "use TERMINATOR slot 1"); in Ice Path those arrows landed on the silverfish's next cell and shoved it.
-     * Hypixel never saw this - there the callback passes and vanilla sends the slot first - so the sim now does
-     * exactly what vanilla would have done at that point.
-     */
-    /**
      * Block clicks this client hook has claimed for an ability item ({@link #onClientUse} with a block, only goes up).
-     * On Hypixel the same click is a block whose right click PASSes on the client (stone, with a sword or shovel), so
-     * vanilla's {@code startUseItem} goes on to send the use half in the same tick and the 1.8 server pairs the two. This
-     * hook answers the click instead (SUCCESS keeps vanilla's prediction off a reskinned block item), which used to end
-     * {@code startUseItem} there: only the block half went out, util/RightClick kept that click unpaired for good, and
-     * every later warp whose server ray met a wall waited a tick for it (96-ar-chain after 96-ar-awaitskip's Hyperion
-     * click, 2026-10-15). {@code mixin/SimUseHalfMixin} reads this around vanilla's {@code useItemOn} call and lets
-     * {@code startUseItem} carry on to the use half, as on Hypixel; the sim's server pairs it with the click
-     * ({@link #ABILITY_CLICK_PAIR_TICKS}), one right click, one ability.
+     * On Hypixel such a click PASSes on the client, so vanilla's {@code startUseItem} goes on to send the use half in
+     * the same tick and the server pairs the two; answering the click here would end {@code startUseItem} and leave
+     * util/RightClick's click unpaired. {@code mixin/SimUseHalfMixin} reads this around {@code useItemOn} and lets
+     * {@code startUseItem} carry on ({@link #ABILITY_CLICK_PAIR_TICKS}).
      */
     public static int blockClicksClaimed() { return blockClicksClaimed; }
 
     private static int blockClicksClaimed;
 
+    /**
+     * Tells the server which slot is held BEFORE the use packet goes, then answers SUCCESS. Fabric's client hook sits
+     * before vanilla's {@code ensureHasSentCarriedItem} and a SUCCESS cancels the method there, so without this a swap
+     * and a use in the same tick reached the server as a use of the PREVIOUS item.
+     */
     private static InteractionResult sendHeldSlotFirst(Minecraft client) {
         if (client.gameMode instanceof com.killer560.hub.dungeonextras.mixin.MultiPlayerGameModeInvoker invoker) {
             invoker.killer560smod$invokeEnsureHasSentCarriedItem();
@@ -352,11 +299,7 @@ public final class SimAbilities {
         return SimState.canAct(client) && client.getSingleplayerServer() == sp.level().getServer();
     }
 
-    /**
-     * The server half: a use packet (or use-on-block packet) has arrived, and this is what Hypixel's server does
-     * with it. Position, rotation and sneak are the SERVER player's - the rotation is the one the use packet
-     * carried ({@code handleUseItem} snaps the server player to it before calling {@code useItem}).
-     */
+    /** The server half: what Hypixel's server does with a use (or use-on-block) packet. Position, rotation and sneak are the SERVER player's; the rotation is the packet's ({@code handleUseItem} snaps to it first). */
     private static InteractionResult onServerUse(ServerPlayer sp, InteractionHand hand, BlockHitResult onBlock) {
         if (!simServer(sp)) return InteractionResult.PASS;
         ItemStack held = sp.getItemInHand(hand);
@@ -368,12 +311,11 @@ public final class SimAbilities {
         if (onBlock != null && (!ours || blockWins(sp, sp.level(), onBlock))) return InteractionResult.PASS;
         String room = SimState.roomNameAt(sp.getBlockX(), sp.getBlockZ());
         if (trapLocked(id, room)) {
-            // The line only for an item that HAS an ability: Hypixel does not say it for a plain item or a pearl.
+            // The line only for an item with an ability (not a plain item or a pearl).
             if (ours) {
                 sayTrapLocked(sp, room);
             }
-            // FAIL, not PASS: PASS would let the item's VANILLA behavior through, and an ender pearl is vanilla
-            // all the way down - it would still throw and still teleport him out of the trap.
+            // FAIL, not PASS: PASS lets vanilla through and an ender pearl would still teleport him out of the trap.
             return InteractionResult.FAIL;
         }
         if (!ours) return InteractionResult.PASS;
@@ -390,11 +332,11 @@ public final class SimAbilities {
         }
         boolean fired;
         if (ETHERWARP_ITEMS.contains(id) && sneaking && !sp.onGround() && dropAirWarps > 0) {
-            dropAirWarps--; // testkit replay of a Hypixel warp used in the air that never landed (creeperbeams-1118)
+            dropAirWarps--; // testkit replay of a warp used in the air that never landed
             fired = false;
         } else if (ETHERWARP_ITEMS.contains(id) && sneaking && onBlock == null && dropWarpAfterClick
                 && clickGap(sp) >= 0 && clickGap(sp) <= 1) { // >= 0: a click kept from an earlier world's higher tick
-            warpsDroppedAfterClick++; // testkit: Hypixel dropped most warps used the tick after a lever click (11-30)
+            warpsDroppedAfterClick++; // testkit: Hypixel dropped most warps used the tick after a lever click
             com.killer560.hub.util.ModLog.get("killer560smod-sim").info("[Sim] etherwarp used the tick after a block click"
                     + " - dropped (test model of Hypixel 2026-11-30)");
             fired = false;
@@ -405,46 +347,28 @@ public final class SimAbilities {
         } else if (TACTICAL_INSERTION.equals(id)) {
             fired = tacticalInsertion(sp);
         } else {
-            // Anything this class does not handle gets one more chance: SimItems owns the Spirit Sceptre,
-            // Superboom and the rest, and there is exactly one place a right-click is resolved.
+            // SimItems owns the Spirit Sceptre, Superboom and the rest.
             fired = SimItems.useOnServer(sp, id, onBlock);
         }
-        // On a block the click is consumed even when the ability declines: a Superboom aimed at plain stone should
-        // do nothing at all - not place a block of TNT.
+        // On a block the click is consumed even when the ability declines (a Superboom on stone must not place TNT).
         return fired || onBlock != null ? InteractionResult.SUCCESS : InteractionResult.PASS;
     }
 
-    /**
-     * Teleports onto the block being looked at, if it is a place you could stand - from the server's copy of him.
-     *
-     * <p>The ray is the PLANNER'S walk ({@code TeleportUtils.traverseVoxels}, sneaking eye height) along the Etherwarp
-     * Overlay's look (vanilla {@code getLookAngle}, since 2026-11-02 - see the line below), run against the server's own
-     * level, so a hop lands where the overlay's box is and where the Interactive Map's path search and Auto Routes'
-     * recorded look say it will - the same model of Hypixel's etherwarp the mod uses everywhere else. A
-     * chained hop resolves from where the previous one put him, because the server player is already there, which
-     * is what lets hops chain one a tick (killer560, 2026-10-04: "the interactive map etherwarp on sim is really
-     * slow"). The overlay's resolver is the same traversal with the same clearance rule.
-     *
-     * <p>The feet land at the top of the target's real collision box plus {@link #ETHERWARP_LANDING_OFFSET}, and
-     * gravity does the rest, as on Hypixel.
-     */
-    /**
-     * NaN, or the eye height the next etherwarps cast from (testkit 93-solve-icefill-1118-recovery): on Hypixel the same
-     * look from the same spot landed on two different blocks four seconds apart (killer560, 2026-11-18, Ice Fill), as
-     * if cast from 1.27 once and from 1.54 the next time.
-     */
+    /** Testkit: NaN, or the eye height the next etherwarps cast from (on Hypixel the same look from the same spot once landed on two blocks, as if cast from 1.27 then 1.54). */
     public static volatile double etherwarpEyeForTest = Double.NaN;
 
+    /**
+     * Teleports onto the block being looked at, if it is a place you could stand, from the server's copy of him. The ray
+     * is the planner's walk ({@code TeleportUtils.traverseVoxels}, sneaking eye height) along the Etherwarp Overlay's
+     * look, run on the server's level, so a hop lands where the overlay's box and the planners say; a chained hop
+     * resolves from where the last one put him. The feet land at the target's collision top plus
+     * {@link #ETHERWARP_LANDING_OFFSET}, and gravity does the rest.
+     */
     private static boolean etherwarp(ServerPlayer sp, ItemStack held) {
         ServerLevel level = (ServerLevel) sp.level();
         double range = ETHERWARP_RANGE + tuners(held);
-        // The LOOK is the Etherwarp Overlay's: vanilla's view vector of the server player's rotation (getLookAngle, Mth's
-        // sine table), not TeleportUtils.getLook (Math.sin). The two differ by up to ~1e-4 rad, which only matters where
-        // the ray passes a voxel corner - and on a carpeted floor it meets the full-cube carpet voxels a block or more
-        // before the carpet he looks at, grazing corner after corner, so there the sim landed one carpet off the box the
-        // overlay drew (testkit 1102-sim-ew-carpet-room, Wizard: box -96 -40 -122, sim -96 -40 -121). killer560
-        // (2026-11-02): the overlay's prediction is right on Hypixel and the trouble was only on the sim. Planned aims
-        // (EtherSearch.holds, +-0.01 degrees) hold under both, so the planner's hops land as before.
+        // The look is the overlay's (vanilla getLookAngle, Mth's sine table), not TeleportUtils.getLook (Math.sin): they
+        // differ by ~1e-4 rad, which on a carpeted floor lands one carpet off the box the overlay drew.
         Vec3 look = sp.getLookAngle();
         double eyeForTest = etherwarpEyeForTest;
         Vec3 from = new Vec3(sp.getX(), sp.getY() + (Double.isNaN(eyeForTest)
@@ -453,13 +377,11 @@ public final class SimAbilities {
         var hit = com.killer560.hub.livemap.autoclear.TeleportUtils.traverseVoxels(level,
                 from.x, from.y, from.z, to.x, to.y, to.z, true);
         if (!hit.succeeded() || hit.pos() == null) {
-            // The exact ray the server resolved, so a refused hop can be compared with the plan's (2026-10-06: the
-            // plan's yaw 173.65981 arrived as 173.65979 and caught a block corner - see EtherSearch.AIM_MARGIN).
+            // The exact ray the server resolved, so a refused hop can be compared with the plan's.
             com.killer560.hub.util.ModLog.get("killer560smod-sim").info(String.format(java.util.Locale.ROOT,
                     "[Sim] etherwarp refused: feet (%.4f, %.4f, %.4f) yaw %.5f pitch %.5f range %.1f, stopped at %s %s",
                     sp.getX(), sp.getY(), sp.getZ(), sp.getYRot(), sp.getXRot(), range, hit.pos(), hit.state()));
-            // No chat line: Hypixel says nothing for an etherwarp with no target (killer560, 2026-10-16: "remove this
-            // line"); the refusal is the log line above.
+            // No chat line: Hypixel says nothing for an etherwarp with no target.
             return false;
         }
         BlockPos target = hit.pos();
@@ -468,18 +390,12 @@ public final class SimAbilities {
         return true;
     }
 
-    /**
-     * The plain right-click teleport: straight along your look, stopping at whatever is in the way.
-     *
-     * <p>Shares {@link #witherImpact}'s stop-at-the-wall handling rather than repeating it, because getting that
-     * wrong in only one of the two would be worse than not having it.
-     */
+    /** The plain right-click teleport: straight along your look, stopping at whatever is in the way (shares {@link #witherImpact}'s wall handling via {@link #dash}). */
     private static boolean instantTransmission(ServerPlayer sp, ItemStack held) {
         double range = instantTransmissionRange(held);
         Vec3 modeled = dashShortBlocks > 0.0 ? dashTarget(sp.level(), sp, range) : null;
         if (modeled != null) {
-            // Testkit replay of Hypixel cutting a teleport short with "There are blocks in the way!" (his Creeper Beams
-            // run 2026-11-18: 1-3 blocks short of the model's landing, line first, then the position).
+            // Testkit replay of Hypixel cutting a teleport short with "There are blocks in the way!" (line first, then the position).
             sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("There are blocks in the way!"));
             range = Math.max(1.0, modeled.distanceTo(sp.position()) - dashShortBlocks);
         }
@@ -490,8 +406,7 @@ public final class SimAbilities {
      *  sneaking AOTV uses made in the air do nothing. 0 is Hypixel-as-modeled. */
     private static volatile double dashShortBlocks;
     private static volatile int dropAirWarps;
-    /** Testkit knob: a sneaking AOTV use one server tick or less after a block click does nothing, as Hypixel dropped
-     *  83-87% of them on killer560's 2026-11-30 runs (puzzle-audit-1130, testkit 93-solve-waterboard-afterclick). */
+    /** Testkit knob: a sneaking AOTV use one server tick or less after a block click does nothing, as Hypixel dropped most of them. */
     private static volatile boolean dropWarpAfterClick;
     private static volatile int warpsDroppedAfterClick;
     private static final java.util.Map<java.util.UUID, Integer> lastBlockClick = new java.util.concurrent.ConcurrentHashMap<>();
@@ -542,12 +457,7 @@ public final class SimAbilities {
         return true;
     }
 
-    /**
-     * How far an Instant Transmission goes with this item, in blocks.
-     *
-     * <p>Public for the teleport logger, so the range it checks Hypixel against is the sim's own number and
-     * not a second copy of the base-plus-tuners rule.
-     */
+    /** How far an Instant Transmission goes with this item, in blocks; public so the teleport logger uses the sim's own number. */
     public static double instantTransmissionRange(ItemStack held) { return INSTANT_TRANSMISSION_BASE + tuners(held); }
 
     /** Tuners on this item, read off its own tag - capped, because Hypixel caps it at four. */
@@ -556,21 +466,10 @@ public final class SimAbilities {
         return data == null ? 0 : Math.min(MAX_TUNERS, Math.max(0, data.copyTag().getIntOr("tuned_transmission", 0)));
     }
 
-    /**
-     * Wither Impact: the dash, and then the blast it lands with.
-     *
-     * <p>killer560 (2026-10-01): "the hyperion does not do its aoe damage either." On Hypixel the ability's whole
-     * point is that it puts you in the middle of a pack and then detonates there. The blast is a sphere at where he
-     * LANDED, not where he aimed. Damage and radius are approximations, not Hypixel's real formula - sim mobs have
-     * one health, so what matters is which of them are inside it.
-     */
+    /** Wither Impact: the dash, then a blast sphere at where he LANDED. Damage is an approximation (sim mobs have one health); what matters is who is inside. */
     private static boolean witherImpact(ServerPlayer sp) {
-        // The blast goes off whether or not the dash moved him: on Hypixel a Hyperion used straight down at the floor
-        // teleports nowhere and still implodes where he stands - the usual way a mimic is killed the moment its chest
-        // opens (Auto Routes' Kill Mimic does exactly that). Before 2026-10-05 the sim skipped the blast whenever
-        // nothing along the look fitted, so a downward hype did nothing at all.
-        // killer560 (2026-11-09): in the boss fight the Hyperion does not teleport, it still blasts where he stands.
-        // A dash that goes nowhere says so, as Hypixel does (his 11-27 run: four such lines on one held hop).
+        // The blast goes off whether or not the dash moved him (a Hyperion used straight down implodes where he stands,
+        // as Kill Mimic relies on), and in the boss fight it never teleports. A dash that goes nowhere says so.
         if (!com.killer560.hub.bosssim.BossFight.running() && (refuseWitherDashes > 0 && refuseWitherDashes-- > 0
                 || !dash(sp, WITHER_IMPACT_RANGE))) {
             sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("There are blocks in the way!"));
@@ -579,11 +478,7 @@ public final class SimAbilities {
         return true;
     }
 
-    /**
-     * Wither Impact's radius, in blocks: 6, Hypixel's own - hypixelskyblock.minecraft.wiki, Wither Impact (2026-10-06):
-     * "Teleports 10 blocks ahead of you dealing 10,000 Damage damage to nearby enemies within a 6 block radius." It was
-     * 5 here. Measured from the box of the mob to his center, as before.
-     */
+    /** Wither Impact's radius in blocks (Hypixel's own: 6), measured from the mob's box to his center. */
     public static final double WITHER_BLAST_RADIUS = 6.0;
 
     /** Enough to kill anything in the sim outright; sim mobs have one health anyway. */
@@ -600,14 +495,11 @@ public final class SimAbilities {
         for (net.minecraft.world.entity.LivingEntity target
                 : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, box,
                         e -> e.isAlive() && e != sp)) {
-            // The BOX is a box and the blast is a sphere - the corners of an axis-aligned box reach 1.7x further
-            // than its faces. Same check, same reason as the Spirit Sceptre.
+            // The query box's corners reach 1.7x further than the sphere; same check as the Spirit Sceptre.
             if (target.getBoundingBox().distanceToSqr(centre) > WITHER_BLAST_RADIUS * WITHER_BLAST_RADIUS) continue;
             target.hurtServer(level, source, WITHER_BLAST_DAMAGE);
             hit++;
         }
-        // One line per Wither Impact: where it went off and what it hit, so a Kill Mimic that left the mimic alive
-        // says whether the blast missed or never came.
         com.killer560.hub.util.ModLog.get("killer560smod-sim").info("[Sim] Wither Impact at {} (pitch {}): {} mob(s) hit", sp.blockPosition().toShortString(),
                 Float.toString(sp.getXRot()), hit);
         if (hit > 0) {
@@ -622,49 +514,30 @@ public final class SimAbilities {
 
     /**
      * Where a dash of {@code range} along {@code player}'s look would land, or null when the player cannot move.
+     * Public and side-effect free so the teleport logger can compare what the sim WOULD do with what Hypixel did.
      *
-     * <p>Public and side-effect free so the teleport logger can ask the sim what it WOULD do and print that beside
-     * what Hypixel actually did; a logger comparing Hypixel against a copy of the model would agree with the model
-     * no matter how wrong the model was. Takes the level and player it runs against: the sim's server passes its
-     * own level and the {@link ServerPlayer}.
-     *
-     * <p><b>This model was MEASURED, not reasoned about.</b> killer560 ran 52 Instant Transmissions on real
-     * Hypixel on 2026-09-30 with the teleport logger. What the log shows Hypixel actually does:
-     * <ul>
-     *   <li><b>It lands you on a block.</b> 51 of 52 landings sat exactly on a block center in x and z, and
-     *       52 of 52 on a whole y - which is also what the mod's planner predicts for an AOTV hop
-     *       ({@code ClearNode.AotvNode}, block + 1.0). Etherwarp is the one with the 1.05.</li>
-     *   <li><b>It travels along the look vector, not along the ground.</b></li>
-     *   <li><b>It never lifts you.</b> Looking down 35 degrees moved him 1.6 blocks with no change in height;
-     *       looking straight up moved him straight up - it simply follows where you are pointing.</li>
-     * </ul>
+     * <p>Measured on Hypixel: it lands you on a block (block center in x and z, whole y, as the planner predicts for
+     * an AOTV hop, block + 1.0), travels along the look vector, and never lifts you (looking down moves you with no
+     * change in height).
      */
     public static Vec3 dashTarget(Level level, Player player, double range) {
         if (player == null || level == null) return null;
-        // THE BODY'S AIM, NOT THE CAMERA'S. getLookAngle reads getXRot/getYRot, which on the server is the
-        // rotation the use packet carried - what Hypixel receives. (On the client, getViewVector would read
-        // ViewFreeze's held view while an auto turns him; that bug is why "ice fill starts completing it then
-        // freezes part way through", killer560 2026-10-04.)
+        // The body's aim, not the camera's: getLookAngle is the rotation the use packet carried (client getViewVector would read ViewFreeze's held view).
         return dashTarget(level, player, player.position(), player.getLookAngle(), range);
     }
 
     /**
      * {@link #dashTarget(Level, Player, double)} for a hypothetical start and look: where the same dash would land if
      * he stood at {@code from} looking along {@code look}. Side-effect free, for Auto Clear's choice between a
-     * Hyperion hop and an etherwarp (autoclear.AttackPlanner) - the same model, so the client's prediction and the
-     * sim's answer cannot disagree.
+     * Hyperion hop and an etherwarp (autoclear.AttackPlanner), so prediction and answer share one model.
      */
     public static Vec3 dashTarget(Level level, Player player, Vec3 from, Vec3 look, double range) {
         if (player == null || level == null || from == null || look == null) return null;
         net.minecraft.world.phys.AABB box = player.getBoundingBox().move(from.subtract(player.position()));
         Vec3 best = null;
-        // Once the look has driven the travel into something it stays at the height it settled at for the rest
-        // of the walk. Null until that happens.
+        // Once the look has driven the travel into something, the height it settled at for the rest of the walk; else null.
         Double lockedY = null;
-        // HOW FAR A SETTLED WALK MAY RUN: to where the EYE's look meets a block, and no further. The Auto Ice
-        // Fill hops one tile at a time by aiming from the eye at the next tile's feet position, which on Hypixel
-        // lands exactly there (killer560, 2026-10-02: "auto ice fill tends to start working but then it'll stop
-        // after only a few teleports").
+        // A settled walk runs only to where the EYE's look meets a block (Auto Ice Fill aims at the next tile's feet).
         Vec3 eye = from.add(player.getEyePosition().subtract(player.position()));
         BlockHitResult eyeHit = level.clip(new ClipContext(eye, eye.add(look.scale(range)),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
@@ -682,9 +555,7 @@ public final class SimAbilities {
                 continue;
             }
             if (lockedY != null) {
-                // ONE BLOCK UP, but only onto something the eye's look passes over - Auto Ice Fill climbing from
-                // one slab to the next. Bounded by the look itself, so it cannot become the old origin-raising
-                // step-up that stacked into a six-block climb.
+                // One block up, only onto something the eye's look passes over (Auto Ice Fill, slab to slab); bounded by the look so it cannot stack into a climb.
                 Vec3 up = new Vec3(candidate.x, lockedY + 1.0, candidate.z);
                 if (up.y <= full.y + player.getEyeHeight() && fits(level, player, box, from, up)) {
                     lockedY = up.y;
@@ -693,11 +564,8 @@ public final class SimAbilities {
                 }
             }
             if (lockedY == null) {
-                // A BLOCKED VERTICAL SETTLES AT THE NEAREST HEIGHT THAT FITS, between where the look wanted to put
-                // him and the height he started at. Aiming down settles on the floor he stands on (his Hypixel
-                // log: 35 degrees down moved him 1.6 blocks at the SAME height); aiming up settles on the last
-                // block below the roof (2026-10-01: "teleport me as much up as it can without puting my head into
-                // the roof").
+                // A blocked vertical settles at the nearest height that fits between the look's and the start's: aiming
+                // down settles on his floor, aiming up on the last block below the roof.
                 double fromY = Math.floor(from.y);
                 double dir = candidate.y > fromY ? -1.0 : 1.0;
                 Vec3 settled = null;
@@ -710,8 +578,7 @@ public final class SimAbilities {
                         break;
                     }
                 }
-                // Never a step BACKWARD. Looking straight up at a low ceiling settles on his own block, which is
-                // not a teleport - it is undoing the one he already has.
+                // Never a step backward (a low ceiling would settle on his own block).
                 if (settled != null
                         && (best == null || from.distanceToSqr(settled) > from.distanceToSqr(best))) {
                     lockedY = settled.y;
@@ -721,12 +588,8 @@ public final class SimAbilities {
             }
             break;
         }
-        // HIS OWN BLOCK IS NOT A TELEPORT. Aimed straight down (Kill Mimic's Hyperion), the only spot that fits is the
-        // block he stands in, and snap() centers it - so a player standing off-center was moved up to 0.7 blocks
-        // sideways by a "teleport" that, on Hypixel, goes nowhere (witherImpact's own note). Auto Routes then took
-        // its next etherwarp from the shifted spot (2026-10-11, investigating "the auto routes kill the mimic then
-        // teleport in the direction of the mimic"). The step-backward rule above already meant this; it only
-        // compared distances, which an off-center start defeats.
+        // His own block is not a teleport: aimed straight down the only spot that fits is the block he stands in, and
+        // snap() would shift an off-center player up to 0.7 blocks sideways where Hypixel goes nowhere.
         if (best != null && Math.floor(best.x) == Math.floor(from.x) && Math.floor(best.z) == Math.floor(from.z)
                 && best.y == Math.floor(from.y)) {
             return null;
@@ -734,18 +597,13 @@ public final class SimAbilities {
         return best;
     }
 
-    /**
-     * Puts a position on the block Hypixel would have landed you on: centered in x and z, whole in y.
-     *
-     * <p>{@code floor} rather than {@code round} on y because the landing is the block you stand ON.
-     */
+    /** Puts a position on the block Hypixel would have landed you on: centered in x and z, whole in y ({@code floor}, since the landing is the block you stand ON). */
     private static Vec3 snap(Vec3 at) { return new Vec3(Math.floor(at.x) + 0.5, Math.floor(at.y), Math.floor(at.z) + 0.5); }
 
     private static boolean dash(ServerPlayer sp, double range) {
         Vec3 best = dashTarget(sp.level(), sp, range);
         if (best == null) {
-            // Nothing along the look vector fits, so he stays put - which is what the server does too. Three of
-            // the 54 logged clicks produced no movement at all.
+            // Nothing along the look fits, so he stays put, as on the server.
             return false;
         }
         teleport(sp, best.x, best.y, best.z);
@@ -760,41 +618,22 @@ public final class SimAbilities {
     /** Ticks left before a planted insertion pulls him back, or 0 when none is planted. Server thread. */
     private static int insertionTicks;
 
-    /**
-     * Ticks left in which a left click is treated as the tail of a right-click ability rather than a beam.
-     *
-     * <p>Using an ability makes the client swing the arm, and that swing reads as an attack press - so
-     * teleporting with Hyperion also fired the mage beam. killer560 (2026-09-30): "Dont make hyperion left
-     * click when i teleport as well." Set by both halves of a click (the client's, and the server's when a
-     * packet arrives), counted down on the client tick.
-     */
+    /** Ticks left in which a left click is the tail of a right-click ability, not a beam (the ability's arm swing reads as an attack press). Set by both halves of a click, counted down on the client tick. */
     private static volatile int abilityGraceTicks;
 
-    /** How long that grace lasts. Two ticks is enough to cover the swing without swallowing a real click. */
+    /** Enough to cover the swing without swallowing a real click. */
     private static final int ABILITY_GRACE_TICKS = 2;
 
-    /**
-     * Abilities are off inside a trap room.
-     *
-     * <p>killer560 (2026-10-01): "Make it so in trap I cannot etherwarp or teleport or use any ability. I can
-     * use abilities to go into it but not while in it. THis does not apply to dungeon breaker or super boom."
-     *
-     * <p>"While in it" is the whole rule, so it is checked at the moment the packet arrives against the room the
-     * SERVER has him standing in - a warp that starts outside and lands inside is allowed, and that is the one he
-     * named. The Dungeon Breaker is a LEFT-click tool (a START_DESTROY_BLOCK packet) and never reaches this path;
-     * Superboom is in {@link #TRAP_ALLOWED}.
-     *
-     * <p>The room's own type decides, not its name: {@code RoomEntry.type} is what the map and the generator
-     * already call a trap room. The name is only a fallback for a room the database does not know.
-     */
-    // Ender pearls too (killer560, 2026-10-17: "I should be able to pearl in trap room") - a pearl is not an ability.
+    /** Abilities that still work in a trap room (a pearl is not an ability; the Dungeon Breaker is a left-click tool and never reaches this path). */
     private static final java.util.Set<String> TRAP_ALLOWED = java.util.Set.of("SUPERBOOM_TNT", "ENDER_PEARL");
 
+    /**
+     * Abilities are off while the SERVER has him standing in a trap room (a warp that starts outside and lands inside
+     * is allowed). The room's database type decides; the name is only a fallback for an unknown room.
+     */
     private static boolean trapLocked(String skyblockId, String room) {
         if (skyblockId == null || room == null) return false;
-        // Teleport Maze too. killer560 (2026-10-01): "disable all abilites and dungeon breaker in teleprot maze."
-        // The chambers are sealed by iron bars; an etherwarp, a teleport or a pearl skips the whole puzzle, so the trap
-        // room's allow list does not apply here.
+        // Teleport Maze too, without the allow list: its chambers are sealed by bars and any teleport or pearl skips the puzzle.
         if (isTeleportMaze(room)) return !"SUPERBOOM_TNT".equals(skyblockId);
         if (TRAP_ALLOWED.contains(skyblockId)) return false;
         var entry = com.killer560.hub.roomdatabase.RoomDatabase.lookupByName(room);
@@ -804,20 +643,10 @@ public final class SimAbilities {
                 : type.equalsIgnoreCase("trap");
     }
 
-    /**
-     * No etherwarp inside Boulder. killer560 (2026-10-04): "I should not be able to etherwarp in that room."
-     *
-     * <p>Etherwarp only - a sneaking use with an etherwarp item, whoever sends it - and only while he is STANDING
-     * in the room. Instant Transmission is left alone: it stops at a box like any wall, while an etherwarp lands
-     * on top of one, and the boxes' barrier ceiling is what keeps the far side of the room behind the puzzle.
-     */
+    /** No etherwarp while STANDING in Boulder. Instant Transmission is left alone: it stops at a box like a wall, while an etherwarp lands on top of one. */
     private static boolean etherwarpLocked(String room) { return room != null && room.equalsIgnoreCase("Boulder"); }
 
-    /**
-     * Hypixel's own refusal, from the server: "You cannot do that in this room!" is what his 2026-09-24 and 2026-10-14
-     * logs show for a use in Boulder (killer560, 2026-10-16: the sim says what Hypixel says, nothing of its own). The
-     * sim's old wording stays in the log.
-     */
+    /** Hypixel's own refusal for a use in Boulder; the sim's own wording stays in the log. */
     private static void sayEtherwarpLocked(ServerPlayer sp) {
         long now = System.currentTimeMillis();
         if (now - lastTrapMessageMs < 1000L) return;
@@ -834,7 +663,7 @@ public final class SimAbilities {
     /** Said at most once a second, or holding right-click fills chat with it. */
     private static volatile long lastTrapMessageMs = 0L;
 
-    /** Hypixel's line for a trap room ("You cannot use abilities in this room!", his 2026-10-15 log in New Trap). */
+    /** Hypixel's line for a trap room. */
     private static void sayTrapLocked(ServerPlayer sp, String room) {
         long now = System.currentTimeMillis();
         if (now - lastTrapMessageMs < 1000L) return;
@@ -850,17 +679,13 @@ public final class SimAbilities {
     /** Called by every ability entry point, so one place decides what counts as "just used". */
     private static void markAbilityUsed() { abilityGraceTicks = ABILITY_GRACE_TICKS; }
 
-    /**
-     * How long an insertion waits before returning you. killer560 (2026-09-30): "tactical insertion goes off
-     * after 3 seconds atuomatically not after you click it again."
-     */
+    /** How long an insertion waits before returning you (3 seconds, automatically). */
     private static final int INSERTION_DELAY_TICKS = 60;
 
     private static boolean tacticalInsertion(ServerPlayer sp) {
         insertion = sp.position();
         insertionOwner = sp.getUUID();
         insertionTicks = INSERTION_DELAY_TICKS;
-        // No chat line. killer560 (2026-09-30): "Remove the tactical insertion lines that appear in chat."
         return true;
     }
 
@@ -892,20 +717,14 @@ public final class SimAbilities {
 
     /**
      * Moves the SERVER's player with a proper teleport, so the client receives the same position packet Hypixel
-     * sends. Rotation is RELATIVE and zero: the client keeps exactly the camera it has, whatever it turned to
-     * since the packet left - an ability that also span the camera would be unusable.
+     * sends. Rotation is RELATIVE and zero: the client keeps the camera it has.
      */
     private static void teleport(ServerPlayer sp, double x, double y, double z) {
-        // level() rather than serverLevel(): ServerPlayer has no serverLevel() accessor in 26.1.2, and a
-        // ServerPlayer's level is always a ServerLevel.
         sp.teleportTo((ServerLevel) sp.level(), x, y, z, Set.of(Relative.Y_ROT, Relative.X_ROT), 0f, 0f, false);
         SimLeap.noteTeleport(sp);
-        // Ice Fill judges every landing, not one position a tick: two hops handled in one server tick are two
-        // tiles stood on (2026-10-05).
+        // Ice Fill judges every landing, not one position a tick.
         com.killer560.hub.roomsim.puzzles.SimIceFillPuzzle.onTeleport(sp);
-        // Hypixel picks up the item he lands on in the same step that moves him: its take packet arrives right behind
-        // the position packet, before the client's next tick sees the landing (killer560's 2026-10-14 Hypixel log,
-        // Red Blue #3 -> #4). Vanilla, and the sim until now, picked it up a server tick later.
+        // Hypixel picks up the item he lands on in the same step (vanilla does it a server tick later).
         SimSecretItems.pickupOnLanding(sp);
     }
 

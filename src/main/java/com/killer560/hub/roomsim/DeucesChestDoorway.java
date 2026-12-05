@@ -10,19 +10,12 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Deuces' chest doorway, block for block as Hypixel builds it.
+ * Deuces' chest doorway, block for block as Hypixel builds it: not a door piece, but its own doorway, the same at every
+ * turn. {@link #SPEC} is in the capture's frame (capture W0: wall plane x 1, the seam x 0, the opening z 15..17). Unlike
+ * every other doorway it is three high (y 69..71) under a slab lintel, so the carve must not touch it.
  *
- * <p>killer560 (2026-10-18), on the doorway under Deuces' secret chest: "that door under the chest always looks like that
- * regardless of direction for Deuces but it is for it specifically. Just recreate it exactly". So it is not a door piece
- * at all: it is Deuces' own doorway, the same at every turn, and it is not what the capture holds. His Hypixel shot
- * ({@code killer560s-mod-logs/deuces-door-2/hypixel-2026-10-16_22.21.06.png}) was matched block by block from his camera
- * (testkit 1434, {@code killer560s-mod-logs/deuces-exact/}); {@link #SPEC} is the result, in the capture's frame (the
- * doorway is capture W0: wall plane x 1, the seam x 0, the opening z 15..17). Unlike every other doorway it is three high
- * (y 69..71) under a slab lintel, which is why the carve must not touch it.
- *
- * <p>Pasted over the capture at every rotation, solo and on a floor, in place of {@link RoomDoorPieces} (which leaves this
- * doorway alone). The doorway carve skips these blocks, both its 4-high cut and its kept-trim rule, so what the paste put
- * there is what stands. The solo room's diamond seal fills the opening's air as for any doorway.
+ * <p>Pasted over the capture at every rotation, in place of {@link RoomDoorPieces}. The doorway carve skips these blocks
+ * (its 4-high cut and its kept-trim rule). The solo room's diamond seal fills the opening's air as for any doorway.
  */
 public final class DeucesChestDoorway {
 
@@ -32,26 +25,19 @@ public final class DeucesChestDoorway {
     public static final int SIDE = RoomDoors.WEST;
     public static final int INDEX = 0;
 
-    /**
-     * One edit per line: {@code x y z block}, capture coordinates and the capture's frame, each of x, y, z a value or
-     * an inclusive range {@code a..b}; later lines win. Read by testkit 1435 too, so keep the format.
-     */
+    /** One edit per line: {@code x y z block}, each coordinate a value or inclusive range {@code a..b}; later lines win. Testkit 1435 reads it too. */
     static final String[] SPEC = {
-            // The layer one in from the wall plane, over the opening, cleared (the capture has a polished andesite
-            // frame and stair jambs here, and the 15-block door-piece fill over it).
+            // The layer one in from the wall plane, over the opening, cleared.
             "2 69..76 14..18 air",
-            // Jambs: cobblestone wall posts beside the opening, three high, joined back to the frame behind them.
+            // Jambs: cobblestone wall posts beside the opening, joined back to the frame behind them.
             "2 69..71 14 cobblestone_wall[east=none,north=none,south=none,up=true,west=tall,waterlogged=false]",
             "2 69..71 18 cobblestone_wall[east=none,north=none,south=none,up=true,west=tall,waterlogged=false]",
-            // Lintel: a stone-brick slab, bottom half, as wide as the jambs, at y 72 - the doorway is three high here,
-            // not the usual four - and the wall plane's opening closed at the same height behind it.
+            // Lintel at y 72 (three-high doorway), with the wall plane's opening closed behind it.
             "2 72 14..18 stone_brick_slab[type=bottom,waterlogged=false]",
             "1 72 15..17 stone_bricks",
-            // The step: one row of stone bricks on the slab. Above it, air in front of three rows of the wall
-            // plane's stone.
+            // The step: one row of stone bricks on the slab.
             "2 73 14..18 stone_bricks",
-            // Cobblestone along y 76 at the box's top corners, back to the braziers, and beside them (the capture
-            // has stone-brick stairs and magenta wool there).
+            // Cobblestone along y 76 at the box's top corners, back to the braziers, and beside them.
             "2..5 76 13..14 cobblestone",
             "2..5 76 18..19 cobblestone",
     };
@@ -74,10 +60,7 @@ public final class DeucesChestDoorway {
         return isRoom(room) && side == SIDE && index == INDEX;
     }
 
-    /**
-     * The capture-frame blocks to paste instead of the capture's, for {@code room}: empty unless it is Deuces. The
-     * paste turns them like every other block.
-     */
+    /** The capture-frame blocks to paste instead of the capture's: empty unless {@code room} is Deuces. */
     public static Map<Long, BlockState> overrides(RoomLibrary.Room room) {
         if (!isRoom(room)) return Collections.emptyMap();
         return table();

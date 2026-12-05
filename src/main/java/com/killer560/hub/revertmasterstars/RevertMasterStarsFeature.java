@@ -8,12 +8,8 @@ import net.minecraft.network.chat.Style;
 import java.util.Optional;
 
 /**
- * Reverts Hypixel's real Master Star item-name display back to the old all-red-stars look, ported from
- * The {@code RevertMasterStars.kt}. Real mechanic: Hypixel changed Master Star items' real
- * display name from "some stars red, rest white" to a single numbered pip character (➊-➎) appended
- * after the real "✪✪✪✪✪" star sequence; this finds that real pattern and recolors exactly as many
- * leading stars red as the pip number says, removing the pip character itself - a purely cosmetic
- * text-recolor of the item's own hover name, no gameplay effect, no new item data.
+ * Restores the old all-red-stars Master Star look: Hypixel now appends a numbered pip (➊-➎) after "✪✪✪✪✪", so this
+ * recolors that many leading stars red and removes the pip. Cosmetic, on the item's hover name only.
  */
 public final class RevertMasterStarsFeature {
 
@@ -24,13 +20,7 @@ public final class RevertMasterStarsFeature {
     private RevertMasterStarsFeature() {
     }
 
-    /**
-     * Name object -> what {@link #rebuild} made of it (the same object when it has no master stars). On the client
-     * thread only: {@code ItemStack.getHoverName} runs for every slot, tooltip and item label drawn, each frame, and
-     * the answer is a pure function of the name's text and styles, which a stack's name object never changes - so the
-     * text is built and searched once per name instead of once per call (mixin FPS pass, 2026-10-15). Other threads
-     * (the integrated server) compute it as before.
-     */
+    /** Name object to its {@link #rebuild} result, so each name is searched once, not on every hover-name call. Client thread only. */
     private static final java.util.Map<Component, Component> CACHE = new java.util.IdentityHashMap<>();
 
     public static Component modifyHoverName(Component component) {

@@ -13,16 +13,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The Blacksmith's basic reforges, from {@code assets/killer560smod/reforge/reforges.json}: built by
- * {@code tools/reforge-table/build_reforges.py} from the NotEnoughUpdates-REPO's {@code constants/reforges.json} (the
- * source the Reforge Helper reads too), never typed by hand. Read once, on the first Reforge Item menu.
- */
+/** The Blacksmith's basic reforges, read once from reforges.json (built by {@code tools/reforge-table/build_reforges.py}). */
 public final class ReforgeTable {
 
     static final String RESOURCE = "/assets/killer560smod/reforge/reforges.json";
 
-    /** One reforge: its name, NBT {@code modifier}, the reference item type ("SWORD/ROD", "ARMOR",...) and stats per rarity. */
     public record Reforge(String name, String modifier, String type, Map<String, Map<String, Double>> stats) {
     }
 
@@ -54,7 +49,7 @@ public final class ReforgeTable {
         return all;
     }
 
-    /** The reforge whose NBT modifier or name key is {@code key} ("fabled", "odd_sword"), or null. */
+    /** The reforge whose modifier or name key is {@code key}, or null. */
     public static Reforge byKey(String key) {
         for (Reforge r : all()) {
             if (r.modifier.equals(key) || ReforgeHelperConfig.key(r.name).equals(key)) {
@@ -64,11 +59,7 @@ public final class ReforgeTable {
         return null;
     }
 
-    /**
-     * The reference item types an item of Hypixel lore type {@code category} ("SWORD", "DUNGEON_SWORD" read as "SWORD",
-     * "FISHING_ROD") rolls on: the {@code ReforgeApi.ReforgeType} groups (a gauntlet takes sword and pickaxe
-     * reforges; Hypixel's old HOE lore is a farming tool).
-     */
+    /** The reforge groups an item of lore type {@code category} rolls on (a gauntlet takes sword and pickaxe ones). */
     static List<String> typesFor(String category) {
         return switch (category) {
             case "SWORD", "LONGSWORD", "FISHING_ROD", "FISHING_WEAPON" -> List.of("SWORD/ROD");
@@ -83,7 +74,6 @@ public final class ReforgeTable {
         };
     }
 
-    /** Every reforge an item of {@code category} can roll at the Blacksmith, in the table's (alphabetical) order. */
     public static List<Reforge> forCategory(String category) {
         List<String> types = typesFor(category);
         List<Reforge> out = new ArrayList<>();

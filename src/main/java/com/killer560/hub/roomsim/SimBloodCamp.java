@@ -24,29 +24,18 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * The Watcher's blood camp in the sim's Blood room (simblood-1110, killer560 2026-11-10: "fully recreate the blood camp ...
- * as an option"). Sim Settings "Watcher Blood Camp", default OFF; OFF keeps the five-second stand-in ({@code BossPortal}).
- * <p>
- * Server thread, every server tick. The first player into Blood starts it: the Watcher greets the room, skulls sit in the
- * wall display cases, each trip flies a skull in a straight line 16.1 blocks (first wave) or 11.9 (after "Let's see how
- * you can handle this.") - the same path {@link BloodCampFeature} predicts - and it lands as a one-HP blood mob with a
- * "Name 1❤" tag, unhittable until the floor's move time ({@link BloodCampMoveTimer#fastWatcherMoveTicks}). After the last
- * kill he says "You have proven yourself. You may pass." and BossPortal opens the portal on that line. Everyone on the
- * server sees the same entities and lines (co-op). Numbers marked "estimated" are in docs/SIM.md; real camps log a
- * "[BloodCamp] camp census" line to refine them.
+ * The Watcher's blood camp in the sim's Blood room (Sim Settings "Watcher Blood Camp", default OFF; OFF keeps the
+ * five-second stand-in in {@code BossPortal}). Server thread, every tick. Skulls fly 16.1 blocks (first wave) or 11.9
+ * (later) along the path {@link BloodCampFeature} predicts and land as one-HP blood mobs, unhittable until
+ * {@link BloodCampMoveTimer#fastWatcherMoveTicks}. Numbers marked "estimated" are in docs/SIM.md.
  */
 public final class SimBloodCamp {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-sim");
 
-    /*
-     * Measured (sim-watcher-real-1121) over 136 real camps in his logger recordings 11-16..11-21 (134 F7, 1 F4, ticks after
-     * the greeting line): the first wave's trips leave at a median 121 / 161 / 201 / 250, "Let's see how you can handle
-     * this." at 307, the first later trip 156 after it and later trips 50 apart (median, players killing at once); a summon
-     * line goes out on its trip's own tick (median 0), a kill line 14 after the kill, the pass line 10 after the last.
-     */
+    // Medians over 136 real camps, in ticks after the greeting line.
     private static final int[] FIRST_TRIPS = {121, 161, 201, 250};
-    /** Which first-wave trips carry a summon line (real camps: about two of the four, the later ones). */
+    /** Which first-wave trips carry a summon line. */
     private static final boolean[] FIRST_LINE = {false, false, true, true};
     private static final int FIRST_FLIGHT = 77;
     private static final int MOVE_LINE = 307;
@@ -57,19 +46,11 @@ public final class SimBloodCamp {
     private static final int KILL_LINE_DELAY = 14;
     /** Estimated: kill lines at most this often (not every kill gets one). */
     private static final int KILL_LINE_GAP = 40;
-    /*
-     * The Watcher's own flight (same camps, his position once a second): he greets from the room's center 4.5 up, flies
-     * to the case of each mob he picks and is there when its skull leaves (median 2 blocks from it, 1 block in front, 2.25
-     * above its skull), waits at the center 5.5 up from the move line until the first later trip, and flies in straight
-     * lines at about 0.6 blocks a tick. HOVER (how long he stays at a case after its skull left) is estimated.
-     */
+    // The Watcher flies in straight lines at 0.6 blocks a tick; HOVER (ticks at a case after its skull left) is estimated.
     private static final double SPEED = 0.6;
     private static final int HOVER = 20;
 
-    /**
-     * Greeting per floor (index 0 = Entrance). F4 and F7 are measured ("Ah, we meet again. As I foresaw..." in every real
-     * camp on both); the other floors keep the wiki's older lines (estimated).
-     */
+    /** Greeting per floor (index 0 = Entrance); F4 and F7 are measured, the rest estimated. */
     private static final String[] GREETINGS = {
             "Congratulations, you made it through the Entrance.", "Ah, you've finally arrived.", "Ah, we meet again...",
             "So you made it this far... interesting.", "Ah, we meet again. As I foresaw...",
@@ -124,19 +105,13 @@ public final class SimBloodCamp {
     private static Entity watcher;
     private static Random rng;
     private static final List<Trip> TRIPS = new ArrayList<>();
-    /**
-     * Boomer (killer560's 2026-11-29 camps, killer560s-mod-logs/boomer-1129): a Boomer blood mob drops a lit TNT where
-     * it dies, which goes off 60 ticks later (59-61 seen) and hits a player within about 5 blocks across (hit at 4.90,
-     * missed at 5.38) for 16,200-19,440 whatever the distance, "<name> 'sploded on you for N!". One trip in
-     * {@link #boomerEvery} is a Boomer (0 = none), drawn from its own seed so the rest of the camp is unchanged.
-     */
+    /** One trip in boomerEvery is a Boomer (0 = none), drawn from its own seed so the rest of the camp is unchanged. */
     private static int boomerEvery = 4;
     private static final int BOOM_FUSE = 60;
     private static final double BOOM_REACH = 5.0;
     private static final String[] BOOM_DAMAGE = {"16,200", "17,280", "19,440"};
     private static int booms, boomHits;
-    /** The room's chunks, kept loaded while the camp runs: an entity chunk that unloads comes back as new entities with
-     *  new ids, so the trips' skulls read removed and the camp stalled (ship3 gate, 1 or 4 of 16 sent). */
+    /** The room's chunks, kept loaded: an unloaded entity chunk comes back with new ids and stalls the camp. */
     private static int forcedX = Integer.MIN_VALUE, forcedZ;
 
     private SimBloodCamp() {
@@ -195,10 +170,7 @@ public final class SimBloodCamp {
         return out;
     }
 
-    /**
-     * The center block of the room cell holding (x, z), at the sim's room-center height (y 70 on Hypixel's scale), or
-     * null when the grid is not known. BossPortal puts its portal there too.
-     */
+    /** The center block of the room cell holding (x, z) at room-center height, or null when the grid is unknown. */
     public static BlockPos roomCenterAt(int x, int z) {
         BlockPos origin = DungeonLayout.cellCenter(0);
         int step = DungeonLayout.cellCenter(1).getX() - origin.getX();
@@ -269,7 +241,7 @@ public final class SimBloodCamp {
         }
         if (allDown && passAt < 0) {
             passAt = tick + PASS_DELAY;
-            killLineAt = -1; // the last kill gets the pass line instead (real camps: pass 10 ticks after it, no kill line)
+            killLineAt = -1; // the last kill gets the pass line instead
         }
         if (tick == killLineAt) {
             killLineAt = -1;
@@ -323,11 +295,7 @@ public final class SimBloodCamp {
                 p.getGameProfile().name(), total, killable, c.toShortString());
     }
 
-    /**
-     * The Watcher's flights: to each trip's case (1 block in front of it, 2.25 above the skull) so he is there on its start
-     * tick, back to the center after the first wave, waiting HOVER ticks at a case before leaving. A trip whose case he
-     * cannot reach in time at SPEED leaves when he arrives.
-     */
+    /** The Watcher's flights: to each trip's case by its start tick, back to the center after the first wave; a trip he cannot reach in time leaves when he arrives. */
     private static void plan() {
         LEGS.clear();
         legIndex = 0;
@@ -380,11 +348,7 @@ public final class SimBloodCamp {
         }
     }
 
-    /**
-     * The display cases (his camp logs: x and z on a block's center 12 out from the room's center, y 71.75 / 75.75 /
-     * 79.75): one pair of walls holds three columns (-4, 0, 4 along it), the other two (+-9). Which pair is which turns
-     * with the room, so the layout whose spots stand on a cauldron (the capture's cases) wins.
-     */
+    /** The display cases: one wall pair holds three columns, the other two; the layout whose spots stand on a cauldron wins. */
     private static List<double[]> cases(ServerLevel level, BlockPos c) {
         List<double[]> best = null;
         int bestScore = -1;
@@ -433,10 +397,7 @@ public final class SimBloodCamp {
         com.killer560.hub.compat.McEntities.setInvulnerable(t.mob, tick < killable);
     }
 
-    /**
-     * Where a trip ends: {@code distance} from its case, toward a spot within 4 blocks of the room's center, on the
-     * lowest open height from the floor up (so the whole line is the one the helper draws: start + direction x distance).
-     */
+    /** Where a trip ends: {@code distance} from its case toward a spot near the room's center, at the lowest open height. */
     private static Vec3 landing(ServerLevel level, Vec3 from, double distance) {
         double tx = center.x + rng.nextDouble() * 8 - 4, tz = center.z + rng.nextDouble() * 8 - 4;
         double hx = tx - from.x, hz = tz - from.z, hl = Math.sqrt(hx * hx + hz * hz);
@@ -456,10 +417,7 @@ public final class SimBloodCamp {
         return to;
     }
 
-    /**
-     * A Boomer's TNT going off: taken away the tick before vanilla would blow it up (no block or vanilla damage), with
-     * Hypixel's sound and chat line to every player within BOOM_REACH across.
-     */
+    /** A Boomer's TNT going off: removed the tick before vanilla would blow it (no block damage), with sound and chat line. */
     private static void boom(MinecraftServer server, ServerLevel level, Trip t) {
         if (t.tnt == null || t.tnt.isRemoved()) {
             t.tnt = null;

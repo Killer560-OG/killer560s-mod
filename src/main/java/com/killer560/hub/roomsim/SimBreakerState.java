@@ -9,52 +9,18 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 
 /**
- * Dungeonbreaker charges, and putting the blocks back.
- *
- * <p>killer560 (2026-09-28): "make sure dungeon breaker blocks come back after broken just like on main and I
- * have dungeon breaker charges just like on main."
- *
- * <p>Both halves matter for practice and for opposite reasons. The charges are the constraint - a breaker route
- * that uses more charges than you have is not a route, and a sim with unlimited ones would let him rehearse
- * something he cannot do. The blocks coming back is what makes the room reusable: without it the second run
- * through a room is through a room he has already demolished, and every run after that is a different room.
- *
- * <p>Taken from the wiki (checked 2026-09-28): the Dungeonbreaker holds a small number of charges that refill
- * over time, and blocks it breaks in a dungeon return after a delay. The numbers live here as named constants
- * so they are one edit when he tells me the real ones - I would rather have them visibly in one place and
- * wrong than spread through the code and wrong.
+ * Dungeonbreaker charges, and putting the broken blocks back.
  */
 public final class SimBreakerState {
-
-    // killer560's own numbers, 2026-09-30: "it only uses 1 dungeonbreaker charge per block broken and it
-    // has a max of 20 charges and 2 come back each second" and "for sim make it so it breaks but instantly
-    // comes back". These were placeholders before, guessed and flagged as such.
 
     /** Charges held at once. */
     private static final int MAX_CHARGES = 20;
 
-    /**
-     * Charges come back two at a time, three times a second.
-     *
-     * <p>Measured on killer560's own Hypixel sessions (2026-11-27 to 12-01, simbrkregen-1202): in a party 16-20 broken blocks
-     * are all back 2.3-3.4 s after the first dig, about 6 a second in +2 steps; only alone is it the item page's 2 a second
-     * (+2 once a second). The sim is party practice, so it runs the party rate (it was 1 every 10 ticks).
-     */
+    /** Charges come back two at a time, three times a second: the party rate (alone it is 2 a second). */
     private static final int RECHARGES_A_SECOND = 3;
     private static final int RECHARGE_STEP = 2;
 
-    /**
-     * Server ticks before a broken block comes back. Ten seconds.
-     *
-     * <p>From the item's own page, checked 2026-09-30: "While in The Catacombs, consume 1 charge to break a
-     * block. 20 blocks can be broken at a time, and re-appear after 10s. 2 charges are regenerated each
-     * second." The 20 and the 10 s here are that sentence.
-     *
-     * <p>This was ONE tick, on his 2026-09-28 "for sim make it so it breaks but instantly comes back", and he
-     * reversed it on 2026-09-30: "they insta come back and dont wait like they should". Ten seconds is the
-     * real behavior, and it is the part that makes a breaker route a route - a hole that closes behind you
-     * is a timing problem, and one that never closes is not.
-     */
+    /** Server ticks before a broken block comes back: ten seconds, as on Hypixel. */
     private static final int RESTORE_TICKS = 200;
 
     private static int charges = MAX_CHARGES;
@@ -79,7 +45,7 @@ public final class SimBreakerState {
         PENDING.clear();
     }
 
-    /** A boss-sim section or phase reset: back to max charges (killer560 11-13); blocks waiting to regrow stay. The lore follows next tick. */
+    /** A boss-sim section or phase reset: back to max charges; blocks waiting to regrow stay. */
     public static synchronized void refill() {
         charges = MAX_CHARGES;
         rechargeCounter = 0;
@@ -87,27 +53,17 @@ public final class SimBreakerState {
 
     public static synchronized int charges() { return charges; }
 
-    /**
-     * Spends a charge, if there is one.
-     *
-     * @return whether the break may go ahead
-     */
+    /** Spends a charge if there is one; returns whether the break may go ahead. */
     public static synchronized boolean trySpend() {
         if (charges <= 0) return false;
         charges--;
         return true;
     }
 
-    /**
-     * The highest "Echoes of the Lost" level, which is also the most charges a secret can give back.
-     *
-     * <p>Source, checked 2026-10-06 on hypixelskyblock.minecraft.wiki/w/Essence_Shops/Wither: the Wither Essence
-     * Shop perk "Echoes of the Lost" - "Restore 1 charge on your Dungeonbreaker after collecting a secret." - has
-     * five levels whose "Increase" row reads 1, 2, 3, 4, 5, at 250, 500, 1,000, 2,000 and 5,000 Wither Essence.
-     */
+    /** The highest "Echoes of the Lost" (Wither Essence Shop) level, which is also the most charges a secret gives back. */
     public static final int MAX_SECRET_CHARGES = 5;
 
-    /** Every level of the perk is on until he turns it down: the sim's default is the maxed shop. */
+    /** The sim defaults to the maxed shop. */
     public static final int DEFAULT_SECRET_CHARGES = MAX_SECRET_CHARGES;
 
     private static final java.nio.file.Path SECRET_FILE =
@@ -119,11 +75,7 @@ public final class SimBreakerState {
     /** A profile load replaced the file: read it again on next use. */
     public static synchronized void forgetSecretCharges() { secretCharges = -1; }
 
-    /**
-     * Charges a secret gives back: the sim's "Echoes of the Lost" level, 0 (off) to {@link #MAX_SECRET_CHARGES}.
-     * killer560 (2026-10-06): "the regaining charges should be an optional slider or setting somewhere. The main
-     * server it is under the essence shop for either essence or for undead that gives charges back each secret".
-     */
+    /** Charges a secret gives back: the sim's "Echoes of the Lost" level, 0 (off) to {@link #MAX_SECRET_CHARGES}. */
     public static synchronized int secretCharges() {
         if (secretCharges < 0) {
             int v = SimIntFile.read(SECRET_FILE, Integer.MIN_VALUE);
@@ -135,19 +87,14 @@ public final class SimBreakerState {
     public static synchronized void setSecretCharges(int level) {
         int clamped = Math.max(0, Math.min(MAX_SECRET_CHARGES, level));
         if (clamped == secretCharges) {
-            // The slider calls this on every drag event; rewriting the file for an unchanged level is wasted I/O.
+            // the slider calls this on every drag event
             return;
         }
         secretCharges = clamped;
         SimIntFile.write(SECRET_FILE, secretCharges);
     }
 
-    /**
-     * A secret of his was found (chest, item, bat, essence - every path that reaches {@code SimScore}'s secret count):
-     * {@link #secretCharges()} charges back, never past the maximum. The lore follows on the next server tick.
-     *
-     * <p>The per-secret restore is the Wither shop perk above. It was a flat 2 on his word until the perk was found.
-     */
+    /** A secret was found (every path that reaches {@code SimScore}'s secret count): {@link #secretCharges()} charges back, up to the maximum. */
     public static synchronized void secretFound() {
         int before = charges;
         charges = Math.min(MAX_CHARGES, charges + secretCharges());
@@ -158,13 +105,8 @@ public final class SimBreakerState {
     }
 
     /**
-     * Remembers a block so it can be put back later. Called with the state BEFORE it was broken.
-     *
-     * <p>A newer break of the same block replaces any older restore still waiting for it. The older one can only still
-     * be waiting if something else put the block back first - a rebuild of the room - and left to run it would refill
-     * the NEW hole up to ten seconds early: killer560's 2026-10-07 Museum run broke a cobblestone wall at 01:17:21, the
-     * restore from his run ten seconds before (01:17:11, before he rebuilt the room) put it straight back, and the
-     * etherwarp through that hole was refused four times over.
+     * Remembers a block (its state BEFORE the break) so it can be put back later. A newer break of the same block replaces
+     * an older pending restore, which would otherwise refill the new hole early after a room rebuild.
      */
     public static synchronized void remember(ServerLevel level, BlockPos pos, BlockState state) {
         BlockPos at = pos.immutable();
@@ -173,7 +115,7 @@ public final class SimBreakerState {
     }
 
     private static void tick(net.minecraft.server.MinecraftServer server) {
-        // Allocated only when a block is due (fps-sim-1015): this runs every tick of every singleplayer world.
+        // Allocated only when a block is due: this runs every tick of every singleplayer world.
         java.util.List<Broken> due = java.util.List.of();
         int chargesNow;
         synchronized (SimBreakerState.class) {
@@ -194,12 +136,10 @@ public final class SimBreakerState {
             loreCharges = chargesNow;
             writeChargesToLore(server, chargesNow);
         }
-        // Restored outside the lock: setBlock can run arbitrary block logic and holding a lock across that is
-        // how a deadlock gets written.
+        // Restored outside the lock: setBlock can run arbitrary block logic.
         for (Broken b : due) {
             if (b.level().getBlockState(b.pos()).isAir()) {
-                // Only if nothing has taken its place. Putting a block back on top of something he built, or
-                // inside him, would be worse than leaving the hole.
+                // only if nothing has taken its place
                 b.level().setBlockAndUpdate(b.pos(), b.state());
             }
         }
@@ -210,15 +150,7 @@ public final class SimBreakerState {
 
     private static final java.util.regex.Pattern CHARGES_LINE = java.util.regex.Pattern.compile("Charges: \\d+/\\d+");
 
-    /**
-     * Keeps the "Charges: N/M" line of every Dungeon Breaker the player holds equal to the real count.
-     *
-     * <p>On Hypixel the charge count lives in the item's lore and nowhere else, and that is where Auto Routes'
-     * breaker node and the 0-ping Dungeon Breaker read it. The sim's item carried a static "Charges" line, so Auto
-     * Routes had a sim-only branch reading this class instead. The sim now updates the lore the way Hypixel's server
-     * does, and both read the same line in both places. Changed on the server's stack, so the ordinary inventory sync
-     * carries it to the client.
-     */
+    /** Keeps the "Charges: N/M" lore line of every held Dungeon Breaker equal to the real count (Auto Routes and Zero Ping read it); the server's stack syncs normally. */
     private static void writeChargesToLore(net.minecraft.server.MinecraftServer server, int count) {
         net.minecraft.network.chat.Component line = com.killer560.hub.profileviewer.item.LegacyText.parse(
                 "§8Charges: " + count + "/" + MAX_CHARGES);

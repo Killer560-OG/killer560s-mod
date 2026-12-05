@@ -28,69 +28,29 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import com.killer560.hub.compat.McEntities;
 
 /**
- * Combat dummies for the dungeon sim - zombies, skeletons, and Fels.
- *
- * <p>killer560's own spec: "all mobs have one HP and all damage does some amount that will one tap every mob
- * they do not need to have the exact same HP mob specifically don't even really need names." So there is no
- * naming scheme here on purpose - a spawned dummy is identified by its {@link Kind}, nothing else, and every
- * one dies in one hit. Fels are the interesting case: "[Fel] need [Fel] logic where they are that skull that
- * doesn't move and then once you get close, they become the upside down Enderman" - see {@link #wake} for what
- * that becomes here and what it explicitly does not.
- *
- * <p>Everything below is gated on {@link SimState#canAct}, same as {@link SimAbilities}: this package is the one
- * place this mod is allowed to write positions and spawn entities, and that is only true inside the sim's own
- * integrated server. All spawning happens there, via {@code server.execute(...)}, never on the client.
+ * Combat dummies for the dungeon sim: zombies, skeletons, Fels, bats and minibosses. A dummy is identified by its
+ * {@link Kind} and dies in one hit; Fels are a skull that becomes an upside-down enderman when a player is close
+ * ({@link #wake}). Everything is gated on {@link SimState#canAct} and spawned on the sim's integrated server via
+ * {@code server.execute(...)}, never on the client.
  */
 public final class SimMobs {
 
-    /** Hypixel's Fel wakes once a player closes to about this range: 4 blocks, 9 since SkyBlock 0.27.2 ("+5 blocks";
-     *  SimHypixelRules). */
+    /** Range at which a Fel wakes (see {@link SimHypixelRules}). */
     public static final double FEL_WAKE_RADIUS = SimHypixelRules.FEL_WAKE_RADIUS;
     private static final double FEL_WAKE_RADIUS_SQ = FEL_WAKE_RADIUS * FEL_WAKE_RADIUS;
 
-    /** "all mobs have one HP" - killer560. Applies to zombies, skeletons, and the enderman a Fel wakes into. */
+    /** Health of zombies, skeletons and the enderman a Fel wakes into. */
     private static final double ONE_HP = 1.0;
 
-    /**
-     * The mob kinds the sim can place.
-     *
-     * <p>killer560's spec (2026-09-29), for testing an auto clear later: "regular star zombies that you can
-     * spawn anywhere these will mimic things like skeleton grunts, or bouncy archers or any other starred mob
-     * in a room" ({@link #ZOMBIE}/{@link #SKELETON}); Fels, which are "the skull and then whenever you step
-     * near them, they are the upside down Enderman" ({@link #FEL}); and "essentially a mini boss style [that]
-     * should maybe take more than just one hit just to be sure that your config works with something that
-     * doesn't get one shot" ({@link #MINIBOSS}) - which is a {@link SimMiniboss}, the real player-entity form
-     * Mob ESP recognizes, not a durable mob standing in for one.
-     *
-     * <p>Every kind can be spawned starred or not - see {@link #spawn} against {@link #spawnStarred} - because
-     * telling a starred mob from an ordinary one is the whole job of a clear, and a sim where everything is
-     * starred cannot test that.
-     */
+    /** The mob kinds the sim can place; each can be spawned starred or not ({@link #spawn}, {@link #spawnStarred}). */
     public enum Kind {
         ZOMBIE, SKELETON, FEL, BAT, MINIBOSS
     }
 
-    /**
-     * A miniboss's health, in half-hearts.
-     *
-     * <p>Not one, which every other sim mob has. The point of this kind is that it does NOT die to the first
-     * hit, so anything tuned around a one-shot - a cooldown, a swap, a retarget - is actually exercised. The sim
-     * never raises the player's attack damage, so 20 is two or three swings of an ordinary sword.
-     *
-     * <p>A real Catacombs miniboss is not a mob at all: it is a PLAYER entity with a version-2 UUID and a name
-     * from a fixed list (Shadow Assassin, Lost Adventurer, Frozen Adventurer, Diamond Guy, King Midas), and Mob
-     * ESP finds those on a different path from starred mobs entirely. {@link SimMiniboss} produces exactly that,
-     * and {@link Kind#MINIBOSS} places one; the durable starred ZOMBIE that used to stand in for it is now only
-     * the fallback for when the player entity cannot be built.
-     */
+    /** A miniboss's health in half-hearts: deliberately not one hit, so a one-shot-tuned config is exercised. It is a {@link SimMiniboss} player entity; a starred zombie is only the fallback. */
     private static final double MINIBOSS_HEALTH = 20.0;
 
-    /**
-     * Which miniboss {@link Kind#MINIBOSS} places when the caller does not say.
-     *
-     * <p>Lost Adventurer, because it is the Catacombs miniboss that turns up in the most rooms - and because it
-     * is one of the four whose name fits in a game profile (see {@link SimMiniboss.Name#FROZEN_ADVENTURER}).
-     */
+    /** The miniboss {@link Kind#MINIBOSS} places by default: the most common one, and its name fits a game profile. */
     private static final SimMiniboss.Name DEFAULT_MINIBOSS = SimMiniboss.Name.LOST_ADVENTURER;
 
     /** Every entity this class has spawned (dummies and woken Fels), for {@link #clear}. */
@@ -105,8 +65,7 @@ public final class SimMobs {
     private SimMobs() {
     }
 
-    /** A dormant Fel: an invisible armor stand wearing a skull, and for a starred one the sleeping enderman under its
-     *  tag. See {@link #spawnFel}. */
+    /** A dormant Fel: an invisible armor stand wearing a skull, plus a sleeping enderman if starred ({@link #spawnFel}). */
     private static final class FelMarker {
         final ArmorStand skull;
         final boolean starred;
@@ -149,9 +108,7 @@ public final class SimMobs {
                     SimLiveMobs.registerCommand(dispatcher);
                 });
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("SimMobs.tick", SimMobs::tick));
-        // No sim mob dies to the world: starred mobs on a floor's sky-lit edge burned in the daylight ("onFire, by nothing")
-        // within 3 s of GO, and whole key rooms cleared with nobody there (doc-sim-1101). isInvulnerableTo's
-        // environmental() did not stop it; refusing the damage outright does.
+        // No sim mob dies to the world (daylight burned starred mobs on sky-lit edges); isInvulnerableTo did not stop it, refusing the damage does.
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             if (SPAWNED.contains(entity.getUUID()) && environmental(source)) {
                 entity.clearFire();
@@ -175,8 +132,7 @@ public final class SimMobs {
         if (!SimState.canAct(client)) return;
         MinecraftServer server = client.getSingleplayerServer();
         if (server == null) return;
-        // Reading and mutating mob/armor-stand state has to happen on the server thread, same reasoning as
-        // SimAbilities.teleport: the integrated server, not the client, owns these entities.
+        // The integrated server owns these entities, so they are read and changed on its thread.
         server.execute(() -> {
             ServerLevel level = server.overworld();
             wakeFels(level);
@@ -188,10 +144,10 @@ public final class SimMobs {
             SimMiniboss.tick(level);
             SimShadowAssassinLeap.tickServer(level);
         });
-        // Client side: the snapshot the server task above publishes is read here, against the map's rooms.
+        // Client side: reads the snapshot the server task publishes, against the map's rooms.
         if (++roomClearTicks >= 10) {
             roomClearTicks = 0;
-            // Co-op guests clear and count the rooms they walk into too (coopsim-p5); none in single player.
+            // Co-op guests clear and count the rooms they walk into too.
             List<SimCoop.Spot> guests = SimCoop.guestSpots();
             if (client.player != null) markEnteredRoomCleared(client.player.getX(), client.player.getZ());
             for (SimCoop.Spot g : guests) markEnteredRoomCleared(g.x(), g.z());
@@ -201,12 +157,7 @@ public final class SimMobs {
         }
     }
 
-    /**
-     * The rooms no mob death counts (autoclear-speed-1020: the sim's "Completed Rooms" read 15/23 on a floor with every mob
-     * room and the trap done, so a Solo 300 could never be read): a solved puzzle ({@code SimPuzzles.isRoomComplete}) is
-     * counted once, and - with clear-on-entry off, as live mobs have it - the Entrance and a Fairy room once he has been
-     * in them, which clear-on-entry would have counted. Client thread, with the room checks.
-     */
+    /** Counts the rooms no mob death counts: a solved puzzle once, and (clear-on-entry being off) the Entrance and a Fairy room once entered. Client thread. */
     private static void countOtherRooms(double px, double pz) {
         if (!SimRun.hasStarted()) return;
         com.killer560.hub.livemap.DungeonLayout layout = com.killer560.hub.livemap.DungeonLayout.current();
@@ -225,12 +176,7 @@ public final class SimMobs {
         }
     }
 
-    /**
-     * killer560, 2026-10-14: "Treat all rooms as cleared in the sim until we do mob stuff later." A room's mobs are
-     * not a real fight in the sim yet, so every mob room counts as cleared (map checkmark, score, Auto Clear, Room
-     * Cleared alert) the moment he is inside it, without killing anything - as if its last starred mob died on entry.
-     * Puzzle rooms still clear by their puzzle and Blood by its own logic. Client thread, like {@link #markClearedRooms}.
-     */
+    /** With clear-on-entry on, every mob room counts as cleared the moment the player is inside it; puzzle and Blood rooms clear by their own logic. Client thread. */
     private static void markEnteredRoomCleared(double x, double z) {
         if (!clearRoomsOnEntry) return;
         // roomAtWorld clamps to the grid's edge, so a position outside the 6x6 grid (the boss room) must not count.
@@ -255,32 +201,23 @@ public final class SimMobs {
 
     private static int roomClearTicks = 0;
 
-    /** On by default. The testkit turns it off for the scenarios that measure a clear by its mobs dying (Auto Clear). */
+    /** On by default; the testkit turns it off for scenarios that measure a clear by its mobs dying. */
     private static volatile boolean clearRoomsOnEntry = true;
 
     public static void setClearRoomsOnEntry(boolean on) { clearRoomsOnEntry = on; }
 
     public static boolean isClearRoomsOnEntry() { return clearRoomsOnEntry; }
 
-    /**
-     * Where each starred mob stood when it was spawned (or woken), so its ROOM is known. Hypixel clears a room the moment
-     * its last starred mob dies (the map's white checkmark); until 2026-10-06 the sim never cleared any room, so nothing
-     * client-side (Auto Clear, the score's room count) could see a clear. Written on the server thread.
-     */
+    /** Where each starred mob stood when spawned (or woken), so its room is known; a room clears when its last starred mob dies. Server thread writes. */
     private static final java.util.Map<UUID, double[]> STARRED_AT = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /**
-     * Starred mobs confirmed DEAD: the entity is there and not alive, or its section is entity-ticking and it is gone. A
-     * mob in a section the server is not ticking entities in reads back as null, and missing is never killed (LESSONS:
-     * "An entity reads back only from a section the server ticks entities in"). Server thread writes, client reads.
-     */
+    /** Starred mobs confirmed dead: not alive, or gone from an entity-ticking section (a mob in a non-ticking section reads null and is never killed). Server thread writes, client reads. */
     private static final java.util.Set<UUID> STARRED_DEAD = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /** Starred mobs the server saw die (Fabric AFTER_DEATH), and how many refreshes in a row each has been missing. */
     private static final java.util.Set<UUID> KILLED = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final java.util.Map<UUID, Integer> MISSING = new java.util.concurrent.ConcurrentHashMap<>();
-    /** Ten seconds of checks: a chunk unloading far away read "ticking, entity missing" for longer than three (Mossy, 8 s
-     *  after GO, 120 blocks away). A real death is AFTER_DEATH or the entity there and not alive; this is only the fallback. */
+    /** Ten seconds of checks: an unloading chunk reads "ticking, entity missing" for several seconds; only the fallback for a death. */
     private static final int MISSING_TICKS = 200;
 
     /** When each starred mob's death was confirmed, in order, so a room's key drops at its LAST death. */
@@ -289,10 +226,7 @@ public final class SimMobs {
 
     private static void recordStarred(UUID id, double x, double y, double z) { STARRED_AT.put(id, new double[]{x, y, z}); }
 
-    /**
-     * Marks every room whose recorded starred mobs are all confirmed dead as cleared ({@link SimRoomState#markCleared}),
-     * and counts it in the score. Client thread: the room of a position comes from the live map's own layout.
-     */
+    /** Marks every room whose recorded starred mobs are all confirmed dead as cleared and scores it. Client thread. */
     private static void markClearedRooms() {
         if (STARRED_AT.isEmpty()) return;
         com.killer560.hub.livemap.DungeonLayout layout = com.killer560.hub.livemap.DungeonLayout.current();
@@ -306,8 +240,7 @@ public final class SimMobs {
             if (name == null || "Unknown".equals(name)) continue;
             boolean dead = STARRED_DEAD.contains(e.getKey());
             allDead.merge(name, dead, Boolean::logicalAnd);
-            // The key drops where the room's LAST starred mob died (Hypixel's stand appears there), not at whichever
-            // mob the map iterates last: a 2x2's key landed 55 blocks from the kill, out of Auto Clear's 40-block search.
+            // The key drops where the room's last starred mob died, not at whichever mob the map iterates last.
             long order = DEATH_ORDER.getOrDefault(e.getKey(), 0L);
             if (!anyAt.containsKey(name) || order > lastOrder.getOrDefault(name, -1L)) {
                 anyAt.put(name, p);
@@ -330,15 +263,7 @@ public final class SimMobs {
         spawn(client, pos, kind, true, DEFAULT_MINIBOSS);
     }
 
-    /**
-     * Places one named Catacombs miniboss - a real player entity Mob ESP highlights on its miniboss path, and
-     * one that can be hit and killed. See {@link SimMiniboss} for how and why.
-     *
-     * @param starred whether it counts toward the room's starred-mob tally (and so toward the last-starred-death
-     *                hook). A Hypixel miniboss has to die for a full clear, so a room that gates on one wants
-     *                this true; it carries no "star ... heart" name-tag stand either way, because the ESP finds
-     *                a miniboss by name and never looks for one.
-     */
+    /** Places one named {@link SimMiniboss}; {@code starred} makes it count toward the room's starred-mob tally. */
     public static void spawnMiniboss(Minecraft client, BlockPos pos, SimMiniboss.Name name, boolean starred) {
         spawn(client, pos, Kind.MINIBOSS, starred, name == null ? DEFAULT_MINIBOSS : name);
     }
@@ -354,36 +279,13 @@ public final class SimMobs {
                 case SKELETON -> spawnDummy(level, new SimSkeleton(McEntities.SKELETON, level), pos, starred);
                 case MINIBOSS -> spawnMiniboss(level, pos, boss, starred);
                 case FEL -> spawnFel(level, pos, starred);
-                // A bat is a SECRET on Hypixel, not a mob worth points - which is exactly why it is here: a
-                // 300 run needs every secret, and a player who cannot tell a bat secret from a chest secret
-                // cannot tell why their count is short.
+                // A bat is a secret on Hypixel, not a scoring mob.
                 case BAT -> spawnBat(level, pos);
             }
         });
     }
 
-    /**
-     * Places a one-HP zombie or skeleton. Server thread only - called from {@link #spawn}.
-     *
-     * <p>{@code setPersistenceRequired()} is the normal vanilla answer to "don't despawn", but it is not enough
-     * here: {@code Mob.checkDespawn()} discards any hostile mob whose {@code EntityType.isAllowedInPeaceful()}
-     * is false the moment the level's difficulty reads PEACEFUL, and it does that check BEFORE it ever looks at
-     * persistence (confirmed with {@code javap -c} against {@code Mob.class} in the 26.1.2 jar). SimWorld opens
-     * the sim on {@code Difficulty.PEACEFUL} on purpose, so a plain {@code Zombie}/{@code Skeleton} would vanish
-     * on its very next tick. {@link #SimZombie} and {@link #SimSkeleton} fix that the one place this file can
-     * reach without touching SimWorld: they override {@code checkDespawn()} to do nothing at all, which also
-     * satisfies "not despawn" more completely than persistence alone would.
-     */
-    /**
-     * Places a real miniboss, falling back to the durable starred zombie this kind used to be.
-     *
-     * <p>The fallback is not decoration: the player-entity form depends on a Fabric API class, on a version-2
-     * UUID reaching the client before the entity does, and on three {@code ServerPlayer} behaviors being
-     * overridden - and if any of that ever stops working the sim must still put something in the room that takes
-     * more than one hit, rather than leaving it empty with only a log line. There is no setting either way;
-     * killer560, 2026-09-29: "it will be something that is done basically on your end only and that the user
-     * should never have to do."
-     */
+    /** Places a real miniboss; falls back to a durable starred zombie if the player-entity form cannot be built, so the room is never empty. */
     private static void spawnMiniboss(ServerLevel level, BlockPos pos, SimMiniboss.Name name, boolean starred) {
         SimMiniboss.Placed placed = SimMiniboss.place(level, pos, name, MINIBOSS_HEALTH);
         if (placed == null) {
@@ -395,20 +297,15 @@ public final class SimMobs {
         if (starred) {
             STARRED.add(boss.getUUID());
             recordStarred(boss.getUUID(), boss.getX(), boss.getY(), boss.getZ());
-            // WITH a star stand, because that is how Hypixel does it - see attachStarTag for the log lines
-            // off his own client. The stand was CONSTRUCTED alongside the boss in SimMiniboss.place so its
-            // entity id is the boss's plus one, which is the first thing MobEspFeature.resolveMob looks at;
-            // building it here instead left a gap of two and the ESP could not resolve the miniboss at all.
+            // The stand was built right after the boss in SimMiniboss.place so its id is the boss's plus one, which Mob ESP resolves first.
             attachStarTag(level, boss, name.text(), MINIBOSS_HEALTH, placed.tag());
         }
     }
 
     /**
-     * A LIVE starred mob ({@link SimLiveMobs}, 2026-10-20): {@code health} instead of one, and with {@code wander} its AI on
-     * with nothing but a random stroll (no target, no attack: the sim is peaceful and a mob that chases him would make a
-     * clear's time depend on where he walked). Its star tag follows it and its health figure drops as it is hit, as
-     * Hypixel's does, so everything that reads the tag (Mob ESP, Auto Clear's one-tap call) reads what it would there.
-     * Server thread only.
+     * A live starred mob ({@link SimLiveMobs}): {@code health} instead of one, and with {@code wander} a random stroll
+     * only (no target, no attack, so a clear's time does not depend on the player's path). Its star tag follows it and
+     * its health figure drops as it is hit. Server thread only.
      */
     static void spawnLive(ServerLevel level, BlockPos pos, Kind kind, double health, boolean wander) {
         double hp = Math.max(ONE_HP, health);
@@ -455,12 +352,7 @@ public final class SimMobs {
         LIVE.add(boss.getUUID());
     }
 
-    /**
-     * A starred mob as it looked on Hypixel ({@link SimMobLooks}, Real Mob Looks): its entity type, its six equipment
-     * slots, its facing ({@code yaw}, already turned with the room) and its star tag's real name, standing still with
-     * {@code health} like every sim mob. A player-model mob is a miniboss when its name is one, else a zombie wearing the
-     * player's skin as a head. Server thread.
-     */
+    /** A starred mob as recorded on Hypixel ({@link SimMobLooks}): type, equipment, facing and tag name, standing still. A player-model mob is a miniboss when its name is one, else a zombie wearing the skin as a head. Server thread. */
     static void spawnLook(ServerLevel level, BlockPos pos, SimMobLooks.Look look, float yaw, double health) {
         double hp = Math.max(ONE_HP, health);
         String type = look.type();
@@ -603,10 +495,7 @@ public final class SimMobs {
         mob.getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
         mob.setHealth((float) health);
         mob.setPersistenceRequired();
-        // NEVER MOVES. killer560 (2026-09-28): "on the main their movement is dependent on where you are and
-        // will be far too hard to replicate I would rather just have them never move". So a sim mob stands
-        // exactly where the capture found it, which is also the only way a practiced route means anything -
-        // a route timed against mobs that chase you is a route timed against your own path.
+        // Sim mobs never move: a route timed against mobs that chase you is timed against your own path.
         mob.setNoAi(true);
         mob.setPos(pos.getX() + 0.5, feetY, pos.getZ() + 0.5);
         level.addFreshEntity(mob);
@@ -618,53 +507,18 @@ public final class SimMobs {
         }
     }
 
-    /**
-     * Gives a starred mob the same name-tag armor stand Hypixel gives it.
-     *
-     * <p>killer560 asked that "things like mob, ESP work and door ESP and all that style of stuff". Mob ESP does
-     * not look at the mob: Hypixel puts the "star ... heart" name on a separate invisible armor stand and every
-     * mod, this one included, resolves that stand to the mob beneath it. A sim mob with no stand is invisible to
-     * all of it.
-     *
-     * <p>So rather than teaching those features about the sim, the sim produces what they already read. That is
-     * the difference between one change here and a special case in every feature.
-     */
+    /** Gives a starred mob the name-tag armor stand Hypixel gives it: Mob ESP resolves that stand to the mob below, so a mob without one is invisible to it. */
     private static void attachStarTag(ServerLevel level, Mob mob) {
         attachStarTag(level, mob, mob.getType().getDescription().getString(), mob.getMaxHealth());
     }
 
-    /**
-     * The star tag, in the shape Hypixel really writes it.
-     *
-     * <p>Taken from killer560's own Map Logger client logs rather than invented - the mod's ESP logged these
-     * off the live server:
-     *
-     * <pre>
-     * [DungeonEsp] Resolved starred stand 1103225 " ✯ Frozen Adventurer 6.6M❤" -&gt; player id=1103224 via id-1
-     * [DungeonEsp] Resolved starred stand 169937  " ✯ Lost Adventurer 337.5k❤" -&gt; player id=169936 via id-1
-     * </pre>
-     *
-     * So: a LEADING space, the star, the name, then the health run straight into the heart with no space. The
-     * sim used "✯ Zombie ❤", which satisfies the ESP's contains-star-and-heart test but is not what he sees.
-     *
-     * <p>Those same log lines settle something else. A real miniboss DOES carry a star stand, and the stand
-     * resolves to a PLAYER entity below it - "-&gt; player id=..." - so the sim's miniboss gets one too. The
-     * earlier assumption here that Hypixel gives minibosses no stand was simply wrong, and the ESP's
-     * {@code MINIBOSS_NAMES} path is the secondary one, not the way these are normally found. (Which is just
-     * as well: "Frozen Adventurer" is 17 characters and a player's profile name is capped at 16 by
-     * {@code ByteBufCodecs.PLAYER_NAME = stringUtf8(16)}, verified in the 26.1.2 bytecode, so that entry could
-     * never have matched a profile name anyway.)
-     */
+    /** The star tag in Hypixel's shape: a leading space, the star, the name, then the health run straight into the heart (" ✯ Lost Adventurer 337.5k❤"). Minibosses carry one too. */
     private static void attachStarTag(ServerLevel level, net.minecraft.world.entity.LivingEntity mob,
                                       String displayName, double health) {
         attachStarTag(level, mob, displayName, health, null);
     }
 
-    /**
-     * @param prebuilt a stand already constructed next to the mob, to keep their entity ids adjacent, or
-     *                 null to build one here - which is correct whenever the mob's own construction was the
-     *                 last thing to take an id
-     */
+    /** {@code prebuilt} is a stand constructed right after the mob (adjacent entity ids), or null to build one here. */
     private static void attachStarTag(ServerLevel level, net.minecraft.world.entity.LivingEntity mob,
                                       String displayName, double health, ArmorStand prebuilt) {
         ArmorStand tag = prebuilt != null ? prebuilt
@@ -674,7 +528,7 @@ public final class SimMobs {
         tag.setNoGravity(true);
         tag.setNoBasePlate(true);
         com.killer560.hub.compat.McEntities.setInvulnerable(tag, true);
-        // A marker, so the tag has no hitbox to catch hits meant for the mob (the same fix as the blaze labels).
+        // A marker, so the tag has no hitbox to catch hits meant for the mob.
         byte flags = tag.getEntityData().get(ArmorStand.DATA_CLIENT_FLAGS);
         tag.getEntityData().set(ArmorStand.DATA_CLIENT_FLAGS, (byte) (flags | ArmorStand.CLIENT_FLAG_MARKER));
         tag.setCustomName(Component.literal(" ✯ " + displayName + " " + shortHealth(health) + "❤"));
@@ -694,12 +548,7 @@ public final class SimMobs {
     /** Star tag per starred mob, so the tag can be removed when the mob is. */
     private static final java.util.Map<UUID, UUID> STAR_TAGS = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /**
-     * A bat secret. Counted toward secrets when it dies, the way Hypixel counts it.
-     *
-     * <p>It does not move either, for the same reason nothing else does: a bat that flies away is a secret
-     * whose difficulty depends on where it drifted rather than on the route.
-     */
+    /** A bat secret, counted when it dies; it never moves, like every sim mob. */
     private static void spawnBat(ServerLevel level, BlockPos pos) {
         var bat = new net.minecraft.world.entity.ambient.Bat(
                 McEntities.BAT, level);
@@ -714,7 +563,7 @@ public final class SimMobs {
         BATS.put(bat, pos.immutable());
     }
 
-    /** The health a sim crypt mob's tag shows: hypixelskyblock.minecraft.wiki, Crypt Undead, Floor VII (512,578). */
+    /** The health a sim crypt mob's tag shows (the wiki's Floor VII Crypt Undead). */
     static final double CRYPT_UNDEAD_TAG_HEALTH = 512_578;
 
     /** Crypt undead alive in the world, id to whether it is the prince that scores. */
@@ -723,12 +572,7 @@ public final class SimMobs {
     /** Where each crypt undead was spawned, so a null read-back counts as killed only where entities tick. */
     private static final java.util.Map<UUID, BlockPos> CRYPT_AT = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /**
-     * A crypt's undead (or the prince's), spawned when its crypt is blown. Its crypt point is counted when it DIES,
-     * as on Hypixel, where "Crypts: N" in the tab list rises on the kill and the prince's kill says
-     * "A Prince falls. +1 Bonus Score" in chat. Until 2026-10-05 the sim scored the crypt when the wall broke, which
-     * left a client feature that watches for the kill (Auto Routes' crypt node) nothing to see.
-     */
+    /** A crypt's undead (or the prince's), spawned when the crypt is blown; the crypt point counts when it dies, as on Hypixel. */
     public static void spawnCrypt(Minecraft client, BlockPos pos, boolean scoringPrince) {
         if (!SimState.canAct(client)) return;
         MinecraftServer server = client.getSingleplayerServer();
@@ -736,18 +580,12 @@ public final class SimMobs {
         server.execute(() -> {
             ServerLevel level = server.overworld();
             SimZombie undead = new SimZombie(McEntities.ZOMBIE, level);
-            // killer560 (2026-10-06): "have crypt mobs spawn with the word crypt above them". No star, so nothing
-            // that looks for starred mobs counts it.
-            // Hypixel's tag, exactly (killer560's run screenshot, 2026-10-16: "⚔ Crypt Undead 512.6k❤"; only Crypt
-            // Undead and Prince exist), so the client reads the sim's crypt mobs as it reads Hypixel's
-            // (autoroutes.CryptMobs.TAG). The health shown is the wiki's Floor VII Crypt Undead (512,578); the
-            // mob itself still dies to one hit, like every sim mob.
+            // Hypixel's tag exactly (autoroutes.CryptMobs.TAG reads it); no star, so nothing counts it as starred.
+            // The mob itself still dies to one hit.
             undead.setCustomName(Component.literal("⚔ " + (scoringPrince ? "Prince" : "Crypt Undead") + " "
                     + shortHealth(CRYPT_UNDEAD_TAG_HEALTH) + "❤"));
             undead.setCustomNameVisible(true);
-            // ON THE FLOOR. killer560 (2026-10-13): "make sure the princes and the crypts spawn on the floor once they
-            // explode" - a sim mob has no AI and so no gravity, and Big Red Flag's prince was placed above the top
-            // block of its tomb, which the blast had just removed, leaving it hanging in the air.
+            // Drop to the floor: a sim mob has no AI and so no gravity, and the blast removed the block it was placed above.
             BlockPos at = pos;
             for (int up = 0; up < 4 && !level.getBlockState(at).getCollisionShape(level, at).isEmpty(); up++) {
                 at = at.above();
@@ -793,11 +631,7 @@ public final class SimMobs {
         }
     }
 
-    /**
-     * The mimic: a baby zombie where its trapped chest stood, as on Hypixel (the score calculator and Auto Routes'
-     * Kill Mimic know it as a baby zombie dying). Starred, as the sim's mimic always was, and one hit kills it like
-     * every sim mob. Server thread. @return its id
-     */
+    /** The mimic: a starred baby zombie where its trapped chest stood, as on Hypixel. Server thread; returns its id. */
     static java.util.UUID spawnMimic(ServerLevel level, BlockPos chest) {
         SimZombie mimic = new SimZombie(McEntities.ZOMBIE, level);
         mimic.setBaby(true);
@@ -805,23 +639,12 @@ public final class SimMobs {
         return mimic.getUUID();
     }
 
-    /**
-     * Gives a sim bat secret the MAX health a Hypixel secret bat carries (Skyblock health, 100 on the lower floors),
-     * which is what the client's own secret-bat test reads ({@code AwaitEvents.isSecretBat}, the 100/200/400/800):
-     * with vanilla's 6, or the 1 this used to set, nothing on the client could tell a sim bat secret from any bat. The
-     * CURRENT health is left as it is, so a bat still dies to the same hit as before.
-     */
+    /** Gives a sim secret bat the max health Hypixel's carries (what {@code AwaitEvents.isSecretBat} reads); current health is untouched, so it still dies to one hit. */
     static void secretBatHealth(net.minecraft.world.entity.ambient.Bat bat) {
         bat.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100.0);
     }
 
-    /**
-     * Counts bats that have died since the last tick, as SECRETS.
-     *
-     * <p>Polled rather than hooked on a death event: the sim owns these entities and knows exactly which ones
-     * are its bats, so checking the handful it spawned is cheaper and more certain than filtering every death
-     * in the world.
-     */
+    /** Counts bats that died since the last tick as secrets; polled, since the sim knows its few bats. */
     private static void countDeadBats(ServerLevel level) {
         if (BATS.isEmpty()) return;
         java.util.Iterator<java.util.Map.Entry<net.minecraft.world.entity.ambient.Bat, BlockPos>> it =
@@ -829,9 +652,7 @@ public final class SimMobs {
         while (it.hasNext()) {
             var entry = it.next();
             net.minecraft.world.entity.ambient.Bat bat = entry.getKey();
-            // KILLED only. The entity object is kept rather than its UUID, because getEntity(uuid) is null for a bat
-            // in a section the server is not ticking, and that used to count as a kill; a bat discarded by a rebuild
-            // (removal reason DISCARDED) is not a secret found either.
+            // Killed only: the entity object is kept because getEntity(uuid) is null in a non-ticking section, and a rebuild-discarded bat is no secret.
             if (bat.isDeadOrDying() || bat.getRemovalReason() == Entity.RemovalReason.KILLED) {
                 it.remove();
                 com.killer560.hub.roomsim.SimScore.batKilled(entry.getValue());
@@ -841,26 +662,14 @@ public final class SimMobs {
         }
     }
 
-    /**
-     * Bats spawned by the sim, against the block they were placed at, so their death counts as a secret of that room
-     * rather than as a kill. Written and read on the server thread.
-     */
+    /** Bats spawned by the sim, against their block, so a death counts as that room's secret. Server thread. */
     private static final java.util.Map<net.minecraft.world.entity.ambient.Bat, BlockPos> BATS =
             new java.util.concurrent.ConcurrentHashMap<>();
 
-    /**
-     * A floor's secret bat, spawned when he comes near it ({@link SimSecretItems}), on the server thread.
-     *
-     * <p>Hypixel's secret bat appears when a player comes near its spot, and that APPEARANCE is the client signal
-     * Auto Routes' {@code await} counts (a bat with Skyblock health first seen within 10 blocks, the rule) - so a
-     * sim bat spawned with the floor, minutes before the route got there, was never counted (2026-10-09, "in sim
-     * the await does not detect bats"). Its death is the secret, counted for its room.
-     */
+    /** A floor's secret bat, spawned when the player comes near it ({@link SimSecretItems}): its appearance is the signal Auto Routes' {@code await} counts; its death is the secret. Server thread. */
     static void spawnSecretBat(ServerLevel level, BlockPos at) {
         var bat = new net.minecraft.world.entity.ambient.Bat(McEntities.BAT, level);
         bat.setPos(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5);
-        // Still, like every other sim mob: killer560 asked that nothing wanders, so a bat cannot fly off and turn a
-        // fixed secret into a moving target.
         bat.setNoAi(true);
         bat.setNoGravity(true);
         bat.setPersistenceRequired();
@@ -874,25 +683,14 @@ public final class SimMobs {
     /** Live secret bats, for tests. */
     public static int secretBatsAlive() { return BATS.size(); }
 
-    /**
-     * How far below the floor a skull's armor stand stands, so the skull it wears rests ON the floor: a full-size stand's
-     * head slot draws from about 1.44 blocks over its feet (the head pivot, 23 model pixels up). killer560 (Doc,
-     * 2026-11-01): "Fels should just be skulls on the ground black fel skulls that you cannot interact with."
-     */
+    /** How far below the floor a skull's armor stand stands so its skull rests on the floor (a stand's head slot draws ~1.44 blocks over its feet). */
     static final double SKULL_DROP = 1.4375;
 
     /**
-     * Places a dormant Fel (killer560, Doc 2026-11-01: "black fel skulls that you cannot interact with. Once you get close
-     * to them then a enderman upside down spawns ... name them dinnerbone ... and not have the nametag show"):
-     * <ul>
-     *   <li>the skull: an invisible MARKER armor stand (no hitbox, so nothing can hit or click it) wearing a wither
-     *       skeleton skull, stood {@link #SKULL_DROP} into the floor so the black skull lies on the ground;</li>
-     *   <li>a starred Fel also has its star tag from the start, over a sleeping enderman named Dinnerbone - invisible,
-     *       untouchable, never moving - so every client feature that reads star tags (Mob ESP, Auto Clear) knows a
-     *       starred mob is there before it wakes, as Hypixel's dormant Fel is an enderman under its tag (the reference
-     *       mods' notes: "an invisible Fel shows only its head", "an enderman counts whether it can be seen or not").</li>
-     * </ul>
-     * It wakes ({@link #wake}) once a player is within {@link #FEL_WAKE_RADIUS}. Server thread.
+     * Places a dormant Fel: an invisible marker armor stand (no hitbox) wearing a wither skeleton skull, {@link #SKULL_DROP}
+     * into the floor. A starred Fel also has its star tag from the start over a sleeping, invisible, untouchable enderman,
+     * so star-tag readers (Mob ESP, Auto Clear) see it before it wakes. It wakes ({@link #wake}) within
+     * {@link #FEL_WAKE_RADIUS}. Server thread.
      */
     private static void spawnFel(ServerLevel level, BlockPos pos, boolean starred) {
         double x = pos.getX() + 0.5;
@@ -939,7 +737,7 @@ public final class SimMobs {
             double sy = fel.skull.getY() + SKULL_DROP;
             double sz = fel.skull.getZ();
             for (ServerPlayer player : players) {
-                // A placed miniboss IS a ServerPlayer and so is in level.players() - it must not wake a Fel.
+                // A placed miniboss is a ServerPlayer in level.players(); it must not wake a Fel.
                 if (SimMiniboss.isPlaced(player)) continue;
                 double d2 = player.distanceToSqr(sx, sy, sz);
                 if (d2 <= FEL_WAKE_RADIUS_SQ) {
@@ -956,14 +754,7 @@ public final class SimMobs {
         }
     }
 
-    /**
-     * The skull goes and the Fel is an enderman where it lay: a starred Fel's sleeping enderman shows and can be hit, an
-     * unstarred one is placed now.
-     *
-     * <p><b>Upside down, using vanilla's own rule.</b> {@code LivingEntityRenderer.isUpsideDownName} flips anything named
-     * "Dinnerbone" or "Grumm" (javap, 26.1.2 and 26.3), so the enderman is named Dinnerbone (his word, and the reference
-     * mods' reading of Hypixel's Fel) and the tag is hidden: the flip comes from the name being set, not drawn.
-     */
+    /** The skull goes and the Fel is an enderman where it lay (a starred one's sleeper shows, an unstarred one is placed now). It is upside down through vanilla's own rule: {@code isUpsideDownName} flips anything named "Dinnerbone", with the tag hidden. */
     private static void wake(ServerLevel level, FelMarker fel) {
         fel.woken = true;
         FELS_WOKEN.incrementAndGet();
@@ -986,20 +777,14 @@ public final class SimMobs {
         SPAWNED.add(enderman.getUUID());
     }
 
-    /**
-     * Marks a starred mob dead once it is gone from a ticking section (an unloaded one proves nothing), and takes
-     * its star tag down with it.
-     */
+    /** Marks a starred mob dead once it is gone from a ticking section (an unloaded one proves nothing) and takes its star tag down. */
     private static void refreshStarred(ServerLevel level) {
         for (UUID id : STARRED) {
             Entity entity = level.getEntity(id);
             if ((entity == null || !entity.isAlive()) && !STARRED_DEAD.contains(id)) {
                 double[] at = STARRED_AT.get(id);
                 boolean ticking = at != null && level.isPositionEntityTicking(BlockPos.containing(at[0], at[1], at[2]));
-                // Missing is dead only when it STAYS missing from a ticking section (MISSING_TICKS checks in a row, ten seconds) or the
-                // server saw it die (AFTER_DEATH): a mob whose chunk was unloading read as missing for a moment while the
-                // section still said ticking, and whole rooms - key rooms among them - "cleared" with nobody near
-                // (doc-sim-1101: Mossy cleared 3 s after GO while the test stood at another door; its key never dropped).
+                // Missing is dead only when it stays missing from a ticking section for MISSING_TICKS checks or the server saw it die: an unloading chunk briefly reads missing and rooms "cleared" with nobody near.
                 int missing = entity == null && ticking ? MISSING.merge(id, 1, Integer::sum) : 0;
                 if (entity != null || !ticking) {
                     MISSING.remove(id);
@@ -1012,8 +797,7 @@ public final class SimMobs {
                                 : "missing " + missing + " checks");
                     }
                     DEATH_ORDER.put(id, DEATH_SEQ.incrementAndGet());
-                    // Hypixel's "star ... heart" name goes with its mob; the sim's stand used to stay up forever,
-                    // a starred name with nothing under it.
+                    // The star tag goes with its mob.
                     UUID tag = STAR_TAGS.remove(id);
                     Entity stand = tag == null ? null : level.getEntity(tag);
                     if (stand != null) {
@@ -1024,22 +808,12 @@ public final class SimMobs {
         }
     }
 
-    /**
-     * How many entities this class has spawned, and how many of those were starred - written the moment the entity
-     * is added, which is the question a test needs answered.
-     */
+    /** How many entities this class has spawned, and how many were starred. */
     public static int spawnedCount() { return SPAWNED.size(); }
 
     public static int starredCount() { return STARRED.size(); }
 
-    /**
-     * Every starred mob paired with its name-tag armor stand, as {@code {mobUuid, tagUuid}}.
-     *
-     * <p>For a test that has to check the pair the way Mob ESP reads it, WITHOUT enumerating the level:
-     * entity enumeration does not work in a gametest client (a vanilla entity added with
-     * {@code addFreshEntity} returning true, in a loaded chunk, still never appears in
-     * {@code getAllEntities()}), so a scenario has to look each one up by id instead.
-     */
+    /** Every starred mob paired with its name-tag stand as {@code {mobUuid, tagUuid}}; tests look each up by id because entity enumeration does not work in a gametest client. */
     public static java.util.List<UUID[]> starredPairs() {
         java.util.List<UUID[]> out = new java.util.ArrayList<>();
         for (UUID mob : STARRED) {
@@ -1051,30 +825,15 @@ public final class SimMobs {
         return out;
     }
 
-    /** Removes every mob and Fel marker this class spawned, for a run restart. Never touches anything else. */
-    /**
-     * Forgets the tracked mobs without touching the world.
-     *
-     * <p>For {@code SimBuilder}, which discards every mob in the level itself and then only needs the
-     * bookkeeping cleared - calling {@link #clear(Minecraft)} there would try to reach the client from the
-     * server thread mid-build.
-     *
-     * <p>ALL of it, the starred set included. This used to clear SPAWNED but keep STARRED, FELS and the star tags,
-     * so a floor built in a world whose previous leave had not reset the sim (SimState already off when the
-     * world unloaded) started with the old floor's starred mobs still counted: 89-sim-starred-mobs read
-     * "1 spawned, 5 starred" after spawning one PLAIN zombie, the 5 being mimics from 96-ar (2026-10-06 and
-     * 2026-10-07). Every mob of the old floor is gone after a build, so none of them can still be starred.
-     */
+    /** Forgets all tracked mobs (starred set included) without touching the world, for {@code SimBuilder}, which discards the mobs itself; {@link #clear(Minecraft)} would reach the client from the server thread. */
     public static void forget() {
-        // A rebuilt floor's rooms must not be cleared by the last floor's dead, and discarded is not killed: a
-        // crypt or mimic the build threw away must not score when it goes. forgetAll covers both.
+        // A discarded crypt or mimic must not score, and a rebuilt floor must not be cleared by the last floor's dead.
         forgetAll();
     }
 
+    /** Removes every mob and Fel marker this class spawned, for a run restart. */
     public static void clear(Minecraft client) {
-        // The world's entities are only touched while the sim can act; the bookkeeping below is forgotten either
-        // way. It used to return here too, and the leave path (SimWorld.onWorldUnloaded, now on the render thread
-        // after the level has gone) would then carry this floor's starred set into the next session.
+        // Entities are touched only while the sim can act; the bookkeeping is forgotten either way, or the leave path would carry the starred set into the next session.
         MinecraftServer server = SimState.canAct(client) ? client.getSingleplayerServer() : null;
         if (server == null) {
             forgetAll();
@@ -1095,7 +854,7 @@ public final class SimMobs {
                     fel.skull.discard();
                 }
             }
-            // Withdraws the client-side profile entry of every miniboss just discarded, in the same tick.
+            // Withdraws the client profile entry of every miniboss just discarded.
             SimMiniboss.tick(level);
         });
         forgetAll();
@@ -1123,29 +882,12 @@ public final class SimMobs {
         lastFelWake = null;
     }
 
-    /**
-     * Plain {@link Zombie} minus the peaceful-discard half of {@code checkDespawn()} - see
-     * {@link #spawnDummy}. {@code isSunSensitive()} is overridden too, belt-and-suspenders: dungeon rooms have
-     * no sky exposure, but the spec asked for it explicitly ("there is no daylight, but persistence matters").
-     */
-
-    /**
-     * Whether a sim mob should shrug this off.
-     *
-     * <p>Every sim mob has 1 HP, which makes ANY environmental damage instantly lethal - and a practice target
-     * that dies to the ceiling before he reaches it is worse than no target at all. Measured 2026-09-29: a
-     * zombie placed in a two-block-high room vanished within a tick while a miniboss in the same spot lived,
-     * because a zombie is 1.95 blocks tall and a player is 1.8, so the zombie's head was in the ceiling and it
-     * suffocated. Its star tag survived, which is what a clear would then chase - a name tag with nothing
-     * under it.
-     *
-     * <p>Only the environment is blocked. Damage from him still kills it on the first hit, which is the whole
-     * point of a 1 HP dummy.
-     */
+    /** Whether a sim mob shrugs this off: environmental damage (a 1.95-block zombie suffocates in a two-block room) is blocked, a player's hit still kills. */
     private static boolean environmental(net.minecraft.world.damagesource.DamageSource source) {
         return source.getEntity() == null && source.getDirectEntity() == null;
     }
 
+    /** A Zombie that never despawns: vanilla discards hostile mobs when the (peaceful) sim difficulty is read, before checking persistence. */
     private static final class SimZombie extends Zombie {
         SimZombie(EntityType<? extends Zombie> type, Level level) {
             super(type, level);
@@ -1164,7 +906,7 @@ public final class SimMobs {
         @Override
         protected boolean isSunSensitive() { return false; }
 
-        /** AI on with a random stroll only (no target, no attack) - a live mob that walks about ({@link #spawnLive}). */
+        /** AI on with a random stroll only ({@link #spawnLive}). */
         void wanderOnly() {
             setNoAi(false);
             goalSelector.removeAllGoals(g -> true);
@@ -1173,9 +915,7 @@ public final class SimMobs {
         }
     }
 
-    /** Plain {@link Skeleton} minus {@code checkDespawn()} - see {@link #spawnDummy}. Skeleton has no separate
-     *  sun-sensitivity override to disable in this version; checked with {@code javap} against Skeleton and
-     *  AbstractSkeleton. */
+    /** A Skeleton that never despawns (see {@link SimZombie}). */
     private static final class SimSkeleton extends Skeleton {
         SimSkeleton(EntityType<? extends Skeleton> type, Level level) {
             super(type, level);
@@ -1201,11 +941,9 @@ public final class SimMobs {
     }
 
     /**
-     * A Fel's enderman: never despawns, never teleports, and takes a player's projectile (the Terminator's arrows) like any
-     * other hit - vanilla's enderman dodges every projectile by teleporting (javap 26.3 {@code Enderman.hurtServer}: an
-     * {@code IS_PROJECTILE} source teleports and returns false), and a Fel that did that could never be cleared. While
-     * {@link #dormant} (a starred Fel still a skull) nothing hurts it. Named Dinnerbone with the tag hidden, so it is drawn
-     * upside down.
+     * A Fel's enderman: never despawns or teleports, and takes a player's projectile like any hit (vanilla's enderman
+     * teleports away from every projectile, so it could never be cleared). Nothing hurts it while {@link #dormant}.
+     * Named Dinnerbone with the tag hidden, so it is drawn upside down.
      */
     private static final class SimEnderman extends Enderman {
         volatile boolean dormant;
@@ -1223,12 +961,7 @@ public final class SimMobs {
         @Override
         protected boolean teleport() { return false; }
 
-        /**
-         * A sleeping Fel stays invisible. {@code LivingEntity.updateInvisibilityStatus} (javap 26.2 and 26.3) sets
-         * {@code setInvisible(hasEffect(INVISIBILITY))} whenever the effects are re-read - with none, visible - so a plain
-         * {@code setInvisible(true)} lasted one tick, the sleeper showed, and Auto Clear shot at a Fel nothing could hurt
-         * (doc-sim-1101, Banners on 26.2: "12 bats from here and none touched it").
-         */
+        /** A sleeping Fel stays invisible: vanilla re-derives invisibility from effects whenever they are re-read, so a plain {@code setInvisible(true)} lasts one tick. */
         @Override
         protected void updateInvisibilityStatus() {
             if (dormant) {
@@ -1258,14 +991,8 @@ public final class SimMobs {
             return super.hurtServer(level, source, amount);
         }
     }
-    /**
-     * {@code /summon <kind>} - one mob of that kind, standing on him.
-     *
-     * <p>Starred, like everything else the sim spawns, so Mob ESP and the clear's own counters see it exactly
-     * as they would a real one. Spawning at his own feet is deliberate: he asked for "ontop of me", and his
-     * own block is guaranteed to be air, which a block two over is not - a mob spawned inside a wall
-     * suffocates on the first tick and looks like the command did nothing.
-     */
+
+    /** {@code /summon <kind>}: one starred mob on the player's own block (known to be air; a mob spawned inside a wall suffocates at once). */
     private static void registerSummon(
             com.mojang.brigadier.CommandDispatcher<net.fabricmc.fabric.api.client.command.v2
                     .FabricClientCommandSource> dispatcher) {

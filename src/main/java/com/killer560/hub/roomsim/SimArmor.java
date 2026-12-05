@@ -112,11 +112,7 @@ public enum SimArmor {
     /** The set whose wardrobe slot is the one on the body, null before the sim put one on this game. Server thread. */
     private static SimArmor onBody;
 
-    /**
-     * Piece {@code i} as this set's wardrobe slot holds it (wardrobekeep-1120, killer560 2026-11-20: "in hypixel the two would
-     * be their own sets. if i trade out a helmet from one and then close and change it over then it keeps that new set"):
-     * what was worn in that slot when the set was last left ({@link SimLoadout#keptId}), else the set's own piece.
-     */
+    /** Piece {@code i} as this set's wardrobe slot holds it: what was worn there when the set was last left ({@link SimLoadout#keptId}), else the set's own piece. */
     ItemStack held(int i) {
         String id = SimLoadout.keptId(this, i);
         if (id == null || id.equals(pieceId(i))) return piece(i);

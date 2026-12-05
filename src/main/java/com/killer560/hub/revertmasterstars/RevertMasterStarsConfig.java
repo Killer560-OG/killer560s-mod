@@ -9,8 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Revert Master Stars settings - see {@link RevertMasterStarsFeature}. Ships disabled by
- *  default. */
+/** Revert Master Stars settings; see {@link RevertMasterStarsFeature}. */
 public final class RevertMasterStarsConfig {
 
     private static final Path CONFIG_PATH =

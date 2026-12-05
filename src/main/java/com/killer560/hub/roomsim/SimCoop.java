@@ -65,10 +65,7 @@ public final class SimCoop {
         }
     }
 
-    /**
-     * The guest's answer: its build, so the host's log says who joined with what, and the relay ticket it joined with
-     * (hex, blank for a plain LAN or address join), which {@link SimHost} checks in a locked or listed room.
-     */
+    /** The guest's answer: its build, and the relay ticket it joined with (hex, blank for a plain join), checked by {@link SimHost}. */
     public record Ack(int proto, String modVersion, String mc, String commit, String variant, String ticket)
             implements CustomPacketPayload {
         public Type<Ack> type() { return ACK; }
@@ -92,10 +89,7 @@ public final class SimCoop {
         public Type<Bye> type() { return BYE; }
     }
 
-    /**
-     * Host -> guest, right after the host's server teleported it ({@link SimArrival#teleport}): hold the loading screen
-     * until the chunks round {@code (x, y, z)} are in, then answer {@link Arrived} with the same {@code seq}.
-     */
+    /** Host -> guest, after a server teleport ({@link SimArrival#teleport}): hold the loading screen until the chunks round {@code (x, y, z)} are in, then answer {@link Arrived} with the same {@code seq}. */
     public record Arrive(int seq, double x, double y, double z) implements CustomPacketPayload {
         public Type<Arrive> type() { return ARRIVE; }
 
@@ -227,10 +221,7 @@ public final class SimCoop {
         SimCoopMap.register();
     }
 
-    /**
-     * Server thread: tells a guest why and drops it with the same words ("the owner left" -> "The owner left."). The
-     * bye packet's task can be dropped with the connection, so the guest also reads the reason off the disconnect.
-     */
+    /** Server thread: tells a guest why and drops it with the same words; the bye packet can be lost, so the guest also reads the disconnect text. */
     static void bye(ServerPlayer sp, String reason) {
         if (sp.connection == null) return;
         if (ServerPlayNetworking.canSend(sp, BYE.id())) ServerPlayNetworking.send(sp, new Bye(reason));
@@ -285,11 +276,7 @@ public final class SimCoop {
     private static List<String> lastMates = List.of();
     private static int lastMatesClass = -1;
 
-    /**
-     * The party's Sim Teammates for the tab. Alone in a boss fight the Spirit Leap menu offers all four classes he does
-     * not play, placed or not (SimLeap.targets), so the tab lists them too, as Hypixel's would: Fast Leap and every other
-     * tab reader find the Mage there (fastleap-sim-1120: "Mage not found" with no teammate placed).
-     */
+    /** The party's Sim Teammates for the tab: alone in a boss fight all four other classes are listed (as the Spirit Leap menu offers them), so Fast Leap finds them. */
     private static List<String> mates(Party p) {
         if (p.names().size() > 1 || !com.killer560.hub.bosssim.BossLeapSpots.active()) return SimTeammates.names();
         int cls = SimClasses.version();
@@ -311,10 +298,8 @@ public final class SimCoop {
     public static int[] holdsForTest() { return new int[]{holdsStarted, holdsAnswered, putBacks}; }
 
     /**
-     * Server thread, from every sim teleport: a co-op guest's client has to wait for the landing's chunks like his
-     * does, but nothing on the guest may write its position. So the guest is told to hold its loading screen
-     * ({@link Arrive}) and, until it answers, THIS server puts it back on the spot whenever it has fallen below it -
-     * the same server-side teleport every sim landing is. No-op for him, a sim miniboss or a vanilla client.
+     * Server thread, from every sim teleport: the guest is told to hold its loading screen ({@link Arrive}) and, until
+     * it answers, this server puts it back on the spot whenever it falls below it. No-op for the host, a miniboss or a vanilla client.
      */
     static void hold(ServerPlayer sp, double x, double y, double z) {
         if (isHost(sp) || sp.connection == null || !ServerPlayNetworking.canSend(sp, ARRIVE.id())) return;
@@ -348,8 +333,7 @@ public final class SimCoop {
                 it.remove();
                 continue;
             }
-            // Below the spot and still over it: it fell through chunks its client did not have yet. One sideways was a
-            // later teleport or its own walk, never put back.
+            // Below the spot and still over it: fell through chunks its client lacked; a sideways move is never put back.
             double dx = sp.getX() - h.x, dz = sp.getZ() - h.z;
             if (sp.getY() < h.y - 0.2 && dx * dx + dz * dz < 4 && ticks - h.lastPut >= PUT_EVERY
                     && sp.level() instanceof ServerLevel level) {
@@ -401,11 +385,7 @@ public final class SimCoop {
 
     private static volatile List<Spot> spots = List.of();
 
-    /**
-     * Every co-op guest (not him, no miniboss) as the server had it on its last tick; empty in single player, so a rule
-     * that loops over it costs nothing there. Read on the client thread by rules written round {@code client.player}
-     * (rooms entered, the tab's visited puzzles, pads): each also runs for these.
-     */
+    /** Every co-op guest (not the host, no miniboss) as the server had it last tick; empty in single player. Read on the client thread. */
     public static List<Spot> guestSpots() { return spots; }
 
     private static void updateSpots(List<ServerPlayer> players, boolean on) {
@@ -420,12 +400,7 @@ public final class SimCoop {
         spots = out;
     }
 
-    /**
-     * A use / click event that is a co-op GUEST's packet on this client's sim server (server thread, a ServerPlayer that
-     * is not him and not a miniboss). The sim's click rules were written for his client's own event (level client side,
-     * {@code player == client.player}); each also takes this one, and acts for that guest. Read-only: the host's server
-     * still does every write.
-     */
+    /** A use / click event that is a co-op GUEST's packet on this client's sim server (server thread, not the host, not a miniboss); read-only, the host's server does every write. */
     public static boolean isGuestUse(net.minecraft.world.entity.player.Player player, net.minecraft.world.level.Level level) {
         return !level.isClientSide() && player instanceof ServerPlayer sp && !isHost(sp) && !SimMiniboss.isPlaced(sp)
                 && SimState.isActive() && Minecraft.getInstance().getSingleplayerServer() == level.getServer();

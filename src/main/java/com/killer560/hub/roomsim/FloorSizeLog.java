@@ -30,21 +30,9 @@ import java.util.Set;
 import com.killer560.hub.util.ModLog;
 
 /**
- * Records how big a real floor actually is, so the sim's generator can stop guessing.
- *
- * <p>killer560 (2026-09-28): "i can load in a full run of an entrance through f7 as those will be the only map
- * sizes so long as you can log the overall size and what floor it is."
- *
- * <p>{@link SimFloorGen}'s per-floor room counts are estimates I wrote down because this mod had nothing better
- * - and an estimate in a generator is worse than it looks, because every floor it produces is subtly the wrong
- * shape and nothing about it announces that. One real run per floor replaces the whole table with measurements.
- *
- * <p>It records the things the generator actually needs and nothing else: how many rooms, how far across the
- * grid they reach, how many puzzles, and how many rooms stand between the entrance and the blood door. That
- * last one is the number behind his 2-8 slider, and it is the one I had least basis for.
- *
- * <p>Samples accumulate per floor rather than overwriting, because floors vary between runs - one F7 is a data
- * point, not the answer, and a range is the honest output.
+ * Records how big a real floor is, to replace {@link SimFloorGen}'s estimated per-floor sizes with measurements: room
+ * count, grid extent, puzzles, traps, and cells between the entrance and the blood door (behind the 2-8 slider).
+ * Samples accumulate per floor, since floors vary between runs.
  */
 public final class FloorSizeLog {
 
@@ -57,7 +45,7 @@ public final class FloorSizeLog {
     /** One sample per dungeon, so re-entering the same run does not count twice. */
     private static String lastSampledKey;
 
-    /** Ticks between checks. The layout fills in as the map is revealed, so there is no point looking often. */
+    /** Ticks between checks; the layout fills in as the map is revealed. */
     private static final int CHECK_INTERVAL = 40;
 
     private static int tickCounter;
@@ -83,7 +71,6 @@ public final class FloorSizeLog {
         String floor = DungeonState.getFloor();
         if (floor == null || floor.isBlank()) return;
 
-        // Which grid cells hold a room, and which room each belongs to.
         Set<Integer> roomCells = new HashSet<>();
         Map<Integer, Integer> cellToRoom = new HashMap<>();
         int minGx = Integer.MAX_VALUE;
@@ -104,7 +91,7 @@ public final class FloorSizeLog {
         }
         if (roomCells.isEmpty()) return;
 
-        // Distinct rooms, not cells: a 2x2 room covers four cells and is still one room.
+        // Distinct rooms, not cells (a 2x2 covers four).
         Set<Integer> rooms = new HashSet<>(cellToRoom.values());
 
         int puzzles = 0;
@@ -123,7 +110,7 @@ public final class FloorSizeLog {
             }
         }
 
-        // Blood, the entrance and the fairy room are given on every floor, so they do not count - his rule.
+        // Blood, the entrance and the fairy room are on every floor, so they do not count.
         Set<Integer> free = new HashSet<>();
         if (entranceRoom != null) {
             free.add(entranceRoom);
@@ -140,9 +127,7 @@ public final class FloorSizeLog {
         int cellsToBlood = entranceRoom == null || bloodRoom == null
                 ? -1 : distanceBetween(layout, cellToRoom, entranceRoom, bloodRoom, free);
 
-        // Only once the map looks fully revealed. Sampling a half-discovered floor would record a smaller
-        // dungeon than the one he actually ran, and a table built from those would be wrong in the direction
-        // that looks plausible.
+        // Only once the map looks fully revealed; a half-discovered floor would record a smaller dungeon.
         if (entranceRoom == null || bloodRoom == null) return;
 
         String key = floor + ":" + rooms.size() + ":" + cellsToBlood;
@@ -170,29 +155,15 @@ public final class FloorSizeLog {
     }
 
     /**
-     * Grid CELLS from the entrance to the blood door.
-     *
-     * <p>killer560 (2026-09-28): "it shouldd be in cells not rooms." I had it counting rooms, so a 2x2 in the
-     * way cost one step. Cells is the right unit and the correction matters: a 2x2 is two cells of walking
-     * whichever way you cross it, and the number is meant to describe how far the blood door is, not how many
-     * room names you pass on the way.
-     *
-     * <p>So this walks cells, stepping between adjacent room cells only where the cell between them is a door.
-     * Cells of the same room connect freely - crossing a 2x2 is real distance, but it needs no door.
-     *
-     * <p>killer560 (2026-09-28): "the max is 8 if you do not count blood green room or fairy. It cannot be
-     * more." My first version counted every cell the path crossed, including the entrance's own and blood's
-     * own, which is why it reported up to ten and disagreed with him. Those three rooms are given on every
-     * floor, so counting them measures the floor's furniture rather than how far the blood door is.
-     *
-     * <p>{@code freeRooms} are the rooms that do not count: their cells are still WALKED, because you do walk
-     * through them, they are simply not added to the total.
+     * Grid CELLS (not rooms) from the entrance to the blood door: steps between adjacent room cells only where the
+     * cell between them is a door; cells of one room connect freely. {@code freeRooms} are walked but add nothing to
+     * the total.
      */
     private static int distanceBetween(DungeonLayout layout, Map<Integer, Integer> cellToRoom,
                                        int fromRoom, int toRoom, Set<Integer> freeRooms) {
         Map<Integer, Integer> dist = new HashMap<>();
         Deque<Integer> queue = new ArrayDeque<>();
-        // Start from every cell of the entrance at distance zero: the room itself costs nothing to be in.
+        // Every cell of the entrance starts at distance zero.
         for (Map.Entry<Integer, Integer> e : cellToRoom.entrySet()) {
             if (e.getValue() == fromRoom) {
                 dist.put(e.getKey(), 0);
@@ -211,12 +182,11 @@ public final class FloorSizeLog {
                 int next = nz * DungeonLayout.GRID + nx;
                 Integer otherRoom = cellToRoom.get(next);
                 if (otherRoom == null || dist.containsKey(next)) continue;
-                // Within one room there is no door to pass; between two rooms there has to be one, or they
-                // merely sit side by side with a wall between them.
+                // No door inside one room; between two rooms there must be one.
                 boolean sameRoom = otherRoom.equals(cellToRoom.get(cell));
                 int between = (gz + step[1] / 2) * DungeonLayout.GRID + (gx + step[0] / 2);
                 if (!sameRoom && !layout.isDoor(between)) continue;
-                // A cell in one of the given rooms is crossed for free - it is on the way, not on the count.
+                // Cells of a free room are crossed at no cost.
                 int cost = freeRooms.contains(otherRoom) ? 0 : 1;
                 dist.put(next, dist.get(cell) + cost);
                 queue.add(next);

@@ -12,14 +12,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Keeps {@link SimFloorLayout}'s "which rooms were on recent floors" memory across game restarts.
- *
- * <p>killer560 (2026-10-04): "It still feels like just about the exact same rooms every run." The recency map
- * lived only in memory, so every launch began with none and the first floors of each session leaned on the same
- * favorites. Kept in its own class rather than in {@link SimFloorLayout}, which deliberately has no Minecraft
- * or Fabric classes under it so the generator can be run outside the game.
- */
+/** Keeps {@link SimFloorLayout}'s recent-rooms memory across restarts; separate because that class has no Minecraft or Fabric classes under it. */
 public final class SimRecencyStore {
 
     private static final Path PATH =
@@ -43,7 +36,7 @@ public final class SimRecencyStore {
             }
             SimFloorLayout.restoreRecency(saved);
         } catch (Exception ignored) {
-            // Unreadable file: start with no memory, which is exactly what used to happen every launch.
+            // Unreadable file: start with no memory.
         }
     }
 

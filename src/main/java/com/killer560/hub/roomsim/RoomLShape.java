@@ -6,15 +6,9 @@ import com.killer560.hub.util.ModLog;
 import org.slf4j.Logger;
 
 /**
- * Which quarter of an L room's 2x2 capture is NOT the room - the one place that is decided.
- *
- * <p>An L is captured as its 2x2 bounding box, and the quarter it does not occupy holds whatever stood there the
- * day it was scanned: nothing, or a neighboring room. The single-room map, the room index, the paste and the spawn
- * all need the same answer, and they each used to get it from {@code SimBuilder.lMissingTile}'s "fewest blocks in
- * y 66..99" - which reads a PIT as missing. Lava Ravine's real quarter is a ravine, mostly air in that band, so
- * a capture with Entrance in its fourth quarter (killer560's, 2026-10-13) had the ravine dropped from the map and
- * Entrance kept: the map drew the L a quarter turn off what was built, he stood "outside" it, and the sidebar fell
- * back to "Room: Entrance". Market had the same fault with Chains in its fourth quarter.
+ * Which quarter of an L room's 2x2 capture is NOT the room - the one place that is decided for the single-room map,
+ * the room index, the paste and the spawn. The quarter holds whatever stood there when scanned: nothing, or a
+ * neighboring room. "Fewest blocks in y 66..99" is not enough, since it reads a pit (Lava Ravine's ravine) as missing.
  *
  * <p>The evidence, strongest first, all read off the capture:
  * <ol>
@@ -22,10 +16,8 @@ import org.slf4j.Logger;
  *       whose core is ANOTHER room's is a neighbor, and when three tiles carry this room's own cores the fourth
  *       is the missing one;</li>
  *   <li>a tile with no block at all in the whole capture band;</li>
- *   <li>the old rule, the emptiest tile in y 66..99, logged, for a capture neither of those settles.</li>
+ *   <li>the emptiest tile in y 66..99, logged, for a capture neither settles.</li>
  * </ol>
- * Checked 2026-10-14 on all eleven bundled L captures and on the Mod Only Test copy of Lava Ravine: rule 1 or 2
- * settles every one.
  */
 public final class RoomLShape {
 
@@ -34,7 +26,7 @@ public final class RoomLShape {
     private RoomLShape() {
     }
 
-    /** Tiles across a captured size - {@code RoomLibrary.footprint}'s inverse, as everywhere else. */
+    /** Tiles across a captured size. */
     static int tiles(int size) { return Math.max(1, (size - 1) / (RoomLibrary.TILE + 1)); }
 
     /**
@@ -110,15 +102,11 @@ public final class RoomLShape {
         return new int[]{best / 2, best % 2};
     }
 
-    /**
-     * The missing quarter turned to the paste rotation: which of the PLACED room's tiles ({@code {tx, tz}} from its
-     * anchor cell, the footprint {@link RoomPlacer#rotateLocal} gives) is not the room. Null for a room that is not
-     * an L.
-     */
+    /** The missing quarter turned to the paste rotation: which PLACED tile ({@code {tx, tz}} from its anchor cell) is not the room. Null for a non-L. */
     public static int[] missingTilePasted(RoomLibrary.Room room, int rotation) {
         int[] m = missingTile(room);
         if (m == null) return null;
-        // A 2x2 box turned about its own middle: the same mapping rotateLocal applies to blocks, on tiles.
+        // The mapping rotateLocal applies to blocks, on tiles.
         return switch (Math.floorMod(rotation, 360)) {
             case 90 -> new int[]{1 - m[1], m[0]};
             case 180 -> new int[]{1 - m[0], 1 - m[1]};

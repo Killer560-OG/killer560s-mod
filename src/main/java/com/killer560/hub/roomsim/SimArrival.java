@@ -15,9 +15,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Every place the sim puts him (a floor's entrance, a single room, /goto, a boss phase, death's way home) lands here
- * (simspawn-1104, killer560 2026-11-04: "sometimes spawning into an area i am put into walls or blocks and it takes
- * forever to load and the loading bar never updates").
+ * Every place the sim puts him (a floor's entrance, a single room, /goto, a boss phase, death's way home) lands here.
  *
  * <p>Two halves. On the SERVER the spot is checked: feet and head free of anything with a collision shape or fluid,
  * something solid underfoot; a spot that fails (the boss's fixed spawns against a capture whose floor sits elsewhere,
@@ -69,15 +67,14 @@ public final class SimArrival {
     /**
      * Server thread: every sim landing's teleport. A server-side teleport moves him, and {@code ChunkMap.tick} moves the
      * chunks he is SENT, but the chunk TICKETS (DistanceManager) follow him only through {@code ChunkMap.move}, which
-     * vanilla calls when his client's next movement packet arrives. A client still in its world-load wait sends none:
-     * it waits for its own chunk, which is never sent, because a chunk is sent only once it ticks and nothing tickets
-     * the landing (simchunk-1105: a floor from the title on 26.2 sat at ticket level 33 with his tickets still at the
-     * login spot, 9 chunks away, until a 15 s timeout). So the tickets are moved here, as vanilla does for a camera.
+     * vanilla calls when his client's next movement packet arrives. A client still in its world-load wait sends none and
+     * waits for a chunk that is never sent (nothing tickets the landing), so the tickets are moved here, as vanilla does
+     * for a camera.
      */
     static void teleport(ServerPlayer sp, ServerLevel level, double x, double y, double z, Set<Relative> relatives,
                          float yaw, float pitch) {
         move(sp, level, x, y, z, relatives, yaw, pitch);
-        // A co-op guest's own client gets the same hold, kept from the host's server (SimCoop.hold); nothing for him.
+        // A co-op guest's client gets the same hold (SimCoop.hold).
         SimCoop.hold(sp, x, y, z);
     }
 
@@ -234,8 +231,7 @@ public final class SimArrival {
         if (missedChunks && near && (drop > 0.2 || drop > 1e-3 && !ground)) {
             rest = 0;
             if (replaced || server == null || uuid == null) return;   // the put-back is on its way
-            // He fell while the chunks were on their way: put him back on the spot. The
-            // rotation is kept relative, so his look is untouched.
+            // He fell while the chunks were on their way: put him back (rotation relative, so his look is untouched).
             replaced = true;
             server.execute(() -> {
                 ServerPlayer sp = server.getPlayerList().getPlayer(uuid);
@@ -245,9 +241,9 @@ public final class SimArrival {
             });
             return;
         }
-        // One tick of falling before the floor came in draws the server's own put-back a tick later: let go only once he has
-        // rested on the floor, or an AP3 start is thrown off by it (s4menustart-1202: S4 from the Change Phase menu). With the
-        // chunks there from the first tick only his first own move is waited for: until it the client reads onGround false.
+        // One tick of falling draws the server's own put-back a tick later: let go only once he has rested on the floor,
+        // or an AP3 start is thrown off. With the chunks there from the first tick only his first own move is waited
+        // for (until it the client reads onGround false).
         rest = ground ? rest + 1 : 0;
         if (near && rest < (missedChunks ? 2 : 1) && ++settle <= (missedChunks ? SETTLE_TICKS : 3)) return;
         if (pending == at) pending = null;

@@ -22,34 +22,22 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * A sim floor WITH MOBS (killer560, Doc 2026-11-01, "SIM MOB SPAWNS": "There should be an option for it to have mobs or not
- * have mobs when you create it. Make it so if they choose to generate a map with mobs then the wither doors and blood doors
- * are there and you have to get the key from killing the mobs in the room prior to it. The key should not go into the
- * inventory it should just be known they have it. Also make it so fels can spawn for the mobs.").
- *
- * <p>With it on, a generated floor gets, on top of the floor it always was:
+ * A sim floor with mobs. On, a generated floor gets:
  * <ul>
- *   <li><b>Mobs</b> in every mob room at GO ({@link SimLiveMobs}: {@link #PER_TILE} starred mobs a tile, one HP, standing,
- *       a miniboss in a miniboss room) and <b>Fels</b> beside some of them ({@link SimMobs#spawnFelLive}): a black skull on
- *       the ground that becomes an upside-down enderman when a player comes within {@link SimMobs#FEL_WAKE_RADIUS}.
- *       A room clears when its last starred mob dies, so clear-on-entry is off.</li>
- *   <li><b>Wither doors and the Blood door</b> on the path from the Entrance to Blood (the wiki: "The path to the Blood Room
- *       is guarded by a series of Wither Doors and ends at the Blood Door"). Each door after the first needs a key from a
- *       mob room before it: the room before a wither door holds a Wither Key, the last mob room before Blood the Blood Key
- *       ({@link SimKeyRoom}). The key drops where the room's last starred mob died and is the team's once someone walks
- *       near it ({@link SimKeys}: "has obtained Wither Key!"), never an inventory item. A door whose rooms before it have no
- *       mobs to give a key stays open, so every floor can be finished.</li>
- *   <li><b>The Fairy door</b> on that path is shut (coal) until the run starts and opens by itself 1.5 s after GO, as
- *       Hypixel's does (docs/LESSONS-DUNGEONS.md: "usually coal until the run starts and opens 1-2 s after").</li>
- *   <li><b>Hypixel's lines</b>, at Hypixel's moments: "Starting in 1 second.", Mort's opening line at GO, and "The BLOOD
- *       DOOR has been opened!". Nothing else the sim says changes.</li>
+ *   <li>starred mobs in every mob room at GO ({@link SimLiveMobs}, {@link #PER_TILE} a tile) and Fels beside some
+ *       ({@link SimMobs#spawnFelLive}); a room clears when its last starred mob dies, so clear-on-entry is off;</li>
+ *   <li>wither doors and the Blood door on the Entrance-to-Blood path, each after the first needing a key from the mob
+ *       room before it ({@link SimKeyRoom}); the key drops where the last starred mob died and is the team's once
+ *       someone walks near ({@link SimKeys}), never an inventory item; a door with no mobs to give a key stays open;</li>
+ *   <li>the Fairy door on that path shut until GO, opening by itself 1.5 s later;</li>
+ *   <li>Hypixel's lines at its moments: "Starting in 1 second.", Mort's opening line, "The BLOOD DOOR has been opened!".</li>
  * </ul>
- * Off, a floor is exactly what it was: no mobs, every room clears on entry, no wither doors, a Blood door with no key.
+ * Off, a floor has no mobs, every room clears on entry, no wither doors, and a Blood door with no key.
  */
 public final class SimMobFloor {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-sim");
-    /** Starred mobs a tile in a floor with mobs (the sim's live-mob default, as testkit 1020-sim-300 plays it). */
+    /** Starred mobs a tile in a floor with mobs. */
     public static final int PER_TILE = 2;
     /** Ticks after GO the Fairy door opens by itself (Hypixel: 1-2 s after "Starting in 1 second."). */
     static final int FAIRY_OPEN_TICKS = 30;
@@ -78,8 +66,7 @@ public final class SimMobFloor {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("SimMobFloor.tick", SimMobFloor::tick));
         net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback.EVENT.register((d, r) ->
                 d.register(ClientCommands.literal("simmobs")
-                        // Bare: says which way it is (a node with children and no executes answers "Unknown or
-                        // incomplete command", CLAUDE.md).
+                        // Bare form says the state (a node with children and no executes answers "Unknown or incomplete command").
                         .executes(ctx -> {
                             ModChat.send("Sim", ModChat.text("Mobs are " + (enabled ? "on" : "off")
                                     + " for the next floor - /simmobs on|off"));
@@ -95,7 +82,7 @@ public final class SimMobFloor {
         return 1;
     }
 
-    /** Whether the next generated floor has mobs, keys and wither doors. Kept for the session (the menu remembers it too). */
+    /** Whether the next generated floor has mobs, keys and wither doors. */
     public static void setEnabled(boolean on) {
         boolean was = enabled;
         enabled = on;
@@ -133,10 +120,7 @@ public final class SimMobFloor {
     }
 
 
-    /**
-     * {@link SimRun#autoStart}, the floor built and published, before the countdown: the doors on the path to Blood. Client
-     * thread (reads the live map's layout); the doors are carved on the integrated server.
-     */
+    /** {@link SimRun#autoStart}, floor built, before the countdown: plans the doors on the path to Blood (client thread). */
     static void onFloorReady(Minecraft client) {
         releaseChunks(client);
         keyRooms.clear();
@@ -199,7 +183,7 @@ public final class SimMobFloor {
             doors.add(0, via[r]);
         }
         path.add(0, entrance);
-        // doors.get(i) leads INTO path.get(i + 1).
+        // doors.get(i) leads into path.get(i + 1).
         ArrayDeque<String> sources = new ArrayDeque<>();
         StringBuilder words = new StringBuilder();
         List<Integer> wither = new ArrayList<>();
@@ -229,7 +213,7 @@ public final class SimMobFloor {
             if (!isBlood && isMobRoom(type)) {
                 sources.push(name);
             }
-            // The room before this one on the path and the door between: what makes it discovered (SimKeyRoom).
+            // The room before this one and the door between: what makes it discovered (SimKeyRoom).
             BEFORE.put(name, new Object[]{layout.name(path.get(i - 1)), door});
             words.append(i > 1 ? " > " : "").append(name);
         }
@@ -318,12 +302,7 @@ public final class SimMobFloor {
     /** Chunks this floor forced, as {x, z}. */
     private static final List<int[]> FORCED = new java.util.concurrent.CopyOnWriteArrayList<>();
 
-    /**
-     * Keeps every chunk of the floor loaded while it has mobs. A sim mob is a {@code SimZombie}/{@code SimEnderman} - a
-     * subclass only while it stays in memory: a chunk that unloads saves it as a plain zombie or enderman and loads it back
-     * as one (vanilla AI, no Fel state, a sleeping Fel now visible and a woken skull a stale reference), and a Fel's skull
-     * the sim holds is no longer the entity in the world (doc-sim-1101: Knight's Fel never woke, 4 blocks from him).
-     */
+    /** Keeps every chunk of the floor loaded: an unloaded {@code SimZombie}/{@code SimEnderman} reloads as a plain vanilla mob and a Fel's held skull goes stale. */
     private static void forceChunks(Minecraft client, DungeonLayout layout) {
         MinecraftServer server = client.getSingleplayerServer();
         if (server == null) return;

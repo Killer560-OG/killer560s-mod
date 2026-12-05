@@ -11,31 +11,21 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Puts the right half of Hypixel's door piece over each doorway for the way the room is turned.
  *
- * <p>killer560 (2026-10-16), a solo Deuces in the sim: "this door isn't supposed to have almost any blocks above it".
- * Above the 3x4 opening and its one-row trim, a standard Catacombs doorway has a 5 wide, 3 high box (y 74..76) in the
- * wall plane and the layer one block in from it, and the library holds exactly two fillings of that box (sweep of the
- * shipped captures, sim-deuces-door-1016):
+ * <p>Above the 3x4 opening and its trim row, a standard Catacombs doorway has a 5 wide, 3 high box (y 74..76) in the
+ * wall plane and the layer one in from it, with exactly two fillings across the shipped captures:
  * <ul>
- *   <li><b>East and south doorways</b>, 106 of them: cyan terracotta in the wall plane, AIR one in - a recess over the
- *       trim. Deuces E0 is one.</li>
- *   <li><b>West and north doorways</b>, 101: stone in the wall plane and, one in, the same fifteen blocks every time -
- *       stone bricks, one stone, one mossy brick and four upside-down stairs - flush with the wall above the trim. Deuces
- *       W0, the doorway under its chest, is one in the capture, but on Hypixel it is Deuces' own doorway at every turn
- *       and is skipped here ({@link DeucesChestDoorway}, 2026-10-18).</li>
+ *   <li><b>East and south doorways:</b> cyan terracotta in the wall plane, AIR one in (a recess).</li>
+ *   <li><b>West and north doorways:</b> stone in the wall plane and, one in, the same fifteen blocks every time (stone
+ *       bricks, one stone, one mossy brick, four upside-down stairs), flush with the wall. Deuces' W0 holds it in the
+ *       capture but is its own doorway at every turn and is skipped ({@link DeucesChestDoorway}).</li>
  * </ul>
- * Not one east or south doorway has the fill and not one west or north the recess, in rooms captured at different turns
- * (88 of 122 captures are turned), with the same fifteen blocks to the stair (the north copy is the west one turned a
- * quarter, stairs facing north). Room design does not repeat block for block across dozens of rooms and follow the
- * WORLD's compass; this is the connector Hypixel pastes into a doorway, one asymmetric piece always laid the same way, so the
- * room west of a door gets the recess and the room east of it the fill.
+ * This holds in rooms captured at different turns, so it is the connector Hypixel pastes in, one asymmetric piece
+ * following the WORLD's compass (the room west of a door gets the recess, the east one the fill).
  *
- * <p>A capture therefore records whichever half its doorway faced on the day, and the sim carried that half round with
- * the room: a room pasted at 180 had the fill over its east doorways and the recess over its west ones, the opposite of
- * Hypixel at that turn, and at 90 or 270 half its doorways were wrong. So the paste swaps the box over each measured
- * doorway whose capture holds exactly one of the two standard fillings, to the filling for the side the doorway faces
- * in the world ({@link #overrides}). Any other doorway (Altar's, Spider's, Mossy's, Supertall's: 70 of the library's 278
- * measured) is the room's own and is left as captured. At rotation 0 nothing changes, so a capture pasted where it was taken is still
- * the capture.
+ * <p>A capture records whichever half its doorway faced that day, so a turned paste would carry the wrong half. The
+ * paste swaps the box over each measured doorway holding exactly one standard filling to the filling for the side it
+ * faces in the world ({@link #overrides}). Other doorways (Altar's, Spider's, Mossy's, Supertall's) are the room's own
+ * and stay as captured. At rotation 0 nothing changes.
  */
 public final class RoomDoorPieces {
 
@@ -50,10 +40,7 @@ public final class RoomDoorPieces {
     private static final String STAIR =
             "minecraft:stone_brick_stairs[facing=west,half=top,shape=straight,waterlogged=false]";
 
-    /**
-     * The fill one block in from a WEST wall, rows y 76, 75, 74, u -2..2 (u runs +Z), exactly as all 55 west copies hold
-     * it. Other sides are this turned: see {@link #fill}.
-     */
+    /** The fill one block in from a WEST wall, rows y 76, 75, 74, u -2..2 (u runs +Z). Other sides are this turned: see {@link #fill}. */
     private static final String[][] WEST_FILL = {
             {SB, SB, SB, STONE, SB},
             {SB, STAIR, STAIR, SB, MOSSY},
@@ -89,13 +76,13 @@ public final class RoomDoorPieces {
             int side = RoomDoors.sideOf(packed);
             int index = RoomDoors.indexOf(packed);
             if (DeucesChestDoorway.isDoorway(room, side, index)) {
-                continue;   // Deuces' own doorway, the same at every turn: DeucesChestDoorway pastes it
+                continue;   // DeucesChestDoorway pastes it
             }
             boolean capturedFill = westOrNorth(side);
             boolean worldFill = westOrNorth((side + turns) % 4);
             if (capturedFill == worldFill) continue;
             if (!matches(room, side, index, capturedFill)) {
-                continue;   // the room's own doorway, not the connector: left as captured
+                continue;   // the room's own doorway: left as captured
             }
             for (int k = 0; k <= 1; k++) {
                 for (int u = -HALF; u <= HALF; u++) {
@@ -143,18 +130,14 @@ public final class RoomDoorPieces {
      */
     static BlockState piece(int side, int k, int u, int y, boolean fill) {
         if (!fill) {
-            // By id, not Blocks.CYAN_TERRACOTTA: color blocks are named differently on 26.2 (see McBlocks).
+            // By id: color blocks are named differently on 26.2 (see McBlocks).
             return k == 0 ? RoomPlacer.resolve("minecraft:cyan_terracotta") : Blocks.AIR.defaultBlockState();
         }
         if (k == 0) return Blocks.STONE.defaultBlockState();
         return fill(side, u, y);
     }
 
-    /**
-     * {@link #WEST_FILL} for a doorway on {@code side}: the west piece turned clockwise onto it, which takes its u to -u
-     * on the north and east sides and keeps it on the south (worked from the paste's own clockwise turn, (x, z) to
-     * (-z, x), and matching the 46 captured north copies block for block).
-     */
+    /** {@link #WEST_FILL} for a doorway on {@code side}: the west piece turned clockwise onto it, which takes u to -u on the north and east sides and keeps it on the south. */
     private static BlockState fill(int side, int u, int y) {
         BlockState[][] west = westFill;
         if (west == null) {
@@ -178,11 +161,7 @@ public final class RoomDoorPieces {
         return s.rotate(turn);
     }
 
-    /**
-     * Capture position of the box over doorway {@code (side, index)}: {@code k} blocks in from the wall plane (which is
-     * {@code margin} in from the capture's edge, as {@link RoomDoors} measures), {@code u} along the wall from the
-     * tile's center.
-     */
+    /** Capture position of the box over doorway {@code (side, index)}: {@code k} blocks in from the wall plane ({@code margin} in, as {@link RoomDoors} measures), {@code u} along the wall from the tile's center. */
     static int[] at(RoomLibrary.Room room, int side, int index, int k, int u, int y) {
         int c = room.margin + RoomLibrary.TILE / 2 + index * (RoomLibrary.TILE + 1);
         int d = room.margin + k;

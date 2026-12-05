@@ -26,22 +26,13 @@ import java.util.zip.ZipInputStream;
 import com.killer560.hub.compat.McBlocks;
 
 /**
- * The real dungeon room database (140 known rooms - names, shapes, and secret positions) - killer560's
- * "get the room database from another mod" request, for both the Live Map's room-name identification and real
- * preloaded per-room Secret Waypoints.
+ * The dungeon room database (names, shapes, secret positions) for the Live Map's room names and per-room secret
+ * waypoints. Downloaded at runtime from the public, unauthenticated endpoint below into the config folder (never
+ * bundled) and re-downloaded only when its version hash changes.
  * <p>
- * Downloaded at runtime from {@code https://api.noamm.org/na/data/download} - the exact same public
- * endpoint the client fetches this from (read directly out of their real
- * {@code DataDownloader.kt}, not guessed); no authentication, so this is the same public data every
- * The reference user's game already downloads, just fetched into this mod's own config folder instead of
- * bundling/redistributing a copy in this repo - it stays current the same way the copy
- * does, checked against the real version-hash endpoint before re-downloading.
- * <p>
- * Room identification itself uses the real technique (from {@code ScanUtils.kt}), ported
- * faithfully: hash together the block at every Y level from 140 down to 12 at a room's grid position
- * (skipping a few "cosmetic variance" blocks - chests, pistons, fluids, fire, and any wood plank type -
- * by treating them as air for hashing purposes, since two copies of the same room can differ only in
- * those), then look the hash up against each room's own list of known valid hashes.
+ * A room is identified by hashing the block at every Y from 140 down to 12 at its grid position, with chests, pistons,
+ * fluids, fire and planks counted as air (copies of a room can differ only in those), then looking the hash up in each
+ * room's list of known cores.
  */
 public final class RoomDatabase {
 
@@ -58,13 +49,11 @@ public final class RoomDatabase {
 
     private static final long BASE_RETRY_BACKOFF_MS = 30_000L;
     private static final long MAX_RETRY_BACKOFF_MS = 10 * 60_000L;
-    /** Caps for the room-database zip (2026-09-16 security pass). The real archive is a few MB; these are
-     *  far above anything legitimate, so they only ever fire on a broken mirror or a zip bomb. */
+    /** Zip caps: far above the real archive (a few MB), so they only fire on a broken mirror or a zip bomb. */
     private static final long MAX_ZIP_BYTES = 64L * 1024 * 1024;
     private static final long MAX_EXTRACTED_BYTES = 256L * 1024 * 1024;
 
-    /** Cores Hypixel produced that the downloaded database lacks, by room name: Ice Fill's layouts change blocks in the
-     *  tile's center column, and killer560's 12-03 F7 had a third core (640497648, one block from a known one). */
+    /** Cores the downloaded database lacks, by room name (Ice Fill's layouts change blocks in the tile's center column). */
     private static final Map<Integer, String> EXTRA_CORES = Map.of(640497648, "Ice Fill");
     /** Inverse of 31 mod 2^32, to take one block's share back out of a core hash. */
     private static final int INV31 = -1108378657;
@@ -73,11 +62,7 @@ public final class RoomDatabase {
     private static Set<Integer> blockTokens;
 
     private static volatile Map<Integer, RoomEntry> byCoreHash;
-    /** Same entries as {@link #byCoreHash}, keyed by {@link RoomEntry#name} instead - added for
-     *  {@code com.killer560.hub.livemap.PartyMapIntel} (2026-09-21), which resolves a teammate-REPORTED room
-     *  name to the same real database entry local scanning would have found, so it draws with the same real
-     *  type/secrets-total instead of a guess. Built alongside {@code byCoreHash} in {@link #loadBlocking()};
-     *  read-only, additive - nothing about hash lookup changed. */
+    /** The same entries keyed by {@link RoomEntry#name}, for resolving a teammate-reported room name. */
     private static volatile Map<String, RoomEntry> byName;
     private static final AtomicBoolean loading = new AtomicBoolean(false);
     private static int loadAttempts = 0;
@@ -90,12 +75,8 @@ public final class RoomDatabase {
 
     public static boolean isReady() { return byCoreHash != null; }
 
-    /** Kicks off a background load if one isn't already running/done - safe to call every tick, it
-     *  no-ops once loaded.
-     *  <p>Real bug found and fixed (2026-09-14, code review): a failed load used to retry on the very
-     *  next call - i.e. EVERY client tick (callers invoke this before their own 250ms scan throttle),
-     *  each spawning a new thread, a new HTTP fetch, and a new stack trace in the log. Now at most one
-     *  load is ever in flight (compare-and-set) and failures back off 30s, 60s, 120s... capped at 10min. */
+    /** Starts a background load unless one is running or done; safe every tick. At most one load is in flight and
+     *  failures back off 30 s, 60 s, ... capped at 10 min. */
     public static void ensureLoading() {
         if (byCoreHash != null || System.currentTimeMillis() < nextAttemptAtMs) return;
         if (!loading.compareAndSet(false, true)) return;
@@ -110,9 +91,7 @@ public final class RoomDatabase {
         return map == null ? null : map.get(coreHash);
     }
 
-    /** @return the real room entry with this exact {@link RoomEntry#name}, or null if the database is not
-     *  loaded yet or no room has that name (an older/mismatched database, a typo'd report, ...). Never
-     *  throws on a bad or unknown name. */
+    /** @return the room with this exact name, or null if not loaded or unknown; never throws. */
     public static RoomEntry lookupByName(String name) {
         Map<String, RoomEntry> map = byName;
         return map == null || name == null ? null : map.get(name);
@@ -130,8 +109,7 @@ public final class RoomDatabase {
             try {
                 remoteHash = fetchText(VERSION_URL);
             } catch (IOException e) {
-                // 2026-09-14: an unreachable version endpoint no longer throws away a perfectly good
-                // previously-downloaded copy - use the local file if there is one.
+                // An unreachable version endpoint keeps the previously downloaded copy.
                 if (!Files.exists(dir.resolve("rooms-modern.json"))) throw e;
                 LOGGER.warn("[RoomDatabase] Version check failed ({}) - using cached local room database (version={})",
                         e.toString(), localHash);
@@ -190,7 +168,6 @@ public final class RoomDatabase {
         conn.setConnectTimeout(10_000);
         conn.setReadTimeout(20_000);
         try (InputStream in = conn.getInputStream()) {
-            // Version string: anything beyond a few KB is not what we asked for.
             return new String(in.readNBytes(4096), StandardCharsets.UTF_8).trim();
         }
     }
@@ -234,11 +211,7 @@ public final class RoomDatabase {
         Files.deleteIfExists(zipFile);
     }
 
-    /** Real room-identification hash -
-     *  same block-token rules, same {@code hash = hash*31 + tokenHash} accumulation, same y=140..12
-     *  scan range. Kotlin's {@code String.hashCode()} on the JVM IS {@code java.lang.String.hashCode()},
-     *  so this produces byte-for-byte the same hash the client computes for the same
-     *  blocks - no separate algorithm to get subtly wrong. */
+    /** Room core hash: {@code hash = hash*31 + tokenHash} over y=140..12, matching the database's own hashes. */
     public static int getCore(Level level, int x, int z) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, 0, z);
         int hash = 1;
@@ -252,11 +225,9 @@ public final class RoomDatabase {
     }
 
     /**
-     * The room whose known core is ONE block away from {@code core} in this column (y 60..100), when it is a PUZZLE
-     * room and no other room is: a puzzle's layout changes single blocks in the tile's center column, so a layout the
-     * database never saw leaves the room unknown for the whole run (Ice Fill, 12-03). The other 126 blocks must hash
-     * to a known core and the one changed block must be a real block, so a different room cannot match by accident.
-     * Only runs for a core that matched nothing, once per core and tile.
+     * The PUZZLE room whose known core is one block away from {@code core} in this column (y 60..100), when no other
+     * room is: puzzle layouts change single blocks in the center column. The changed block must be a real block, so
+     * another room cannot match by accident. Run only for a core that matched nothing.
      */
     public static RoomEntry lookupNear(Level level, int x, int z, int core) {
         Map<Integer, RoomEntry> map = byCoreHash;
@@ -305,11 +276,7 @@ public final class RoomDatabase {
         return name.hashCode();
     }
 
-    /**
-     * {@link #getCore} for a column that is not in a world - a room capture's - by the same rules and the same
-     * y 140..12 walk. {@code blockIdAt} gives the block id at a y ({@code "minecraft:air"} for anything the caller
-     * does not have).
-     */
+    /** {@link #getCore} for a column outside a world (a room capture's); {@code blockIdAt} may return null for air. */
     public static int coreOfColumn(java.util.function.IntFunction<String> blockIdAt) {
         int hash = 1;
         for (int y = 140; y >= 12; y--) {
@@ -319,21 +286,16 @@ public final class RoomDatabase {
         return hash;
     }
 
-    /** Real corner/rotation detection -
-     *  a room's roof always has a real {@code BLUE_TERRACOTTA} marker block at exactly one of its 4
-     *  corners, whose position identifies both the corner (for secret-coordinate translation) and the
-     *  room's rotation (corner index * 90 degrees). This overload checks one grid tile's own 32x32
-     *  footprint - the per-tile path (used by it for L-shaped rooms, and here as the fallback
-     *  for any room whose full tile set isn't known yet).
-     *  @return {@code [clayX, clayZ, rotationDegrees]}, or null if no corner marker was found (yet). */
+    /** A room's roof has a {@code BLUE_TERRACOTTA} marker at one of its 4 corners; which one gives the rotation
+     *  (corner index * 90) and the secret-coordinate origin. This overload checks one tile's own footprint (L rooms,
+     *  and rooms whose tile set is not known yet).
+     *  @return {@code [clayX, clayZ, rotationDegrees]}, or null if no marker was found (yet). */
     public static int[] findRotationAndCorner(Level level, int roomCenterX, int roomCenterZ, int roofHeight) {
         return findRotationAndCorner(level, roomCenterX, roomCenterZ, roomCenterX, roomCenterZ, roofHeight);
     }
 
-    /** Multi-tile version of {@link #findRotationAndCorner(Level, int, int, int)} - the
-     *  {@code UniqueRoom.findRotation} for non-L rooms: the marker sits at one of the 4 corners of the
-     *  bounding box spanning every tile center of the room ({@code min - 15} / {@code max + 15}).
-     *  Unloaded corners are skipped. @return {@code [clayX, clayZ, rotationDegrees]}, or null. */
+    /** Multi-tile version: the marker sits at a corner of the box spanning every tile center ({@code min - 15} /
+     *  {@code max + 15}). Unloaded corners are skipped. @return {@code [clayX, clayZ, rotationDegrees]}, or null. */
     public static int[] findRotationAndCorner(Level level, int minCenterX, int minCenterZ, int maxCenterX,
                                               int maxCenterZ, int roofHeight) {
         int h = 15;
@@ -344,13 +306,12 @@ public final class RoomDatabase {
         int[][] corners = {
                 {minX, minZ}, {maxX, minZ}, {maxX, maxZ}, {minX, maxZ}
         };
-        // Which way is "out of the room" from each corner, on x and on z.
+        // Outward direction from each corner, on x and z.
         int[][] outward = {
                 {-1, -1}, {1, -1}, {1, 1}, {-1, 1}
         };
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        // roofHeight is the highest block at a tile CENTER; a roof decoration there can stand one above the marker
-        // row (Gold's gold block, goldessence-1118: roof 100, marker 99, so no rotation and no waypoints).
+        // roofHeight is the highest block at a tile center; a roof decoration there can stand one above the marker row.
         for (int dy = 0; dy <= 1; dy++) {
             int y = roofHeight - dy;
             for (int i = 0; i < 4; i++) {
@@ -366,15 +327,10 @@ public final class RoomDatabase {
     }
 
     /**
-     * Whether a roof corner is a corner of the whole ROOM and not just of one of its tiles: the block one step out
-     * of the tile on each axis, at roof height, is the 1-block gap between rooms (air). Inside a multi-tile room that
-     * step lands on the roofed join to the next tile instead. Hallway (2026-10-19) has a blue terracotta stripe along
-     * its roof edge that runs past the join between its first two tiles, so while the map knew only three of its
-     * four tiles the per-tile fallback took the second tile's corner for the marker: same rotation, origin one tile
-     * (32 blocks) off, and every route node and secret waypoint drawn 32 blocks down the room. Mossy, Pipes, Pit,
-     * Quartz Knight and Waterfall have the same stripe at a tile join. Checked against every capture in
-     * {@code rooms/}: all 133 real corner markers have air on both outward sides, and 12 of the 13 tile-join blue
-     * blocks do not. A neighbor in an unloaded chunk is not held against the corner.
+     * Whether a roof corner is a corner of the whole room, not just of one tile: one step out on each axis at roof
+     * height is the air gap between rooms, whereas inside a multi-tile room it is the roofed join. Some rooms (Hallway,
+     * Mossy, Pipes, Pit, Quartz Knight, Waterfall) have a blue stripe at a tile join that the per-tile fallback would
+     * take for the marker, putting the origin a tile off. A neighbor in an unloaded chunk is not held against it.
      */
     private static boolean isOuterRoofCorner(Level level, int x, int y, int z, int dx, int dz) {
         BlockPos sideX = new BlockPos(x + dx, y, z);
@@ -383,9 +339,7 @@ public final class RoomDatabase {
         return !ChunkCacheManager.isLoadedOrCached(level, sideZ) || level.getBlockState(sideZ).isAir();
     }
 
-    /** @return how many grid tiles a room of this database {@code shape} ("1x1", "1x2", "1x3", "1x4",
-     *  "2x2", "L") covers - the {@code RoomShape.tileCount}; 4 (the largest real room) when the
-     *  shape is missing or unrecognized. */
+    /** @return the grid tiles a database {@code shape} ("1x1", "1x2", "1x3", "1x4", "2x2", "L") covers; 4 if missing or unknown. */
     public static int shapeTileCount(String shape) {
         if (shape == null) return 4;
         return switch (shape) {
@@ -396,50 +350,17 @@ public final class RoomDatabase {
         };
     }
 
-    /** Real relative-to-absolute secret coordinate transform own
-     *  {@code ScanUtils.getRealCoord}.
-     *  <p>
-     *  killer560, 2026-09-20: "white hitboxes really far away, off centered from the actual teleport maze
-     *  area", plus Water Board / Boulder / Ice Path "don't appear at all" - all four at rotation 270.
-     *  <b>The rotation has to be NEGATED here.</b> {@link #findRotationAndCorner} returns
-     *  {@code cornerIndex * 90} exactly, but
-     *  the reference never feeds that value straight into {@code getRealCoord} - every single call site
-     *  passes {@code 360 - rotation} first ({@code DungeonWaypoints.getRoomData}, {@code TrapHelper:45},
-     *  and every puzzle solver: {@code WaterBoardSolver:48}, {@code IcePathSolver:44},
-     *  {@code QuizSolver:52}, {@code TeleportMazeSolver:30}, {@code IceFillSolver:30}, with Boulder and
-     *  Creeper Beams using {@code 360 - r + 180} because their data is center-mirrored). We were passing
-     *  the raw value, which is the correct rotation only where it equals its own negation - i.e. exactly
-     *  at 0 and 180, which is why those two rotations always worked and 90/270 never did.
-     *  <p>
-     *  Proof, corner index 1 (clay at {@code maxX+15, minZ-15}, the room's NE corner, rotation 90) on a
-     *  1x1 room centered (cx, cz): relative coordinates in this database are all non-negative offsets that
-     *  run INTO the room ({@code x} 1..122, {@code z} 1..60 across all 140 rooms), so a relative
-     *  {@code (rx, rz)} must land inside {@code [cx-15, cx+15] x [cz-15, cz+15]}. Raw:
-     *  {@code rotate(rx, rz, 90) = (rz, -rx)}, giving {@code (cx+15+rz, cz-15-rx)} - outside the room on
-     *  BOTH axes for every non-zero coordinate. Negated: {@code rotate(rx, rz, -90) = (-rz, rx)}, giving
-     *  {@code (cx+15-rz, cz-15+rx)} - which sweeps the room exactly. The independent implementation
-     *  agrees: its {@code Rotations.WEST} (clay {@code +15,-15}, the same NE corner) uses
-     *  {@code rotateAroundNorth = (-z, x)}, and its {@code EAST} (SW corner) uses {@code (z, -x)} - the
-     *  pair we had swapped.
-     *  <p>
-     *  Kept as a negation at the call site rather than by renumbering the corners so the value stored by
-     *  the Live Map and printed in the logs still means the same thing. */
+    /** Relative-to-absolute secret coordinate transform. The rotation is NEGATED here: {@link #findRotationAndCorner}
+     *  returns {@code cornerIndex * 90}, but the database's relative offsets run into the room from the corner, which
+     *  only the negated turn does (raw only worked at 0 and 180). Kept as a negation rather than renumbering the corners
+     *  so the stored rotation keeps its meaning. */
     public static BlockPos toRealCoord(RoomEntry.Pos relative, int clayX, int clayZ, int rotationDegrees) {
         BlockPos rotated = rotate(relative.x, relative.y, relative.z, -rotationDegrees);
         return rotated.offset(clayX, 0, clayZ);
     }
 
-    /** Real absolute-to-relative secret coordinate transform - the exact inverse of {@link #toRealCoord},
-     *  needed by puzzle solvers (e.g. {@code WeirdosSolver}) that read a real LIVE entity's own world
-     *  position and need to reason about it in the room's own relative coordinate space (to then apply a
-     *  further relative-space offset before converting back).
-     *  <p>
-     *  Rotates by {@code +rotationDegrees} because {@link #toRealCoord} rotates by {@code -rotationDegrees}
-     *  (see its note). A pure real -> relative -> real round trip came out right even while both halves
-     *  were inverted, which is why nothing screamed about this before; what was wrong at 90/270 is any
-     *  offset applied in relative space in between (Weirdos Solver's {@code relative.x += 1} chest nudge
-     *  went a quarter turn the wrong way) and, far more visibly, every FIXED relative coordinate fed
-     *  straight into {@link #toRealCoord}. */
+    /** Absolute-to-relative transform, the inverse of {@link #toRealCoord} (rotates by {@code +rotationDegrees}), for
+     *  solvers that offset a live position in room space. */
     public static RoomEntry.Pos toRelativeCoord(BlockPos real, int clayX, int clayZ, int rotationDegrees) {
         BlockPos offset = real.offset(-clayX, 0, -clayZ);
         BlockPos unrotated = rotate(offset.getX(), offset.getY(), offset.getZ(), rotationDegrees);
@@ -450,9 +371,7 @@ public final class RoomDatabase {
         return result;
     }
 
-    /** The {@code ScanUtils.BlockPos.rotate}, unchanged - note {@code 90} here is a
-     *  COUNTER-clockwise quarter turn in Minecraft's top-down frame (+x east, +z south), so callers that
-     *  want "turn the room's own frame clockwise by the corner index" pass the negated angle. */
+    /** {@code 90} is a counter-clockwise quarter turn in the top-down frame (+x east, +z south). */
     private static BlockPos rotate(int x, int y, int z, int degrees) {
         int normalized = ((degrees % 360) + 360) % 360;
         return switch (normalized) {

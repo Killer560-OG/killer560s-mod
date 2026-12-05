@@ -15,28 +15,16 @@ import net.minecraft.world.phys.Vec3;
 
 
 /**
- * The Mage's left-click beam (Mage Staff). Since simclasses-1116 the sim has every class ({@link SimClasses},
- * {@link SimClassAbilities}); this beam fires only while his Sim Class is Mage.
- *
- * <p>killer560 (2026-09-28): "make it so the only class you can be is mage with the left. Click beam. It does
- * not need the sheep or the ultimate just the beam you can make it so all mobs have one HP and all damage does
- * some amount that will one tap every mob".
- *
- * <p>So this is deliberately not a class system. There is one class, it has one attack, and that attack always
- * kills. That is enough to practice a clear - the thing being practiced is the route and the order you kill
- * things in, not the damage numbers - and every piece of it that is not needed is a piece that can be wrong.
- *
- * <p>The beam is hitscan along the look vector, stopping at the first wall. Mobs in the sim have one health, so
- * "damage that one taps" is any damage at all; this uses a large number anyway so that a mob which somehow kept
- * its real health still dies rather than silently surviving and making the sim feel broken.
+ * The Mage's left-click beam (Mage Staff); fires only while the Sim Class ({@link SimClasses},
+ * {@link SimClassAbilities}) is Mage. Hitscan along the look vector, stopping at the first wall; the damage is a large
+ * number so a mob that kept its real health still dies.
  */
 public final class SimClass {
 
-    /** How far the beam reaches. Long enough to cross a room, short enough not to clear the next one. */
+    /** How far the beam reaches: across a room, not into the next. */
     private static final double BEAM_RANGE = 30.0;
 
-    /** How much a mob's hitbox is forgiven by. A bare line misses something you were clearly aiming at; this
-     *  widens the target rather than widening the beam, which is what stops it being a box. */
+    /** How much a mob's hitbox is widened (the target, not the beam). */
     private static final double BEAM_RADIUS = 0.6;
 
     /** Far above any sim mob's health, so nothing survives a hit it visibly took. */
@@ -62,20 +50,13 @@ public final class SimClass {
             return;
         }
         boolean attacking = client.options.keyAttack.isDown();
-        // On the PRESS, not while held. He said "left click beam", and a click is an edge - holding to spam was
-        // something I invented. It also mattered in testing: a beam that fires every few ticks while the key
-        // reads as held keeps shooting wherever the camera happens to point, which killed mobs all over the
-        // room and made every result depend on timing.
+        // On the PRESS, not while held: a held key would keep shooting wherever the camera points.
         boolean pressed = attacking && !wasAttacking;
         wasAttacking = attacking;
         redrawLingeringBeam(client);
         SimTerminator.tick();
         if (!pressed || tickCounter - lastBeamTick < SimAttackSpeed.meleeInterval()) return;
-        // THE TERMINATOR FIRES ON LEFT CLICK TOO, and the beam must not also go off.
-        //
-        // killer560 (2026-09-30): "it needs to function like a shortbow. So on left or right click it shoots
-        // 3 arrows". Holding the Terminator therefore takes the left click entirely - the mage beam is what
-        // you get with any OTHER item in hand.
+        // The Terminator takes the left click entirely; the beam is for any other item.
         var held = client.player == null ? null : client.player.getMainHandItem();
         if (held != null && SimTerminator.ITEM_ID.equals(
                 com.killer560.hub.cheatutils.CheatUtils.skyblockId(held))) {
@@ -84,55 +65,22 @@ public final class SimClass {
             }
             return;
         }
-        // And not immediately after an ability. killer560 (2026-09-30): "Dont make hyperion left click when i
-        // teleport as well." A right-click ability makes the client swing, which reads here as a left click
-        // and fired the beam on every teleport.
+        // Not right after an ability: a right-click ability makes the client swing, which reads as a left click.
         if (SimAbilities.usedAbilityRecently()) return;
-        // The beam is the Mage's Mage Staff passive; other classes swing as vanilla does (simclasses-1116).
+        // The beam is the Mage Staff passive; other classes swing as vanilla does.
         if (SimClasses.self().cls() != com.killer560.hub.dungeonclass.DungeonClass.MAGE) return;
         lastBeamTick = tickCounter;
         fire(client);
     }
 
-    /**
-     * Keeps the last beam on screen for a few ticks instead of one.
-     *
-     * <p>killer560 (2026-09-29): "for the mage beam have it last a bit longer." It was drawn once, in the tick
-     * it fired, and an ELECTRIC_SPARK lives well under half a second - so at 20 ticks a second the line was
-     * gone almost before he had finished the click that made it. Nothing about the hit depended on the
-     * drawing, so what he was judging his aim by was a flicker.
-     *
-     * <p>Re-emitted from the STORED endpoints rather than re-fired, which matters: re-running {@link #fire}
-     * would re-aim at wherever the camera has drifted to since and would hit again. This draws the same line
-     * the shot actually took, for as long as {@link #BEAM_LINGER_TICKS}, and the particles' own fade does the
-     * rest.
-     */
+    /** Keeps the last beam on screen for {@link #BEAM_LINGER_TICKS}, re-emitted from the stored endpoints (not re-fired, which would re-aim and hit again). */
     private static void redrawLingeringBeam(Minecraft client) {
         if (lingerTicks <= 0 || lingerFrom == null || lingerTo == null || client.level == null) return;
         lingerTicks--;
         drawBeam(client, lingerFrom, lingerTo);
     }
 
-    /**
-     * Fires the beam at the FIRST mob it reaches. Zero pierce.
-     *
-     * <p>killer560 (2026-09-28): "The beam has 0 pierce right". It did not - it hit everything in an
-     * axis-aligned box from the eye to the endpoint, which is not a corridor: look diagonally across a room and
-     * that box covers most of the room. In testing it was killing mobs behind the player and in far corners,
-     * which looked like the aim being broken and was really the shape being wrong.
-     *
-     * <p>Now it walks the actual ray, takes the nearest entity whose hitbox it crosses, and stops there - both
-     * at that mob and at the first wall, so it cannot reach into the next room through a door he has not opened.
-     */
-    /**
-     * Particles along the beam.
-     *
-     * <p>Client side, because it is a picture rather than a fact - nothing about the hit depends on it, and
-     * spawning particles through the server for something only he sees would be a packet per point.
-     *
-     * <p>Spaced by distance rather than a fixed count, so a short beam is not a dense clot and a long one is
-     * not a dotted line. Started slightly out from the eye, or the first particles sit inside his own head.
-     */
+    /** Particles along the beam: client side (a picture only), spaced by distance, started slightly out from the eye. */
     private static void drawBeam(Minecraft client, Vec3 from, Vec3 to) {
         Vec3 delta = to.subtract(from);
         double length = delta.length();
@@ -149,33 +97,27 @@ public final class SimClass {
     private static final double BEAM_PARTICLE_SPACING = 0.4;
     private static final double BEAM_PARTICLE_START = 1.0;
 
-    /**
-     * Ticks the beam keeps being re-drawn after the shot - see {@link #redrawLingeringBeam}.
-     *
-     * <p>Eight, which is a little under half a second and slightly shorter than the beam's own cooldown, so
-     * two shots in a row never overlap into one continuous line.
-     */
+    /** Ticks the beam is re-drawn after the shot ({@link #redrawLingeringBeam}); under the cooldown so two shots never merge. */
     private static final int BEAM_LINGER_TICKS = 8;
 
     private static Vec3 lingerFrom;
     private static Vec3 lingerTo;
     private static int lingerTicks;
 
+    /** Fires the beam at the FIRST mob whose hitbox the ray crosses, stopping at the first wall (zero pierce). */
     private static void fire(Minecraft client) {
         var player = client.player;
         Vec3 eye = player.getEyePosition();
-        // getLookAngle, not getViewVector: the view vector answers with ViewFreeze's held CAMERA while an auto is
-        // aiming, and a shot goes where the body is aimed - see SimAbilities.dashTarget.
+        // getLookAngle, not getViewVector: that one answers with ViewFreeze's held camera (see SimAbilities.dashTarget).
         Vec3 look = player.getLookAngle();
         Vec3 end = eye.add(look.scale(BEAM_RANGE));
 
-        // The wall first: nothing past it can be hit, so it shortens the search as well as stopping the beam.
+        // The wall first: nothing past it can be hit.
         BlockHitResult wall = client.level.clip(new ClipContext(
                 eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         Vec3 stop = wall != null && wall.getType() == HitResult.Type.BLOCK ? wall.getLocation() : end;
 
-        // A generous search box, then an exact ray test per candidate. The box is only a cheap way to avoid
-        // testing every entity in the world; it is NOT the hit shape, which is what went wrong before.
+        // The box only narrows the candidates; the exact ray test below is the hit shape.
         AABB search = new AABB(eye, stop).inflate(BEAM_RADIUS);
         Entity nearest = null;
         double nearestDist = Double.MAX_VALUE;
@@ -190,12 +132,7 @@ public final class SimClass {
                 nearest = e;
             }
         }
-        // The line he can see. killer560 (2026-09-28): "the sim needs to generate a particle line for the mage
-        // beam."
-        //
-        // Drawn to where the beam ACTUALLY stopped - the mob it hit, or the wall, or its full range - rather
-        // than always to maximum range. A beam whose particles overshoot the thing it killed would teach the
-        // wrong idea of its reach, and reach is most of what aiming one is.
+        // Drawn to where the beam actually stopped (mob, wall or full range), not always to maximum range.
         Vec3 visibleEnd = nearest != null
                 ? nearest.getBoundingBox().getCenter()
                 : stop;
@@ -205,8 +142,7 @@ public final class SimClass {
         lingerTicks = BEAM_LINGER_TICKS;
 
         if (nearest == null) {
-            // Nothing living in the way, so the beam ends on a block - which may be a Creeper Beams lantern
-            // across the room, out of reach of a left click on the block itself.
+            // Nothing living in the way: the beam ends on a block, maybe a Creeper Beams lantern out of click reach.
             com.killer560.hub.roomsim.puzzles.SimCreeperPuzzle.shotAlong(client, eye, look, BEAM_RANGE);
             return;
         }
@@ -219,12 +155,7 @@ public final class SimClass {
             var sp = server.getPlayerList().getPlayer(shooter);
             if (sp == null) return;
             if (level.getEntity(id) instanceof LivingEntity living && living.isAlive()) {
-                // playerAttack, NOT magic(). A sim mob has 1 HP, so SimMobs blocks every damage source with no
-                // entity behind it - otherwise a practice target suffocates on the ceiling before he reaches
-                // it. damageSources().magic() has neither an entity nor a direct entity, so it was classified
-                // as environmental and the beam was silently harmless: scenario 70 fired at a mob five blocks
-                // in front, with the client holding all four mobs, and nothing died. The sceptre and superboom
-                // already name the player here; these two call sites were left behind.
+                // playerAttack, NOT magic(): SimMobs blocks every damage source with no entity behind it.
                 living.hurtServer(level, level.damageSources().playerAttack(sp), BEAM_DAMAGE);
             }
         });

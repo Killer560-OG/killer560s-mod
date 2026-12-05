@@ -11,36 +11,15 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * Lays a floor out by fitting rooms' real doorways together.
+ * Lays a floor out by fitting rooms' real doorways together: start at the entrance, take an unused doorway, and
+ * find a room and rotation whose own doorway faces back through it.
  *
- * <p>killer560 (2026-09-29): "it still isnt generating a true map. It should read which rooms have doors where
- * and make sure that each room is reachable via going through doors into rooms. Some rooms only have one door
- * so they have to be at the end of a split like puzzles and trap and some other rooms. [...] But the rooms need
- * to be connected by doors."
+ * <p>Connectivity is by construction: a room is only placed by attaching it to a doorway of a placed room, so a
+ * one-door room takes a doorway and offers none, and puzzles and traps end branches without being told to.
  *
- * <p>The old generator grew a blob of cells and then knocked a hole through whatever wall lay between two of
- * them. Every room was reachable, but nothing about the floor came from the rooms: a puzzle ended up in the
- * middle with four holes in it, a room's own doorways opened onto solid rock, and the shape was a blob rather
- * than a dungeon. This grows the floor the way the doors allow instead - start at the entrance, take an unused
- * doorway, and find a room and a rotation whose own doorway faces back through it.
- *
- * <p><b>Connectivity is by construction.</b> A room is only ever placed by attaching it to a doorway of a room
- * already placed, so there is no such thing as an unreachable wing and no pass afterward to check for one.
- * A one-door room takes a doorway and offers none, which is what makes puzzles and traps come out at the end
- * of a branch without anything having to say so.
- *
- * <p><b>What is chosen, and why.</b> At each step every legal (room, rotation, position) is scored: a doorway
- * that meets a neighbor's doorway is worth most (those are the loops a real floor has), a doorway onto a free
- * cell is worth something (that is where the floor grows next), and a doorway that would end up facing a
- * neighbor's blank wall costs, because it has to be bricked up afterward. Size is traded against doorway
- * count - the first version preferred whichever room had the most doors, which is always a 2x2, and filled the
- * grid with six enormous rooms; preferring small rooms alone is worse still, because small rooms have few
- * doors and the floor stops after four of them.
- *
- * <p>Measured over 200 floors against his 135 captured rooms: 21 of 21 rooms placed every time, every floor
- * fully connected, no room overlapping another, no one-door room with more than one connection, about 28 doors
- * and 3 rooms bigger than 1x1 per floor, and about five doorways left to brick up. Thirteen milliseconds a
- * floor, so the caller can afford to lay several out and keep the best.
+ * <p>Every legal (room, rotation, position) is scored: a doorway meeting a neighbor's doorway is worth most (loops),
+ * one onto a free cell something (growth), one facing a neighbor's blank wall costs (it must be bricked up). Size is
+ * traded against doorway count: preferring many doors always picks 2x2s, preferring small rooms stalls the floor.
  */
 public final class SimFloorLayout {
 
@@ -51,13 +30,9 @@ public final class SimFloorLayout {
     public static final int GRID = (com.killer560.hub.livemap.DungeonLayout.GRID + 1) / 2;
 
     /**
-     * The part of the {@link #GRID}x{@link #GRID} a floor may use, {@code {across, down}} from the north-west corner.
-     *
-     * <p>killer560 (2026-10-15), of a Floor 1 laid out in the designer: "it will generate less rooms but it still needs
-     * to be in that square style. Right now as you can see they are sporadically placed." A real floor fills its own
-     * rectangle (Entrance 4x4, F1 4x5, F2/F3 5x5, F4 6x5, F5-F7 6x6 - {@code MapPainter.floorRooms}); the layout used
-     * to grow a smaller floor's cell count anywhere on the 6x6. Cell indices stay {@code z * GRID + x}; only the
-     * bounds change, per thread, for the one {@link #generate} call that set them.
+     * The part of the {@link #GRID}x{@link #GRID} a floor may use, {@code {across, down}} from the north-west corner:
+     * a real floor fills its own rectangle ({@code MapPainter.floorRooms}). Cell indices stay {@code z * GRID + x};
+     * only the bounds change, per thread, for the one {@link #generate} call that set them.
      */
     private static final ThreadLocal<int[]> BOUNDS = ThreadLocal.withInitial(() -> new int[]{GRID, GRID});
 
@@ -71,17 +46,9 @@ public final class SimFloorLayout {
     }
 
     /**
-     * The most puzzles a floor of {@code across x down} can be relied on to hold with this many rooms to blood, by
-     * measurement; {@link Integer#MAX_VALUE} where nothing smaller binds.
-     *
-     * <p>Coordinator (2026-10-15): "limit the Rooms-to-blood and Puzzles sliders per floor to what that floor's real size
-     * can hold ... so nothing silently under-delivers". A long path to blood and many one-door puzzles compete for the
-     * same few cells of a small floor. From {@code tools/layoutsim -Dsweep=true -Dbounded=true -Dmatrix=true}, 40
-     * floors a combination, seeds 1-4, then the clamped sweep (-Dclamp=true) at 40-150 a combination, seeds 5-9: every
-     * combination that ever came out short is left out, so Entrance 4x4 holds puzzles 4/4/3/3/2 at Rooms to blood
-     * 2/3/4/5/6 (7 left out: 4 of 30 short even at 2 puzzles on seed 2; 2/5 was 2 of 150 short), Floor 1 4x5 5 up to 4
-     * then 4/4/3/2 at 5/6/7/8 (5/5 was 1 of 40 and 1 of 60 short), Floor 2 and 3 5x5 5 everywhere but 4 at 8 (1 of 40
-     * short at 8/5), and the bigger floors never came out short.
+     * The most puzzles a floor of {@code across x down} can be relied on to hold with this many rooms to blood;
+     * {@link Integer#MAX_VALUE} where nothing smaller binds. A long path to blood and many one-door puzzles compete for
+     * a small floor's cells; every combination that ever came out short in {@code tools/layoutsim} sweeps is left out.
      */
     public static int maxPuzzles(int across, int down, int roomsToBlood) {
         int area = across * down;
@@ -125,15 +92,8 @@ public final class SimFloorLayout {
     /**
      * A floor laid out AROUND rooms he placed by hand, and what could not be honored.
      *
-     * <p>killer560 (2026-09-29): "test stuff like putting in a single room that I want personally in generating
-     * a map around the room". Pressing Generate in the map designer used to throw the drawing away; this is the
-     * result of keeping it.
-     *
-     * <p>{@code unusedPins} is never silently empty when a pin was dropped: a pinned room that cannot be
-     * connected at the cell he put it at is REMOVED from {@code floor} rather than left in it unreachable - a
-     * floor with an unreachable room in it is a broken floor, and the sim would build a room with no way into
-     * it - and its name and the reason land here so the caller can tell him. Each entry reads
-     * {@code "Name - reason"}.
+     * <p>A pinned room that cannot be connected at its cell is REMOVED from {@code floor} (never left unreachable),
+     * and its name and reason land in {@code unusedPins}, each as {@code "Name - reason"}.
      *
      * @param honouredPins names of the pinned rooms that ARE on the floor, at the cell he put them
      * @param unusedPins   {@code "Name - reason"} per pinned room that could not be used
@@ -170,13 +130,7 @@ public final class SimFloorLayout {
         final int cellX;
         final int cellZ;
         final int side;
-        /**
-         * Doorways from the entrance to the room that owns this stub.
-         *
-         * <p>Not final, because a PINNED room is on the grid before anything has reached it, so its distance
-         * from the entrance is not known until it is - see {@link #wakePins}. Everything a generated floor
-         * places knows its depth the moment it is committed and never changes it.
-         */
+        /** Doorways from the entrance to the room that owns this stub; not final, a pinned room's is set by {@link #wakePins}. */
         int depth;
         final int owner;
 
@@ -189,47 +143,18 @@ public final class SimFloorLayout {
         }
     }
 
-    /**
-     * How many floors to lay out before settling for the best of them.
-     *
-     * <p>A single attempt reaches the room count it was asked for about four times in five; the rest stall
-     * early because the entrance happened to land in a corner facing a wall. So {@link #generate} lays out
-     * several and keeps the best - but it stops the moment one of them is actually FINISHED (blood room, the
-     * floor's room count, and the whole cell target), which is most of them on the first or second try. The cap
-     * is what the stalling ones cost, and at about half a millisecond an attempt it is cheap enough to be
-     * generous: two F7s in 800 came out a room short with ten attempts.
-     */
+    /** Floors laid out before settling for the best; {@link #generate} stops at the first FINISHED one (blood room, room count, cell target). */
     private static final int ATTEMPTS = 30;
 
-    /**
-     * How many floors to lay out when he has PINNED rooms, which is a harder problem.
-     *
-     * <p>A pinned room is a fixed obstacle the growth has to happen to reach through a matching pair of
-     * doorways, so an attempt fails for reasons no re-ordering inside the attempt can fix: the entrance seeded
-     * on the far edge, or a rotation that turned the pin's only doorways toward the grid edge. Retrying is the
-     * cheap fix - measured at about 2 ms an attempt - and the loop still stops the moment one attempt has every
-     * pin, a blood room, the room minimum and the whole cell target.
-     */
+    /** Attempts with PINNED rooms: a pin is a fixed obstacle, so an attempt can fail for reasons only a retry fixes. */
     private static final int PINNED_ATTEMPTS = 150;
 
     private static final List<Pin> NO_PINS = List.of();
 
-    /**
-     * Rooms of which a generated floor may hold at most ONE between them.
-     *
-     * <p>killer560 (2026-09-29): "unless it is a hand designed map make sure it can at max only have one
-     * instance of higher or lower." Higher Blaze and Lower Blaze are the two ends of the same blaze room, so
-     * a floor with both is a floor with the same puzzle on it twice. Repeats of a single room were already
-     * impossible - a name is struck off once it is used - but the pair needed saying.
-     *
-     * <p>A drawn map is NOT filtered: the editor builds exactly what he put on the grid, which is the whole
-     * point of it, and this class is only used by the random generator.
-     */
+    /** Rooms of which a generated floor holds at most ONE between them; a drawn map is not filtered. */
     private static final java.util.List<java.util.Set<String>> EXCLUSIVE_GROUPS = java.util.List.of(
             java.util.Set.of("higher blaze", "lower blaze"),
-            // NOT a Hypixel rule - a sim limit: both rooms run on SimQuizPuzzle, which holds one arena, so the second was
-            // never armed and never asked its question; Auto Secret waited Puzzle Wait's 30 s in it and moved on with
-            // the puzzle undone (fullclear-1016 run 020, Quiz beside Three Weirdos). Lift this when the puzzle holds two.
+            // A sim limit, not a Hypixel rule: both rooms run on SimQuizPuzzle, which holds one arena. Lift when it holds two.
             java.util.Set.of("quiz", "three weirdos"));
 
     private SimFloorLayout() {
@@ -248,14 +173,8 @@ public final class SimFloorLayout {
     }
 
     /**
-     * Lays out the best of {@link #ATTEMPTS} floors.
-     *
-     * <p><b>The target is CELLS, not rooms.</b> killer560 (2026-09-29): "it still isnt generating a full map."
-     * A room is not a cell - a 1x2 covers two and a 2x2 covers four - so stopping at a room count lands the
-     * floor anywhere between that many cells and the whole grid depending on which rooms happened to be picked.
-     * Measured over 100 planned F7s before this changed: 21 rooms every time, but 25 to 35 of the 36 room slots
-     * filled, median 30. His own Map Logger scans of 40 real floors put a fully-walked floor at 34 to 36 with
-     * 12 of the 40 at exactly 36, so a median of 30 is a floor with rows missing - which is what he saw.
+     * Lays out the best of {@link #ATTEMPTS} floors. The target is CELLS, not rooms: a 1x2 covers two and a 2x2 four,
+     * so a room count alone leaves a floor with rows missing.
      *
      * @param minRooms   the fewest rooms the floor may have, so a floor of big rooms is still a floor
      * @param wantCells  how many of the {@link #GRID}x{@link #GRID} room slots to fill - the real target
@@ -272,25 +191,13 @@ public final class SimFloorLayout {
     }
 
     /**
-     * The same, but built AROUND rooms he placed by hand.
+     * The same, but built AROUND rooms he placed by hand. Each pinned room is at its cell; the ROTATION is chosen
+     * here, since it decides which sides the doorways face and so whether the floor can reach the room.
      *
-     * <p>killer560 (2026-09-29): "test stuff like putting in a single room that I want personally in generating
-     * a map around the room". Every pinned room is put at the cell he put it at; the ROTATION is chosen here,
-     * from the four, because a rotation is what decides which sides its doorways are on and therefore whether
-     * the rest of the floor can ever reach it - the map designer has no way to ask for one and he should not
-     * have to.
-     *
-     * <p>Everything the random generator guarantees still holds: the floor is connected from the entrance
-     * through real doorways in both rooms, one-doorway rooms come out at dead ends, blood is a dead end once,
-     * and no room overlaps another. What a pin can do that a generated room cannot is be UNREACHABLE - he can
-     * put a one-doorway room in a corner with its doorway facing the grid edge. That is not dropped silently
-     * and it does not come back as a broken floor either: the attempt is retried, and if no attempt can connect
-     * it the room is left off the floor and named in {@link PinnedFloor#unusedPins()}.
-     *
-     * <p>If he pins the Entrance, that cell IS the entrance rather than a random edge.
-     *
-     * <p>The floor stays inside its own {@code across x down} rectangle at the grid's north-west corner (a real
-     * floor's size, {@code MapPainter.floorRooms}); nothing is placed outside it. {@code wantCells} is capped to it.
+     * <p>The random generator's guarantees hold. A pin can be UNREACHABLE (a one-door room in a corner facing the
+     * edge): the attempt is retried, and failing that the room is left off and named in
+     * {@link PinnedFloor#unusedPins()}. A pinned Entrance IS the entrance. The floor stays inside its own
+     * {@code across x down} rectangle at the north-west corner; {@code wantCells} is capped to it.
      *
      * @param pinned cell index {@code cellZ * GRID + cellX} to room name, as the map designer keys it
      */
@@ -307,31 +214,22 @@ public final class SimFloorLayout {
     }
 
     /**
-     * How many whole floors {@link #run} lays out before settling for the one that misses the fewest of its
-     * exact requirements ({@link #shortfalls}). Each one is the full attempt loop plus the finishing passes.
-     *
-     * <p>killer560 asked for exact floor sizes and an exact "Rooms to blood". The attempt loop scores the GROWTH,
-     * but the finishing passes (trap, fill, puzzles) run after it on the one floor it picked, and they can fall
-     * short with no way back: measured with {@code tools/layoutsim -Dsweep=true} (seed 1, 11,200 floors), 28 F5/F7
-     * floors ended with every one of the 36 cells covered by 20 rooms against a minimum of 21, 10 a puzzle short
-     * and 1 with no trap - nothing can add a room to a full grid. Scenario 73 saw it as "only 20 room(s), wanted
-     * 21" in 2-3 runs of 8 (120 floors a run). A whole floor costs about 3 ms, so laying out another is the cheap,
-     * certain answer; with pins it is 100-250 ms, hence the smaller cap.
+     * How many whole floors {@link #run} lays out before settling for the one that misses the fewest exact
+     * requirements ({@link #shortfalls}). The finishing passes run after the attempt loop picked its floor and can
+     * fall short with no way back (a full grid cannot take another room), so another whole floor (~3 ms; 100-250 ms
+     * with pins, hence the smaller cap) is the cheap answer.
      */
     private static final int FLOOR_RETRIES = 12;
     private static final int PINNED_FLOOR_RETRIES = 4;
 
     /**
-     * Past this, {@link #run} keeps the best floor it has rather than laying out another. The designer plans on the
-     * render thread, and since floors keep to their real rectangle (sim-designer-1015) a request the small floors
-     * cannot hold - Entrance's 4x4 with Rooms to blood 8 - missed on all 12 whole floors at ~190 ms each: a 2.3 s
-     * freeze on every press (tools/layoutsim -Dbounded=true -Donly=E -Dslider=8). An exact floor takes 3-40 ms
-     * and is never cut short by this.
+     * Past this, {@link #run} keeps the best floor it has rather than laying out another: the designer plans on the
+     * render thread, and a request a small floor cannot hold missed on all 12 floors (a 2.3 s freeze). An exact
+     * floor takes 3-40 ms and is never cut short.
      */
     private static final long RETRY_BUDGET_NANOS = 400_000_000L;
 
-    /** This thread's CPU time, not the wall clock: a machine busy with other programs (test clients) must not cut the retries short
-     *  (1x1-only filters need many whole floors; testkit 75-sim-map-editor-filters fell back at 11 floors in 465 ms under load). */
+    /** This thread's CPU time, not the wall clock: a busy machine must not cut the retries short. */
     private static long budgetClock() {
         java.lang.management.ThreadMXBean t = java.lang.management.ManagementFactory.getThreadMXBean();
         return t.isCurrentThreadCpuTimeSupported() ? t.getCurrentThreadCpuTime() : System.nanoTime();
@@ -343,8 +241,7 @@ public final class SimFloorLayout {
         List<Candidate> pool = candidates(usable);
         if (pool.isEmpty()) return null;
         int tries = pinned == null || pinned.isEmpty() ? FLOOR_RETRIES : PINNED_FLOOR_RETRIES;
-        // Pins refused before any layout (not captured, off the grid, pinned twice) are refused on every try, so
-        // only the ones a LAYOUT dropped count against a floor.
+        // Pins refused before any layout (not captured, off the grid, twice) are refused every try: only layout drops count.
         int refused = resolvePinsRefused(pinned, usable);
         PinnedFloor best = null;
         int bestMissed = Integer.MAX_VALUE;
@@ -363,7 +260,7 @@ public final class SimFloorLayout {
             if (dropped > 0) {
                 missed.add(dropped + " pinned room(s) dropped");
             }
-            // A pin he placed counts for more than any one other requirement.
+            // A dropped pin outweighs any other requirement.
             int rank = dropped * 100 + missed.size();
             if (rank < bestMissed) {
                 bestMissed = rank;
@@ -424,7 +321,7 @@ public final class SimFloorLayout {
         if (cellsOf(floor) < Math.min(wantCells, gw() * gh())) {
             out.add(cellsOf(floor) + " of " + Math.min(wantCells, gw() * gh()) + " cells");
         }
-        // More puzzles pinned than the slider asks for is his choice, and the floor has exactly those.
+        // More puzzles pinned than the slider asks for is accepted.
         if (puzzlesOn != Math.max(pinnedPuzzles, Math.min(puzzles, puzzlesInPool))) {
             out.add(puzzlesOn + " of " + puzzles + " puzzles");
         }
@@ -456,20 +353,10 @@ public final class SimFloorLayout {
         Grown best = attemptLoop(pool, minRooms, wantCells, puzzles, roomsToBlood, pins, rng);
         if (best == null) return null;
         List<String> unused = new ArrayList<>(rejected);
-        // A PIN NO ATTEMPT COULD USE IS LAID OUT AGAIN WITHOUT IT, and that is not a detail.
-        //
-        // A pin the floor never reaches has still been sitting on its cells the whole way through - the growth
-        // counted them toward the cell target and then stopped - so pruning it at the end leaves a floor short
-        // of its target with a hole where the pin was. Measured before this second pass went in: a single
-        // unreachable pin dragged the median F7 from 36 cells to 34 and the worst case to 26. Once every one of
-        // the {@link #PINNED_ATTEMPTS} attempts has failed on the same room, the honest thing is to lay the
-        // floor out again as if he had not placed it, and tell him it was dropped.
-        // A pinned FAIRY or BLOOD is the path's goal. When no attempt could lay a path of his length to it (the
-        // attempt loop fell back to the approximate growth, which lays no spine), keeping it would cost the exact
-        // "Rooms to blood" and the fairy on the path; that pin is the one laid out again without. Until 2026-10-05
-        // that happened by accident - a fallback floor charged a dropped pin only five cells, so it usually dropped
-        // it - and the dropped-pin weight going up (see attemptLoop) made it explicit: measured with tools/layoutsim
-        // -Dpin=fairy, 60 of 1,120 floors kept the fairy with the path wrong until this went in.
+        // A pin no attempt could use is laid out again without it: an unreached pin sat on its cells during growth, so
+        // pruning it at the end would leave a hole and a floor short of its target.
+        // A pinned FAIRY or BLOOD is the path's goal: when no attempt laid a path to it (the fallback growth lays no
+        // spine) keeping it costs the exact "Rooms to blood", so that pin is laid out again without too.
         List<String> goalNames = new ArrayList<>();
         List<String> goalNotes = new ArrayList<>();
         if (best.floor().spine() == null || best.floor().spine().isEmpty()) {
@@ -507,11 +394,8 @@ public final class SimFloorLayout {
         }
         Floor floor = ensureTrap(best.floor(), pool, best.reached(), rng);
         if (!hasTrap(floor)) {
-            // No swap could take the trap: put it in an empty cell NOW, while the fill below has not taken them all.
-            // With only 1x1 rooms to draw on (the map designer's size filter) the growth stalls early, every 1x1 on
-            // it has more doorways than a trap room, and the fill then covers all 36 cells - so the empty-cell
-            // fallback after it found nowhere to go and every floor came out with no trap (testkit
-            // 75-sim-map-editor-filters, 2026-10-06: 12 of 12 whole floors "missed [no trap]").
+            // No swap could take the trap: put it in an empty cell NOW, before the fill takes them all (with only 1x1
+            // rooms to draw on the fill covers every cell and nothing is left for the fallback below).
             Filler f = new Filler(floor, pool, 0, best.reached(), rng);
             f.only = c -> isTrap(c.name(), c.type());
             if (f.strictOnce() || f.carveOnce()) {
@@ -523,8 +407,7 @@ public final class SimFloorLayout {
         floor = ensureBlood(floor, pool, best.reached());
         floor = ensurePuzzles(floor, pool, puzzles, best.reached(), rng);
         if (!hasTrap(floor)) {
-            // ensureTrap found no ordinary 1x1 to swap: put one in an empty cell instead, past the cell target if
-            // need be (an Entrance floor whose long path is all big rooms reaches its 19 cells with no 1x1 left).
+            // No ordinary 1x1 to swap: use an empty cell, past the cell target if need be.
             Filler f = new Filler(floor, pool, 0, best.reached(), rng);
             f.only = c -> isTrap(c.name(), c.type());
             if (f.strictOnce() || f.carveOnce()) {
@@ -538,20 +421,8 @@ public final class SimFloorLayout {
     }
 
     /**
-     * Whether a room is one of the two trap rooms.
-     *
-     * <p>The room database's {@code TRAP} type is the authority; the two names are the fallback for the window
-     * before the database has loaded, when {@link SimFloorGen#typeOf} answers NORMAL for everything. Arrow Trap
-     * is deliberately NOT one - it is an ordinary room with "trap" in its name, and killer560 asked for "new or
-     * old trap".
-     */
-    /**
      * A room Hypixel only ever gives ONE door: a puzzle, a trap, Blood, the Entrance, a champion (miniboss) room or a
-     * rare room. Measured against his own run history (2026-10-15, 50 real F7 maps): every Entrance, Blood, Old/New
-     * Trap, puzzle and champion room on them had exactly one door, while ordinary rooms had up to four or more on a
-     * 1x1 - more than their captures show, because a capture only records the doorways open on the run it was taken
-     * on. Every one of these types measures exactly one doorway in the shipped captures (RoomDoors.of), so the layout
-     * only ever joins them there; the fill pass's carve through a wall must never pick one.
+     * rare room. The layout only ever joins them at that doorway; the fill pass's carve must never pick one.
      */
     public static boolean isDeadEnd(String name, String type) {
         if (isTrap(name, type)) return true;
@@ -562,6 +433,7 @@ public final class SimFloorLayout {
         };
     }
 
+    /** Whether a room is Old or New Trap: the {@code TRAP} type, with the names as fallback before the database loads (not Arrow Trap). */
     static boolean isTrap(String name, String type) {
         if (type != null && type.equalsIgnoreCase("TRAP")) return true;
         return name != null && (name.equalsIgnoreCase("Old Trap") || name.equalsIgnoreCase("New Trap"));
@@ -575,13 +447,8 @@ public final class SimFloorLayout {
     }
 
     /**
-     * The last resort for "every floor has a trap": swap one in for an ordinary 1x1 room the floor already has.
-     *
-     * <p>The growth asks for a trap and the attempt scoring prefers floors that got one, so this almost never
-     * runs. When it does, it only replaces a room it can replace WITHOUT touching the rest of the floor: a 1x1
-     * ordinary room nobody pinned, and a trap rotation whose doorways cover every link that room already has,
-     * so every door on the floor is still a measured doorway in both rooms. Any extra doorway the trap brings
-     * is added to {@code openDoors}, which the builder bricks up exactly as it does any other.
+     * The last resort for "every floor has a trap": swaps one in for an unpinned ordinary 1x1 room, using a trap
+     * rotation whose doorways cover every link that room has. Extra doorways go to {@code openDoors} to be bricked up.
      */
     private static Floor ensureTrap(Floor floor, List<Candidate> pool, List<String> pinnedNames, Random rng) {
         List<Candidate> traps = new ArrayList<>();
@@ -602,9 +469,7 @@ public final class SimFloorLayout {
         }
         java.util.Collections.shuffle(order, rng);
         Set<Long> onPath = spineCells(floor);
-        // A room off the path to blood first; only if none can take the trap, a room on it (a trap counts as
-        // one of the slider's rooms, so the path's length is unchanged) - measured with tools/layoutsim, that
-        // second pass is what an Entrance floor with a long path needs.
+        // A room off the path to blood first; else one on it (the path's length is unchanged).
         for (int pass = 0; pass < 2; pass++) {
             for (int i : order) {
                 Placement p = floor.rooms().get(i);
@@ -655,13 +520,8 @@ public final class SimFloorLayout {
     }
 
     /**
-     * The last pass: puts a room into every cell the growth left empty, until the floor reaches its cell target.
-     *
-     * <p>killer560 (2026-10-04): "I just generated a map that has one of the spots blank" and "the more maps I
-     * generate the more it seems to not put rooms in." The growth is greedy and can strand a cell - every
-     * neighbor shows it a blank wall - or run out of stubs while a cell is still free. Measured offline with
-     * {@code tools/layoutsim} over his own 106-room library: 15% of F7s had a hole with no recency at all, and
-     * 63% with his saved recency and the 2026-10-04 weights. Three steps, repeated until nothing changes:
+     * The last pass: puts a room into every cell the growth left empty (it is greedy and can strand a cell), until
+     * the floor reaches its cell target. Three steps, repeated until nothing changes:
      *
      * <ol>
      *   <li><b>Strict.</b> An unused room (least recent first, ordinary before puzzle, never a given room or a
@@ -689,8 +549,7 @@ public final class SimFloorLayout {
         int strict = 0;
         int rewired = 0;
         int carved = 0;
-        // Past the cell target too while the floor is short of its room count: too many big rooms can cover the
-        // target with a room or two fewer than the floor has, and the grid usually has a cell spare.
+        // Past the cell target too while short of the room count (big rooms can cover the target with fewer rooms).
         int guard = 0;
         while ((f.filled < target || f.rooms.size() < minRooms) && guard++ < 200) {
             if (f.strictOnce()) {
@@ -756,16 +615,14 @@ public final class SimFloorLayout {
                 puzzlesOwed -= "PUZZLE".equalsIgnoreCase(p.type()) ? 1 : 0;
             }
             filled = cellsOf(floor);
-            // Least recent first, ordinary rooms before puzzles and the trap. The jitter is drawn once and
-            // stored (a comparator must not call the RNG). Recency only ORDERS this list - every room is tried.
+            // Least recent first, ordinary before puzzles and the trap; jitter is drawn once (a comparator must not call the RNG).
             Map<String, Double> key = new HashMap<>();
             for (Candidate c : pool) {
                 byName.put(c.name(), c);
                 String t = c.type().toUpperCase(Locale.ROOT);
                 if (t.equals("BLOOD") || t.equals("ENTRANCE") || t.equals("FAIRY")) continue;
                 order.add(c);
-                // A puzzle still owed goes FIRST: a hole the growth left is usually a dead end, which is
-                // exactly what a puzzle is. Once none is owed, puzzles are not used at all (see available).
+                // A puzzle still owed goes first (a leftover hole is usually a dead end); none owed, none used.
                 key.put(c.name(), recency(c.name()) + rng.nextDouble() + (t.equals("PUZZLE") ? -100 : 0)
                         + (isTrap(c.name(), c.type()) ? 50 : 0));
             }
@@ -787,11 +644,7 @@ public final class SimFloorLayout {
                     && !(trapOnFloor && isTrap(c.name(), c.type()));
         }
 
-        /**
-         * The biggest room the fill may put in now: while the floor still owes rooms, one that leaves a free cell
-         * for each room still owed after it - the growth's own cap (see {@link #choose}). Without it a 2x2 could
-         * take the last four free cells of a floor two rooms short, and nothing adds a room to a full grid.
-         */
+        /** The biggest room the fill may put in now: while rooms are owed, one that leaves a free cell for each (see {@link #choose}). */
         private int maxArea() {
             int owed = minRooms - rooms.size();
             if (owed <= 0) return Integer.MAX_VALUE;
@@ -846,10 +699,7 @@ public final class SimFloorLayout {
                     int nx = cx + RoomDoors.DX[side];
                     int nz = cz + RoomDoors.DZ[side];
                     Placement nb = at(nx, nz);
-                    // A PUZZLE neighbor too: it cannot take a second door (isOneDoor), so it is swapped for an
-                    // ordinary room that can, and owed again - the fill pass or ensurePuzzles puts it in a dead end.
-                    // Without this, an empty cell whose only neighbors were puzzles stayed empty: 2% of floors
-                    // (F5/F7 sizes) once puzzles stopped taking extra doors.
+                    // A puzzle neighbor cannot take a second door (isOneDoor): it is swapped for an ordinary room and owed again.
                     boolean puzzleNb = puzzles && nb != null && isOneDoor(nb.type());
                     if (nb == null || nb.cellsX() != 1 || nb.cellsZ() != 1
                             || !("NORMAL".equalsIgnoreCase(nb.type()) || puzzleNb)
@@ -907,18 +757,10 @@ public final class SimFloorLayout {
 
         /**
          * Step 3: a 1x1 whose own doorway faces a neighbor, the door carved through that neighbor's wall - only
-         * where the cut lands on floor he can walk (RoomDoors.carvable), and of every such wall on the floor the one
-         * with the least wall behind its plane ({@link RoomDoors#carveCost}). Never into a room {@link #isDeadEnd} -
-         * that cut would be its second door.
-         *
-         * <p>Never a door he cannot walk through. A blind carve once put Cell's only door into a wall, no warp or walk
-         * reached it, and Auto Secret skipped the room. A floor that needed one is laid out again (run's
-         * FLOOR_RETRIES), and if none can do without, the floor is kept a room short instead.
-         *
-         * <p>Thinnest first because every carve is a doorway the capture does not have, and a thick one is a tunnel through
-         * a decorated wall: Quad Lava's east wall is three thick behind a red terracotta panel, and the first walkable
-         * wall in cell order went through it (testkit 1446, 2026-10-15). Taking the first in cell order made about
-         * four carves in five (1,302 of 1,658 over a 2,240-floor sweep) cut more than a one-thick wall.
+         * where the cut lands on walkable floor (RoomDoors.carvable), and of those the wall with the least wall behind
+         * its plane ({@link RoomDoors#carveCost}): a thick cut is a tunnel through a decorated wall. Never into a room
+         * {@link #isDeadEnd} (it would be its second door). A floor that needed a blind carve is laid out again
+         * (FLOOR_RETRIES), else kept a room short.
          */
         boolean carveOnce() {
             int bestCost = Integer.MAX_VALUE;
@@ -934,14 +776,11 @@ public final class SimFloorLayout {
                     int side = tryNo;
                     Placement nb = at(cx + RoomDoors.DX[side], cz + RoomDoors.DZ[side]);
                     if (nb == null || isDeadEnd(nb.name(), nb.type())) {
-                        // A room Hypixel only ever gives one door is never carved into, not even as a last resort:
-                        // the cut would be its second door (killer560, 2026-10-15: "Old Trap does not have a door off
-                        // of the back of it, only the one entrance").
                         continue;
                     }
                     int cost = carveCostFrom(nb, cx, cz, side);
                     if (cost < 0) {
-                        continue;   // the cut would open onto a wall, a platform or a drop - RoomDoors.carvable
+                        continue;   // would open onto a wall, a platform or a drop
                     }
                     if (cost >= bestCost) continue;
                     for (Candidate c : order) {
@@ -1000,13 +839,8 @@ public final class SimFloorLayout {
     }
 
     /**
-     * The last resort for "every floor has a blood room": the deepest ordinary 1x1 dead end becomes blood.
-     *
-     * <p>When none of the attempts managed blood, {@link #attemptLoop} keeps the best bloodless one - measured
-     * with {@code tools/layoutsim}, 1.4% of F7s with no recency and 2.5% with it, every one otherwise a full
-     * floor. Blood is one doorway and rotates freely, so any 1x1 room with exactly one door on the floor can be
-     * swapped for it at the rotation that faces that door; its other doorways are bricked up. Not next to the
-     * fairy room, and never a room he pinned.
+     * The last resort for "every floor has a blood room": the deepest ordinary 1x1 dead end (exactly one door) becomes
+     * blood at the rotation facing that door, its other doorways bricked up. Not next to the fairy, never a pinned room.
      */
     private static Floor ensureBlood(Floor floor, List<Candidate> pool, List<String> pinnedNames) {
         if (floor.bloodDepth() >= 0) return floor;
@@ -1075,10 +909,7 @@ public final class SimFloorLayout {
     /**
      * Makes the puzzle count what the "Puzzles" slider asked for: each puzzle still owed replaces an ordinary 1x1
      * dead end (one link, not on the path to blood, not pinned) at a rotation whose doorways cover that link;
-     * any extra doorway the puzzle brings is bricked up. Floors were short of puzzles before the path was laid
-     * first (40% of floors over every slider combination, measured with tools/layoutsim) and more often after,
-     * because the path spends doorways the growth used to hang puzzles from. A puzzle is a dead end on Hypixel,
-     * which is exactly the slot this takes. Never adds more than were asked for; logs when it cannot reach it.
+     * any extra doorway is bricked up. Never adds more than were asked for; logs when it cannot reach it.
      */
     private static Floor ensurePuzzles(Floor floor, List<Candidate> pool, int wanted, List<String> pinnedNames,
                                        Random rng) {
@@ -1159,9 +990,7 @@ public final class SimFloorLayout {
         }
         Floor out = new Floor(rooms, floor.links(), open, floor.bloodDepth(), floor.spine());
         if (have < wanted) {
-            // Last: a puzzle in an EMPTY cell, past the cell target if need be - the small floors' targets are
-            // inferred, not measured (SimFloorGen.Floor), and a floor one cell over is better than one short of
-            // the puzzles he asked for. Through a doorway that meets one first, carved only if none does.
+            // Last: a puzzle in an empty cell, past the cell target if need be; through a meeting doorway first, else carved.
             Filler f = new Filler(out, pool, wanted, pinnedNames, rng);
             f.only = c -> "PUZZLE".equalsIgnoreCase(c.type());
             int added = 0;
@@ -1247,7 +1076,6 @@ public final class SimFloorLayout {
                 depth == Integer.MAX_VALUE ? 1 : depth, c.type()));
     }
 
-    /** The {@link RoomDoors} side index pointing one cell along (dx, dz). */
     /** The side of {@code p}'s cell its link leaves by (last one seen) and how many links touch it: {side, count}. */
     private static int[] linkSideCount(Floor floor, Placement p) {
         int linkSide = -1;
@@ -1287,6 +1115,7 @@ public final class SimFloorLayout {
         return owner;
     }
 
+    /** The {@link RoomDoors} side index pointing one cell along (dx, dz). */
     private static int sideTowards(int dx, int dz) {
         for (int s = 0; s < 4; s++) {
             if (RoomDoors.DX[s] == Integer.signum(dx) && RoomDoors.DZ[s] == Integer.signum(dz)) return s;
@@ -1295,45 +1124,21 @@ public final class SimFloorLayout {
     }
 
     /**
-     * How recently each room has been on a generated floor: +1 for every floor it was on, halved each floor.
-     *
-     * <p>killer560 (2026-10-01): "it feels like the map uses just about the same set of rooms each time. It almost
-     * always has mines museum and flags and other large rooms." It did. {@link #choose} orders candidates by size
-     * and doorway count with a 0..1 die roll on top, so whenever the floor wanted a big room the same few big,
-     * many-doored ones led the list every time. Not seeded - floors are never regenerated from a seed, a drawn
-     * floor is kept as a map code - so remembering across floors changes nothing anyone relies on.
+     * How recently each room has been on a generated floor: +1 for every floor it was on, decayed each floor, so
+     * the same big many-doored rooms do not lead {@link #choose}'s list every time.
      */
     private static final Map<String, Double> RECENT = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
-     * How much of a room's recency survives each new floor.
-     *
-     * <p>killer560 (2026-10-04): "It still feels like just about the exact same rooms every run." Three things
-     * were found. The RNG is NOT the cause - {@code SimFloorGen.RNG} is an unseeded {@code new Random()}, so it
-     * differs every launch and every floor. The memory was: {@link #RECENT} lived only in memory, so every game
-     * launch started with no recency at all and the first floors of each session fell back to the same
-     * favorites - and he restarts often. And the penalty was too weak to beat the deterministic part of
-     * {@link #choose}'s ordering: doorways at 0.9 each and size at up to 2.2 against a 0..2.5 die meant the
-     * many-doored big rooms still led the shortlist, and {@code choose} stops at the first placement that
-     * scores "good enough", so the head of that list is what goes on the floor. Now the recency is persisted
-     * by {@code SimRecencyStore}, decays more slowly (0.6, so a room on every floor settles at 2.5 rather
-     * than 2), and weighs more in the ordering, with a wider die. (It was in the placement score too, which
-     * left cells empty - see {@link #RECENCY_ORDER_WEIGHT}.)
+     * How much of a room's recency survives each new floor. {@link #RECENT} is persisted by {@code SimRecencyStore}
+     * (an in-memory one made every session's first floors use the same favorites); a room on every floor settles at 2.5.
      */
     private static final double RECENCY_DECAY = 0.6;
 
     /**
-     * How much a room's recency pushes it down {@link #choose}'s shortlist. ORDER ONLY - it is no longer in the
-     * placement score, and the shortlist cap no longer ends a search that has found nothing.
-     *
-     * <p>killer560 (2026-10-04, same day as the change above): "the more maps I generate the more it seems to
-     * not put rooms in." Measured with {@code tools/layoutsim} on his 106-room library starting from his saved
-     * recency file, 600 F7s each: the 3.0 ordering weight plus a 2.0 score penalty left 63% of floors with an
-     * empty cell (15% with no recency at all) - the score penalty is as big as two stranded cells, so a fresh
-     * room that walled a cell in beat a recent one that fitted. With the penalty gone, weight against holes the
-     * growth leaves (all of which {@link #fillGaps} now fills) and against variety (rooms a floor shares with the
-     * one before it; about 3.5 is pure chance at 21 of 106): 3.0 -> 42% / 3.5, 2.0 -> 35% / 4.3,
-     * 1.5 -> 29% / 4.9, 1.0 -> 26% / 5.5, none -> 19% / 6.8.
+     * How much a room's recency pushes it down {@link #choose}'s shortlist. ORDER ONLY, never in the placement score
+     * (a score penalty let a fresh room that walled a cell in beat a recent one that fitted). Trades holes
+     * {@link #fillGaps} must fill against variety (tools/layoutsim: 3.0 -> 42% holes, 1.5 -> 29%, none -> 19%).
      */
     private static final double RECENCY_ORDER_WEIGHT = 1.5;
 
@@ -1371,9 +1176,8 @@ public final class SimFloorLayout {
             trapAvailable |= isTrap(c.name(), c.type());
         }
         for (int attempt = 0; attempt < attempts * 2; attempt++) {
-            // The path first: every attempt lays the Entrance-to-Blood path before anything else. Only if none of
-            // them could does the floor fall back to growing and dropping blood in at the first stub deep enough,
-            // which only approximates the length and may miss the fairy - said in the log when it happens.
+            // Every attempt lays the Entrance-to-Blood path first; only if none could does it fall back to growing and
+            // putting blood at the first deep enough stub (approximate length, may miss the fairy).
             boolean spine = attempt < attempts;
             if (!spine && best != null) break;
             if (attempt == attempts) {
@@ -1383,23 +1187,10 @@ public final class SimFloorLayout {
             Grown grown = growOnce(pool, minRooms, wantCells, puzzles, roomsToBlood, spine, pins, rng);
             if (grown == null) continue;
             Floor floor = grown.floor();
-            // Having a blood room at all comes first - a floor without one is not a floor, and scenario 73
-            // requires it. Then the room minimum, because an attempt that stalled at 20 rooms over 32 cells
-            // otherwise beat one that reached 22 rooms over 31, and "fewer rooms than the floor has" is the
-            // one thing scenario 73 asserts about the size. Then cells filled, which is the point of the
-            // target; then rooms; then fewest doorways left to brick up.
-            //
-            // A DROPPED PIN ranks under blood, the trap and the room minimum, and ABOVE the cell count. Above
-            // everything, a two-room floor that happened to hold his rooms beat a full one (5% of the cell target
-            // on 14 of 200 floors, measured when the room minimum did not outrank it). At five cells' worth, as it
-            // was until 2026-10-05, a full floor WITHOUT his room beat one that kept it with a few cells to go -
-            // and run() then laid the floor out again without the pin, so Generate replaced the room he had
-            // placed although a quarter of the attempts had kept it (testkit 83 "a hand-placed room was replaced
-            // by Generate", 2 of 5 runs; tools/layoutsim with Quiz pinned in the middle of an F7: 19 of 200).
-            // The cells an attempt is short are what the fill pass is for. With no pins the term is zero.
-            // A TRAP ranks just under blood. killer560 (2026-10-04): "It should always have new or old trap on
-            // every map generated." A floor without one is only kept when no attempt managed one, and then
-            // ensureTrap below swaps one in after the fact.
+            // Ranking: a blood room, then a trap (else ensureTrap swaps one in later), then the room minimum, then
+            // cells filled, rooms, and fewest doorways to brick up. A dropped pin ranks under the room minimum and
+            // ABOVE the cell count: lower, a full floor without his room beat one that kept it and run() laid the
+            // floor out again without the pin; the cells an attempt is short are the fill pass's job.
             boolean trapOk = !trapAvailable || hasTrap(floor);
             int score = (floor.bloodDepth() >= 0 ? 4_000_000 : 0)
                     + (trapOk ? 2_000_000 : 0)
@@ -1421,12 +1212,9 @@ public final class SimFloorLayout {
     }
 
     /**
-     * Turns his cell-to-name map into pins, dropping the ones that are a user error rather than a layout
-     * problem: a room that is not captured, a cell that is not on the grid, a room whose footprint cannot fit
-     * on the grid at that cell at ANY rotation, and the same room pinned twice.
-     *
-     * <p>Two pins OVERLAPPING is decided per attempt, not here, because which cells a pin covers depends on the
-     * rotation this class is choosing - see {@link #assignPinRotations}.
+     * Turns his cell-to-name map into pins, dropping user errors: a room not captured, a cell off the grid, a
+     * footprint that fits at no rotation, the same room twice. Overlap is decided per attempt, since the covered
+     * cells depend on the rotation ({@link #assignPinRotations}).
      */
     private static List<Pin> resolvePins(Map<Integer, String> pinned, Map<String, RoomLibrary.Room> usable,
                                          List<String> rejected) {
@@ -1448,9 +1236,7 @@ public final class SimFloorLayout {
                 rejected.add(name + " - pinned more than once");
                 continue;
             }
-            // NOT filtered for L shape, deliberately. A generated floor leaves the L rooms out because their
-            // captures hold a neighbor's geometry in the quarter they do not occupy, but he PUT this one here,
-            // and the drawn-map path has never filtered what he drew either.
+            // Not filtered for L shape: generated floors skip L rooms (their captures hold a neighbor's geometry), but he placed this one.
             Candidate c = candidateOf(name, usable.get(name));
             if (c == null) {
                 rejected.add(name + " - not captured, or not at the current capture format");
@@ -1474,12 +1260,9 @@ public final class SimFloorLayout {
     }
 
     /**
-     * A rotation per pin, or -1 for a pin that cannot go there without covering another one.
-     *
-     * <p>Greedy rather than a full search, and re-rolled every attempt: among the rotations that fit the grid
-     * and do not overlap a pin already settled, it prefers the one with the most doorways pointing at cells the
-     * floor could actually grow from, because a pin whose doorways all face the grid edge can never be reached.
-     * The jitter is drawn once per rotation and stored - a comparator that rolls a die makes TimSort throw.
+     * A rotation per pin, or -1 for a pin that cannot go there without covering another one. Greedy and re-rolled
+     * every attempt: of the rotations that fit and do not overlap, the one with the most doorways onto growable cells
+     * (a pin facing the grid edge is unreachable). Jitter is drawn once per rotation, as a rolling comparator breaks TimSort.
      */
     private static int[] assignPinRotations(List<Pin> pins, Random rng) {
         int[] rot = new int[pins.size()];
@@ -1548,18 +1331,10 @@ public final class SimFloorLayout {
 
     /**
      * The links that become DOORS, in the order they are decided: a spanning tree of the rooms, so the floor has
-     * no loops and the Entrance-to-Blood path through its doors is unique.
-     *
-     * <p>killer560 (2026-09-30): "there should only be 1 way to enter a room for the first time". {@link #links}
-     * is every adjacency the layout found, which is not a tree; each extra link is one of his loops. A link that
-     * would join two rooms already joined is refused (both doorways stay walled), so WHICH links survive depends
-     * entirely on the order they are offered in. Three passes:
+     * no loops and the Entrance-to-Blood path through its doors is unique. A link joining two already joined rooms is
+     * refused (both doorways stay walled), so which links survive depends on the order offered. Passes:
      * <ol>
-     *   <li>the {@link Floor#spine} - the planned Entrance-to-Blood path. Going first is what makes it THE path:
-     *       every other link between two of its rooms is then a second way round and is refused. Before
-     *       2026-10-04 there was no such pass, and a loop link out of the entrance (pass 2 here) was taken
-     *       before the growth's own links, so the path through the doors could differ from the one the layout
-     *       built and counted;</li>
+     *   <li>the {@link Floor#spine}, the planned Entrance-to-Blood path; going first makes it THE path;</li>
      *   <li>links touching the blood room or the entrance, so neither end of the run moves;</li>
      *   <li>everything else, in layout order.</li>
      * </ol>
@@ -1579,10 +1354,8 @@ public final class SimFloorLayout {
         Set<Long> doorAt = new HashSet<>();
         List<Link> out = new ArrayList<>();
         List<Link> spine = floor.spine() == null ? List.of() : floor.spine();
-        // A puzzle has one door (isOneDoor): its links are left to a last pass, after every other room is joined,
-        // and the first that reaches the tree is its door - so a puzzle is always a leaf and never the only way
-        // to anything. A room reachable ONLY through a puzzle would come out unreachable, which tools/layoutsim
-        // reports; the layout no longer builds one.
+        // A puzzle has one door (isOneDoor): its links go in a last pass and the first that reaches the tree is its
+        // door, so a puzzle is always a leaf and never the only way to anything.
         boolean[] oneDoor = new boolean[floor.rooms().size()];
         for (int i = 0; i < oneDoor.length; i++) {
             oneDoor[i] = isOneDoor(floor.rooms().get(i).type());
@@ -1708,17 +1481,9 @@ public final class SimFloorLayout {
     private static List<Candidate> candidates(Map<String, RoomLibrary.Room> usable) {
         List<Candidate> out = new ArrayList<>();
         for (Map.Entry<String, RoomLibrary.Room> e : usable.entrySet()) {
-            // L-SHAPED ROOMS ARE LEFT OUT of a generated floor.
-            //
-            // An L room is captured as its 2x2 bounding box, and the quarter it does not occupy is whatever
-            // stood there on the day it was scanned. Checked across the eleven L rooms in his library: only
-            // Altar and Well have that quarter empty; the other nine are 45-65% full of a NEIGHBORING room's
-            // geometry, which a paste drops into the middle of the floor. It also makes the dungeon map draw
-            // them as two rooms, because the map refuses to merge more tiles than the room's shape has.
-            //
-            // Fixing it properly means recording which quadrant is real at capture time. Until then a floor
-            // without them is better than a floor with a quarter of someone else's room in it. A hand-drawn
-            // map is not filtered - the editor builds exactly what he put on the grid.
+            // L-shaped rooms are left out of a generated floor: a capture is the 2x2 bounding box and the unused quarter
+            // holds a neighbor's geometry (only Altar and Well are empty there), which a paste drops into the floor.
+            // Fixing it needs the real quadrant recorded at capture time. A hand-drawn map is not filtered.
             if ("L".equalsIgnoreCase(SimFloorGen.shapeOf(e.getKey()))) continue;
             Candidate c = candidateOf(e.getKey(), e.getValue());
             if (c != null) {
@@ -1729,11 +1494,8 @@ public final class SimFloorLayout {
     }
 
     /**
-     * One room as the layout sees it, or null when its doorways cannot be measured.
-     *
-     * <p>Shared by {@link #candidates} and by {@link #resolvePins}, so a pinned room and a generated one are
-     * described by exactly the same masks. It does NOT apply the L-shape filter - that belongs to the caller,
-     * because a generated floor leaves them out and a room he placed himself does not.
+     * One room as the layout sees it, or null when its doorways cannot be measured. Shared by {@link #candidates} and
+     * {@link #resolvePins}; the L-shape filter is the caller's.
      */
     private static Candidate candidateOf(String name, RoomLibrary.Room room) {
         if (name == null || room == null) return null;
@@ -1751,8 +1513,7 @@ public final class SimFloorLayout {
         Map<String, Candidate> byName = new HashMap<>();
         List<Candidate> normal = new ArrayList<>();
         List<Candidate> puzzleRooms = new ArrayList<>();
-        // The trap rooms, kept OUT of the normal pool so a floor gets exactly one and gets it on purpose -
-        // see isTrap and the wantTrap rule below.
+        // Trap rooms stay out of the normal pool so a floor gets exactly one, on purpose (see wantTrap below).
         List<Candidate> trapRooms = new ArrayList<>();
         for (Candidate c : pool) {
             byName.put(c.name().toLowerCase(Locale.ROOT), c);
@@ -1770,16 +1531,14 @@ public final class SimFloorLayout {
         }
         Candidate entrance = byName.get("entrance");
         if (entrance == null || normal.isEmpty()) return null;
-        // Doorways from the entrance to blood: his rooms, plus the fairy when there is one to put on the path,
-        // plus one. Only the fallback growth below reads it; the planned path is exact by construction. (It was
-        // slider + 1 until 2026-10-04, which left no room on the path for the fairy.)
+        // Doorways from the entrance to blood: his rooms, plus the fairy when there is one, plus one. Only the
+        // fallback growth below reads it; the planned path is exact by construction.
         int bloodDepth = roomsToBlood + (byName.containsKey("fairy") ? 2 : 1);
 
         int[] occupied = new int[GRID * GRID];
         java.util.Arrays.fill(occupied, -1);
         List<Placement> placed = new ArrayList<>();
-        // The Candidate behind each placement, parallel to `placed`. Needed because a PINNED room's doorways
-        // have to be looked at again long after it was committed, when something finally reaches it.
+        // The Candidate behind each placement, parallel to `placed`: a pinned room's doorways are re-read when reached.
         List<Candidate> placedFrom = new ArrayList<>();
         List<Link> links = new ArrayList<>();
         List<Stub> stubs = new ArrayList<>();
@@ -1787,42 +1546,23 @@ public final class SimFloorLayout {
         int filled = 0;
         int puzzlesLeft = puzzles;
         int bloodPlacedDepth = -1;
-        // An array, not a local, because it is read inside the lambda-free loop below and reassigned there -
-        // and because the fairy room is optional, a plain boolean would be just as correct but harder to see.
         boolean[] fairyPlaced = {false};
-        // Cells the fairy room covers, so blood is never put next door to it.
-        //
-        // killer560 (2026-09-29): "make sure one room must generate between green and fairy and fairy and
-        // blood for any given blood rush path. So the 2 room minimum is to fulfill this rule." The first half
-        // is already true - the fairy is never attached to a doorway of the entrance itself, so there is
-        // always a room in between - and this is the second half.
+        // Cells the fairy and blood rooms cover, so neither is put next door to the other (a room must sit between
+        // green and fairy, and fairy and blood). Checked both ways.
         java.util.Set<Long> fairyCells = new HashSet<>();
-        // And the other way round. The guard above only stopped BLOOD landing next to the fairy; a fairy room
-        // placed afterward could still end up against a blood cell, which happened on about 2% of floors
-        // before and after the cell target went in (measured over 800). No door was ever cut between the two -
-        // blood's stubs are dropped the moment it is placed - so the blood-rush rule held, but the rule is
-        // meant to be about the cells, so it is checked both ways now.
         java.util.Set<Long> bloodCells = new HashSet<>();
         List<Stub> failed = new ArrayList<>();
         /**
-         * Which room each placed room grew out of, by index, or -1 for a root (the entrance, and any pin
-         * nothing has reached yet). {@code commit} appends exactly one room per call, so this stays aligned
-         * with {@code placed} as long as every commit site adds an entry.
-         *
-         * <p>Only the fairy rule below needs it, and it needs it because "on the path to blood" is a question
-         * about ANCESTRY and the floor records only depth.
+         * Which room each placed room grew out of, by index, or -1 for a root (the entrance, an unreached pin). Aligned
+         * with {@code placed}: every commit site adds an entry. The fairy rule needs ancestry, the floor records only depth.
          */
         List<Integer> parentOf = new ArrayList<>();
         /** The fairy room's index once it is down, or -1. */
         int[] fairyIndex = {-1};
 
-        // Rooms that are ON the grid but that nothing has reached yet: every pin except a pinned entrance.
-        //
-        // Their doorways are registered as stubs from the start, so a room placed next to one scores the
-        // meeting as a MATCH and the growth is drawn toward them rather than away. What they may not do is be
-        // grown FROM, because a wing hanging off a room the entrance cannot reach is exactly the unreachable
-        // wing this class is built not to produce. They are woken by {@link #wakePins} the moment a real
-        // doorway pair joins them to the rest of the floor, and only then can the floor grow through them.
+        // Rooms on the grid that nothing has reached yet: every pin except a pinned entrance. Their doorways are stubs
+        // from the start, so a neighbor scores a MATCH and growth is drawn toward them, but the floor may not grow FROM
+        // one (an unreachable wing) until {@link #wakePins} finds a real doorway pair joining it.
         Set<Integer> dormant = new HashSet<>();
         int entrancePin = -1;
         int entranceIdx = -1;
@@ -1842,9 +1582,7 @@ public final class SimFloorLayout {
             parentOf.add(-1);   // a pin is a root until something reaches it
             RoomDoors.Mask pm = p.candidate().byRotation()[pinRotation[i]];
             filled += pm.tilesX() * pm.tilesZ();
-            // A puzzle he pinned IS one of the slider's puzzles - ensurePuzzles, the fill pass and the designer's
-            // status line all count it - so the growth owes one fewer. Without this a floor that kept a pinned
-            // puzzle came out one puzzle over the slider (93 of 200 F7s with Quiz pinned, tools/layoutsim).
+            // A pinned puzzle IS one of the slider's puzzles, so the growth owes one fewer.
             if ("PUZZLE".equalsIgnoreCase(p.candidate().type())) {
                 puzzlesLeft--;
             }
@@ -1855,9 +1593,7 @@ public final class SimFloorLayout {
             } else {
                 dormant.add(idx);
             }
-            // A pinned given room is on the grid before the loop starts, so the rules about the other given
-            // rooms have to know about it now rather than when it is reached. The blood-rush rule is about
-            // CELLS, and those are settled the moment he pins it.
+            // A pinned given room is on the grid before the loop, so the cell rules about the others know it now.
             if ("FAIRY".equalsIgnoreCase(p.candidate().type())) {
                 fairyCellsInto(fairyCells, pm, p.cellX(), p.cellZ());
                 fairyPlaced[0] = true;
@@ -1885,12 +1621,8 @@ public final class SimFloorLayout {
                     ex = rng.nextInt(Math.max(1, gw() - em.tilesX() + 1));
                     ez = swap == 0 ? 0 : gh() - em.tilesZ();
                 }
-                // With nothing pinned the edge is always free, so this is the one draw it always was and the
-                // random stream is unchanged. With pins it can land on one, and then it is re-drawn.
-                // A pinned Fairy or Blood is a goal the path to blood must reach at a set length, so the seat
-                // has to be within reach of it: each room on the way spans at most four cells. Without this the
-                // random seat almost never suits a short path - measured with a pinned fairy, every attempt
-                // fell back to the approximate growth.
+                // With pins the draw can land on one and is redrawn. A pinned Fairy or Blood is a goal at a set path
+                // length, so the seat must be within reach of it (each room spans at most four cells).
                 if (pins.isEmpty() || (fits(occupied, ex, ez, em.tilesX(), em.tilesZ())
                         && seatReaches(placed, placedFrom, em, ex, ez, roomsToBlood, seat))) {
                     break;
@@ -1899,10 +1631,7 @@ public final class SimFloorLayout {
                     return null;   // his pins leave no edge cell for an entrance; another attempt may differ
                 }
             }
-            // DEGREES, not an index. This read `entranceRotation` for years, which integer-divides to 0 for
-            // every one of the four values it can hold, so the entrance was always committed unrotated while
-            // its footprint and its position had been worked out at the rotation that was drawn. Entrance is
-            // 1x1 so the position was right; its two doorways were simply never turned.
+            // Degrees, not the index.
             entranceIdx = commit(entrance, entranceRotation * 90, ex, ez, 0, occupied, placed, placedFrom, stubs,
                     used);
             parentOf.add(-1);   // the seed
@@ -1914,24 +1643,15 @@ public final class SimFloorLayout {
                     bloodCells, bloodPlacedDepth);
         }
 
-        // THE PATH TO BLOOD IS LAID FIRST, at exactly the length he asked for, with the fairy on it.
-        //
-        // killer560 (2026-10-04): "I just generated a map where fairy was not on the path to blood and it had far
-        // more than the 5 the slider had picked for it." Growing the floor and dropping blood in at the first
-        // stub deep enough made the depth a lower bound, not a value (it went in at depth 11 on his 5), and the
-        // fairy rule could only bias toward it. Measured with tools/layoutsim over every floor x slider x
-        // puzzle combination: 85% of floors had the wrong number of rooms to blood and 64% had the fairy off
-        // the path. Hypixel's floor has the fairy on the blood path always, so the path is planned as a whole
-        // here - Entrance, the slider's rooms with the fairy among them (never next to the entrance or blood),
-        // Blood - by a bounded search, and the rest of the floor then grows around it. doorLinks makes it THE
-        // path through the doors by deciding its links first.
+        // The path to blood is laid FIRST, at exactly the slider's length with the fairy on it (growing and dropping
+        // blood at the first deep enough stub made the depth a lower bound): Entrance, the slider's rooms with the
+        // fairy among them (never next to the entrance or blood), Blood, by a bounded search; the rest grows around
+        // it. doorLinks makes it THE path through the doors by deciding its links first.
         List<Link> spineLinks = new ArrayList<>();
         Candidate fairyRoom = byName.get("fairy");
         Candidate bloodRoom = byName.get("blood");
-        // A Fairy or Blood he PINNED in the designer is the path's goal at its own cell instead of a room to
-        // place: the path has to arrive at it through one of its doorways, at the right length. Only while it
-        // is still dormant - a pinned blood next door to the entrance was already reached at depth 1, and then
-        // no path of his length exists.
+        // A pinned Fairy or Blood is the path's goal at its own cell: the path must arrive through one of its doorways
+        // at the right length. Only while dormant (one next to the entrance was reached at depth 1).
         int fairyPin = fairyRoom == null ? -1 : pinnedIndex(placed, fairyRoom.name());
         int bloodPin = bloodRoom == null ? -1 : pinnedIndex(placed, bloodRoom.name());
         boolean fairyFree = fairyRoom != null && (fairyPin >= 0 ? dormant.contains(fairyPin)
@@ -1949,9 +1669,7 @@ public final class SimFloorLayout {
             if (spine == null) {
                 return null;   // this seat could not take the path; attemptLoop draws another
             }
-            // The goals are taken out of `dormant` while the path is committed, so a path room that happens to
-            // face one of their doorways cannot wake it early at the wrong depth; each is adopted when the path
-            // actually arrives.
+            // The goals leave `dormant` while the path is committed, so a path room cannot wake one early at the wrong depth.
             dormant.remove(fairyPin);
             dormant.remove(bloodPin);
             int prev = entranceIdx;
@@ -2009,19 +1727,13 @@ public final class SimFloorLayout {
             }
             int guard = 0;
             List<Integer> live = new ArrayList<>();
-            // Three things have to be true before the floor is finished, and the cell target is the one that
-            // was missing: enough of the grid filled, at least the floor's room count, and a blood room.
+            // Finished needs the cell target, the room count and a blood room.
             while ((filled < wantCells || placed.size() < minRooms || bloodPlacedDepth < 0)
                     && !stubs.isEmpty() && guard++ < 4000) {
                 int cellsLeft = wantCells - filled;
                 boolean needMore = filled < wantCells || placed.size() < minRooms;
-                // Below the cells-per-room a real floor of this size has, so the next room should be a big
-                // one. Above it, small rooms fill the last gaps without spilling over them. Without this the
-                // sort's fixed preference for small rooms meant hitting 36 cells took 26 rooms rather than the
-                // 21 his own scans measured.
-                // Biggest footprint still allowed. Filling the grid with big rooms can finish the floor with
-                // FEWER rooms than it is supposed to have - measured at 20 on a 21-room F7, and scenario 73
-                // asserts the count - so every room still owed needs a cell left for it.
+                // Below a real floor's cells-per-room the next room should be big, above it small rooms fill gaps.
+                // maxArea: every room still owed needs a cell left, or big rooms finish the floor under its room count.
                 int roomsShort = Math.max(0, minRooms - placed.size());
                 int maxArea = cellsLeft <= 0
                         ? Integer.MAX_VALUE
@@ -2029,9 +1741,7 @@ public final class SimFloorLayout {
                 boolean preferBig = needMore && maxArea > 1
                         && (double) filled / Math.max(1, placed.size()) < (double) wantCells / Math.max(1, minRooms)
                         && cellsLeft >= 2;
-                // A dormant pin's stubs are in the list so that meeting one scores as a match, but the floor
-                // may not GROW from one until something has reached it. With no pins this is the single draw
-                // it always was.
+                // A dormant pin's stubs are listed so meeting one scores as a match, but the floor may not grow from one.
                 live.clear();
                 for (int i = 0; i < stubs.size(); i++) {
                     if (!dormant.contains(stubs.get(i).owner)) {
@@ -2041,19 +1751,8 @@ public final class SimFloorLayout {
                 if (live.isEmpty()) {
                     break;   // everything still open belongs to a room nothing can reach
                 }
-                // GROW THE FAIRY'S SIDE while blood is still owed. killer560 (2026-10-01): "Fairy is still
-                // not on the blood rushing path."
-                //
-                // Requiring blood to be a descendant of the fairy (below) is necessary and was not
-                // sufficient: the fairy went in on a coin flip somewhere, the growth carried on wherever the
-                // draw sent it, and by the time blood was due there was usually no stub left under the fairy
-                // at all - so the escape hatch fired on nearly every floor and the rule did nothing. Biasing
-                // the DRAW toward the fairy's own subtree is what makes the subtree exist to put blood in.
-                //
-                // A bias, not a restriction: when the fairy's side has nothing open the draw falls back to
-                // the whole list, so a floor is never lost to this.
-                // drawFrom, not "pool": growOnce's own parameter is already called pool (the room
-                // candidates), and shadowing it here is how this file failed to compile.
+                // While blood is owed, bias the draw toward the fairy's own subtree so a stub exists under it to put blood
+                // in. A bias, not a restriction: with nothing open there it falls back to the whole list.
                 List<Integer> drawFrom = live;
                 if (fairyIndex[0] >= 0 && bloodPlacedDepth < 0) {
                     List<Integer> under = new ArrayList<>();
@@ -2076,25 +1775,10 @@ public final class SimFloorLayout {
                 }
 
                 List<Candidate> wanted;
-                // Blood at the depth he asked for, or at the last chance the floor gives.
-                //
-                // The depth is a request, not a promise: an eleven-room Entrance floor asked for blood nine
-                // doorways in simply never got one, because no branch ran that deep. A floor with no blood
-                // room is not a floor, so once there are only a couple of rooms left to place it goes in
-                // wherever the next stub is.
-                // THE FAIRY IS ON THE WAY TO BLOOD. killer560 (2026-10-01): "for map generation fairy should
-                // always be on the path to blood."
-                //
-                // "On the path" is ancestry: blood may only grow out of a room the fairy is an ancestor of,
-                // so walking back from blood toward the entrance goes through the fairy. It cannot be every
-                // route - the floor deliberately grows loops, and a second way round is exactly what a loop
-                // is - but it is the route the floor was built along, and it is the one Auto Blood Rush walks
-                // for want of a shorter one.
-                //
-                // The escape hatch stays: a floor with no blood room is not a floor (scenario 73 asserts one),
-                // so when the grid is nearly full and the rule has not been satisfiable, blood goes in anyway
-                // rather than losing the whole attempt. attemptLoop scores and retries, so the forgiving case
-                // is the exception rather than the norm.
+                // Blood at the depth asked for (a request, not a promise: a shallow floor may have no branch that deep), or
+                // at the last chance. The fairy is on the way to blood by ancestry: blood grows only out of a room the fairy
+                // is an ancestor of. The escape hatch (last chance) stays, as a floor with no blood room is not a floor;
+                // attemptLoop scores and retries.
                 boolean lastChanceBlood = cellsLeft <= 2 && stub.depth >= 2;
                 boolean fairyOnWay = fairyIndex[0] >= 0 && isDescendant(parentOf, stub.owner, fairyIndex[0]);
                 boolean wantBlood = bloodPlacedDepth < 0 && byName.containsKey("blood")
@@ -2102,12 +1786,8 @@ public final class SimFloorLayout {
                         && (stub.depth + 1 >= bloodDepth || (!needMore && stub.depth >= 2)
                             || lastChanceBlood)
                         && !touchesFairy(tx, tz, fairyCells);
-                // The fairy goes in EARLIER and more often than it used to, because blood now waits on it: at
-                // one in four it regularly landed in the last few rooms, by which time there was no branch
-                // left under it to hang a blood room from.
-                // NO COIN FLIP. The fairy goes in at the first spot that can take it, because blood now waits
-                // on it - a fairy placed late is a fairy with no subtree under it, and that is what made the
-                // rule above do nothing on most floors.
+                // No coin flip: the fairy goes in at the first spot that can take it, since blood waits on it and a late
+                // fairy has no subtree under it.
                 boolean wantFairy = !fairyPlaced[0] && !wantBlood && needMore && stub.depth >= 1
                         && byName.containsKey("fairy") && !touchesFairy(tx, tz, bloodCells);
                 if (wantBlood) {
@@ -2115,28 +1795,22 @@ public final class SimFloorLayout {
                 } else if (wantFairy) {
                     wanted = List.of(byName.get("fairy"));
                 } else if (!needMore) {
-                    // Everything but blood is done, so this stub is only worth spending on blood. Dropping it
-                    // rather than falling through to the normal pool is what stops the floor overshooting its
-                    // size while it hunts for somewhere to put the blood room.
+                    // Only blood is left: drop the stub rather than overshoot the size hunting for a place for it.
                     failed.add(stubs.remove(si));
                     continue;
                 } else if (wantTrap(trapRooms, used, stub.depth, cellsLeft, placed.size(), minRooms, rng)) {
-                    // killer560 (2026-10-04): "It should always have new or old trap on every map generated."
-                    // Asked for on a coin flip while the floor is young, and on every stub once it is nearly
-                    // full, so it cannot be squeezed out by the last few cells.
+                    // A coin flip while the floor is young, every stub once it is nearly full.
                     wanted = trapRooms;
                 } else if (puzzlesLeft > 0 && !puzzleRooms.isEmpty()
                         && (rng.nextDouble() < 0.35 || cellsLeft <= puzzlesLeft * 2 + 2)) {
-                    // On a coin flip, and on every stub once the cells left are few enough that waiting longer
-                    // risks the floor finishing short of the "Puzzles" slider (ensurePuzzles is the last resort).
+                    // A coin flip, every stub once few cells are left (ensurePuzzles is the last resort).
                     wanted = puzzleRooms;
                 } else {
                     wanted = normal;
                 }
-                // The dead-end guard counts in CELLS now: a one-doorway room spends a doorway and gives none
-                // back, so it is only allowed once there is almost nothing left to fill.
+                // The dead-end guard counts cells: a one-door room gives no doorway back, so it waits until little is left.
                 int remaining = Math.max(cellsLeft, minRooms - placed.size());
-                // A given room is never held back by the size cap: there is exactly one blood and one fairy.
+                // A given room is never held back by the size cap.
                 Best best = choose(wanted, used, stub, tx, tz, occupied, stubs, remaining,
                         wantBlood || wantFairy || wanted == puzzleRooms || wanted == trapRooms, preferBig, cellsLeft,
                         wantBlood || wantFairy || wanted == trapRooms ? Integer.MAX_VALUE : maxArea, dormant, rng);
@@ -2156,30 +1830,21 @@ public final class SimFloorLayout {
                 links.add(new Link(stub.cellX, stub.cellZ, tx, tz));
                 stubs.remove(si);
                 consume(stubs, tx, tz, (stub.side + 2) % 4, idx);
-                // Any of the new room's other doorways that meets a doorway facing back is a door too - this
-                // is what puts loops in the floor instead of a tree (doorLinks then keeps one way in).
-                // DEGREES divided down to an index. Best.rotation is degrees, like everything else that
-                // crosses into RoomPlacer, and indexing a four-element array with 180 is what it sounds like.
+                // Other doorways meeting one facing back are doors too: the loops (doorLinks keeps one way in).
+                // Best.rotation is degrees, divided down to an index.
                 bloodPlacedDepth = meetNeighbours(best.candidate, best.candidate.byRotation()[best.rotation / 90],
                         best.originX, best.originZ, idx, stub.depth + 1, occupied, placed, placedFrom, stubs, links,
                         dormant, pinsReached, bloodCells, bloodPlacedDepth);
                 if ("PUZZLE".equalsIgnoreCase(best.candidate.type())) {
                     puzzlesLeft--;
-                    // ONE DOOR. Nothing grows out of a puzzle: its other doorways go straight to the bricked-up
-                    // list instead of becoming stubs - see isOneDoor.
+                    // Nothing grows out of a puzzle: its other doorways go to the bricked-up list (see isOneDoor).
                     for (int k = stubs.size() - 1; k >= 0; k--) {
                         if (stubs.get(k).owner == idx) {
                             failed.add(stubs.remove(k));
                         }
                     }
                 }
-                // WHAT WENT IN, not what was asked for. Both these blocks used to fire on the REQUEST: when
-                // blood was wanted but could not fit at that stub, `choose` returned null, the fallback below
-                // it put an ordinary room there instead, and the floor was then recorded as having its blood
-                // room - at the ordinary room's cells, with that room's stubs deleted as if it were the end of
-                // the run. Rare with nothing pinned, because `choose(blood)` usually finds a rotation; certain
-                // the moment he PINS the blood room, because the name is then already used and that call can
-                // never succeed.
+                // What went in, not what was asked for: a blood request that could not fit falls back to an ordinary room.
                 boolean gotFairy = wantFairy && "FAIRY".equalsIgnoreCase(best.candidate.type());
                 boolean gotBlood = wantBlood && "BLOOD".equalsIgnoreCase(best.candidate.type());
                 if (gotFairy) {
@@ -2190,9 +1855,7 @@ public final class SimFloorLayout {
                 }
                 if (gotBlood) {
                     if (!fairyOnWay && fairyIndex[0] >= 0) {
-                        // SAID OUT LOUD. The escape hatch is meant to be rare; a floor that takes it has a
-                        // fairy the blood rush does not pass through, and if this line is in every log the
-                        // bias above is not working rather than the floor being unusual.
+                        // The escape hatch should be rare; this line in every log means the bias above is not working.
                         LOGGER.warn("Sim floor: blood went in at depth {} WITHOUT the fairy on the way to it"
                                 + " - the fairy's side of the floor had nothing left to grow into",
                                 stub.depth + 1);
@@ -2211,13 +1874,8 @@ public final class SimFloorLayout {
             if (filled >= wantCells && placed.size() >= minRooms && bloodPlacedDepth >= 0) break;
         }
 
-        // A PIN NOTHING EVER REACHED COMES OFF THE FLOOR.
-        //
-        // He can pin a one-doorway room in a corner with that doorway facing the grid edge, and no layout at
-        // that cell can ever connect it. Leaving it in would hand the builder a room with no way into it - the
-        // one thing this class exists to make impossible - so it is removed, with its own open doorways, and
-        // named for the caller to tell him. It has no links by construction: a dormant room's stubs are only
-        // consumed at the moment it is woken.
+        // A pin nothing ever reached comes off the floor (with its open doorways) and is named for the caller: leaving
+        // it would hand the builder a room with no way in. It has no links, as a dormant room's stubs are consumed on waking.
         List<Placement> kept = placed;
         if (!dormant.isEmpty()) {
             kept = new ArrayList<>();
@@ -2234,8 +1892,7 @@ public final class SimFloorLayout {
             failed.removeIf(s -> dormant.contains(s.owner));
         }
 
-        // Doorways with nothing on the other side. They are real holes in real walls, so the builder bricks
-        // them up rather than leaving the floor open to the void.
+        // Doorways with nothing on the other side: the builder bricks them up.
         List<int[]> open = new ArrayList<>();
         for (Stub s : stubs) {
             open.add(new int[]{s.cellX, s.cellZ, s.side});
@@ -2271,15 +1928,9 @@ public final class SimFloorLayout {
     }
 
     /**
-     * Joins any pinned room that has just become reachable to the rest of the floor, and keeps going.
-     *
-     * <p>A pin is reachable the moment one of ITS doorways faces a cell held by a room that is already part of
-     * the floor AND that room has an unused doorway facing back. That is the same test the growth applies to
-     * every other pair of neighbors, so a door into a pinned room is a measured doorway in both rooms at the
-     * rotation each is placed at - there is no special case that would let a pin be connected through a wall.
-     *
-     * <p>It repeats until nothing more wakes, because waking one pin can make a second one reachable through
-     * it: two rooms he placed side by side are joined when the first of them is reached, not before.
+     * Joins any pinned room that has just become reachable to the rest of the floor, repeating until nothing more
+     * wakes (one waking can make a second reachable). A pin is reachable when one of its doorways faces a floor room
+     * that has an unused doorway facing back, the growth's own test, so no door goes through a wall.
      *
      * @return the blood depth, updated if the room that woke was the blood room he pinned
      */
@@ -2318,22 +1969,7 @@ public final class SimFloorLayout {
         return bloodDepth;
     }
 
-    /**
-     * Books a pinned room in as part of the floor, now that a doorway has been opened into it.
-     *
-     * <p>Its distance from the entrance was not known until this moment, so it and every doorway it still has
-     * open take their depth from the room that reached it - the depth is what decides where the blood room is
-     * allowed to go, so a pin left at zero would look like a second entrance.
-     *
-     * @return the blood depth, set if the room adopted is the blood room he pinned
-     */
-    /**
-     * Whether {@code room} is {@code ancestor}, or grew out of it - see the fairy rule in {@link #growOnce}.
-     *
-     * <p>Bounded by the list's own length rather than trusted to terminate: {@code parentOf} is built as a
-     * tree and cannot contain a cycle, but a walk that reads a parent array is one bad entry away from
-     * hanging the generator, and this runs inside a 4000-iteration loop inside a retry loop.
-     */
+    /** Whether {@code room} is {@code ancestor} or grew out of it (the fairy rule in {@link #growOnce}); the walk is bounded, never trusted to terminate. */
     private static boolean isDescendant(List<Integer> parentOf, int room, int ancestor) {
         int at = room;
         for (int steps = 0; at >= 0 && steps <= parentOf.size(); steps++) {
@@ -2343,6 +1979,12 @@ public final class SimFloorLayout {
         return false;
     }
 
+    /**
+     * Books a pinned room in as part of the floor, now that a doorway has been opened into it: it and its open
+     * doorways take their depth from the room that reached it (a pin left at zero would look like a second entrance).
+     *
+     * @return the blood depth, set if the room adopted is the blood room he pinned
+     */
     private static int adopt(int idx, int depth, List<Placement> placed, List<Candidate> placedFrom,
                              List<Stub> stubs, List<String> reached, Set<Long> bloodCells, int bloodDepth) {
         Placement p = placed.get(idx);
@@ -2392,11 +2034,7 @@ public final class SimFloorLayout {
             if (consume(stubs, nx, nz, (door[2] + 2) % 4, neighbour)) {
                 links.add(new Link(door[0], door[1], nx, nz));
                 consume(stubs, door[0], door[1], door[2], idx);
-                // THIS is the doorway that reaches a room he pinned, most of the time. The loop used to open a
-                // real door into a dormant pin and consume its stub without recording that the pin was now part
-                // of the floor, so the pin was pruned at the end WITH the link still pointing at its cells.
-                // Measured: 63% of single pins honored and 67 links to an empty cell over 200 floors, until
-                // this went in.
+                // Usually the doorway that reaches a pin: it must be adopted here, or it is pruned later with the link still pointing at it.
                 if (dormant.remove(neighbour)) {
                     bloodPlacedDepth = adopt(neighbour, depth + 1, placed, placedFrom, stubs,
                             pinsReached, bloodCells, bloodPlacedDepth);
@@ -2487,9 +2125,8 @@ public final class SimFloorLayout {
         final List<SpineStep> out = new ArrayList<>();
         int budget = SPINE_BUDGET;
         /**
-         * Cells beyond one a room the path's rooms may take together: the floor's cells less its room minimum. On a
-         * bounded floor (sim-designer-1015) an Entrance path of two 2x2s left 8 of 16 cells for 8 more rooms, and 22% of
-         * Entrance floors at Rooms to blood 4 came out a room short (testkit 73, tools/layoutsim -Dbounded=true).
+         * Cells beyond one a room the path's rooms may take together: the floor's cells less its room minimum (big
+         * path rooms on a small floor leave too few cells for the room count).
          */
         int slack = Integer.MAX_VALUE;
         int extraUsed;
@@ -2578,9 +2215,7 @@ public final class SimFloorLayout {
                             boolean toFairy = !fairyDone && fairyPin >= 0;
                             int goal = toFairy ? fairyPin : bloodPin;
                             if (goal >= 0) {
-                                // A pinned goal must still be reachable in the rooms left before it: each room
-                                // spans at most four cells, so a room further than that per room left is a
-                                // dead branch, cut here rather than searched. Nearer rooms are tried first.
+                                // A pinned goal must stay reachable in the rooms left (each spans at most four cells): cut dead branches, nearer first.
                                 int goalStep = toFairy ? intermediates - 1 : intermediates + 1;
                                 int gap = gap(m, o[0], o[1], placed.get(goal), placedFrom.get(goal));
                                 if (gap - 1 > 4 * (goalStep - step - 1)) continue;
@@ -2593,8 +2228,7 @@ public final class SimFloorLayout {
                 }
             }
             options.sort(Comparator.comparingDouble(SpineOption::key));
-            // At most SPINE_BRANCH different ROOMS per position, so backing up tries other rooms rather than the
-            // same room at every rotation; every placement of a room already chosen is still tried.
+            // At most SPINE_BRANCH different rooms per position (every placement of a chosen room is still tried).
             Set<String> tried = new HashSet<>();
             for (SpineOption opt : options) {
                 if (budget-- <= 0) return false;
@@ -2719,16 +2353,8 @@ public final class SimFloorLayout {
     private static long cellKey(int x, int z) { return ((long) x << 32) ^ (z & 0xffffffffL); }
 
     /**
-     * Two room types no door may ever join directly.
-     *
-     * <p>killer560 (2026-09-29): "make sure one room must generate between green and fairy and fairy and blood
-     * for any given blood rush path." Choosing WHERE to put the fairy room already respects that - it is only
-     * ever attached to a stub at least one doorway from the entrance, and never next to a blood cell - but the
-     * extra-door pass afterward does not choose anything: it opens a door wherever two placed rooms happen to
-     * have doorways facing each other, and it will happily put one between the fairy room and the entrance the
-     * fairy was carefully kept a room away from. Rare - never once in 4,000 generated floors, once in 200 with
-     * rooms pinned, because pinning lays out five times as many candidates and keeps the best - and a rule that
-     * holds by luck reads exactly like a rule that holds. Both doorways are left open and bricked up instead.
+     * Two room types no door may ever join directly: the fairy and the entrance or blood (a room must sit between).
+     * The extra-door pass chooses nothing, so it is checked here; both doorways are left open and bricked up.
      */
     private static boolean forbiddenPair(String a, String b) {
         return ("FAIRY".equalsIgnoreCase(a) && ("ENTRANCE".equalsIgnoreCase(b) || "BLOOD".equalsIgnoreCase(b)))
@@ -2737,19 +2363,8 @@ public final class SimFloorLayout {
     }
 
     /**
-     * Whether a room of this type has exactly ONE door - a puzzle.
-     *
-     * <p>killer560 (2026-10-04): "Somehow my map just generated with quiz having two doors in it when it can only have
-     * one." On Hypixel every puzzle room is a dead end: one door in, and the puzzle's other wall openings are walls.
-     * His log names the floor: "the fill pass put 2 room(s) in (... 2 through a carved wall): ... Redstone Crypt at
-     * 5,0 through Quiz" - the fill pass cut a door through Quiz's wall to reach an empty cell, so Redstone Crypt
-     * hung off Quiz and the door tree, which only refuses loops, had to keep both. Measured with
-     * {@code tools/layoutsim -Dsweep=true} (30 floors per combination, his library and recency), 15% of floors had a
-     * puzzle with two or three doors, through every route that links rooms: the growth hanging rooms off a puzzle's
-     * other doorways, the loop pass, the fill pass meeting a puzzle's open doorway, and the carve. Every one of
-     * them now asks this, and {@link #doorLinks} gives a puzzle one door at most as the last word.
-     *
-     * <p>Traps are left as they are (the trap rule is separate and he asked for it unchanged).
+     * Whether a room of this type has exactly ONE door - a puzzle (a dead end on Hypixel). Every route that links
+     * rooms (growth, loop pass, fill, carve) asks this, and {@link #doorLinks} gives a puzzle one door at most.
      */
     static boolean isOneDoor(String type) { return "PUZZLE".equalsIgnoreCase(type); }
 
@@ -2786,31 +2401,17 @@ public final class SimFloorLayout {
             shortlist.add(c);
         }
         if (shortlist.isEmpty()) {
-            // Nothing left that has not already been used. Returning null - which sends the caller to the
-            // normal pool, or drops the stub - is right; refilling from the pool put a SECOND copy of the
-            // same room on the floor, and when the pool was the single-element blood list that meant two
-            // blood rooms with a door between them.
+            // Everything is used: null sends the caller to the normal pool or drops the stub (refilling put a second copy on the floor).
             return null;
         }
         java.util.Collections.shuffle(shortlist, rng);
-        // Small rooms, but not at the cost of the floor stopping: each doorway is worth a little under one
-        // cell of size. Measured - at this weighting a floor comes out as 21 rooms over about 29 cells with
-        // three of them bigger than 1x1, which is the mix a real Catacombs floor has.
-        //
-        // The jitter is drawn ONCE PER ROOM and stored, not called from inside the comparator. A comparator
-        // that rolls a die gives different answers for the same pair, TimSort notices, and the whole sort
-        // throws "Comparison method violates its general contract!" - which is what scenario 73 hit on
-        // 2026-09-29 and is why the generator has to be tested against his real 135-room library rather than
-        // a handful of shapes.
-        //
-        // {@code preferBig} flips the size term. The floor is aiming at a CELL count, and while it is behind
-        // the cells-per-room a real floor of this size has, a bigger room is the one that gets it there; once
-        // it is ahead, small rooms are what fit the last gaps. A fixed preference for small rooms is what left
-        // 21 rooms covering 30 of the 36 slots.
+        // Small rooms, but each doorway is worth a little under one cell of size, so the floor does not stop early.
+        // Jitter is drawn once per room, never in the comparator (TimSort throws). preferBig flips the size term: behind
+        // the cells-per-room of a real floor a bigger room catches up, ahead small rooms fit the last gaps.
         double areaWeight = preferBig ? -0.55 : 0.45;
         Map<String, Double> key = new HashMap<>();
         for (Candidate c : shortlist) {
-            // A wider die and a cost for having been on recent floors - see RECENT.
+            // A wide die plus the recency cost (see RECENT).
             key.put(c.name(), c.area(0) * areaWeight - c.doorCount() * 0.9 + rng.nextDouble() * 4.0
                     + recency(c.name()) * RECENCY_ORDER_WEIGHT);
         }
@@ -2820,9 +2421,7 @@ public final class SimFloorLayout {
         double bestScore = Double.NEGATIVE_INFINITY;
         int examined = 0;
         for (Candidate c : shortlist) {
-            // The cap only ends a search that has FOUND something. Recency pushes the fresh rooms to the front,
-            // so the ones that fit a tight spot can sit past the first sixty; stopping there left the stub
-            // unfilled.
+            // The cap only ends a search that has found something: rooms that fit a tight spot can sit past the first sixty.
             if (examined++ > 60 && best != null) break;
             for (int rotation = 0; rotation < 4; rotation++) {
                 RoomDoors.Mask mask = c.byRotation()[rotation];
@@ -2850,10 +2449,7 @@ public final class SimFloorLayout {
                         }
                     }
                     if (!fits(occupied, originX, originZ, mask.tilesX(), mask.tilesZ())) continue;
-                    // NO recency in here. It used to subtract recency * 2.0, which is as much as two stranded
-                    // cells cost, so a fresh room that walled a cell in beat a recent one that fitted cleanly -
-                    // that is how "the more maps I generate the more it seems to not put rooms in" happened.
-                    // Recency orders the shortlist above and nothing else; ties go to the earlier, fresher room.
+                    // No recency here: it orders the shortlist only (see RECENCY_ORDER_WEIGHT).
                     double score = score(mask, originX, originZ, tx, tz, need, occupied, stubs,
                             cellsLeft, preferBig, dormant, rng);
                     if (score > bestScore) {
@@ -2862,10 +2458,7 @@ public final class SimFloorLayout {
                     }
                 }
             }
-            // "Good enough, stop looking." The threshold has to move with the extra credit a multi-tile room
-            // gets while the floor is behind on cells, or the first 1x1 that scores 2.0 ends the search before
-            // a bigger room is ever examined - which is how a floor reached 36 cells but took 26 rooms to do it
-            // when his own scans say 21.
+            // Good enough: the threshold moves with the credit a multi-tile room gets while behind, or the first 1x1 ends the search.
             if (best != null && bestScore >= (preferBig ? 5.0 : 2.0)) break;
         }
         return best;
@@ -2877,9 +2470,7 @@ public final class SimFloorLayout {
         int matched = 0;
         int growable = 0;
         int seal = 0;
-        // Doorways that would open into a room he PINNED that nothing has reached yet. Those are the placements
-        // that connect his rooms to the floor, so they are worth more than an ordinary loop; with nothing
-        // pinned this is always zero and the score is exactly what it was.
+        // Doorways into a pinned room nothing has reached yet connect his rooms to the floor: worth more than a loop.
         int reaches = 0;
         for (int[] door : RoomDoors.doorCells(mask, originX, originZ)) {
             if (door[0] == tx && door[1] == tz && door[2] == need) {
@@ -2903,10 +2494,8 @@ public final class SimFloorLayout {
             }
         }
         int stranded = cellsLeft <= 0 ? 0 : stranded(mask, originX, originZ, occupied, stubs);
-        // Credit for the cells a multi-tile room brings, but only while the floor is behind the cells-per-room
-        // a real one of this size has. A big room has more doorways and so more chances to face a neighbor's
-        // blank wall, and the seal cost of that was enough on its own to make the layout refuse every one of
-        // them - it filled the grid with small rooms instead and needed five more rooms than a real floor.
+        // Credit for a multi-tile room's cells while behind the cells-per-room of a real floor: its extra doorways
+        // cost seal, enough alone to refuse every big room.
         double bulk = preferBig
                 ? Math.min(mask.tilesX() * mask.tilesZ(), Math.max(1, cellsLeft)) - 1
                 : 0;
@@ -2915,16 +2504,8 @@ public final class SimFloorLayout {
     }
 
     /**
-     * Free cells this placement would leave with no way in, ever.
-     *
-     * <p>A free cell can only be filled by attaching a room to a doorway pointing at it. Once every neighbor
-     * of a free cell is a blank wall, that cell is dead: nothing can be put there for the rest of the floor and
-     * it stays a hole in the map. That is the "single orphan cell" a generator aiming at a cell count has to
-     * avoid, and it is invisible to a generator aiming at a room count because it never goes looking for the
-     * last few cells in the first place.
-     *
-     * <p>Counted, not forbidden: a placement that strands one cell is sometimes still the best one available,
-     * so this is a cost in {@link #score} rather than a rejection in {@link #choose}.
+     * Free cells this placement would leave with no way in, ever: a cell whose every neighbor is a blank wall stays
+     * a hole. A cost in {@link #score}, not a rejection in {@link #choose}, as it is sometimes still the best placement.
      */
     private static int stranded(RoomDoors.Mask mask, int originX, int originZ, int[] occupied,
                                 List<Stub> stubs) {

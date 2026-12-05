@@ -23,13 +23,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The co-op guests' dungeon map (coopsim-p5). A guest's client is not in the sim (SimState is the host's), so its
- * map features read a Hypixel map item in hotbar slot 9, as on Hypixel. The host paints that map from its own sim
- * stand-in ({@link HeldMap}, {@link SimRoomState}) in Hypixel's pixel format (DungeonMapScanner: 16 px rooms at a
- * 20 px pitch from corner 5,5, the F5-F7 layout every 6x6 sim floor uses) and sends it to the guests only: the host
- * keeps reading his stand-in exactly as before. Painted every 10 client ticks while guests are present (one 16 KB
- * array, ~121 cell reads), sent only when it changed or to a guest who has not had it. Pre-run there is no map, as
- * Hypixel hands it over at the start (HeldMap.emulated is false then).
+ * The co-op guests' dungeon map. A guest is not in the sim, so its map features read a Hypixel map item in hotbar slot
+ * 9. The host paints it from its sim stand-in ({@link HeldMap}, {@link SimRoomState}) in Hypixel's pixel format
+ * (DungeonMapScanner) every 10 client ticks while guests are present, and sends it only when it changed or to a guest
+ * who has not had it. There is no map before the run starts.
  */
 public final class SimCoopMap {
 

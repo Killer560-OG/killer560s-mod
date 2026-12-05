@@ -12,25 +12,18 @@ import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 /**
- * /reboot's relauncher: a separate tiny Java process, started just before the game closes, that waits for the game
- * to exit (and for Auto Update's installer, when one was started) and then asks the launcher to start the same
- * instance again.
+ * /reboot's relauncher: waits for the game (and Auto Update's installer) to exit, then runs the launcher with
+ * {@code --launch <instance id>}.
  *
- * <p>STANDALONE ON PURPOSE, exactly like {@code autoupdate/SwapHelper}: {@link RebootFeature} copies only this one
- * class file out of the jar and runs it with the game's own {@code javaw}, so it may use the JDK and nothing else - no
- * other mod class, no Minecraft, no Fabric, and no nested, anonymous or inner classes. Lambdas are fine.
+ * <p>STANDALONE: {@link RebootFeature} copies only this class file out of the jar, so it may use the JDK only and no
+ * nested, anonymous or inner classes (lambdas are fine).
  *
- * <p>Arguments: {@code <game pid> <timeout seconds> <work dir> <installer pid file or -> <instance id> <launcher exe>
- * [launcher prefix args...]}. The launcher is run as {@code <exe> [prefix...] --launch <instance id>} (Prism, PolyMC
- * and MultiMC all take {@code --launch}); the prefix exists only so the testkit can stand a tiny script in for Prism.
- * Log: {@code reboot.log} in the work dir. Exit 0 = launcher started, 2 = the game outlived the timeout (nothing
- * launched), anything else = failed (nothing launched).
+ * <p>Args: {@code <game pid> <timeout s> <work dir> <installer pid file or -> <instance id> <launcher> [prefix...]}.
+ * Exit 0 = launcher started, 2 = game outlived the timeout, other = failed.
  */
 public final class RebootHelper {
 
-    /** After the game is gone, how long to let the launcher notice before asking it to start the instance again. */
     private static final long GRACE_MS = 3000;
-    /** Auto Update's installer retries a busy jar for 30 s; never wait on it longer than this. */
     private static final long INSTALLER_WAIT_S = 120;
 
     private static Path log;
@@ -73,8 +66,7 @@ public final class RebootHelper {
         }
         log("game " + gamePid + " has exited");
 
-        // Auto Update's installer is started from CLIENT_STOPPING, after this helper; it writes its PID to a file.
-        // Wait for it, so the relaunched game loads the new jar rather than racing the swap.
+        // The installer starts after this helper and writes its PID to a file; wait so the new jar is in place.
         if (installerPidFile != null && Files.isRegularFile(installerPidFile)
                 && Files.getLastModifiedTime(installerPidFile).toMillis() >= started - 2000) {
             try {
@@ -107,7 +99,7 @@ public final class RebootHelper {
         return 0;
     }
 
-    /** Polled rather than onExit(), for the same reason SwapHelper polls. True once {@code pid} is gone. */
+    /** Polled rather than onExit(), like SwapHelper. True once {@code pid} is gone. */
     private static boolean waitForExit(long pid, long timeoutS, String what) throws InterruptedException {
         Optional<ProcessHandle> h = ProcessHandle.of(pid);
         if (h.isEmpty() || !h.get().isAlive()) return true;

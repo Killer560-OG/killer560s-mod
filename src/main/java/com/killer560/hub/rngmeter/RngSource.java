@@ -1,6 +1,6 @@
 package com.killer560.hub.rngmeter;
 
-/** Where an RNG-meter-eligible item's live price should be looked up from. */
+/** Where an item's live price comes from. */
 public enum RngSource {
     AH,
     BAZAAR

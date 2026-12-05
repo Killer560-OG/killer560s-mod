@@ -20,24 +20,14 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The sim's dungeon keys, shaped like Hypixel's (hypixelskyblock.minecraft.wiki, Wither Key / Blood Key, 2026-10-06): a
- * dropped key is a named, invisible armor stand ("Wither Key" / "Blood Key" - what the client's {@code DoorKeysFeature}
- * looks for) wearing the key's head ({@link #keyHead}: Hypixel's skins, a black orb and a red one),
- * it is picked up by being near it, and the key then belongs to the whole team ("usable by any person within the
- * dungeon, regardless of whether or not they are the player who obtained it"). A pickup says
- * {@code "<name> has obtained Wither Key!"} in chat, as Hypixel does; a wither door opened with the team's key says
- * {@code "<name> opened a WITHER door!"} ({@link SimDoors}).
- *
- * <p>The pickup range is {@link #pickupRange}.
+ * The sim's dungeon keys, shaped like Hypixel's: a dropped key is a named, invisible armor stand ("Wither Key" /
+ * "Blood Key", what the client's {@code DoorKeysFeature} looks for) wearing the key's head ({@link #keyHead}), picked up
+ * by being within {@link #pickupRange}; the key then belongs to the whole team. Chat lines follow Hypixel's
+ * ("&lt;name&gt; has obtained Wither Key!", {@link SimDoors} for doors).
  */
 public final class SimKeys {
 
-    /**
-     * Blocks from the player's feet to the stand: Hypixel's range as the mod models it
-     * ({@link com.killer560.hub.doorkeys.DungeonKeys#pickupRange} - the 0.27.2 +5 is sourced, the base 1 block is vanilla's
-     * item reach and unverified for keys; the Magnetic Talisman does not apply to keys, confirmed in game). The
-     * Autopilot's Key Base Range setting stands in for the base. Was a flat 3-block guess.
-     */
+    /** Blocks from the player's feet to the stand: {@link com.killer560.hub.doorkeys.DungeonKeys#pickupRange}; the Magnetic Talisman does not apply to keys. */
     public static double pickupRange() { return com.killer560.hub.autosecret.AutoSecretConfig.getInstance().keyPickupRange(); }
 
     /** Dropped keys not yet picked up: the stand's UUID -> blood key? */
@@ -72,9 +62,7 @@ public final class SimKeys {
             com.killer560.hub.compat.McEntities.setInvulnerable(stand, true);
             stand.setCustomName(Component.literal(blood ? "Blood Key" : "Wither Key"));
             stand.setCustomNameVisible(true);
-            // A full-size stand standing on the floor: the head it wears floats at head height (helmet ~1.4-1.9 above
-            // the floor), the name above it, and the stand's own position - what the client's DungeonKeys reads and
-            // both pickup checks measure to - sits directly under the head.
+            // A full-size stand: the head floats at head height and the stand's position (what DungeonKeys reads) is under it.
             stand.setItemSlot(EquipmentSlot.HEAD, keyHead(blood));
             if (level.addFreshEntity(stand)) {
                 DROPPED.put(stand.getUUID(), blood);
@@ -82,13 +70,7 @@ public final class SimKeys {
         });
     }
 
-    /**
-     * Hypixel's key skins. hypixelskyblock.minecraft.wiki: "The Wither Key and Wither Essence use the same texture",
-     * "The Blood Key and Overflux Power Orb use the same texture" (Wither Key / Blood Key pages, Trivia, 2026-10-06).
-     * The Wither Essence item's skin is from the NotEnoughUpdates item repo (items/ESSENCE_WITHER.json, a black orb);
-     * the Overflux Power Orb's from Hypixel's own api.hypixel.net/v2/resources/skyblock/items (a red orb in a purple
-     * frame). Re-encoded with only the skin URL, as Hypixel's own unsigned heads carry.
-     */
+    /** Hypixel's key skins: the Wither Key shares Wither Essence's texture, the Blood Key the Overflux Power Orb's; re-encoded with only the skin URL. */
     private static final String WITHER_KEY_TEXTURE = "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYzRkYjRhZGZhOWJmNDhmZjVkNDE3MDdhZTM0ZWE3OGJkMjM3MTY1OWZjZDhjZDg5MzQ3NDlhZjRjY2U5YiJ9fX0=";
     private static final String BLOOD_KEY_TEXTURE = "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvMjBkZTVlODk3NDk0MDM3NTkzNGQzMmY3MWM5MWFkMmQ1NzI4ZDM4ZTUxNjQ3ZGNjOGYzOTIwNmMwOTlhNTRjMiJ9fX0=";
 
@@ -131,7 +113,7 @@ public final class SimKeys {
             for (Map.Entry<UUID, Boolean> e : DROPPED.entrySet()) {
                 Entity stand = level.getEntity(e.getKey());
                 if (stand == null) {
-                    continue;   // not in an entity-ticking section right now - never read as gone
+                    continue;   // not in an entity-ticking section: never read as gone
                 }
                 for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
                     double d = sp.position().distanceTo(stand.position());

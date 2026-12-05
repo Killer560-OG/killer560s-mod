@@ -22,17 +22,9 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Every floor he PLAYED from Design a Map, newest first, with the date it was made - the designer's Load list.
- *
- * <p>killer560 (2026-10-15): "Remove the save and load buttons in exchange for one load button. Any map generated and
- * played will show there with a date of when it was created. This is only for generated maps not saved maps from
- * runs." So nothing is named or saved by hand any more: pressing Play on the designer records the floor. A generated
- * floor is kept as its map code (rotations and doors included, so it rebuilds exactly); a floor he drew is kept as its
- * cells, since that is all a drawing is. Floors from real runs stay in the saved-runs screen ({@link SimRunHistory})
- * and never come here.
- *
- * <p>Playing a floor that is already listed (one he loaded from here) does not list it twice: the entry keeps the date
- * it was first made. History, not setup: {@code ProfileData.EXCLUDED_NAMES} keeps it out of profiles.
+ * Every floor played from Design a Map, newest first, with its creation date (the designer's Load list). A generated
+ * floor is kept as its map code, a drawn one as its cells; real runs stay in {@link SimRunHistory}. Replaying a listed
+ * floor keeps its first date. History, so it stays out of profiles.
  */
 public final class SimMapHistory {
 
@@ -51,11 +43,7 @@ public final class SimMapHistory {
     public static final String DRAWN = "drawn";
     public static final String SAVED = "saved";
 
-    /**
-     * One floor. {@code code} is set for a generated floor and {@code cells} (slot {@code z * 6 + x} to room) for a
-     * drawn or saved one; the other is null. {@code name} is a saved design's name, else null. {@code puzzles} is -1
-     * when not known (a saved design brought in from the old Save file).
-     */
+    /** One floor. {@code code} is set for a generated floor, {@code cells} (slot {@code z * 6 + x} to room) for a drawn or saved one; {@code puzzles} is -1 when unknown. */
     public record Entry(long createdMs, String kind, String name, String floorCode, String floorLabel, String code,
                         Map<Integer, String> cells, int rooms, int puzzles) {
 
@@ -143,7 +131,7 @@ public final class SimMapHistory {
         if (Files.exists(FILE)) {
             try {
                 JsonElement root = JsonParser.parseString(Files.readString(FILE, StandardCharsets.UTF_8));
-                // The first build wrote a bare array; since the migration it is {migratedPresets, entries}.
+                // Older files are a bare array; newer ones {migratedPresets, entries}.
                 JsonArray arr = root.isJsonArray() ? root.getAsJsonArray()
                         : root.getAsJsonObject().getAsJsonArray("entries");
                 if (root.isJsonObject() && root.getAsJsonObject().has("migratedPresets")) {
@@ -159,8 +147,7 @@ public final class SimMapHistory {
                 LOGGER.info("Sim map history: {} floor(s)", ENTRIES.size());
             } catch (Exception e) {
                 ENTRIES.clear();
-                // Never overwrite a file that could not be read: move it aside first, and if even that fails, write
-                // nothing until a later read succeeds (a save here used to replace the whole history).
+                // Never overwrite an unreadable file: move it aside, and if that fails write nothing until a read succeeds.
                 Path aside = FILE.resolveSibling(FILE.getFileName() + ".broken-" + System.currentTimeMillis());
                 try {
                     Files.move(FILE, aside);
@@ -180,12 +167,7 @@ public final class SimMapHistory {
         }
     }
 
-    /**
-     * The designs the removed Save button kept ({@code killer560smod-simmaps.json}, name to cell to room), brought into
-     * the list ONCE as "Saved design" entries dated by that file's modified time (it held no dates), on the F7 grid they
-     * were drawn on. The old file is left where it is; the "migratedPresets" flag in this file stops a second copy, so a
-     * deleted entry stays deleted (coordinator, 2026-10-15: migrate his old saved designs into the new list once).
-     */
+    /** Brings the old Save button's designs in once as "Saved design" entries dated by that file's modified time; the old file stays and the "migratedPresets" flag stops a second copy. */
     private static void migratePresets() {
         migrated = true;
         int added = 0;

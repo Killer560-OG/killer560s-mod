@@ -11,15 +11,8 @@ import java.util.Locale;
 import java.util.Random;
 
 /**
- * Builds a map out of the rooms that have actually been captured.
- *
- * <p>killer560 asked for "how many puzzles how many rooms to blood and if I want specific rooms". Those two
- * numbers are what make a generated floor worth practicing: a route is mostly decided by how far the blood door
- * is and how many puzzles are in the way, so they are the knobs rather than a seed.
- *
- * <p><b>It only ever uses rooms in the library.</b> Generating a map that names rooms nobody has captured would
- * produce a floor with holes in it, and holes look like the builder being broken rather than the library being
- * short. Until enough rooms exist it says so and generates what it can.
+ * Builds a map out of the captured rooms only (a room nobody captured would leave a hole); with too few rooms it says so
+ * and generates what it can.
  */
 public final class SimGenerator {
 
@@ -28,21 +21,12 @@ public final class SimGenerator {
     private SimGenerator() {
     }
 
-    // The "All Rooms" preset that pasted every captured room in one line (2026-09-28) was replaced on 2026-10-06 by
-    // SimRoomCycle: one room at a time out of a chosen set, stepped with /next and /back. Nothing else called it.
-
-    /**
-     * Lays out a path of rooms from the entrance to the blood door, with puzzles spaced along it.
-     *
-     * <p>A corridor rather than a tree: the thing being practiced is the order rooms are cleared in and the
-     * route between them, and a generated branch nobody walks adds nothing to that.
-     */
+    /** Lays out a corridor of rooms from the entrance to the blood door, with puzzles spaced along it. */
     public static void generate(Minecraft client, int puzzles, int roomsToBlood) {
         List<String> available = new ArrayList<>(RoomLibrary.names());
         available.removeIf(n -> {
             RoomLibrary.Room r = RoomLibrary.get(n);
-            // usable(), not complete(): an old-footprint room is a different size from the slot planned for
-            // it, so it pastes over its neighbor.
+            // usable(), not complete(): an old-footprint room would paste over its neighbor.
             return r == null || !r.usable();
         });
         if (available.isEmpty()) {

@@ -26,85 +26,54 @@ import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Gives the sim's own copies of Hypixel items ({@code /simitem}) and reimplements the abilities of the ones
- * {@link SimAbilities} does not cover.
+ * Gives the sim's own copies of Hypixel items ({@code /simitem}) and reimplements the abilities {@link SimAbilities}
+ * does not cover.
  *
- * <p>Every item handed out is a plain {@link ItemStack} carrying the real Skyblock id in {@code CUSTOM_DATA}
- * "id" - the exact inverse of how {@link com.killer560.hub.cheatutils.CheatUtils#skyblockId} (and everything
- * else in this mod) reads that field. There is no item-repo lookup and no skin/model dressing: the rest of the
- * mod only ever cares about the id, and a plain stack is one fewer thing that can silently fail to build
- * offline in a sim with no Hypixel resource pack loaded.
+ * <p>Every item is a plain {@link ItemStack} carrying the real Skyblock id in {@code CUSTOM_DATA} "id" (the inverse
+ * of {@link com.killer560.hub.cheatutils.CheatUtils#skyblockId}); the rest of the mod only reads the id.
  *
- * <p>Same gating and same "server, not client" rule as {@link SimAbilities}: nothing here is reachable unless
- * {@link SimState#canAct} is true, and every change to the world - giving an item, breaking a block, hurting
- * an entity - happens on the integrated server's own thread against the server's own player, never against
- * the client entity. That is what makes it safe for this file to do things (spawn items, insta-break blocks)
- * that would be unthinkable anywhere else in this codebase.
+ * <p>Same gating as {@link SimAbilities}: nothing is reachable unless {@link SimState#canAct}, and every world
+ * change happens on the integrated server's thread against the server's player, which is what makes spawning items
+ * and insta-breaking blocks safe here.
  */
 public final class SimItems {
 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-roomsim");
 
-    /** Reach for "the block you're looking at" - superboom and the dungeon breaker both use it. Matches the
-     *  block interaction range elsewhere in the mod closely enough for a sim; there is no server to enforce
-     *  Hypixel's own measured 4.5-block limit here, so this is just "close enough to be aiming at it". */
+    /** Reach for "the block you're looking at" (superboom, dungeon breaker); nothing enforces Hypixel's 4.5 here. */
     private static final double LOOK_RANGE = 5.0;
 
     private SimItems() {
     }
 
     /**
-     * One entry per {@code /simitem <name>} subcommand.
-     *
-     * <p>killer560 (2026-09-28): "make sure items are the same minecraft item as the one on main server, so
-     * make hype an iron sword etherwarp a diamond shovel [...] and tac insertion is a blaze rod."
-     *
-     * <p>Every base item below is the {@code material} Hypixel's own item list gives (api.hypixel.net, checked
-     * 2026-09-28), not a lookalike picked here. It matters for more than looks: an item's model decides its
-     * held pose and its icon, so a Hyperion that is a netherite sword in the sim and an iron sword on Hypixel
-     * looks different in the hotbar and in the hand, and a hotbar you read by shape is the thing being
-     * practiced.
+     * One entry per {@code /simitem <name>} subcommand. Each base item is the {@code material} Hypixel's item list
+     * gives (the model decides held pose and icon, and a hotbar is read by shape), except where noted.
      */
     private enum GiveItem {
         ASPECT_OF_THE_VOID("ASPECT_OF_THE_VOID", Items.DIAMOND_SHOVEL, "Aspect of the Void", 1),
         HYPERION("HYPERION", Items.IRON_SWORD, "Hyperion", 1),
-        // BAT_WAND, not SPIRIT_SCEPTRE. That is the id Hypixel actually puts in the item's
-        // ExtraAttributes (checked against api.hypixel.net's item list, 2026-09-28 - the starred one is
-        // STARRED_BAT_WAND). It matters beyond being tidy: a route or an item node recorded on Hypixel
-        // stores BAT_WAND, so a sim sceptre carrying the wrong id would not have matched it and the
-        // route would have stopped with "SPIRIT_SCEPTRE is not in the hotbar".
-        // A LOOKALIKE, not Hypixel's own material, for the two items whose material is paper.
-        //
-        // killer560 (2026-09-29): "superboom tnt and the spirit sceptre are both paper instead of their
-        // propper item." Hypixel really does send PAPER for both, and on Hypixel his resource pack draws the
-        // real item over it - but a pack tells them apart by the model id Hypixel attaches, and the sim has no
-        // such id to give it, so in here they were simply paper. Setting a Hypixel model id instead would draw
-        // a missing texture for anyone without that exact pack, which is worse than paper.
-        //
-        // So these two use a vanilla item that already looks like the thing. The Skyblock id in CUSTOM_DATA is
-        // untouched, which is what everything else in the mod actually reads.
+        // The id is BAT_WAND, what Hypixel stores (a recorded route or item node matches on it). Hypixel sends
+        // PAPER for this and Superboom TNT and a pack draws the real item over it by model id, which the sim cannot
+        // give, so these two use a vanilla lookalike; the CUSTOM_DATA id is untouched.
         SPIRIT_SCEPTRE("BAT_WAND", Items.ALLIUM, "Spirit Sceptre", 1),
         TERMINATOR("TERMINATOR", Items.BOW, "Terminator", 1),
         // One arrow a shot, same shortbow cooldown (wiki, Machine Gun Shortbow); Rapid Fire (left click) is not modeled.
         MACHINE_GUN_BOW(SimTerminator.MACHINE_GUN_ID, Items.BOW, "Machine Gun Shortbow", 1),
-        // Paper is right for this one - it IS a blueprint.
         ARCHITECT_FIRST_DRAFT("ARCHITECT_FIRST_DRAFT", Items.PAPER,
                 "Architect's First Draft", 1),
         SUPERBOOM_TNT("SUPERBOOM_TNT", Items.TNT, "Superboom TNT", 64),
         ENDER_PEARL("ENDER_PEARL", Items.ENDER_PEARL, "Ender Pearl", 16),
-        // Moved off the blaze rod so it is not the same item in the hand as the Spirit Sceptre above.
         TACTICAL_INSERTION("TACTICAL_INSERTION", Items.BLAZE_ROD, "Tactical Insertion", 1),
         DUNGEON_BREAKER("DUNGEONBREAKER", Items.DIAMOND_PICKAXE, "Dungeon Breaker", 1),
-        // Hypixel's own materials (api.hypixel.net, 2026-11-05): blaze rod, golden horse armor, chainmail boots.
         BONZO_STAFF("BONZO_STAFF", Items.BLAZE_ROD, "Bonzo's Staff", 1),
         JERRY_STAFF("JERRY_STAFF", Items.GOLDEN_HORSE_ARMOR, "Jerry-chine Gun", 1),
         SPRING_BOOTS("SPRING_BOOTS", Items.CHAINMAIL_BOOTS, "Spring Boots", 1),
-        // siminfleap-1116, api.hypixel.net 2026-11-16: Spirit Leap is an ENDER_PEARL (consumed per leap, SimLeap), the
-        // InfiniLeap a SKULL_ITEM with its own skin (never consumed).
+        // Spirit Leap is an ender pearl (consumed per leap, SimLeap); the InfiniLeap a skull with its own skin (never consumed).
         SPIRIT_LEAP("SPIRIT_LEAP", Items.ENDER_PEARL, "Spirit Leap", 16),
         INFINILEAP("INFINITE_SPIRIT_LEAP", Items.PLAYER_HEAD, "InfiniLeap™", 1,
                 "377d4a206d7757f479f332ec1a2bbbee57cef97568dd88df81f4864aee7d3d98"),
-        // Masks are player heads (head skins from Hypixel's items resource), the rod is vanilla's (simmasks-1116).
+        // Masks are player heads (skins from Hypixel's items resource).
         BONZO_MASK("BONZO_MASK", Items.PLAYER_HEAD, "Bonzo's Mask", 1),
         SPIRIT_MASK("SPIRIT_MASK", Items.PLAYER_HEAD, "Spirit Mask", 1),
         FISHING_ROD("FISHING_ROD", Items.FISHING_ROD, "Fishing Rod", 1);
@@ -131,13 +100,10 @@ public final class SimItems {
 
     /** Call once from {@code Killer560ModClient#onInitializeClient}, alongside {@code SimAbilities.register()}. */
     public static void register() {
-        // LEFT CLICKS are a START_DESTROY_BLOCK packet, and on Hypixel the Dungeon Breaker and a left-click
-        // Superboom are the server's answer to that packet. AttackBlockCallback is a common event: Fabric fires
-        // it on the client in MultiPlayerGameMode.startDestroyBlock (where a SUCCESS sends the START packet and
-        // skips vanilla's client-side mining), and on the integrated server in
-        // ServerPlayerGameMode.handleBlockBreakAction for every START that arrives (where a non-PASS cancels
-        // vanilla's break and re-sends the block). The client half below only decides "no local mining"; the
-        // server half is the item. That is what lets Auto Routes' raw START packets work in here unchanged.
+        // A left click is a START_DESTROY_BLOCK packet, and on Hypixel the Dungeon Breaker and a left-click Superboom
+        // answer it. AttackBlockCallback fires on the client in startDestroyBlock (SUCCESS sends START and skips
+        // local mining) and on the integrated server for every START (non-PASS cancels vanilla's break). The client
+        // half only means "no local mining"; the server half is the item, so Auto Routes' raw STARTs work unchanged.
         net.fabricmc.fabric.api.event.player.AttackBlockCallback.EVENT.register(
                 (player, level, hand, pos, direction) -> {
                     if (player instanceof ServerPlayer sp) return onServerAttack(sp, hand, pos.immutable(), direction);
@@ -145,65 +111,32 @@ public final class SimItems {
                     if (!(SimState.canAct(client) || SimState.isGuest(client)) || player != client.player) {
                         return net.minecraft.world.InteractionResult.PASS;
                     }
-                    // PUZZLES GET THE CLICK FIRST, whatever is in hand.
-                    //
-                    // Creeper Beams: killer560 (2026-10-01) "creeper beams does nothing when i shoot the
-                    // lanterns", and shooting a lantern - Mage beam, arrow, bare swing - is a left click. FAIL,
-                    // not SUCCESS: FAIL consumes the click without sending START, so the server's breaker or
-                    // Superboom never also fires on the lantern.
+                    // Puzzles get the click first (shooting a Creeper Beams lantern is a left click). FAIL, not
+                    // SUCCESS: it sends no START, so the breaker or Superboom never also fires on the lantern.
                     if (com.killer560.hub.roomsim.puzzles.SimCreeperPuzzle.struckAt(pos.immutable())) {
                         return net.minecraft.world.InteractionResult.FAIL;
                     }
-                    // Everything else: no client-side mining, and the START goes to the server.
-                    //
-                    // killer560 (2026-09-29): "Make sure I cannot break blocks with anything besides the
-                    // dungeon breaker." The sim world is survival, so a sword or a bare hand could mine the floor
-                    // out of a room. SUCCESS keeps the mining animation from starting here, and the server half
-                    // refuses the break itself.
+                    // Everything else: no client-side mining (the world is survival), START goes to the server,
+                    // which refuses the break itself.
                     return net.minecraft.world.InteractionResult.SUCCESS;
                 });
-        // And the same rule on the break itself.
-        //
-        // AttackBlockCallback alone is not enough: it stops the click that STARTS a break, but creative mode,
-        // an instant-break block and anything that reaches PlayerBlockBreakEvents by another route would
-        // still go through. This is the one that actually decides whether a block may be destroyed, so the
-        // rule lives here as well - two gates on the same rule, because losing a room to a stray click is not
-        // recoverable.
+        // The same rule on the break itself: AttackBlockCallback only stops the click that starts a break, while
+        // this decides whether a block may be destroyed at all (two gates, a lost room is not recoverable).
         net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register(
                 (level, player, pos, state, entity) -> {
-                    // Fabric fires BEFORE only on the SERVER, with the ServerPlayer: the old `player != client.player`
-                    // test was always true, so this never refused anything (coopsim-1109). Every survival player on
-                    // the sim's server is refused now, host and co-op guest alike; creative passes this gate, but
-                    // onServerAttack already refuses every START on the sim's server (testkit 1109-coop-rules).
+                    // Fabric fires BEFORE only on the server with the ServerPlayer. Every survival player (host and
+                    // co-op guest) is refused; creative passes, but onServerAttack already refuses every START.
                     if (!(player instanceof ServerPlayer sp) || !SimAbilities.simServer(sp) || sp.isCreative()) return true;
                     com.killer560.hub.util.ModLog.get("killer560smod-sim").info("[Sim] vanilla break refused for {} at {}",
                             sp.getGameProfile().name(), pos.toShortString());
-                    // NOTHING breaks through vanilla in the sim, not even the Dungeon Breaker.
-                    //
-                    // It used to allow the break when the breaker was held, which meant two things destroyed
-                    // the same block: dungeonBreak, which REMEMBERS it and puts it back, and vanilla, which
-                    // does not. The vanilla one is why a mined block could stay gone. It also meant simply
-                    // holding left-click mined the room while dungeonBreak spent a charge for each one -
-                    // killer560 (2026-09-30): "before i do /start make it so mining doesnt use charges from
-                    // the breaker."
-                    //
-                    // Every break in the sim now goes through dungeonBreak, which is the only path that
-                    // records the block for restoring and the only one that spends a charge.
+                    // Nothing breaks through vanilla, not even the Dungeon Breaker: every break goes through
+                    // dungeonBreak, the only path that records the block for restoring and spends a charge.
                     return false;
                 });
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-            // killer560 (2026-09-28): "make /simitem open a menu [...] All of it should be through a gui."
-            // The named subcommands stay - they cost nothing and a keybind can still fire one - but the bare
-            // command now opens the picker rather than printing a list of words to type back.
-            // Registered twice, as /simitem and /item. killer560 (2026-09-30): "change the
-            // command for the items to be /simitem or /item." Both are gated on being in the
-            // sim, so /item cannot shadow a server command on Hypixel - the same reasoning that
-            // kept it off /item in the first place, now satisfied by requires() instead.
+            // The bare command opens the picker; the named subcommands stay for keybinds.
             for (String name : new String[]{"simitem", "item", "items"}) {
-                // /item is gated with requires(), so outside the sim the command does not exist at all: it
-                // does not tab-complete and Hypixel's own /item, if it ever has one, is untouched. That gate
-                // is what makes the short name safe - the old comment here refused /item outright for want of
-                // it.
+                // requires(): outside the sim the command does not exist, so the short names cannot shadow a server command.
                 var root = ClientCommands.literal(name)
                         .requires(src -> SimState.canAct(Minecraft.getInstance()))
                         .executes(ctx -> {
@@ -236,8 +169,7 @@ public final class SimItems {
     }
 
     /**
-     * Gives one item. Registered as both {@code /simitem <item>} and {@code /item <item>}; the short
-     * name is safe because both are gated on being inside the sim, so neither exists on a server.
+     * Gives one item ({@code /simitem <item>} and {@code /item <item>}, both gated on the sim).
      */
     private static int give(GiveItem item) {
         Minecraft client = Minecraft.getInstance();
@@ -263,16 +195,11 @@ public final class SimItems {
         return 1;
     }
 
-    /** One item as the picker needs to know it - id and label, nothing about how it is built. */
+    /** One item as the picker needs it: id and label. */
     public record Entry(String skyblockId, String displayName) {
     }
 
-    /**
-     * Every item the sim can hand out, for {@link SimItemsScreen}.
-     *
-     * <p>Derived from the same enum the commands use rather than copied, so a new item appears in the picker by
-     * existing - there is no second list to forget to update.
-     */
+    /** Every item the sim can hand out, for {@link SimItemsScreen}, derived from the same enum as the commands. */
     public static java.util.List<Entry> entries() {
         java.util.List<Entry> out = new java.util.ArrayList<>();
         for (GiveItem item : GiveItem.values()) {
@@ -284,14 +211,12 @@ public final class SimItems {
     /** Everything at once, for the picker's one button. */
     public static void giveEverything(Minecraft client) { giveAll(); }
 
-    /** The Architect's First Draft, named once so the sim's Architect handler cannot drift from the enum. */
+    /** Named once so the Architect handler cannot drift from the enum. */
     public static final String ARCHITECT_DRAFT_ID = "ARCHITECT_FIRST_DRAFT";
 
     /**
-     * Gives one item by its Skyblock id, for code rather than for a command.
-     *
-     * <p>Matched against the {@link GiveItem} table rather than built from the id directly, so an id nothing
-     * knows about is a quiet no rather than a blank paper item that looks real and does nothing.
+     * Gives one item by its Skyblock id, for code. Matched against the {@link GiveItem} table, so an unknown id is a
+     * quiet no rather than a blank item that does nothing.
      *
      * @return whether the id was one the sim can give
      */
@@ -326,10 +251,8 @@ public final class SimItems {
     }
 
     /**
-     * Builds the stack on the client thread (cheap, no world access needed) and hands it to the SERVER's
-     * player on the server thread - same reasoning as {@link SimAbilities#teleport}: only a change made to
-     * the server's own inventory persists, since the integrated server is the authority even though it is
-     * ours in the sim.
+     * Builds the stack on the client thread and hands it to the server's player on the server thread (only the
+     * server's inventory persists, as in {@link SimAbilities#teleport}).
      */
     private static void giveOnServer(Minecraft client, GiveItem item) {
         var server = client.getSingleplayerServer();
@@ -346,12 +269,8 @@ public final class SimItems {
     }
 
     /**
-     * Tuners the sim's teleport items come with.
-     *
-     * <p>killer560 (2026-09-28): "Treat the default as 12 nearly no one plays with less." Instant Transmission
-     * is 8 blocks plus a block per Transmission Tuner, four maximum, so four tuners is 12 - what he plays with,
-     * and therefore what a route practiced in here has to be built against. A sim item that teleported 8 would
-     * teach a route that lands four blocks short of where it does on Hypixel.
+     * Tuners the sim's teleport items come with: Instant Transmission is 8 blocks plus one per tuner (max four),
+     * so four gives the 12 almost everyone plays with and routes are built against.
      */
     private static final int DEFAULT_TUNERS = 4;
 
@@ -367,14 +286,11 @@ public final class SimItems {
         CompoundTag tag = new CompoundTag();
         tag.putString("id", item.skyblockId);
         if (TUNABLE.contains(item.skyblockId)) {
-            // The same tag Hypixel uses and EtherwarpHopper already reads, so the sim's own range math and the
-            // mod's real one agree without either knowing about the other.
+            // The tag Hypixel uses and EtherwarpHopper reads.
             tag.putInt("tuned_transmission", DEFAULT_TUNERS);
         }
         if (TUNABLE.contains(item.skyblockId)) {
-            // The tag the etherwarp OVERLAY looks for. Without it the overlay refuses to draw for the sim's own
-            // Aspect of the Void - it accepts an item either with ethermerge set or with the conduit's id - so
-            // he was aiming an etherwarp in here with no highlight at all.
+            // The etherwarp overlay only draws for an item with ethermerge set or the conduit's id.
             tag.putInt("ethermerge", 1);
         }
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
@@ -385,53 +301,42 @@ public final class SimItems {
     }
 
     /**
-     * Gives a stack the tooltip it has on Hypixel.
-     *
-     * <p>Public because the sim hands out items from more than one place - the picker, loadouts, wither keys
-     * and secret item drops - and killer560 asked for "the same tooltip as main [...] for all items the player
-     * gets", which means all of them, not just the ones this class builds.
+     * Gives a stack the tooltip it has on Hypixel. Public: the picker, loadouts, wither keys and secret drops all
+     * hand out items.
      */
     public static void applySkyblockTooltip(ItemStack stack, String skyblockId) { SimItemLore.apply(stack, skyblockId); }
 
-    // Ability behavior for the items SimAbilities does not cover, run on the integrated SERVER in answer to the
-    // packet - the way Hypixel's server answers it. SimAbilities' server-side use handler delegates any skyblock
-    // id it does not itself recognize to useOnServer; the left-click packet (START_DESTROY_BLOCK) arrives at
-    // onServerAttack. Etherwarp items, the wither blades and Tactical Insertion stay in SimAbilities.
+    // Abilities SimAbilities does not cover, run on the integrated server in answer to the packet, as Hypixel does.
+    // SimAbilities delegates unrecognized ids to useOnServer; START_DESTROY_BLOCK arrives at onServerAttack.
+    // Etherwarp items, the wither blades and Tactical Insertion stay in SimAbilities.
 
     /**
-     * A use packet (or use-on-block packet) with one of this file's items, on the server thread.
+     * A use (or use-on-block) packet with one of this file's items, on the server thread.
      *
      * @param onBlock the block the use-on packet named, or null for a use in the air
-     * @return true if the ability fired. False means "not mine" or "declined" - the caller decides what vanilla
-     *         may still do with the click.
+     * @return true if the ability fired; false means "not mine" or "declined" (the caller decides what vanilla may do)
      */
     static boolean useOnServer(ServerPlayer sp, String skyblockId, BlockHitResult onBlock) {
         if (skyblockId == null) return false;
         return switch (skyblockId) {
-            // The flight, the particles and the blast live in SimSpiritSceptre, and the Terminator owns its own
-            // file. Both are aimed by the SERVER player's eye and rotation - the rotation the use packet carried -
-            // handed to their client-side flight code through SimAim, so a route's raw use packet aims the shot
-            // exactly as it aims it on Hypixel.
+            // Flight, particles and blast live in SimSpiritSceptre; the Terminator has its own file. Both aim from the
+            // server player's eye and the rotation the use packet carried (via SimAim), as on Hypixel.
             case "BAT_WAND" -> {
                 SimAim.Aim aim = SimAim.of(sp);
-                // The rotation the use arrived with, exactly (Float.toString, not rounded): Auto Routes' crypt node and
-                // Kill Mimic must fire it straight down, pitch 90.0 (killer560, 2026-10-11), and testkit 644/651/653
-                // read this line.
+                // The rotation exactly as it arrived (Float.toString): crypt and Kill Mimic fire straight down, 90.0.
                 com.killer560.hub.util.ModLog.get("killer560smod-sim").info(
                         "[Sim] Spirit Sceptre at {} (pitch {}) yaw {}", sp.blockPosition().toShortString(),
                         Float.toString(sp.getXRot()), Float.toString(sp.getYRot()));
-                // A co-op guest's bats are its own: they fly from its aim and hurt as it (null: the host, unchanged).
+                // A co-op guest's bats are its own (null: the host).
                 java.util.UUID guest = SimCoop.isHost(sp) ? null : sp.getUUID();
                 SimAbilities.onClient(() -> SimAim.with(aim, () -> SimSpiritSceptre.fire(Minecraft.getInstance(), guest)));
                 yield true;
             }
-            // Always true, so the click is consumed and vanilla never starts drawing the bow. killer560
-            // (2026-09-30): "The terminator still doesnt insta shoot nor does it work without an arrow." The shot
-            // spawns real arrows on the server and consumes no ammunition; the fire rate decides whether this
-            // particular click produces one. Right click is always the shot, never Salvation.
+            // Always true so vanilla never starts drawing the bow. Spawns real arrows, uses no ammunition; the fire
+            // rate decides whether this click produces one. Right click is always the shot, never Salvation.
             case "TERMINATOR", SimTerminator.MACHINE_GUN_ID -> {
                 SimAim.Aim aim = SimAim.of(sp);
-                // A co-op guest shoots from itself with its own fire rate; the host's path is unchanged (guest null).
+                // A co-op guest shoots from itself with its own fire rate (null: the host).
                 java.util.UUID guest = SimCoop.isHost(sp) ? null : sp.getUUID();
                 int base = SimTerminator.baseArrows(skyblockId);
                 SimAbilities.onClient(() -> {
@@ -456,28 +361,22 @@ public final class SimItems {
                 // getDirection() points OUT of the block, toward him, so the chamber is behind it.
                 yield superboom(sp, hit.getBlockPos().immutable(), hit.getDirection());
             }
-            // NO DUNGEONBREAKER HERE. It is a left-click tool - see onServerAttack. It used to be on the right-click
-            // path as well, which meant right-clicking ANYTHING while holding the breaker broke the block in front
-            // of him instead - killer560 (2026-09-30): "if i right click a chest it tries to mine it instead."
-            // Ender pearls are plain vanilla all the way down, so they are not here either.
+            // No Dungeon Breaker here (left-click tool, see onServerAttack: on the right-click path it broke the
+            // block in front instead of opening a chest). Ender pearls are plain vanilla.
             default -> false;
         };
     }
 
     /**
-     * Whether a right-click with this item is one of ours, and so must not reach vanilla. Asked by both halves of
-     * the click in {@code SimAbilities}: the client's, to skip vanilla's prediction, and the server's, to run it.
-     *
-     * <p>An id that is NOT in here falls through to vanilla, which is what makes a chest open while the
-     * Dungeon Breaker is in his hand.
+     * Whether a right-click with this item is one of ours and must not reach vanilla (asked by both halves in
+     * {@code SimAbilities}). An id not in here falls through, so a chest opens with the Dungeon Breaker in hand.
      */
     public static boolean consumesUse(String skyblockId) {
         if (skyblockId == null) return false;
         return switch (skyblockId) {
             case "BAT_WAND", "TERMINATOR", SimTerminator.MACHINE_GUN_ID, "ARCHITECT_FIRST_DRAFT", "SUPERBOOM_TNT", "BONZO_STAFF", "STARRED_BONZO_STAFF",
                  "JERRY_STAFF", "SPIRIT_LEAP", "INFINITE_SPIRIT_LEAP" -> true;
-            // Ender pearls and the Dungeon Breaker are deliberately absent: the pearl is plain vanilla and
-            // the breaker is a left-click tool.
+            // Pearls (vanilla) and the Dungeon Breaker (left-click tool) are deliberately absent.
             default -> false;
         };
     }
@@ -493,8 +392,7 @@ public final class SimItems {
                                                                         net.minecraft.core.Direction face) {
         if (!SimAbilities.simServer(sp)) return net.minecraft.world.InteractionResult.PASS;
         if (SimCoop.isGuestUse(sp, sp.level()) && com.killer560.hub.roomsim.puzzles.SimCreeperPuzzle.isLantern(pos)) {
-            // A co-op guest's hit on a Creeper Beams lantern (coopsim-p5): his own goes in on his client's half of this
-            // event; the guest's arrives here as its START and is judged from its own eye, on his client thread.
+            // A co-op guest's lantern hit arrives here as its START and is judged from its own eye, on the client thread.
             net.minecraft.world.phys.Vec3 eye = sp.getEyePosition();
             Minecraft.getInstance().execute(() -> com.killer560.hub.roomsim.puzzles.SimCreeperPuzzle.struckAt(pos, eye));
             return net.minecraft.world.InteractionResult.SUCCESS;
@@ -502,16 +400,10 @@ public final class SimItems {
         if (SimDoors.punch(sp, pos)) return net.minecraft.world.InteractionResult.SUCCESS;
         String id = com.killer560.hub.cheatutils.CheatUtils.skyblockId(sp.getItemInHand(hand));
         if ("DUNGEONBREAKER".equals(id)) {
-            // ONE charge per block per press, which is what the real item costs.
-            //
-            // A HELD button sends START every tick in here, not once: the client's half of this event consumes
-            // the click so no local mining starts, and that means MultiPlayerGameMode never latches isDestroying,
-            // so continueDestroyBlock falls straight back into startDestroyBlock and sends another START. Twenty
-            // ticks of holding the button was twenty charges - killer560 (2026-09-30) "Dungeonbreaker still loses
-            // charges before i do /start." So a START for the block that was just broken, arriving while the
-            // previous START for it is still fresh, is the same press and is refused. Keyed on the BLOCK: sweeping
-            // the crosshair along a wall breaks each block it crosses and pays for each one, the way it does on
-            // Hypixel; releasing the button lets the window lapse and the next press breaks it again.
+            // One charge per block per press. A held button sends START every tick (the client half consumes the
+            // click, so isDestroying never latches), so a START for the block just broken while its previous START is
+            // fresh is the same press and refused. Keyed on the block: sweeping along a wall pays per block, as on
+            // Hypixel; releasing lets the window lapse.
             long now = sp.level().getServer().getTickCount();
             if (pos.equals(lastBreakPos) && now - lastBreakTick <= HELD_START_GAP_TICKS) {
                 lastBreakTick = now;
@@ -523,9 +415,7 @@ public final class SimItems {
             }
             return net.minecraft.world.InteractionResult.SUCCESS;
         }
-        // killer560 (2026-09-29): "Superboom should be able to be activated on left click as well." Right click
-        // works too (useOnServer), because in a real run it is whichever button your thumb reaches first. This is
-        // also Auto Routes' BOOM node, which sends START/ABORT at the block on Hypixel.
+        // Left click works as well as right (useOnServer); it is also Auto Routes' BOOM node (START/ABORT at the block).
         if ("SUPERBOOM_TNT".equals(id)) {
             superboom(sp, pos, face);
         }
@@ -539,8 +429,7 @@ public final class SimItems {
     /** How many server ticks apart two STARTs for one block still count as the same held press. */
     private static final int HELD_START_GAP_TICKS = 3;
 
-    /** Testkit hook (dev builds only): a Superboom within this many server ticks of the last one that went off is dropped,
-     *  as his 2026-11-26 Sarcophagus #2 BOOM was; 0 = off. */
+    /** Testkit hook (dev builds only): a Superboom within this many server ticks of the last one is dropped; 0 = off. */
     private static volatile int testBoomGap;
     private static long testLastBoomTick = Long.MIN_VALUE / 2;
 
@@ -550,12 +439,9 @@ public final class SimItems {
     }
 
     /**
-     * Superboom, detonated on {@code target} hit on {@code face}, on the server thread - from a use packet, a
-     * use-on-block packet or a START_DESTROY_BLOCK, whoever sent it.
-     *
-     * <p>A superboom that opens a CRYPT counts toward the score: five crypts are worth the bonus five points,
-     * and that is most of the gap between a 299 and a 300. Recognized by the blocks it breaks rather than by
-     * where it was used.
+     * Superboom, detonated on {@code target} hit on {@code face}, on the server thread, from a use, use-on-block or
+     * START_DESTROY_BLOCK packet. One that opens a crypt counts toward the score (five crypts, five bonus points),
+     * recognized by the blocks it breaks.
      */
     private static boolean superboom(ServerPlayer sp, BlockPos target, net.minecraft.core.Direction face) {
         if (target == null || face == null) return false;
@@ -570,30 +456,13 @@ public final class SimItems {
         {
             ServerLevel level = (ServerLevel) sp.level();
             kept = SimKeptBricks.inWorld();
-            // THE WHOLE WALL, not a 3x3 cube. killer560 (2026-09-30): "it shouldnt have this 3x3 range
-            // instead it should bloww up any cracked bricks". A crypt wall is bigger than three blocks in at
-            // least one direction, so a cube either left part of it standing or chewed into the room around
-            // it. This walks the connected run of fragile blocks outward from the one he is looking at, which
-            // is exactly the wall and nothing else.
-            // ONE crypt test, on the block he AIMED at, and BEFORE anything is destroyed.
-            //
-            // Asking afterward cannot work: the blast is what joins the chamber to the room, so by the time
-            // the loop runs nothing is sealed any more. Counted once per detonation rather than per block, or
-            // a single charge would hand out the bonus five points several times over.
+            // The whole connected wall of fragile blocks is blown (not a 3x3 cube). One crypt test, on the block aimed
+            // at and BEFORE anything is destroyed (the blast joins the chamber to the room), counted once per
+            // detonation or one charge would pay the bonus several times.
             BlockState aimed = level.getBlockState(center);
-            // A SECTION OF SMOOTH STONE SLABS IS A CRYPT. killer560 (2026-10-01): "For crypts try having it scan
-            // for a sectiion of smooth stone slabs and those are crypts."
-            //
-            // His log is what makes this safe to act on. Every attempt he made aimed at smooth_stone_slab and
-            // broke nothing, because a slab is not in the fragile set so connectedFragile had nothing to walk.
-            // The same log also shows sealsAChamber returning false on EVERY detonation, including the
-            // cracked_stone_bricks one that broke 34 blocks - so the old crypt test could never fire at all, and
-            // "I still cannot explode crypts" was two faults stacked: nothing to break, and nothing to score.
-            //
-            // A SECTION, not a slab: a lone decorative slab is everywhere, so the run has to be at least
-            // MIN_CRYPT_SLABS connected before it counts. The cracked-brick path is left exactly as it was,
-            // chamberBehind included - widening THAT would make every decorative cracked wall on the floor pay
-            // out the crypt bonus, and cracked brick is decoration almost everywhere (see docs/SIM.md).
+            // A section of smooth stone slabs is a crypt: at least MIN_CRYPT_SLABS connected (a lone slab is
+            // decoration). The cracked-brick path is unchanged (chamberBehind), since cracked brick is decoration
+            // almost everywhere (docs/SIM.md).
             boolean slabRun = aimed.is(net.minecraft.world.level.block.Blocks.SMOOTH_STONE_SLAB);
             java.util.List<BlockPos> slabSection = slabRun
                     ? connectedSlabs(level, center) : java.util.List.of();
@@ -606,12 +475,11 @@ public final class SimItems {
             java.util.Set<BlockPos> aimedChamber = aimedCracked && !slabCrypt ? chamberBehind(level, center) : null;
             boolean wallCrypt = aimedChamber != null;
             java.util.LinkedHashSet<BlockPos> targets = new java.util.LinkedHashSet<>();
-            // Where each opened crypt's zombie stands: a slab crypt's chamber is under its lid; a wall crypt's is
-            // behind the wall (getDirection() points out toward him, so the opposite of it is the chamber).
+            // Where each opened crypt's zombie stands: under a slab crypt's lid; behind a wall crypt's wall (getDirection()
+            // points out toward him, so the opposite is the chamber).
             java.util.List<BlockPos> cryptZombies = new java.util.ArrayList<>();
-            // A crypt gets the SLAB; anything else keeps the fragile-only fill. See docs/SIM.md for the
-            // census behind that - cracked brick is decoration almost everywhere, and a crypt wall is cracked
-            // brick interleaved with plain and mossy brick that a fragile-only fill cannot cross.
+            // A crypt takes its whole slab (a wall is cracked brick interleaved with plain and mossy brick a
+            // fragile-only fill cannot cross); anything else keeps the fragile-only fill (docs/SIM.md).
             if (slabCrypt) {
                 targets.addAll(withStairsAndFloor(level, slabSection));
                 cryptZombies.add(cryptMiddle(slabSection));
@@ -622,21 +490,10 @@ public final class SimItems {
             } else {
                 targets.addAll(connectedFragile(level, center));
             }
-            // EVERYTHING ELSE IN REACH, not just the nearest. killer560 (2026-10-09): "one super boom cannot break 2
-            // crypts for some reason. It should break anything in its range that meets the right criteria" and "if you
-            // use super boom within 3 blocks of something that can be broken it should be broken." The criteria are the
-            // ones a single crypt already had - a slab crypt's lid, a cracked brick sealing a crypt chamber, a prince -
-            // applied to every one of them within SUPERBOOM_CRYPT_REACH, each opened with its own zombie. Decorative
-            // cracked brick (no chamber behind it) is still only broken when aimed at, as before.
-            //
-            // REACH IS A REAL 3-BLOCK RADIUS, measured from where the charge lands (the center of the face it hit) to
-            // each block's BOX - not the old x/z +-3, y +-2 cube around the hit block's corner. killer560 (2026-10-14):
-            // "It should break the crypts and cracked stone and stuff from 3 blocks away", and "if it is a chain of
-            // blocks but any one is within the 3 blocks then it should break them all". So anything breakable whose
-            // box is in reach takes its whole group with it: a crypt goes whole, a prince goes with its whole tomb
-            // (SimPrince.tombOf - Big Red Flag's tomb used to lose only its lid, ring and one layer), and a cracked
-            // brick takes its connected chain of fragile blocks, even where the chain runs on past 3 blocks.
-            // Decorative cracked brick is no longer spared when it is in reach - his rule replaces the 2026-10-09 one.
+            // Everything else in reach too, each crypt opened with its own zombie. Reach is a real 3-block radius from
+            // where the charge lands (the center of the face hit) to each block's box. Anything breakable in reach
+            // takes its whole group: a crypt goes whole, a prince with its whole tomb (SimPrince.tombOf), a cracked
+            // brick with its connected chain of fragile blocks even past 3 blocks; decorative cracked brick in reach too.
             Vec3 boom = boomPoint(center, face);
             java.util.Set<BlockPos> seenSlabs = new java.util.HashSet<>(slabSection);
             int chains = 0;
@@ -671,8 +528,7 @@ public final class SimItems {
                     }
                 }
             }
-            // Every prince any of whose tomb is in reach goes whole: its blocks, its tomb down to the floor, and the
-            // head and layer under it (SimPrince.extrasOf). Asked now, before anything has been broken.
+            // Every prince any of whose tomb is in reach goes whole (SimPrince.extrasOf); asked before anything breaks.
             java.util.List<BlockPos> tombs = SimPrince.tombsInReach(level, center, b -> inReach(boom, b));
             targets.addAll(tombs);
             for (BlockPos here : java.util.List.copyOf(targets)) {
@@ -688,31 +544,16 @@ public final class SimItems {
                 BlockState was = level.getBlockState(here);
                 if (was.isAir() || kept.contains(here) || isSecretBlock(level, here) || was.getDestroySpeed(level, here) < 0 || SimDoors.isLockedDoorBlock(here)
                         || was.getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock) continue; // a fire stays, so what it protects stays
-                // The prince: the golden crypt that was already in the room. Blowing one opens it and drops
-                // its zombie; only the FIRST prince of the run scores, on his word "multiple princes still
-                // the first one only gives 1 score".
+                // The prince is the golden crypt already in the room; only the first of a run scores.
                 if (SimPrince.isPrince(here) && SimPrince.blow(here)) {
                     princeAt = here;
                 }
-                // NOT remembered, so it never comes back. killer560 (2026-09-29): "If it breaks something it
-                // does not regenerate." That is how a crypt behaves on Hypixel - a wall you have blown open
-                // stays open for the rest of the run - and it is the opposite of the Dungeon Breaker, whose
-                // blocks DO come back. Sharing SimBreakerState between the two was what made a blown crypt
-                // seal itself ten seconds later.
+                // Not remembered, so it never comes back (a blown crypt stays open); the Dungeon Breaker's blocks
+                // do regrow via SimBreakerState, and sharing it made a blown crypt reseal.
                 level.destroyBlock(here, false, sp, 512);
                 broken++;
             }
-            // SAYS WHAT IT DID, in the log, every detonation.
-            //
-            // killer560 (2026-10-01): "I still cannot blow up crypts." His run's log contains nothing at all
-            // from this method - no line for a successful boom and none for a dud - so there is no way to tell
-            // which of three things happened: he never used a Superboom, the aimed block was not cracked brick,
-            // or sealsAChamber refused and the fragile-only fallback found nothing to break. One line answers
-            // that outright.
-            //
-            // Deliberately NOT chat. killer560 (2026-09-30): "Remove the nothing to blow up line" - a Superboom
-            // aimed at ordinary stone should do nothing visible, the way it does on Hypixel. A log line is not
-            // something he has to read, and it is the thing that was missing.
+            // Logged every detonation, deliberately not chat (a Superboom at plain stone is silent, as on Hypixel).
             LOGGER.info("Sim superboom at {} face {}: aimed block {}, crypts opened={} (aimed: slab={}, cracked={},"
                             + " sealsAChamber={}), prince={}, fragile chains in reach={}, prince tomb blocks={},"
                             + " {} block(s) broken",
@@ -722,24 +563,13 @@ public final class SimItems {
                     princeAt != null, chains, tombs.size(), broken);
             if (broken == 0) return true;
             if (openedCrypt) {
-                // The crypt point comes when its undead DIES (SimMobs.spawnCrypt), as Hypixel's "Crypts: N" does.
-                // The zombie that is standing in the crypt. killer560 (2026-09-29): "It should break crypts
-                // and have the zombie spawn."
-                // BEHIND the wall, in the chamber. above() put it inside the stonework, where it either
-                // suffocated or never appeared - getDirection() points out toward him, so the opposite
-                // of it is the air the crypt was sealing.
-                // A slab crypt's chamber is under its lid, whichever way he was facing when he threw it.
-                // NOT starred. killer560 (2026-10-04): "Spawned crypts shouldn't be starred." A crypt's zombie is
-                // an ordinary undead with no star tag - it does not count toward a clear.
-                // One per crypt opened (2026-10-09: one Superboom opens every crypt in reach).
+                // The crypt point comes when its undead dies (SimMobs.spawnCrypt). One zombie per crypt opened, in the
+                // chamber (not above(), inside the stonework), and not starred: it does not count toward a clear.
                 for (BlockPos spot : cryptZombies) {
                     SimMobs.spawnCrypt(client, spot, false);
                 }
-                // KING MIDAS. killer560 (2026-10-19/20): in King Midas "it needs to clear the room" - the gold altar in
-                // the middle (the room's one crypt: a 35-slab lid, capture x 14..18, y 69, z 9..15) has to be
-                // superboomed, and only then does the room's mob spawn and have to be killed; "the others just have a
-                // mob spawned in them". So opening it also brings King Midas, starred (his death clears the room), in
-                // the tomb the blast just opened.
+                // King Midas: its gold altar is the room's one crypt (a 35-slab lid); opening it spawns King Midas,
+                // starred (his death clears the room), in the tomb.
                 for (BlockPos spot : cryptZombies) {
                     if (SimMiniboss.Name.KING_MIDAS.text().equals(SimWhere.roomNameAt(spot))) {
                         LOGGER.info("Sim superboom opened the King Midas altar at {} - King Midas spawns", spot);
@@ -750,18 +580,14 @@ public final class SimItems {
             }
             if (princeAt != null) {
                 boolean scored = SimPrince.takeScore();
-                // The golden crypt is a crypt too, so the same rule: no star tag. Its point, and Hypixel's
-                // "A Prince falls. +1 Bonus Score", come when this zombie dies (SimMobs.spawnCrypt).
+                // Not starred either; its point and "A Prince falls. +1 Bonus Score" come when this zombie dies.
                 SimMobs.spawnCrypt(client, princeAt.above(), scored);
                 client.execute(() -> ModChat.send("Sim", ModChat.text("You opened the "),
                         ModChat.value("prince"), scored ? ModChat.text("") : ModChat.dim(" (no score - "
                                 + "the run has already had its prince point)")));
             }
-            // Not consumed in the sim. killer560 (2026-10-15): "make it so superboom is no longer used on sim so you
-            // keep the item after using it" - practice runs should never run out (it took one per detonation before).
+            // Not consumed in the sim: practice runs never run out. No chat line (silent on Hypixel).
         }
-        // No chat line. killer560 (2026-09-30): "Also dont have ti send the chat message." On Hypixel a
-        // Superboom is silent; the explosion is the feedback.
         return true;
     }
 
@@ -769,15 +595,8 @@ public final class SimItems {
     private static final int CRYPT_CHAMBER_MAX = 48;
 
     /**
-     * Blocks a Superboom is allowed to break.
-     *
-     * <p>killer560 (2026-09-29): "it shouldnt just break blocks in its way. It should break crypts [...] and
-     * cracked stone bricks."
-     *
-     * <p>It used to clear every breakable block in a 3x3x3 cube, which meant a Superboom aimed anywhere took
-     * a bite out of the room - floor, pillars, decoration, all of it. On Hypixel it only opens the fragile
-     * walls: the cracked brick of a crypt and the chiseled brick that seals a passage, plus the cobwebs that
-     * sometimes stand in for them. Everything else it is pointed at is simply not affected.
+     * Blocks a Superboom may break: the fragile walls only (a crypt's cracked brick, the chiseled brick sealing a
+     * passage, cobwebs standing in for them); everything else it is pointed at is unaffected.
      */
     private static boolean isFragile(BlockState state) {
         return state.is(net.minecraft.world.level.block.Blocks.CRACKED_STONE_BRICKS)
@@ -789,19 +608,11 @@ public final class SimItems {
     }
 
     /**
-     * Architect's First Draft: resets the puzzle in the room you are in, and is consumed.
-     *
-     * <p>Verified against the wiki (2026-09-28): it "can be used to reset a failed Dungeon Puzzle in the room
-     * the player is in" and is used up. The sim has no concept of which room a puzzle belongs to yet, so it
-     * resets the puzzles that are built - which is the same thing while only one is ever up, and is stated here
-     * rather than left to be discovered.
-     *
-     * <p>The point of having it at all is that a failed puzzle otherwise ends a practice run: without a reset
-     * he would have to rebuild the map to try the same puzzle twice, which is the opposite of drilling it.
+     * Architect's First Draft: resets the puzzle in the room you are in, and is consumed. The sim does not know
+     * which room a puzzle belongs to, so it resets the puzzles that are built (same thing while one is up).
      */
     private static boolean architectDraft(ServerPlayer sp) {
-        // Consumed, like the real one - but only when it reset something (only failed puzzles, and Boulder, can
-        // be reset; killer560 2026-10-06). The stack is shrunk back on the server thread once the client knows.
+        // Consumed only when it reset something (only failed puzzles and Boulder can be); shrunk on the server thread.
         var stack = sp.getInventory().getSelectedItem();
         var server = sp.level().getServer();
         SimAbilities.onClient(() -> {
@@ -817,10 +628,8 @@ public final class SimItems {
     }
 
     /**
-     * Builds a sim item from its Skyblock id, or an empty stack when the id is not one of ours.
-     *
-     * <p>Public so {@link SimLoadout} can rebuild a saved hotbar without duplicating how items are made - two
-     * places constructing the same item is two places to keep in step.
+     * Builds a sim item from its Skyblock id, or an empty stack when the id is not one of ours (public for
+     * {@link SimLoadout}).
      */
     public static ItemStack build(String skyblockId) {
         for (GiveItem item : GiveItem.values()) {
@@ -829,19 +638,10 @@ public final class SimItems {
         return ItemStack.EMPTY;
     }
 
-    /** Instantly breaks the exact block you're looking at - the Dungeon Breaker's whole point ("0 ping",
-     *  see {@code DungeonBreakerFeature}), except here there is no real server ping to hide because the
-     *  sim's server IS the client's own integrated server. */
     /**
-     * Whether a Dungeonbreaker swing at {@code target} is happening in a puzzle room.
-     *
-     * <p>True when EITHER the player or the block is in one, which is two rules in one test: you cannot use it
-     * while standing in a puzzle room, and you cannot stand outside one and reach into it through the wall.
-     * The wiki forbids both.
-     *
-     * <p>The room is found by nearest grid cell rather than by inverting {@link DungeonLayout#cellCenter}.
-     * Cells sit {@code HALF_ROOM} apart, so an inversion is an off-by-one waiting to happen at every boundary,
-     * and 121 squared distances on a single left-click costs nothing measurable.
+     * Whether a Dungeonbreaker swing at {@code target} is in a puzzle room: true when either the player or the block
+     * is (no use while standing in one, none reaching into one through the wall). The room is the nearest grid cell,
+     * not an inversion of {@link DungeonLayout#cellCenter} (off-by-one at every boundary); 121 distances per click is free.
      */
     private static boolean inPuzzleRoom(ServerPlayer sp, BlockPos target) {
         return isPuzzleCell(nearestCell(target)) || isPuzzleCell(nearestCell(sp.blockPosition()));
@@ -872,16 +672,10 @@ public final class SimItems {
     }
 
     /**
-     * Whether this block is one of the floor's secrets.
-     *
-     * <p>Tested by BLOCK rather than by position alone, because a captured room's own chests are secret chests
-     * too - {@code SimSecrets.PLACED_CHESTS} holds only the ones the database added on top, so a position test
-     * by itself would protect the added ones and leave the captured ones minable. Bat and item secrets are
-     * entities and cannot be mined in the first place.
-     *
-     * <p>The two marker blocks are {@code SimSecrets}' own stand-ins: a soul lantern for wither essence and a
-     * lever for a redstone key. A lever is also Water Board's control, which this protects as a side effect,
-     * and that is correct for the same reason - it is not scenery.
+     * Whether this block is one of the floor's secrets. Tested by block as well as position: a captured room's own
+     * chests are secrets too, and {@code SimSecrets.PLACED_CHESTS} holds only the added ones. The soul lantern
+     * (wither essence) and lever (redstone key) are {@code SimSecrets}' stand-ins; protecting Water Board's lever
+     * is correct too.
      */
     private static boolean isSecretBlock(ServerLevel level, BlockPos target) {
         var state = level.getBlockState(target);
@@ -902,26 +696,17 @@ public final class SimItems {
      * @return true when a charge was spent and the block broken
      */
     private static boolean dungeonBreak(ServerPlayer sp, BlockPos at) {
-        // NOT on a generated floor before the run has started.
-        //
-        // killer560 (2026-09-30): "before the countdown make it so breaker doesnt work on the generated map.
-        // If i only choose one room thought then the breaker should work." hasStarted, not isRunning: the lock
-        // means "this floor has not been started yet", and it must not come back once it has.
+        // Not on a generated floor before the run has started (hasStarted, not isRunning: the lock must not come
+        // back once it has). Silent.
         if (SimState.isGeneratedFloor() && !SimRun.hasStarted()) {
-            // Silent. killer560 (2026-09-30): "Remove the chat line about it being locked until start."
             return false;
         }
         if (at == null) return false;
         final BlockPos target = at.immutable();
         ServerLevel level = (ServerLevel) sp.level();
-        // NOT IN A PUZZLE ROOM, and NOT ON A SECRET. Both refusals happen BEFORE trySpend below, so a refused
-        // break costs no charge.
-        //
-        // killer560 (2026-10-01): "make it so in puzzle rooms I cannot use dungeon breaker" and "make it so i
-        // cant dungeon breaker secrets". The first is also the real item's own rule: the wiki says the
-        // Dungeonbreaker cannot be used in puzzle rooms, on doors, or to pass through a wall into another room.
-        // Not in the boss sim: its arena has no rooms, and a floor index left from an earlier floor named a puzzle cell
-        // near the arena, so every boss pick was refused (balatefix-1109, 1108-boss-breaker "only 0 picks broke").
+        // Not in a puzzle room (the real item's rule) and not on a secret; both refusals come BEFORE trySpend, so
+        // they cost no charge. Not in the boss sim: a stale floor index named a puzzle cell near the arena and
+        // refused every boss pick.
         if (!com.killer560.hub.bosssim.BossFight.running() && (inPuzzleRoom(sp, target)
                 || SimAbilities.isTeleportMaze(SimState.roomNameAt(sp.getBlockX(), sp.getBlockZ())))) {
             failOnServer("the Dungeonbreaker does not work in puzzle rooms");
@@ -931,17 +716,13 @@ public final class SimItems {
             return false;
         }
         if (isSecretBlock(level, target)) {
-            // Silent. killer560 (2026-10-04) asked for this chat line to go; the refusal itself stays.
             return false;
         }
-        // Nothing to break (air, or a negative destroy speed: barrier, bedrock): no charge spent, since the swing
-        // breaks nothing. Before this check a swing at Boulder's barrier ceiling cost a charge.
+        // Nothing to break (air, or a negative destroy speed such as Boulder's barrier ceiling): no charge spent.
         BlockState before = level.getBlockState(target);
         if (before.isAir() || before.getDestroySpeed(level, target) < 0) return false;
         if (!SimBreakerState.trySpend()) {
-            // Hypixel's own line, word for word, and at Hypixel's pace: his 2026-10-07 log has it once a second
-            // (23:50:28 to :37, one each second) while the pickaxe was held on a block with no charges - never one
-            // per click (killer560, 2026-10-16: twenty "[Sim] no Dungeonbreaker charges left" lines stacked).
+            // Hypixel's line, word for word, at Hypixel's pace (once a second, never one per click).
             long now = System.currentTimeMillis();
             if (now - lastNoChargesMs >= 1000L) {
                 lastNoChargesMs = now;
@@ -955,13 +736,11 @@ public final class SimItems {
         return true;
     }
 
-    /** Skips air and anything with a negative destroy speed (bedrock, barriers, ...) - the same "obstruction
-     *  only, never actually clears" boundary the rest of the mod already respects for indestructible blocks. */
+    /** Skips air and anything with a negative destroy speed (bedrock, barriers). */
     private static void breakIfBreakable(ServerLevel level, BlockPos pos, ServerPlayer breaker) {
         if (SimDoors.isLockedDoorBlock(pos)) return;
         BlockState state = level.getBlockState(pos);
-        // Remembered BEFORE it goes, so it can come back - killer560 (2026-09-28): "make sure dungeon breaker
-        // blocks come back after broken just like on main".
+        // Remembered before it goes, so it can come back.
         if (!state.isAir()) {
             SimBreakerState.remember(level, pos, state);
         }
@@ -981,24 +760,10 @@ public final class SimItems {
 
     private static void fail(Minecraft client, String why) { ModChat.send("Sim", ModChat.dim(why)); }
 
-    /**
-     * An ability refusal on the server thread: logged, never said. Hypixel sends no chat line of its own for these
-     * (killer560, 2026-10-16: the sim must not say what Hypixel does not); where Hypixel does, the caller sends its line.
-     */
     /** When the sim last said Hypixel's "not enough charges" line (server thread only). */
     private static long lastNoChargesMs = 0L;
 
     private static void failOnServer(String why) { LOGGER.info("[Sim] {}", why); }
-    /**
-     * Every fragile block joined to {@code start}, so one charge opens a whole crypt wall.
-     *
-     * <p>killer560 (2026-09-30) asked for "any cracked bricks" rather than the old fixed 3x3x3 cube, which
-     * both left large walls half standing and, on a thin wall, reached past it into the room behind.
-     *
-     * <p>Bounded at {@link #SUPERBOOM_MAX_BLOCKS}: connected cracked brick could in principle run a long way
-     * through a floor's stonework, and an unbounded flood fill on the server thread is how a click becomes a
-     * freeze. Orthogonal neighbors only - a wall that meets another only at a corner is a different wall.
-     */
     /** How many connected smooth stone slabs make a crypt rather than a decorative slab. */
     private static final int MIN_CRYPT_SLABS = 4;
 
@@ -1032,10 +797,8 @@ public final class SimItems {
     }
 
     /**
-     * The connected chain of fragile blocks containing {@code start} (six-way), however far past the reach it runs -
-     * killer560 (2026-10-14): "if it is a chain of blocks but any one is within the 3 blocks then it should break them
-     * all". Only fragile blocks are walked, so plain stone brick beside a cracked chain is never taken. Bounded at
-     * {@link #SUPERBOOM_MAX_BLOCKS} and {@link #SUPERBOOM_CHAIN_SPAN} horizontally from the hit, so it stays in the room.
+     * The six-way connected chain of fragile blocks containing {@code start}, however far past the reach it runs.
+     * Bounded at {@link #SUPERBOOM_MAX_BLOCKS} and {@link #SUPERBOOM_CHAIN_SPAN} horizontally, so it stays in the room.
      */
     private static java.util.List<BlockPos> fragileChain(ServerLevel level, BlockPos start, BlockPos hit) {
         java.util.List<BlockPos> found = floodFrom(start, next -> Math.abs(next.getX() - hit.getX()) <= SUPERBOOM_CHAIN_SPAN
@@ -1060,23 +823,14 @@ public final class SimItems {
                 bottom++;
             }
         }
-        // MOSTLY BOTTOM SLABS, CryptScanner's rule: a lid is bottom slabs, while a run of top slabs is a ledge or an
-        // eave. Without it, once a Superboom took every crypt in reach (2026-10-09), the two top-slab eaves on Big Red
-        // Flag's prince opened as two crypts beside it.
+        // CryptScanner's rule: a lid is mostly bottom slabs; top slabs are a ledge or eave (Big Red Flag's prince).
         return bottom * 2 > run.size();
     }
 
     /**
-     * The crypt chamber behind a cracked brick, as its air cells, or null when the brick seals none and is
-     * ordinary decoration.
-     *
-     * <p>What tells them apart is what is BEHIND the block. A crypt is a wall across a small sealed pocket;
-     * decorative cracked brick is set into solid stone with nothing behind it, or faces the open room. So this
-     * flood-fills the air on the far side, bounded at {@value #CRYPT_CHAMBER_MAX} blocks: a fill that stays
-     * inside that bound is a chamber, and one that runs out of it has escaped into the room and is not.
-     *
-     * <p>Run BEFORE anything is destroyed, deliberately - the blast opens the wall and joins the chamber to
-     * the room, so asking afterward would find every chamber connected to everything and identify none.
+     * The crypt chamber behind a cracked brick, as its air cells, or null for ordinary decoration: a flood fill of
+     * the air behind it that stays within {@value #CRYPT_CHAMBER_MAX} blocks. Run BEFORE anything is destroyed, since
+     * the blast joins the chamber to the room.
      */
     private static java.util.Set<BlockPos> chamberBehind(ServerLevel level, BlockPos wall) {
         for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.values()) {
@@ -1126,12 +880,7 @@ public final class SimItems {
         return seen;
     }
 
-    /**
-     * The connected run of {@code smooth_stone_slab} containing {@code start}.
-     *
-     * <p>Same shape as {@link #connectedFragile}, over one block type, and capped the same way so a floor made
-     * of slabs cannot turn one Superboom into a thousand-block hole.
-     */
+    /** The connected run of {@code smooth_stone_slab} containing {@code start}, capped at 256. */
     private static java.util.List<BlockPos> connectedSlabs(ServerLevel level, BlockPos start) {
         java.util.List<BlockPos> found = new java.util.ArrayList<>();
         if (!level.getBlockState(start).is(net.minecraft.world.level.block.Blocks.SMOOTH_STONE_SLAB)) return found;
@@ -1142,10 +891,7 @@ public final class SimItems {
         while (!queue.isEmpty() && found.size() < 256) {
             BlockPos here = queue.removeFirst();
             found.add(here);
-            // HORIZONTAL ONLY, so the run stays on the layer he aimed at. killer560 (2026-10-01): "make sure
-            // crypts can only break the layer with the slabs and the one directly below it nothing lower than
-            // that." A six-way fill climbs any slab stack it meets, and a dungeon has plenty - one charge
-            // could open a shaft through several floors of them.
+            // Horizontal only: a six-way fill would climb slab stacks and open a shaft through several floors.
             for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.Plane.HORIZONTAL) {
                 BlockPos next = here.relative(dir).immutable();
                 if (seen.add(next)
@@ -1159,10 +905,8 @@ public final class SimItems {
     }
 
     /**
-     * Where a slab crypt's undead stands: under the slab nearest the middle of its lid. Not under the slab the
-     * Superboom scan met first: that scan runs in fixed world axes, so it named a different corner in each room
-     * rotation, and in Old Trap at paste rotation 0 that corner was the cell the built-in Auto Trap route walks onto
-     * (oldtrap-r0-1123: the sim's zombie never moves, pushed him every tick and the walk could never align).
+     * Where a slab crypt's undead stands: under the slab nearest the middle of its lid. Not the slab the scan met
+     * first, which is a different corner per room rotation (in Old Trap it was the cell the Auto Trap route walks onto).
      */
     private static BlockPos cryptMiddle(java.util.List<BlockPos> run) {
         double mx = 0;
@@ -1183,24 +927,14 @@ public final class SimItems {
     }
 
     /**
-     * A slab crypt's slabs, plus the stairs around them and the block each stair stands on.
-     *
-     * <p>killer560 (2026-10-01): "The crypt thing worked perfectly but also needs to break the stairs and that
-     * layer below it. THey are the stone brick stairs and the full block right below them." The slab run is the
-     * crypt's lid; the stone brick stairs are its rim and the course under them is its floor, and leaving
-     * either standing leaves a lip he cannot walk over into a crypt he has just opened.
-     *
-     * <p>Only stairs TOUCHING the slab run, and only one block under each - not a flood fill of its own. A
-     * dungeon floor is full of stone brick stairs, and a fill that wandered off along them would chew a
-     * trench across the room from a single charge.
+     * A slab crypt's slabs, plus the stone brick stairs touching them (its rim) and the course under slabs and
+     * stairs. Not a fill of its own: a floor is full of stairs and a fill would chew a trench.
      */
     private static java.util.List<BlockPos> withStairsAndFloor(ServerLevel level,
                                                                java.util.List<BlockPos> slabs) {
         java.util.LinkedHashSet<BlockPos> out = new java.util.LinkedHashSet<>(slabs);
         java.util.List<BlockPos> stairs = new java.util.ArrayList<>();
         for (BlockPos slab : slabs) {
-            // Horizontal neighbors only, for the same reason the slab run is: the rim is on the slab layer,
-            // and a stair above or below it belongs to a different one.
             for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.Plane.HORIZONTAL) {
                 BlockPos next = slab.relative(dir).immutable();
                 if (level.getBlockState(next).is(net.minecraft.world.level.block.Blocks.STONE_BRICK_STAIRS)
@@ -1209,8 +943,6 @@ public final class SimItems {
                 }
             }
         }
-        // And the course directly under the SLABS as well as under the stairs - that is "the one directly
-        // below it", one layer, never two.
         for (BlockPos slab : slabs) {
             addFloorCourse(level, out, slab.below().immutable());
         }
@@ -1221,13 +953,8 @@ public final class SimItems {
     }
 
     /**
-     * Adds the block directly under a removed slab or stair - one layer, never two.
-     *
-     * <p>killer560 (2026-10-01): "it does a great job right now of removing the top layer of slabs only, however
-     * everywhere it removes a slab have it remove one y layer below it as well." This used to name the stonework
-     * it would accept (stone bricks, cobble, andesite...) and whatever his crypts actually sit on was not on the
-     * list, so only the lid went. Now it is whatever is there, minus the things a blast must never take: air,
-     * anything with a block entity (a chest, a skull, a secret), and the world's own floor.
+     * Adds the block directly under a removed slab or stair (one layer): whatever is there, except air, block
+     * entities (chests, skulls, secrets) and the world's floor.
      */
     private static void addFloorCourse(ServerLevel level, java.util.Set<BlockPos> out, BlockPos under) {
         BlockState below = level.getBlockState(under);
@@ -1246,10 +973,10 @@ public final class SimItems {
         return floodFrom(start, next -> isFragile(level.getBlockState(next)) || SimPrince.isPrince(next));
     }
 
-    /** Six-way flood fill from {@code start} over positions {@code take} accepts, capped at {@link #SUPERBOOM_MAX_BLOCKS}. */
     /** The kept bricks of the floor's rooms ({@link SimKeptBricks}), read at the start of each detonation. */
     private static java.util.Set<BlockPos> kept = java.util.Set.of();
 
+    /** Six-way flood fill from {@code start} over positions {@code take} accepts, capped at {@link #SUPERBOOM_MAX_BLOCKS}. */
     private static java.util.List<BlockPos> floodFrom(BlockPos start, java.util.function.Predicate<BlockPos> take) {
         java.util.List<BlockPos> found = new java.util.ArrayList<>();
         java.util.Set<BlockPos> seen = new java.util.HashSet<>();
@@ -1278,13 +1005,7 @@ public final class SimItems {
     /** How deep INTO the wall one charge reaches. Two is a wall; more is a tunnel. */
     private static final int SUPERBOOM_WALL_DEPTH = 2;
 
-    /**
-     * The stone-brick family a crypt wall is actually built from.
-     *
-     * <p>Plain {@code STONE} is deliberately out. Including it lifts the open rate from 88% to 95% across
-     * the library, but a cracked brick set into a stone wall then takes a bite out of the room - which is
-     * killer560's "it shouldnt just break blocks in its way", the complaint the whole change started from.
-     */
+    /** The stone-brick family a crypt wall is built from; plain stone is out, or a brick set in a stone wall bites the room. */
     private static boolean isWallMaterial(BlockState state) {
         return isFragile(state)
                 || state.is(net.minecraft.world.level.block.Blocks.STONE_BRICKS)
@@ -1296,11 +1017,7 @@ public final class SimItems {
     }
 
     /**
-     * The wall around {@code start}: a slab thin along the face he is looking at and wide across it.
-     *
-     * <p>Measured over the 411 cracked bricks in the library that actually seal a chamber (2026-09-30): this
-     * opens 362 of them, a median of 34 blocks each, against 205 and a median of 2 for the fragile-only fill.
-     * The bound is what keeps it a wall rather than a tunnel into the room behind.
+     * The wall around {@code start}: a slab thin along the aimed face and wide across it (a wall, not a tunnel).
      */
     private static java.util.List<BlockPos> wallSlab(ServerLevel level, BlockPos start,
                                                      net.minecraft.core.Direction face) {

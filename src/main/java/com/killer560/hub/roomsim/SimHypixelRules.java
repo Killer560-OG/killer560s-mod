@@ -1,13 +1,7 @@
 package com.killer560.hub.roomsim;
 
 /**
- * The few Hypixel numbers SkyBlock 0.27.2 (2026-10-06) changed that the dungeon sim emulates, old and new side by
- * side so the sim can play either. {@link #POST_0_27_2} picks; it is true because the patch notes are official
- * ("Reduced the amount of time it takes to pick up a secret from 11 -> 5 ticks", "Increased the activation range of
- * Fels by 5 blocks").
- *
- * <p>The sim builds no F7 terminals or Simon Says, so the 3-row Melody / 10-number / 4-round changes have nothing to
- * mimic here (Termism builds its boards from {@code terminals.TerminalLayouts}).
+ * The Hypixel numbers SkyBlock 0.27.2 changed that the sim emulates, old and new side by side; {@link #POST_0_27_2} picks.
  */
 public final class SimHypixelRules {
 

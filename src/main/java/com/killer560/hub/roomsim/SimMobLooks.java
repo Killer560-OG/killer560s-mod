@@ -25,14 +25,11 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * What each starred mob looked like on Hypixel, per room and room-relative block (simblood-1110, killer560 2026-11-10: "for
- * regular mobs i only want starred to spawn"). WHERE a room's starred mobs stand is Blood Rush Helper's spawn boxes
- * ({@code bloodrush.BloodRushData}); this adds WHAT stood in one: entity type, the star tag's name, the six equipment slots
- * (item, skull skin, dye, glint), a player mob's skin and its facing, all turned into the room's own frame.
- *
- * <p>Read-only since brboxes-only-1117 (the passive recorder went with Learn Spawn Spots): looks recorded earlier stay in the shared
- * record store ({@link RecordCatalog#SIM_MOB_LOOKS}), one entry per room and block. The sim's Real Mob Looks ({@link SimMenuPrefs#realMobs}) spawns a recorded look on its spot ({@link SimMobs#spawnLook});
- * a spot with none keeps the plain dummy. Bounded: {@link #MAX_PER_ROOM} a room, {@link #MAX} in all.
+ * What each starred mob looked like on Hypixel, per room and room-relative block: entity type, name, the six equipment
+ * slots, a player mob's skin and facing, in the room's own frame. Where mobs stand is Blood Rush Helper's spawn boxes.
+ * Entries live in the shared store ({@link RecordCatalog#SIM_MOB_LOOKS}); Real Mob Looks ({@link SimMenuPrefs#realMobs})
+ * spawns one on its spot ({@link SimMobs#spawnLook}), a spot with none keeps the plain dummy. Bounded: {@link #MAX_PER_ROOM}
+ * a room, {@link #MAX} in all.
  */
 public final class SimMobLooks {
 
@@ -69,11 +66,7 @@ public final class SimMobLooks {
     public record MinibossSpot(BlockPos rel, String name, float yaw) {
     }
 
-    /**
-     * Records a miniboss (a player-type entity with a version-2 UUID and one of the five names) first seen in {@code room} (once
-     * a room: later sightings are not kept), room-relative like every look, saved to the shared store off the render thread.
-     * Client thread, called for a newly seen miniboss only. Not recorded when a real player stands within {@link #ALONE}.
-     */
+    /** Records a miniboss first seen in {@code room} (once a room), room-relative, saved off the render thread; skipped when a real player is within {@link #ALONE}. Client thread. */
     public static void recordMiniboss(String room, RouteCoords.Frame frame, Player boss, Iterable<? extends Player> players) {
         if (room == null || frame == null || (SimState.isActive() && !recordInSimForTest)) return;
         for (Player o : players) {

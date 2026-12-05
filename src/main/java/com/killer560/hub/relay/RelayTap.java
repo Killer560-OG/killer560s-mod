@@ -19,19 +19,13 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Song Tag's second socket, into the LOBBY room while {@link RelayClient} sits in a party room (killer560, 2026-11-06:
- * "it should work for people not in the party too. anyone in the same lobby should be able to see it"). The relay keeps
- * one room per socket, and Mod Chat in Party mode (its default) or a dungeon's party data keeps the main socket in the
- * party room, so a partied player never heard, or reached, the unpartied mod users standing next to him.
- * <p>
- * It carries only Song Tag: a hello (so the lobby sees this player as a mod user, as he chose to show himself), the
- * {@code np.v1} packets both ways, and a keep-alive. No chat ever goes out on it, and its join/leave never reaches Mod
- * Chat. Runs on {@link RelayClient}'s thread and shares its token; {@link #update} is free unless the room changed.
+ * Song Tag's second socket, into the LOBBY room while {@link RelayClient} sits in a party room (the relay keeps one room
+ * per socket). Carries only a hello, the {@code np.v1} packets and a keep-alive; no chat, and its join/leave never
+ * reaches Mod Chat. Runs on {@link RelayClient}'s thread and shares its token.
  */
 public final class RelayTap {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-relay");
-    /** Who the relay has in the lobby room right now (from its welcome and presence lists). */
     private static volatile List<String> online = List.of();
 
     private static volatile String wantUrl = "";
@@ -48,7 +42,7 @@ public final class RelayTap {
     private RelayTap() {
     }
 
-    /** {@code room} null or blank: no tap. Called from ModChatFeature's room check. */
+    /** A null or blank {@code room} means no tap. */
     public static void update(String baseUrl, String room) {
         String url = RelayEndpoint.normalise(baseUrl);
         String target = room == null || room.isBlank() || !RelayEndpoint.isUsable(url) ? "" : room;
@@ -62,10 +56,9 @@ public final class RelayTap {
 
     public static String room() { return activeRoom; }
 
-    /** Everyone in the lobby room, you included; empty while not connected. */
     public static List<String> online() { return online; }
 
-    /** Whether {@code name} still has a socket in either relay room (a leave of one of his two sockets is not him leaving). */
+    /** Whether {@code name} still has a socket in either room (one socket's leave is not a full leave). */
     public static boolean stillHere(String name) { return online.contains(name) || RelayClient.online().contains(name); }
 
     public static boolean sendData(String key, JsonElement value) {
@@ -77,7 +70,7 @@ public final class RelayTap {
         return send(packet);
     }
 
-    /** WORKER thread: drops the socket and connects again (the account changed; see RelayClient.forgetToken). */
+    /** WORKER thread: drops the socket and connects again (account changed). */
     static void reconnect() {
         connectedRoom = "";
         reconcile();
@@ -116,7 +109,6 @@ public final class RelayTap {
             try {
                 ws.abort();
             } catch (Exception ignored) {
-                // Already gone.
             }
         }
     }
@@ -150,7 +142,7 @@ public final class RelayTap {
                 }));
     }
 
-    /** On WORKER: a failed connect or a dropped socket. Backs off like the main socket, quietly (no chat line). */
+    /** A failed connect or dropped socket; backs off like the main socket, with no chat line. */
     private static void failed(long gen, String why) {
         if (gen != generation || wantRoom.isEmpty()) return;
         String room = connectedRoom;
@@ -177,7 +169,7 @@ public final class RelayTap {
         return true;
     }
 
-    /** Runs on the socket's network thread, like {@code RelayClient.handle}. */
+    /** Network thread. */
     static void handle(String text) {
         JsonObject packet;
         try {
@@ -218,7 +210,6 @@ public final class RelayTap {
                 }
             }
             default -> {
-                // pong, error: nothing to do.
             }
         }
     }
@@ -227,7 +218,7 @@ public final class RelayTap {
         private final long gen;
         private final StringBuilder buffer = new StringBuilder();
 
-        /** Completed once {@link #connect} set {@link #socket}: see RelayClient's Socket.live (the hello was lost). */
+        /** Completed once {@link #connect} set {@link #socket}; an earlier welcome must wait. */
         final CompletableFuture<Void> live = new CompletableFuture<>();
 
         private Socket(long gen) { this.gen = gen; }

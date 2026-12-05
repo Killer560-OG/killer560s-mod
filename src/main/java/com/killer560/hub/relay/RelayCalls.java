@@ -20,11 +20,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * One authenticated JSON call to the relay (bearer token from {@link RelayAuth}), shared by the Custom Party Finder
- * ({@code lfg/LfgRelay}) and Discord Link ({@code discordlink/DiscordLink}). Its own client and daemon pool,
- * {@code sendAsync} only, so nothing here ever runs on the render thread; every future completes normally with a
- * {@link Reply} (status -1 when no HTTP answer came). The token is reused until five minutes before it expires, for the
- * same account only (an Account Switcher swap gets a new one).
+ * One authenticated async JSON call to the relay (bearer token from {@link RelayAuth}). Every future completes
+ * normally with a {@link Reply} (status -1 when no HTTP answer came). A token is reused per account until five minutes
+ * before it expires.
  */
 public final class RelayCalls {
 
@@ -45,10 +43,8 @@ public final class RelayCalls {
 
     private static volatile RelayAuth.Token cachedToken;
     private static volatile String cachedTokenKey = "";
-    /** A gametest's bearer token instead of the Mojang chat-key login (only honored inside a client gametest). */
     private static volatile String testToken;
 
-    /** One relay answer. {@code body} is the parsed object (an empty one when there was none). */
     public record Reply(int status, JsonObject body, String error) {
         public boolean ok() {
             return status == 200;
@@ -58,7 +54,7 @@ public final class RelayCalls {
     private RelayCalls() {
     }
 
-    /** {@code method path} on the relay, {@code service} being the ModNet key a harness may point at a fake. */
+    /** {@code service} is the ModNet key a harness may point at a fake. */
     public static CompletableFuture<Reply> call(String service, String method, String path, JsonObject body) {
         String base = RelayEndpoint.normalise(RelayEndpoint.DEFAULT_BASE_URL);
         if (!RelayEndpoint.isUsable(base)) {
@@ -92,7 +88,7 @@ public final class RelayCalls {
         return new Reply(response.statusCode(), body, error);
     }
 
-    /** The relay base URL and a bearer token for it (the same cached token {@link #call} uses), for a socket. */
+    /** The cached bearer token {@link #call} uses, for a socket. */
     public static CompletableFuture<String> bearer() {
         String base = RelayEndpoint.normalise(RelayEndpoint.DEFAULT_BASE_URL);
         if (!RelayEndpoint.isUsable(base)) return CompletableFuture.failedFuture(new IllegalStateException("relay unavailable"));
@@ -133,12 +129,11 @@ public final class RelayCalls {
         return message == null || message.isBlank() ? "couldn't reach the relay" : message;
     }
 
-    /** Test hook: the bearer token sent instead of the chat-key login; null for the real login. Also the relay sockets'. */
+    /** Test hook: a bearer token sent instead of the chat-key login (null = real login). */
     public static void setTokenForTest(String token) {
         testToken = token;
     }
 
-    /** The test token while a client game test runs, else null. */
     static String tokenForTest() {
         return System.getProperty("fabric.client.gametest") != null ? testToken : null;
     }

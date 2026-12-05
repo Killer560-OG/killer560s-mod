@@ -16,20 +16,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Draws the RNG Meter ranking directly inside every container (chest) screen's own render pass,
- * instead of relying on Fabric's {@code ScreenEvents.afterExtract} - that API is documented for
- * exactly this use case but produced zero visible output here for reasons not fully understood
- * (screen construction/title-matching logged fine, nothing ever appeared on screen, mirroring the
- * `/killer560` command bug that turned out to be a `setScreen` vs `setScreenAndShow` issue).
- * Hooking straight into {@code AbstractContainerScreen.extractRenderState} - the exact method every
- * chest-style Hypixel menu actually executes each frame - removes that dependency entirely.
- *
- * <p>Also appends the profit line onto item tooltips here, via {@code getTooltipFromContainerItem}
- * - confirmed by bytecode inspection to be the actual method every container/chest slot hover
- * tooltip goes through in 26.1.2 (unlike {@code ItemStack.getTooltipLines}, which despite having a
- * matching signature is only reachable through {@code Screen.getTooltipFromItem}, not from
- * container slot hovers - the original mixin targeted that method and never fired once in a full
- * play session because of it).
+ * Draws the RNG Meter ranking in the container screen's own render pass (Fabric's afterExtract drew nothing) and
+ * appends the profit line in {@code getTooltipFromContainerItem}, the method container slot hovers actually use
+ * ({@code ItemStack.getTooltipLines} is not reached from them).
  */
 @Mixin(AbstractContainerScreen.class)
 public abstract class AbstractContainerScreenMixin extends Screen {
@@ -66,19 +55,14 @@ public abstract class AbstractContainerScreenMixin extends Screen {
             List<Component> lines = cir.getReturnValue();
             Long requiredScore = RngMeterOverlay.parseRequiredScore(lines.stream().map(Component::getString).toList());
             if (requiredScore == null) {
-                // Not a reward item with its own pity requirement (filler pane, the meter's info
-                // item, or the player's own gear shown below the menu) - nothing to append.
                 return;
             }
             String name = RngMeterOverlay.cleanItemName(stack.getHoverName().getString());
             String line = RngMeterOverlay.buildProfitLine(name, requiredScore);
             if (line == null) {
-                // A category-button icon (its own name is a menu title, e.g. "Catacombs (F1) RNG
-                // Meter") rather than a real reward - nothing to append.
                 return;
             }
-            // No log here: getTooltipFromContainerItem is called every frame the item is hovered, so this
-            // logged once per frame (2026-09-20, FPS pass). The appended line is visible in the tooltip anyway.
+            // No log here: this runs every frame while hovered.
             List<Component> newLines = new ArrayList<>(lines);
             newLines.add(Component.literal(RngMeterOverlay.buildValueLine(name, requiredScore)));
             newLines.add(Component.literal(line));

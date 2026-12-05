@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 
-/** Shared, process-lifetime price cache so re-opening the RNG Meter screen doesn't refetch. */
+/** Shared price cache so re-opening the screen does not refetch. */
 public final class RngMeterEngine {
 
     public static final HypixelMarketPrices PRICES = new HypixelMarketPrices();
@@ -15,7 +15,7 @@ public final class RngMeterEngine {
     public record RankedItem(RngItem item, Long price, Double coinsPerPity, int rank) {
     }
 
-    /** Ranks every item given, with no group filtering - for a live-scanned menu's own item list. */
+    /** Ranks every item given, for a scanned menu's own item list. */
     public static List<RankedItem> rankAll(List<RngItem> items) { return rank(items, item -> true); }
 
     private static List<RankedItem> rank(List<RngItem> items, Predicate<RngItem> filter) {

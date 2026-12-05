@@ -13,14 +13,8 @@ import com.killer560.hub.util.ModLog;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Turns a map code into rooms on the ground.
- *
- * <p>The orchestration only: {@link RoomPlacer} does the block writing and {@link MapCode} does the decoding.
- * This decides what goes where and reports what could not be built.
- *
- * <p><b>A missing room is named, not skipped silently.</b> The library fills up as rooms are captured, so an
- * early sim will be mostly gaps - and a builder that quietly left holes would look exactly like a builder that
- * was broken. Every room it could not find is counted and listed.
+ * Turns a map code into rooms on the ground. {@link RoomPlacer} writes the blocks and {@link MapCode} decodes;
+ * this decides what goes where and names every room it could not find (never skipped silently).
  */
 public final class SimBuilder {
 
@@ -29,23 +23,12 @@ public final class SimBuilder {
     private SimBuilder() {
     }
 
-    /**
-     * {@code /simbuild flat} and {@code /simbuild code <code>}.
-     *
-     * <p>Two entry points because they answer different questions: "does any of this work at all" and "does this
-     * specific map rebuild". The first needs nothing captured, which is the only reason the sim is testable
-     * today.
-     */
+    /** Registers {@code /map}, {@code /simbuild flat} (needs no captured rooms) and {@code /simbuild code <code>}. */
     public static void register() {
         net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback.EVENT.register(
                 (dispatcher, registryAccess) -> {
-                    // killer560 (2026-09-28): "also let me do /map to change it."
-                    //
-                    // Gated with requires(), not merely guarded inside the body. A client command claims its
-                    // NAME globally, so an ungated /map would swallow the command on Hypixel as well - and
-                    // this mod already refuses to shadow server commands (it is why the item command is
-                    // /simitem and not /item). With requires(), the command does not exist outside the sim: it
-                    // does not tab-complete there, and whatever the server does with /map still happens.
+                    // requires(), not a guard in the body: a client command claims its name globally, so an
+                    // ungated /map would swallow the server's own /map on Hypixel.
                     dispatcher.register(net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal("map")
                             .requires(src -> SimState.canAct(Minecraft.getInstance()))
                             .executes(ctx -> {
@@ -75,13 +58,10 @@ public final class SimBuilder {
                                 .then(net.fabricmc.fabric.api.client.command.v2.ClientCommands
                                         .literal("run")
                                         .executes(ctx -> {
-                                            // No entrance door on the map yet, so nothing to hold shut - the
-                                            // countdown still runs, which is the half that is testable today.
                                             SimRun.begin(Minecraft.getInstance(), null);
                                             return 1;
                                         }))
-                                // The next room of All Rooms' set with no routes, for a keybind or a chat macro.
-                                // Only in All Rooms, like /next (SimRoomCycle.isActive).
+                                // Next All Rooms room with no routes; only in All Rooms, like /next.
                                 .then(net.fabricmc.fabric.api.client.command.v2.ClientCommands
                                         .literal("noroutes")
                                         .executes(ctx -> {
@@ -98,19 +78,12 @@ public final class SimBuilder {
                 });
     }
 
-    /**
-     * Builds the whole map from a code.
-     *
-     * <p>Runs on the server thread. Pasting a room is tens of thousands of block writes and doing that from the
-     * client thread would freeze the game rather than merely be slow.
-     */
     /** Forgets the door /start opens, so a new map cannot inherit the last one's. */
     public static void clearEntranceDoor() { entranceDoorPos = null; }
 
+    /** Builds the whole map from a code; the pasting runs on the server thread (tens of thousands of block writes). */
     public static void build(Minecraft client, String code) {
-        // On a real server getSingleplayerServer() is null, and the branch below reads that as "no world yet"
-        // and opens one - so /simbuild code <x> typed on Hypixel tried to tear him out into a sim world.
-        // SimWorld.open now refuses as well; this says so before any of the work starts.
+        // On a real server getSingleplayerServer() is null and reads as "no world yet": refuse before opening one.
         if (!SimState.canOpen(client)) {
             ModChat.send("Sim", ModChat.text("The dungeon sim only runs in its own world."));
             return;
@@ -120,13 +93,11 @@ public final class SimBuilder {
             ModChat.send("Sim", ModChat.text("That map code is not valid."));
             return;
         }
-        // Kept for /goto, which needs to know which of a room's doorways is the way IN - see entranceSide.
+        // Kept for /goto, which needs the doorway that is the way IN (entranceSide).
         floorPlan = decoded;
         var server = client.getSingleplayerServer();
         if (server == null) {
-            // Reached from the main menu, where there is no world yet. It used to return silently here, which
-            // is why "Create a New Map" and "Load a Previous Run" both dropped him into an empty sim: the world
-            // opened, nothing built it, and nothing said so.
+            // From the main menu there is no world yet: open one, then build.
             SimWorld.open(client, code, c -> build(c, code), "Building the map");
             return;
         }
@@ -134,58 +105,31 @@ public final class SimBuilder {
         server.execute(() -> {
             ServerLevel level = server.overworld();
             int missing = 0;
-            // Counted in an array so the lambda can write to it - rooms actually built, which is the score's
-            // room denominator.
+            // Arrays so the lambdas can write them; roomsPlaced is the score's room denominator.
             final int[] roomsPlaced = {0};
             final int[] secretsPlaced = {0};
-            // Where to put him when it is built.
-            //
-            // killer560 (2026-09-28): "when i tried to generate a map everything was broken it made rooms but
-            // i wasnt spawnedd inside od green room." It was landing him in the first cell the map code
-            // happened to fill, which is wherever the name table started rather than where a run begins. The
-            // entrance is marked in the map with DOOR_ENTRANCE, so it is found rather than guessed at, and the
-            // first-filled cell is kept only as a fallback for maps that carry no entrance.
+            // Spawn cell: the DOOR_ENTRANCE cell; the first-filled cell is only the fallback for maps without one.
             final int[] firstPlacedCell = {-1};
             final int[] entranceCell = {-1};
             final java.util.List<Runnable> afterBuild = new java.util.ArrayList<>();
             StringBuilder missingNames = new StringBuilder();
-            // One paste per ROOM, not per cell.
-            //
-            // killer560 (2026-09-28): "you need to make the rooms auto resize in the regular map as well."
-            // A map code names a room in every cell it covers, and this loop used to paste once for each of
-            // them - so a 2x2 room went down four times on top of itself, each copy anchored a cell further
-            // along, and the result looked like a room smeared across its own footprint. Every floor he loads
-            // has rooms like that, so it is not an edge case.
-            //
-            // Cells that share a room index AND touch are one placement, found by flood fill. Two separate
-            // copies of the same room on one floor stay separate, because they do not touch.
-            // Cleared HERE, not in wipeWholeGrid: the wipe is queued after this loop has already recorded
-            // every room, so clearing there would throw away the floor that was just indexed.
-            // The same per-map state SimWorld.open drops when it opens a fresh sim.
-            //
-            // /simbuild and the menu's Change Room build INTO an existing sim world, so they never went near
-            // SimWorld.open and never reached its reset. The mimic candidate list kept the previous floor's
-            // chests - so the mimic was usually picked at a coordinate on a floor that no longer existed, and
-            // the renderer drew amber boxes around air - and SimDoors kept the old floor's door blocks, so
-            // the sidebar's door count only ever grew and a right-click could still open a door inside a wall.
+            // One paste per ROOM, not per cell: cells that share a room index AND touch are one placement (flood
+            // fill); two separate copies of a room stay separate.
+            // Per-map state SimWorld.open also drops. Cleared here, not in wipeWholeGrid (queued after this loop
+            // has indexed the floor), because /simbuild and Change Room build into an existing world.
             SimMimic.reset();
             SimDoors.clear();
             SimBuilder.clearEntranceDoor();
             SimRoomIndex.clear();
             SimBuildAudit.clear();
-            // A whole floor, as opposed to the single room buildSingleRoom pastes. Set HERE because this is
-            // the one place all five floor-building paths meet, and because it has to survive SimState.leave()
-            // - opening the sim world unloads the previous one, and leave() clears this. Set before the open,
-            // the way SimFloorGen.generate used to, it was true only for the first floor of a session.
+            // Whole floor (not buildSingleRoom's room). Set here, where all floor-building paths meet, because
+            // opening the sim world unloads the old one and SimState.leave() clears it.
             SimState.setGeneratedFloor(true);
-            // A floor is not a solo room: /reset must not rebuild the last room loaded on its own over it.
+            // /reset must not rebuild the last solo room over a floor.
             soloLoad = null;
-            // Clay corner and rotation per NAME TABLE index, for the live map. Collected here because this is
-            // the loop that knows both - SimRoomIndex records placements in flood-fill order, which is not
-            // the order the name table is in, and the map indexes cells by name-table index.
+            // Clay corner and rotation per name-table index, for the live map (SimRoomIndex is in flood-fill order).
             final int[][] clayByRoom = new int[decoded.nameTable().length][];
-            // How high the whole floor sits, decided once from the rooms that are in it - and BEFORE any of
-            // them is pasted, because every coordinate below is derived from it.
+            // Floor height, decided once BEFORE any paste: every coordinate below derives from it.
             int shift = SimAltitude.plan(level, decoded.nameTable());
             LOGGER.info("Sim altitude: floor shifted {} block(s), occupying y {}..{}",
                     shift, SimAltitude.minWorldY(), SimAltitude.maxWorldY());
@@ -198,9 +142,7 @@ public final class SimBuilder {
                 if (nameIndex < 0) continue;
                 String name = decoded.nameTable()[nameIndex];
                 RoomLibrary.Room room = RoomLibrary.get(name);
-                // usable(), not merely present: a room captured at an older footprint is a different SIZE from
-                // the one the layout planned for, so pasting it runs over its neighbor. Treated as missing,
-                // which is already handled and reported, rather than pasted wrongly and reported as fine.
+                // usable(), not merely present: a room captured at an older footprint would run over its neighbor.
                 if (room != null && !room.usable()) {
                     room = null;
                 }
@@ -212,8 +154,7 @@ public final class SimBuilder {
                     }
                     continue;
                 }
-                // The whole footprint this placement covers, and its top-left cell - which is the anchor the
-                // capture measured from, so it is the anchor the paste has to use.
+                // The placement's footprint; its top-left cell is the anchor the capture measured from.
                 java.util.List<Integer> footprint = floodFill(decoded.cellRoom(), handled, cell, nameIndex);
                 int anchor = footprint.get(0);
                 for (int fc : footprint) {
@@ -224,18 +165,9 @@ public final class SimBuilder {
                 }
                 int gx = anchor % DungeonLayout.GRID;
                 int gz = anchor / DungeonLayout.GRID;
-                // THE FOOTPRINT AND THE PASTE MUST AGREE ON WHICH WAY IS LONG.
-                //
-                // killer560 (2026-10-01): "archway generated halfwawy and broke. It looks like it was rotated
-                // 90 degrees." Archway is a 65x33 capture - two tiles along x - so at rotation 0 or 180 it
-                // needs a 2x1 run of room cells and at 90 or 270 a 1x2. If the cells reserved for it are the
-                // other way round, RoomPlacer writes half the room outside them and the other half is clipped,
-                // which is exactly a room that came out half-built and turned.
-                //
-                // Checked rather than assumed, because the two numbers come from different places: the
-                // footprint from the layout's flood fill over the map code, and the paste from the capture's
-                // own sizeX/sizeZ. A warning, not a refusal - a floor with one twisted room is still worth
-                // practicing in, and refusing would turn an occasional fault into no floor at all.
+                // The reserved footprint and the paste must agree on which way is long (a 65x33 capture needs 2x1
+                // cells at rotation 0/180, 1x2 at 90/270), else half the room lands outside its cells. They come
+                // from different places (flood fill vs capture size), so check; warn rather than refuse the floor.
                 int rotation0 = decoded.cellRotation()[cell];
                 int tilesX = Math.max(1, (room.sizeX - 1) / (RoomLibrary.TILE + 1));
                 int tilesZ = Math.max(1, (room.sizeZ - 1) / (RoomLibrary.TILE + 1));
@@ -260,39 +192,20 @@ public final class SimBuilder {
                 final int fgz = gz;
                 final int anchorCell = anchor;
                 final RoomLibrary.Room fr = room;
-                // Queued to run after the whole map is placed, for the same reason as a single room: a secret
-                // written before the paste reaches that cell would simply be pasted over.
+                // After the whole map is placed: a secret written before the paste reaches its cell is pasted over.
                 afterBuild.add(() -> SimSecrets.place(level, fr, fgx, fgz, rot));
-                // So Secret Waypoints knows this room is here - see SimRoomIndex.
-                // On the cells the map gives it, which for an L he drew is three tiles, not the capture's 2x2 box.
+                // For Secret Waypoints, on the cells the map gives the room (an L is three tiles, not its 2x2 box).
                 int[] footprintCells = new int[footprint.size()];
                 for (int i = 0; i < footprintCells.length; i++) {
                     footprintCells[i] = footprint.get(i);
                 }
                 SimRoomIndex.add(room, gx, gz, rot, footprintCells);
-                // And so the build can read the blocks back afterward and check they are this room's - see
-                // SimBuildAudit, which is the only check here whose answer comes from the world.
+                // So the build can read the blocks back and check them (SimBuildAudit).
                 SimBuildAudit.record(room, gx, gz, rot);
                 if (nameIndex >= 0 && nameIndex < clayByRoom.length) {
-                    // THE DATABASE ROTATION, NOT THE PASTE ROTATION.
-                    //
-                    // This one line is why killer560's solvers did not work in the sim. clayCorner's own doc
-                    // spells the distinction out - "the room's FOOTPRINT follows the rotation it was pasted at;
-                    // WHICH CORNER the marker stands in follows the database rotation, because that is the
-                    // corner toRealCoord measures from" - and the two differ by the capture's own turn
-                    // (RoomCaptureRotation) in 88 of his 122 identifiable rooms.
-                    //
-                    // The CORNER here was already right: it was worked out from the database rotation.
-                    // The ROTATION published beside it was `rot`, the paste rotation.
-                    // So LiveMapFeature.currentRoomClayAndRotation() - which is what every puzzle solver,
-                    // AutoClearUtils, Auto Routes and RouteCoords ask - handed out a correct corner with a
-                    // rotation a quarter or a half turn off it, and every relative coordinate came out spun
-                    // about that corner. "the solver is one diagonally back and to the right from the actual
-                    // chest" is this, and so is most of "none of my solvers work in the sim".
-                    //
-                    // SimRoomIndex.add, six lines up, has always computed it correctly for Secret Waypoints,
-                    // which is exactly why the waypoints landed while the solvers did not. Same expression, so
-                    // the two cannot disagree again.
+                    // The DATABASE rotation, not the paste rotation: the clay corner follows it, and the two differ
+                    // by the capture's own turn (RoomCaptureRotation). Publishing the paste rotation spun every
+                    // solver's relative coordinates about the corner. Same expression as SimRoomIndex.add.
                     int dbRotation = Math.floorMod(rot + RoomCaptureRotation.of(room), 360);
                     int[] clay = SimSecrets.clayCorner(room, gx, gz, rot, dbRotation);
                     clayByRoom[nameIndex] = new int[]{clay[0], clay[1], dbRotation};
@@ -306,9 +219,7 @@ public final class SimBuilder {
                     }
                 }
                 roomsPlaced[0]++;
-                // The floor's secret TOTAL, room by room, out of the room database - the same number the map
-                // prints beside a room's name. See the SimScore.reset call below for why this replaced the
-                // mimic candidate count.
+                // The floor's secret total from the room database (the number the map prints beside a room's name).
                 com.killer560.hub.roomdatabase.RoomEntry secretEntry =
                         com.killer560.hub.roomdatabase.RoomDatabase.lookupByName(name);
                 if (secretEntry != null) {
@@ -318,34 +229,26 @@ public final class SimBuilder {
                     collectChests(level, gx, gz, room, rot);
                 }
             }
-            // The mimic is NOT chosen here. It used to be, and it was too early: the secret chests go in from
-            // the build's completion callback, long after this line, so the pick only ever saw the chests the
-            // captures themselves carry. The real pick is in that callback (search chooseForMap), after both
-            // sets of chests exist - which is what "once everything is down" was supposed to mean.
-            // The score's denominators come from the map that was actually built, not from a guess. Without
-            // them "explore" divides by zero and the whole score is meaningless - and a score screen that
-            // invents its own totals is worse than one that says it does not know.
-            // Secrets: the sum of what the room database says each placed room HOLDS - not the mimic's candidate
-            // chests, which leave out bats, essences, items and levers. It feeds the Dungeon Info HUD and the
-            // Score Calculator as well as the sim's own sidebar (see SimScore's getters).
+            // The mimic is chosen in the completion callback (chooseForMap), once the secret chests exist.
+            // Score denominators come from the built map (explore divides by them). Secrets are the database's
+            // count per placed room, not the mimic candidates (those omit bats, essences, items, levers); they
+            // also feed the Dungeon Info HUD and Score Calculator.
             SimScore.reset(secretsPlaced[0], roomsPlaced[0]);
             final int m = missing;
             final String names = missingNames.toString();
             final int roomCount = roomsPlaced[0];
-            // Everything that was here before, so a new map never shows the last one's rooms in its gaps.
+            // So a new map never shows the last one's rooms in its gaps.
             wipeWholeGrid(level);
             // The door out of the green room, for /start.
             entranceDoorPos = null;
             for (int cell = 0; cell < decoded.cellDoor().length; cell++) {
                 if (decoded.cellDoor()[cell] == DungeonLayout.DOOR_ENTRANCE) {
-                    // Shifted with the floor, or the lookup in SimDoors' block index misses: the gate's
-                    // blocks were registered at the y the carve found, which moves with the map.
+                    // Shifted with the floor, or SimDoors' block index misses it.
                     entranceDoorPos = DungeonLayout.cellCenter(cell).above(SimAltitude.offset());
                     break;
                 }
             }
-            // Every doorway, queued to be cut AFTER the rooms are pasted - cutting first would simply be
-            // pasted over, which is the same ordering mistake the secrets had.
+            // Doorways are cut AFTER the rooms are pasted (cutting first is pasted over).
             final java.util.List<int[]> doorCells = new java.util.ArrayList<>();
             for (int cell = 0; cell < decoded.cellDoor().length; cell++) {
                 if (decoded.cellDoor()[cell] == DungeonLayout.DOOR_NONE) continue;
@@ -355,12 +258,8 @@ public final class SimBuilder {
                 boolean alongX = (gx % 2) == 1;
                 doorCells.add(new int[]{cell, alongX ? 1 : 0, decoded.cellDoor()[cell]});
             }
-            // Doorways this floor does not use, bricked up.
-            //
-            // A room's doorways are part of its captured blocks, so one that faces the edge of the map or a
-            // neighbor's blank wall is a hole into the void - about five of them on a floor. Worked out from
-            // the same measured door masks the layout was built from, so the seal and the layout can never
-            // disagree about where a doorway is.
+            // Unused doorways are bricked up: a captured doorway facing the map edge or a blank wall is a hole into
+            // the void. Uses the same door masks as the layout, so they agree on where doorways are.
             final java.util.List<int[]> sealCells = new java.util.ArrayList<>();
             for (int cell = 0; cell < decoded.cellRoom().length; cell++) {
                 int nameIndex = decoded.cellRoom()[cell];
@@ -372,8 +271,7 @@ public final class SimBuilder {
                 mask = RoomDoors.rotate(mask, decoded.cellRotation()[cell]);
                 for (int packed : mask.edges()) {
                     int side = RoomDoors.sideOf(packed);
-                    // Only from the cell this doorway is actually in, or a 2x2 would seal from all four of
-                    // its cells and brick up its own real doors.
+                    // Only from the doorway's own cell, or a 2x2 would brick up its real doors.
                     int[] anchorCellXz = anchorOf(decoded.cellRoom(), cell, nameIndex);
                     int[] door = RoomDoors.doorCell(anchorCellXz[0], anchorCellXz[1],
                             mask.tilesX(), mask.tilesZ(), side, RoomDoors.indexOf(packed));
@@ -388,22 +286,9 @@ public final class SimBuilder {
                     sealCells.add(new int[]{at.getX(), at.getZ(), RoomDoors.DX[side] != 0 ? 1 : 0});
                 }
             }
-            // AUDIT: is every door this floor carves actually backed by a doorway in BOTH rooms?
-            //
-            // This is the measurement for the intermittent unwalkable doorway. Scenario 81 reproduced one
-            // between "Crypt" and "Mines" where the opening was completely clear - every column air at foot
-            // and head height - and the floor on the approach side was two blocks lower, so he walked in and
-            // fell into a trench. The carve only ever removes the air ABOVE a floor it searches for; it never
-            // lays one. So a carve at a spot where a room has no doorway punches through the wall into
-            // whatever is behind it, and what is behind can be a drop.
-            //
-            // The room-wide capture heights do NOT explain that case - both those rooms measure at y69 - so
-            // this checks the other candidate directly rather than by reading the planner. Built from the same
-            // rotated masks the seal above uses, so the audit and the layout cannot disagree about where a
-            // doorway is.
-            //
-            // A warning, not a refusal: a floor with one awkward doorway is still worth practicing in, and
-            // failing the build would turn an occasional annoyance into a dead feature.
+            // Audit: is every carved door backed by a doorway in BOTH rooms? The carve only removes air above a
+            // floor it finds and never lays one, so a carve where a room has no doorway punches through the wall
+            // into whatever is behind (possibly a drop). Same rotated masks as the seal. Warns, never refuses.
             if (com.killer560.hub.BuildVariant.DEV_TOOLS) {
                 java.util.Map<Long, java.util.List<String>> backing = new java.util.HashMap<>();
                 for (int cell = 0; cell < decoded.cellRoom().length; cell++) {
@@ -434,8 +319,7 @@ public final class SimBuilder {
                             (long) gz * DungeonLayout.GRID + gx, java.util.List.of());
                     if (from.size() >= 2) continue;
                     unbacked++;
-                    // NAME both rooms, because the one that is missing its doorway is the one to look at, and
-                    // which of the two it is cannot be worked out from the cell number afterward.
+                    // Name both rooms: which one lacks the doorway cannot be told from the cell number.
                     int ax = (gx % 2 == 1) ? gx - 1 : gx;
                     int az = (gz % 2 == 1) ? gz - 1 : gz;
                     int bx = (gx % 2 == 1) ? gx + 1 : gx;
@@ -453,14 +337,13 @@ public final class SimBuilder {
                 }
             }
 
-            // Its own list, run BEFORE the secrets - see the whenDone callback below.
+            // Its own list, run before the secrets (see whenDone below).
             final java.util.List<Runnable> doorWork = new java.util.ArrayList<>();
             doorWork.add(() -> {
                 SimDoors.CHESTS_CARVED_AWAY = 0;
                 SimDoors.FLOORED = 0;
                 SimDoors.KEPT_TRIM = 0;
-                // BEFORE the carves, so the carve reopens the one door this room really has - see
-                // closeGreenRoomShell.
+                // Before the carves, so the carve reopens the one door the green room really has.
                 closeGreenRoomShell(level);
                 java.util.Map<Integer, Integer> doorFloors = new java.util.HashMap<>();
                 for (int[] d : doorCells) {
@@ -480,31 +363,17 @@ public final class SimBuilder {
             });
             final int firstCell = entranceCell[0] >= 0 ? entranceCell[0] : firstPlacedCell[0];
             SimBuildQueue.whenDone(() -> {
-                // Doorways FIRST, then the secrets.
-                //
-                // It was the other way round, and a carve is 3 wide by 4 high by 7 deep of air - so a secret
-                // chest that happened to sit in a doorway was placed and then deleted. It cost one chest on
-                // about one floor in three, silently, and the only reason it was ever noticed is that the
-                // build now audits its own secret chests. Cutting the hole before the secrets go in cannot
-                // destroy one; the reverse can.
+                // Doorways first, then the secrets: a carve is 3x4x7 of air and would delete a chest placed in it.
                 for (Runnable r : doorWork) {
                     r.run();
                 }
                 for (Runnable r : afterBuild) {
                     r.run();
                 }
-                // The puzzles, now that the rooms are standing and their secrets are in.
-                //
-                // AFTER afterBuild, not before: Boulder and Ice Fill read the pasted floor to work out what
-                // they are looking at, and Three Weirdos has to tell the room's own captured chests from the
-                // secret ones SimSecrets just added. Before this call a generated floor's puzzle rooms were
-                // scenery - the geometry was pasted and no rule was ever attached to it, which is killer560
-                // (2026-09-30): "none of the puzzles do anything. They are all rooms that exist but they have
-                // none of the actual attributes of the puzzle."
+                // Puzzles AFTER afterBuild: Boulder and Ice Fill read the pasted floor, and Three Weirdos must tell
+                // captured chests from the secret ones just added.
                 SimRoomPuzzles.armFloor(level);
-                // The plain rooms whose lever opens a way through - Mines' barred door, Pressure
-                // Plates' boarded wall. Same moment as the puzzles and for the same reason: the blocks
-                // have to be standing before anything can be bound to them.
+                // Lever rooms (Mines' barred door, Pressure Plates' boarded wall): blocks must stand first.
                 SimRoomLevers.armFloor(level);
                 SimRedstoneKey.armFloor(level);
                 int still = 0;
@@ -524,12 +393,8 @@ public final class SimBuilder {
                                         .getKey(st.getBlock())).append(' ');
                     }
                 }
-                // A secret chest that does not survive the build is a secret he can never find, and it has
-                // happened twice - so the build checks its own work rather than waiting for a scenario to
-                // notice. Cheap: it is one block read per secret chest, about thirty a floor.
-                // Two secrets on ONE block is a secret he can never find, and checking each position on its
-                // own cannot see it: both reads hit the same chest and both pass. The build reported "all 34
-                // in place" while the floor held 33, which is how this was found.
+                // A chest that does not survive is a secret that can never be found, so check (one read per chest).
+                // Two secrets on one block pass a per-position check, hence the distinct count.
                 java.util.Set<net.minecraft.core.BlockPos> distinct =
                         new java.util.HashSet<>(SimSecrets.PLACED_CHESTS);
                 int collisions = SimSecrets.PLACED_CHESTS.size() - distinct.size();
@@ -545,15 +410,13 @@ public final class SimBuilder {
                     LOGGER.info("Sim build: all {} secret chest(s) are in place ({} distinct block(s), {} appear when"
                             + " he comes near)", still, distinct.size(), waiting);
                 }
-                // Said out loud rather than silently dropped: a secret that would have sealed a doorway is
-                // skipped, and that is a real chest missing from the floor even though it is the right call.
+                // A secret skipped for sealing a doorway is a real chest missing from the floor: say so.
                 if (SimSecrets.chestsInDoorways > 0) {
                     LOGGER.warn("Sim build: {} secret chest(s) skipped because they landed in a carved "
                             + "doorway - a chest there is a door nobody can walk through",
                             SimSecrets.chestsInDoorways);
                 }
-                // The golden crypts that were already in the rooms, found once the floor is standing.
-                // Not every floor has one - only four rooms in the library carry one.
+                // Golden crypts already in the rooms (only four rooms carry one).
                 int princes = SimPrince.scan(level);
                 LOGGER.info("Sim prince: {}", princes == 0
                         ? "none on this floor - only some rooms have one"
@@ -566,13 +429,8 @@ public final class SimBuilder {
                     snapPlayerTo(client, level, firstCell % DungeonLayout.GRID,
                             firstCell / DungeonLayout.GRID);
                 }
-                // LAST WORD TO SimRoomIndex, which armFloor above may have corrected.
-                //
-                // bestAnchor scores a puzzle's own furniture at all four rotations and takes the winner; when
-                // that is not the recovered capture turn it now says so to SimRoomIndex (see its correct()).
-                // Re-reading the table here is what carries that onto the map, so the solver for a room whose
-                // turn was recovered wrongly measures from the same corner the puzzle was bound at instead of
-                // highlighting a spot a quarter turn away from it.
+                // Re-read SimRoomIndex: armFloor may have corrected a room's turn (bestAnchor), and the map's solver
+                // must measure from the corner the puzzle was bound at.
                 for (SimRoomIndex.Placed placed : SimRoomIndex.placed()) {
                     for (int i = 0; i < decoded.nameTable().length; i++) {
                         if (placed.name().equals(decoded.nameTable()[i])) {
@@ -581,8 +439,7 @@ public final class SimBuilder {
                         }
                     }
                 }
-                // The pathfinder's view of the NEW floor for every chunk his client has not been sent since the
-                // build - see LevelEtherGrid.mirror. Last, so the doors, secrets and puzzles are all in it.
+                // The etherwarp pathfinder's view of the new floor (LevelEtherGrid.mirror); last, so everything is in it.
                 int[] mirrorBox = SimBuildQueue.touchedBounds();
                 if (mirrorBox != null) {
                     int sections = com.killer560.hub.livemap.autoclear.LevelEtherGrid.mirror(level,
@@ -590,9 +447,8 @@ public final class SimBuilder {
                     LOGGER.info("Sim build: {} section(s) mirrored for the etherwarp pathfinder", sections);
                 }
                 client.execute(() -> {
-                // The map, on the client thread where LiveMapFeature's arrays live. Without this the live
-                // map, the interactive map and every pathfinder that reads the layout are blank in the sim -
-                // they all read a grid the world scan can only fill from Hypixel's own markers.
+                // Client thread, where LiveMapFeature's arrays live; without it the live map and every layout
+                // reader are blank in the sim (the world scan only fills from Hypixel's markers).
                 com.killer560.hub.livemap.LiveMapFeature.publishSimFloor(
                         decoded.cellRoom(), decoded.cellDoor(), decoded.nameTable(), clayByRoom);
                 SimWorld.buildFinished(client, null);
@@ -610,36 +466,21 @@ public final class SimBuilder {
     }
 
     /**
-     * Puts the player in the room that was just built.
+     * Puts the player in the room that was just built (the grid is anchored at -185,-185, far from spawn).
+     * The landing spot is found, not assumed: floor heights differ (captures span y 60 to 140), so it scans the
+     * center column for the first solid block with two blocks of air above.
      *
-     * <p>killer560 (2026-09-28): "I found the room generated it is just really far away my character isnt
-     * snapped to it." The sim's grid is anchored at -185,-185 and a room can be a couple of hundred blocks from
-     * world spawn, so building it and leaving him at spawn means the work is invisible - he was looking at
-     * empty flatland with a dungeon over the horizon.
-     *
-     * <p>The landing spot is FOUND rather than assumed. Rooms differ in floor height and the captured slice
-     * spans y 60 to 140, so a fixed Y drops him inside the floor or a long way above it. This scans down the
-     * center column for the first solid block with two blocks of air on top - the same test that decides
-     * whether an etherwarp is legal, and for the same reason: it is what "somewhere you can stand" means.
-     *
-     * <p>Writing the position directly is correct here and only here: the integrated server is ours, and the
-     * whole package is gated on {@link SimState#canAct}. The no-direct-movement rule exists because Hypixel
-     * reconstructs movement and lags you back; there is no Hypixel in this world.
+     * <p>Writing the position directly is correct only here: the integrated server is ours and the package is
+     * gated on {@link SimState#canAct}; the no-direct-movement rule is about Hypixel.
      */
     static void snapPlayerTo(Minecraft client, ServerLevel level, int gridX, int gridZ) {
         snapPlayerTo(client, level, gridX, gridZ, null);
     }
 
     /**
-     * Where a room would rather he started than its middle.
-     *
-     * <p>killer560 (2026-10-01): "make it so if i do the command to go to higher lower blaze it spawns me 1
-     * block infront of the entrance on that level"; and "if i do goto creeperbeams or generate teh room as a
-     * single dont make me spawn in the middle column ofset my position any horizontal amount by 4 blocks."
-     *
-     * <p>{@code dx}/{@code dz} are blocks from the tile center. {@code fromTop} flips the landing scan, which
-     * otherwise comes UP from the bottom of the world and finds the lowest floor - right for every room but
-     * Higher Blaze, which is entered near its ceiling and whose "that level" is the top one.
+     * Where a room starts the player instead of its middle. {@code dx}/{@code dz} are blocks from the tile center.
+     * {@code fromTop} flips the landing scan (normally up from the bottom, the lowest floor), for Higher Blaze,
+     * which is entered near its ceiling.
      */
     private record Spawn(int dx, int dz, boolean fromTop, int doorDx, int doorDz, Float yaw) {
         Spawn(int dx, int dz, boolean fromTop) {
@@ -658,8 +499,7 @@ public final class SimBuilder {
     private static RoomDoors.Mask doorsAsPasted(RoomLibrary.Room room, int gridX, int gridZ) {
         RoomDoors.Mask mask = RoomDoors.of(room.name);
         if (mask == null) return null;
-        // Offsets are in the CAPTURE's orientation; a generated floor pastes rooms turned, so the doorway
-        // side has to be turned with it or the spawn lands against a blank wall.
+        // Offsets use the capture's orientation; turn the doorway side with the paste or the spawn faces a wall.
         for (SimRoomIndex.Placed placed : SimRoomIndex.placed()) {
             if (placed.gridX() == gridX && placed.gridZ() == gridZ && room.name.equals(placed.name())) {
                 return RoomDoors.rotate(mask, placed.pasteRotation());
@@ -689,18 +529,12 @@ public final class SimBuilder {
         String name = room.name.toLowerCase(Locale.ROOT);
         com.killer560.hub.roomdatabase.RoomEntry dbEntry =
                 com.killer560.hub.roomdatabase.RoomDatabase.lookupByName(room.name);
-        // Boulder too (2026-10-04): its tile center is a box cell, and the upward scan put him on the floor INSIDE
-        // whatever ring of boxes the arrangement had there - one arrangement seals the middle cells in, so he spawned
-        // walled in and no button was reachable (93-solve, "no walkable spot ... has it in reach"). On Hypixel he
-        // walks in through the doorway onto the barrier roof over the grid, which is where this puts him.
+        // Boulder: its tile center is a box cell and the upward scan landed him inside the box ring, walled in.
+        // On Hypixel he enters through the doorway onto the barrier roof, which is where this puts him.
         if (name.equals("teleport maze") || name.equals("boulder")
                 || SimFloorLayout.isTrap(room.name, dbEntry == null ? null : dbEntry.type)) {
-            // ONE BLOCK IN FROM THE ENTRANCE DOORWAY, AT ITS FLOOR, FACING IN. killer560 (2026-10-04): "/goto trap
-            // puts me 1 block inside of the entrance at that level. Same for teleport maze." A trap is a corridor
-            // with a way in and a way out, so "the entrance" is the doorway that leads back toward the green
-            // room on this floor (entranceSide); a single-room load has no floor and falls back to the room's
-            // first measured doorway, like Ice Fill. 14 is the wall (15) stepped back in one, the blaze rooms'
-            // number; the height is read in the doorway itself (15).
+            // One block in from the entrance doorway, at its floor, facing in. The entrance is the doorway toward the
+            // green room (entranceSide), else the first measured doorway. 14 is the wall (15) stepped in one.
             int side = entranceSide(gridX, gridZ);
             if (side < 0) {
                 RoomDoors.Mask mask = doorsAsPasted(room, gridX, gridZ);
@@ -712,8 +546,7 @@ public final class SimBuilder {
                 }
             }
             if (side >= 0) {
-                // Facing back from the doorway toward the middle: direction (-DX, -DZ), and Minecraft's yaw for
-                // a direction (fx, fz) is atan2(-fx, fz) - the form Ap3Executor uses.
+                // Facing from the doorway toward the middle: direction (-DX, -DZ); yaw = atan2(-fx, fz).
                 float yaw = (float) Math.toDegrees(Math.atan2(RoomDoors.DX[side], -RoomDoors.DZ[side]));
                 return new Spawn(RoomDoors.DX[side] * 14, RoomDoors.DZ[side] * 14, false,
                         RoomDoors.DX[side] * 15, RoomDoors.DZ[side] * 15, yaw);
@@ -721,9 +554,7 @@ public final class SimBuilder {
             return null;
         }
         if (name.equals("ice fill")) {
-            // TWO BLOCKS IN FROM THE DOORWAY, AT THE DOORWAY'S OWN HEIGHT. killer560 (2026-10-01): "make it so
-            // when I spawn into ice fill it is 2 blocks infront of the entrance on that same y level." 13 is the
-            // tile center stepped out to the wall (15) and back in two.
+            // Two blocks in from the doorway, at its height (13 = wall 15 stepped back in two).
             RoomDoors.Mask mask = doorsAsPasted(room, gridX, gridZ);
             if (mask != null) {
                 for (int packed : mask.edges()) {
@@ -734,15 +565,9 @@ public final class SimBuilder {
             }
             return null;
         }
-        // Creeper Beams had its own "four blocks off the center column" (2026-10-01) to keep him out of the puzzle's
-        // middle; the doorway landing every ordinary room now gets (doorwaySpot, 2026-10-06) does that as well and
-        // puts him on the floor he walks in on.
         if (name.equals("higher blaze") || name.equals("lower blaze")) {
-            // ONE BLOCK IN FROM THE DOORWAY. A blaze room is a shaft; its middle is the chain, and the level
-            // that matters is the one you walk in on. The side comes from the room's own measured doorway
-            // mask rather than a guess, and 14 is the tile center (16 in capture-local) stepped out to the
-            // wall at 1 or 31 and back in one. AT THE DOORWAY'S FLOOR (simchunk-1105): a column scan from the top
-            // stood him on a ledge 5 above it in Higher Blaze turned on a generated floor (97, y259 vs doorway 254).
+            // One block in from the doorway (a blaze room is a shaft; its middle is the chain), at the doorway's
+            // floor: a column scan from the top stood him on a ledge 5 blocks above it in a turned Higher Blaze.
             RoomDoors.Mask mask = doorsAsPasted(room, gridX, gridZ);
             if (mask != null) {
                 for (int packed : mask.edges()) {
@@ -756,20 +581,13 @@ public final class SimBuilder {
         return null;
     }
 
-    /**
-     * The generated floor's map, for {@link #entranceSide}. Null after a single-room load, which has no doors on
-     * its map to choose between.
-     */
+    /** The generated floor's map, for {@link #entranceSide}; null after a single-room load. */
     private static volatile MapCode.Decoded floorPlan;
 
     /**
-     * Which side of the 1x1 room at {@code (gridX, gridZ)} its way IN is on, as a {@link RoomDoors#DX} index,
-     * or -1 when the floor does not say.
-     *
-     * <p>A breadth-first walk from the Entrance over the floor's room and door cells, with this room's own
-     * cells left out so the way out cannot be reached THROUGH the room; the doorway whose door cell the walk
-     * reaches first is the one a run walks in by. A doorway the walk cannot reach is used only when no other
-     * doorway is reachable.
+     * Which side of the 1x1 room at {@code (gridX, gridZ)} its way IN is on ({@link RoomDoors#DX} index), or -1.
+     * A breadth-first walk from the Entrance with this room's own cells left out (so the way out is not reached
+     * through it); the doorway reached first is the way in, an unreachable one is used only as a last resort.
      */
     private static int entranceSide(int gridX, int gridZ) {
         MapCode.Decoded plan = floorPlan;
@@ -825,9 +643,9 @@ public final class SimBuilder {
     }
 
     /**
-     * The landing height in one column: the first block with two of air on it that has something overhead, or
-     * {@code Integer.MIN_VALUE}. Upward from the bottom of the world finds the floor; downward (Higher Blaze)
-     * finds the top level. Either way the covered test is what rejects a ROOF, which has open sky over it.
+     * The landing height in one column: the first block with two of air on it and something overhead, or
+     * {@code Integer.MIN_VALUE}. Upward finds the floor, downward (Higher Blaze) the top level; the covered test
+     * rejects a roof.
      */
     private static int coveredStandable(ServerLevel level, int x, int z, boolean fromTop) {
         int first = fromTop ? SimAltitude.maxWorldY() - 3 : SimAltitude.minWorldY();
@@ -846,9 +664,8 @@ public final class SimBuilder {
     }
 
     /**
-     * The nearest column to {@code (x, z)} with a covered landing, searched ring by ring out to 15 blocks - the
-     * tile's own wall, so it never leaves the room's tile for a neighbor. Writes {@code {x, z, y}} into
-     * {@code out} and returns true, or returns false when the whole tile has nowhere covered to stand.
+     * The nearest column to {@code (x, z)} with a covered landing, ring by ring out to 15 blocks (the tile's own
+     * wall). Writes {@code {x, z, y}} into {@code out}; false when the tile has nowhere covered to stand.
      */
     private static boolean nearestCovered(ServerLevel level, int x, int z, boolean fromTop, int[] out) {
         for (int r = 1; r <= 15; r++) {
@@ -883,15 +700,13 @@ public final class SimBuilder {
     }
 
     /**
-     * Where to stand for a room with no landing of its own: two blocks in from one of its doorways, at that
-     * doorway's floor, facing into the room. SERVER THREAD (it reads the ServerLevel).
+     * Where to stand for a room with no landing of its own: two blocks in from a doorway, at its floor, facing in.
+     * SERVER THREAD (reads the ServerLevel).
      *
-     * <p>Which doorway: on a generated floor, the one a run walks in by when the floor says ({@link #entranceSide},
-     * 1x1 rooms); otherwise one on the room's MAIN floor - the height most of its doorways share, the lowest on a
-     * tie - first in the mask's order. Each doorway's floor is measured in the world, in its own opening: the lowest
-     * y where all three columns have something to stand on and nothing in the three blocks above. The spot is two
-     * in, then one, three and four, each also one to either side, and must have a solid block under it and nothing
-     * (no block, no fluid) at the feet or head.
+     * <p>Which doorway: the way in on a generated floor ({@link #entranceSide}, 1x1 rooms), else one on the room's
+     * main floor (the height most doorways share, lowest on a tie). Each floor is measured in its own opening: the
+     * lowest y with standing room in all three columns and three clear blocks above. The spot is two in, then one,
+     * three, four, each also one to either side, with a solid block under it and no block or fluid at feet or head.
      *
      * @return {@code {x, y, z, yaw}} or null when no doorway gives a safe spot
      */
@@ -904,8 +719,7 @@ public final class SimBuilder {
         for (int[] c : RoomDoors.doorCells(mask, 0, 0)) {
             int side = c[2];
             if (roomCells != null && !contains(roomCells, (gridZ + 2 * c[1]) * DungeonLayout.GRID + gridX + 2 * c[0])) {
-                // An edge of an L's missing quarter: the mask reads it off the capture's box, where that quarter
-                // is air or a neighbor, so it "has" doorways the room does not.
+                // An edge of an L's missing quarter: the mask reads the capture's box, so it has doorways the room does not.
                 continue;
             }
             var centre = DungeonLayout.cellCenter((gridZ + 2 * c[1]) * DungeonLayout.GRID + gridX + 2 * c[0]);
@@ -967,12 +781,10 @@ public final class SimBuilder {
     }
 
     /**
-     * The floor of the doorway at {@code (wx, wz)}: see {@link #doorwaySpot}. Null when the wall has none.
-     *
-     * <p>{@link RoomDoors}' own rule, read in the world: the lowest base, in Hypixel's doorway band (y 64..82 shifted
-     * by {@link SimAltitude}), where at least 11 of the 3x4 window's blocks are doorway - nothing to collide with, or a
-     * shut door (coal, red terracotta, the entrance gate). A first version took the lowest 3x3 gap anywhere in the
-     * wall column, which a captured shut door hid and a roof window then won (Blood measured 46 blocks up).
+     * The floor of the doorway at {@code (wx, wz)} (see {@link #doorwaySpot}), or null. {@link RoomDoors}' rule read
+     * in the world: the lowest base in the doorway band (y 64..82 shifted by {@link SimAltitude}) where at least 11
+     * of the 3x4 window are doorway (nothing to collide with, or a shut door). A gap anywhere in the wall column
+     * would let a roof window win.
      */
     private static Integer openingFloor(ServerLevel level, int wx, int wz, boolean wallAlongX) {
         int off = SimAltitude.offset();
@@ -1005,7 +817,7 @@ public final class SimBuilder {
         return !level.getBlockState(p).getCollisionShape(level, p).isEmpty();
     }
 
-    /** Solid under the feet, and nothing - no block, no fluid - at the feet or the head; and no hazard anywhere near. */
+    /** Solid under the feet, no block or fluid at feet or head, and no hazard near. */
     private static boolean safeAt(ServerLevel level, int x, int y, int z) {
         var feet = new net.minecraft.core.BlockPos(x, y, z);
         var head = feet.above();
@@ -1018,19 +830,16 @@ public final class SimBuilder {
     }
 
     /**
-     * Whether standing with his feet at {@code (x, y, z)} puts him in or on something that hurts: any fluid at the head
-     * or the feet, or lava (or another hazard block) at the head, the feet, the block stood on or the two under that.
-     *
-     * <p>killer560 (2026-10-13): "also make it not spawn me in the lava." The landing scan took the first non-air
-     * block with two of air on it - and lava is not air, so Lava Ravine's pool was a floor to it. Every landing rule
-     * here goes through this now.
+     * Whether standing with feet at {@code (x, y, z)} puts him in or on something that hurts: a fluid at head or
+     * feet, or a hazard block at the head, feet, the block stood on or the two under that. (Lava is not air, so
+     * the landing scan would otherwise treat a lava pool as a floor.)
      */
     private static boolean hazardNear(ServerLevel level, int x, int y, int z) {
         for (int dy = 1; dy >= -3; dy--) {
             var p = new net.minecraft.core.BlockPos(x, y + dy, z);
             var state = level.getBlockState(p);
             if (dy >= 0 && !state.getFluidState().isEmpty()) {
-                return true;   // standing IN a fluid; water under a floor (a waterlogged slab, a channel) is harmless
+                return true;   // water under a floor is harmless
             }
             String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
             if (HAZARDS.contains(id)) return true;
@@ -1055,16 +864,14 @@ public final class SimBuilder {
 
     static void snapPlayerTo(Minecraft client, ServerLevel level, int gridX, int gridZ,
                              RoomLibrary.Room room) {
-        // One read of the field: the build callbacks that land here run on the server thread, and the render thread
-        // nulls client.player when the world goes away - a check and a second read could see two different values.
+        // One read: the render thread nulls client.player when the world goes away.
         var player = client.player;
         snapPlayerTo(player == null ? null : player.getUUID(), level, gridX, gridZ, room, null, null, true);
     }
 
     /**
-     * SERVER THREAD ONLY: the landing scan reads the ServerLevel block by block, and a read in an unloaded chunk
-     * loads it. {@code /goto} called this from the render thread until 2026-10-06 and deadlocked the testkit's
-     * lockstep client (see {@link SimTeleportCommands}).
+     * SERVER THREAD ONLY: the landing scan reads the ServerLevel and a read in an unloaded chunk loads it (from the
+     * render thread it deadlocked the lockstep client, see {@link SimTeleportCommands}).
      */
     static void snapPlayerTo(java.util.UUID uuid, ServerLevel level, int gridX, int gridZ,
                              RoomLibrary.Room room) {
@@ -1081,16 +888,13 @@ public final class SimBuilder {
     }
 
     /**
-     * As above; {@code party} true for a BUILD's landing (a floor, a room, a reset: the owner chose what is played), which
-     * takes every other player on the sim's server to the same spot as well (coopsim-p5). A personal teleport (/goto, a
-     * guest's request) passes false and moves only {@code uuid}.
+     * As above; {@code party} true for a build's landing (floor, room, reset), which takes every other player on the
+     * sim's server to the same spot. A personal teleport (/goto, a guest's request) passes false.
      */
     static void snapPlayerTo(java.util.UUID uuid, ServerLevel level, int gridX, int gridZ, RoomLibrary.Room room,
                              float[] face, java.util.function.Consumer<float[]> landed, boolean party) {
         var origin = DungeonLayout.cellCenter(gridZ * DungeonLayout.GRID + gridX);
-        // An L whose missing quarter is its anchor tile: the anchor's center is not in the room at all (Lava Ravine
-        // as Hypixel captures it, 2026-10-13 - the scan then stood him in the void quarter, or on the ravine's lava
-        // when the quarters were read the other way round). Scan from a tile the room does have.
+        // An L whose missing quarter is its anchor tile (Lava Ravine): scan from a tile the room does have.
         int[] roomCells = placedCells(room, gridX, gridZ);
         int anchorCell = gridZ * DungeonLayout.GRID + gridX;
         if (roomCells != null && roomCells.length > 0 && !contains(roomCells, anchorCell)) {
@@ -1100,19 +904,13 @@ public final class SimBuilder {
         int x = origin.getX() + (spawn == null ? 0 : spawn.dx());
         int z = origin.getZ() + (spawn == null ? 0 : spawn.dz());
         boolean fromTop = spawn != null && spawn.fromTop();
-        // The doorway's floor, read in the doorway itself: up from the bottom, the first standable block in the
-        // wall's column is the threshold, because everything under a doorway is wall.
         Integer doorLevel = null;
         boolean doorFallback = false;
         if (spawn != null && spawn.atDoorLevel()) {
             int wx = origin.getX() + spawn.doorDx();
             int wz = origin.getZ() + spawn.doorDz();
-            // In the doorway BAND, by the doorway rule (openingFloor), not the first two-air gap coming up the wall
-            // column from the bottom of the world. That scan found a pocket in the capture's underground on a
-            // generated floor and stood him 47 blocks under New Trap's floor, in a sealed cavity (testkit
-            // 97-sim-roomspawn, /goto New Trap at y -56 against a doorway at -9, 2026-10-06). A single-room load
-            // happened to hit the doorway. When the side has no doorway in the band, or the spot one in from it is
-            // not safe, the room's own doorways decide (doorwaySpot) - still at a doorway, still facing in.
+            // The doorway band by openingFloor, not the first air gap up the wall column (that found a sealed
+            // cavity 47 blocks under New Trap). If the side has none, or the spot is unsafe, doorwaySpot decides.
             doorLevel = openingFloor(level, wx, wz, spawn.doorDz() != 0);
             if (doorLevel == null || !safeAt(level, x, doorLevel, z)) {
                 LOGGER.info("[SimPhase] {}: doorway at {},{} gives floor {}, spot {},{} not usable - trying its doorways",
@@ -1121,32 +919,16 @@ public final class SimBuilder {
                 doorFallback = true;
             }
         }
-        // Upward from the bottom. Scanning DOWN from the top finds the first standable surface from above,
-        // which for a room with a ceiling is the ROOF - killer560 (2026-09-28): "it put me ontop of the room
-        // instead of insidde it." Coming up from the floor finds the floor.
-        // "Not found" is a FLAG, not a negative y.
-        //
-        // killer560 (2026-09-29): "It isnt teleporting me inside of the starting room either when I create a
-        // map." This was it. The sentinel was -1 and the test below was landing < 0 - which was fine while the
-        // floor was pasted at its captured heights, and became wrong the moment SimAltitude started dropping
-        // the map to the bottom of the void. A bottom-aligned floor occupies y -63..17 (measured in his
-        // 17:57:32 build on 2026-09-29), so EVERY standable spot in it has a negative y: the scan found the
-        // entrance's floor at -52, the fallback then decided nothing had been found, and he was dropped in at
-        // maxWorldY to land on the roof - which is the same symptom as the older "it put me ontop of the room"
-        // bug and nothing to do with its cause.
+        // Scan upward from the bottom (from the top it finds the roof). "Not found" is the flag below, never a
+        // negative y: a bottom-aligned floor occupies y -63..17, so every valid landing can be negative.
         int landing = 0;
         boolean found = false;
         if (doorLevel != null) {
             landing = doorLevel;
             found = true;
         } else {
-            // Coming DOWN, the first standable spot is the roof - killer560 (2026-10-01): "if i use /goto higher
-            // blaze it puts me on the roof of the sim." Coming UP can end there too - killer560 (2026-10-04):
-            // "/goto museum puts me on the roof." Museum is a 2x2 whose tile centers are all inside solid
-            // pillars (decoded from Museum.json: capture columns (16,16), (16,48), (48,16) and (48,48) are solid
-            // from y58 to the roof at y119), so the first spot with two blocks of air on it WAS the roof. Both
-            // directions now need cover overhead, and a column with none gives way to the nearest covered one in
-            // the same tile.
+            // Both scan directions need cover overhead (coming down finds the roof; Museum's tile centers are solid
+            // pillars, so coming up found the roof too); a column with none gives way to the nearest covered one.
             int y0 = coveredStandable(level, x, z, fromTop);
             if (y0 != Integer.MIN_VALUE) {
                 landing = y0;
@@ -1162,8 +944,7 @@ public final class SimBuilder {
             }
         }
         if (!found && !fromTop) {
-            // No covered spot anywhere in the tile - a room captured without its roof. The old rule, uncovered:
-            // the first standable block coming up the center column, which is that room's floor.
+            // No covered spot in the tile (captured without its roof): the first standable block up the center column.
             for (int yy = SimAltitude.minWorldY(); yy <= SimAltitude.maxWorldY() - 3; yy++) {
                 if (!level.getBlockState(new net.minecraft.core.BlockPos(x, yy, z)).isAir()
                         && level.getBlockState(new net.minecraft.core.BlockPos(x, yy + 1, z)).isAir()
@@ -1176,19 +957,13 @@ public final class SimBuilder {
             }
         }
         if (!found) {
-            // Nothing to stand on at all. Put him above it rather than inside the floor; falling a few blocks is
-            // recoverable, suffocating is not.
+            // Nothing to stand on: above it rather than inside the floor.
             landing = SimAltitude.maxWorldY();
         }
         Float doorYaw = null;
         if (spawn == null || doorFallback) {
-            // THE ROOM'S MAIN FLOOR, BY A DOORWAY. killer560 (2026-10-06): "try to have me always spawn on the same
-            // height as the entrances to the room are as that is the 'main floor' area; some rooms put me in really
-            // random spots. You can put me really close to doors so the position is right. This should be used for
-            // all /goto as well." The scan above lands on the first covered floor in the tile's center column,
-            // which in a room with a pit, a basement or a raised middle is not the floor anyone walks in on. Only
-            // for rooms with no rule of their own; the ones above (traps, Teleport Maze, Boulder, Ice Fill, the
-            // blaze rooms) were each placed where he asked and keep it.
+            // The room's main floor, by a doorway: the center-column scan can land in a pit or basement. Only for
+            // rooms with no rule of their own (spawnFor handles the others).
             int[] door = doorwaySpot(level, room, gridX, gridZ);
             if (door != null) {
                 x = door[0];
@@ -1199,29 +974,25 @@ public final class SimBuilder {
                 LOGGER.info("[SimPhase] {}: none of its doorways gives a spot - landing at {} {} {}", room.name, x, landing, z);
             }
         }
-        // Never into a block (simspawn-1104): a landing that is not a clear standing spot gives way to the nearest one.
+        // Never into a block: a landing that is not a clear standing spot gives way to the nearest one.
         double[] spot = SimArrival.clear(level, x + 0.5, landing, z + 0.5);
         final int y = (int) spot[1];
         final int fx = (int) Math.floor(spot[0]);
         final int fz = (int) Math.floor(spot[2]);
-        // Held from NOW, on this thread: the build's completion takes the loading screen down through client.execute,
-        // which can run before the teleport task below - the hold has to be in place first.
+        // Held now: the loading screen can come down (client.execute) before the teleport task below runs.
         if (uuid != null) {
             SimArrival.expect(uuid, new double[]{fx + 0.5, y, fz + 0.5});
         }
         final Float faceYaw = face != null ? Float.valueOf(face[0])
                 : doorYaw != null ? doorYaw : spawn == null ? null : spawn.yaw();
         final Float facePitch = face != null ? Float.valueOf(Math.max(-90f, Math.min(90f, face[1]))) : null;
-        // The same spot death sends him back to - one definition of "the middle of the room", so the place he
-        // starts and the place he returns to cannot drift apart.
+        // Also where death sends him back, so start and return cannot drift apart.
         SimSurvival.setHome(new net.minecraft.core.BlockPos(fx, y, fz));
         if (uuid == null) return;
         level.getServer().execute(() -> {
             ServerPlayer sp = level.getServer().getPlayerList().getPlayer(uuid);
             if (sp != null) {
-                // A room that names a facing (the trap rooms and Teleport Maze face in from their doorway) is
-                // turned by the shortest way from where he was looking - the yaw stays a running value rather
-                // than being reset into 0..360. Every other room keeps his own yaw.
+                // A room that names a facing is turned the shortest way (yaw stays a running value); others keep his yaw.
                 float yaw = sp.getYRot();
                 if (faceYaw != null) {
                     float delta = ((faceYaw - yaw) % 360f + 540f) % 360f - 180f;
@@ -1234,7 +1005,7 @@ public final class SimBuilder {
                 }
             }
             if (!party) return;
-            // Every other player lands on the same spot, facing as he does (co-op guests; one player: nothing here).
+            // Every other player (co-op guests) lands on the same spot, facing as he does.
             for (ServerPlayer other : java.util.List.copyOf(level.getServer().getPlayerList().getPlayers())) {
                 if (other.getUUID().equals(uuid)) continue;
                 float oy = other.getYRot();
@@ -1247,25 +1018,11 @@ public final class SimBuilder {
     }
 
     /**
-     * Puts a wall behind the green room's open faces.
-     *
-     * <p>killer560 (2026-10-01): <i>"can you make the very back of green room have a stone back wall intsead of
-     * just air. and the window areas on the front."</i> The green room is the Entrance - the mod calls it that
-     * itself, and green is its color on the dungeon map.
-     *
-     * <p>Its capture is complete (every one of its 1,089 columns is marked seen), so this is not a rescan: the
-     * real room genuinely has nothing behind those faces, because on Hypixel what is behind them is the rest of
-     * the dungeon's own scenery, which is outside the 31x31 tile a room capture covers. In the sim there is
-     * nothing out there at all, so the back wall and the three window bays on each side look out into the void.
-     *
-     * <p>The rule is the one {@code SimBuildQueue.submitSeal} already uses for single-room tests, with two
-     * differences: stone rather than diamond, because here the point is for it to disappear into the room
-     * rather than be noticed, and only the Entrance, because every other room's open faces are either a
-     * doorway (carved or bricked up from the measured masks) or a wall that is already there. Air in the room's
-     * own outermost layer is filled; everything inside it is the room and is left alone.
-     *
-     * <p>Called from {@code doorWork} BEFORE the doorways are carved, so the one real door is reopened
-     * afterward. Running it after would brick up the way out of the run.
+     * Puts a stone wall behind the green room's (the Entrance) open faces: its capture is complete, but what lies
+     * behind the back wall and window bays on Hypixel is outside the 31x31 tile, so in the sim they open on the
+     * void. Same rule as {@code SimBuildQueue.submitSeal} (stone instead of diamond, Entrance only): air in the
+     * room's outermost layer is filled, the inside is left alone. Runs BEFORE the doorways are carved so the one
+     * real door is reopened afterward.
      */
     private static void closeGreenRoomShell(ServerLevel level) {
         for (SimRoomIndex.Placed placed : SimRoomIndex.placed()) {
@@ -1282,8 +1039,7 @@ public final class SimBuilder {
             int hiZ = room.sizeZ - 1 - room.margin;
             net.minecraft.world.level.block.state.BlockState stone =
                     net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
-            // UPDATE_CLIENTS so he sees it, SKIP_ALL_SIDEEFFECTS so a few thousand blocks do not each cascade
-            // into a neighbor update - the same trade RoomPlacer's own flags make, for the same reason.
+            // Same flags as RoomPlacer: clients see it, no neighbor-update cascade over thousands of blocks.
             int flags = net.minecraft.world.level.block.Block.UPDATE_CLIENTS
                     | net.minecraft.world.level.block.Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
             int filled = 0;
@@ -1315,11 +1071,8 @@ public final class SimBuilder {
     }
 
     /**
-     * Every cell reachable from {@code start} that carries the same room, marking them handled as it goes.
-     *
-     * <p>Touching matters as well as matching: a floor can hold two copies of one room, and they are two
-     * placements rather than one enormous misshapen one. Orthogonal only, because a room that meets another
-     * corner to corner is not the same room.
+     * Every cell reachable from {@code start} that carries the same room, marking them handled. Touching matters
+     * (two copies of a room are two placements); orthogonal only.
      */
     private static java.util.List<Integer> floodFill(int[] cellRoom, boolean[] handled, int start, int nameIndex) {
         java.util.List<Integer> out = new java.util.ArrayList<>();
@@ -1346,20 +1099,12 @@ public final class SimBuilder {
     }
 
     /**
-     * Removes dropped items from the sim world.
-     *
-     * <p>killer560 (2026-09-28): "make sure you clear all floor drops on every generation of a room." They
-     * survive a rebuild because clearing blocks does not touch entities, so a room loaded three times has
-     * three runs' worth of litter on its floor - and item secrets are placed as dropped items, so the pile
-     * grows with every generation and stops meaning anything.
-     *
-     * <p>Only ever inside the sim, and only item entities: this is a delete, and a broad one in the wrong
-     * world would be unforgivable.
+     * Removes dropped items and XP orbs from the sim world (clearing blocks leaves entities, and item secrets are
+     * dropped items, so they would pile up). Only ever inside the sim.
      */
     private static void clearFloorDrops(ServerLevel level) {
         // A failure to tidy up must never stop the floor being built.
         try {
-            // XP orbs too: a mob killed in the last attempt leaves them, and /reset puts back the room as loaded.
             int cleared = discardAll(level, entity -> entity instanceof net.minecraft.world.entity.item.ItemEntity
                     || entity instanceof net.minecraft.world.entity.ExperienceOrb);
             if (cleared > 0) {
@@ -1371,13 +1116,9 @@ public final class SimBuilder {
     }
 
     /**
-     * Discards every entity in the level that {@code doomed} accepts; returns how many.
-     *
-     * <p>COLLECT first, discard second, never both at once. discard() removes the entity from the level's own
-     * Int2ObjectLinkedOpenHashMap, which invalidates the iterator being walked - and fastutil does not throw
-     * ConcurrentModificationException for that, it throws ArrayIndexOutOfBoundsException from deep inside
-     * MapIterator.nextEntry, which killed the build task before it could hand over (2026-09-30: the loading
-     * screen never came down). A fresh test world has nothing to remove, so only a played-in world shows it.
+     * Discards every entity {@code doomed} accepts; returns how many. Collect first, discard second: discard()
+     * invalidates the level's fastutil iterator, which throws ArrayIndexOutOfBoundsException (not a CME) and
+     * killed the build task.
      */
     private static int discardAll(ServerLevel level,
                                   java.util.function.Predicate<net.minecraft.world.entity.Entity> doomed) {
@@ -1393,34 +1134,21 @@ public final class SimBuilder {
         return found.size();
     }
 
-    /**
-     * Where the player waits while the map is built.
-     *
-     * <p>killer560 (2026-09-28): "it should fully generate everything before I actually can join."
-     *
-     * <p>Far enough from the dungeon grid that not one build chunk is within any render distance, so the
-     * client is never sent them while they are half-written. That makes "fully generated before you join"
-     * literally true rather than merely hidden behind a loading screen - and it is also what fixes the freeze,
-     * because the chunks then arrive through vanilla's own streaming when he is put in the room, a few per
-     * tick, instead of two hundred at once from me.
-     */
-    /** Other players a build's landing moved with him (coopsim-p5), for tests. */
+    /** Other players a build's landing moved with him, for tests. */
     private static volatile int partyLandings;
 
     public static int partyLandingsForTest() { return partyLandings; }
 
+    /** Where the player waits during a build: far enough that no build chunk is in render distance, so none is sent half-written. */
     private static final net.minecraft.core.BlockPos HOLDING_AREA =
             new net.minecraft.core.BlockPos(8000, 200, 8000);
 
     /**
-     * Moves the player out to the holding area for the duration of a build.
-     *
-     * <p>A barrier under his feet, because the sim world is void and a player waiting on a loading screen
-     * still falls - and falling would drop him back through the region being built.
+     * Moves every player to the holding area for the duration of a build, on a barrier (the world is void and
+     * he would fall back through the region being built).
      */
     public static void holdPlayer(Minecraft client, ServerLevel level) {
-        // EVERY player on the sim's server, not only his (coopsim-1109): a co-op guest left standing in the region being
-        // rebuilt would be inside the walls when it lands. Server thread; the player list is read there.
+        // Every player, not only his: a co-op guest left in the rebuilt region would be inside the walls.
         level.getServer().execute(() -> {
             var players = java.util.List.copyOf(level.getServer().getPlayerList().getPlayers());
             if (players.isEmpty()) return;
@@ -1434,11 +1162,8 @@ public final class SimBuilder {
     }
 
     /**
-     * The door out of the green room on the map that was just built, in world coordinates.
-     *
-     * <p>Remembered so {@code /start} knows which door to drop without searching for it. killer560
-     * (2026-09-28): "After loading in i should be able to do /start and then it will automatically drop teh
-     * door between green room and the room after it."
+     * The door out of the green room on the map just built, in world coordinates, so {@code /start} knows which
+     * door to drop.
      */
     private static net.minecraft.core.BlockPos entranceDoorPos;
 
@@ -1446,15 +1171,8 @@ public final class SimBuilder {
     public static net.minecraft.core.BlockPos entranceDoor() { return entranceDoorPos; }
 
     /**
-     * Removes every mob and armor stand left in the sim world.
-     *
-     * <p>Only dropped items were cleared before, so a build left the last floor's zombies, skeletons, star
-     * name tags and Fel markers standing in the new one's rooms - and because a single-room build never goes
-     * through {@code SimWorld.resetPerMapState} either, they accumulated. killer560 (2026-09-29): "wipe any
-     * mobs that spawn right now."
-     *
-     * <p>The player is not a {@code Mob} and is not touched. Everything else in the sim world was put there by
-     * a build, so there is nothing here worth keeping.
+     * Removes every mob and armor stand left in the sim world (a single-room build never goes through
+     * {@code SimWorld.resetPerMapState}, so they would accumulate). The player is not a {@code Mob}.
      */
     private static void clearFloorMobs(ServerLevel level) {
         try {
@@ -1468,30 +1186,16 @@ public final class SimBuilder {
     }
 
     /**
-     * The top-left ROOM cell of the placement a grid cell belongs to.
+     * Walls up every seam a player could leave the floor through: each tile edge that faces no room, and each edge
+     * between two different rooms except the three columns of a real door.
      *
-     * <p>Needed by the doorway sealer: a 2x2's four cells all carry the same room, and a doorway belongs to
-     * exactly one of them, so "which cell of this room am I" has to be answered before the doorway's own cell
-     * can be worked out.
-     */
-    /**
-     * Walls up every seam a player could leave the floor through: each tile edge that faces no room (the floor's outer
-     * perimeter, the sides of empty grid cells), and each edge between two DIFFERENT rooms except the three columns of a
-     * real door.
-     *
-     * <p>killer560 (2026-10-12, Bridges on an F7): "doors will generate with ground beneath you to walk on but not
-     * blocking you from going outside of the map. Just add some blocks there to make it impossible to go outside the
-     * map." A capture's outermost column is the seam it shares with the cell beyond it ({@code HALF_ROOM} from the tile
-     * center), and the captures hold it as AIR at walking height - the one-wide gap between rooms where they were
-     * captured. Pasted side by side, two rooms leave a one-wide slot along their whole shared edge, open to the sky and
-     * with nothing under it, and a carved door's floor lays three blocks of ground across it - "ground beneath you".
-     * Walked along or fallen down, the slot leaves the map (testkit 855: 2-7 ways out per generated floor before this).
-     * The doorway seal above only closes the doorways the measured masks know; this closes the seam itself.
+     * <p>A capture's outermost column is the seam it shares with the next cell and is AIR at walking height, so two
+     * pasted rooms leave a one-wide open slot along their shared edge (and a carved door's floor lays ground across
+     * it). The doorway seal only closes doorways the masks know; this closes the seam itself.
      *
      * <p>Filled only where the seam is open (no collision, no block entity), from the lowest to the highest block of
-     * the room column(s) just inside it - the rooms' own height, never a fin above a roof - with the inside block where
-     * it is a full block (the wall's own material), else stone bricks. Edges between two tiles of ONE room are its
-     * inside and are left alone.
+     * the column(s) just inside it (never a fin above a roof), with the inside block where it is a full block, else
+     * stone bricks. Edges between two tiles of one room are left alone.
      *
      * @return how many blocks were placed
      */
@@ -1531,9 +1235,7 @@ public final class SimBuilder {
                     for (int t = -half; t <= half; t++) {
                         int sx = side[0] != 0 ? centre.getX() + side[0] * half : centre.getX() + t;
                         int sz = side[1] != 0 ? centre.getZ() + side[1] * half : centre.getZ() + t;
-                        // A door's three columns are walled too, all but the opening the carve cut - the seam above it
-                        // up to the roofs and below it down to the floors was left open (2026-10-12, "the doors are
-                        // better but still a small gap"; testkit 855 counted ~2,500-3,500 such blocks a floor).
+                        // A door's three columns are walled too, all but the opening the carve cut.
                         int skipFrom = Integer.MAX_VALUE;
                         int skipTo = Integer.MIN_VALUE;
                         int fillTop = Integer.MAX_VALUE;
@@ -1544,12 +1246,9 @@ public final class SimBuilder {
                             skipFrom = doorFloor;
                             skipTo = doorFloor + 3;
                             if (t == 0) {
-                                // The door's middle column keeps Hypixel's roof as its top block: nothing goes above
-                                // the highest block it already holds over the opening. Every door scanner (Wither
-                                // Doors, Door Helpers, the map's world scan - the rule) finds a door cell by that
-                                // top block being y 73/74/81/82; walled up to the room roofs it read 99-119 and the
-                                // sim had no wither or blood doors at all (testkit 538/678, 2026-10-12 to 11-01).
-                                // A column with nothing over its opening gets Hypixel's y 73 roof and stops there.
+                                // The middle column keeps Hypixel's roof as its top block: door scanners (Wither Doors,
+                                // Door Helpers, the map scan) find a door cell by that top block being y 73/74/81/82.
+                                // A column with nothing over its opening gets the y 73 roof and stops there.
                                 fillTop = Math.max(ownTopAbove(level, sx, sz, doorFloor + 4, maxY), doorFloor + 4);
                             }
                         }
@@ -1610,6 +1309,7 @@ public final class SimBuilder {
         return placed;
     }
 
+    /** The top-left room cell of the placement a cell belongs to (a doorway belongs to one cell of a 2x2). */
     private static int[] anchorOf(int[] cellRoom, int cell, int nameIndex) {
         int gx = cell % DungeonLayout.GRID;
         int gz = cell / DungeonLayout.GRID;
@@ -1627,18 +1327,15 @@ public final class SimBuilder {
     private static void wipeWholeGrid(ServerLevel level) {
         clearFloorDrops(level);
         clearFloorMobs(level);
-        // Before the level is cleared, so a drop that vanishes with the old floor is not counted
-        // as one he picked up.
+        // Before the clear, so a drop that vanishes with the old floor is not counted as picked up.
         SimSecretItems.reset();
         SimSecrets.PLACED_CHESTS.clear();
         SimSecrets.resetAudit();
         SimPrince.reset();
-        // Out of the way before a single block is written, so nothing he can see is ever half-built.
+        // Out of the way before any block is written.
         holdPlayer(Minecraft.getInstance(), level);
-        // Only what the last build actually wrote, when that is known. Sweeping the whole grid meant four
-        // million block reads, most of them into chunks that had to be LOADED to answer - in a world whose
-        // only contents were one room. The full sweep stays as the fallback for the first build after a
-        // restart, when nothing has been recorded yet and the rooms on disk are still real.
+        // Clear only what the last build wrote (a whole-grid sweep is four million reads that load chunks); the
+        // full sweep is the fallback for the first build after a restart.
         int[] known = SimBuildQueue.touchedBounds();
         SimBuildQueue.forgetTouched();
         if (known != null) {
@@ -1650,17 +1347,11 @@ public final class SimBuilder {
     }
 
     /**
-     * Server thread, a build just finished, before the landing. The queue wrote the grid's sections directly, so no
-     * client was told, and Keep Chunks Loaded used to cancel the forgets of the chunks the server stopped tracking while
-     * he waited at the holding area: his client kept the OLD floor and read it as loaded, and the Room Predictor ruled
-     * rooms out on its blocks (roompredictor-1123-fix3, testkit 1123-predict-sim-rebuild-chunks). So his client is
-     * sent a forget for every grid chunk, which Keep Chunks Loaded and the Chunk Cache let through
-     * ({@code ChunkCacheManager.expectForgets}) and which drop the chunk from vanilla's ring even though his view center
-     * is at the holding area (vanilla's drop ignores a chunk outside the ring, and the ring keeps it in its slot until
-     * the center comes back), and a chunk a player is still tracked for (a fast build) is queued
-     * again behind it; the rest come as he walks back into range. All on the connection, so in order: a drop queued on
-     * the client thread raced the fresh sends and left the landing chunk out, and a flag that let the server's own
-     * forgets through missed the late ones (the server untracks only once a movement packet arrives).
+     * Server thread, a build just finished, before the landing. The queue wrote the sections directly, so no client
+     * was told, and Keep Chunks Loaded cancelled the forgets of chunks untracked while he waited at the holding area,
+     * leaving his client on the OLD floor. So his client is sent a forget for every grid chunk (let through by
+     * {@code ChunkCacheManager.expectForgets}), and a chunk a player is still tracked for is queued again behind it.
+     * All on the connection so it stays in order: a drop queued on the client thread raced the fresh sends.
      */
     private static void refreshGridOnClients(Minecraft client, ServerLevel level) {
         int[] g = gridBox();
@@ -1699,22 +1390,11 @@ public final class SimBuilder {
     }
 
     /**
-     * Finds a room's chests, for the mimic.
-     *
-     * <p>Read out of the CAPTURED data rather than out of the world, and that is two fixes in one.
-     *
-     * <p>killer560 (2026-09-28): "I still load in and it freezes and makes me restart." This was the freeze.
-     * It walked every position of every room - eighty-eight thousand block reads each, one-point-eight million
-     * across a floor - synchronously on the server thread, loading chunks as it went. The build itself had
-     * already been cut to 1.3 seconds for nearly three million blocks; this was all the time that was left.
-     *
-     * <p>It was also wrong. It ran in the loop that QUEUES the pastes, so it read the world before a single
-     * block of the room had been placed, and found nothing. The captured palette has the answer without
-     * touching the world at all, and without caring when the paste happens.
+     * Finds a room's chests for the mimic from the captured palette, not the world: this runs while the pastes are
+     * only queued (the world holds nothing yet), and world reads would cost ~1.8 million block reads a floor.
      */
     private static void collectChests(ServerLevel level, int gridX, int gridZ, RoomLibrary.Room room,
                                       int rotation) {
-        // Which palette entries are chests. A palette is a hundred or so strings, so this is nothing.
         java.util.Set<Integer> chestIds = new java.util.HashSet<>();
         for (int i = 0; i < room.palette.size(); i++) {
             String entry = room.palette.get(i);
@@ -1723,21 +1403,14 @@ public final class SimBuilder {
             }
         }
         if (chestIds.isEmpty()) return;
-        // The paste's OWN transform, margin and rotation included.
-        //
-        // This took the tile corner and added the raw captured (x, z), so it was one block off on both axes
-        // (the capture starts at the margin corner, one outside the tile) and completely wrong for any room
-        // not at rotation 0 - the mimic highlight sat in a different part of the room from the chest, and with
-        // rooms now rotated that would be most of them. Sharing rotateLocal with RoomPlacer means the two
-        // cannot drift.
+        // The paste's own transform (margin and rotation), shared with RoomPlacer via rotateLocal.
         var origin = DungeonLayout.cellCenter(gridZ * DungeonLayout.GRID + gridX);
         int x0 = origin.getX() - RoomLibrary.TILE / 2 - room.margin;
         int z0 = origin.getZ() - RoomLibrary.TILE / 2 - room.margin;
         for (int x = 0; x < room.sizeX; x++) {
             for (int z = 0; z < room.sizeZ; z++) {
                 int[] local = RoomPlacer.rotateLocal(x, z, room.sizeX, room.sizeZ, rotation);
-                // The room's own band. Walking the global constants indexed a trimmed capture out of
-                // bounds and crashed the server on the first floor built.
+                // The room's own band: the global constants index a trimmed capture out of bounds.
                 for (int y = room.minY; y <= room.maxY; y++) {
                     if (chestIds.contains((int) room.at(x, y, z))) {
                         SimMimic.addCandidate(new net.minecraft.core.BlockPos(
@@ -1748,53 +1421,28 @@ public final class SimBuilder {
         }
     }
 
-    /**
-     * The captured starred mobs are deliberately NOT spawned.
-     *
-     * <p>killer560 (2026-09-29): "do not worry about starred mobs spawning in only mimics princes and crypts.
-     * We can do starred mobs much later. Wipe any mobs that spawn right now they are wrong and need reworked
-     * anyways."
-     *
-     * <p>{@code spawnMobsFor} used to put a mob at every position the recorder saw a star name at. Three
-     * things were wrong with that and only the first is cheap to fix: the positions were never rotated, so a
-     * turned room put its mobs through the walls; they are armor-stand positions rather than mob positions,
-     * so they are a tile-and-a-bit off vertically in places; and a one-health no-AI stand-in is not the mob a
-     * route is timed against. The capture is still recorded in the room files, so nothing is lost and this
-     * comes back when the mobs are done properly.
-     *
-     * <p>What still spawns: the mimic (one per floor), a crypt's zombie when its wall is blown, and the bats
-     * that are genuine secrets. {@link #clearFloorMobs} removes anything else that is left over.
-     */
-    /**
-     * Builds ONE room in the middle of the grid, for drilling a single room.
-     *
-     * <p>The mode that gets used most while learning a room, which is why the menu offers it directly rather
-     * than making him generate a whole map to reach it.
-     */
+    /** Builds one room in the middle of the grid, for drilling it. Captured starred mobs are deliberately not spawned (positions are unrotated armor-stand spots). */
     public static void buildSingleRoom(Minecraft client, String roomName) { buildSingleRoom(client, roomName, false); }
 
     /**
-     * Test aid: the quarter turn a lone ONE-TILE room is pasted at (0, 90, 180 or 270), so a puzzle auto can be played at
-     * every rotation the room meets in a generated floor. 0 - the default, and what the menu always uses - is unchanged.
-     * Bigger rooms always paste at 0: their cells and an L's missing quarter are worked out for that turn only.
+     * Test aid: the quarter turn a lone one-tile room is pasted at (0, 90, 180 or 270); the menu always uses 0.
+     * Bigger rooms always paste at 0 (their cells and an L's missing quarter assume it).
      */
     private static volatile int singleRoomRotation = 0;
 
     public static void setSingleRoomRotationForTest(int rotation) { singleRoomRotation = Math.floorMod(rotation, 360) / 90 * 90; }
 
     /**
-     * {@link #buildSingleRoom(Minecraft, String)}, saying whether All Rooms asked for it ({@code fromCycle}): any
-     * other single-room load ends the cycle, so {@code /next} and {@code /back} stop working on a room loaded by
-     * itself ({@link SimRoomCycle#isActive}).
+     * {@link #buildSingleRoom(Minecraft, String)}, saying whether All Rooms asked for it ({@code fromCycle}); any
+     * other single-room load ends the cycle ({@link SimRoomCycle#isActive}).
      */
     static void buildSingleRoom(Minecraft client, String roomName, boolean fromCycle) {
         buildSingleRoom(client, roomName, fromCycle, null, null);
     }
 
     /**
-     * The room standing on its own right now, as it was loaded: what {@code /reset} rebuilds. Null after a floor
-     * build or the flat test room. {@link #soloFacing} is the yaw and pitch the load stood him at, recorded when the
-     * spawn teleport ran, so a reset faces him the same way rather than keeping wherever he was looking.
+     * The room standing on its own right now, as loaded: what {@code /reset} rebuilds. Null after a floor build or
+     * the flat test room. {@link #soloFacing} is the yaw and pitch the load stood him at.
      */
     record SoloLoad(String name, int rotation, boolean fromCycle) {
     }
@@ -1812,16 +1460,10 @@ public final class SimBuilder {
     }
 
     /**
-     * {@code /reset} (killer560, 2026-10-16): "if someone is doing a solo room in the sim can you add the command
-     * /reset that will teleport them back to the spawnpoint of the room with the room fully regenerated."
-     *
-     * <p>Not a second reset path: the room is loaded again through {@link SimWorld#open}'s in-world shortcut, which
-     * drops the per-map state (mobs, mimic, levers, doors, puzzles, the run, the breaker's regrows) and then runs this
-     * class's own single-room build - the wipe, the paste, the secrets, the puzzles, the map publish - at the rotation
-     * it was loaded at. The map publish bumps the live map's reset generation, which is what every client feature's
-     * per-run memory (Secret Waypoints' found marks, Auto Routes' run memory and latches, the auras' done sets) keys on,
-     * exactly as a fresh load. Only the facing is new: the spawn teleport turns him to the yaw and pitch the first
-     * load left him at. Render thread.
+     * {@code /reset}: reloads the solo room through {@link SimWorld#open}'s in-world shortcut (drops the per-map
+     * state, then this class's own single-room build at the original rotation). The map publish bumps the live map's
+     * reset generation, which every client feature's per-run memory keys on, as for a fresh load; only the facing
+     * is new (the first load's yaw and pitch). Render thread.
      */
     static void resetSingleRoom(Minecraft client) {
         if (!SimState.canAct(client)) return;
@@ -1853,7 +1495,7 @@ public final class SimBuilder {
                                         float[] resetFace) {
         boolean reset = resetRotation != null;
         SimState.setGeneratedFloor(false);
-        floorPlan = null;   // a lone room has no doors on the map; spawnFor falls back to its measured doorway
+        floorPlan = null;   // no doors on the map; spawnFor falls back to its measured doorway
         RoomLibrary.Room room = RoomLibrary.get(roomName);
         if (room == null) {
             ModChat.send("Sim", ModChat.text("No captured room called " + roomName));
@@ -1861,16 +1503,13 @@ public final class SimBuilder {
         }
         var server = client.getSingleplayerServer();
         if (server == null) {
-            // Not in a world yet - which is the normal case, because this is reached from the MAIN MENU. It
-            // used to open an empty sim here and ask him to run a command once inside, so the room he picked
-            // was never placed. The build is queued instead and runs the moment the world exists.
+            // Reached from the main menu: queue the build for when the world exists.
             SimWorld.open(client, "", c -> buildSingleRoom(c, roomName, fromCycle, resetRotation, resetFace),
                     "Loading " + roomName);
             return;
         }
         SimRoomCycle.noteSingleRoomLoad(fromCycle);
-        // From inside the sim (the menu's room list, the room cycle) nothing put the loading screen up: he stood in the
-        // void at the holding spot watching nothing (simspawn-1104).
+        // From inside the sim (room list, room cycle) nothing else puts the loading screen up.
         if (!SimWorld.isBuilding()) {
             SimWorld.showLoading(client, "Loading " + roomName);
         }
@@ -1881,48 +1520,32 @@ public final class SimBuilder {
         if (!reset) {
             soloFacing = null;   // recorded afresh by this load's spawn teleport
         }
-        // An EVEN cell. GRID/2 is 5, which is odd, and rooms live on even cells - so a single-room build
-        // landed at -105, half a tile off the lattice every grid-keyed feature measures against (the live
-        // map, the room scan, secret routes). The room itself looked right, because the paste and the secrets
-        // agreed with each other; only anything reading the grid disagreed.
+        // An even cell: GRID/2 is odd and rooms live on even cells, so the grid-keyed features would be half a tile off.
         int centre = (DungeonLayout.GRID / 2) & ~1;
-        // This room's own map code. A single-room load never set one, so SimState.roomNameAt answered from
-        // whatever came before: nothing after a load from the menu (the sidebar's fallback, "Room: Entrance", while
-        // he stood in Altar - killer560, 2026-10-06), or the previous generated floor after one.
+        // This room's own map code, or SimState.roomNameAt answers from the previous floor (or nothing).
         SimState.replaceMapCode(singleRoomCode(room, centre));
         SimWorld.buildProgress("Placing " + roomName);
         server.execute(() -> {
             ServerLevel level = server.overworld();
-            // Through the queue, not straight into a 700k-block loop on this thread - that is what froze the
-            // game. The completion callback is what takes the loading screen down.
+            // Everything goes through the queue (a 700k-block loop here froze the game); its completion callback
+            // takes the loading screen down.
             var origin = DungeonLayout.cellCenter(centre * DungeonLayout.GRID + centre);
-            // killer560 (2026-09-28): "when I go to make a new room have it wipe everything so the only stuff
-            // on the map is the current room." The whole grid, not a margin round the new room - a margin
-            // leaves the last room still standing wherever it was, and a single-room test with someone else's
-            // room over the horizon is not a single-room test.
-            // ALTITUDE FIRST, then the wipe, the same order build() uses. The clear once read its y band from
-            // SimAltitude's "previous" offset, and with the order reversed it cleared NOTHING; since 2026-10-06 it
-            // clears the whole world height and no longer depends on the order, but the paste reads the offset
-            // live, so plan() still has to come before anything is queued.
+            // The whole grid is wiped, not a margin round the room. Altitude plan() before anything is queued: the
+            // paste reads the offset live.
             SimMimic.reset();
             SimDoors.clear();
             SimBuilder.clearEntranceDoor();
-            // The Dungeon Breaker's blocks waiting to grow back belong to the room being wiped, as on every other
-            // rebuild (SimWorld.resetPerMapState). This path skipped it, so a run's restores fired into the NEXT build
-            // of the room ten seconds after the old break - on top of a fresh break of the same block (2026-10-07,
-            // Museum #7: the wall the breaker had just opened was back, and the etherwarp through it was refused).
+            // Breaker blocks waiting to regrow belong to the wiped room (as in SimWorld.resetPerMapState), or a restore
+            // fires into the next build.
             SimBreakerState.reset();
             SimRoomIndex.clear();
-            // The cells the map is given (publishSingleRoomMap) and the sidebar's map code use, so an L's left-out
-            // quarter is outside the room for every lookup, not only for the map.
+            // The map's cells (publishSingleRoomMap), so an L's left-out quarter is outside the room for every lookup.
             SimRoomIndex.add(room, centre, centre, rotation, cellsOf(singleRoomCells(room, centre)));
             SimAltitude.plan(level, new String[]{room.name});
             wipeWholeGrid(level);
             SimBuildQueue.submit(level, room, centre, centre, rotation);
-            // An L's fourth quarter is NOT the room: its capture holds whatever stood beside it on the day (Entrance in
-            // his Lava Ravine, Chains in Market). Built, that is a piece of another room standing in a quarter the
-            // map says is empty, and the spawn could land in it. Cleared after the paste, from the box's outer edge to
-            // the seam - the seam row and column are the L's own inner wall, and are kept.
+            // An L's fourth quarter is not the room: its capture holds whatever stood beside it (a piece of another
+            // room). Cleared after the paste, outer edge to the seam; the seam row and column are the L's wall, kept.
             int[] missing = RoomLShape.missingTilePasted(room, 0);
             int[] skip = null;
             if (missing != null) {
@@ -1936,12 +1559,8 @@ public final class SimBuilder {
                 SimBuildQueue.submitClearAfter(level, qx0, qz0, qx1, qz1);
                 skip = new int[]{qx0, qz0, qx1, qz1};
             }
-            // After the paste, so the ring it inspects is the room's real wall - before it, every column
-            // would still be air and the whole perimeter would come out diamond.
-            // The room's REAL bounds, which are not centered on the origin for anything bigger than one tile.
-            // This sealed origin +- size/2: a 65-wide room spans origin-16 to origin+48, so one diamond wall
-            // stood 16 blocks west in the void and the other cut through the room's interior. Same corner the
-            // paste uses, so the two cannot disagree.
+            // After the paste (the ring it inspects is the room's real wall). The room's real bounds, same corner as
+            // the paste: not centered on the origin for anything bigger than one tile.
             int sealX0 = origin.getX() - RoomLibrary.TILE / 2 - RoomLibrary.WALL_MARGIN;
             int sealZ0 = origin.getZ() - RoomLibrary.TILE / 2 - RoomLibrary.WALL_MARGIN;
             // Not across an L's cleared quarter: a diamond wall there would stand in the void round nothing.
@@ -1950,19 +1569,7 @@ public final class SimBuilder {
             SimBuildQueue.whenDone(() -> {
                 // After the geometry, never before: a chest placed first would be overwritten by the paste.
                 int secrets = SimSecrets.place(level, room, centre, centre, rotation);
-                // THE PUZZLES, which a single-room load has never armed.
-                //
-                // This is the one line, and it explains most of a day's reports at once. killer560
-                // (2026-10-01): "There still werent blazes", "tictactoe still is missing its bottom right
-                // button", "the solver isnt working there either", "Nor the auto puzzles none were working",
-                // "The teleport pads in tpmaze still arent teleporting me", "This time i went to ice path it
-                // didnt even have the silver fish last time it did" - every one of them is a room loaded on
-                // its own, and NOTHING was ever bound to it. The full-floor path has called armFloor since
-                // puzzles were bound at all; this path never did, so a room loaded by itself was always
-                // scenery. "Last time it did" is the tell: that was a generated floor.
-                //
-                // The solvers and the autos go with it, because they read the puzzle's own state - a board
-                // nobody armed has no board to read.
+                // Arm the puzzles as the floor path does: the solvers and autos read the puzzle's own state.
                 SimRoomPuzzles.armFloor(level);
                 SimRoomLevers.armFloor(level);
                 SimRedstoneKey.armFloor(level);
@@ -1983,7 +1590,7 @@ public final class SimBuilder {
                     if (reset) {
                         ModChat.send("Sim", ModChat.text("Room reset"));
                     } else if (SimRoomCycle.isActive()) {
-                        // All Rooms already said "Room N/M: <name>" for this load - one line per room (2026-10-16).
+                        // All Rooms already said "Room N/M: <name>" for this load.
                         ModChat.log("Sim", ModChat.text("Built "), ModChat.value(roomName));
                     } else {
                         ModChat.send("Sim", ModChat.text("Built "), ModChat.value(roomName));
@@ -1994,28 +1601,14 @@ public final class SimBuilder {
     }
 
     /**
-     * Puts ONE room on the dungeon map, and nothing else.
-     *
-     * <p>killer560 (2026-09-30): "if i load only a single room make sure it wipes everything else on the map
-     * first and the map should only show the room that i loaded not the previous map." The world half of that
-     * was already done - {@code wipeWholeGrid} clears the grid before the paste - but the MAP half was not:
-     * only {@link #build} ever called {@code LiveMapFeature.publishSimFloor}, so a single-room load left the
-     * last floor's twenty-two rooms drawn on the HUD around one room that was the only thing in the world. A
-     * map that disagrees with the world that hard is worse than no map, because every pathfinder and the
-     * interactive map read the same arrays.
-     *
-     * <p>The PASTE rotation is 0 because {@code buildSingleRoom} pastes at 0. The rotation PUBLISHED is not:
-     * what every solver does with {@code currentRoomClayAndRotation} is translate database coordinates, and the
-     * rotation those are measured in is the paste rotation plus the capture's own turn. Publishing 0 for a room
-     * whose capture is not canonical - 88 of his 122 - handed the solvers a correct corner and a rotation a
-     * quarter turn off it, which spins every relative coordinate about that corner. Same fault as the generated
-     * floor's, and fixed the same way; see the long note at the {@code clayByRoom} assignment in {@link #build}.
+     * Puts one room on the dungeon map and nothing else (the world was wiped, so the map must not keep the last
+     * floor). The rotation published is the paste rotation plus the capture's own turn, not the paste rotation:
+     * solvers translate database coordinates with it (see the {@code clayByRoom} note in {@link #build}).
      */
     private static void publishSingleRoomMap(RoomLibrary.Room room, int centre, int rotation) {
         int[] cellRoom = singleRoomCells(room, centre);
-        int[] cellDoor = new int[cellRoom.length];   // DOOR_NONE everywhere: a single room has nothing to connect to
-        // From SimRoomIndex, which armFloor may have corrected off this room's own furniture - see its
-        // correct(). Falls back to computing it when the room is somehow not in the index.
+        int[] cellDoor = new int[cellRoom.length];   // DOOR_NONE everywhere
+        // SimRoomIndex's values win (armFloor may have corrected them); computed here as the fallback.
         int dbRotation = Math.floorMod(rotation + RoomCaptureRotation.of(room), 360);
         int[] clay = SimSecrets.clayCorner(room, centre, centre, rotation, dbRotation);
         int clayX = clay[0];
@@ -2028,23 +1621,17 @@ public final class SimBuilder {
                 break;
             }
         }
-        // A single room has no mirror of its own; the last floor's would be stale, so the grid goes back to the
-        // client's world (see LevelEtherGrid.mirror).
+        // The last floor's mirror would be stale.
         com.killer560.hub.livemap.autoclear.LevelEtherGrid.dropMirror();
-        // false: one room draws at the normal F7 (6x6) cell size, not blown up to fill the map.
+        // false: normal F7 (6x6) cell size, not blown up to fill the map.
         com.killer560.hub.livemap.LiveMapFeature.publishSimFloor(cellRoom, cellDoor,
                 new String[]{room.name}, new int[][]{{clayX, clayZ, dbRotation}}, false);
     }
 
     /**
-     * The map cells one room loaded on its own covers (index 0) - tiles and the connectors between them - for the
-     * dungeon map and the sim's own map code.
-     *
-     * <p>An L is NOT its bounding box. killer560 (2026-10-06), on Altar: "it has two names in the map and the one
-     * needs to be centered." This filled all four tiles of the 2x2 box, the live map's union refused a fourth tile
-     * for a room whose shape is "L" (three), and the box came apart into two groups both named Altar - two labels,
-     * neither where an L's label goes. Every L did it, not only the first room loaded; Altar was simply the first
-     * room of the set. Which quarter is missing is {@link RoomLShape#missingTile}'s answer (the only one); its
+     * The map cells one room loaded on its own covers (index 0): tiles and the connectors between them.
+     * An L is not its bounding box: the live map's union refuses a fourth tile for shape "L", so filling the box
+     * split it into two labeled groups. The missing quarter comes from {@link RoomLShape#missingTile}, and its
      * connectors and the box's middle cell go with it.
      */
     static int[] singleRoomCells(RoomLibrary.Room room, int centre) {
@@ -2115,19 +1702,14 @@ public final class SimBuilder {
     private static int tilesOf(int size) { return Math.max(1, (size - 1) / (RoomLibrary.TILE + 1)); }
 
     /**
-     * Drops the synthetic test room into the middle of the grid.
-     *
-     * <p>What makes the sim testable before anything has been scanned. Placed at the center cell so there is
-     * room around it, and reported with its coordinates so he can find it rather than hunt.
+     * Drops the synthetic test room into the middle of the grid (testable with nothing captured); its coordinates are reported.
      */
     public static void buildFlatTest(Minecraft client) {
         if (!SimState.canOpen(client)) {
             ModChat.send("Sim", ModChat.text("The dungeon sim only runs in its own world."));
             return;
         }
-        // The flat room is synthetic and has no captured content to measure, so it builds where the
-        // capture's own coordinates say - no shift. Reset rather than inherited, or it lands wherever
-        // the last real floor happened to sit.
+        // Synthetic, nothing to measure: no shift (else it lands where the last floor sat).
         SimAltitude.reset();
         var server = client.getSingleplayerServer();
         if (server == null && Minecraft.getInstance().level == null) {
@@ -2140,10 +1722,7 @@ public final class SimBuilder {
         }
         RoomLibrary.Room room = FlatTestRoom.ensure();
         soloLoad = null;   // the flat test room is not a room /reset can rebuild
-        // An EVEN cell. GRID/2 is 5, which is odd, and rooms live on even cells - so a single-room build
-        // landed at -105, half a tile off the lattice every grid-keyed feature measures against (the live
-        // map, the room scan, secret routes). The room itself looked right, because the paste and the secrets
-        // agreed with each other; only anything reading the grid disagreed.
+        // An even cell, as in buildSingleRoom.
         int centre = (DungeonLayout.GRID / 2) & ~1;
         server.execute(() -> {
             ServerLevel level = server.overworld();

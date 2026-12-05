@@ -16,13 +16,11 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Co-op sim, the GUEST half (docs/SIM-COOP.md): what a player who joined someone else's sim world over LAN knows about
- * it. READ-ONLY by design: it feeds gates and DungeonState's floor/boss flags and nothing else. The guest's own client
- * never acts as the sim (SimState.canAct stays false on a guest); every world write is the host's server.
+ * Co-op sim, the GUEST half (docs/SIM-COOP.md). Read-only: it feeds gates and DungeonState's floor/boss flags; the guest
+ * never acts as the sim (SimState.canAct stays false), every world write is the host's server.
  *
- * <p>The receivers are registered PER CONNECTION and only for a private / loopback address that is not Hypixel or
- * p3sim, so the {@code killer560smod:} channels are never announced to a public server (a global receiver would be
- * listed in the client's minecraft:register to every server it joins).
+ * <p>Receivers are registered per connection and only for a private / loopback address that is not Hypixel or p3sim, so
+ * the {@code killer560smod:} channels are never listed in minecraft:register to a public server.
  */
 public final class SimGuest {
 
@@ -37,10 +35,7 @@ public final class SimGuest {
     /** Landings the host announced and Terminator clicks sent, for tests. */
     private static volatile int arrivesSeen, clicksSent;
 
-    /**
-     * The relay ticket of the room the Join page joined (phase 2): its nonce goes in the ack, its room key must be the
-     * hello's nonce, and its address (the host's public one, or the hole punch's loopback port) is trusted like a private address.
-     */
+    /** The relay ticket of the room the Join page joined: its nonce goes in the ack and its address is trusted like a private one. */
     record Pending(String roomId, String nonce, long expiresMs, String address, long roomKey) {
     }
 
@@ -63,8 +58,7 @@ public final class SimGuest {
             ClientPlayNetworking.registerReceiver(SimCoop.ARRIVE, (a, ctx) -> arrive(a));
             ClientPlayNetworking.registerReceiver(SimCoop.BYE, (b, ctx) -> byeReason = b.reason());
         });
-        // DISCONNECT is on the netty thread and a task queued from it can be dropped (code-lessons): a flag the
-        // render thread drains.
+        // DISCONNECT is on the netty thread and a queued task can be dropped: set a flag the render thread drains.
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             String bye = SimCoop.byeOf(handler.getConnection().getDisconnectionDetails());
             if (byeReason == null && bye != null) byeReason = bye;
@@ -77,11 +71,7 @@ public final class SimGuest {
         });
     }
 
-    /**
-     * Render thread: the host's server teleported this guest. SimArrival holds the loading screen until the chunks
-     * round the spot are here - the same wait he gets, minus his put-back: that is the host's server's job
-     * ({@link SimCoop#hold}), nothing here writes the position.
-     */
+    /** Render thread: the host's server teleported this guest; SimArrival holds the loading screen until the chunks are here. */
     private static void arrive(SimCoop.Arrive a) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
@@ -95,8 +85,7 @@ public final class SimGuest {
             if (ClientPlayNetworking.canSend(SimCoop.ARRIVED)) ClientPlayNetworking.send(new SimCoop.Arrived(pendingArrive));
             pendingArrive = -1;
         }
-        // The Terminator's left click (Salvation when armed, else the shot) is the host's SimClass reading HIS attack
-        // key; a guest's press goes to the host's server, which fires it from the guest's own aim.
+        // The host's SimClass reads only the host's attack key, so a guest's Terminator click goes to the host's server.
         boolean attacking = isGuest(client) && com.killer560.hub.compat.McCompat.screen(client) == null
                 && client.options.keyAttack.isDown();
         boolean pressed = attacking && !wasAttacking;
@@ -213,17 +202,12 @@ public final class SimGuest {
         ownLeave = false;
         current = null;
         com.killer560.hub.secrets.DungeonState.simBossEnds();
-        // The host's own sim sets this too, but a client cannot be host and guest at once: the guest's own
-        // SimState is never active.
+        // A client is never host and guest at once.
         if (!SimState.isActive()) com.killer560.hub.secrets.DungeonState.setRoomSim(false);
         SimCoop.LOGGER.info("[SimCoop] left the host's sim");
     }
 
-    /**
-     * A guest honors the host only on a remote server (not his own integrated one) that is not Hypixel or p3sim, at
-     * a private, loopback or link-local address. The testkit labels its loopback GrimAC server mc.hypixel.net, so
-     * the name check refuses it too.
-     */
+    /** A guest honors the host only on a remote server that is not Hypixel or p3sim, at a private, loopback or link-local address. */
     static boolean eligible(Minecraft client, ClientPacketListener conn) {
         if (client.getSingleplayerServer() != null) return false;
         ServerData data = conn.getServerData();
@@ -232,9 +216,7 @@ public final class SimGuest {
         if (ip.contains("hypixel.net") || ip.contains("p3sim.net")) return false;
         Pending p = pending;
         if (p != null && p.address() != null && p.address().equalsIgnoreCase(data.ip)) return true;
-        // Without a ticket the NAME he typed must be a private address too (or a LAN-listed world): a public host
-        // name reached over a private route (a VPN, a proxy) is a public server, and our channels must never be
-        // listed to it (nofingerprint-1115).
+        // Without a ticket the typed NAME must be private too: a public name behind a VPN or proxy is a public server.
         if (data.type() != ServerData.Type.LAN && !privateLiteral(data.ip)) return false;
         SocketAddress remote = conn.getConnection().getRemoteAddress();
         return remote instanceof InetSocketAddress isa && privateAddress(isa.getAddress());
@@ -254,11 +236,7 @@ public final class SimGuest {
         return a instanceof Inet6Address && (a.getAddress()[0] & 0xfe) == 0xfc; // IPv6 unique local, fc00::/7
     }
 
-    /**
-     * The join ticket. A join through the Join page must reach the room it asked for: the hello's nonce is that room's
-     * key. A plain LAN or address join has no ticket and takes any host (the address was checked private); a locked or
-     * listed host then kicks it, which is the host's rule, not the guest's.
-     */
+    /** The join ticket: the hello's nonce must be its room key. A plain LAN or address join has none and takes any private host. */
     static boolean ticketMatches(long nonce, Minecraft client) {
         if (client.getCurrentServer() == null) return false;
         Pending p = pending;

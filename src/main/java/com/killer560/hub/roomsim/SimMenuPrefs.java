@@ -9,13 +9,7 @@ import org.slf4j.Logger;
 
 import java.nio.file.Path;
 
-/**
- * What the Dungeon Sim menu remembers between opens: how each list is sorted. The page it was last on is session memory
- * only ({@link SimMenuNav}): a fresh game opens on the designer (killer560, 2026-10-15).
- *
- * <p>Read from disk every time the menu opens (never held across screens), so a profile that swaps this file is
- * simply what the next open shows - nothing to refresh in {@code ProfileManager}.
- */
+/** What the Dungeon Sim menu remembers between opens (list sorts and sim options). The last page is session-only ({@link SimMenuNav}). */
 public final class SimMenuPrefs {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-roomsim");
@@ -50,21 +44,19 @@ public final class SimMenuPrefs {
     public String runFloor = "All";
     /** The Map Designer's Mobs choice: a floor with mobs, Fels, wither doors and keys ({@link SimMobFloor}). Off. */
     public boolean mobs = false;
-    /** Real Mob Looks (simblood-1110): with Spawn Starred Mobs, a starred mob on a recorded spot is spawned as the type and
-     *  look recorded there on Hypixel ({@link SimMobLooks}). Off. */
+    /** With Spawn Starred Mobs, a starred mob on a recorded spot spawns as the type and look recorded there ({@link SimMobLooks}). */
     public boolean realMobs = false;
-    /** Watcher Blood Camp (simblood-1110): the Watcher and his waves in the floor's Blood room ({@link SimBloodCamp}). Off. */
+    /** The Watcher and his waves in the floor's Blood room ({@link SimBloodCamp}). */
     public boolean bloodCamp = false;
-    /** Sim Teammates (siminfleap-1116): standing teammates in a sim, 0-4 ({@link SimTeammates}). 0. */
+    /** Standing teammates in a sim, 0-4 ({@link SimTeammates}). */
     public int teammates = 0;
-    /** Sim Class (simclasses-1116): his dungeon class in a sim ({@link SimClasses}). Mage. */
+    /** The player's dungeon class in a sim ({@link SimClasses}). */
     public com.killer560.hub.dungeonclass.DungeonClass simClass = com.killer560.hub.dungeonclass.DungeonClass.MAGE;
-    /** Sim Class Level (simclasses-1116): 1-50, shown in the tab and scaling the class numbers. 50. */
+    /** 1-50, scales the class numbers. */
     public int classLevel = SimClasses.MAX_LEVEL;
-    /** Co-op Leaps (simleapspots-1117): false = Default Leaps (a boss leap goes to the class's spot), true = Player Leaps
-     *  (to where the other player stands). Default Leaps. A single-player sim always uses the spots. */
+    /** False = a boss leap goes to the class's spot, true = to where the other player stands (single-player always uses spots). */
     public boolean playerLeaps = false;
-    /** The one-time "/help" chat hint has been shown (simhelp-1117). */
+    /** The one-time "/help" chat hint has been shown. */
     public boolean helpHintShown = false;
 
     /** The last read or saved prefs, for readers on a tick or at GO (no file read there); {@link #reload} drops it. */

@@ -9,9 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted RNG Meter settings: bazaar pricing mode and auto-refresh interval. Auction House lookups
- *  need no API key at all - {@code /skyblock/auctions} is a keyless endpoint, and the built-in key that
- *  used to be threaded through here was deleted in 2026-09-16's key removal. */
+/** RNG Meter settings: Bazaar pricing mode and auto-refresh interval. */
 public final class RngMeterConfig {
 
     private static final Path CONFIG_PATH =
@@ -49,9 +47,7 @@ public final class RngMeterConfig {
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
             cfg.highlightBest = ConfigJson.getBool(obj, "highlightBest", true);
             instance = cfg;
-            // v1.0.0 and v1.1.0 wrote the mod's old built-in Hypixel key into this file as "hypixelApiKey". Nothing
-            // reads it since that key was removed (2026-09-16), but the file kept it until the next save, and a
-            // profile save copied it out verbatim. Rewrite the file without it (security audit 2026-10-27).
+            // Old jars wrote a built-in key as "hypixelApiKey"; rewrite the file without it.
             if (obj.has("hypixelApiKey")) {
                 cfg.save();
             }

@@ -19,12 +19,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Party chat in the sim (killer560, 2026-11-09: a position message sent {@code /pc at ee2} and the integrated server
- * printed "Unknown or incomplete command"). {@code /pc}, {@code /pchat}, {@code /party chat} and {@code /p chat} are
- * swallowed. Alone, the local "Party > Name: text" line shows (a bare /pc: "You are not in a party right now.", red). In a
- * co-op session the host's server sends "Party > Name: msg" to every real player: the host's line is handled here, a
- * guest's goes up as {@link SimCoop.PartyMsg} (never as a command to the host's server, no position write). The hook
- * acts only while the sim's state is held, which Hypixel never sets.
+ * Party chat in the sim: {@code /pc}, {@code /pchat}, {@code /party chat} and {@code /p chat} are swallowed (the
+ * integrated server would answer "Unknown or incomplete command"). Alone, the local "Party > Name: text" line shows; in a
+ * co-op session the host's server sends it to every real player, and a guest's goes up as {@link SimCoop.PartyMsg}, never
+ * as a command. Acts only while the sim's state is held, which Hypixel never sets.
  */
 public final class SimPartyChat {
 
@@ -36,9 +34,7 @@ public final class SimPartyChat {
 
     public static void register() {
         ClientSendMessageEvents.ALLOW_COMMAND.register(SimPartyChat::allow);
-        // The chat box colors a command red unless the client dispatcher parses it; these roots only exist in the sim
-        // (requires), so on Hypixel the server's own tree is used. Each answers through handle (party chat) or is
-        // swallowed like the other channels, with text taken greedily.
+        // The chat box colors a command red unless the client dispatcher parses it; these roots exist only in the sim.
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> {
             for (String name : SIM_CHAT_ROOTS) {
                 dispatcher.register(ClientCommands.literal(name)
@@ -64,11 +60,7 @@ public final class SimPartyChat {
         return !handle(command);
     }
 
-    /**
-     * The ONE party chat path, for a typed command (ALLOW_COMMAND) and a mod-sent one ({@code ServerCommands}): true
-     * when the command was a party chat in the sim and is answered here (co-op: everyone sees it; alone: the local
-     * "Party > Name: text" line), false for anything else.
-     */
+    /** The one party chat path, for typed and mod-sent commands: true when it was a party chat in the sim and is answered here. */
     public static boolean handle(String command) {
         Matcher m = PARTY_CHAT.matcher(command.strip());
         Minecraft client = Minecraft.getInstance();

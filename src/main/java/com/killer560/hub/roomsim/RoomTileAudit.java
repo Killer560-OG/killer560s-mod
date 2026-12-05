@@ -12,41 +12,14 @@ import java.util.Map;
 import java.util.TreeSet;
 
 /**
- * Catches a capture that holds another room's blocks, or none at all.
+ * Catches a capture that holds another room's blocks, or none at all. A live map that lays rooms out in a line
+ * merges neighbors into one "room", so a multi-tile capture box can read a neighbor's tile or the gap between rooms;
+ * this checks the capture's position, which {@code resolveFootprint}'s size clamp cannot.
  *
- * <h2>What went wrong</h2>
- *
- * <p>killer560 (2026-09-30): "I am standing in Crypt but the room generated isnt crypt", "this is a rare room
- * i do not remember whcih but it isnt waterfall", "it feels like almost every room was generated wrong."
- *
- * <p>The builder was innocent. Reading the whole 16:28 floor back out of its region file and scoring all 36
- * cells against all 134 captures put every cell on the room the sim named, at 99.9-100% against a best rival
- * of 21-91%. What is wrong is the CAPTURES, and the cause is in {@code resolveFootprint}'s clamp.
- *
- * <p>An the reference practice floor lays every room out in a LINE with no gaps, so the live map merges a whole run
- * of neighbors into one "room". The capture box is anchored at the minimum cell of that merged run, and the
- * clamp then decides only HOW MANY tiles to read from it - so a four-tile room read four tiles of the line:
- * its neighbor, itself, the gap between two rooms, and the room after. That is exactly what Waterfall's
- * capture is: tile 0 is a tile of Catwalk, tile 2 is nothing but air, and tile 3 is the whole of Rare
- * Overgrown. Thirty-four tiles across the library are a tile of some other room, and twelve are empty.
- *
- * <p>The clamp was itself a fix, for footprints like Hall at 11x1, and it did fix the SIZE. It could not fix
- * the position, because nothing was checking the position. This is that check.
- *
- * <h2>How a corrupt capture is told from a correct one</h2>
- *
- * <p>Tiles are compared over y {@value #BAND_MIN}..{@value #BAND_MAX}, the dungeon's own floor-to-roof band,
- * because captures differ in how far below the floor they reach and comparing each room over its own band
- * hides the duplicates - measured both ways on 2026-09-30, the room's own band finds 5 and the common band
- * finds 34, and the 29 it misses are pairs that plainly are the same tile. Every rotation is tried, since two
- * captures of one tile can have been taken from different floors.
- *
- * <p>When two rooms share a tile, the one with MORE tiles is the corrupt one. A one-tile room's box cannot
- * span a run - it is one cell, anchored on the cell the map identified - so it is the multi-tile box that
- * wandered. Twenty-six of the thirty-four pairs are exactly that shape, a 1x1 room's whole capture against
- * one tile of a bigger one. When both are the same size neither can be acquitted, so both are flagged.
- *
- * <p>A flagged room is not deleted. It is made unusable, so the generator will not place it.
+ * <p>Tiles are compared over y {@value #BAND_MIN}..{@value #BAND_MAX}, the one floor-to-roof band all captures
+ * share (a room's own band hides most duplicates), at every rotation. When two rooms share a tile the one with MORE
+ * tiles is the corrupt one (a one-tile box cannot span a run); at equal size both are flagged. A flagged room is
+ * not deleted, only made unusable.
  */
 public final class RoomTileAudit {
 
@@ -59,19 +32,10 @@ public final class RoomTileAudit {
     private RoomTileAudit() {
     }
 
-    /**
-     * Flags every corrupt capture in {@code rooms}, in place.
-     *
-     * <p>Called from {@link RoomLibrary#load} on the local map, before the lock is taken and the map is
-     * swapped in - same reasoning as the rest of that method, this reads every capture's blocks and has no
-     * business doing it on the render thread.
-     *
-     * @return how many rooms were flagged
-     */
+    /** Flags every corrupt capture in {@code rooms}, in place; called from {@link RoomLibrary#load} on its local map, off the render thread. Returns how many were flagged. */
     public static int run(Map<String, RoomLibrary.Room> rooms) {
         long startedAt = System.currentTimeMillis();
-        // Digest -> every (room, tile) that holds those blocks. One pass, so the cost is one read of each
-        // capture rather than one per pair - a pairwise comparison of 180 tiles is 16,000 comparisons.
+        // Digest -> every (room, tile) holding those blocks: one read per capture instead of a pairwise comparison.
         Map<Long, List<String>> byTile = new HashMap<>();
         Map<String, List<String>> reasons = new LinkedHashMap<>();
         int skipped = 0;
@@ -86,10 +50,8 @@ public final class RoomTileAudit {
                 skipped++;
                 continue;   // cannot be compared with the others; saying nothing beats guessing
             }
-            // An L is a 2x2 box with one quarter missing, so exactly one empty tile is the room's real shape,
-            // not a box that ran off its end. Flagging it called Altar broken after a perfect re-capture
-            // (2026-10-04); Market and Withermancer are L-shaped too. When the database cannot say (not loaded
-            // yet), a 2x2 box with a single empty tile is read as an L.
+            // An L is a 2x2 box with one quarter missing, so one empty tile is its real shape. If the database
+            // is not loaded, a 2x2 box with a single empty tile is read as an L.
             boolean lShaped = false;
             if (tilesX == 2 && tilesZ == 2) {
                 com.killer560.hub.roomdatabase.RoomEntry entry =
@@ -107,9 +69,7 @@ public final class RoomTileAudit {
                         continue;
                     }
                     if (!anySolid) {
-                        // Positively recorded air, not unread: the box ran off the end of the room, into the
-                        // gap between two rooms in the line. An empty tile matches every other empty tile, so
-                        // it is reported here and kept out of the duplicate index.
+                        // Recorded air: the box ran off the room's end. Kept out of the duplicate index, since empty tiles all match.
                         reasons.computeIfAbsent(room.name, k -> new ArrayList<>())
                                 .add("tile(" + tx + "," + tz + ") is nothing but air");
                         continue;
@@ -129,7 +89,6 @@ public final class RoomTileAudit {
             if (names.size() < 2) {
                 continue;   // one room whose own two tiles are identical - unusual but not another room's
             }
-            // The bigger box is the one that wandered. See the class doc.
             int biggest = 0;
             for (String name : names) {
                 RoomLibrary.Room r = rooms.get(name);
@@ -156,8 +115,6 @@ public final class RoomTileAudit {
             }
         }
         if (!reasons.isEmpty()) {
-            // One line, reasons included: the capture really is wrong (the room is not placed until it is walked
-            // again), so it stays a WARN, but it need not take a second line per room on every launch.
             StringBuilder detail = new StringBuilder();
             for (Map.Entry<String, List<String>> e : reasons.entrySet()) {
                 if (detail.length() > 0) {
@@ -174,14 +131,7 @@ public final class RoomTileAudit {
         return reasons.size();
     }
 
-    /**
-     * Hashes one tile at all four rotations.
-     *
-     * <p>Four rotations because two captures of the same physical tile can have been taken on floors that had
-     * it turned differently, and then they are the same tile without being the same array.
-     *
-     * @return whether the tile holds anything but air
-     */
+    /** Hashes one tile at all four rotations (two captures of one tile can have been taken turned differently); returns whether it holds anything but air. */
     private static boolean hashTile(RoomLibrary.Room room, int tx, int tz, long[] out) {
         final int size = RoomLibrary.TILE;
         int x0 = room.margin + tx * (size + 1);
@@ -191,12 +141,8 @@ public final class RoomTileAudit {
         for (int y = BAND_MIN; y <= BAND_MAX; y++) {
             for (int a = 0; a < size; a++) {
                 for (int b = 0; b < size; b++) {
-                    // One read, four placements: the block is mixed into each rotation's hash at the
-                    // position that rotation would move it to, so the tile is read once rather than four
-                    // times. The four hashes are SUMMED and not chained, and that is the part that has to be
-                    // right - addition is commutative, so each hash is independent of the order this loop
-                    // happens to walk the tile in, which is what lets a turned copy of the tile reach the
-                    // same number.
+                    // One read, four placements. The hashes are SUMMED, not chained: addition is commutative, so a
+                    // turned copy of the tile reaches the same number whatever order this loop walks it in.
                     short id = room.at(x0 + a, y, z0 + b);
                     int token;
                     if (id < 0 || id >= room.palette.size()) {

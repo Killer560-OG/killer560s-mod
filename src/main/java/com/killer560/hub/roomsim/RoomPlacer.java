@@ -15,42 +15,23 @@ import com.killer560.hub.util.ModLog;
 import com.killer560.hub.compat.McBlocks;
 
 /**
- * Writes a captured {@link RoomLibrary.Room} back into a world.
- *
- * <p>Everything here is coordinate/registry plumbing except the rotation, which is the one part a route practice
- * session cannot survive being wrong (killer560's own framing of this task: a room placed at the wrong rotation
- * makes every route practiced in it wrong). So the coordinate rotation is not an original formula - it is the
- * exact transform vanilla itself uses, recovered by disassembling {@code StructureTemplate.transform(BlockPos,
- * Mirror, Rotation, BlockPos)} with {@code javap -c} against the mapped 26.1.2 jar (Mirror.NONE branch only,
- * since a room is never mirrored here). With dx = x - pivotX, dz = z - pivotZ, that method's bytecode is:
+ * Writes a captured {@link RoomLibrary.Room} back into a world. The coordinate rotation is vanilla's own
+ * {@code StructureTemplate.transform} (Mirror.NONE), with dx = x - pivotX, dz = z - pivotZ:
  * <pre>
  *   CLOCKWISE_90:        (dx, dz) -&gt; (-dz,  dx)
  *   CLOCKWISE_180:       (dx, dz) -&gt; (-dx, -dz)
  *   COUNTERCLOCKWISE_90: (dx, dz) -&gt; ( dz, -dx)
  * </pre>
- * (Confirmed against the {@code StructureTemplate$1} switch-map static initializer, which is the only place the
- * enum's ordinals are pinned to those switch cases - the ordinal order alone is not enough to trust.)
- * {@link #rotateLocal} below is that same transform, specialized to a pivot at the room's own center and written
- * for plain ints.
+ * {@link #rotateLocal} is that transform with the pivot at the room's center, on plain ints.
  */
 public final class RoomPlacer {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-roomsim");
 
     /**
-     * Flags for a bulk build.
-     *
-     * <p>{@link Block#UPDATE_CLIENTS} is deliberately NOT here, and that is the single biggest reason a floor
-     * now loads in seconds rather than minutes. killer560 (2026-09-28): "I had it start creating a dungeon sim
-     * floor and i got bored waiting after about a minute [...] It should load far faster nearly instantly."
-     *
-     * <p>With that flag, every one of roughly two million block writes queues a client update. The tick counts
-     * were never the problem - sixteen ticks of clearing and fifty of pasting is three seconds - the per-block
-     * cost was, and almost all of it was telling the client about a block it was about to be told about anyway.
-     * The chunks are sent once at the end instead: about two hundred packets in place of two million.
-     *
-     * <p>{@link Block#UPDATE_NEIGHBORS} stays off as well: it would cascade into one shape recalculation per
-     * neighbor for every one of a room's ~78,000 blocks and hang the server.
+     * Flags for a bulk build. {@link Block#UPDATE_CLIENTS} is deliberately off (millions of per-block client updates;
+     * the chunks are sent once at the end), and so is {@link Block#UPDATE_NEIGHBORS} (a shape recalculation per
+     * neighbor of every block would hang the server).
      */
     private static final int PLACE_FLAGS = Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
 
@@ -61,21 +42,9 @@ public final class RoomPlacer {
     private static final int SCAN_BUDGET = 400_000;
 
     /**
-     * Writes a block straight into its chunk section, bypassing {@code Level.setBlock}.
-     *
-     * <p>killer560 (2026-09-28): "You still need a way to make the map load faster it takes all of the time
-     * and fails still." This is the answer, and it is the difference between the right tool and the wrong one:
-     * {@code setBlock} is built for ONE block changing in a live world, so every call re-finds the chunk,
-     * re-finds the section, updates heightmaps, pokes the light engine and checks for a block entity. Paying
-     * all of that two million times is where the minutes went.
-     *
-     * <p>A bulk build wants the opposite shape - find the chunk and section once, write many blocks, then fix
-     * up heightmaps, lighting and the client ONCE at the end. That is what this does, with the caller keeping
-     * the section between writes.
-     *
-     * <p>The catch is real and is handled at the end of the build rather than ignored: nothing here updates
-     * lighting or heightmaps, so a build that stopped after this would be a correctly-shaped room in the dark.
-     * {@code SimBuildQueue.FinishJob} does that pass.
+     * Writes a block straight into its chunk section, bypassing {@code Level.setBlock}, which re-finds the chunk and
+     * section and updates heightmaps and light on every call. The section is kept between writes. Nothing here
+     * updates lighting or heightmaps: {@code SimBuildQueue.FinishJob} does that once at the end.
      */
     public static final class SectionWriter {
 
@@ -133,45 +102,20 @@ public final class RoomPlacer {
 
         /** @return whether the block was written */
         public boolean set(int x, int y, int z, BlockState state) {
-            // The whole floor is shifted once - see SimAltitude. Applied HERE, at the one place every pasted
-            // block passes through, rather than at each of the dozen callers that walk a captured y.
+            // The floor-wide SimAltitude shift is applied here, where every pasted block passes.
             if (shifted) y += SimAltitude.offset();
             if (!at(x, y, z)) {
-                // OUTSIDE THE WORLD, and counted rather than dropped in silence: a floor whose offset pushed a tall
-                // room past the build limit came out with its top missing and every check still passing (killer560,
-                // 2026-09-30: "Here is half of supertall"). SimAltitude has a guard meant to prevent it, so a non-zero
-                // count means that guard is wrong.
+                // Counted, not dropped silently: a non-zero count means SimAltitude's build-limit guard is wrong.
                 outsideWorld++;
                 return false;
             }
             BlockState old = section.setBlockState(x & 15, y & 15, z & 15, state, false);
-            // Take the old BLOCK ENTITY with it.
-            //
-            // Writing into the section behind Level.setBlock's back skips everything setBlock does, and one
-            // of those things is removing the block entity of whatever was there. Paving over a secret chest
-            // left a ChestBlockEntity attached to a position now holding stone, and vanilla throws
-            // "Invalid block entity minecraft:chest ... got Block{minecraft:stone}" when it next walks the
-            // chunk - the gametest log filled with them (2026-09-29). Costs nothing in the normal case:
-            // hasBlockEntity is a flag on the state, so only the handful of positions that really had one
-            // pay for the removal.
+            // The raw section write skips setBlock's block-entity handling: remove the old one (else vanilla throws
+            // "Invalid block entity" on the next chunk walk) ...
             if (old.hasBlockEntity() && !state.is(old.getBlock())) {
                 chunk.removeBlockEntity(new net.minecraft.core.BlockPos(x, y, z));
             }
-            // And GIVE THE NEW STATE ITS OWN BLOCK ENTITY.
-            //
-            // This is why killer560 reported (2026-10-01) that "all the chests are invisible". A chest's block
-            // model draws nothing at all - its render shape is ENTITYBLOCK_ANIMATED and every pixel of it comes
-            // from the BlockEntityRenderer attached to its ChestBlockEntity. Level.setBlock creates that entity
-            // for any EntityBlock; a raw LevelChunkSection.setBlockState does not, and this fast path is the
-            // latter. So every chest, sign, banner, skull, hopper and brewing stand pasted out of a capture had
-            // the right block state and no block entity, which renders as empty air you cannot open.
-            //
-            // It was only ever HALF the chests, which is why this read as cosmetic rather than structural:
-            // SimSecrets places its secret chests with level.setBlockAndUpdate, so those came out fine and
-            // visible while the room's own captured chests did not.
-            //
-            // Costs nothing in the normal case - hasBlockEntity is a flag on the state, so only the handful of
-            // positions that really need one pay for it.
+            // ... and create the new state's own, or chests, signs, banners and skulls render as nothing.
             if (state.hasBlockEntity()
                     && state.getBlock() instanceof net.minecraft.world.level.block.EntityBlock entityBlock) {
                 net.minecraft.core.BlockPos bePos = new net.minecraft.core.BlockPos(x, y, z);
@@ -200,23 +144,16 @@ public final class RoomPlacer {
     }
 
     /**
-     * A paste, done a slice at a time (in one go it froze the game - see {@link SimBuildQueue}).
+     * A paste, done a slice at a time (see {@link SimBuildQueue}). Pastes {@code room} with its unrotated top-left
+     * corner at grid cell {@code (gridX, gridZ)}, the corner {@link RoomLibrary#capture} used, so rotation 0 at the
+     * capture's own coordinates reproduces the original position.
      *
-     * <p>Pastes {@code room} into {@code level} with its (unrotated) top-left corner anchored at grid cell
-     * {@code (gridX, gridZ)} - the same {@code DungeonLayout.cellCenter(gridZ * DungeonLayout.GRID + gridX)}
-     * minus half a tile that {@link RoomLibrary#capture} used to establish that corner in the first place, so
-     * pasting at the room's own capture coordinates with {@code rotation == 0} reproduces the original position
-     * exactly.
+     * <p>{@code rotation} is degrees clockwise (+X east / +Z south), 0/90/180/270 (anything else throws), applied about
+     * the room's center to the block positions ({@link #rotatedX}/{@link #rotatedZ}) and to each state via
+     * {@link BlockState#rotate(Rotation)}.
      *
-     * <p>{@code rotation} is degrees clockwise (viewed from above, +X east / +Z south), one of 0/90/180/270 -
-     * matching {@link Rotation#CLOCKWISE_90}'s own sense, verified above. It is applied about the room's center,
-     * to BOTH the block positions (via {@link #rotatedX}/{@link #rotatedZ}) and each block's facing/rotation
-     * properties (via vanilla {@link BlockState#rotate(Rotation)}, which already knows how to turn a stair, door,
-     * lever, sign or banner without needing to be told which properties exist). Any other value throws.
-     *
-     * <p>Palette index -1 ("never read") is skipped, not written as air, so an incomplete capture never punches
-     * a hole in whatever is already there. A palette entry that no longer resolves to a real block (renamed since
-     * capture) is skipped too, with one warning for that string rather than one per block.
+     * <p>Palette index -1 ("never read") is skipped, not written as air, so an incomplete capture never punches a hole.
+     * An unresolvable palette entry is skipped too, with one warning per string.
      */
     public static final class PasteJob extends SimBuildQueue.CountedJob {
 
@@ -231,13 +168,7 @@ public final class RoomPlacer {
         private int x;
         private int z;
         private final SectionWriter writer;
-        /**
-         * Where the "never captured" marker goes for THIS room.
-         *
-         * <p>{@link #MARKER_Y} is the dungeon floor line, but a room's capture band no longer has to contain
-         * it - a trimmed capture can start above it or end below it - so it is clamped into the band. A y
-         * outside the band would place no marker at all and the missing column would be a hole again.
-         */
+        /** Where the "never captured" marker goes: {@link #MARKER_Y} clamped into this room's band, else no marker is placed. */
         private final int markerY;
 
         public PasteJob(ServerLevel level, RoomLibrary.Room room, int gridX, int gridZ, int rotation) {
@@ -246,19 +177,15 @@ public final class RoomPlacer {
             this.room = room;
             this.rotation = rotation;
             this.vanillaRotation = toVanillaRotation(rotation);
-            // The ROOM's band, not the global one. A capture is trimmed to its own content, so walking
-            // -64..320 for a room that holds y 60..140 both crashed on the read and made the progress bar
-            // five times longer than the work.
+            // The room's own band, not the global one.
             this.y = room.minY;
             this.markerY = Math.min(room.maxY, Math.max(room.minY, MARKER_Y));
             this.total = (long) room.sizeX * room.sizeZ * (room.maxY - room.minY + 1);
             this.writer = new SectionWriter(level);
             BlockPos origin = DungeonLayout.cellCenter(gridZ * DungeonLayout.GRID + gridX);
-            // The same offset capture used, including the wall margin. If these two ever disagree every room
-            // lands a block off its neighbors and the seams stop lining up.
+            // Must match capture's offset, wall margin included, or seams stop lining up.
             this.worldX0 = origin.getX() - RoomLibrary.TILE / 2 - room.margin;
             this.worldZ0 = origin.getZ() - RoomLibrary.TILE / 2 - room.margin;
-            // Hypixel's door piece for the side each doorway faces at THIS turn (RoomDoorPieces).
             java.util.Map<Long, BlockState> pieces = doorOverrides(room, rotation);
             this.doorPieces = pieces.isEmpty() ? null : pieces;
             this.pieceMinY = pieceMinY(room);
@@ -274,11 +201,7 @@ public final class RoomPlacer {
         private final int pieceMinY;
         private final int pieceMaxY;
 
-        /**
-         * Each palette entry's state, already rotated, parsed the first time a block uses it (fps-sim-1015). Parsing
-         * the palette string for EVERY block was most of a floor build's server-thread allocation (~280 MB of
-         * identifiers and property maps per F7 in a JFR); the result per entry never changes within a paste.
-         */
+        /** Each palette entry's rotated state, parsed on first use: parsing per block was most of a floor build's allocation. */
         private BlockState[] rotatedStates;
         private boolean[] resolvedStates;
 
@@ -299,32 +222,21 @@ public final class RoomPlacer {
             return rotatedStates[paletteIdx];
         }
 
-        /**
-         * Places up to {@code budget} blocks and returns how many landed.
-         *
-         * <p>The count is of blocks WRITTEN, not of positions considered. A room is mostly air that was never
-         * captured, and those are skipped without costing anything, so charging the budget for them would make
-         * a sparse room take as many ticks as a solid one for no work.
-         */
         @Override
         public String stage() { return "Placing rooms"; }
 
+        /** Places up to {@code budget} blocks and returns how many were WRITTEN; skipped (never captured) positions are not charged to the budget. */
         @Override
         public int step(int budget) {
             int placed = 0;
             int scanned = 0;
-            // Bounded by what it LOOKS at as well as what it writes. A room is mostly uncaptured air that
-            // costs nothing to write and is not free to walk past - eighty-eight thousand positions for a
-            // 1x1, most of them skipped - so without this a sparse room could run the whole room in one tick.
+            // Also bounded by positions scanned, so a sparse room cannot run entirely in one tick.
             while (placed < budget && scanned < SCAN_BUDGET) {
                 scanned++;
                 visited++;
                 if (y > room.maxY) {
                     done = true;
                     if (writer.outsideWorld() > 0) {
-                        // Loud, and naming the room, because this is what "half of supertall" looks like
-                        // from the inside. A build that cannot reach the top of a room is not a build that
-                        // went slightly wrong, it is a room he cannot practice in.
                         LOGGER.warn("Sim build: \"{}\" lost {} block(s) that fell outside the world - the "
                                 + "floor's offset puts part of this room past the build limit, so what is "
                                 + "standing there is only the part that fitted", room.name,
@@ -334,14 +246,7 @@ public final class RoomPlacer {
                 }
                 short paletteIdx = room.at(x, y, z);
                 if (paletteIdx < 0 && y == markerY && !room.seenColumn[z * room.sizeX + x]) {
-                    // A column that was never captured. Before the sim cleared the ground these showed as
-                    // flat-world dirt; now they would be a hole you fall through, which is how killer560 saw
-                    // "the floor sometimes" missing after the clearing landed.
-                    //
-                    // Marked rather than quietly floored with something that looks real: a room is only
-                    // partly captured because he has not walked that part yet, and a patch that blends in
-                    // would have him practicing a route across ground that may not be there. Red concrete
-                    // says "this is not the dungeon" at a glance and is still something to stand on.
+                    // A never-captured column gets red concrete: something to stand on that visibly is not the dungeon.
                     int lx = rotatedX(x, z, room.sizeX, room.sizeZ, rotation);
                     int lz = rotatedZ(x, z, room.sizeX, room.sizeZ, rotation);
                     writer.set(worldX0 + lx, y, worldZ0 + lz, MARKER);
@@ -413,15 +318,9 @@ public final class RoomPlacer {
     }
 
     /**
-     * Resolves one palette string to a block state, or null (and one warning) if it no longer exists.
-     *
-     * <p>Parses the FULL state, not just the block id. The library stores entries as
-     * {@code minecraft:stone_brick_stairs[facing=north,half=bottom,...]}, so a stair comes back facing the way
-     * it was captured rather than the way its default state happens to point - which is the difference between
-     * a rebuilt room being usable and being subtly wrong everywhere a stair or door appears.
-     *
-     * <p>A bare id still works: entries captured before the palette held states parse straight to the default,
-     * which is exactly what they meant.
+     * Resolves one palette string to a block state, or null (and one warning) if it no longer exists. Parses the FULL
+     * state ({@code minecraft:stone_brick_stairs[facing=north,...]}) so stairs and doors keep their captured facing;
+     * a bare id gives the default state.
      */
     static BlockState resolve(String paletteEntry) {
         try {
@@ -429,8 +328,7 @@ public final class RoomPlacer {
                     .parseForBlock(BuiltInRegistries.BLOCK, paletteEntry, false)
                     .blockState();
         } catch (Exception e) {
-            // One warning per distinct entry, not per block: a renamed block appears thousands of times in a
-            // room and the log would be useless.
+            // Once per entry: a renamed block appears thousands of times in a room.
             if (WARNED_UNRESOLVED.add(paletteEntry)) {
                 LOGGER.warn("Room library palette entry \"{}\" no longer resolves - skipping every block that "
                         + "used it (renamed or removed since capture?)", paletteEntry);
@@ -475,26 +373,15 @@ public final class RoomPlacer {
     }
 
     /**
-     * Rotates one local (x, z) about the room's own center, clockwise by {@code degrees} (0/90/180/270 - see
-     * {@link PasteJob}). Plain ints, no Minecraft classes.
-     *
-     * <p>Derived from the vanilla transform documented on the class, specialized to a pivot at the room's center
-     * instead of an arbitrary {@code BlockPos}, and worked through in center-relative doubled coordinates
-     * (X2 = 2x - (sizeX-1), so it stays exactly on the pivot with no fractions) to get back to plain array
-     * indices for a rotated room whose dimensions swap on a 90/270 turn:
+     * Rotates one local (x, z) about the room's center, clockwise by {@code degrees} (0/90/180/270), on plain ints:
      * <pre>
      *   0:   (x, z)
      *   90:  (sizeZ-1-z, x)          - new bounds are sizeZ x sizeX
      *   180: (sizeX-1-x, sizeZ-1-z)
      *   270: (z, sizeX-1-x)          - new bounds are sizeZ x sizeX
      * </pre>
-     * Composing the 90-degree case with itself twice reduces algebraically to the 180 case, and composing it
-     * four times returns the identity.
      *
-     * @return {@code {newX, newZ}} in the rotated room's own coordinate space - on a 90/270 turn that space is
-     *     {@code sizeZ} wide by {@code sizeX} deep instead of the original {@code sizeX} by {@code sizeZ}, which
-     *     is exactly why {@link PasteJob} only ever adds this result to a fixed world origin rather than assuming
-     *     the room's footprint keeps its original dimensions
+     * @return {@code {newX, newZ}} in the rotated room's own space, which is sizeZ by sizeX on a 90/270 turn
      */
     static int[] rotateLocal(int x, int z, int sizeX, int sizeZ, int degrees) {
         return switch (degrees) {

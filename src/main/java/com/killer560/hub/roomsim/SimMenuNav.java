@@ -17,13 +17,8 @@ import net.minecraft.network.chat.Component;
 import java.util.function.Consumer;
 
 /**
- * The Dungeon Sim menu's frame and left column, shared by {@link SimMenuScreen}'s pages and the map designer
- * ({@link SimMapEditorScreen}), so the designer is one more page of the same menu rather than a screen of its own.
- *
- * <p>killer560 (2026-10-15): "Clicking Dungeon Sim opens Create a New Map by default. But if he was in the sim menu
- * earlier this game session, reopening takes him back to the page he had clicked last" - {@link #lastPage} is that
- * memory. It is held for the game session only: a restart opens on the designer again. The designer keeps this column
- * on screen, so Previous Runs, Load a Room and Route Practice are one click away from it.
+ * The Dungeon Sim menu's frame and left column, shared by {@link SimMenuScreen}'s pages and the map designer.
+ * Reopening goes to the last page shown ({@link #lastPage}, this game session only).
  */
 public final class SimMenuNav {
 
@@ -45,10 +40,7 @@ public final class SimMenuNav {
     /** The page shown last this game session, or null before the menu was opened. Never saved to disk. */
     private static Page lastPage;
 
-    /**
-     * The designer this session, kept so a drawing survives a look at another page and back. Its parent is re-pointed
-     * at whatever opened the menu this time.
-     */
+    /** The designer this session, kept so a drawing survives a look at another page; its parent is re-pointed on each open. */
     private static SimMapEditorScreen designer;
 
     /** Forgets the session's last page and drawing, as a fresh game start would. For the testkit. */
@@ -67,7 +59,7 @@ public final class SimMenuNav {
 
     /** The screen for {@code page}, closing back to {@code parent}. */
     static Screen screenFor(Page page, Screen parent) {
-        // A co-op guest gets the Session page only: the builders are the owner's (coopsim phase 2).
+        // A co-op guest gets the Session page only; the builders are the owner's.
         if (SimGuest.isGuest(Minecraft.getInstance())) return new SimMultiplayerScreen(parent);
         if (page == Page.DESIGNER) {
             if (designer == null) {
@@ -102,7 +94,6 @@ public final class SimMenuNav {
     final int contentBottom;
 
     SimMenuNav(int width, int height) {
-        // Wide: the old 560-unit cap left most of a real monitor empty around a list of names.
         panelW = Math.min(width - 16, Math.max(420, Math.min((int) (width * 0.92), 820)));
         panelH = Math.min(height - 16, Math.max(240, Math.min((int) (height * 0.9), 500)));
         panelX = (width - panelW) / 2;
@@ -117,11 +108,7 @@ public final class SimMenuNav {
         contentBottom = panelY + panelH - 8;
     }
 
-    /**
-     * The column's entries and its Back, added through {@code add}. A page {@code local} can show itself (the sim menu's
-     * own three) goes there; anything else opens its screen. Back closes the whole menu to {@code parent}. A null
-     * {@code current} is the Multiplayer screen, whose entry sits apart above Back.
-     */
+    /** Adds the column's entries and Back. A page {@code local} can show goes there, else its screen opens; a null {@code current} is the Multiplayer screen. */
     void addItems(Consumer<AbstractWidget> add, Page current, Screen parent, Consumer<Page> local) {
         int x = sideX + 4;
         int w = sideW - 8;
@@ -138,7 +125,7 @@ public final class SimMenuNav {
             }));
             y += ITEM_H + ITEM_GAP;
         }
-        // The F7 boss (doc-boss-1101): a chooser of where to start it, not a page of this menu.
+        // The F7 boss is a start chooser, not a page of this menu.
         add.accept(new Item("F7 Boss", false, x, y, w, ITEM_H, () -> McCompat.setScreen(mc,
                 new com.killer560.hub.bosssim.BossStartScreen(McCompat.screen(mc)))));
         add.accept(new Item(MULTIPLAYER, current == null, x, multiplayerY(), w, ITEM_H, () -> {
@@ -182,11 +169,7 @@ public final class SimMenuNav {
         r.submit();
     }
 
-    /**
-     * One entry of the column, drawn the way the mod menu's sidebar draws a category: the open page in the selected look
-     * (accent gradient, an accent strip down its left, accent text), the rest dim text with a hover band. Its message is
-     * the bare label, so a test finds it the way it finds a button.
-     */
+    /** One entry of the column, drawn like the mod menu's sidebar; its message is the bare label. */
     public static final class Item extends AbstractWidget {
         private final boolean selected;
         private final Runnable press;

@@ -10,21 +10,10 @@ import java.util.Locale;
 import java.util.TreeSet;
 
 /**
- * Which relay room this client belongs in, for whichever of Mod Chat's two room choices -
- * {@link Mode#PARTY} or {@link Mode#LOBBY} - killer560 picked. Both are derived, never assigned: every
- * member computes the same string from their own client state without anyone coordinating, and the relay
- * never learns who is in the party or which Hypixel instance a hash came from - all it ever sees is a hash.
- * <p>
- * <b>Rebuilt 2026-09-20.</b> killer560: <i>"Poor the global mod chat. Do not have a global option only have
- * a lobby option or a party option."</i> There is deliberately no third "everyone" choice and no fallback
- * between the two: {@link #current} returns {@code null} when the chosen mode's room can't be computed yet
- * (alone, for Party; Hypixel's instance id not known yet, for Lobby) and callers must stay disconnected
- * rather than guess something wider - see {@link RelayClient.State#NO_ROOM}. Silently widening the room is
- * the exact bug this feature replaced (Mod Chat used to leak into real, public party chat).
- * <p>
- * Truncated to 32 hex characters purely to stay inside the relay's 64-character room-name limit
- * ({@code safeRoom} in the Worker's {@code index.ts}, which also restricts the charset to
- * {@code [a-z0-9:_-]} - {@code "party:"}/{@code "lobby:"} + hex fits both).
+ * The relay room for Mod Chat's {@link Mode#PARTY} or {@link Mode#LOBBY} choice, derived from client state so every
+ * member computes the same hash and the relay only sees the hash. There is no global room and no fallback:
+ * {@link #current} returns null when the room cannot be computed, and callers stay disconnected
+ * ({@link RelayClient.State#NO_ROOM}). Hashes are cut to 32 hex characters to fit the relay's 64-character room limit.
  */
 public final class RelayRoom {
 
@@ -33,7 +22,6 @@ public final class RelayRoom {
     private RelayRoom() {
     }
 
-    /** The two room choices left once the global option was removed - see the class doc. */
     public enum Mode {
         LOBBY("Lobby"),
         PARTY("Party");
@@ -49,21 +37,16 @@ public final class RelayRoom {
         public Mode previous() { return values()[(values().length + ordinal() - 1) % values().length]; }
     }
 
-    /**
-     * @return the room for {@code mode}, or {@code null} if it can't be computed right now - never a wider
-     *         fallback room (see the class doc). Reads {@link PartyTracker} / {@link HypixelLocation} only;
-     *         call it from the client thread.
-     */
+    /** The room for {@code mode}, or null if it cannot be computed now. Client thread. */
     public static String current(Mode mode) { return mode == Mode.PARTY ? partyRoom() : HypixelLocation.lobbyRoom(); }
 
-    /** {@code party:<hash>} for the current party, or {@code null} when you are alone / it isn't known yet. */
+    /** {@code party:<hash>}, or null when alone or unknown. */
     private static String partyRoom() {
         Minecraft client = Minecraft.getInstance();
         String self = client == null || client.player == null ? null : client.player.getGameProfile().name();
         List<String> teammates = PartyTracker.teammates();
         if (self == null || teammates.isEmpty()) return null;
-        // Sorted + lower-cased + de-duplicated so every member hashes byte-identical input regardless of the
-        // order Hypixel listed them in or how anyone's client capitalized a name.
+        // Sorted, lower-cased and de-duplicated so every member hashes identical input.
         TreeSet<String> names = new TreeSet<>();
         names.add(self.toLowerCase(Locale.ROOT));
         for (String teammate : teammates) {
@@ -76,7 +59,6 @@ public final class RelayRoom {
         return hash == null ? null : "party:" + hash.substring(0, HEX_LENGTH);
     }
 
-    /** Package-visible so {@link HypixelLocation} hashes the Hypixel instance id the same way. */
     static String sha256Hex(String input) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(input.getBytes(StandardCharsets.UTF_8));
@@ -90,9 +72,7 @@ public final class RelayRoom {
         }
     }
 
-    /** "Party (4)" / "Lobby" - what the settings tab shows instead of a meaningless hash. Only meant to be
-     *  called with a non-null room; the tab explains a null one itself (not in a party / instance not known
-     *  yet / p3sim), since only it knows which mode is selected. */
+    /** "Party (4)" / "Lobby", for the settings tab; the tab explains a null room itself. */
     public static String describe(String room) {
         if (room == null || room.isEmpty()) return "-";
         if (room.startsWith("party:")) return "Party (" + (PartyTracker.teammates().size() + 1) + ")";

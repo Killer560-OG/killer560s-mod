@@ -22,27 +22,17 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Proving to the relay who you are, without a password, an API key or a Hypixel key.
- * <p>
- * Minecraft hands every logged-in client an the reference key pair (the one that signs chat) plus Mojang's own signature
- * over its public key. The relay checks Mojang's signature against Mojang's published certificate keys, then
- * checks that we can sign a challenge it just made up with the matching private key - which together prove we
- * own that account right now. The relay then stamps the sender name on every message itself, so nobody can
- * speak as anyone else. See {@code killer560s-mod-relay/README.md} and {@code src/mojang.ts}.
- * <p>
- * Same approach the reference uses for {@code ws.noamm.org} ({@code utils/network/ApiAuth.kt}).
- * <p>
- * <b>Everything that leaves the client here:</b> the account UUID, the IGN, the Mojang-issued public key with
- * Mojang's signature and its expiry, and a signature over the relay's own random challenge. No access token, no
- * session ID, no inventory, no position, nothing about the game at all.
+ * Proves account ownership to the relay with the chat key pair Minecraft issues: the relay checks Mojang's signature
+ * on the public key and our signature over its random challenge. Only the UUID, IGN, public key with Mojang's signature
+ * and expiry, and the challenge signature leave the client; never a token, session id or game data.
  */
 public final class RelayAuth {
 
-    /** A relay bearer token and when it stops working (epoch ms, as the relay reports it). */
+    /** A relay bearer token and its expiry (epoch ms). */
     public record Token(String value, long expiresAtMs) {
     }
 
-    /** Thrown for every handshake failure, so the caller has one short human-readable reason to show. */
+    /** Every handshake failure, with a short reason to show. */
     public static final class RelayAuthException extends RuntimeException {
         public RelayAuthException(String message) { super(message); }
     }
@@ -52,10 +42,7 @@ public final class RelayAuth {
     private RelayAuth() {
     }
 
-    /**
-     * Runs the whole handshake. Never blocks: every step is a {@link CompletableFuture} on the caller's
-     * executor, so this is safe to start from the relay worker thread and is never on the render thread.
-     */
+    /** Runs the whole handshake asynchronously; never blocks. */
     public static CompletableFuture<Token> authenticate(HttpClient http, String baseUrl) {
         final Minecraft client = Minecraft.getInstance();
         final User user = client == null ? null : client.getUser();
@@ -72,7 +59,6 @@ public final class RelayAuth {
         CompletableFuture<ProfileKeyPair> keyPair = keys.prepareKeyPair().thenApply(optional -> {
             ProfileKeyPair pair = optional.orElse(null);
             if (pair == null) {
-                // Offline/cracked launches and some auth-stripping mods never get one.
                 throw new RelayAuthException("Minecraft never issued this account a chat key");
             }
             if (pair.publicKey().data().hasExpired()) {
@@ -121,13 +107,12 @@ public final class RelayAuth {
                 });
     }
 
-    /** The field, not {@code getProfileKeyPairManager()} - see {@link MinecraftProfileKeysAccessor}'s doc. */
+    /** The field, not {@code getProfileKeyPairManager()}; see {@link MinecraftProfileKeysAccessor}. */
     private static ProfileKeyPairManager keyPairManager(Minecraft client) {
         try {
             return ((MinecraftProfileKeysAccessor) (Object) client).killer560smod$getProfileKeyPairManager();
         } catch (Throwable ignored) {
-            // The mixin config isn't registered, or the field was renamed: the public getter still works for
-            // everyone who isn't running a key-stripping mod.
+            // Mixin not applied or field renamed.
             return client.getProfileKeyPairManager();
         }
     }
@@ -145,7 +130,7 @@ public final class RelayAuth {
         return json.toString();
     }
 
-    /** The relay verifies this as SHA256withRSA over the challenge string's UTF-8 bytes, exactly as issued. */
+    /** SHA256withRSA over the challenge's UTF-8 bytes. */
     private static String sign(PrivateKey privateKey, String challenge) {
         try {
             Signature signature = Signature.getInstance("SHA256withRSA");

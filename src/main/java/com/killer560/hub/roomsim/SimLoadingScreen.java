@@ -10,28 +10,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import com.killer560.hub.compat.McCompat;
 
-/**
- * The sim's own loading screen, held up until the map is actually built.
- *
- * <p>killer560 (2026-09-28): "no room ever loaded. Make sure the room loads before I am actually put into the
- * workd. And make it a custom loading screen."
- *
- * <p>The first half was a real bug. Picking a room from the main menu called into the builder while there was
- * still no world, which took a branch that opened an empty sim and printed "run /simbuild room again once you
- * are in" - so the room was never placed and the message asking him to finish the job himself scrolled past in
- * chat. Building is now queued and runs the moment the world exists.
- *
- * <p>The second half is what makes that honest. A big room is hundreds of thousands of blocks, and the world
- * arrives before any of them are placed, so without this he would be standing in an empty flat world watching a
- * dungeon appear around him. This screen covers that gap: it goes up as the world opens and comes down when the
- * build reports finished, so the first thing he sees is the finished room.
- *
- * <p>It cannot be dismissed with Escape on purpose. Escaping out of it would drop him into exactly the
- * half-built world it exists to hide, which is the confusing state, not a useful escape hatch.
- */
+/** The sim's own loading screen: up as the world opens, down when the build reports finished. Escape cannot close it. */
 public final class SimLoadingScreen extends Screen implements MenuThemedScreen {
 
-    /** The Theme setting this screen follows (ScreenThemes; "Theme Default" = the menu's theme). */
     public static final String THEME_ID = "sim";
 
     @Override
@@ -43,7 +24,7 @@ public final class SimLoadingScreen extends Screen implements MenuThemedScreen {
     @Override
     public int[] themedPanelBounds() { return themedBounds.clone(); }
 
-    /** The bar's value as last drawn, for the testkit (1104-sim-spawnload watches it rise). */
+    /** The bar's value as last drawn, for the testkit. */
     private static volatile float lastDrawn;
 
     public static float lastDrawn() { return lastDrawn; }
@@ -55,7 +36,7 @@ public final class SimLoadingScreen extends Screen implements MenuThemedScreen {
     public SimLoadingScreen(String what) {
         super(Component.literal("Dungeon Sim"));
         this.what = what == null ? "" : what;
-        lastDrawn = SimWorld.progress();   // never the last load's 100% before this one's first frame
+        lastDrawn = SimWorld.progress();   // not the last load's 100%
     }
 
     /** Updates the line under the title - the room being placed, or the block count as it lands. */
@@ -75,8 +56,7 @@ public final class SimLoadingScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        // The menu theme (screen sweep, 2026-10-13): an opaque themed backdrop - it hides the half-built world - and the
-        // menu's panel, header bar and a recessed progress bar.
+        // Opaque themed backdrop: it hides the half-built world.
         MenuStyle.use();
         g.fill(0, 0, this.width, this.height, MenuStyle.WELL);
 
@@ -97,12 +77,7 @@ public final class SimLoadingScreen extends Screen implements MenuThemedScreen {
             ScreenChrome.centered(g, line, panelX + panelW / 2, panelY + 52, MenuStyle.DIM);
         }
 
-        // A real bar. killer560 (2026-09-28): "instead of the moving bar at the bottom [...] make an acttual
-        // progress bar." The earlier sweep was there because I thought the builder could not say how far along
-        // it was without counting the work twice - it can, because every job knows the size of its own box
-        // before it starts. Measured in positions VISITED rather than blocks written: a room is mostly
-        // uncaptured air that gets skipped, so a write-based bar would stall on sparse rooms and race through
-        // dense ones, which is worse than no bar because it looks like it has hung.
+        // Progress counts positions visited, not blocks written: skipped air would make a write-based bar stall.
         int barX = panelX + 20;
         int barW = panelW - 40;
         int barY = panelY + panelH - 32;

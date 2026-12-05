@@ -22,72 +22,33 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * A REAL Catacombs-style miniboss for the dungeon sim: a server-side player entity that Mob ESP recognizes on
- * its own miniboss path, and that can be hit and killed like any other mob.
- *
- * <h2>The contract it has to satisfy</h2>
- * {@code mobesp/MobEspFeature} finds a miniboss with
- * <pre>entity instanceof Player p &amp;&amp; p != client.player &amp;&amp; p.getUUID().version() == 2
- *     &amp;&amp; MINIBOSS_NAMES.contains(p.getName().getString())</pre>
- * so the thing on the CLIENT has to be a {@code Player} instance, with a version-2 UUID, whose name is one of
- * Hypixel's five. Three of those are load-bearing and each one decided part of the design below:
+ * A Catacombs-style miniboss for the sim: a server-side player entity that Mob ESP recognizes (a {@code Player}
+ * with a version-2 UUID and one of Hypixel's miniboss names), hittable and killable like any mob.
  * <ul>
- * <li><b>A client {@code Player} can only come from an AddEntity packet of type {@code PLAYER}.</b>
- * {@code ClientPacketListener.createEntityFromPacket} (26.1.2 bytecode) builds a {@code RemotePlayer} from
- * {@code getPlayerInfo(uuid).getProfile()} for that type - and if the UUID is not already in the client's player
- * info map it logs "Server attempted to add player prior to sending player info" and drops the entity. So a
- * {@link ClientboundPlayerInfoUpdatePacket} with {@code ADD_PLAYER} has to reach the client BEFORE the entity is
- * added to the level. That is exactly what Hypixel does for its NPCs, and why the ESP's check is written around
- * v2 UUIDs in the first place.
- * <li><b>{@code Player.getName()} is the game profile's name and nothing else</b> - {@code getfield gameProfile;
- * GameProfile.name(); Component.literal} - so the name is not a custom name tag, it is the profile, and the
- * profile is what has to read "Shadow Assassin".
- * <li><b>A profile name is capped at 16 characters on the wire.</b> {@code ADD_PLAYER} encodes it with
- * {@code ByteBufCodecs.PLAYER_NAME}, which is {@code stringUtf8(16)}, and singleplayer does NOT skip
- * serialization: {@code Connection$3.initChannel} calls {@code configureInMemoryPipeline} ->
- * {@code configureSerialization}, which installs a real {@code PacketEncoder}/{@code PacketDecoder}. So
- * "Frozen Adventurer" (17 characters) cannot be sent at all - see {@link Name#FROZEN_ADVENTURER}.
+ * <li>A client {@code Player} only comes from a {@code PLAYER} AddEntity packet, which needs the client's player
+ * info first, so {@link ClientboundPlayerInfoUpdatePacket} {@code ADD_PLAYER} is sent before the entity is added.
+ * <li>{@code Player.getName()} is the profile name, and {@code ByteBufCodecs.PLAYER_NAME} caps it at 16 characters
+ * (singleplayer still serializes), so "Frozen Adventurer" cannot be sent ({@link Name#FROZEN_ADVENTURER}).
+ * <li>A {@link FakePlayer} subclass: a bare {@code ServerPlayer} crashes {@code ChunkMap.addEntity} (null
+ * {@code connection.chunkSender}); FakePlayer's no-op packet listener avoids it. Its {@code isInvulnerableTo} and
+ * empty {@code tick()} are undone below.
  * </ul>
- *
- * <h2>Why it is a Fabric {@link FakePlayer} subclass</h2>
- * A bare {@code ServerPlayer} put through {@code addFreshEntity} crashes: {@code ChunkMap.addEntity} sees a
- * {@code ServerPlayer} and calls {@code updatePlayerStatus(player, true)}, which reaches the static
- * {@code ChunkMap.markChunkPendingToSend}, which reads {@code player.connection.chunkSender} with no null check.
- * {@code FakePlayer}'s constructor installs a {@code FakePlayerPacketListener} - a real
- * {@code ServerGamePacketListenerImpl} over a channel-less {@code Connection} whose {@code send} is a no-op - so
- * every one of those paths has something to talk to and nothing is ever transmitted. That is the whole reason to
- * inherit rather than write another one.
- * <p>
- * What {@code FakePlayer} does NOT do is get added to a level, and two of its overrides have to be undone here:
- * {@code isInvulnerableTo} returns a flat {@code true}, and {@code tick()} is empty (see {@link Miniboss#tick}).
- *
- * <h2>Safety</h2>
- * Nothing here is reachable without passing {@link SimState#canAct}: {@link #place} is package-private and its
- * only caller is {@link SimMobs}'s already-gated spawn path, which hands it a {@link ServerLevel} it can only
- * have got from a singleplayer server. This file adds no second door into the sim.
+ * Reachable only through {@link SimMobs}'s gated spawn path ({@link SimState#canAct}).
  */
 public final class SimMiniboss {
 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-simminiboss");
 
-    /**
-     * The five names {@code MobEspFeature.MINIBOSS_NAMES} matches, and the only names worth placing: any other
-     * string produces a player entity the ESP will not look at twice.
-     */
+    /** The five names {@code MobEspFeature.MINIBOSS_NAMES} matches. */
     public enum Name {
         SHADOW_ASSASSIN("Shadow Assassin"),
         LOST_ADVENTURER("Lost Adventurer"),
-        /**
-         * 17 characters, which is one more than {@code ByteBufCodecs.PLAYER_NAME} ({@code stringUtf8(16)}) can
-         * carry, and {@code Player.getName()} reads the profile name only - so there is no way to hand the
-         * client an entity whose {@code getName()} is this. {@link #place} refuses it and says so rather than
-         * placing something the ESP silently ignores.
-         */
+        /** 17 characters, over the 16-character profile name cap; {@link #place} refuses it. */
         FROZEN_ADVENTURER("Frozen Adventurer"),
         DIAMOND_GUY("Diamond Guy"),
         KING_MIDAS("King Midas");
 
-        /** Longest name a game profile can carry over the wire - {@code ByteBufCodecs.PLAYER_NAME}. */
+        /** Longest profile name on the wire ({@code ByteBufCodecs.PLAYER_NAME}). */
         static final int MAX_PROFILE_NAME = 16;
 
         private final String text;
@@ -110,12 +71,7 @@ public final class SimMiniboss {
     private SimMiniboss() {
     }
 
-    /**
-     * Places one miniboss and tells every real client about it. Server thread only.
-     *
-     * @return the placed entity, or null if it could not be placed - in which case the caller is expected to
-     *         fall back to something that does work rather than leaving the room empty
-     */
+    /** Places one miniboss and tells every real client (server thread); null when it cannot be placed, so the caller falls back to a mob. */
     static Placed place(ServerLevel level, BlockPos pos, Name name, double health) {
         if (!name.sendable()) {
             LOGGER.warn("Cannot place a \"{}\": a game profile name is capped at {} characters on the wire"
@@ -125,10 +81,7 @@ public final class SimMiniboss {
         }
         MinecraftServer server = level.getServer();
         if (server.getPlayerList().getPlayers().isEmpty()) {
-            // Nobody to send the ADD_PLAYER profile to. The entity would exist server-side and be dropped by
-            // every client that later saw its AddEntity packet ("Server attempted to add player prior to sending
-            // player info"), which is an invisible, unhittable miniboss - worse than none. Refuse, and let the
-            // caller place a mob instead.
+            // Nobody to send the profile to: clients would drop the AddEntity packet, leaving an invisible miniboss.
             LOGGER.warn("Not placing a miniboss at {}: no player is on the sim server yet to send its profile to",
                     pos);
             return null;
@@ -138,35 +91,22 @@ public final class SimMiniboss {
         try {
             boss = new Miniboss(level, profile);
         } catch (RuntimeException | LinkageError e) {
-            // A ServerPlayer constructor touches the player list, stats and advancements. If any of that ever
-            // stops working, the sim must degrade to a mob rather than take the server tick down with it.
+            // The ServerPlayer constructor touches the player list and advancements; degrade to a mob rather than break the tick.
             LOGGER.warn("Could not build a miniboss player entity; the caller will fall back to a mob", e);
             return null;
         }
-        // The star stand is CONSTRUCTED HERE, one line after the boss, and handed back for the caller to
-        // configure and add.
-        //
-        // Mob ESP resolves a starred stand to the entity at id-1, which is how Hypixel lays them out. The
-        // zombie and skeleton paths get that for free because their stand is built immediately after them,
-        // but the miniboss did not: something on the ServerPlayer path between here and the stand's old
-        // construction site consumed an id, so the sim produced mob 651 with its tag at 653 and the ESP
-        // could not resolve it. Scenario 89 caught it as "idAdjacent=false" on 2026-09-30.
-        //
-        // Reserving the next id by constructing the stand immediately is structural rather than a matter of
-        // ordering luck: whatever allocates later, these two were made back to back and cannot be separated.
+        // Build the star stand right after the boss: Mob ESP resolves a starred stand to the entity at id-1, and
+        // anything allocated between them breaks that.
         ArmorStand tag = new ArmorStand(level, boss.getX(), boss.getY(), boss.getZ());
 
         boss.getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
         boss.setHealth((float) health);
-        // Nothing moves it: Miniboss.tick() runs no physics at all, so the position it is placed at is the
-        // position it keeps. killer560, 2026-09-28, on sim mobs generally: "I would rather just have them
-        // never move".
+        // Miniboss.tick() runs no physics, so it keeps its position.
         boss.setNoGravity(true);
         boss.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0.0f, 0.0f);
 
-        // ADD_PLAYER *first*, and only ADD_PLAYER: with UPDATE_LISTED left out the client's PlayerInfo keeps its
-        // default listed=false, so the miniboss never shows up in the tab list. Sent straight to each real
-        // client's connection because this entity is not in the PlayerList and nothing will broadcast for it.
+        // ADD_PLAYER only, first: without UPDATE_LISTED the miniboss stays out of the tab list. Sent straight to each
+        // real connection since this entity is not in the PlayerList.
         ClientboundPlayerInfoUpdatePacket info = new ClientboundPlayerInfoUpdatePacket(
                 ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER, boss);
         for (ServerPlayer real : server.getPlayerList().getPlayers()) {
@@ -185,31 +125,18 @@ public final class SimMiniboss {
         return new Placed(boss, tag);
     }
 
-    /**
-     * A placed miniboss and the star stand reserved for it.
-     *
-     * <p>The stand is built but NOT added to the level - the caller decides whether this miniboss is starred,
-     * and an unstarred one simply never adds it. What matters is that its entity id was taken immediately
-     * after the boss's, which is the whole reason it is made here rather than where it is used.
-     */
+    /** A placed miniboss and its star stand, built but not added (the caller adds it only when starred). */
     public record Placed(ServerPlayer boss, ArmorStand tag) {
     }
 
-    /**
-     * Withdraws the client-side profile entry of any miniboss whose entity has gone - killed, or cleared by
-     * {@link SimMobs#clear}. Server thread only, called once per server tick from {@link SimMobs}.
-     *
-     * <p>Left undone, the client's {@code playerInfoMap} would keep growing one dead NPC per kill for the whole
-     * session.
-     */
+    /** Withdraws the client profile entry of any miniboss gone (killed or cleared), so the client's {@code playerInfoMap} does not grow; server tick from {@link SimMobs}. */
     static void tick(ServerLevel level) {
         if (PLACED.isEmpty()) return;
         List<UUID> gone = new ArrayList<>();
         for (UUID id : PLACED) {
             Entity entity = level.getEntity(id);
             if (entity == null) {
-                // Missing is gone only where the server ticks entities; elsewhere it may just be unreachable, and
-                // withdrawing its profile then would make it invisible when he comes back.
+                // Missing is gone only where entities tick; elsewhere withdrawing the profile would make it invisible later.
                 BlockPos at = PLACED_AT.get(id);
                 if (at != null && !level.isPositionEntityTicking(at)) continue;
                 gone.add(id);
@@ -232,24 +159,10 @@ public final class SimMiniboss {
         }
     }
 
-    /**
-     * True for a miniboss this class placed.
-     *
-     * <p>Needed because a {@code ServerPlayer} added to a level lands in {@code ServerLevel.players()}
-     * ({@code ServerLevel$EntityCallbacks.onTrackingStart} adds every {@code ServerPlayer} to that list), so
-     * anything in the sim that walks the player list now sees minibosses too. Whatever the list is being used
-     * for - waking a Fel, finding where "the player" is - it means the real one.
-     */
+    /** True for a miniboss or teammate dummy: a {@code ServerPlayer} lands in {@code ServerLevel.players()}, so player-list walks must skip these. */
     static boolean isPlaced(Entity entity) { return entity instanceof Miniboss || SimTeammates.isDummy(entity); }
 
-    /**
-     * A version-2 UUID, which is what {@code MobEspFeature.isMiniboss} tests for and what Hypixel's NPCs carry.
-     *
-     * <p>Not {@code UUID.nameUUIDFromBytes}, which produces version 3, and not {@code UUID.randomUUID}, which
-     * produces version 4 - the version nibble has to be written deliberately. Random rather than derived from
-     * the name, because two minibosses of the same name can stand in one floor and a duplicate UUID is silently
-     * refused by the entity manager.
-     */
+    /** A random version-2 UUID (what {@code MobEspFeature.isMiniboss} tests); random since two same-name minibosses can share a floor and a duplicate UUID is refused. */
     private static UUID npcUuid() {
         byte[] bytes = new byte[16];
         ThreadLocalRandom.current().nextBytes(bytes);
@@ -266,36 +179,22 @@ public final class SimMiniboss {
         return new UUID(msb, lsb);
     }
 
-    /**
-     * The entity. A {@link FakePlayer} for its fake packet listener (see this class's doc), with the three
-     * {@code FakePlayer}/{@code ServerPlayer} behaviors that would make it unfightable taken back out.
-     */
+    /** The entity: a {@link FakePlayer} with the behaviors that would make it unfightable undone. */
     private static final class Miniboss extends FakePlayer {
 
         Miniboss(ServerLevel level, GameProfile profile) {
             super(level, profile);
         }
 
-        /**
-         * <b>This is what makes it killable, and it is not obvious.</b> {@code FakePlayer.isInvulnerableTo}
-         * returns a flat {@code true}; underneath it {@code ServerPlayer.isInvulnerableTo} returns true unless
-         * {@code this.connection.hasClientLoaded()}, and a fake listener never receives the packet that sets
-         * that. Either one alone refuses every hit.
-         */
+        /** Killable only with this: FakePlayer says invulnerable, and ServerPlayer does too unless {@code connection.hasClientLoaded()}, which a fake listener never gets. */
         @Override
         public boolean isInvulnerableTo(ServerLevel level, DamageSource source) { return false; }
 
-        /**
-         * {@code ServerPlayer.hurtServer} asks the victim {@code canHarmPlayer(attacker)} and
-         * {@code ServerPlayer.canHarmPlayer} returns false whenever {@code isPvpAllowed()} is false. Whether an
-         * integrated server has PvP on is not this file's business to depend on, so the answer is fixed here.
-         */
+        /** Fixed true so hits do not depend on the integrated server's PvP setting. */
         @Override
         public boolean canHarmPlayer(Player other) { return true; }
 
-        /** {@code ChunkMap$TrackedEntity.updatePlayer} never sends a spectator to anyone, and
-         *  {@code Player.isPickable()} is false for one - a spectating miniboss would be invisible and
-         *  unclickable. Fixed rather than inherited from a game mode nothing here sets. */
+        /** A spectator is never sent to clients and is not pickable. */
         @Override
         public boolean isSpectator() { return false; }
 
@@ -303,24 +202,14 @@ public final class SimMiniboss {
         public boolean isCreative() { return false; }
 
         /**
-         * A deliberately tiny tick, and it must not be empty.
-         *
-         * <p>{@code FakePlayer.tick()} is empty, which is what keeps a fake player out of every
-         * {@code ServerPlayer.tick} path that wants a real connection. But the damage cooldown counter is
-         * decremented in a tick and <b>only</b> in {@code ServerPlayer.tick} for a player:
-         * {@code LivingEntity.baseTick} guards its own decrement with {@code !(this instanceof ServerPlayer)}
-         * (verified in the 26.1.2 bytecode). With nothing decrementing it, {@code invulnerableTime} sticks at 20
-         * after the first hit and {@code LivingEntity.hurtServer}'s {@code invulnerableTime > 10} branch then
-         * refuses every later hit of the same size ({@code amount <= lastHurt}) - so the miniboss would take
-         * exactly one hit and become immortal. That bug is invisible in any test that only hits it once.
-         *
-         * <p>No physics, no AI, no movement: see {@link #place}.
+         * Must not be empty: {@code LivingEntity.baseTick} skips the invulnerableTime decrement for a
+         * {@code ServerPlayer}, so without it the miniboss would take one hit and then refuse every later one.
+         * No physics, AI or movement.
          */
         @Override
         public void tick() {
             if (isDeadOrDying()) {
-                // Removal is done here rather than inside die(), so nothing is torn down in the middle of the
-                // damage path that is still using it.
+                // Removed here, not in die(), so nothing is torn down mid damage path.
                 discard();
                 return;
             }
@@ -332,18 +221,11 @@ public final class SimMiniboss {
             }
         }
 
-        /**
-         * No vanilla player death. {@code ServerPlayer.die} broadcasts a death message to the real player
-         * through {@code PlayerList.broadcastSystemMessage}, sends a combat-kill packet down a connection that
-         * drops everything, and leaves the corpse lying there waiting for a respawn that can never come. The
-         * miniboss just stops existing, which is what Hypixel's NPC minibosses do - {@link #tick} removes it on
-         * the next server tick.
-         */
+        /** No vanilla player death (it would broadcast a death message and leave a corpse); {@link #tick} removes it next server tick. */
         @Override
         public void die(DamageSource source) {
             this.dead = true;
-            // super.die is skipped, so the AFTER_DEATH hook SimMobs reads kills from never fired: a killed miniboss
-            // was only counted dead after ten seconds missing, and King Midas' room read uncleared.
+            // super.die is skipped, so fire the AFTER_DEATH hook SimMobs reads kills from.
             net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.invoker().afterDeath(this, source);
         }
     }

@@ -29,16 +29,14 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * The Dungeon Sim menu's Multiplayer entry (co-op phase 2, docs/SIM-COOP.md "Multiplayer"): Create a room, Join one
- * (the relay's public list, a password for a locked one, an address, or a LAN world), and the Session page - the owner's
- * players with Kick, what guests may ask for and Close Room; a guest's requests and Leave. A guest sees only the
- * Session page: the builders are the owner's.
+ * The Dungeon Sim menu's Multiplayer entry (docs/SIM-COOP.md): Create a room, Join one (relay list, address or LAN world),
+ * and the Session page (owner: players, Kick, guest permissions, Close Room; guest: requests and Leave).
  */
 public final class SimMultiplayerScreen extends Screen {
 
     enum View { CREATE, JOIN, SESSION, INVITE }
 
-    /** One listed room, as the relay gave it; {@code mc} is the host's Minecraft version (every version is listed). */
+    /** One listed room, as the relay gave it; {@code mc} is the host's Minecraft version. */
     record Room(String id, String owner, String name, boolean locked, int players, int max, String modVersion,
                 int protocol, String mode, String mc, String path) {
         /** A room on another Minecraft version: vanilla refuses a different network protocol, so Join is blocked. */
@@ -46,7 +44,7 @@ public final class SimMultiplayerScreen extends Screen {
     }
 
     private static final int ROW = 22;
-    /** Client ticks between two automatic room list fetches while Join is open (free plan: no faster). */
+    /** Client ticks between two automatic room list fetches while Join is open. */
     private static final int LIST_EVERY = 20 * 30;
 
     private final Screen parent;
@@ -304,11 +302,7 @@ public final class SimMultiplayerScreen extends Screen {
         join(r.id(), r.name(), password, null);
     }
 
-    /**
-     * {@code invite}: a received invite's key, which skips the password (phase 3). The relay proxy first; only when it is
-     * refused as full for the month or cannot be reached, and only in a Share My IP room, the guest is asked to confirm a
-     * direct connection (its own address will show to the host) and only then joins that way. Never silently.
-     */
+    /** {@code invite} is a received invite's key (skips the password). Relay proxy first; a direct connection only after the guest confirms, in a Share My IP room. */
     void join(String roomId, String roomName, String password, String invite) {
         say("Joining " + roomName + "...", MenuStyle.TXT_SOFT);
         SimRooms.join(roomId, password, invite, false).whenComplete((rep, err) -> Minecraft.getInstance().execute(() -> {

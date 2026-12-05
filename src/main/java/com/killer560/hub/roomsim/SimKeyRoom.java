@@ -17,19 +17,14 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The rooms of the sim floor that hold a key, as Hypixel's room in front of a wither door (or the Blood door) does
- * (killer560, 2026-10-20: "Any room before a wither door is insta cleared, then you can no longer get a wither key").
- * Armed by a floor with mobs ({@link SimMobFloor}, one room per key the floor needs) or by a test
- * ({@link #armForTest}); nothing happens for a room that is not armed.
- *
- * <p>Judged on the SERVER from the server player's own positions (the sim emulates Hypixel's server):
+ * The sim floor's key rooms, as Hypixel's room in front of a wither or Blood door. Armed by a floor with mobs
+ * ({@link SimMobFloor}) or a test ({@link #armForTest}); nothing happens for an unarmed room. Judged on the SERVER from
+ * the server player's positions:
  * <ul>
- *   <li>a key room's first entry by a teleport (a jump of more than {@link #TELEPORT_BLOCKS} in one server tick - an
- *       etherwarp, an Instant Transmission) insta clears it, as the insta-clear tracker's evidence has Hypixel do for a
- *       room nobody has been in: it is marked cleared with its mobs standing, and its key is LOST;</li>
+ *   <li>a first entry by teleport (a jump over {@link #TELEPORT_BLOCKS} in one server tick) insta clears the room with
+ *       its mobs standing, and its key is LOST;</li>
  *   <li>a first entry on foot changes nothing: the room clears when its last starred mob dies
- *       ({@code SimMobs.markClearedRooms}), and then its key (Wither, or Blood for the room before the Blood door) drops
- *       where that mob stood ({@link SimKeys#drop}), to be picked up with Hypixel's "has obtained Wither Key!" line.</li>
+ *       ({@code SimMobs.markClearedRooms}) and its key drops where that mob stood ({@link SimKeys#drop}).</li>
  * </ul>
  */
 public final class SimKeyRoom {
@@ -37,15 +32,11 @@ public final class SimKeyRoom {
     private static final Logger LOGGER = ModLog.get("killer560smod-sim");
     /** A move longer than this in one server tick is a teleport, not a step (sprint-jumping covers under 1). */
     static final double TELEPORT_BLOCKS = 2.5;
-    /**
-     * Server ticks he stands in the TILE in front of a key room's door until Hypixel has made the key room's mobs
-     * (keyroom-insta-1202: it looks every 10 ticks). A wither door opened before that finds no mob behind it: the room
-     * counts as cleared and its key is lost. Each armed room draws 1 to this many.
-     */
+    /** Server ticks the player stands in the tile in front of a key room's door until Hypixel has made its mobs (it looks every 10 ticks); a door opened sooner loses the key. Each armed room draws 1 to this many. */
     static final int MADE_TICKS_MAX = 11;
-    /** Server ticks he stands next door until Hypixel's map shows a room (his 11-22 runs: 392-756 ms after the landing). */
+    /** Server ticks the player stands next door until Hypixel's map shows a room. */
     static final int SEEN_TICKS = 8;
-    /** The longest of those flips (756 ms): each armed room draws its own delay in SEEN_TICKS..SEEN_TICKS_MAX. */
+    /** The longest map delay: each armed room draws its own in SEEN_TICKS..SEEN_TICKS_MAX. */
     static final int SEEN_TICKS_MAX = 15;
 
     /** One armed room. */
@@ -76,8 +67,7 @@ public final class SimKeyRoom {
         final int seenAfter = java.util.concurrent.ThreadLocalRandom.current().nextInt(SEEN_TICKS, SEEN_TICKS_MAX + 1);
         volatile long revealTick = -1;
         volatile long clickTick = -1;
-        /** An insta room with no key (autopilot-menu-1126): {@link #before} holds every room next door, standing in one
-         *  for {@link #seenAfter} ticks shows it, and a first teleport in before that clears it with its mobs standing. */
+        /** An insta room with no key: {@link #before} holds every room next door, standing in one for {@link #seenAfter} ticks shows it, and a first teleport in before that clears it with its mobs standing. */
         boolean keyless;
 
         Armed(String name, boolean blood, List<int[]> boxes) {
@@ -101,7 +91,7 @@ public final class SimKeyRoom {
         }
     }
 
-    /** For tests (instaquiz-1129): the sim's map is held back, as Hypixel's map item is read a few ticks into the run. */
+    /** Tests: the sim's map is held back, as Hypixel's map item is read a few ticks into the run. */
     private static volatile boolean mapHeld;
 
     public static void holdMapForTest(boolean held) {
@@ -125,27 +115,16 @@ public final class SimKeyRoom {
         ServerTickEvents.END_SERVER_TICK.register(SimKeyRoom::tick);
     }
 
-    /**
-     * Arms {@code roomName} as the floor's (only) Wither Key room. Client thread (reads the live map). @return false when
-     * the sim cannot act or the room is not on the map
-     */
+    /** Arms {@code roomName} as the floor's (only) Wither Key room. Client thread. Returns false when the sim cannot act or the room is not on the map. */
     public static boolean armForTest(Minecraft client, String roomName) {
         ARMED.clear();
         return arm(client, roomName, false);
     }
 
-    /**
-     * Arms {@code roomName} beside any room already armed: its key is a Blood Key when {@code blood}. Client thread.
-     * @return false when the sim cannot act or the room is not on the map
-     */
+    /** Arms {@code roomName} beside any room already armed (a Blood Key when {@code blood}). Client thread. Returns false when the sim cannot act or the room is not on the map. */
     static boolean arm(Minecraft client, String roomName, boolean blood) { return arm(client, roomName, blood, null, -1); }
 
-    /**
-     * {@link #arm} for a floor with mobs: {@code beforeRoom} is the room before it on the path to Blood and {@code doorIn}
-     * the door between. Once he has stood in that room with that door open the key room is DISCOVERED, and a teleport into
-     * it no longer insta clears it - the evidence (insta-clear.json, 2026-10-20) is an etherwarp into an undiscovered room
-     * insta clearing it 13 times of 15 and into a discovered one 1 of 75.
-     */
+    /** {@link #arm} for a floor with mobs: {@code beforeRoom} is the room before it on the path to Blood, {@code doorIn} the door between. Once the player has stood there with the door open the key room is DISCOVERED and a teleport in no longer insta clears it. */
     static boolean arm(Minecraft client, String roomName, boolean blood, String beforeRoom, int doorIn) {
         if (!SimState.canAct(client) || roomName == null) return false;
         DungeonLayout layout = DungeonLayout.capture();
@@ -185,11 +164,7 @@ public final class SimKeyRoom {
 
     public static void disarm() { ARMED.clear(); flipAtClickForTest = false; }
 
-    /**
-     * For tests (autopilot-menu-1126): arms {@code roomName} as an insta room with no key, beside anything armed already: a
-     * first entry by teleport while no room next door has held him for the map delay clears it outright (Hypixel, by his
-     * insta-clear.json). Client thread. @return false when the sim cannot act or the room is not on the map
-     */
+    /** Tests: arms {@code roomName} as an insta room with no key: a first entry by teleport before the map delay clears it outright. Client thread. Returns false when the sim cannot act or the room is not on the map. */
     public static boolean armInstaForTest(Minecraft client, String roomName) {
         if (!SimState.canAct(client) || roomName == null) return false;
         DungeonLayout layout = DungeonLayout.capture();
@@ -218,19 +193,13 @@ public final class SimKeyRoom {
         return a != null && a.keyless && !a.discovered && !a.entered && !a.lost;
     }
 
-    /**
-     * For tests (ap-witherkey-1122): arms {@code roomName} alone, with {@code beforeRoom} the room before it and
-     * {@code doorIn} the door between. Client thread. @return false when the sim cannot act or a room is not on the map
-     */
+    /** Tests: arms {@code roomName} alone, with {@code beforeRoom} before it and {@code doorIn} between. Client thread. Returns false when the sim cannot act or a room is not on the map. */
     public static boolean armForTest(Minecraft client, String roomName, String beforeRoom, int doorIn) {
         ARMED.clear();
         return arm(client, roomName, false, beforeRoom, doorIn);
     }
 
-    /**
-     * For {@code KeyRooms.unmadeBehind}: whether this armed key room's mobs are made (the sim's stand there from the
-     * start, so the client cannot tell by looking), or null when it is not armed with a door in.
-     */
+    /** For {@code KeyRooms.unmadeBehind}: whether this armed key room's mobs are made (they stand there from the start), or null when it is not armed with a door in. */
     public static Boolean made(String roomName) {
         Armed a = roomName == null || ARMED.isEmpty() ? null : ARMED.get(key(roomName));
         if (a == null || a.doorIn < 0) {
@@ -239,9 +208,7 @@ public final class SimKeyRoom {
         return a.made || a.entered || a.lost || a.dropped;
     }
 
-    /**
-     * For tests (keyroom-insta-1202): this armed room's mobs are made {@code ticks} server ticks after he enters the tile in front of its door.
-     */
+    /** Tests: this armed room's mobs are made {@code ticks} server ticks after the player enters the tile in front of its door. */
     public static boolean madeAfterForTest(String roomName, int ticks) {
         Armed a = roomName == null ? null : ARMED.get(key(roomName));
         if (a == null || a.front == null) return false;
@@ -268,10 +235,7 @@ public final class SimKeyRoom {
                 + "|" + a.revealTick + "|" + a.clickTick;
     }
 
-    /**
-     * The door with these blocks was clicked open with a key (SimDoors, server thread): the first click on an armed room's
-     * door is stamped and logged against the tick that room's mobs were made.
-     */
+    /** The door with these blocks was clicked open (SimDoors, server thread): the first click on an armed room's door is stamped and logged against the tick its mobs were made. */
     static void doorClicked(MinecraftServer server, List<BlockPos> blocks) {
         for (Armed a : ARMED.values()) {
             if (a.doorIn < 0 || a.clickTick >= 0) continue;
@@ -291,10 +255,7 @@ public final class SimKeyRoom {
 
     private static volatile boolean flipAtClickForTest;
 
-    /**
-     * Test hook (testkit 1129-sim-ap-keylost): an armed room is insta cleared at its door's click even when its mobs
-     * were made, so a case can judge what the mod does after such a loss.
-     */
+    /** Test hook: an armed room is insta cleared at its door's click even when its mobs were made. */
     public static void flipAtClickForTest(boolean on) {
         flipAtClickForTest = on;
     }
@@ -310,7 +271,7 @@ public final class SimKeyRoom {
 
     private static volatile double dropFarForTest;
 
-    /** Test hook (testkit 1122-sim-ap-keyrace): a dropped key lands this many blocks further from the player than its mob stood (0 = off). */
+    /** Test hook: a dropped key lands this many blocks further from the player than its mob stood (0 = off). */
     public static void dropFarForTest(double blocks) {
         dropFarForTest = blocks;
     }
@@ -323,8 +284,7 @@ public final class SimKeyRoom {
         Vec3 pos = new Vec3(at[0], at[1], at[2]);
         var player = Minecraft.getInstance().player;
         if (dropFarForTest > 0 && player != null) {
-            // Away from him (along an axis when he stands on the spot), staying in the mob's room: a random floor can put
-            // the key in a wall, where no run could reach it.
+            // Away from the player (along an axis when he stands on the spot), inside the mob's room: a key in a wall is unreachable.
             Vec3 away = pos.subtract(player.position()).multiply(1, 0, 1);
             DungeonLayout layout = DungeonLayout.capture();
             int room = layout.roomAtWorld(pos.x, pos.z);

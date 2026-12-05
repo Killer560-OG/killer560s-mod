@@ -11,70 +11,37 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.killer560.hub.util.ModLog;
 
 /**
- * Which way round a captured room was when it was captured.
- *
- * <h2>The bug this exists for</h2>
- *
- * <p>A room's secret coordinates in the room database are relative to that room's CANONICAL orientation - the
- * one Hypixel's own data is written in. Live on Hypixel that is not a problem: {@code findRotationAndCorner}
- * reads the blue terracotta marker off the real roof, and {@code toRealCoord} turns the database's numbers by
- * exactly that much.
- *
- * <p>The sim had no equivalent. It pasted a captured room at whatever rotation the generator chose and handed
- * {@code toRealCoord} that rotation alone - as though every capture had been taken with the room already
- * canonical. They were not. A capture is taken from whatever instance he happened to walk through, and Hypixel
- * turns rooms freely, so each capture carries its own arbitrary quarter turn.
- *
- * <p>Measured across his 135 captures on 2026-09-29: only 34 are canonical. <b>88 are turned</b>, so in those
- * rooms every chest, bat, item and marker the sim placed was in the wrong corner.
- *
- * <h2>How Hypixel does it, and why the sim cannot just copy it</h2>
- *
- * <p>Live, there is exactly one mechanism: {@code LiveMapFeature.findRoomRotation} reads the blue terracotta
- * roof marker through {@link RoomDatabase#findRotationAndCorner}. There is no secret matching, no door check
- * and no per-room table. A room whose marker is not found yet ("No blue-terracotta corner marker ...") is
- * simply left without a rotation - no waypoints, no solver - and retried once a second until the roof chunk
- * and roof height read right, at which point the waypoints appear. The single exception is Fairy, which has
- * no marker by design and is fixed at rotation 0 by its room TYPE. So a real Hypixel room always ends up
- * answered by its marker, because a real Hypixel room always has one.
- *
- * <p>A capture is not guaranteed to. Some were taken with the roof corner missing, and some - see below - are
- * not even the right shape. So the capture side weighs every piece of evidence it has instead of one.
+ * Which way round a captured room was when it was captured. The database's secret coordinates are in the room's
+ * canonical orientation, but each capture carries its own arbitrary quarter turn (most are turned), so the sim adds
+ * this turn to the paste rotation before calling {@code toRealCoord}. Live, the roof marker alone decides
+ * ({@code LiveMapFeature.findRoomRotation}, Fairy fixed at 0 by type); a capture may lack its marker or have the wrong
+ * shape, so this weighs all the evidence. Never runs on Hypixel.
  *
  * <h2>The evidence, all read from the capture</h2>
  *
  * <ol>
- *   <li><b>The roof marker</b> ({@value #MARKER_VOTES} votes). Blue terracotta at one corner of the tile area at
- *       the roof line, in the same corner order as {@link RoomDatabase#findRotationAndCorner}. Two marked
- *       corners give one vote each; three or four (blue terracotta used as roof MATERIAL) give nothing.</li>
- *   <li><b>The lapis corner</b> ({@value #LAPIS_VOTES} vote). The roof corners of a Catacombs room carry
- *       redstone blocks, and where a lapis block appears it is DIAGONALLY OPPOSITE the blue terracotta - in
- *       every capture where both are present (measured 2026-10-04 by {@code tools/layoutsim/rotation.sh};
- *       see docs/SIM.md). So a lapis corner names the marker's corner even when the marker itself was not
- *       captured. Worth less than the marker because it is an observation about the captures, not a rule any
- *       Hypixel-side code relies on.</li>
- *   <li><b>The database's secrets</b> (one vote per secret that lands). Every chest secret is turned each of the
- *       four ways and checked for a chest or trapped chest in the capture, every wither essence and redstone
- *       key for a player head. Bats and items are left out: neither is a block. A secret below or above the
- *       captured band says nothing and is skipped.</li>
- *   <li><b>The shape veto.</b> The database's own secret coordinates bound the room's canonical size, so on a
- *       long room a quarter turn that would lay them across the short side is impossible whatever the other
- *       evidence says. Only the rotations that survive this are voted on.</li>
+ *   <li><b>The roof marker</b> ({@value #MARKER_VOTES} votes). Blue terracotta at a tile-area corner at the roof line,
+ *       in the corner order of {@link RoomDatabase#findRotationAndCorner}. Two marked corners give one vote each;
+ *       three or four (blue terracotta as roof material) give nothing.</li>
+ *   <li><b>The lapis corner</b> ({@value #LAPIS_VOTES} vote). A lapis roof corner is diagonally opposite the marker in
+ *       every capture holding both (docs/SIM.md), so it names the marker's corner when the marker was not captured.
+ *       Worth less because no Hypixel code relies on it.</li>
+ *   <li><b>The database's secrets</b> (one vote per secret that lands). Each chest secret is turned all four ways and
+ *       checked for a chest in the capture, each wither essence and redstone key for a player head. Bats and items
+ *       are not blocks; a secret outside the captured y band is skipped.</li>
+ *   <li><b>The shape veto.</b> The secrets bound the room's canonical size, so on a long room a turn that lays them
+ *       across the short side is impossible. Only surviving rotations are voted on.</li>
  * </ol>
  *
  * <p>The rotation with the most votes wins outright, or there is no winner and 0 is used.
  *
  * <h2>Uncertain</h2>
  *
- * <p>A room is {@link #isUncertain uncertain} when there is no outright winner, when the winner rests on fewer
- * than two votes, when any source prefers a different rotation, or when the marker or the secrets point ONLY
- * at a rotation the shape veto forbids. That last one is not a tie to be broken: it is a capture laid along the
- * wrong axis or anchored a tile off, holding one tile of this room and a tile of its neighbor - the same fault
- * {@link RoomTileAudit} refuses when the neighbor happens to be captured too. No rotation is right for such a
- * capture, and a route recorded in it cannot match Hypixel until it is captured again.
- *
- * <p>Live on Hypixel none of this runs: the live map reads the real roof, and this class is only consulted for a
- * captured room in the sim.
+ * <p>A room is {@link #isUncertain uncertain} when there is no outright winner, the winner has fewer than two votes,
+ * any source prefers another rotation, or the marker or secrets point ONLY at a rotation the veto forbids. That last
+ * is a capture laid along the wrong axis or anchored a tile off (one tile of this room, one of a neighbor, as
+ * {@link RoomTileAudit} refuses): no rotation is right, and a route recorded in it cannot match Hypixel until it is
+ * captured again.
  */
 public final class RoomCaptureRotation {
 
@@ -86,18 +53,18 @@ public final class RoomCaptureRotation {
     /** Votes for a single lapis roof corner, read as the marker's diagonal. */
     static final int LAPIS_VOTES = 1;
 
-    /** Derived once per room and kept - it is a property of the capture file, which does not change. */
+    /** Derived once per room: a property of the capture file. */
     private static final Map<String, Verdict> CACHE = new ConcurrentHashMap<>();
 
     private RoomCaptureRotation() {
     }
 
     /**
-     * Everything that was weighed for one capture, and the answer.
+     * Everything weighed for one capture, and the answer.
      *
      * @param degrees    the capture's turn, added to the paste rotation before any database coordinate is
      *                   translated - what {@link #of} returns
-     * @param uncertain  whether that answer should be doubted; see the class doc
+     * @param uncertain  whether the answer is in doubt; see the class doc
      * @param reason     why it is uncertain, or how it was settled when it is not
      * @param marker     rotations named by blue terracotta at the roof line (raw, before the shape veto)
      * @param lapis      rotations named by a lapis corner's diagonal (raw)
@@ -140,20 +107,14 @@ public final class RoomCaptureRotation {
         Verdict cached = CACHE.get(room.name);
         if (cached != null) return cached;
         Verdict v = derive(room);
-        // Not cached until the room database is loaded: without it there are no secrets and no shapes to vote
-        // with, and a verdict made from the roof alone called Market, Fairy and Mage uncertain in the reference
-        // (2026-10-04), where nothing had loaded the database yet.
+        // Not cached before the room database loads: a verdict from the roof alone calls rooms uncertain.
         if (com.killer560.hub.roomdatabase.RoomDatabase.isReady()) {
             CACHE.put(room.name, v);
         }
         return v;
     }
 
-    /**
-     * The full verdict for a room by name, or null when no capture of that name is loaded.
-     *
-     * <p>Same cache as {@link #of}, so this can never disagree with the rotation the sim published.
-     */
+    /** The full verdict for a room by name (same cache as {@link #of}), or null when no such capture is loaded. */
     public static Verdict verdict(String roomName) {
         if (roomName == null) return null;
         Verdict cached = CACHE.get(roomName);
@@ -162,13 +123,9 @@ public final class RoomCaptureRotation {
     }
 
     /**
-     * Whether this room's capture rotation is still in doubt after every piece of evidence was weighed - for
-     * Auto Routes to warn before a route is recorded there, since a route recorded at a wrong capture rotation
-     * replays turned on Hypixel.
-     *
-     * <p><b>Sim only.</b> On Hypixel the rotation is read live off the real roof and this says nothing about it.
-     * {@code false} for a room with no capture loaded (nothing to doubt), and for Fairy, whose rotation is 0 by
-     * the same rule the live map uses. {@link #verdict(String)}{@code .reason()} says why when it is true.
+     * Whether the capture rotation is still in doubt, for Auto Routes to warn before recording (a route recorded at
+     * a wrong rotation replays turned on Hypixel). Sim only. {@code false} for a room with no capture and for Fairy;
+     * {@link #verdict(String)}{@code .reason()} says why when true.
      */
     public static boolean isUncertain(String roomName) {
         Verdict v = verdict(roomName);
@@ -178,7 +135,7 @@ public final class RoomCaptureRotation {
     /** For Auto Routes' recording warning: the same answer as {@link #isUncertain(String)}. */
     public static boolean uncertainForRecording(RoomLibrary.Room room) { return room != null && isUncertain(room.name); }
 
-    /** Forget everything - for a room library reload, and for tests that rewrite captures. */
+    /** For a room library reload and tests that rewrite captures. */
     public static void clearCache() { CACHE.clear(); }
 
     private static Verdict derive(RoomLibrary.Room room) {
@@ -200,9 +157,7 @@ public final class RoomCaptureRotation {
             allowed = allFour();
         }
 
-        // Fairy has no marker by design, and the live map fixes it at 0 by room TYPE
-        // (LiveMapFeature.findRoomRotation). Answering the same way is what makes a route recorded there agree
-        // with Hypixel, so this is not a guess to be doubted.
+        // Fairy has no marker; the live map fixes it at 0 by type, so a route recorded there agrees with Hypixel.
         if (entry != null && "FAIRY".equalsIgnoreCase(entry.type) && marker.isEmpty()) {
             return log(new Verdict(room.name, 0, false, "Fairy: no marker by design, rotation 0 as on Hypixel",
                     marker, lapis, allowed, hits, tested, new int[4]));
@@ -345,13 +300,9 @@ public final class RoomCaptureRotation {
     }
 
     /**
-     * How many of the database's chest, wither essence and redstone key secrets land on their block at each
-     * rotation, written into {@code hits} (index {@code degrees / 90}).
-     *
-     * <p>A chest secret must be a chest or trapped chest; a wither essence or a redstone key is a player head
-     * (checked in the captures: every redstone key position in Golden Oasis, Redstone Crypt and Redstone Key
-     * is a {@code player_head} at the answer the marker gives, never a lever, which is what this used to look
-     * for). Skeleton skulls are decoration and do not count.
+     * How many chest, wither essence and redstone key secrets land on their block at each rotation, written into
+     * {@code hits} (index {@code degrees / 90}). A chest secret must be a chest; an essence or key a player head
+     * (never a lever). Skeleton skulls are decoration.
      *
      * @return how many secrets sit in the captured y band and so could be checked at all
      */
@@ -369,12 +320,12 @@ public final class RoomCaptureRotation {
         int tested = 0;
         for (RoomEntry.Pos p : list) {
             if (p.y < room.minY || p.y > room.maxY) {
-                continue;   // below the captured band: missing from the capture, which says nothing
+                continue;   // outside the captured band says nothing
             }
             tested++;
             for (int degrees = 0; degrees < 360; degrees += 90) {
-                // The database's frame is the capture's own dimensions, un-rotated: a quarter turn swaps them.
-                // The database measures from the tile corner; the capture window starts one wall outside it.
+                // The database's frame is the capture's dimensions un-rotated (a quarter turn swaps them), measured
+                // from the tile corner; the capture starts one wall outside it.
                 int frameX = (degrees == 90 || degrees == 270) ? room.sizeZ : room.sizeX;
                 int frameZ = (degrees == 90 || degrees == 270) ? room.sizeX : room.sizeZ;
                 int[] local = RoomPlacer.rotateLocal(p.x + room.margin, p.z + room.margin, frameX, frameZ,
@@ -389,9 +340,8 @@ public final class RoomCaptureRotation {
     }
 
     /**
-     * A diagnosis, never an answer: when no secret lands at any rotation, whether they land with the room moved
-     * one tile in some direction - the signature of a capture box anchored a tile off, so that it holds one tile
-     * of the room and one of its neighbor. Balcony does exactly this (both chests land at 180 one tile west).
+     * A diagnosis, never an answer: when no secret lands at any rotation, whether they land with the room moved one
+     * tile, the signature of a capture box anchored a tile off.
      *
      * @return a sentence for the log, or null when no shift lands anything either
      */
@@ -436,15 +386,9 @@ public final class RoomCaptureRotation {
     }
 
     /**
-     * The corners of the room's TILE area that carry the blue terracotta marker, at the roof line, as
-     * rotations; empty when there is none.
-     *
-     * <p>Checked at the roof and not anywhere in the column, because blue terracotta is also an ordinary
-     * decorative block: scanning the whole height found two or more "markers" in nine rooms.
-     *
-     * <p>The corner order matches {@link RoomDatabase#findRotationAndCorner} exactly: north-west, north-east,
-     * south-east, south-west, giving 0, 90, 180, 270. If those two ever disagree the secrets move, so they are
-     * written the same way round deliberately.
+     * The tile-area corners carrying the blue terracotta marker at the roof line, as rotations; empty when none.
+     * Checked at the roof only, since blue terracotta is also decoration. The corner order must match
+     * {@link RoomDatabase#findRotationAndCorner}: north-west, north-east, south-east, south-west = 0, 90, 180, 270.
      */
     private static List<Integer> markerCorners(RoomLibrary.Room room) {
         int[][] corners = corners(room);
@@ -461,10 +405,8 @@ public final class RoomCaptureRotation {
     }
 
     /**
-     * The rotations named by a lapis roof corner: the corner diagonally opposite a lapis block is where the
-     * marker belongs. Each corner column is read down from the top to its first redstone block, lapis block or
-     * blue terracotta - the three blocks a room's roof corners are made of - so terrain above the room does not
-     * count and the corner's own roof block does.
+     * The rotations named by a lapis roof corner (the marker belongs diagonally opposite). Each corner column is read
+     * down to its first redstone block, lapis or blue terracotta, so terrain above the room does not count.
      */
     private static List<Integer> lapisCorners(RoomLibrary.Room room) {
         int[][] corners = corners(room);
@@ -493,15 +435,7 @@ public final class RoomCaptureRotation {
         };
     }
 
-    /**
-     * The highest y at which any of the four corner columns holds the MARKER.
-     *
-     * <p>This used to be the highest y holding anything other than air, on the reasoning that that is the roof.
-     * It stopped being true when captures got taller: an the reference preset has terrain and structure above the
-     * rooms, so "the highest non-air block in a corner column" can be a hundred blocks above the roof with no
-     * marker anywhere near it. Redstone Warrior was exactly that - a corner column occupied at y114 and the
-     * marker down at the real roof. Taking the HIGHEST marker still prefers the roof over decoration lower down.
-     */
+    /** The highest y at which any corner column holds the marker (not the highest non-air: terrain can stand above the roof). */
     private static int roofLine(RoomLibrary.Room room, int[][] corners) {
         for (int y = room.maxY; y >= room.minY; y--) {
             for (int[] c : corners) {
@@ -527,15 +461,10 @@ public final class RoomCaptureRotation {
 
     private static String perRotation(int[] values) { return Verdict.perRotation(values); }
 
-    /** Tiles across, from a captured size - 33 is one tile, 65 two, 129 four. */
+    /** Tiles across a captured size (33 is one, 65 two, 129 four). */
     private static int tiles(int size) { return (size - 1) / (RoomLibrary.TILE + 1); }
 
-    /**
-     * How far the database's secrets reach from the room's corner, as {@code {maxX, maxZ}}, or null.
-     *
-     * <p>Every secret list counts, not just chests: the question is how big the room is in the database's own
-     * frame, and a bat or an item marks that out as well as a chest does. Y is irrelevant here.
-     */
+    /** How far the database's secrets (every list, bats and items too) reach from the room's corner, as {@code {maxX, maxZ}}, or null. */
     private static int[] secretSpan(RoomEntry entry) {
         if (entry == null || entry.secretCoords == null) return null;
         int maxX = -1;
@@ -554,28 +483,20 @@ public final class RoomCaptureRotation {
 
     private static List<RoomEntry.Pos> nullToEmpty(List<RoomEntry.Pos> list) { return list == null ? List.of() : list; }
 
-    /**
-     * Whether the database's secrets still land inside the capture once turned by {@code degrees}.
-     *
-     * <p>A bound, not a placement: it asks only whether the room is the right shape for them. That is enough
-     * to rule out a quarter turn on a long room - the roof marker named one for Waterfall, Skull and Purple
-     * Flags on his 2026-09-30 floor and the secrets fell out of the room - and it rules out nothing on a square
-     * one.
-     */
+    /** Whether the secrets still land inside the capture turned by {@code degrees}: a shape bound that rules out a quarter turn on a long room and nothing on a square one. */
     private static boolean secretsFitTheCapture(RoomLibrary.Room room, RoomEntry entry, int degrees) {
         int[] span = secretSpan(entry);
         if (span == null) {
-            return true;   // nothing to measure against is not a reason to reject a rotation
+            return true;
         }
         boolean quarter = degrees == 90 || degrees == 270;
         int alongX = quarter ? span[1] : span[0];
         int alongZ = quarter ? span[0] : span[1];
-        // The capture takes in one column of wall on each side, so its own size is the tile area plus the
-        // margins; a secret embedded in a wall is allowed for by the same tolerance SimSecrets uses.
+        // The capture size includes the wall margins; the tolerance allows a secret embedded in a wall.
         return alongX < room.sizeX + OUTSIDE_TOLERANCE && alongZ < room.sizeZ + OUTSIDE_TOLERANCE;
     }
 
-    /** The same tolerance {@code SimSecrets} places with - a few real secrets sit inside a room's wall. */
+    /** The tolerance {@code SimSecrets} places with: a few real secrets sit inside a wall. */
     private static final int OUTSIDE_TOLERANCE = 2;
 
 }

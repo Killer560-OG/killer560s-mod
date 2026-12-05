@@ -35,12 +35,10 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Sim invites, the receiver's side (coopsim phase 3; contract in docs/SIM-COOP.md "Invites"): while "Receive Sim
- * Invites" is ON the client keeps ONE hibernating relay socket ({@code /simreach}) through which a room owner's invite
- * arrives. Connected lazily from a client tick (never at boot), backed off 5 s .. 10 min on failure, reconnected on an
- * account switch, closed when the setting goes OFF and on client stop. It sends only WebSocket ping frames (every 50 s,
- * answered by the relay runtime for free) and the block list. An invite carries a key that skips the room's password;
- * the receiver joins with it, declines (nothing is sent) or blocks the sender.
+ * Sim invites, the receiver's side (docs/SIM-COOP.md "Invites"): while "Receive Sim Invites" is ON the client keeps one
+ * hibernating relay socket ({@code /simreach}). Connected lazily from a client tick, backed off 5 s .. 10 min on failure,
+ * reconnected on an account switch, closed when the setting goes OFF and on client stop. It sends only ping frames (every
+ * 50 s) and the block list. An invite's key skips the room's password; the receiver joins, declines (nothing sent) or blocks.
  */
 public final class SimReach {
 
@@ -175,7 +173,7 @@ public final class SimReach {
                 ws.abort();
                 return;
             }
-            socket = ws; // stored here, before any message can arrive (a buildAsync callback can come after the first one)
+            socket = ws; // before any message can arrive (the buildAsync callback can come after the first one)
             connects++;
             backoffMs = MIN_BACKOFF_MS;
             blocksDirty = true;
