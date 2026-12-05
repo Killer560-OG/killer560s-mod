@@ -3633,6 +3633,9 @@ public final class AutoSecretFeature {
         goClear(layout, r, dist, pilot ? "autopilot: " : "Blood First: ");
     }
 
+    /** The room Auto Clear was handed from afar, the trip there its own (null none): no way there is a failed trip. */
+    private static String clearFromAfar;
+
     private static void goClear(DungeonLayout layout, RoomStatus.Room r, Map<Integer, Integer> dist, String label) {
         clearsDone.add(r.name());
         target = r.name();
@@ -3642,10 +3645,20 @@ public final class AutoSecretFeature {
         note(ModChat.text("Clearing "), ModChat.value(r.name()));
         // A room next door (an open way in, by dist) goes straight to Auto Clear, which warps to the block that reaches its
         // mobs: a trip to the door first, then the map's flip (~10 ticks), only delayed the first shot (acslow-1121).
+        // So does a room with known spawn spots at any distance an open way leads to: Auto Clear goes for those
+        // (mobspots-1202). One with no open way stays a map trip, which fails and picks on; Auto Clear would wait at the door.
         Integer away = dist.get(r.room());
+        clearFromAfar = null;
         if (layout.currentRoom() == r.room() || !AutoClearFeature.princeGoing(r.name())
                 && (keyRoomOnTheWay(layout, r.room()) || away != null && away <= 1)) {
             arrived(Trip.CLEAR);
+            return;
+        }
+        if (away != null && com.killer560.hub.autoclear.AutoClearFeature.hasSpawnSpots(layout, r.room())) {
+            // Not arrived(): he is nowhere yet, so this room's failed trips and the last arrival stand.
+            clearFromAfar = r.name();
+            trip = Trip.CLEAR;
+            handToAutoClear();
             return;
         }
         pathToRoom(layout, r, Trip.CLEAR);
@@ -5458,6 +5471,11 @@ public final class AutoSecretFeature {
             if (id == runId && phase == Phase.AUTO_CLEAR) {
                 LOGGER.info("[AutoSecret] Auto Clear cleared {} - back to secrets (tick {})", room, ClearExecutor.clientTick());
                 note(ModChat.good("Cleared "), ModChat.value(room), ModChat.dim(" - back to secrets"));
+                if (room.equals(clearFromAfar)) {   // what arrived() does for a map trip that got there
+                    clearFromAfar = null;
+                    noWayOver();
+                    tripFailures.remove(room);
+                }
                 // Auto Clear ended on the map's own clear: nothing to settle (the 10-tick SETTLE before 2026-10-20 was
                 // half a second of standing still after every room). The room is done with, so the map may path out.
                 permitLeaveHere();
@@ -5466,6 +5484,12 @@ public final class AutoSecretFeature {
         }), why -> Minecraft.getInstance().execute(() -> {
             if (id == runId && phase == Phase.AUTO_CLEAR) {
                 LOGGER.info("[AutoSecret] Auto Clear gave up on {}: {}", room, why);
+                boolean afar = room.equals(clearFromAfar);
+                clearFromAfar = null;
+                if (afar && why != null && why.startsWith(NO_PATH) && DungeonLayout.capture().currentRoom() != targetRoomId) {
+                    tripFailed(NO_PATH);   // as the map trip it stands for: the way out of here, then the room again
+                    return;
+                }
                 say(ModChat.bad("Auto Clear gave up on "), ModChat.value(room), ModChat.dim(": " + why));
                 setPhase(Phase.SETTLE);
             }

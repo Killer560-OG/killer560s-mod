@@ -5732,6 +5732,9 @@ public final class AutoClearFeature {
                 return;
             }
         }
+        if (spawnTrip(client, player, layout, room)) {
+            return;
+        }
         int[] tiles = layout.tiles(room);
         int tile = tiles[0];
         double best = Double.MAX_VALUE;
@@ -5747,6 +5750,91 @@ public final class AutoClearFeature {
         action = "etherwarp to " + roomName;
         LOGGER.info("[AutoClear] trip to room {} (tile {})", roomName, chosen);
         startTrip(client, player, () -> AutoClearUtils.pathToRoom(layout, room, chosen, 0));
+    }
+
+    /** The room (by {@link #targetsRoom}) its spawn spots were tried for: one trip a room, then the tile trip. */
+    private static int spawnTripRoom = -1;
+    /** The kill plan asked for from here for a room none of whose mobs is in sight (-1 none), and the tick it was asked. */
+    private static long spawnJob = -1;
+    private static long spawnAskTick = 0;
+    /** The tile trip goes instead when the plan is not in after this long. */
+    private static final int SPAWN_WAIT_TICKS = 2;
+    private static int spawnTrips = 0;
+
+    /** For the testkit: trips sent to a room's spawn spots with none of its mobs in sight, ever. */
+    public static int spawnTrips() {
+        return spawnTrips;
+    }
+
+    /** Whether a clear of {@code room} can go for its spawn spots from any distance ({@link #spawnTrip}): not the Sceptre. */
+    public static boolean hasSpawnSpots(DungeonLayout layout, int room) {
+        return room >= 0 && AutoClearConfig.getInstance().getWeapon() != AutoClearConfig.Weapon.SPIRIT_SCEPTRE
+                && layout.clayRotation(room) != null
+                && com.killer560.hub.bloodrush.BloodRushData.boxes(layout.name(room)) != null;
+    }
+
+    /**
+     * None of the room's mobs is in sight and he is not in it: goes to the block the room's kill plan over its default
+     * spawn spots starts on, so the first cast can go where he lands, instead of to the room's nearest tile (mobspots-1202,
+     * killer560 2026-12-02: "you should be able to know where the mob spawn by default in a room really far away so you can
+     * get there in the exact spot"). Planned by {@link KillPlanner} off the client tick. Only a way there: nothing is cast
+     * until a mob is seen, and a mob seen on the way or on landing decides from then on. Tried once a room.
+     *
+     * @return true when the trip started or the plan is waited for; false for the tile trip (no spots, another weapon, the
+     *         stand's chunk not here, no plan in time)
+     */
+    private static boolean spawnTrip(Minecraft client, LocalPlayer player, DungeonLayout layout, int room) {
+        resolveWeapon(player, false);
+        if (weaponNow != AutoClearConfig.Weapon.HYPERION || !hasSpawnSpots(layout, room)) {
+            return false;
+        }
+        noteSpawnSpots(client, layout, room, List.of());
+        if (spawnTripRoom == targetsRoom) {
+            return false;
+        }
+        long unseen = 0;
+        for (int i = 0; i < Math.min(targetCount, roomSpots.size()); i++) {
+            if (targetMob[i] == 0 && !spotsSeen.contains(roomSpots.get(i))) {
+                unseen |= 1L << i;
+            }
+        }
+        long now = ClearExecutor.clientTick();
+        if (unseen != 0 && spawnJob < 0) {
+            keepNextAsk = true;   // no margin to win: the old choice has no mob to go to
+            askPlan(client, player, AutoClearConfig.getInstance(), player.position(), unseen);
+            spawnJob = keepJob;
+            keepJob = -1;
+            spawnAskTick = now;
+        }
+        KillPlanner.Plan p = KillPlanner.latest();
+        boolean in = p != null && spawnJob >= 0 && p.job() >= spawnJob && p.room() == targetsRoom;
+        if (unseen != 0 && !in && now - spawnAskTick < SPAWN_WAIT_TICKS) {
+            action = "planning the way to " + roomName + "'s spawn spots";
+            return true;
+        }
+        spawnJob = -1;
+        BlockPos stand = in && !p.steps().isEmpty() && p.steps().get(0).kind() == KillPlanner.ETHER
+                ? p.steps().get(0).stand() : null;
+        if (stand == null || layout.roomAtWorld(stand.getX() + 0.5, stand.getZ() + 0.5) != room) {
+            spawnTripRoom = targetsRoom;
+            return false;
+        }
+        final BlockPos goal = stand;
+        startTrip(client, player, () -> {
+            ClearExecutor.etherPathFast(goal, null);
+            return true;
+        });
+        if (phase == Phase.TRAVEL) {
+            spawnTripRoom = targetsRoom;
+            spawnTrips++;
+            action = "etherwarp to " + roomName + "'s spawn spots";
+            // The plan from where he lands, for the first decision there.
+            askPlan(client, player, AutoClearConfig.getInstance(), Vec3.atBottomCenterOf(goal.above()), unseen);
+            LOGGER.info(String.format(Locale.US, "[AutoClear] trip to room %s: %d spawn spot(s), no mob in sight - standing on"
+                            + " %s (%.1f blocks away, %.1f ms plan)", roomName, Long.bitCount(unseen), goal.toShortString(),
+                    player.position().distanceTo(Vec3.atCenterOf(goal)), p.ms()));
+        }
+        return true;
     }
 
     // ---- key rooms (killer560, 2026-10-20: "for any auto clear it needs to be very careful about etherwarping into the
@@ -7309,6 +7397,7 @@ public final class AutoClearFeature {
             targetMob[targetCount++] = 0;
         }
         targetsRoom++;
+        spawnJob = -1;
         activePlan = null;
         killStep = null;
         askKey = 0;
