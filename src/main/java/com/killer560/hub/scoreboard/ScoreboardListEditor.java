@@ -18,11 +18,10 @@ import java.util.function.Function;
 /**
  * The Custom Scoreboard's list editor: an Add button that drops down every entry not on the board, a Reset Order button, and a
  * {@link DragListWidget} of the entries that are (drag to reorder, trash can to remove, click to select).
- * Used by {@link ScoreboardEditorScreen} for Events and Chunked Stats. The open dropdown, selection and scroll are remembered per list for the session.
+ * Used by {@link ScoreboardEditorScreen}; the open dropdown, selection and scroll are remembered per list for the session.
  * <p>
- * Add appends at the BOTTOM, selects it and scrolls to it. The dropdown opens in place, pushing the list down: the menu gives a press to the
- * FIRST row under the cursor, so a popup over other rows would look on top and act underneath (docs/LESSONS.md, "Two mod-menu rows on one rectangle").
- * The sixteen Separators share one name, so Add offers "Separator" once and takes the first one not on the board.
+ * Add appends at the bottom and selects it. The dropdown opens in place, pushing the list down: a press goes to the FIRST row under the cursor,
+ * so an overlapping popup would act on the row underneath. The sixteen Separators share one name: Add offers it once.
  */
 public final class ScoreboardListEditor {
 

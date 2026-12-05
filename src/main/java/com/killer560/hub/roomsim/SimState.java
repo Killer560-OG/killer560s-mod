@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 public final class SimState {
 
     private static boolean active;
+    /** The map code this session was built from, for showing and for sharing. */
     private static String mapCode = "";
 
     private SimState() {
@@ -75,7 +76,6 @@ public final class SimState {
         com.killer560.hub.secrets.DungeonState.setRoomSim(false);
     }
 
-    /** The map code this session was built from, for showing and for sharing. */
     /** The floor the current map was generated as, for the sidebar. Defaults to F7, the one he practices. */
     private static String floorLabel = "F7";
 

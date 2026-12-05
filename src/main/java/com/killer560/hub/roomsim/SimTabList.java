@@ -111,7 +111,7 @@ public final class SimTabList {
         server.execute(() -> publish(server, lines, header));
     }
 
-    // ---- what the last compose read: compose only when one of these changed ----
+    // What the last compose read: compose only when one of these changed.
     private static String inSelf;
     private static int inCleared = -1;
     private static double inPercent = -1;

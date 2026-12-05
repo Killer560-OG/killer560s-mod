@@ -51,7 +51,7 @@ public final class RoomPredictor {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-livemap");
 
-    // Not final: testkit 1020-predict-matrix sweeps them through {@link #tune}. Nothing in the mod writes them.
+    // Not final: tests sweep them through {@link #tune}. Nothing in the mod writes them.
     /** Ticks between sweeps; while the previous sweep met an unopened room, {@link #SAMPLE_WHILE_SEEING_TICKS}. Short, since most of a glance's time to a name is the wait for the next sweep. */
     static int SAMPLE_EVERY_TICKS = 2;
     /** The sweep interval while the previous sweep met an unopened room ({@link #FOCUS_MAX_RAYS}). */
@@ -83,7 +83,7 @@ public final class RoomPredictor {
                              boolean turnKnown, int candidates, int evidence) {
     }
 
-    // ---- what he has seen: append-only, one entry per block ----
+    // What he has seen: append-only, one entry per block.
     private static long[] obsPos = new long[4096];
     private static int[] obsBlock = new int[4096];
     private static int[] obsTile = new int[4096];
@@ -455,7 +455,7 @@ public final class RoomPredictor {
     /** Room for {@link #FOCUS_MAX_RAYS} up to 2048 (testkit tuning). */
     private static final double[] FOCUS_SEEDS = new double[2 * (2048 / 8)];
     private static final double[] FOCUS_NEXT = new double[2 * (2048 / 8)];
-    /** Test only, 0 outside testkit 1020-predict-matrix: the share of seen blocks {@link #record} reads as another. */
+    /** Test only, 0 outside tests: the share of seen blocks {@link #record} reads as another. */
     static double TEST_NOISE = 0;
     /** Whether {@link Candidate#soft} matches count toward {@link #MIN_MATCHES}. Off: noise in seen blocks plus Water Board's board planes (which match whatever stone a look meets) could name Water Board wrongly. */
     static boolean SOFT_COUNTS = false;
@@ -734,7 +734,7 @@ public final class RoomPredictor {
             BLOCK_OF.put(b, block);
         }
         if (TEST_NOISE > 0 && !ignored(block)) {
-            // Test only (testkit 1020-predict-matrix): a fixed share of seen blocks read as another block, picked by position so every variant sees the same noise.
+            // Test only: a fixed share of seen blocks read as another block, picked by position so every variant sees the same noise.
             long h = key * 0x9E3779B97F4A7C15L;
             h ^= h >>> 29;
             h *= 0xBF58476D1CE4E5B9L;
@@ -786,7 +786,7 @@ public final class RoomPredictor {
         return !(Math.abs(eye.x - (c.getX() + 0.5)) < 15.5 && Math.abs(eye.z - (c.getZ() + 0.5)) < 15.5);
     }
 
-    /** What a room contributes to every tile's candidates, worked out once (a scan of every column, its size in tiles, whether it is an L and its missing quarter per turn, its block ids): rebuilding them on each first look into a tile cost 10-45 ms on the render thread. */
+    /** What a room contributes to every tile's candidates, worked out once (a scan of every column, its size in tiles, whether it is an L and its missing quarter per turn, its block ids), not rebuilt on each first look into a tile (render thread). */
     private record RoomInfo(RoomLibrary.Room room, int tilesX, int tilesZ, boolean noEntry, boolean isL, int[][] missing,
                             int[] norm) {
     }

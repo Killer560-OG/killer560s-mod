@@ -571,7 +571,7 @@ public final class WaterSolverFeature {
         boardTimes = null;
     }
 
-    // ---- Recovery: a board whose clicks all went out but whose water did not finish is put back (levers clicked back, water drains), then its solution runs again. ----
+    // Recovery: a board whose clicks all went out but whose water did not finish is put back (levers clicked back, water drains), then its solution runs again.
 
     private static final com.killer560.hub.util.PerTickServerClock.Step SERVER_STEP =
             new com.killer560.hub.util.PerTickServerClock.Step();

@@ -121,7 +121,7 @@ public final class RagAxeState {
         }
     }
 
-    // ------------------------------------------------------------------ HUD queries (ms left, 0 = inactive)
+    // HUD queries: ms left, 0 = inactive
 
     public static long channelRemainingMs() {
         long left = buffStartMs - System.currentTimeMillis();
@@ -137,8 +137,6 @@ public final class RagAxeState {
         long left = cooldownEndMs - System.currentTimeMillis();
         return cooldownEndMs > 0 && left > 0 ? left : 0L;
     }
-
-    // ------------------------------------------------------------------ item helpers (the reference ItemUtils)
 
     private static boolean isWolfDeath(Identifier id) {
         for (WolfSoundVariant variant : SoundEvents.WOLF_SOUNDS.values()) {

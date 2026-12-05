@@ -204,7 +204,7 @@ public final class PlayerStatsFeature {
         lastRead = message;
         // Read before the enabled gate: an etherwarp route needs to know about an empty mana bar even with the HUD off.
         noteManaShort(message.getString());
-        // The area on the action bar (mining-1103): the mining features' area check reads it with the HUD off too.
+        // The area on the action bar: the mining features' area check reads it with the HUD off too.
         com.killer560.hub.pathfinding.IslandDetector.noteActionBar(message.getString());
         // The dungeon map's per-room secret count is the server's own "x/y Secrets" (its GAME listener never saw the packet path).
         // Same for every other feature that reads the bar (a plain GAME / MODIFY_GAME listener never sees it, or loses it to Hide actionbar).
@@ -262,8 +262,8 @@ public final class PlayerStatsFeature {
     /** The world the mana reading above was taken in; a different one (or none) clears it. Render thread. */
     private static Object manaLevel;
 
-    /** Forgets the mana reading: a new world starts with no figure, so nothing holds an etherwarp until the bar says so. */
-    // Maniac Miner: its ability costs 20 mana for EVERY block the server breaks around him and the bar prints no mana while a drill shows fuel, so the Mana Bar takes 20 off per block broken within MANIAC_RANGE, from the USED line to its expiry line or 50 s, never below 0; the next changed figure wins.
+    // Maniac Miner costs 20 mana per block the server breaks within MANIAC_RANGE_SQ, and the bar prints no mana while a drill shows fuel,
+    // so the Mana Bar takes 20 off per block from the USED line to its expiry line or 50 s, never below 0; the next printed figure wins.
     static final long MANIAC_MANA_PER_BLOCK = 20;
     static final long MANIAC_MAX_MS = 50_000;
     private static final Pattern MANIAC_END = Pattern.compile("^Your Maniac Miner (?:ability )?has (?:expired|ended|worn off)!?$");

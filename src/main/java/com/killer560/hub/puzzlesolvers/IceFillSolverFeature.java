@@ -144,7 +144,6 @@ public final class IceFillSolverFeature {
                 "%.1f,%.1f,%.1f", currentPath.get(0).x, currentPath.get(0).y, currentPath.get(0).z)));
     }
 
-    /** Logging only: a scan line, once per distinct reason until the room state changes. */
     /** Delegating to {@link PuzzleCoords#real} - see the note there about the sim's floor shift. */
     private static BlockPos realPos(Pos pos, int[] clayAndRotation) {
         return PuzzleCoords.real(pos.x(), pos.y(), pos.z(), clayAndRotation);

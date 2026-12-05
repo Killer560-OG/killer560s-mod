@@ -296,8 +296,6 @@ public final class TripCache {
         return e == null || e.outgrown() ? null : e.path;
     }
 
-    // ---- what the map did with them
-
     private static int hits;
     private static int misses;
     private static int rejected;

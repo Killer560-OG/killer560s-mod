@@ -432,7 +432,7 @@ public final class SimWorld {
         var server = client.getSingleplayerServer();
         if (server == null) return;
         server.execute(() -> {
-            // An older sim world is stored as PEACEFUL: set EASY (see the LevelSettings comment above).
+            // An older sim world is stored as PEACEFUL: set EASY (the world is created EASY, see open()).
             server.setDifficulty(Difficulty.EASY, true);
             var rules = server.getGameRules();
             rules.set(net.minecraft.world.level.gamerules.GameRules.RANDOM_TICK_SPEED, 0, server);

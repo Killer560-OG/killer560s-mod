@@ -431,7 +431,7 @@ public final class SimRoomLevers {
             }
             DROPPING.add(new Object[]{blocks, GATE_BARRIER_TICKS});
         });
-        ModChat.log("Sim", ModChat.good(room == null ? "Opened" : room), // Hypixel says nothing here (2026-10-16)
+        ModChat.log("Sim", ModChat.good(room == null ? "Opened" : room), // Hypixel says nothing here
                 ModChat.text(" - the lever takes the way through down."));
     }
 

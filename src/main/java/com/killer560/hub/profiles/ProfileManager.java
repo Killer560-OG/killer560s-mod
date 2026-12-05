@@ -240,7 +240,7 @@ public final class ProfileManager {
         String name = sanitize(rawName);
         if (name.isEmpty()) return new Result(false, "§cProfile name can't be empty.");
         try {
-            // A queued Waypoint Routes save must reach the disk first (its store's reload used to do this before it left the list).
+            // A queued Waypoint Routes save must reach the disk first.
             com.killer560.hub.routes.AsyncFileWriter.flush();
             com.killer560.hub.shared.SharedWriter.drain(2000);
             Path dir = PROFILES_DIR.resolve(name);
@@ -480,7 +480,7 @@ public final class ProfileManager {
                 com.killer560.hub.dvd.DvdConfig::load,
                 com.killer560.hub.emotes.ChatEmoteConfig::load,
                 com.killer560.hub.etherwarp.EtherwarpWaypointsConfig::load,
-                // Not here on purpose (profshare-1112): the stores of shared content (ProfileData.SHARED_NAMES) - Etherwarp
+                // Not here on purpose: the stores of shared content (ProfileData.SHARED_NAMES) - Etherwarp
                 // Waypoints, Waypoint Routes, Auto Routes, Inventory Sorter layouts. A profile never changes their files, and
                 // re-reading them would only drop an unsaved edit, stop a running route or discard a recording.
                 com.killer560.hub.etherwarpoverlay.EtherwarpOverlayConfig::load,
@@ -656,7 +656,7 @@ public final class ProfileManager {
                 com.killer560.hub.menuthemes.ThemeBackgroundPlayer::release,
                 // Data a profile carries (ProfileData) that a feature holds in memory: re-read it from disk.
                 com.killer560.hub.cringe.CringeLines::load,
-                // Shared content: re-read only when the profile selects another file (profshare-1112).
+                // Shared content: re-read only when the profile selects another file.
                 com.killer560.hub.dungeonextras.BreakerAuraStore::reloadIfSwitched,
                 com.killer560.hub.scoreboard.ScoreboardBackgroundImage::reload,
                 // The Dungeon Map's own checkmark sprites (killer560smod-livemap-checkmarks).
@@ -1062,7 +1062,7 @@ public final class ProfileManager {
             "killer560smod-banreport.json", Set.of("enabled", "reported", "sentAt"),
             // Auto Crash Reports likewise: the switch, the name consent and the send history are his alone.
             "killer560smod-crashreport.json", Set.of("enabled", "shareName", "enabledAt", "reported", "sentAt"),
-            // Share To Website (sharesite-1119): publishing his stats is his own choice too.
+            // Share To Website: publishing his stats is his own choice too.
             "killer560smod-sharesite.json", Set.of("enabled", "pendingDelete", "noticeShown")
     );
 

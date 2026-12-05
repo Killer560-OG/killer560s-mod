@@ -9,8 +9,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 import java.util.function.Consumer;
 
-/** Wraps the {@code onSave} callback vanilla hands to {@link Screenshot#grab}: it only runs once the PNG is fully encoded and written, the real completion signal
- *  (a fixed delay after the keypress did not reliably land after the GPU readback and encode). */
+/** Wraps the {@code onSave} callback vanilla hands to {@link Screenshot#grab}: it only runs once the PNG is fully encoded and written. */
 @Mixin(Screenshot.class)
 public abstract class ScreenshotMixin {
 

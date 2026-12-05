@@ -146,7 +146,7 @@ final class WalkPhysics {
                 double ex = mx - wantX;
                 double ez = mz - wantZ;
                 double score = ex * ex + ez * ez;
-                // Faster than wanted costs more than slower: a tie decided the wrong way slid him past the soul.
+                // Faster than wanted costs more than slower: overshooting the target is worse.
                 if (wantLen > 1.0e-6 && (mx * wantX + mz * wantZ) / wantLen > wantLen) {
                     score *= 3.0;
                 }

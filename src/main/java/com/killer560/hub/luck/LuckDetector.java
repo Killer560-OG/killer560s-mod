@@ -376,8 +376,6 @@ public final class LuckDetector {
         LOGGER.info("[Luck] {} kill counted at {}% Magic Find, Looting {} ({})", activity, mf, looting, why);
     }
 
-    // ---- claims: Kuudra, Crystal Nucleus, Experiments -------------------------------------------------------------
-
     /** One claim of {@code activity} holding {@code items}: an attempt, and each table item in it as a drop. */
     static void onClaim(String activity, List<String> items, String source) {
         DropTable table = DropTable.get();
@@ -615,8 +613,6 @@ public final class LuckDetector {
             default -> 0;
         };
     }
-
-    // ---- tick: sidebar + inventory -----------------------------------------------------------------------------------
 
     private static void onTick(Minecraft mc) {
         if (mc.player == null || !active()) {

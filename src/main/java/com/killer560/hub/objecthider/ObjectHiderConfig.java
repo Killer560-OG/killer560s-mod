@@ -30,7 +30,7 @@ public final class ObjectHiderConfig {
 
     private static ObjectHiderConfig instance;
 
-    /** Object Hider as a whole: off, nothing in the pack hides anything (No Fire Overlay too), whatever the switches below say. On by default. */
+    /** Object Hider as a whole: off, nothing in the pack hides anything (No Fire Overlay too), whatever the switches below say. */
     private boolean objectHiderEnabled = false;
     private boolean hideFairy = false;
     private boolean hideHealerOrbs = false;

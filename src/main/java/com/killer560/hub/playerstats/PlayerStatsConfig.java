@@ -21,7 +21,6 @@ public final class PlayerStatsConfig {
     private static PlayerStatsConfig instance;
 
     private boolean enabled = false;
-    // --- hide the vanilla HUD bars underneath ours ---
     private boolean hideVanillaHearts = true;
     private boolean hideVanillaHunger = true;
     private boolean hideVanillaArmour = true;
@@ -61,7 +60,6 @@ public final class PlayerStatsConfig {
     private int absorptionColor = DEFAULT_ABSORPTION_COLOR;
     private int barBackground = DEFAULT_BAR_BACKGROUND;
     private boolean textShadow = true;
-    // --- Bar look, drawn by BarPainter ---
     /** A deep royal blue, so the white number on the overflow layer stays readable. */
     public static final int DEFAULT_OVERFLOW_MANA_COLOR = 0xFF2050C8;
     /** The first default, read back as "never chosen" and replaced by the new one on load. */

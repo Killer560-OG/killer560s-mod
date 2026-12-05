@@ -339,7 +339,7 @@ public final class EtherwarpPathfinder {
 
     /** No path is longer than this. */
     private static final int MAX_WARPS = 48;
-    /** Bucket width: one node per 2x2 columns and height (doorways and tile center lines: every landing). Bucket 3 costs about 0.2 warps a click more; bucket 1 reaches the every-landing reference but holds 12M edges and clicks take 11-14 ms at p95. */
+    /** Bucket width: one node per 2x2 columns and height (doorways and tile center lines: every landing). Bucket 3 costs warps; bucket 1 holds 12M edges and is too slow. */
     private static final int BUCKET = 2;
     /** A line blocked past this fraction of the way to a landing gets the full 18-point aim (WarpGraph). */
     private static final double PARTIAL_FROM = 0.3;
@@ -594,7 +594,7 @@ public final class EtherwarpPathfinder {
         if (tile6 >= 0 && !graphs.usedExact && graph.lastDepth >= 0) {
             landing += "; landing " + graph.lastDepth + " block(s) from the tile center";
             if (Boolean.getBoolean(CHECK_FEWEST)) {
-                // The testkit's check that the center preference never costs a warp: the same click with the preference off.
+                // Check that the center preference never costs a warp: the same click with it off.
                 WarpGraph.Goal plain = new WarpGraph.Goal();
                 plain.x = goal.x;
                 plain.y = goal.y;

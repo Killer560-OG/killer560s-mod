@@ -111,7 +111,7 @@ public final class PriceTooltipFeature {
         if (id == null) return List.of();
         String key = ItemKeys.priceKey(tag, stack.getHoverName().getString());
         PriceData.ItemInfo info = PriceData.item(id);
-        // A stack shows the whole price and the unit price on every line (owner 2026-11-03), Shift or not.
+        // A stack shows the whole price and the unit price on every line, Shift or not.
         int mult = Math.max(1, stack.getCount());
 
         if (cfg.isNpcPrice() && info != null && info.npcPrice() != null && info.npcPrice() > 0) {

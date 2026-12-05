@@ -72,7 +72,6 @@ public class ProxyConfigScreen extends Screen implements MenuThemedScreen {
         this.panelY = typeButtonsTop - 44;
         this.panelH = this.warningY + 12 * footerLines() + 6 - this.panelY;
 
-        // --- Type toggle row (two half-width radio-style buttons) ---
         int halfWidth = (FIELD_WIDTH - 4) / 2;
         this.socks4Button = SettingsButtonWidget.builder(typeLabel(ProxyType.SOCKS4), b -> selectType(ProxyType.SOCKS4))
                 .bounds(fieldX, typeButtonsTop, halfWidth, FIELD_HEIGHT)
@@ -83,7 +82,6 @@ public class ProxyConfigScreen extends Screen implements MenuThemedScreen {
         this.addRenderableWidget(this.socks4Button);
         this.addRenderableWidget(this.socks5Button);
 
-        // --- Address field ---
         this.addressField = new ThemedEditBox(this.font, fieldX, addressFieldTop, FIELD_WIDTH, FIELD_HEIGHT,
                 Component.literal("Address")).hint("127.0.0.1:1080").brightHint();
         this.addressField.setMaxLength(256);
@@ -91,7 +89,6 @@ public class ProxyConfigScreen extends Screen implements MenuThemedScreen {
         this.addressField.onEnter(this::apply);
         this.addRenderableWidget(this.addressField);
 
-        // --- Login (optional) section ---
         this.usernameField = new ThemedEditBox(this.font, fieldX, usernameFieldTop, FIELD_WIDTH, FIELD_HEIGHT,
                 Component.literal("Username")).hint("Username").brightHint();
         this.usernameField.setMaxLength(256);
@@ -109,7 +106,6 @@ public class ProxyConfigScreen extends Screen implements MenuThemedScreen {
         this.passwordField.onEnter(this::apply);
         this.addRenderableWidget(this.passwordField);
 
-        // --- Action buttons (Apply / Go Back / Reset) ---
         int btnWidth = (FIELD_WIDTH - 8) / 3;
         this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Apply"), b -> apply())
                 .bounds(fieldX, actionButtonsTop, btnWidth, FIELD_HEIGHT)

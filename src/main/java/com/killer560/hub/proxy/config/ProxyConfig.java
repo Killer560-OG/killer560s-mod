@@ -40,7 +40,6 @@ public final class ProxyConfig {
     /** Where this config is saved - the per-instance file or the shared universal one. Not serialized. */
     private transient Path path = CONFIG_PATH;
 
-    // ---- Persisted fields (serialized by Gson) ----
     private ProxyType type = ProxyType.SOCKS5;
     private String host = "";
     private int port = 1080;
@@ -93,7 +92,7 @@ public final class ProxyConfig {
         return u.isEnabled() && u.hasValidAddress();
     }
 
-    // ---- Universal toggle: the universal file is always a published copy of an instance proxy. ----
+    // Universal toggle: the universal file is always a published copy of an instance proxy.
 
     /**
      * Turns the universal proxy ON by publishing this instance's proxy settings (type/host/port/credentials) into the

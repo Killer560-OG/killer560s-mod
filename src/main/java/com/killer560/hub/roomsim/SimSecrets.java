@@ -149,16 +149,14 @@ public final class SimSecrets {
             return -1;
         }
 
-        // The corner the database's relative coordinates are measured from depends on the ROTATION (the room's north-west
-        // corner at 0, north-east at a quarter turn, and so on) and is the corner of the TILE area, not the captured window,
-        // so WALL_MARGIN is not subtracted. The database rotation is the paste rotation plus the capture's own turn
-        // (RoomCaptureRotation); the paste rotation alone decides the footprint.
+        // The database corner depends on the rotation and is the TILE area's, not the captured window's (no WALL_MARGIN).
+        // Database rotation = paste rotation + the capture's own turn (RoomCaptureRotation); the paste rotation alone decides the footprint.
         int dbRotation = Math.floorMod(rotation + RoomCaptureRotation.of(room), 360);
         int[] clay = clayCorner(room, gridX, gridZ, rotation, dbRotation);
         int clayX = clay[0];
         int clayZ = clay[1];
 
-        // The corner and rotation used before the capture's own turn was accounted for, kept so the audit can score both.
+        // The corner and rotation without the capture's own turn, kept so the audit can score both.
         int[] oldClay = clayCorner(room, gridX, gridZ, rotation, rotation);
         uncorrectedClayX = oldClay[0];
         uncorrectedClayZ = oldClay[1];
@@ -274,10 +272,10 @@ public final class SimSecrets {
     /** How many placed chests share a block with another (two rooms' secrets meeting in a shared wall): one secret he can never find. */
     public static int collidingChests() { return PLACED_CHESTS.size() - new java.util.HashSet<>(PLACED_CHESTS).size(); }
 
-    /** Every chest this floor placed, so the build can check afterward that they are all still there. */
     /** Secret chests skipped because they landed in a carved doorway. Reported by the build. */
     public static int chestsInDoorways;
 
+    /** Every chest this floor placed, so the build can check afterward that they are all still there. */
     public static final java.util.List<BlockPos> PLACED_CHESTS =
             new java.util.concurrent.CopyOnWriteArrayList<>();
 

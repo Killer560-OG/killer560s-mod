@@ -180,7 +180,7 @@ public final class ScoreCalculatorConfig {
             cfg.batAlertEnabled = ConfigJson.getBool(legacy, "batMessageEnabled", cfg.batAlertEnabled);
             cfg.batAlertMessage = ConfigJson.getString(legacy, "batMessage", cfg.batAlertMessage);
             // The old manual 270/300 "Send Now" text carries over only if customized away from its old default.
-            // These alerts used to fire from Dungeon Info; here they need the Score Calculator on, so switch it on if any legacy alert was on.
+            // These alerts need the Score Calculator on, so switch it on if any legacy alert was on.
             // Only the LEGACY file's own keys count: the current alert fields already hold the defaults when old keys are missing.
             boolean legacyAlertOn = ConfigJson.getBool(legacy, "mimicMessageEnabled", false)
                     || ConfigJson.getBool(legacy, "princeMessageEnabled", false)

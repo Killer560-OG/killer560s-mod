@@ -89,7 +89,6 @@ public final class ShortWalk {
 
 
     /** Whether a way on foot leads from the feet block {@code fromFeet} to {@code goalFeet}. */
-    /** Plans a walk to feet block {@code goalFeet} with a tick estimate; null when there is no way on foot within {@link LocalPlanner#RADIUS}. */
     public static boolean walkExists(Level level, LocalPlayer player, BlockPos fromFeet, BlockPos goalFeet) {
         return !LocalPlanner.plan(level, fromFeet, List.of(goalFeet), WalkTerrain.jumpHeight(player)).isEmpty();
     }

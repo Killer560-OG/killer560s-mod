@@ -146,12 +146,9 @@ public final class SimTeleportCommands {
         var uuid = player.getUUID();
         RoomLibrary.Room room = RoomLibrary.get(target.name());
         String name = target.name();
-        // gridX/gridZ is the room's top-left cell, which every build path snaps to, so a multi-tile room lands in the same
-        // corner as when built alone. The ROOM is handed over too, so /goto lands where that room wants him (the same table
-        // a single-room build uses).
-        //
-        // ON THE SERVER THREAD: snapPlayerTo scans the ServerLevel's columns, and reading it from the render thread raced
-        // the server's writes and could deadlock on a synchronous chunk load. Fire and forget: the render thread never waits.
+        // gridX/gridZ is the room's top-left cell, as every build path snaps to; the ROOM is handed over so /goto lands where it wants him.
+        // ON THE SERVER THREAD: snapPlayerTo scans the ServerLevel's columns, and reading it from the render thread could deadlock
+        // on a synchronous chunk load. Fire and forget.
         server.execute(() -> {
             SimBuilder.snapPlayerTo(uuid, server.overworld(), target.gridX(), target.gridZ(), room);
             ModChat.send("Sim", ModChat.text("Teleported to "), ModChat.value(name));

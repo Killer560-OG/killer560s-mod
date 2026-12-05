@@ -72,7 +72,7 @@ public final class SimSurvival {
                 SimArrival.place(player, level, home.getX() + 0.5, home.getY(), home.getZ() + 0.5,
                         player.getYRot(), player.getXRot());
             }
-            // What killed him, in the log: a death mid-puzzle sent him back with no word of why.
+            // What killed him, in the log, so a death mid-puzzle is explained.
             com.killer560.hub.util.ModLog.get("killer560smod-roomsim").info("Sim: {} died at {} ({}, {} damage) - back to {}",
                     player.getName().getString(), player.blockPosition().toShortString(), source.getMsgId(), amount,
                     home == null ? "nowhere" : home.toShortString());

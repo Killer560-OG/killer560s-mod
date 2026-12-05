@@ -110,7 +110,6 @@ final class WeightPage {
         }
         y += 13;
 
-        // Big total
         String total = num(r.total());
         g.pose().pushMatrix();
         g.pose().translate(lx, y);
@@ -125,7 +124,6 @@ final class WeightPage {
         ProfileViewerScreen.tx(g, f().plainSubstrByWidth(num(r.weight()) + " + " + num(r.overflow()) + " overflow", w - 12), lx, y, DIM);
         y += 13;
 
-        // Category summary
         for (SkyblockWeight.Group grp : List.of(r.skills(), r.slayers(), r.dungeons())) {
             ProfileViewerScreen.tx(g, grp.name(), lx, y, TEXT);
             boolean apiOff = grp == r.skills() && !r.skillsApi();
@@ -141,7 +139,6 @@ final class WeightPage {
             y += 11;
         }
 
-        // Breakdown list
         int sepY = listTop - 4;
         g.fill(x + 4, sepY, x + w - 4, sepY + 1, BORDER);
         List<Row> rows = rows(r);

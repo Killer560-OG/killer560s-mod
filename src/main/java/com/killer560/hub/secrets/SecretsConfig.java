@@ -23,9 +23,9 @@ public final class SecretsConfig {
     private boolean buttonsEnabled = false;
     // false = "Flat" (a wider but still thin, face-hugging shape). true = "Full Box" (the entire 1x1x1 cube).
     private boolean buttonsFullBox = false;
-    /** Custom button hitbox: each axis 0 = vanilla button size, 100 = a full block along it. */
+    /** CUSTOM: each axis 0 = vanilla size, 100 = a full block along it. */
     public enum Shape { FLAT, FULL, CUSTOM }
-    /** Buttons: Flat / Full / Custom. Levers, Chests, Essence: Full / Custom (they never had a Flat option). */
+    // Buttons: Flat / Full / Custom. Levers, Chests, Essence: Full / Custom only.
     private Shape buttonShape = Shape.FLAT;
     private Shape leverShape = Shape.FULL;
     private Shape chestShape = Shape.FULL;

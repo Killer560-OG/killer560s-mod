@@ -263,17 +263,17 @@ public final class NameChangerFeature {
         return NameColor.toComponent((rank == null ? "" : rank) + ownStyled(cfg));
     }
 
-    /**
-     * Reverse of the render-time lookup: the styled display text ({@link #styled}) of the first enabled manual mapping
-     * ({@link NameChangerConfig.Mapping}) whose {@code real} IGN equals {@code currentIgn} (case-insensitive), or
-     * {@code null}. Public for {@code com.killer560.hub.supporters.PlayerNameDisplay}: a LOCAL rename wins over a supporter's shared name.
-     */
     /** Cheap gate for {@link #mappingDisplayFor}: false when no manual rename can apply at all. */
     public static boolean mappingsOn() {
         NameChangerConfig cfg = NameChangerConfig.getInstance();
         return cfg.isEnabled() && cfg.isMappingsEnabled();
     }
 
+    /**
+     * Reverse of the render-time lookup: the styled display text ({@link #styled}) of the first enabled manual mapping
+     * ({@link NameChangerConfig.Mapping}) whose {@code real} IGN equals {@code currentIgn} (case-insensitive), or
+     * {@code null}. Public for {@code com.killer560.hub.supporters.PlayerNameDisplay}: a LOCAL rename wins over a supporter's shared name.
+     */
     public static String mappingDisplayFor(String currentIgn) {
         if (currentIgn == null || currentIgn.isEmpty()) return null;
         NameChangerConfig cfg = NameChangerConfig.getInstance();

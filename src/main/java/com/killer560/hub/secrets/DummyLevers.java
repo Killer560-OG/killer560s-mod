@@ -12,15 +12,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Levers that are not secrets and open nothing: the one list every lever reader asks, so no reader can disagree about which levers are real.
+ * Levers that are not secrets and open nothing: the one list every lever reader (Secret Aura, Waypoints, Triggerbot, Sound, Auto Routes) asks.
  * <p>
- * Positions are room-relative in the room database's own frame (the frame {@code secretCoords} use), resolved through each identified room's clay corner and rotation with
- * {@link RoomDatabase#toRealCoord}, plus the sim's floor shift, so the rule holds at every rotation on Hypixel (rooms from the live map) and in the sim ({@code SimRoomIndex}).
- * <p>
- * Red Blue: the two wall levers either side of the nook's chest are dummies, the floor lever outside the cage is the real one. Pressure Plates' cauldron levers and Mines'
- * upper wool lever are listed too; add one here and every reader has it. Capture = database + 1 in x and z.
- * <p>
- * Readers: Secret Aura (and so Auto Secret's "still being taken" wait), Secret Waypoints, Secret Triggerbot, Secret Sound, and Auto Routes' {@code AwaitEvents}.
+ * Positions are room-relative in the room database's frame (capture = database + 1 in x and z), resolved through each identified room's corner and rotation with
+ * {@link RoomDatabase#toRealCoord} plus the sim's floor shift. Red Blue: the two wall levers beside the nook's chest are dummies, the floor lever outside the cage is real.
  */
 public final class DummyLevers {
 

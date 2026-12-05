@@ -39,7 +39,6 @@ public final class SimSlider extends ThemedSliderButton {
         return value == RANDOM ? 1.0 : (double) (Math.max(min, Math.min(top, value)) - min) / (top - min);
     }
 
-    /** @return the chosen number, or {@link #RANDOM} when the handle is at the far right */
     /** The top value, which can move (the designer's Puzzles slider follows Rooms to blood and the floor). */
     public int max() { return max; }
 
@@ -59,6 +58,7 @@ public final class SimSlider extends ThemedSliderButton {
         updateMessage();
     }
 
+    /** @return the chosen number, or {@link #RANDOM} when the handle is at the far right */
     public int intValue() {
         int raw = (int) Math.round(min + this.value * (track - min));
         return raw > max ? RANDOM : raw;

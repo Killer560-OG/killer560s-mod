@@ -231,7 +231,7 @@ public final class WeirdosSolverFeature {
         if (client.level == null) return null;
         int[] clayAndRotation = LiveMapFeature.currentRoomClayAndRotation();
         if (clayAndRotation == null) {
-            // Said out loud: without the room's clay/rotation an NPC gets no chest..
+            // Said out loud: without the room's clay/rotation an NPC gets no chest.
             LOGGER.info("[WeirdosSolver] No chest for \"{}\" - the room's clay/rotation is not resolved yet"
                     + " (LiveMapFeature.currentRoomClayAndRotation() == null)", npcName);
             return null;

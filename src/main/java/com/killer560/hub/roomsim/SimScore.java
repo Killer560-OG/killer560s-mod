@@ -152,7 +152,6 @@ public final class SimScore {
 
     public static int deathsBy(java.util.UUID who) { int[] c = BY_PLAYER.get(who); return c == null ? 0 : c[1]; }
 
-    /** Explore: rooms completed and secrets found, as a percentage pair. */
     /** Secrets found so far this run - read by the sim's sidebar. */
     public static int secretsFound() { return secretsFound; }
 

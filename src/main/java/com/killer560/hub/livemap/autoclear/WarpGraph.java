@@ -1948,7 +1948,6 @@ public final class WarpGraph {
         return near;
     }
 
-    /** Whether every landing the click's first warp reaches was visited by the finished warm-up pass, so every node reachable from them has its edges and the fields are exact for them. */
     /** Why the last search's "nothing" was or was not a proof, for the log. */
     public String noWayWhy = "";
 
@@ -1969,6 +1968,7 @@ public final class WarpGraph {
         return startN + " landing(s), " + newer + " newer than the fields, " + unwalked + " not walked by warm-up";
     }
 
+    /** Whether every landing the click's first warp reaches was visited by the finished warm-up pass, so every node reachable from them has its edges and the fields are exact for them. */
     private boolean startCovered() {
         if (!warmComplete || !fieldsValid || startN < 0) {
             return false;

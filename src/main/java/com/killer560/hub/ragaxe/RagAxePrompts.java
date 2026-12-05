@@ -44,7 +44,7 @@ final class RagAxePrompts {
 
 
     static void onChat(String plain) {
-        // Hypixel's boss update names him "The Wither King" (Floor7Tracker, 8562102f); the old wording still counts.
+        // Hypixel's boss update names him "The Wither King"; the old wording still counts.
         if (LINE_WITHER_KING.equals(plain.replace("[BOSS] The Wither King:", "[BOSS] Wither King:")) && onFloor7()) {
             schedule(RagAxePrompt.M7_DRAGONS);
         } else if (LINE_NECRON.equals(plain) && onFloor7()) {
@@ -100,7 +100,7 @@ final class RagAxePrompts {
     }
 
 
-    /** Other implementations both skip the M7 dragon rag call for Tank and Healer (they don't rag for dragons). */
+    /** Tank and Healer do not rag for dragons, so the M7 dragon prompt can be skipped for them. */
     private static boolean skippedForClass(RagAxePrompt prompt) {
         if (!RagAxeConfig.getInstance().isSkipTankHealer()
                 || (prompt != RagAxePrompt.M7_DRAGONS && prompt != RagAxePrompt.M7_DRAGON_SPAWN)) {

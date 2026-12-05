@@ -217,7 +217,7 @@ public final class SimUpnp {
         }
     }
 
-    // ---- NAT-PMP (RFC 6886) and PCP (RFC 6887) ----
+    // NAT-PMP (RFC 6886) and PCP (RFC 6887)
 
     /** NAT-PMP, or PCP when the router answers that it speaks only PCP; null when nothing answered. */
     private static Result natPmp(InetSocketAddress at, int port) throws IOException {
@@ -314,7 +314,7 @@ public final class SimUpnp {
         }
     }
 
-    // ---- UPnP ----
+    // UPnP
 
     /** 100.64.0.0/10, the carrier-grade NAT range: a mapping there never reaches the internet. */
     private static boolean carrierNat(InetAddress a) {

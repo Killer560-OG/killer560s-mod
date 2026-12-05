@@ -1454,7 +1454,7 @@ final class ExtraPages {
         s.hotspots.add(new ProfileViewerScreen.Hotspot(x, y, 12, 16, () -> s.pageScroll += step));
     }
 
-    /** A the reference museum category in the order: every item the repo lists (the first donated copy, else a gray dye named for
+    /** A museum category in the reference order: every item the repo lists (the first donated copy, else a gray dye named for
      *  it), or for Special Items every donated one. */
     private static List<ItemStack> neuMuseumStacks(String cat, MuseumView view, ExtraTables.MuseumTables tables) {
         if (cat.equals("special")) {
@@ -2256,7 +2256,7 @@ final class ExtraPages {
         if (!m.selectedPower().isEmpty()) {
             y = s.stat2(g, x, y, w, "Power", SbProfile.titleCase(m.selectedPower()));
         }
-        // 0.27.3: the API sends the points spent in the active tuning and the bag upgrades bought, but not the total Tuning Points or slot count.
+        // The API sends the points spent in the active tuning and the bag upgrades bought, but not the total Tuning Points or slot count.
         if (bag.tuningInUse() > 0) {
             y = s.stat2(g, x, y, w, "Tuning Points In Use", commas(bag.tuningInUse()));
         }

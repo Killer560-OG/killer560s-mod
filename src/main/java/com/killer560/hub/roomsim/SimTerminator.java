@@ -153,7 +153,7 @@ public final class SimTerminator {
     /** {@link #readyToFire()} for a co-op guest's own fire rate ({@code guest} null: the host's). Client thread. */
     static boolean readyToFire(UUID guest) { return readyToFire(guest, false); }
 
-    /** As above; a left click may shoot every {@link SimAttackSpeed#TERMINATOR_CLICK_INTERVAL_TICKS}, a right click every shortbow cooldown. */
+    /** Same, for a given click kind: a left click may shoot every {@link SimAttackSpeed#TERMINATOR_CLICK_INTERVAL_TICKS}, a right click every shortbow cooldown. */
     static boolean readyToFire(UUID guest, boolean leftClick) {
         int last = guest == null ? lastShotTick : GUEST_LAST_SHOT.getOrDefault(guest, -1000);
         if (tickCounter - last < (leftClick ? SimAttackSpeed.terminatorClickInterval() : SimAttackSpeed.shortbowInterval())) return false;
@@ -406,7 +406,7 @@ public final class SimTerminator {
             setCritArrow(true);
         }
 
-        /** Never written to disk: a shot in the air when the world closes was saved as a plain arrow with 10,000 damage and killed a puzzle blaze on the next load. */
+        /** Never written to disk: saved, it would come back as a plain arrow with 10,000 damage. */
         @Override
         public boolean shouldBeSaved() { return false; }
 

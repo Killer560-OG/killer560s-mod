@@ -164,7 +164,7 @@ public final class QuizState {
         return Math.max(0L, answerAt - PerTickServerClock.now());
     }
 
-    /** Oruo's next lock line comes about this long after an answer (his logs: 2 s in 252 of 269 runs). */
+    /** Oruo's next lock line comes about this long after an answer. */
     public static final int NEXT_LINE_TICKS = 40;
 
     /** {@link ServerTickClock#now()} the current question opens at (-1 when none waits). */

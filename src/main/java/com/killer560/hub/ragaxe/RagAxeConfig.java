@@ -36,16 +36,14 @@ public final class RagAxeConfig {
 
     private static RagAxeConfig instance;
 
-    // --- master ---
     private boolean enabled = false;
 
-    // --- cast / cancel / strength (migrated from the old Dungeon Alerts "Ragnarock" section) ---
+    // cast / cancel / strength (migrated from the old Dungeon Alerts "Ragnarock" section)
     private boolean castAlert = true;
     private boolean cancelAlert = true;
     private boolean strengthMessage = true;
     private boolean announceStrength = false;
 
-    // --- timers ---
     private boolean channelTimer = false;
     private boolean buffTimer = true;
     private boolean cooldownTimer = false;
@@ -59,7 +57,6 @@ public final class RagAxeConfig {
     /** false (default): the detected cast sound is the START of the 3 s channel. See {@link RagAxeState}. */
     private boolean soundIsBuffStart = false;
 
-    // --- prompts ---
     private String promptText = "rag";
     private boolean promptTitle = false;
     private boolean skipTankHealer = true;

@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Regexes ported 1:1 from the reference, plus the scoreboard patterns it borrows from other APIs and the tab-widget headers.
+ * Scoreboard line regexes and the tab-widget headers.
  * Scoreboard patterns are matched whole-line ({@link java.util.regex.Matcher#matches()}) against the legacy {@code §}-formatted sidebar line; tab patterns against the unformatted tab line.
  */
 public final class ScoreboardPattern {
@@ -152,7 +152,7 @@ public final class ScoreboardPattern {
 
     public static final Pattern CAPTURED_MOBS = p("Captured Mobs: §e(?<capturedMobs>\\d+)");
 
-    /** Half-updated scoreboard lines the reference swallows instead of reporting as unknown. */
+    /** Half-updated scoreboard lines that are ignored instead of reported as unknown. */
     public static final List<Pattern> BROKEN = List.of(
             p("\\s*§.§l⚡ §cRedston"),
             p("\\s*§ce: §e§b\\d+%"),

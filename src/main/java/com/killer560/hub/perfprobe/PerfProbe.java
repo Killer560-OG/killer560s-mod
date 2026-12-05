@@ -136,7 +136,7 @@ public final class PerfProbe {
 
     private static final Map<Class<?>, Stat> SCREENS = new java.util.IdentityHashMap<>();
 
-    /** Start timing the open screen's draw (fps-gui-1015). Pair with {@link #exitScreen(Object)} in a finally. */
+    /** Start timing the open screen's draw. Pair with {@link #exitScreen(Object)} in a finally. */
     public static void enterScreen() {
         if (onRenderThread()) {
             enter();

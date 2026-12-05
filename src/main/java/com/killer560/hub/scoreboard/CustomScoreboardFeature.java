@@ -610,7 +610,6 @@ public final class CustomScoreboardFeature {
         return true;
     }
 
-    // ---- position ----
     // The board is stored as an ANCHOR (CustomScoreboardConfig.anchorSide, edgeGap, centerOffsetY), not an absolute x: x is worked out from the anchored edge whenever the
     // screen, scale or board width changes, so a longer line grows the board AWAY from its edge; then it is clamped wholly on screen.
 
@@ -758,7 +757,7 @@ public final class CustomScoreboardFeature {
 
     /**
      * How far right, in GUI pixels, to draw a right-anchored board from its element box's whole-pixel x so its right wall lands exactly on the box's right edge
-     * ({@code x + round(width * scale)}); drawn from the rounded left x it wandered up to a pixel at non-integer scales. 0 when left-anchored.
+     * ({@code x + round(width * scale)}), which a rounded left x misses by up to a pixel at non-integer scales. 0 when left-anchored.
      */
     static float anchorShift(Font font, List<ScoreboardLine> lines, CustomScoreboardConfig cfg, float scale) {
         if (cfg.getAnchorSide() != CustomScoreboardConfig.Side.RIGHT) return 0f;
@@ -943,7 +942,7 @@ public final class CustomScoreboardFeature {
         int innerH = h - 2 * t;
         int innerR = Math.max(0, r - t);
         // Each row is one full-width span (top/bottom band) or a left and right span (sides); consecutive rows with the same spans and color merge into one taller fill
-        // (every fill is a GUI element with its own matrix copy: about 300 fills a frame for a default board before).
+        // (every fill is a GUI element with its own matrix copy).
         int runStart = -1;
         int runA = 0, runB = 0, runColor = 0;
         // Only a gradient border changes color per row; the others look the color up once (the menu palette lookup is synchronized).

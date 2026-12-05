@@ -455,7 +455,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         pvStyle = ProfileViewerConfig.getInstance().getStyle();
         boolean iconTabs = pvStyle != ProfileViewerConfig.Style.DEFAULT;
         if (iconTabs) {
-            // The originals' own sizes, centered on the screen (PvStyleChrome cites the lines); the tabs stand above it
+            // The originals' own sizes, centered on the screen; the tabs stand above it
             // and the profile button sits under it, so a short screen keeps both on it.
             panelW = PvStyleChrome.panelW(pvStyle, this.width, this.height);
             panelH = PvStyleChrome.panelH(pvStyle, this.height);
@@ -479,7 +479,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             // NEU Classic: in pv_basic's model frame; otherwise at the top of the left box.
             boolean neu = pvStyle == ProfileViewerConfig.Style.NEU;
             int[] m = PvStyleChrome.NEU_BASIC_MODEL;
-            // NEU draws the player at scale 36 standing on (63, 135) under the name at y 54 (BasicPage.java:636-643).
+            // NEU draws the player at scale 36 standing on (63, 135) under the name at y 54.
             int skinH = neu ? 78 : Math.min(120, contentH - 90);
             UUID skinId = uuid;
             java.util.function.Supplier<net.minecraft.world.entity.player.PlayerSkin> lookup = skinProfile != null
@@ -515,7 +515,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         int margin = (this.width - panelW) / 2;
         int gap = SIDEBAR_GAP + (pvStyle == ProfileViewerConfig.Style.DEFAULT || pvStyle == ProfileViewerConfig.Style.NEU ? 0 : 24); // SkyBlockPV's right tabs
         // NEU Classic has no sidebar: recent players are tabs on the panel's right edge and the name box sits under the
-        // panel's right corner, 100 wide (GuiProfileViewer.java:325, :722-776).
+        // panel's right corner, 100 wide.
         boolean neuChrome = pvStyle == ProfileViewerConfig.Style.NEU;
         sidebarVisible = !neuChrome && margin >= gap + SIDEBAR_W;
         switchBox = null;
@@ -845,7 +845,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
 
 
     /** NEU blurs the world behind its translucent panel; SkyBlockPV dims it with vanilla's gradient, and blurs too only
-     *  in its the reference theme (BaseWindowedPvScreen.kt:546-552, "background_blur"). Default keeps the vanilla menu background. */
+     *  in one of its themes ("background_blur"). Default keeps the vanilla menu background. */
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         switch (pvStyle) {
@@ -1011,7 +1011,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         }
 
         SbProfile p = profile();
-        // NEU's profile button says only the profile's name, its gamemode icon 21 px left of it (:333-350).
+        // NEU's profile button says only the profile's name, its gamemode icon 21 px left of it.
         String profileLabel = p == null ? null : neuChrome ? p.cuteName : sbpvStyle() ? sbpvProfileLabel(p) : "Profile: " + p.cuteName + gameModeTag(p) + " ▾";
         String styleLabel = "Style: " + pvStyle.label;
         String refresh = neuChrome ? "Refresh" : "⟳ Refresh";
@@ -1025,15 +1025,15 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         // The profile button is as wide as its longest label ("Profile: Pomegranate ▾"), never a fixed 100.
         int profW = Math.max(100, profileLabel == null ? 0 : this.font.width(profileLabel) + 10);
         if (pvStyle == ProfileViewerConfig.Style.NEU) {
-            // 100 x 20 dropdowns 3 px under the panel (GuiProfileViewer.java:331-357); a long name is drawn smaller to fit 90.
+            // 100 x 20 dropdowns 3 px under the panel; a long name is drawn smaller to fit 90.
             bh = 20;
             px = panelX; py = panelY + panelH + 3; pw = 100;
             sx = 5; sy = 5; sw = this.font.width(styleLabel) + 10; // the Style button is top left in every style
             rx = px + pw + 6; ry = py; rw = 100;
             stx = rx + rw + 6; sty = py;
         } else if (iconTabs) {
-            // SkyBlockPV: the profile dropdown under the panel's left corner (:505), its icon buttons at the screen's
-            // top left, 20 tall (:198-237).
+            // SkyBlockPV: the profile dropdown under the panel's left corner, its icon buttons at the screen's
+            // top left, 20 tall.
             bh = 20;
             px = panelX; py = panelY + panelH; pw = profW;
             sx = 5; sy = 5; sw = this.font.width(styleLabel) + 10;
@@ -1493,7 +1493,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         }
     }
 
-    /** NEU Classic's profile list (GuiProfileViewer :375-430): pv_dropdown's right half under the profile button, 100 wide,
+    /** NEU Classic's profile list pv_dropdown's right half under the profile button, 100 wide,
      *  a row per profile 20 tall (10 at GUI scale 3; none at 4 and up, where a click on the button steps the profile
      *  instead), each name centered in #217068 at most 90 wide and its gamemode icon 21 px left of the panel. */
     private void drawNeuDropdown(GuiGraphicsExtractor g, List<SbProfile> list) {
@@ -2492,7 +2492,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         private static Component lit(String s) { return Component.literal(s); }
     }
 
-    /** Icon + "Name Level" + progress bar, the reference style. Hover shows XP numbers. */
+    /** Icon + "Name Level" + progress bar, the same style as the other pages. Hover shows XP numbers. */
     void bar(GuiGraphicsExtractor g, int x, int y, int w, ItemStack icon, String name, LevelTables.Level lvl,
                      int mx, int my, long totalXp) {
         bar(g, x, y, w, icon, name, lvl, mx, my, totalXp, null);
@@ -3065,7 +3065,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
 
     /** The bag grid with its sort button and pager, for the main bag here and the Rift Accessory Bag on the Rift page. A
      *  null {@code owned} is a bag the API does not send. Every accessory is its own slot of the 9 x 5 page (SkyBlock's own
-     *  bag menu, 0.27.3): missing ones grayed, toggled-off ones marked with a red corner. */
+     *  bag menu): missing ones grayed, toggled-off ones marked with a red corner. */
     void accessoryGrid(GuiGraphicsExtractor g, List<ItemStack> owned, boolean accRift, int rx, int rw, int unused, int top,
                        int mx, int my) {
         int by = contentY + 3;

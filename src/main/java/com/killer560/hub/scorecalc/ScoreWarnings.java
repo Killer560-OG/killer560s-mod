@@ -177,8 +177,7 @@ public final class ScoreWarnings {
             }
             // The portal's thin axis: the one it spans a single block on (its pane sits in the block's middle).
             boolean thinX = x0 == x1 && z1 > z0;
-            // A hair OUTSIDE the portal's own faces (0.375 / 0.625): exactly on them the portal texture z-fought the pane.
-            // Only the slab's two big faces are drawn: the rim faces lay on the obsidian frame's inner faces and z-fought them; the faces run to the frame, where a right-angle meeting cannot z-fight.
+            // A hair outside the portal's own faces (0.375 / 0.625) and only the two big faces drawn: coplanar faces z-fight.
             double m = 0.03;
             net.minecraft.world.phys.AABB slab = thinX
                     ? new net.minecraft.world.phys.AABB(x0 + 0.375 - m, y0, z0, x0 + 0.625 + m, y1 + 1, z1 + 1)

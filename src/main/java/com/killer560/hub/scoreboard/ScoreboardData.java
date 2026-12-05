@@ -146,8 +146,7 @@ public final class ScoreboardData {
         if (team == null) return entry.owner();
         String start = formatted(team.getPlayerPrefix(), true);
         String owner = entry.owner();
-        // Hypixel's owners are invisible code-only names ("§i", "§p"...), not valid codes: stripFormatting leaves them but vanilla's renderer swallows them,
-        // so a kept one inside a number crossing the prefix/suffix seam misreads it ("§c114,25§i0" showed 11,425). Only a real, visible owner is kept.
+        // Hypixel's owners are invisible code-only names ("§i", "§p"...) that vanilla's renderer swallows; kept inside a number crossing the prefix/suffix seam they misread it.
         if (hasVisibleText(owner)) {
             start = start + owner;
         }
@@ -325,7 +324,7 @@ public final class ScoreboardData {
 
     public static String removeResets(String s) {
         if (s == null) return "";
-        // RESETS can only match where a "§r" is; skip building a Matcher otherwise (it ran for every tab entry every refresh).
+        // RESETS can only match where a "§r" is; skip building a Matcher otherwise.
         return s.contains("§r") ? RESETS.matcher(s).replaceAll("") : s;
     }
 

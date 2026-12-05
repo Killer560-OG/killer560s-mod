@@ -565,7 +565,6 @@ public enum ScoreboardEntry {
                     }
                 }
             }
-            // Mayor Jerry's Perkpocalypse mayor (read from /calendar).
             String jerryMayor = cfg.isShowJerryMayor() && "Jerry".equals(mayor.name()) ? ScoreboardExtraData.jerryMayor() : null;
             if (jerryMayor != null) {
                 String jerryTime = cfg.isShowMayorTime() ? " §7(§6" + ScoreboardLine.formatDuration(

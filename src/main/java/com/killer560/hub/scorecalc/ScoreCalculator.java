@@ -175,7 +175,7 @@ public final class ScoreCalculator {
             total = skill + explore + speed + bonus;
         }
 
-        // Secrets for S+ (the reference neededSecretsAmount, extended): assume every room + puzzle ends up done
+        // Secrets for S+: assume every room + puzzle ends up done
         // (room 60, skill 100 - deaths - failed puzzles), keep the current speed and bonus.
         int secretsNeeded = -1;
         int secretsRemaining = -1;

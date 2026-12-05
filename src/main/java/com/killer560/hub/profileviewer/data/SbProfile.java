@@ -392,7 +392,8 @@ public final class SbProfile {
         List<ItemStack> equipment = LegacyItems.decodeInventory(inv.get("equipment_contents"));
         List<List<ItemStack>> ender = chunk(LegacyItems.decodeInventory(inv.get("ender_chest_contents")), 45);
 
-        // Armor loadouts moved wardrobe storage off "wardrobe_contents" onto member.loadout.armor: each set is its own {HELMET,CHESTPLATE,LEGGINGS,BOOTS} entry keyed by set id, with "equipped_set" naming the active one. Only unopened profiles still carry the legacy blob.
+        // Wardrobe sets live in member.loadout.armor: one {HELMET,CHESTPLATE,LEGGINGS,BOOTS} entry per set id, "equipped_set"
+        // names the active one. Only unopened profiles still carry the legacy "wardrobe_contents" blob.
         JsonObject armorLoadout = obj(obj(memberJson, "loadout"), "armor");
         boolean hasLoadoutSets = false;
         if (armorLoadout != null) {

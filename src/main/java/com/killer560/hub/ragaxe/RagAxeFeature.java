@@ -40,7 +40,7 @@ public final class RagAxeFeature {
     /** The exact delays/pitches for the M7 rag cue (vol 0.25). */
     private static final long[] CUE_DELAYS_MS = {0L, 120L, 240L, 400L, 520L, 640L, 780L};
     private static final float[] CUE_PITCHES = {1.22f, 1.13f, 1.29f, 1.60f, 1.60f, 1.72f, 1.89f};
-    /** The reference shows its "rag" text for 40 ticks. */
+    /** How long the "rag" text stays up. */
     private static final int PROMPT_TICKS = 40;
 
     private static int promptTicks = 0;
@@ -147,7 +147,7 @@ public final class RagAxeFeature {
 
     private static void drawInGame(GuiGraphicsExtractor graphics, HudElement element) {
         Minecraft client = Minecraft.getInstance();
-        // menuOpen(), not "screen != null": chat must not hide these (killer560), the HUD editor still does.
+        // menuOpen(), not "screen != null": chat must not hide these, the HUD editor still does.
         if (client.player == null || HudVisibility.menuOpen() || McCompat.hudHidden(client) || !SkyblockGate.allows()
                 || !element.isEnabledInSettings()) {
             // Off: its render draws nothing, so do not resolve its position and pose every frame either.
@@ -240,7 +240,7 @@ public final class RagAxeFeature {
 
         @Override
         public int width() {
-            // The prompt text as drawn, one unit in from the corner (it was a fixed 40).
+            // The prompt text as drawn, one unit in from the corner.
             return 1 + Minecraft.getInstance().font.width(RagAxeConfig.getInstance().getPromptText());
         }
 

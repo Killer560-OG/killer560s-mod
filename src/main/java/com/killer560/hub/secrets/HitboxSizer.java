@@ -7,14 +7,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /**
  * Builds Full Block's "Custom" hitboxes: every block type gets Width / Height / Length
  * sliders running from its normal vanilla size (0) to a full block along that axis (100). Axes are relative to the
- * block, not the world, so one set of sliders works whichever way it faces:
- * <ul>
- * <li><b>Attached</b> blocks (buttons, levers, wall skulls): Width runs side to side across the face, Height up and
- *     down across the face, Length out from the surface it is attached to. On a floor or ceiling the face lies flat,
- *     with Width perpendicular to the block's facing and Height along it - the same way vanilla lays those out.</li>
- * <li><b>Standing</b> blocks (chests, floor skulls): Height grows up from the floor, Width and Length grow evenly
- *     around the center (Width side to side as you face it, Length front to back).</li>
- * </ul>
+ * block, not the world. <b>Attached</b> blocks (buttons, levers, wall skulls): Width and Height run across the face, Length out from the surface it is attached to
+ * (on a floor or ceiling Width is perpendicular to the facing, as in vanilla). <b>Standing</b> blocks (chests, floor skulls): Height grows up from the floor,
+ * Width and Length grow evenly around the center.
  * One instance per block type caches its shapes per orientation and only rebuilds them when a slider moves, so the
  * per-frame {@code getShape} calls cost an array read.
  */

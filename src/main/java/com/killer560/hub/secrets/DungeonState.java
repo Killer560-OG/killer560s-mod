@@ -21,14 +21,13 @@ import java.util.regex.Pattern;
  *  <ul>
  *  <li>Floor: the Hypixel sidebar line containing "The Catacombs (" (excluding a "Queue" line, to avoid the party-finder screen); the text between the parens is the floor string
  *  (e.g. "F7", "M7"), the "M" prefix meaning Master Mode. Mirrors {@link com.killer560.hub.rngmeter.LocationTracker}.
- *  <li>Boss phase: the F7/M7 fight's opening line {@code [BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!}, matched on plain text with formatting stripped (hardcoded color codes
- *  never matched a real fight); only "is the boss phase active" is needed, not the sub-phase. Ends when the floor is no longer F7/M7. */
+ *  <li>Boss phase: the F7/M7 fight's opening line {@code [BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!}, matched on plain text with formatting stripped.
+ *  Ends when the floor is no longer F7/M7. */
 public final class DungeonState {
 
     private static final Pattern CATACOMBS_FLOOR_PATTERN = Pattern.compile("The Catacombs \\(([^)]+)\\)");
     /**
-     * ANCHORED, because this is matched with find() against any chat line he can see: unanchored, a stranger's {@code [VIP] Bob: [BOSS] Maxor: WELL!...} started the boss phase
-     * for the rest of the run (it only clears when the floor changes). A real server line begins with the bracket; a player's message has their name and a colon in front.
+     * Anchored: matched with find() against every chat line, and a player's message has their name and a colon in front of the bracket.
      */
     private static final Pattern BOSS_START_PATTERN =
             Pattern.compile("^\\[BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!");
@@ -77,7 +76,7 @@ public final class DungeonState {
             } else if (bossPhaseActive && client.level != null && client.level == floorLevel
                     && ("F7".equals(cachedFloor) || "M7".equals(cachedFloor)) && client.player != null
                     && client.player.getX() >= 0 && client.player.getZ() >= 0 && !showsOtherArea(readSidebarText())) {
-                // Hypixel's M7 P5 sidebar has no "The Catacombs (M7)" line, which would end the boss phase (Wither Dragons, King Relics and the end-of-run splits never ran).
+                // Hypixel's M7 P5 sidebar has no "The Catacombs (M7)" line, which would end the boss phase.
                 // The floor holds in that boss until the world changes, he leaves the boss arena (x/z >= 0, the rooms are at negative x/z) or the sidebar names another area.
                 if (!floorHeldLogged) {
                     floorHeldLogged = true;
@@ -89,8 +88,6 @@ public final class DungeonState {
             } else if (client.level != floorLevel) {
                 floorLevel = null; // never keep an old world alive
             }
-            // The override is purely manual: floor detection alone is no evidence it is no longer needed (auto-clearing on it self-canceled within a second);
-            // only a disconnect/world-unload (handled above) clears it.
             if (!Objects.equals(floor, cachedFloor)) {
                 LOGGER.info("[Secrets] Dungeon floor changed: '{}' -> '{}'", cachedFloor, floor);
                 cachedFloor = floor;
@@ -226,14 +223,12 @@ public final class DungeonState {
         return matcher.find() ? matcher.group(1) : null;
     }
 
-    /** Hypixel's SIDEBAR entries have no visible owner text: {@link PlayerScoreEntry#owner()} is an invisible unique color-code key, and the visible line is the owner's
-     *  registered {@link PlayerTeam} prefix + suffix. */
     /** The room name off the sidebar's {@code Room: X} line, or null (single-room practice worlds have no {@code The Catacombs} line, so this names the room). */
     public static String sidebarRoomName() {
         String raw = readSidebarText();
         if (raw == null || raw.isBlank()) return null;
         for (String line : raw.split("\n")) {
-            // Stripped first: a color code in front of "Room:" made this miss the line entirely.
+            // Stripped first: a color code can sit in front of "Room:".
             String plain = com.killer560.hub.util.ChatObserver.stripCodes(line);
             String t = plain == null ? "" : plain.trim();
             if (t.startsWith("Room:")) {
@@ -264,7 +259,7 @@ public final class DungeonState {
 
     private static volatile int sidebarBloodTest = -2;
 
-    /** Test hook (testkit 1122-sim-ap-bloodkey-late; the sim has no Keys line): the sidebar's blood key, -2 = off. */
+    /** Test hook (the sim has no Keys line): the sidebar's blood key, -2 = off. */
     public static void testSidebarBloodKey(int v) {
         sidebarBloodTest = v;
     }
@@ -380,7 +375,7 @@ public final class DungeonState {
         return true;
     }
 
-    /** @return the visible text for one sidebar line, see {@link #readSidebarText()}; falls back to {@code entry.display()}/{@code entry.owner()} only if the owner has no registered team. */
+    /** The visible text of one sidebar line: {@link PlayerScoreEntry#owner()} is an invisible color-code key, so it is the owner's team prefix + suffix; without a team, the display or owner. */
     private static String realLineText(Scoreboard scoreboard, PlayerScoreEntry entry) {
         PlayerTeam team = scoreboard.getPlayersTeam(entry.owner());
         if (team == null) return entry.display() != null ? entry.display().getString() : entry.owner();

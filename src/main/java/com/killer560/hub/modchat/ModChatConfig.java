@@ -15,7 +15,6 @@ import java.nio.file.Path;
  * Persisted Mod Chat settings ({@link ModChatFeature}). On by default (SharingDefaults v2); received messages print into
  * chat by default (see {@link #RECEIVE_DEFAULT_KEY}).
  * <p>
- * There is no channel key any more; an old file that has one loads without it ({@link ConfigJson} reads per key).
  * {@link RelayRoom.Mode} replaces the old {@code partyRoom} boolean: {@link #load} migrates it once ({@code true} stays
  * Party, {@code false} - the removed Global - becomes Lobby) and {@link #save} writes only {@code roomMode}.
  */

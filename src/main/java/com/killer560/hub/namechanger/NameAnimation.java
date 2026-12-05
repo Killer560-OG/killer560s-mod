@@ -145,7 +145,7 @@ public final class NameAnimation {
     /** Whether {@link #shared} is in {@link #entries}: only while Show Supporter Names is on. */
     private static volatile boolean sharedShown = true;
 
-    /** Test hook (testkit 960-965): a fixed clock in epoch ms, or -1 for the real one. */
+    /** Test hook: a fixed clock in epoch ms, or -1 for the real one. */
     private static volatile long frozenMs = -1L;
 
     private NameAnimation() {

@@ -338,8 +338,8 @@ public final class SimSecretItems {
     }
 
     /**
-     * Puts a drop back on the block it was placed on: {@code setNoGravity} only stops falling and something lifted a drop
-     * 18 blocks, so it snaps back rather than being made immovable (it must still behave as an item for pickup).
+     * Puts a drop back on the block it was placed on: {@code setNoGravity} only stops falling, so a lifted drop
+     * snaps back rather than being made immovable (it must still behave as an item for pickup).
      */
     private static void pin(net.minecraft.world.entity.Entity drop, BlockPos anchor) {
         double x = anchor.getX() + 0.5;

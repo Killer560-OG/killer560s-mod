@@ -455,7 +455,7 @@ public final class StatElements {
         }
     }
 
-    // ---- Bar numbers, built only when what they show changes. Render thread. ----
+    // Bar numbers, built only when what they show changes. Render thread.
 
     private static final int N = Readout.values().length;
     private static final long[] keyA = new long[N];
