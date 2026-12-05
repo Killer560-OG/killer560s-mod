@@ -112,6 +112,8 @@ public final class AutoBoulder {
     private static boolean unloadedWarned = false;
     private static int scanCooldown = 0;
     private static boolean sawContainer = false;
+    /** Closes the window our own reward-chest click opened, also with Auto Close Chest off (mazechest-1202). */
+    private static final com.killer560.hub.util.ChestWindows.OwnClick OWN_CLICK = new com.killer560.hub.util.ChestWindows.OwnClick();
     /** {@code util/ChestWindows.count} as the current stage began: a chest window in the chest stages is the chest's,
      *  shown or not (Auto Close Chest cancels the screen). */
     private static int stageWindows = 0;
@@ -127,6 +129,8 @@ public final class AutoBoulder {
     private static boolean sawSolution = false;
     /** Physical S/A/D/jump: armed once seen up, so a key already held when it started is not a takeover. */
     private static final boolean[] keyArmed = new boolean[4];
+    /** His real forward key (and the rest, read off the keyboard): armed once released, like {@link #keyArmed}. */
+    private static boolean userArmed = false;
     private static volatile boolean correction = false;
 
     // walk
@@ -155,9 +159,6 @@ public final class AutoBoulder {
     private static boolean runFailed = false;
     private static double runBest = Double.MAX_VALUE;
     private static long runBestMs = 0L;
-    /** Forward goes down once his body is within this of the run's heading: far enough round that W carries him off
-     *  the bars, not into them (pressed into a wall a sprint ends on the collision). */
-    private static final float RUN_START_ERR = 60f;
     /** Where the run out aims: two blocks past the doorway gap, on the doorway's line (relative 15.5, -3). */
     private static final int OUT_Z_REL = -3;
     // the box layer as it stood at the last press: the next walk is planned once a box has moved (see push)
@@ -302,6 +303,10 @@ public final class AutoBoulder {
                 && com.killer560.hub.util.ChestWindows.since(stageWindows)) {
             sawContainer = true;
         }
+        if (OWN_CLICK.tick(client)) {
+            LOGGER.info("[AutoPuzzles] Boulder: closed the chest window it opened");
+            return true;
+        }
         if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             if (stage == Stage.AWAIT_AURA || stage == Stage.TO_CHEST) {
                 sawContainer = true;
@@ -348,9 +353,19 @@ public final class AutoBoulder {
             }
         }
         switch (stage) {
-            case NEED_CHEST -> findChest(client, player);
+            case NEED_CHEST -> {
+                findChest(client, player);
+                if (stage == Stage.RUN_TO_BARS) { // boulderline-1202: the first turn is this tick, not the next
+                    runToBars(client, player);
+                }
+            }
             case RUN_TO_BARS -> runToBars(client, player);
-            case AWAIT_AURA -> awaitAura(client, player);
+            case AWAIT_AURA -> {
+                awaitAura(client, player);
+                if (stage == Stage.EXIT) { // boulderline-1202: the way out starts the tick the chest is taken
+                    exit(client, player);
+                }
+            }
             case PUSH -> push(client, player);
             case TO_CHEST -> toChest(client, player);
             case EXIT -> exit(client, player);
@@ -372,6 +387,7 @@ public final class AutoBoulder {
         for (int i = 0; i < keys.length; i++) {
             keyArmed[i] = !keys[i].isDown();
         }
+        userArmed = !AutoPuzzleUtil.userMoving(client);
         LOGGER.info("[AutoPuzzles] Boulder: started - {} (at {}, relative {}, rotation clay {}, keys already held"
                         + " back/left/right/jump {}/{}/{}/{}, chest wait slider {} ms, tick {})", why,
                 fmt(client.player == null ? null : client.player.position()),
@@ -563,6 +579,8 @@ public final class AutoBoulder {
 
     /** RUN_TO_BARS holds forward only while his yaw is within this many degrees of the run's direction. */
     private static final float FACING_TOLERANCE = 45f;
+    /** The yaw error (after the tick's own turn) a run starts on: the turn is over, the line exact (boulderline-1202). */
+    private static final float STRAIGHT_ERR = 1f;
     /** The bars run's forward state as last logged (null: not logged in this run). */
     private static Boolean loggedBarsForward = null;
     /** The solver's next button as last logged. */
@@ -601,10 +619,12 @@ public final class AutoBoulder {
         }
         float yaw = AutoPuzzleUtil.direction(player.getEyePosition(), aim)[0];
         LOOK.begin("bars");
-        turnToward(client, player, yaw, 10f);
-        // Forward and sprint from the first tick, but only once he faces roughly down the room: forward held through the turn
-        // from a doorway facing along the corridor runs him into a wall.
-        boolean forward = Math.abs(net.minecraft.util.Mth.wrapDegrees(yaw - player.getYRot())) <= FACING_TOLERANCE;
+        float planned = turnStraight(client, player, yaw, 10f);
+        // Forward and sprint from the first tick, but only once he faces roughly down the room (forward through a turn from
+        // a doorway facing along the corridor runs him into a wall). From the tick the turn ends on the line the run is one
+        // straight line; once running, a push off the line may grow to FACING_TOLERANCE before it lets go.
+        boolean forward = Math.abs(net.minecraft.util.Mth.wrapDegrees(yaw - planned))
+                <= (Boolean.TRUE.equals(loggedBarsForward) ? FACING_TOLERANCE : STRAIGHT_ERR);
         if (!Boolean.valueOf(forward).equals(loggedBarsForward)) {
             loggedBarsForward = forward;
             LOGGER.info("[AutoPuzzles] Boulder: run to the bars - forward and sprint {} (yaw error {}, chest {} away, at {},"
@@ -767,7 +787,9 @@ public final class AutoBoulder {
             chestDone(sawContainer ? "the chest opened" : "the chest is open");
             return;
         }
+        int windowsBefore = com.killer560.hub.util.ChestWindows.count();
         if (approachAndClick(client, player, chestReal, "the reward chest")) {
+            OWN_CLICK.arm(windowsBefore);
             LOGGER.info("[AutoPuzzles] Boulder: opened the chest at {} looking at it, after {} press(es)",
                     AutoPuzzleUtil.fmt(chestReal), presses);
             chestDone("opened it looking at it");
@@ -1113,9 +1135,11 @@ public final class AutoBoulder {
         double d = hdist(player.position(), out);
         float yaw = AutoPuzzleUtil.direction(eye, new Vec3(out.x, eye.y, out.z))[0];
         LOOK.begin("run out");
-        turnToward(client, player, yaw, realCamera ? 8f : 10f);
+        // The step lands at the start of the next tick, so the first tick of forward moves on the look as it is now:
+        // judge the error before the step (boulderline-1202: judged after it, the run bent out of the line).
         float err = Math.abs(Mth.wrapDegrees(yaw - player.getYRot()));
-        if (!runStarted && err > RUN_START_ERR) {
+        turnStraight(client, player, yaw, realCamera ? 8f : 10f);
+        if (!runStarted && err > STRAIGHT_ERR) {
             releaseKeys(client);
             runBestMs = now;
             LOGGER.debug("[AutoPuzzles] Boulder: run out - turning first, yaw error {}", err);
@@ -1540,6 +1564,13 @@ public final class AutoBoulder {
     private static long lastTickStartNanos = 0L;
     private static final double DRAW_FRACTION = 0.8;
 
+    /** boulderline-1202: the run's turn at the cap with no easing; @return the yaw this tick's step ends on. */
+    private static float turnStraight(Minecraft client, LocalPlayer player, float yaw, float pitch) {
+        float[] next = LOOK.stepStraight(client, player.getYRot(), player.getXRot(), yaw, pitch);
+        beginStep(player, next[0], next[1], !realCamera);
+        return next[0];
+    }
+
     private static void beginStep(LocalPlayer player, float yaw, float pitch, boolean body) {
         if (yaw == player.getYRot() && pitch == player.getXRot()) {
             return;
@@ -1674,6 +1705,12 @@ public final class AutoBoulder {
                 return names[i];
             }
         }
+        // puzzle-walks-takeover-1202: forward is the auto's own key, so only the keyboard itself tells it from his press.
+        if (!AutoPuzzleUtil.userMoving(client)) {
+            userArmed = true;
+        } else if (userArmed) {
+            return "a movement key";
+        }
         return null;
     }
 
@@ -1685,6 +1722,22 @@ public final class AutoBoulder {
         stage = Stage.DONE;
         // Its last step is over: Auto Secret, Autopilot and Auto Routes carry on now, not after AutoPuzzleActivity's 40-tick grace.
         AutoPuzzleActivity.ended();
+    }
+
+    /** testkit (a Grim session, no room): our chest click on {@code pos} as the puzzle sends it, arming the window close. */
+    static boolean ownClickForTest(net.minecraft.core.BlockPos pos) {
+        Minecraft client = Minecraft.getInstance();
+        int before = com.killer560.hub.util.ChestWindows.count();
+        if (!AutoPuzzleUtil.gateWorldClick(client, pos) || !AutoPuzzleUtil.interactBlock(client, pos)) {
+            return false;
+        }
+        OWN_CLICK.arm(before);
+        return true;
+    }
+
+    /** testkit: one tick of the window close, at START where the autos run. */
+    static boolean closeTickForTest() {
+        return OWN_CLICK.tick(Minecraft.getInstance());
     }
 
     private static void advance(Stage next, String why) {

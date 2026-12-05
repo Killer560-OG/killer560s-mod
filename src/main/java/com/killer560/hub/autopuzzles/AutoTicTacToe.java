@@ -329,6 +329,11 @@ public final class AutoTicTacToe {
                 stopApproach(client, "timed out after " + approachTimeoutMs + " ms");
                 return false;
             }
+            if (AutoPuzzleUtil.userMoving(client)) { // puzzle-walks-takeover-1202: his own key ends the walk for good
+                approachTries = MAX_APPROACHES;
+                stopApproach(client, "he pressed a movement key");
+                return false;
+            }
             if (APPROACH.tick(client)) {
                 return true;
             }
@@ -505,6 +510,12 @@ public final class AutoTicTacToe {
                     return;
                 }
                 if (chestWalking) {
+                    if (AutoPuzzleUtil.userMoving(client)) { // puzzle-walks-takeover-1202
+                        chestWalking = false;
+                        client.options.keyUp.setDown(false);
+                        advanceChest(ChestStage.DONE, "he pressed a movement key");
+                        return;
+                    }
                     if (com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(), chestReal)
                             > chestSpotReach() * chestSpotReach() && APPROACH.tick(client)) {
                         return;

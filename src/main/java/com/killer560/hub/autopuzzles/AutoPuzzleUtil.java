@@ -792,6 +792,10 @@ public final class AutoPuzzleUtil {
      *  {@code interactBlock} because that returns false for "no shape", a permanent failure.
      *  @return true at most once per client tick, mod-wide */
     public static boolean gateWorldClick() {
+        // His right click goes out in this tick's handleKeybinds, after us: two block clicks in one tick (GrimAC MultiPlace).
+        if (ActionGate.hisUseGoesThisTick(Minecraft.getInstance())) {
+            return false;
+        }
         if (!ActionGate.tryAct(ActionGate.Actor.PUZZLE_WORLD)) {
             if (mayLog("click-gate")) {
                 LOGGER.info("[PuzzleUtil] click held: ActionGate denied this tick (another action or a teleport settle)"

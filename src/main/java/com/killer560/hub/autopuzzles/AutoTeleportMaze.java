@@ -90,6 +90,8 @@ final class AutoTeleportMaze {
     private static int chestWindowMark = 0;
     private static long lastChestClickMs = 0L;
     private static int chestClicks = 0;
+    /** Closes the window our own chest click opened, also with Auto Close Chest off (mazechest-1202). */
+    private static final com.killer560.hub.util.ChestWindows.OwnClick OWN_CLICK = new com.killer560.hub.util.ChestWindows.OwnClick();
     private static boolean chestMissingLogged = false;
 
     /**
@@ -500,7 +502,7 @@ final class AutoTeleportMaze {
     private static void tickEntrance(Minecraft client, LocalPlayer player) {
         boolean ownKeys = client.options.keyUp.isDown() || client.options.keyDown.isDown()
                 || client.options.keyLeft.isDown() || client.options.keyRight.isDown()
-                || client.options.keyJump.isDown();
+                || client.options.keyJump.isDown() || AutoPuzzleUtil.userMoving(client);
         idleTicks = ownKeys ? 0 : idleTicks + 1;
         com.killer560.hub.roomdatabase.RoomEntry here = LiveMapFeature.currentRoomEntry();
         if (here == null || !ROOM.equals(here.name)) {
@@ -622,6 +624,9 @@ final class AutoTeleportMaze {
             if (confirmed != null) {
                 chestConfirmed(client, confirmed);
             }
+        }
+        if (OWN_CLICK.tick(client)) {
+            LOGGER.info("[AutoPuzzles] TeleportMaze: closed the chest window it opened");
         }
         if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             // The chest window this step's click opened is closed, not waited on for good (Auto Close Chest off, plain mode).
@@ -783,7 +788,9 @@ final class AutoTeleportMaze {
         if (cr != null && inCentreCell(player, cr) && distSq <= AURA_REACH_SQ && !player.isShiftKeyDown()
                 && chestClicks < MAX_CHEST_CLICKS && now - lastChestClickMs >= CHEST_RECLICK_MS
                 && AutoPuzzleUtil.gateWorldClick(client, finishChest)) {
+            int windowsBefore = com.killer560.hub.util.ChestWindows.count();
             if (AutoPuzzleUtil.interactBlock(client, finishChest)) {
+                OWN_CLICK.arm(windowsBefore);
                 chestClicks++;
                 lastChestClickMs = now;
                 LOGGER.info("[AutoPuzzles] TeleportMaze: clicked the chest at {} (click {}), waiting for the server",
@@ -795,7 +802,9 @@ final class AutoTeleportMaze {
         Vec3 centre = Vec3.atCenterOf(finishChest);
         double dx = centre.x - player.getX();
         double dz = centre.z - player.getZ();
-        if (dx * dx + dz * dz > CHEST_STOP_SQ) {
+        // mazeleft-1202: stop at the first spot the click reaches, not at the chest's middle (he stood past it, 12-02).
+        boolean inReach = cr != null && inCentreCell(player, cr) && distSq <= AURA_REACH_SQ;
+        if (!inReach && dx * dx + dz * dz > CHEST_STOP_SQ) {
             float[] dir = AutoPuzzleUtil.direction(player.getEyePosition(), centre);
             AutoPuzzleUtil.rotateCamera(player, dir[0], dir[1]);
             forward(client, true);
@@ -975,6 +984,22 @@ final class AutoTeleportMaze {
             forward(client, false);
             walking = false;
         }
+    }
+
+    /** testkit (a Grim session, no room): our chest click on {@code pos} as the puzzle sends it, arming the window close. */
+    static boolean ownClickForTest(net.minecraft.core.BlockPos pos) {
+        Minecraft client = Minecraft.getInstance();
+        int before = com.killer560.hub.util.ChestWindows.count();
+        if (!AutoPuzzleUtil.gateWorldClick(client, pos) || !AutoPuzzleUtil.interactBlock(client, pos)) {
+            return false;
+        }
+        OWN_CLICK.arm(before);
+        return true;
+    }
+
+    /** testkit: one tick of the window close, at START where the autos run. */
+    static boolean closeTickForTest() {
+        return OWN_CLICK.tick(Minecraft.getInstance());
     }
 
     private static void reset(Minecraft client) {

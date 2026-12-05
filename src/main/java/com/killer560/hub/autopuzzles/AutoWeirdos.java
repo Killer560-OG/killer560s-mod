@@ -653,6 +653,11 @@ final class AutoWeirdos {
             return;
         }
         AutoPuzzleActivity.note(TAG);
+        if (AutoPuzzleUtil.userMoving(client)) { // puzzle-walks-takeover-1202: his own movement key ends the walk for good
+            moves = MAX_MOVES;
+            stopWalking(client, "he pressed a movement key");
+            return;
+        }
         if (!WALK.tick(client)) {
             stopWalking(client, "walk finished");
         }

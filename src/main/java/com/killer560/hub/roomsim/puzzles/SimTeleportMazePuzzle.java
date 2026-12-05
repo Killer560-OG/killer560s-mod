@@ -434,6 +434,10 @@ public final class SimTeleportMazePuzzle {
             if (chest == null || !SimState.isActive() || !chest.equals(hit.getBlockPos())) {
                 return net.minecraft.world.InteractionResult.PASS;
             }
+            if (chestRefuse > 0 && level.isClientSide()) { // testkit (mazeleft-1202): the server answers late
+                chestRefuse--;
+                return net.minecraft.world.InteractionResult.FAIL;
+            }
             if (insideCentre(player.blockPosition())) return net.minecraft.world.InteractionResult.PASS;
             if (level.isClientSide()) {
                 long now = System.currentTimeMillis();
@@ -449,6 +453,8 @@ public final class SimTeleportMazePuzzle {
     /** Pad ticking for the bound room. */
     /** Test hook: the next this-many steps onto the way-out pad do nothing, as on Hypixel when it needs a step off and back on. */
     public static volatile int endPadIgnore = 0;
+    /** testkit (mazeleft-1202): the next this-many client clicks on the reward chest are refused, as on a slow server. */
+    public static volatile int chestRefuse = 0;
 
     private static void tickBound(Minecraft client) {
         tickBound(client, client.player.getUUID(), client.player.blockPosition(), client.player.getYRot());

@@ -61,6 +61,19 @@ final class HumanLook {
         return new float[]{(float) (yaw + sy), Mth.clamp((float) (pitch + sp), -90f, 90f)};
     }
 
+    /**
+     * boulderline-1202: one tick on toward the target at the turn cap with no easing and no jitter, so a run's yaw reaches the
+     * line in the fewest ticks and exactly (to one mouse count), instead of creeping in on it.
+     */
+    float[] stepStraight(Minecraft client, float yaw, float pitch, float targetYaw, float targetPitch) {
+        float dy = Mth.wrapDegrees(targetYaw - yaw);
+        float dp = Mth.clamp(targetPitch, -90f, 90f) - pitch;
+        double gcd = gcd(client);
+        double sy = quantize(Math.copySign(Math.min(Math.abs(dy), YAW_CAP), dy), gcd);
+        double sp = quantize(ease(dp, k * 0.85f, PITCH_CAP, 0.6f), gcd);
+        return new float[]{(float) (yaw + sy), Mth.clamp((float) (pitch + sp), -90f, 90f)};
+    }
+
     /** Fraction {@code k} of what is left, at least {@code min} (so it arrives), at most {@code cap}. */
     private static float ease(float d, float k, float cap, float min) {
         float a = Math.abs(d);

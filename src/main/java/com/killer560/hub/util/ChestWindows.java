@@ -37,11 +37,17 @@ public final class ChestWindows {
         synchronized (ChestWindows.class) {
             if (packet == lastPacket) return;
             lastPacket = packet;
+            ackedAtOpen = ackedUpTo;
             count++;
         }
     }
 
     private static volatile int ackedUpTo = -1;
+    /** The ack watermark when the newest chest window arrived: a window that came before the ack of click N answers a click up to N. */
+    private static volatile int ackedAtOpen = -1;
+
+    /** Whether the newest chest window arrived before the server's ack of the block click with this sequence. */
+    public static boolean openedBeforeAck(int sequence) { return ackedAtOpen < sequence; }
 
     /**
      * From {@code autoclosechest.mixin.ChestClickAckMixin}: the server has handled every block click up to this
@@ -72,6 +78,49 @@ public final class ChestWindows {
             return true;
         }
         return false;
+    }
+
+    /**
+     * One block click of ours on a chest, and the close of the window that click opens (mazechest-1202, the way
+     * AutoBlaze.closeSecretWindow proves it): the window is closed only when it provably came from our click - no block
+     * click of his went out after ours, exactly one window arrived since, and it came ahead of the ack of our click. Spent
+     * after one close or 2 s, so a chest he opens later is never closed. {@link #arm} after the click, {@link #tick} each tick.
+     */
+    public static final class OwnClick {
+        private int mark = -1;
+        private int seq = -1;
+        private long ms;
+
+        /** After the click went out; {@code markBefore} is {@link ChestWindows#count} taken just before it. */
+        public void arm(int markBefore) {
+            mark = markBefore;
+            seq = RightClick.lastUseOnSequence();
+            if (ackedUpTo >= seq) { // an ack cannot precede its own click: a higher mark is the last level's (sequences restart with a new one)
+                ackedUpTo = seq - 1;
+                ackedAtOpen = seq - 1;
+            }
+            ms = System.currentTimeMillis();
+        }
+
+        /** @return whether the window was closed this call */
+        public boolean tick(net.minecraft.client.Minecraft client) {
+            if (mark < 0) {
+                return false;
+            }
+            if (System.currentTimeMillis() - ms > 2_000L || RightClick.lastUseOnSequence() != seq
+                    || count() - mark > 1) {
+                mark = -1; // too late, or a click or window of his is in play: never closed
+            } else if (since(mark) && acked(seq)) {
+                if (openedBeforeAck(seq) && closeOwn(client)) {
+                    mark = -1;
+                    return true;
+                }
+                if (!openedBeforeAck(seq)) {
+                    mark = -1; // a window of his that came after our click was answered
+                }
+            }
+            return false;
+        }
     }
 
     /** Hypixel's whole answer to a click on a chest it keeps shut (a puzzle's reward before the puzzle is done). */
